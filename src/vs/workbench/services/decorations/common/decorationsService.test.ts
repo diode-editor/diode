@@ -209,6 +209,18 @@ describe("DecorationsService", () => {
             });
         });
 
+        it("asked in tree order, a later descendant does not take the first one's color", async () => {
+            const p = tableProvider("a", {
+                [key("/w/src/lib/util.ts")]: { color: "modified", bubble: true },
+                [key("/w/src/main.ts")]: { color: "untracked", bubble: true },
+            });
+            service.registerDecorationsProvider(p.provider);
+            service.getDecoration(file("/w/src/lib/util.ts"), false);
+            service.getDecoration(file("/w/src/main.ts"), false);
+            await settle();
+            expect(service.getDecoration(file("/w/src"), true)?.color).toBe("modified");
+        });
+
         it("a deeper path sorts after its parent's sibling with a smaller name", async () => {
             const p = tableProvider("a", {
                 [key("/w/a/b/c.ts")]: { color: "deep", bubble: true },
@@ -358,6 +370,40 @@ describe("DecorationsService", () => {
         // The resource showed "M" before both refetches: the empty answer clears it and is announced.
         expect(events).toHaveLength(1);
         expect(service.getDecoration(file("/w/f"), false)).toBeUndefined();
+    });
+
+    it("a superseded fetch that fails changes nothing: the newer answer is shown", async () => {
+        const answers: PromiseWithResolvers<IDecorationData | undefined>[] = [];
+        const onDidChange = new Emitter<readonly Uri[] | undefined>();
+        service.registerDecorationsProvider({
+            label: "slow",
+            onDidChange: onDidChange.event,
+            provideDecorations: () => {
+                const answer = Promise.withResolvers<IDecorationData | undefined>();
+                answers.push(answer);
+                return answer.promise;
+            },
+        });
+        service.getDecoration(file("/w/f"), false);
+        onDidChange.fire([file("/w/f")]);
+        answers[0].reject(new Error("late failure"));
+        answers[1].resolve({ letter: "M" });
+        await settle();
+        expect(service.getDecoration(file("/w/f"), false)?.badge).toBe("M");
+        expect(answers).toHaveLength(2);
+    });
+
+    it("a provider that decorated nothing goes silently; the other's decorations stay", async () => {
+        service.registerDecorationsProvider(tableProvider("a", { [key("/w/a")]: { letter: "A" } }).provider);
+        service.getDecoration(file("/w/a"), false);
+        await settle();
+        // Registered after the fetch: b was never asked about /w/a.
+        const registration = service.registerDecorationsProvider(tableProvider("b").provider);
+        events.length = 0;
+        registration.dispose();
+        await settle();
+        expect(events).toHaveLength(0);
+        expect(service.getDecoration(file("/w/a"), false)?.badge).toBe("A");
     });
 
     it("a non-file resource is kept as is", async () => {

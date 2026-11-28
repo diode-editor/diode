@@ -82,6 +82,20 @@ describe("FileDecorationsCustomer", () => {
         expect(h.service.getDecoration(file("/w"), true)?.badge).toBe("●");
     });
 
+    it("a decoration without a badge shows its color and tooltip, no letter", async () => {
+        const h = setup();
+        h.register();
+        await settle();
+        h.table.set(file("/w/a.txt").toString(), { colorId: "charts.red", tooltip: "colored" });
+        h.service.getDecoration(file("/w/a.txt"), false);
+        await settle();
+        expect(h.service.getDecoration(file("/w/a.txt"), false)).toEqual({
+            color: "charts.red",
+            badge: undefined,
+            tooltip: "colored",
+        });
+    });
+
     it("propagate defaults to no bubbling", async () => {
         const h = setup();
         h.register();
@@ -141,8 +155,13 @@ describe("FileDecorationsCustomer", () => {
         h.peer.notify("window.fileDecorationsChanged", { handle: 9, uris: [file("/w/a").toString()] });
         h.peer.notify("window.fileDecorationsChanged", { uris: [file("/w/a").toString()] } as never);
         h.peer.notify("window.registerFileDecorationProvider", { handle: "x" } as never);
+        h.peer.notify("window.unregisterFileDecorationProvider", { handle: "1" } as never);
         await settle();
         expect(h.batches).toEqual([]);
+        // The malformed unregister left the provider in place: it is still asked.
+        h.service.getDecoration(file("/w/a"), false);
+        await settle();
+        expect(h.batches).toHaveLength(1);
     });
 
     it("a batch due when the provider is unregistered is not sent", async () => {

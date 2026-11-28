@@ -41,6 +41,12 @@ describe("registerFileDecorationProvider — registration", () => {
         ]);
     });
 
+    it("a provider registered outside any extension goes with an empty owner", () => {
+        const stub = makeStubRpc();
+        createFileDecorations(stub.rpc, new ExtensionOwner())({ provideFileDecoration: () => undefined });
+        expect(stub.notifies.map((n) => n.params)).toEqual([{ handle: 0, extensionId: "" }]);
+    });
+
     it("dispose unregisters the handle and stops forwarding its events", () => {
         const h = setup();
         const emitter = new EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
@@ -145,6 +151,14 @@ describe("window.provideFileDecorations", () => {
             ],
         });
         expect(reply).toEqual({ 1: { propagate: true, tooltip: "pulled", badge: "P", colorId: "charts.red" } });
+    });
+
+    it("a decoration without a badge answers without one", async () => {
+        const h = setup();
+        h.register({ provideFileDecoration: () => new FileDecoration(undefined, "only a tooltip") });
+        expect(await h.provide({ handle: 0, requests: [{ id: 1, uri: A }] })).toEqual({
+            1: { tooltip: "only a tooltip" },
+        });
     });
 
     it("asks the provider about every uri at once, with the revived uri", async () => {
