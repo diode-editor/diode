@@ -27,6 +27,15 @@ const ACTIVATE_NOT_IMPLEMENTED =
     "extension.activate() is not implemented in Diode: activation is driven by the host. " +
     "Extensions that are already active return their exports.";
 
+/**
+ * Upstream ids served by the diode extension that takes their place: extensions look up the upstream one by id
+ * (Svelte, lit-plugin and styled-components configure their tsserver plugins only when they find it). Keys are
+ * lowercase. The real upstream extension, if installed, wins.
+ */
+const EXTENSION_ID_ALIASES: ReadonlyMap<string, string> = new Map([
+    ["vscode.typescript-language-features", "diode.diode-lsp-typescript"],
+]);
+
 export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamespace {
     const exportsById = new Map<string, unknown>();
     /**
@@ -97,8 +106,13 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
             return known as readonly vscode.Extension<void>[];
         },
         // Id case doesn't matter, as in upstream's `ExtensionIdentifier.equals`.
-        getExtension: <T = unknown>(extensionId: string): vscode.Extension<T> | undefined =>
-            byLowerId.get(extensionId.toLowerCase()) as vscode.Extension<T> | undefined,
+        getExtension: <T = unknown>(extensionId: string): vscode.Extension<T> | undefined => {
+            const lowerId = extensionId.toLowerCase();
+            const aliasedId = EXTENSION_ID_ALIASES.get(lowerId);
+            return (byLowerId.get(lowerId) ?? (aliasedId !== undefined ? byLowerId.get(aliasedId) : undefined)) as
+                | vscode.Extension<T>
+                | undefined;
+        },
         onDidChange: changeEmitter.event,
     };
 
