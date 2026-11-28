@@ -102,6 +102,7 @@ export class QuickPickElement extends TUIElement {
     /** The list passes the element to onSelect, not its index. */
     private rowElements: TUIElement[] = [];
     /** The content line of each row: group lines push the rows below them down. */
+    // Stryker disable next-line ArrayDeclaration: equivalent, with no rows the list is zero lines tall, so no click and no page step reads a line from it
     private rowLines: number[] = [];
     private contentLines = 0;
     private suppressActiveNotification = false;
@@ -128,9 +129,9 @@ export class QuickPickElement extends TUIElement {
 
         this.separatorRow = new TUIElement();
 
-        this.list = new ListViewElement({ typeahead: false, groupSeparatorColor: "pickerGroup.border" });
-        // Focus stays in the query line: the list must not take it, and typeahead
-        // would steal the query's own keystrokes to move the cursor.
+        // No `typeahead: false`: the rows carry no `label`, so the list's typeahead has nothing to match.
+        this.list = new ListViewElement({ groupSeparatorColor: "pickerGroup.border" });
+        // Focus stays in the query line: the list must not take it, or it would take the query's keystrokes.
         this.list.focusable = false;
         this.list.onSelect = (element) => {
             this.selectedIndexValue = this.rowElements.indexOf(element);
@@ -379,6 +380,7 @@ export class QuickPickElement extends TUIElement {
         this.inputElement.placeholder = this.placeholder;
         this.inputElement.maskChar = this.password ? MASK_CHAR : undefined;
         const message = this.message;
+        // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent, with no items `totalHeight` leaves the separator and the list no rows and the frame draws no separator on its bottom border
         const hasItems = this.itemsValue.length > 0;
 
         // Services set fields without setters, and syncStructure runs on every layout,
@@ -577,8 +579,7 @@ export class QuickPickElement extends TUIElement {
         if (row < 0 || row >= this.list.layoutSize.height) return null;
         // A group line and the gap under the tail of a scrolled list hold no item.
         const line = this.list.scrollTop + row;
-        // Item `i` sits at most one line per group below line `i`: the search starts there, not from the top of Ctrl+P's thousands.
-        const index = this.rowLines.indexOf(line, Math.max(0, line - (this.contentLines - this.rowLines.length)));
+        const index = this.rowLines.indexOf(line);
         return index < 0 ? null : index;
     }
 

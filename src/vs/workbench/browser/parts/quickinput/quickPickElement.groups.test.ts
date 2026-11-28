@@ -93,6 +93,14 @@ describe("QuickPickElement — groups", () => {
         );
     });
 
+    it("a narrow row cuts the group label after the keybinding has its room, down to the ellipsis", () => {
+        const items = [{ label: "apple-pie", shortcut: "Ctrl+K", separatorLabel: "Fruits" }];
+        expect(render(makePicker(items, 20), 20).getTextAt(new Point(0, 3), 20)).toBe("│ …  Ctrl+K  Frui… │");
+        expect(render(makePicker(items, 14), 14).getTextAt(new Point(0, 3), 14)).toBe("│ …  Ctrl+K… │");
+        // No room even for the ellipsis: no group label, the keybinding stays whole.
+        expect(render(makePicker(items, 12), 12).getTextAt(new Point(0, 3), 12)).toBe("│   Ctrl+K │");
+    });
+
     it("the line is drawn in pickerGroup.border, the label in pickerGroup.foreground", () => {
         const backend = render(makePicker([{ label: "a" }, { label: "b", separatorLabel: "Group" }]));
 

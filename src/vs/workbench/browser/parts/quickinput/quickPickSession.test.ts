@@ -779,6 +779,16 @@ describe("QuickPickSession — groups", () => {
         expect(component.view.items[1]).toBe(GROUPED[1]);
     });
 
+    it("a query of spaces alone is no query: the groups stay, as upstream's `value.trim()`", () => {
+        const { pick, testApp, type } = setup();
+        pick.update({ items: GROUPED });
+        pick.show();
+
+        type(" ");
+        expect(frame(testApp)).toContain("Vegetables");
+        expect(frame(testApp)).toContain("│─");
+    });
+
     it("a list that does not search keeps its groups under any query", () => {
         const { pick, testApp, type } = setup();
         pick.update({ items: GROUPED, matchOnLabel: false });

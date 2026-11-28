@@ -97,8 +97,8 @@ export function buildItemRow(
     if (groupLabel !== "") {
         // Upstream puts it last, after the keybinding. It is cut only once the label is down to its ellipsis.
         const otherMeta = [...before, ...after].reduce((sum, part) => sum + textWidth(part), 0);
-        const shown = truncateEnd(`${GAP}${groupLabel}`, avail - otherMeta - 1);
-        if (shown !== "") after.push(styled(shown, "pickerGroup.foreground"));
+        // Without room even for the ellipsis this is "": a label of zero width.
+        after.push(styled(truncateEnd(`${GAP}${groupLabel}`, avail - otherMeta - 1), "pickerGroup.foreground"));
     }
     const metaWidth = [...before, ...after].reduce((sum, part) => sum + textWidth(part), 0);
 
