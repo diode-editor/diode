@@ -196,6 +196,10 @@ describe("QuickPickElement — groups", () => {
         app.backend.simulateMouse(token({ x: 5, y: FIRST_LINE_Y + 2 }));
         app.backend.simulateMouse(token({ action: "release", x: 5, y: FIRST_LINE_Y + 2 }));
         expect(accepted).toEqual(["b"]);
+
+        app.backend.simulateMouse(token({ x: 5, y: FIRST_LINE_Y }));
+        app.backend.simulateMouse(token({ action: "release", x: 5, y: FIRST_LINE_Y }));
+        expect(accepted).toEqual(["b", "a"]);
     });
 
     it("hover over a line leaves the active row where it is", () => {
