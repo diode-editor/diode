@@ -90,7 +90,7 @@ interface IPluginsFixture {
     untilEntry(present: boolean): Promise<void>;
     untilStarts(count: number): Promise<void>;
     starts(): number;
-    configure(configuration: unknown): Promise<unknown>;
+    configure(configuration: unknown): unknown;
 }
 
 async function openTypescript(
