@@ -30,7 +30,9 @@ export function readTsServerPlugins(
 ): ITsServerPlugin[] {
     const plugins: ITsServerPlugin[] = [];
     for (const extension of extensions) {
-        for (const entry of contributedPlugins(extension.packageJSON)) {
+        const contributed = contributesOf(extension.packageJSON)?.typescriptServerPlugins;
+        if (!Array.isArray(contributed)) continue;
+        for (const entry of contributed) {
             if (!isRecord(entry) || typeof entry.name !== "string") continue;
             if (!isBundledTypeScript && entry.enableForWorkspaceTypeScriptVersions !== true) continue;
             plugins.push({
@@ -45,10 +47,8 @@ export function readTsServerPlugins(
     return plugins;
 }
 
-function contributedPlugins(packageJSON: unknown): readonly unknown[] {
-    if (!isRecord(packageJSON) || !isRecord(packageJSON.contributes)) return [];
-    const plugins = packageJSON.contributes.typescriptServerPlugins;
-    return Array.isArray(plugins) ? plugins : [];
+function contributesOf(packageJSON: unknown): Record<string, unknown> | undefined {
+    return isRecord(packageJSON) && isRecord(packageJSON.contributes) ? packageJSON.contributes : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
