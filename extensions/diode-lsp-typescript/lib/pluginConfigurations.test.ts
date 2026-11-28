@@ -99,7 +99,9 @@ describe("diode-lsp-typescript — pluginConfigurations", () => {
 
     it("getAPI(0).configurePlugin is the command; other versions are undefined", () => {
         const configurations = new PluginConfigurations();
-        const api = typeScriptExtensionApi(configurations);
+        const api = typeScriptExtensionApi((pluginId, configuration) => {
+            configurations.configure(pluginId, configuration);
+        });
         api.getAPI(0)?.configurePlugin("a", { enable: false });
         expect(api.getAPI(1)).toBeUndefined();
         expect(api.getAPI(-1)).toBeUndefined();

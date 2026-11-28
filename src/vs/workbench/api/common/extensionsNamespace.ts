@@ -108,8 +108,7 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
         // Id case doesn't matter, as in upstream's `ExtensionIdentifier.equals`.
         getExtension: <T = unknown>(extensionId: string): vscode.Extension<T> | undefined => {
             const lowerId = extensionId.toLowerCase();
-            const aliasedId = EXTENSION_ID_ALIASES.get(lowerId);
-            return (byLowerId.get(lowerId) ?? (aliasedId !== undefined ? byLowerId.get(aliasedId) : undefined)) as
+            return (byLowerId.get(lowerId) ?? byLowerId.get(EXTENSION_ID_ALIASES.get(lowerId) ?? "")) as
                 | vscode.Extension<T>
                 | undefined;
         },

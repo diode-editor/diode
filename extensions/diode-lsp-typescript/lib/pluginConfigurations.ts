@@ -47,15 +47,6 @@ export interface ITypeScriptExtensionApi {
     getAPI(version: number): ITypeScriptApiV0 | undefined;
 }
 
-export function typeScriptExtensionApi(configurations: PluginConfigurations): ITypeScriptExtensionApi {
-    return {
-        getAPI: (version) =>
-            version === 0
-                ? {
-                      configurePlugin: (pluginId, configuration) => {
-                          configurations.configure(pluginId, configuration);
-                      },
-                  }
-                : undefined,
-    };
+export function typeScriptExtensionApi(configurePlugin: ITypeScriptApiV0["configurePlugin"]): ITypeScriptExtensionApi {
+    return { getAPI: (version) => (version === 0 ? { configurePlugin } : undefined) };
 }

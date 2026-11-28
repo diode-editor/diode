@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
     documentLanguages,
-    initializationPlugins,
     type ITsServerPlugin,
     readTsServerPlugins,
     tsServerPluginsEqual,
@@ -21,7 +20,6 @@ function extension(
 const PLUGIN: ITsServerPlugin = {
     name: "p",
     location: "/ext/a",
-    enableForWorkspaceTypeScriptVersions: true,
     languages: ["svelte"],
 };
 
@@ -38,14 +36,9 @@ describe("diode-lsp-typescript — tsServerPlugins", () => {
             true,
         );
         expect(plugins).toEqual([
-            {
-                name: "one",
-                location: "/ext/a",
-                enableForWorkspaceTypeScriptVersions: false,
-                languages: ["svelte", "vue"],
-            },
-            { name: "two", location: "/ext/a", enableForWorkspaceTypeScriptVersions: true, languages: [] },
-            { name: "three", location: "/ext/b", enableForWorkspaceTypeScriptVersions: false, languages: [] },
+            { name: "one", location: "/ext/a", languages: ["svelte", "vue"] },
+            { name: "two", location: "/ext/a", languages: [] },
+            { name: "three", location: "/ext/b", languages: [] },
         ]);
     });
 
@@ -77,15 +70,12 @@ describe("diode-lsp-typescript — tsServerPlugins", () => {
         expect(plugins).toEqual([]);
     });
 
-    it("equality follows upstream: location, name, the workspace flag and languages in order", () => {
+    it("equality follows upstream: location, name and languages in order", () => {
         expect(tsServerPluginsEqual([PLUGIN], [{ ...PLUGIN, languages: ["svelte"] }])).toBe(true);
         expect(tsServerPluginsEqual([], [])).toBe(true);
         expect(tsServerPluginsEqual([PLUGIN], [])).toBe(false);
         expect(tsServerPluginsEqual([PLUGIN], [{ ...PLUGIN, location: "/ext/b" }])).toBe(false);
         expect(tsServerPluginsEqual([PLUGIN], [{ ...PLUGIN, name: "q" }])).toBe(false);
-        expect(tsServerPluginsEqual([PLUGIN], [{ ...PLUGIN, enableForWorkspaceTypeScriptVersions: false }])).toBe(
-            false,
-        );
         expect(tsServerPluginsEqual([PLUGIN], [{ ...PLUGIN, languages: [] }])).toBe(false);
         expect(tsServerPluginsEqual([PLUGIN], [{ ...PLUGIN, languages: ["vue"] }])).toBe(false);
         const other = { ...PLUGIN, name: "q" };
@@ -100,9 +90,5 @@ describe("diode-lsp-typescript — tsServerPlugins", () => {
             ),
         ).toEqual(["typescript", "javascript", "svelte", "vue"]);
         expect(documentLanguages(["typescript"], [])).toEqual(["typescript"]);
-    });
-
-    it("the server gets name, location and languages", () => {
-        expect(initializationPlugins([PLUGIN])).toEqual([{ name: "p", location: "/ext/a", languages: ["svelte"] }]);
     });
 });

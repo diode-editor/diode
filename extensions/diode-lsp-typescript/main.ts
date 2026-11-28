@@ -35,7 +35,6 @@ import { LANGUAGE_SERVERS, resolveServerCommand } from "./lib/resolveServer.ts";
 import { serverSettings, SYNCHRONIZED_SECTIONS } from "./lib/serverSettings.ts";
 import {
     documentLanguages,
-    initializationPlugins,
     type ITsServerPlugin,
     readTsServerPlugins,
     tsServerPluginsEqual,
@@ -53,10 +52,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
     const configuration = vscode.workspace.getConfiguration("diode.lsp.typescript");
     // Before any early return: with the server off or missing, plugins' callers still get an answer (nothing is sent).
     const pluginConfigurations = new PluginConfigurations();
-    const api = typeScriptExtensionApi(pluginConfigurations);
     const configurePlugin = (pluginName: string, pluginConfiguration: unknown): void => {
         pluginConfigurations.configure(pluginName, pluginConfiguration);
     };
+    const api = typeScriptExtensionApi(configurePlugin);
     context.subscriptions.push(vscode.commands.registerCommand(CONFIGURE_PLUGIN_COMMAND, configurePlugin));
     // The palette commands answer even without a server: "Could not determine TypeScript or JavaScript project".
     const projectClientRef: { current?: LanguageClient } = {};
@@ -110,14 +109,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
         const configuredTsserverPath = configuration.get<string>("tsserverPath", "");
         const tsserverPath = configuredTsserverPath || (resolved.isBundled ? bundledTsserverPath : "");
         // Only into the TypeScript we put there ourselves may every plugin load (upstream: a bundled tsserver).
-        const isBundledTypeScript = configuredTsserverPath === "" && resolved.isBundled && tsserverPath !== "";
+        const isBundledTypeScript = configuredTsserverPath === "" && resolved.isBundled && bundledTsserverPath !== "";
         const readPlugins = (): ITsServerPlugin[] => readTsServerPlugins(vscode.extensions.all, isBundledTypeScript);
 
         const startClient = (plugins: readonly ITsServerPlugin[]): LanguageClient => {
             const initializationOptions = {
                 ...(tsserverPath !== "" ? { tsserver: { path: tsserverPath } } : {}),
                 ...(resolved.isBundled ? { disableAutomaticTypingAcquisition: true } : {}),
-                ...(plugins.length > 0 ? { plugins: initializationPlugins(plugins) } : {}),
+                ...(plugins.length > 0 ? { plugins } : {}),
             };
             // Middleware goes into the options before the client is created.
             const clientRef: { current?: LanguageClient } = {};
@@ -168,10 +167,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
                     // them, and while it runs that registration shadows ours: a configuration must not bypass the
                     // store, or the next server would not get it.
                     executeCommand: (command, args, next) => {
-                        if (command !== CONFIGURE_PLUGIN_COMMAND)
-                            return refactoringEdits.executeCommand(command, args, next);
-                        configurePlugin(args[0] as string, args[1]);
-                        return undefined;
+                        if (command === CONFIGURE_PLUGIN_COMMAND) {
+                            configurePlugin(args[0] as string, args[1]);
+                            return undefined;
+                        }
+                        return refactoringEdits.executeCommand(command, args, next);
                     },
                     workspace: {
                         // The stock payload copies the sections as they are and drops `false`; the server wants its
