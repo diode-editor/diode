@@ -74,7 +74,6 @@ describe("InlineCompletionsService — a snippet item, edges", () => {
         expect(inline().isOpen()).toBe(true);
     }
 
-
     it("a choice tab stop: the ghost shows its first option, Tab selects it", async () => {
         await start("lo", [snippetItem("log(${1|info,warn|})", { range: createRange(0, 0, 0, 2) })]);
         await showGhost();
