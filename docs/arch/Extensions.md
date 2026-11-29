@@ -612,8 +612,12 @@
   с completion, но проще: ОДИН RPC `languages.provideInlineCompletions` пачкой `{handles, …}` (без
   resolve и кэша идентичности — v1 не исполняет `item.command` и не шлёт lifecycle-хуки). Ядро
   склеивает ответы подошедших провайдеров
-  (`ICoreInlineCompletionItem {insertText, filterText?, range?}`; `SnippetString` — текстом со
-  стрипом плейсхолдеров; `selectedCompletionInfo` всегда `undefined` — при открытом suggest-попапе
+  (`ICoreInlineCompletionItem {insertText, snippet?, filterText?, range?}`; `SnippetString` — текстом со
+  стрипом плейсхолдеров плюс сам шаблон в `snippet`: ядро разбирает его `SnippetParser`-ом, призрак — его
+  `toString()`, Tab — `SnippetController2.apply` на диапазон `range.start..каретка` (сессия, одна единица отмены,
+  переменные — `readSnippetVariables`); шаблон из одного текста — обычный текст, как эталонный `snippetInfo:
+  undefined`. `editor.inlineSuggest.suppressInSnippetMode` (дефолт `true`): во время сессии запроса нет вовсе;
+  `selectedCompletionInfo` всегда `undefined` — при открытом suggest-попапе
   ядро ghost не запрашивает, а его закрытие (`CompletionService.onDidClose`: Esc/accept/уход из
   слова) перезапрашивает подсказку без правки). Реестр —
   `ILanguageFeaturesService.inlineCompletionsProvider` (тип

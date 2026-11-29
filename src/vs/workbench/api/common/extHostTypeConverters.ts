@@ -674,10 +674,12 @@ export function serializeInlineCompletionItem(item: unknown): ICoreInlineComplet
     if (typeof item !== "object" || item === null) return null;
     const obj = item as { insertText?: unknown; filterText?: unknown; range?: unknown };
     let insertText: string;
+    let snippet: string | undefined;
     if (typeof obj.insertText === "string") {
         insertText = obj.insertText;
     } else if (obj.insertText instanceof SnippetString) {
-        insertText = stripSnippetPlaceholders(obj.insertText.value);
+        snippet = obj.insertText.value;
+        insertText = stripSnippetPlaceholders(snippet);
     } else {
         return null;
     }
@@ -685,6 +687,7 @@ export function serializeInlineCompletionItem(item: unknown): ICoreInlineComplet
     const range = rangeFrom(obj.range);
     return {
         insertText,
+        ...(snippet === undefined ? {} : { snippet }),
         ...(typeof obj.filterText === "string" ? { filterText: obj.filterText } : {}),
         ...(range === null ? {} : { range }),
     };

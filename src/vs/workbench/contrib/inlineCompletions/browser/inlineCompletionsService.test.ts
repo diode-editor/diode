@@ -250,6 +250,9 @@ function makeService(group: IEditorService, options: ServiceOptions = {}): TestI
         completion,
         configuration,
         languageFeatures,
+        undefined,
+        { get: () => undefined, ensureLoaded: () => Promise.resolve({}) },
+        undefined,
     ) as TestInlineService;
     service.firePopupClose = () => {
         for (const l of [...closeListeners]) l();

@@ -337,6 +337,12 @@ export const editorConfiguration = {
                 "Controls how inline suggestions interact with the suggest widget. If enabled, the suggest widget is " +
                 "not shown automatically when inline suggestions are available.",
         },
+        "editor.inlineSuggest.suppressInSnippetMode": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "Controls whether inline suggestions are suppressed when in snippet mode.",
+        },
         // Upstream's schema is anyOf; we have no anyOf, so three types without enum, and
         // `readQuickSuggestions` validates the modes (garbage → default, like upstream's `validate`).
         "editor.quickSuggestions": {
