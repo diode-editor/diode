@@ -28,7 +28,7 @@ function requestIn(harness: IExtensionHarness): IInlineCompletionRequest {
 }
 
 describe("ExtensionHost — inline completion bridge (subprocess)", () => {
-    it("provideInlineCompletions returns provider items: plain text and a stripped snippet", async () => {
+    it("provideInlineCompletions returns provider items: plain text and a snippet with its stripped text", async () => {
         const harness = await createExtensionTestHarness({
             initialFile: { name: "main.ts", content: "function fib" },
             extensions: [extensionFixture("test.providesInlineCompletion", "providesInlineCompletion.cjs")],
@@ -41,6 +41,7 @@ describe("ExtensionHost — inline completion bridge (subprocess)", () => {
                 { insertText: "(n) {\n    return n;\n}" },
                 {
                     insertText: "fibonacci(n)",
+                    snippet: "fibonacci(${1:n})$0",
                     filterText: "fibonacci",
                     range: { start: { line: 0, character: 9 }, end: { line: 0, character: 12 } },
                 },
