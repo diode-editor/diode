@@ -28,9 +28,11 @@ export const InlineCompletionTriggerKind = {
 export type InlineCompletionTriggerKind =
     (typeof InlineCompletionTriggerKind)[keyof typeof InlineCompletionTriggerKind];
 
-/** The extension host serializes a `SnippetString` into `insertText` with placeholders stripped. */
+/** A `SnippetString` goes as its template with `isSnippet`, as upstream `insertText: { snippet }`. */
 export interface ICoreInlineCompletionItem {
     readonly insertText: string;
+    /** `insertText` is a snippet template: the ghost shows its text, accept inserts it as a snippet. */
+    readonly isSnippet?: true;
     /** Shown only if the replaced text is a prefix of `filterText ?? insertText` (vscode.d.ts contract). */
     readonly filterText?: string;
     /** Within a single line; without it the text is inserted at the request cursor position. */

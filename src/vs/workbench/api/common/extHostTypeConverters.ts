@@ -30,7 +30,6 @@ import type {
 } from "../../../editor/common/languages/iWorkspaceSymbolSource.ts";
 
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
-import { snippetText } from "./extHostSnippetInsert.ts";
 import {
     Diagnostic,
     EndOfLine,
@@ -549,14 +548,6 @@ function readLabelDetails(item: vscode.CompletionItem): { detail?: string; descr
     };
 }
 
-/**
- * The text `insertSnippet` would put in the buffer, with the template as is (`keepWhitespace`), so that `${1:name}`
- * and the escapes of `SnippetString.appendText` do not end up there: for what has no snippet session.
- */
-export function stripSnippetPlaceholders(value: string): string {
-    return snippetText(value);
-}
-
 /** A `SnippetString` goes as its template, as upstream `CompletionItem.from`, and accept inserts it as a snippet. */
 function readInsertText(item: vscode.CompletionItem, label: string): { text: string; isSnippet: boolean } {
     const insert = (item as { insertText?: unknown }).insertText;
@@ -673,18 +664,18 @@ export function serializeInlineCompletionItem(item: unknown): ICoreInlineComplet
     // Stryker disable next-line ConditionalExpression: see above
     if (typeof item !== "object" || item === null) return null;
     const obj = item as { insertText?: unknown; filterText?: unknown; range?: unknown };
-    let insertText: string;
+    let text: Pick<ICoreInlineCompletionItem, "insertText" | "isSnippet">;
     if (typeof obj.insertText === "string") {
-        insertText = obj.insertText;
+        text = { insertText: obj.insertText };
     } else if (obj.insertText instanceof SnippetString) {
-        insertText = stripSnippetPlaceholders(obj.insertText.value);
+        text = { insertText: obj.insertText.value, isSnippet: true };
     } else {
         return null;
     }
-    if (insertText === "") return null;
+    if (text.insertText === "") return null;
     const range = rangeFrom(obj.range);
     return {
-        insertText,
+        ...text,
         ...(typeof obj.filterText === "string" ? { filterText: obj.filterText } : {}),
         ...(range === null ? {} : { range }),
     };

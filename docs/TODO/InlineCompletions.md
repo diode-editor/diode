@@ -140,16 +140,19 @@ docs/arch/Extensions.md («Inline-completion seam»).
   заменяет весь `range` и показывает это в ghost text). Для mid-line подсказок с
   таким `range` это разойдётся с ожиданием провайдера.
 - **Частичное принятие** (`.acceptNextWord` Ctrl+Right / `.acceptNextLine`),
-  `additionalTextEdits`, мульти-курсорные secondary edits — не в охвате.
+  `additionalTextEdits`, мульти-курсорные secondary edits — не в охвате. Когда частичное
+  принятие появится, пункт-сниппет оно принимает целиком, как эталонный `acceptNextWord`.
+- **Пункт с `SnippetString`** (#1292): призрак — текст шаблона, Tab — сниппет-сессия на
+  `range.start`..каретка. Переменные шаблона в призраке пусты (эталонный
+  `SnippetParser.toString()`) и разрешаются при принятии.
 - **Табы в строках-зонах** (`lines[1..]`) выравниваются по колонкам самой
   подсказки, а не экрана (`DisplayLine` строится от текста подсказки); зоны
   игнорируют `scrollLeft` и клиппятся по JS-символам (унаследовано от
   zone-рендера — см. Editor.md). В `lines[0]` этого люфта больше нет: она часть
   композитной строки, и таб добивает до экранной границы.
 - **Настройки** — `enabled`, `delay`, `requestTimeout` (см. выше),
-  `.suppressSuggestions`; `.showToolbar`, `.syntaxHighlightingEnabled` (подсветка
-  фантома токенизатором), `.suppressInSnippetMode`,
-  `.minShowDelay`, `.fontFamily` и inline edits (NES) — нет. Графической
+  `.suppressSuggestions`, `.suppressInSnippetMode` (#1292); `.showToolbar`, `.syntaxHighlightingEnabled` (подсветка
+  фантома токенизатором), `.minShowDelay`, `.fontFamily` и inline edits (NES) — нет. Графической
   страницы настроек нет — только `settings.json` и его автодополнение.
 
 ## Часть 2 — реальный провайдер

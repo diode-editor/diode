@@ -72,7 +72,9 @@ describe("ExtensionHost — SnippetString builders outside insertSnippet (subpro
             CancellationTokenNone,
         );
 
-        expect(items.map((item) => item.insertText)).toEqual(["f() {}"]);
+        // The template goes as is: the core's parser gives the ghost its text.
+        expect(items.map((item) => item.isSnippet)).toEqual([true]);
+        expect(items.map((item) => new SnippetParser().parse(item.insertText).toString())).toEqual(["f() {}"]);
     });
 
     it("[api:SnippetString.appendText] a SnippetTextEdit built with the builders puts the text in the buffer unescaped", async () => {

@@ -8,6 +8,7 @@ import type {
     IInlineCompletionRequest,
 } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { InlineCompletionTriggerKind } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
+import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { IGhostText } from "../../../../editor/common/model/iGhostText.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
 import type { ICursorStateComputer } from "../../../../editor/common/viewModel/trackedSelections.ts";
@@ -250,6 +251,9 @@ function makeService(group: IEditorService, options: ServiceOptions = {}): TestI
         completion,
         configuration,
         languageFeatures,
+        undefined,
+        NULL_LANGUAGE_CONFIGURATION_SERVICE,
+        undefined,
     ) as TestInlineService;
     service.firePopupClose = () => {
         for (const l of [...closeListeners]) l();
