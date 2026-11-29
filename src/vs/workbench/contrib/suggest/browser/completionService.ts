@@ -922,6 +922,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
 
         const command = core.command;
+        // Stryker disable next-line ConditionalExpression: the runner fails on an unhandled error from a microtask, see #275
         if (command !== undefined) {
             // Run after the insertion, outside the current stack (editorconfig's
             // _triggerSuggestAfterDelay reopens the popup).
