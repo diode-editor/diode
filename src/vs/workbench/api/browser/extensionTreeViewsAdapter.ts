@@ -80,8 +80,6 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
     public constructor(private readonly services: IExtensionTreeViewsAdapterServices) {
         const { views, configuration, workspace, menus, contextKeys } = services;
         const decorations = services.decorations ?? NULL_DECORATIONS_SERVICE;
-        // `typeof`: a theme table answers `toString` too.
-        const hasColor = (token: string): boolean => typeof services.colors.resolve(token) === "number";
         this.host = {
             openOnSingleClick: () => configuration.get("workbench.list.openMode") !== "doubleClick",
             expandOnRowClick: () => configuration.get("workbench.tree.expandMode") !== "doubleClick",
@@ -90,7 +88,8 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             notifyError: (message) => {
                 services.notifyError(message);
             },
-            hasColor,
+            // `typeof`: a theme table answers `toString` too.
+            hasColor: (token) => typeof services.colors.resolve(token) === "number",
             relativeDirectory: (uri) => relativeDirectory(workspace, uri),
             icons: services.icons ?? NERD_FONT_ICONS,
             itemMenu: (viewId, contextValue) => this.itemMenu(viewId, contextValue),
@@ -104,15 +103,8 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             },
             executeCommand: (id, args) => services.commands.execute(id, ...args),
             // Upstream reads `explorer.decorations` for the trees too: they have no settings of their own.
-            decoration: (resourceUri, isFolder) => {
-                const shown = shownDecoration(
-                    decorations.getDecoration(Uri.parse(resourceUri), isFolder),
-                    configuration,
-                );
-                if (shown === undefined) return undefined;
-                const { color, badge } = shown;
-                return { color: color !== undefined && hasColor(color) ? color : undefined, badge };
-            },
+            decoration: (resourceUri, isFolder) =>
+                shownDecoration(decorations.getDecoration(Uri.parse(resourceUri), isFolder), configuration),
             onDidChangeDecorations: (listener) => {
                 const store = new DisposableStore();
                 store.add(
