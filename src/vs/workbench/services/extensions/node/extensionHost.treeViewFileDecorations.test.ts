@@ -203,11 +203,7 @@ describe("ExtensionHost — file decorations on extension tree rows", () => {
         tree.focus();
         app.sendKey("ArrowDown");
 
-        const rest = after("a.txt");
-        expect(rest.startsWith("desc")).toBe(true);
-        expect(rest.endsWith("F")).toBe(true);
-        expect(rest).toContain(EDIT);
-        expect(rest.indexOf(EDIT)).toBeGreaterThan(rest.indexOf("desc"));
+        expect(after("a.txt")).toBe(`desc ${EDIT} F`);
     });
 
     it("a narrow sidebar cuts the label's end, the badge stays at the edge", async () => {

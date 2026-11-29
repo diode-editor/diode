@@ -25,6 +25,7 @@ import {
     runMenuEntry,
 } from "../../browser/parts/views/treeItemMenu.ts";
 import { ViewMessageElement } from "../../browser/parts/views/viewMessageElement.ts";
+import type { IShownDecoration } from "../../services/decorations/common/decorationSettings.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type { IWireTreeItem, IWireTreeItemHandleArg, IWireTreeViewReveal } from "../common/treeViewWireTypes.ts";
 
@@ -65,16 +66,10 @@ export interface IExtensionTreeViewHost {
      * with the descendants' for a folder row; `explorer.decorations.colors`/`badges` already applied. The color
      * is a theme token the theme has, so a theme change repaints it without asking the provider again.
      */
-    decoration(resourceUri: string, isFolder: boolean): IRowDecoration | undefined;
+    decoration(resourceUri: string, isFolder: boolean): IShownDecoration | undefined;
     /** A decoration or `explorer.decorations` changed: a tree showing an affected resource is redrawn. */
     readonly onDidChangeDecorations: Event<(resourceUri: string) => boolean>;
     readonly logger?: ILogger;
-}
-
-/** A row's file decoration as the tree draws it. */
-export interface IRowDecoration {
-    readonly color?: string;
-    readonly badge?: string;
 }
 
 /** The host's row: the handle is the key, the item is replaced in place on refresh, so the tree holds one object. */

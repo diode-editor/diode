@@ -44,7 +44,10 @@ interface IMavenTree {
     readonly harness: IExtensionHarness;
     readonly app: TestApp;
     frame(): string;
+    /** The frame's line with `label`, its trailing spaces cut; `""` while there is none. */
+    line(label: string): string;
     click(label: string): void;
+    dispose(): Promise<void>;
     readonly errors: readonly string[];
     readonly viewsLog: readonly string[];
 }
@@ -110,11 +113,6 @@ async function startMaven(writeProject: (root: string) => void): Promise<IMavenT
         fileDecorations: decorations,
         extensions: [registration],
     });
-    const dispose = harness.dispose.bind(harness);
-    harness.dispose = async () => {
-        await dispose();
-        decorations.dispose();
-    };
     // The workbench's `setContext`: the view's `when` reads `vscode-maven:activated`.
     new SetContextCommandContribution(harness.commandRegistry, views.contextKeys);
     writeProject(harness.tmpDir);
@@ -147,7 +145,17 @@ async function startMaven(writeProject: (root: string) => void): Promise<IMavenT
             });
         }
     };
-    return { harness, app, frame, click, errors, viewsLog };
+    const line = (label: string): string =>
+        (
+            frame()
+                .split("\n")
+                .find((candidate) => candidate.includes(label)) ?? ""
+        ).trimEnd();
+    const dispose = async (): Promise<void> => {
+        await harness.dispose();
+        decorations.dispose();
+    };
+    return { harness, app, frame, line, click, dispose, errors, viewsLog };
 }
 
 describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vscjava.vscode-maven tree view", () => {
@@ -182,7 +190,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vscjava.vscode-mav
                 expect(maven.errors).toEqual([]);
                 expect(maven.viewsLog).toEqual([]);
             } finally {
-                await maven.harness.dispose();
+                await maven.dispose();
             }
         },
     );
@@ -204,36 +212,21 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vscjava.vscode-mav
                 await waitUntil("the dependency graph", () => maven.frame().includes(HTTPCLIENT), 90_000);
                 maven.click(HTTPCLIENT);
                 const CONFLICT = "commons-codec:commons-codec:1.11";
-                await waitUntil(
-                    "the conflict's badge",
-                    () =>
-                        (
-                            maven
-                                .frame()
-                                .split("\n")
-                                .find((line) => line.includes(CONFLICT)) ?? ""
-                        )
-                            .trimEnd()
-                            .endsWith("C"),
-                    30_000,
-                );
+                await waitUntil("the conflict's badge", () => maven.line(CONFLICT).endsWith(" C"), 30_000);
 
                 const lines = maven.frame().split("\n");
-                const rowOf = (label: string): number => lines.findIndex((line) => line.includes(label));
-                const badgeColor = (y: number): number | undefined =>
-                    maven.app.backend.getFgAt(new Point(lines[y].trimEnd().length - 1, y));
                 const warning = THEME.getColor("list.warningForeground");
                 for (const label of [HTTPCLIENT, CONFLICT]) {
-                    const y = rowOf(label);
-                    expect(lines[y].trimEnd(), lines.join("\n")).toMatch(/ C$/);
-                    expect(badgeColor(y)).toBe(warning);
+                    const row = maven.line(label);
+                    expect(row, lines.join("\n")).toMatch(/ C$/);
+                    const y = lines.findIndex((candidate) => candidate.includes(label));
+                    expect(maven.app.backend.getFgAt(new Point(row.length - 1, y))).toBe(warning);
                 }
                 // A dependency without a conflict has no badge.
-                const clean = rowOf("org.apache.httpcomponents:httpcore");
-                expect(lines[clean].trimEnd()).not.toMatch(/ [CD]$/);
+                expect(maven.line("org.apache.httpcomponents:httpcore")).not.toMatch(/ [CD]$/);
                 expect(maven.errors).toEqual([]);
             } finally {
-                await maven.harness.dispose();
+                await maven.dispose();
             }
         },
     );

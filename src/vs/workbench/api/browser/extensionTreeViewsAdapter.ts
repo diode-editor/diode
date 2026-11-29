@@ -20,6 +20,7 @@ import type { IWorkspaceContextService } from "../../../platform/workspace/commo
 import type { ViewsService } from "../../browser/parts/views/viewsService.ts";
 import { onDidChangeTreeIndentGuides, treeIndentGuides } from "../../browser/treeIndentGuides.ts";
 import { type IDecorationsService, NULL_DECORATIONS_SERVICE } from "../../services/decorations/common/decorations.ts";
+import { DECORATIONS_SETTING, shownDecoration } from "../../services/decorations/common/decorationSettings.ts";
 import type { IExtensionTreeDataSource, IExtensionTreeViewsSink } from "../common/iExtensionTreeViewsSink.ts";
 import type { IThemeColorResolver } from "../common/iThemeColorResolver.ts";
 import type {
@@ -53,9 +54,6 @@ export interface IExtensionTreeViewsAdapterServices {
     readonly icons?: IProductIconService;
     readonly logger?: ILogger;
 }
-
-const DECORATION_COLORS_SETTING = "explorer.decorations.colors";
-const DECORATION_BADGES_SETTING = "explorer.decorations.badges";
 
 interface IRegisteredTree {
     readonly tree: ExtensionTreeView;
@@ -107,16 +105,13 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             executeCommand: (id, args) => services.commands.execute(id, ...args),
             // Upstream reads `explorer.decorations` for the trees too: they have no settings of their own.
             decoration: (resourceUri, isFolder) => {
-                const decoration = decorations.getDecoration(Uri.parse(resourceUri), isFolder);
-                if (decoration === undefined) return undefined;
-                const { color, badge } = decoration;
-                return {
-                    color:
-                        configuration.get(DECORATION_COLORS_SETTING) && color !== undefined && hasColor(color)
-                            ? color
-                            : undefined,
-                    badge: configuration.get(DECORATION_BADGES_SETTING) ? badge : undefined,
-                };
+                const shown = shownDecoration(
+                    decorations.getDecoration(Uri.parse(resourceUri), isFolder),
+                    configuration,
+                );
+                if (shown === undefined) return undefined;
+                const { color, badge } = shown;
+                return { color: color !== undefined && hasColor(color) ? color : undefined, badge };
             },
             onDidChangeDecorations: (listener) => {
                 const store = new DisposableStore();
@@ -127,7 +122,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
                 );
                 store.add(
                     configuration.onDidChangeConfiguration((event) => {
-                        if (event.affectsConfiguration("explorer.decorations")) listener(() => true);
+                        if (event.affectsConfiguration(DECORATIONS_SETTING)) listener(() => true);
                     }),
                 );
                 return store;

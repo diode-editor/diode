@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
 
-import { findTextCell, frameLine } from "../helpers/frame.ts";
+import { findTextCell, frameToText } from "../helpers/frame.ts";
 
 import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
 
@@ -64,7 +64,7 @@ export default defineScenario({
                 afterLabel(t, "httpclient") === "●",
             { timeoutMs: 20_000 },
         );
-        const text = Array.from({ length: frame.rows }, (_, y) => frameLine(frame, y)).join("\n");
+        const text = frameToText(frame);
         if (afterLabel(text, "logging:1.2") !== "") {
             throw new Error(`a row without a conflict or a duplicate has no badge:\n${text}`);
         }
