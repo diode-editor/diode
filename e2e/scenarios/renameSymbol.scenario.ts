@@ -3,6 +3,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
+
+import { frameToText } from "../helpers/frame.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 
 import { defineScenario } from "./framework.ts";
@@ -50,9 +53,13 @@ export default defineScenario({
         for (let i = 0; i < 18; i++) await editor.sendKey("ArrowRight");
 
         // A cold tsserver answers from the single open file, and rename would miss the closed consumer.
-        // Readiness is a main.ts reference in REFERENCES; keep pressing until it shows: an empty answer opens no panel.
+        // Readiness is a main.ts reference in REFERENCES; keep pressing until it shows. A cold answer is not empty:
+        // it is the defs.ts declaration alone, and the panel opens with it and takes the focus. The command is gated
+        // on `textInputFocus`, so every press after that went nowhere ("is not a command") until the timeout. Each
+        // press starts from the editor.
         await waitUntil(
             async () => {
+                await editor.sendKey("Alt+q");
                 await editor.sendKey("Ctrl+K");
                 await editor.sendKey("Ctrl+R");
                 return editor.captureFrame();
@@ -63,7 +70,12 @@ export default defineScenario({
                     .join("");
                 return text.includes("REFERENCES") && text.includes("const reply = greet");
             },
-            { describe: "closed main.ts reference in the REFERENCES panel", timeoutMs: 120_000, intervalMs: 2000 },
+            {
+                describe: "closed main.ts reference in the REFERENCES panel",
+                timeoutMs: 120_000,
+                intervalMs: 2000,
+                diagnose: (last) => `last frame:\n${frameToText(last as GridSnapshot)}`,
+            },
         );
         await editor.capture("references");
 
