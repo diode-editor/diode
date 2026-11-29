@@ -135,6 +135,32 @@ describe("InlineCompletionsService — a snippet item", () => {
         expect(SnippetController2.get(pane()).isInSnippet).toBe(false);
     });
 
+    it("a template of plain text keeps its lines as they are, as a plain item does", async () => {
+        await start("    if", [snippetItem("if {\n\tx\n}", { range: createRange(0, 4, 0, 6) })]);
+        await showGhost();
+        ctx.testApp.sendKey("Tab");
+        expect(pane().getText()).toBe("    if {\n\tx\n}");
+    });
+
+    it("a plain string item is not a template: `$1` stays text", async () => {
+        await start("co", [{ insertText: "cost $1", range: createRange(0, 0, 0, 2) }]);
+        await showGhost();
+        expect(screen()).toContain("cost $1");
+        ctx.testApp.sendKey("Tab");
+        expect(drawSelections(pane())).toBe("cost $1|");
+    });
+
+    it("the accept of a snippet with no tab stop to stay on does not ask for a suggestion again", async () => {
+        await start("f", [snippetItem("foo()$0", { range: createRange(0, 0, 0, 1) })]);
+        await showGhost();
+        requests.length = 0;
+        ctx.testApp.sendKey("Tab");
+        expect(drawSelections(pane())).toBe("foo()|");
+        expect(SnippetController2.get(pane()).isInSnippet).toBe(false);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(requests).toEqual([]);
+    });
+
     it("$CLIPBOARD is read before the insert", async () => {
         await start("", [snippetItem("say($CLIPBOARD$1)")]);
         await ctx.harness.container.get(ClipboardDIToken).writeText("hi");

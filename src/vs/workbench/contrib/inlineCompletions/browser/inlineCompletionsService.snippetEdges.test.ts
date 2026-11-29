@@ -93,11 +93,11 @@ describe("InlineCompletionsService — a snippet item, edges", () => {
     });
 
     it("non-ASCII text of the template shows and goes in unchanged", async () => {
-        await start("lo", [snippetItem("log(${1:привет}, 🙂)", { range: createRange(0, 0, 0, 2) })]);
+        await start("lo", [snippetItem("log(${1:γειά}, 🙂)", { range: createRange(0, 0, 0, 2) })]);
         await showGhost();
-        expect(screen()).toContain("log(привет, 🙂)");
+        expect(screen()).toContain("log(γειά, 🙂)");
         ctx.testApp.sendKey("Tab");
-        expect(drawSelections(pane())).toBe("log([привет], 🙂)");
+        expect(drawSelections(pane())).toBe("log([γειά], 🙂)");
     });
 
     it("after Escape hides the ghost, Tab is an ordinary Tab and starts no session", async () => {
