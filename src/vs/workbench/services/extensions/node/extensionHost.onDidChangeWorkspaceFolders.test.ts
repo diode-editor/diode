@@ -38,12 +38,17 @@ async function setup() {
     return { harness, other, journal };
 }
 
+/** The price of a subprocess restart under load; the tests get room for it on top of the default 5 s. */
+const RESTART_TIMEOUT_MS = 15_000;
+
 /**
  * The journal has one line per fact, `<what> <pid> <payload>`: the old process activated in `from`, never saw an
  * event, and a different process activated in `to`.
  */
 async function expectRestartedWithoutEvent(journal: () => string[], from: string, to: string): Promise<void> {
-    await expect.poll(journal).toHaveLength(4);
+    // A restart is a new subprocess: its spawn and activation, not one RPC round trip. Under a full local load
+    // (check:diff, Stryker's initial run) that took longer than the default 1 s of `expect.poll`.
+    await expect.poll(journal, { timeout: RESTART_TIMEOUT_MS }).toHaveLength(4);
     const lines = journal().map((line) => line.split(" "));
     expect(lines.map((words) => words.toSpliced(1, 1).join(" "))).toEqual([
         `activate ${from}`,
@@ -54,27 +59,31 @@ async function expectRestartedWithoutEvent(journal: () => string[], from: string
     expect(lines[2]?.[1]).not.toBe(lines[0]?.[1]);
 }
 
-describe("ExtensionHost — workspace.onDidChangeWorkspaceFolders in single-root Diode", () => {
-    it("[api:workspace.onDidChangeWorkspaceFolders] Open Folder: no event in the old subprocess, the restarted extension sees the new folder in activate()", async () => {
-        const { harness, other, journal } = await setup();
-        try {
-            await expect.poll(journal).toHaveLength(2);
-            await harness.openFolder(other);
+describe(
+    "ExtensionHost — workspace.onDidChangeWorkspaceFolders in single-root Diode",
+    { timeout: 2 * RESTART_TIMEOUT_MS },
+    () => {
+        it("[api:workspace.onDidChangeWorkspaceFolders] Open Folder: no event in the old subprocess, the restarted extension sees the new folder in activate()", async () => {
+            const { harness, other, journal } = await setup();
+            try {
+                await expect.poll(journal).toHaveLength(2);
+                await harness.openFolder(other);
 
-            await expectRestartedWithoutEvent(journal, harness.tmpDir, other);
-        } finally {
-            await harness.dispose();
-        }
-    });
+                await expectRestartedWithoutEvent(journal, harness.tmpDir, other);
+            } finally {
+                await harness.dispose();
+            }
+        });
 
-    it("[api:workspace.onDidChangeWorkspaceFolders] updateWorkspaceFolders onto one folder: true, no event, the restarted extension sees the new folder", async () => {
-        const { harness, other, journal } = await setup();
-        try {
-            await expect(harness.commandRegistry.execute("test.replaceFolder", other)).resolves.toBe(true);
+        it("[api:workspace.onDidChangeWorkspaceFolders] updateWorkspaceFolders onto one folder: true, no event, the restarted extension sees the new folder", async () => {
+            const { harness, other, journal } = await setup();
+            try {
+                await expect(harness.commandRegistry.execute("test.replaceFolder", other)).resolves.toBe(true);
 
-            await expectRestartedWithoutEvent(journal, harness.tmpDir, other);
-        } finally {
-            await harness.dispose();
-        }
-    });
-});
+                await expectRestartedWithoutEvent(journal, harness.tmpDir, other);
+            } finally {
+                await harness.dispose();
+            }
+        });
+    },
+);

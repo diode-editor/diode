@@ -82,10 +82,11 @@
   `plain.txt` временного каталога, `stat` файлового сервиса пережил тест (run 44099949637, PR #1193, дифф — виды
   брейкпоинтов отладки); `gh run rerun --failed` зелёный. Лечение — дождаться отложенного `stat` до уборки каталога.
 
-- [ ] `extensionHost.onDidChangeWorkspaceFolders.test.ts`, «updateWorkspaceFolders onto one folder»: `expect.poll`
+- [x] `extensionHost.onDidChangeWorkspaceFolders.test.ts`, «updateWorkspaceFolders onto one folder»: `expect.poll`
   (1 с) видит только две строки журнала первого субпроцесса — перезапуск не успел под полной локальной нагрузкой,
   дважды (`check:diff` и initial test run Stryker'а, PR #1178, дифф — адаптеры отладки расширений); в одиночку
-  зелёный. Лечение — явный срок у `expect.poll` по реальной цене перезапуска.
+  зелёный. Лечение — явный срок у `expect.poll` по реальной цене перезапуска: сделано в #1291 (15 с; там флак
+  трижды уронил `check:diff` и initial run Stryker'а даже с повторами).
 
 - [ ] `testingDecorations.test.ts`, «the progress clock redraws only the editors with a running test»: `vi.waitFor`
   за 1 с увидел лишь 2 разных кадра настоящего 100-мс тикера `ProgressService` под coverage (run 42780424813,
