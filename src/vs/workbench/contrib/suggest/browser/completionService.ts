@@ -32,20 +32,22 @@ import {
     CompletionTriggerKind,
     isCompletionItemRanges,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
-import {
-    type ILanguageConfigurationService,
-    LanguageConfigurationServiceDIToken,
-} from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { type StandardTokenType, standardTokenTypeAt } from "../../../../editor/common/languages/standardTokenType.ts";
 import type { ITextDocument } from "../../../../editor/common/model/iTextDocument.ts";
 import { TrackedRangeStickiness } from "../../../../editor/common/model/trackedDecorations.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
-import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import { adjustTextWhitespace } from "../../../../editor/contrib/snippet/browser/snippetSession.ts";
-import { leadingWhitespaceBefore } from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
-import { ClipboardDIToken, type IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
+import {
+    type ISnippetVariableServices,
+    type ISnippetVariableSources,
+    leadingWhitespaceBefore,
+    readSnippetVariables,
+    snippetVariablesNow,
+} from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -55,7 +57,6 @@ import type { ContextKeyService } from "../../../../platform/contextkey/common/c
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IStateService } from "../../../../platform/state/common/iStateService.ts";
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { SUGGEST_DETAILS_VISIBLE_STATE } from "../../../common/stateKeys.ts";
@@ -156,6 +157,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private readonly state: IStateService;
     private readonly languageFeatures: ILanguageFeaturesService;
     private readonly configuration: IConfigurationService;
+    private readonly snippetVariables: ISnippetVariableServices;
     private inlineSuggestions: IInlineSuggestionsState | null = null;
     private readonly waitForInline = this.register(new MutableDisposable<DisposableStore>());
     private activeEditor: TextEditorPane | null = null;
@@ -197,11 +199,12 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         focusTracker: FocusTracker,
         languageFeatures: ILanguageFeaturesService,
         configuration: IConfigurationService,
-        private readonly clipboard: Pick<IClipboard, "readText">,
-        private readonly languageConfigurations: Pick<ILanguageConfigurationService, "get">,
-        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace" | "getWorkspaceFolder">,
+        clipboard: ISnippetVariableServices["clipboard"],
+        languageConfigurations: ISnippetVariableServices["languageConfigurations"],
+        workspace: ISnippetVariableServices["workspace"],
     ) {
         super();
+        this.snippetVariables = { clipboard, languageConfigurations, workspace };
         this.configuration = configuration;
         this.component = component;
         this.group = group;
@@ -862,29 +865,31 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const resolve = this.resolverOf(core);
         // Edits that came in the list itself (gopls) apply right away — upstream doesn't wait
         // for resolve in this case (`suggestController`, "sync additional edits").
-        const hasEdits = core.additionalEdits !== undefined || id === undefined || resolve === undefined;
-        if (beforeTyping) {
-            // The character is typed right after: nothing is waited for, the clipboard of `$CLIPBOARD` neither.
-            if (hasEdits) this.applyAccept(editor, ranges, core, core.additionalEdits ?? []);
-            else this.acceptBeforeTyping(editor, ranges, core, id, resolve);
+        // A commit character is typed right after: nothing is waited for, `$CLIPBOARD` stays empty. Deviation: upstream
+        // reads the clipboard with the list, when one of its snippets needs it.
+        const insert = (additionalEdits: readonly ITextEdit[]): void => {
+            if (!isSnippet(core) || beforeTyping) {
+                this.applyAccept(editor, ranges, core, additionalEdits);
+                return;
+            }
+            void readSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, core.insertText).then(
+                (variables) => {
+                    this.applyAccept(editor, ranges, core, additionalEdits, variables);
+                },
+            );
+        };
+        if (id === undefined || resolve === undefined || core.additionalEdits !== undefined) {
+            insert(core.additionalEdits ?? []);
             return;
         }
-        // Deviation: upstream reads the clipboard with the list, when one of its snippets needs it; here on accept.
-        const clipboardText =
-            isSnippet(core) && SnippetParser.guessNeedsClipboard(core.insertText)
-                ? this.clipboard.readText()
-                : undefined;
-        if (hasEdits && clipboardText === undefined) {
-            this.applyAccept(editor, ranges, core, core.additionalEdits ?? []);
+        if (beforeTyping) {
+            this.acceptBeforeTyping(editor, ranges, core, id, resolve);
             return;
         }
         // The server returns auto-import edits only on resolve, and the details panel is usually hidden.
         // Wait briefly: insertion must not hang on a silent server.
-        const additionalEdits = hasEdits
-            ? core.additionalEdits
-            : this.resolveItem(id, resolve, ACCEPT_RESOLVE_TIMEOUT_MS).then((resolved) => resolved?.additionalEdits);
-        void Promise.all([additionalEdits, clipboardText]).then(([edits, clipboard]) => {
-            this.applyAccept(editor, ranges, core, edits ?? [], clipboard);
+        void this.resolveItem(id, resolve, ACCEPT_RESOLVE_TIMEOUT_MS).then((resolved) => {
+            insert(resolved?.additionalEdits ?? []);
         });
     }
 
@@ -897,10 +902,16 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         ranges: readonly IRange[],
         core: ICoreCompletionItem,
         additionalEdits: readonly ITextEdit[],
-        clipboardText?: string,
+        variables?: ISnippetVariableSources,
     ): void {
         if (isSnippet(core)) {
-            this.insertSnippet(editor, ranges, core, additionalEdits, clipboardText);
+            this.insertSnippet(
+                editor,
+                ranges,
+                core,
+                additionalEdits,
+                variables ?? snippetVariablesNow(this.snippetVariables, editor.uri, editor.languageId),
+            );
         } else {
             this.insertText(editor, ranges, core, additionalEdits);
         }
@@ -954,7 +965,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         ranges: readonly IRange[],
         core: ICoreCompletionItem,
         additionalEdits: readonly ITextEdit[],
-        clipboardText: string | undefined,
+        variables: ISnippetVariableSources,
     ): void {
         const document = editor.model.document;
         let targets = ranges;
@@ -973,12 +984,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             {
                 keepWhitespace: keepsWhitespace(core),
                 undoStopBefore: !withCompanions,
-                variables: {
-                    resource: editor.uri,
-                    clipboardText,
-                    comments: this.languageConfigurations.get(editor.languageId)?.comments,
-                    workspace: this.workspace,
-                },
+                variables,
             },
         );
     }

@@ -62,16 +62,16 @@ describe("CompletionService — a snippet item", () => {
 
     async function acceptFirst(items: readonly ICoreCompletionItem[]): Promise<void> {
         register(items);
+        const before = pane().getText();
         await ctx.completion.trigger();
         expect(ctx.completion.isOpen()).toBe(true);
         ctx.testApp.sendKey("Enter");
-        // The clipboard and resolve are awaited before the insert.
+        // The snippet variables and resolve are awaited before the insert.
         await vi.waitFor(() => {
-            expect(pane().getText()).not.toBe(textBefore);
+            expect(pane().getText()).not.toBe(before);
         });
     }
 
-    let textBefore = "";
     function screen(): string {
         ctx.testApp.render();
         return ctx.testApp.backend.screenToString();
@@ -79,7 +79,6 @@ describe("CompletionService — a snippet item", () => {
 
     it("the caret lands on the first tab stop, typing fills its mirrors, Tab and Shift+Tab move, Escape leaves", async () => {
         start("fo");
-        textBefore = pane().getText();
         await acceptFirst([snippetItem("for", FOR_LOOP)]);
         expect(drawSelections(pane())).toBe("for ([i] = 0; [i] < n; [i]++) {\n    \n}");
         typeText(ctx.testApp, "k");
@@ -96,7 +95,6 @@ describe("CompletionService — a snippet item", () => {
 
     it("Tab past the last tab stop puts the caret on `$0` and ends the session", async () => {
         start("fo");
-        textBefore = pane().getText();
         await acceptFirst([snippetItem("for", FOR_LOOP)]);
         ctx.testApp.sendKey("Tab");
         ctx.testApp.sendKey("Tab");
@@ -106,14 +104,12 @@ describe("CompletionService — a snippet item", () => {
 
     it("the lines of the snippet get the indentation of the caret's line", async () => {
         start("    fo");
-        textBefore = pane().getText();
         await acceptFirst([snippetItem("for", "for {\n\t$1\n}")]);
         expect(drawSelections(pane())).toBe("    for {\n        |\n    }");
     });
 
     it("keepWhitespace inserts the lines as they are", async () => {
         start("    fo");
-        textBefore = pane().getText();
         await acceptFirst([
             snippetItem("for", "for {\n$1\n}", {
                 insertTextRules:
@@ -125,7 +121,6 @@ describe("CompletionService — a snippet item", () => {
 
     it("a snippet without tab stops leaves the caret on `$0`, with no session", async () => {
         start("fo");
-        textBefore = pane().getText();
         await acceptFirst([snippetItem("foo", "foo($0)")]);
         expect(drawSelections(pane())).toBe("foo(|)");
         expect(SnippetController2.get(pane()).isInSnippet).toBe(false);
@@ -133,7 +128,6 @@ describe("CompletionService — a snippet item", () => {
 
     it("an item without the bit goes in as text: `$1` stays", async () => {
         start("fo");
-        textBefore = pane().getText();
         await acceptFirst([{ label: "foo", insertText: "foo($1)" }]);
         expect(drawSelections(pane())).toBe("foo($1)|");
         expect(SnippetController2.get(pane()).isInSnippet).toBe(false);
@@ -152,41 +146,29 @@ describe("CompletionService — a snippet item", () => {
                 }),
         });
         ctx.testApp.sendKey("Enter");
-        expect(drawSelections(pane())).toBe("for([x])\nfor([x])");
+        await vi.waitFor(() => {
+            expect(drawSelections(pane())).toBe("for([x])\nfor([x])");
+        });
         typeText(ctx.testApp, "y");
         expect(pane().getText()).toBe("for(y)\nfor(y)");
     });
 
-    it("one Ctrl+Z takes back the snippet together with the item's additional edits", async () => {
-        start("\nfo");
-        textBefore = pane().getText();
-        await acceptFirst([
-            snippetItem("for", "for(${1:x})", {
-                additionalEdits: [{ range: createRange(0, 0, 0, 0), text: "import x;" }],
-            }),
-        ]);
-        // The import moved nothing on its line; the ranges follow it anyway.
-        expect(drawSelections(pane())).toBe("import x;\nfor([x])");
-        expect(SnippetController2.get(pane()).isInSnippet).toBe(true);
-        ctx.testApp.sendKey("Ctrl+Z");
-        expect(pane().getText()).toBe("\nfo");
-        expect(SnippetController2.get(pane()).isInSnippet).toBe(false);
-    });
-
-    it("an additional edit that adds a line above moves the snippet's range with it", async () => {
+    it("an additional edit above moves the snippet's range; one Ctrl+Z takes back both", async () => {
         start("fo");
-        textBefore = pane().getText();
         await acceptFirst([
             snippetItem("for", "for(${1:x})", {
                 additionalEdits: [{ range: createRange(0, 0, 0, 0), text: "import x;\n" }],
             }),
         ]);
         expect(drawSelections(pane())).toBe("import x;\nfor([x])");
+        expect(SnippetController2.get(pane()).isInSnippet).toBe(true);
+        ctx.testApp.sendKey("Ctrl+Z");
+        expect(pane().getText()).toBe("fo");
+        expect(SnippetController2.get(pane()).isInSnippet).toBe(false);
     });
 
     it("edits from resolve go in with the snippet", async () => {
         start("fo");
-        textBefore = pane().getText();
         register([snippetItem("for", "for(${1:x})", { id: "1" })], () =>
             Promise.resolve({ additionalEdits: [{ range: createRange(0, 0, 0, 0), text: "import x;\n" }] }),
         );
@@ -200,14 +182,12 @@ describe("CompletionService — a snippet item", () => {
     it("variables resolve: the file name and the clipboard", async () => {
         start("fo");
         await ctx.harness.container.get(ClipboardDIToken).writeText("copied");
-        textBefore = pane().getText();
         await acceptFirst([snippetItem("for", "$TM_FILENAME $CLIPBOARD $1")]);
         expect(drawSelections(pane())).toBe("file.txt copied |");
     });
 
     it("a choice opens its own list once the completion list has closed", async () => {
         start("fo");
-        textBefore = pane().getText();
         await acceptFirst([snippetItem("for", "${1|let,const|} x")]);
         await vi.waitFor(() => {
             expect(ctx.completion.isOpen()).toBe(true);
@@ -229,7 +209,6 @@ describe("CompletionService — a snippet item", () => {
         ctx.harness.container.get(CommandRegistryDIToken).register("test.afterSnippet", () => {
             seen.push(pane().getText());
         });
-        textBefore = pane().getText();
         await acceptFirst([snippetItem("for", "for(${1:x})", { command: { command: "test.afterSnippet" } })]);
         await vi.waitFor(() => {
             expect(seen).toEqual(["for(x)"]);
@@ -245,7 +224,6 @@ describe("CompletionService — a snippet item", () => {
             await ctx.harness.container
                 .get(IConfigurationServiceDIToken)
                 .updateValue("editor.quickSuggestionsDelay", 0);
-            textBefore = pane().getText();
             await acceptFirst([snippetItem("for", "for(${1:x})"), { label: "foobar", insertText: "foobar" }]);
             typeText(ctx.testApp, "f");
         }

@@ -74,13 +74,14 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vscjava.vscode-mav
                 await harness.host.activateByEvent("workspaceContains:**/pom.xml");
                 const editor = harness.group.getActiveEditor() as TextEditorPane<TextFileModel> | null;
                 if (editor === null) throw new Error("no active editor");
-                const target = { uri: Uri.file(file), languageId: "xml" };
+                const fileUri = Uri.file(file);
+                const target = { uri: fileUri, languageId: "xml" };
                 await waitUntil(
                     "the pom completion provider",
                     () => harness.languageFeatures.completionProvider.has(target),
                     60_000,
                 );
-                const uri = Uri.file(file).toString();
+                const uri = fileUri.toString();
                 const request = {
                     uri,
                     languageId: "xml",
