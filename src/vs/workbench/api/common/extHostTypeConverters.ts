@@ -61,6 +61,7 @@ import type {
     IWireLinkedEditingRanges,
     IWireSelection,
     IWireWorkspaceEditOp,
+    IWireWorkspaceTextEdit,
     SerializedColor,
     SerializedDecorationAttachmentRenderOptions,
     SerializedDecorationInstanceRenderOptions,
@@ -1049,10 +1050,17 @@ export function serializeWillSaveTextEdit(edit: TextEdit): WireTextEdit | null {
     return serializeTextEdit(edit);
 }
 
-/** A snippet edit becomes text (no tab stops); a pure EOL edit becomes `null`. */
-function serializeWorkspaceTextEdit(edit: TextEdit | SnippetTextEdit, range: IRange): IWireEditorEdit | null {
+/** A snippet edit keeps its raw template (upstream's converter); a pure EOL edit becomes `null`. */
+function serializeWorkspaceTextEdit(edit: TextEdit | SnippetTextEdit, range: IRange): IWireWorkspaceTextEdit | null {
     if (edit instanceof SnippetTextEdit) {
-        return { range, text: stripSnippetPlaceholders(edit.snippet.value) };
+        // The host's parser drops a `keepWhitespace` that is not a boolean.
+        const { keepWhitespace } = edit;
+        return {
+            range,
+            text: edit.snippet.value,
+            insertAsSnippet: true,
+            ...(keepWhitespace === undefined ? {} : { keepWhitespace }),
+        };
     }
     if (edit.newEol !== undefined && edit.newText === "" && edit.range.isEmpty) return null;
     return { range, text: edit.newText };
@@ -1067,7 +1075,7 @@ export function serializeWorkspaceEdit(edit: WorkspaceEdit): IWireWorkspaceEditO
     const ops: IWireWorkspaceEditOp[] = [];
     for (const op of edit.operations()) {
         if (op.kind === "text") {
-            const edits: IWireEditorEdit[] = [];
+            const edits: IWireWorkspaceTextEdit[] = [];
             let broken = false;
             let setEndOfLine: 1 | 2 | undefined;
             for (const item of op.edits) {

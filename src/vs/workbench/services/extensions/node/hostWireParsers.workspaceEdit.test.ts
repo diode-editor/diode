@@ -25,6 +25,35 @@ describe("parseWireApplyWorkspaceEditParams", () => {
         ]);
     });
 
+    it("a snippet edit keeps its flags; garbage in them, or next to a broken edit, is dropped", () => {
+        expect(
+            parseWireApplyWorkspaceEditParams({
+                ops: [
+                    {
+                        kind: "text",
+                        resource: "file:///a.ts",
+                        edits: [
+                            { text: "broken" },
+                            { ...EDIT, insertAsSnippet: true, keepWhitespace: false },
+                            { ...EDIT, insertAsSnippet: true, keepWhitespace: "yes" },
+                            { ...EDIT, insertAsSnippet: "yes", keepWhitespace: true },
+                        ],
+                    },
+                ],
+            }),
+        ).toStrictEqual([
+            {
+                kind: "text",
+                resource: "file:///a.ts",
+                edits: [
+                    { ...EDIT, insertAsSnippet: true, keepWhitespace: false },
+                    { ...EDIT, insertAsSnippet: true },
+                    EDIT,
+                ],
+            },
+        ]);
+    });
+
     it("each option comes through on its own", () => {
         expect(
             parseWireApplyWorkspaceEditParams({

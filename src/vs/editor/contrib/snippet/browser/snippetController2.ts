@@ -145,7 +145,9 @@ export class SnippetController2 {
         if (session === null) return true;
         this.sessionStore.add(
             document.onDidChangeModelContent((event) => {
-                if (event.isFlush) this.cancel();
+                // Deviation: an undo of a workspace edit's step has no acting view, and the line-based remap may
+                // leave the selections where they were — upstream's undo restores them, and `_updateState` sees it.
+                if (event.isFlush || this.versionBeforeInsert === document.alternativeVersionId) this.cancel();
                 else this.publishTabstops(session);
             }),
         );
