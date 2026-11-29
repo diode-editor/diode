@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionHost.svelte.tsPlugin.test.ts`, «Enable on Svelte's question…»: `until(the TypeScript server) timed out
+  after 90000ms` под покрытием в CI (run 46299587307, PR #1301, дифф — сниппеты в inline completions, TS-сервера не
+  касается).
 - [ ] `fileSink.test.ts`, «serializes Error with stack»: файл лога ещё пуст в момент чтения (`expected '' to contain
   '[ERROR]'`) под покрытием в CI (run 45790209222, PR #1273, дифф — заголовок Search, логирования не касается);
   `main` на той же базе зелёный. Видимо, запись не успела дойти до диска на нагруженном раннере.
