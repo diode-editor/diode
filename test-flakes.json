@@ -11,15 +11,6 @@
             "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes (run 46259453512, PR #1289, whose diff is the rename-symbol scenario); together with the bufbuild.vscode-buf marketplace check, as in runs 46201872433 and 46227498578; main green"
         },
         {
-            "file": "e2e/marketplace/marketplace.test.ts",
-            "test": "marketplace: published extensions on the current code > bufbuild.vscode-buf@0.8.19 installs from the marketplace and works in the editor",
-            "action": "retry",
-            "platforms": [
-                "linux"
-            ],
-            "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms (run 46259453512, PR #1289; runs 46201872433, 46227498578); fails together with the buf-lsp scenario; main green"
-        },
-        {
             "file": "e2e/scenarios/quickOpenHistory.scenario.ts",
             "test": "quick-open-history",
             "action": "retry",
