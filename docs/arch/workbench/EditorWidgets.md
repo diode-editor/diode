@@ -133,8 +133,16 @@
 - **Отступы** (эталон вставляет пункт сниппетом с `adjustWhitespace`): строки 2+ многострочного
   `insertText` получают ведущие пробелы текущей строки, нормализованные по `tabSize`/`insertSpaces`
   редактора (`adjustTextWhitespace` в `snippetSession.ts`); `keepWhitespace` — вставка как есть.
+- **Пункт-сниппет** (`insertTextRules & InsertAsSnippet`, #1290) идёт через `SnippetController2.apply` по всем
+  кареткам — сессия, как у `insertSnippet`. `additionalEdits` применяются первыми (`undoStopAfter: false`), сниппет
+  за ними (`undoStopBefore: false`) — один шаг undo; диапазоны вставки переживают правки-спутники трекнутыми
+  декорациями (импорт строкой выше их сдвигает). Переменные — файл, язык (комментарии из уже загруженной
+  конфигурации), workspace; буфер обмена читается при принятии, если шаблону он нужен (отступление: эталон читает
+  его при построении списка), а принятие commit character-ом не ждёт ничего, и `$CLIPBOARD` там пуст. Обычный
+  текст вставляется по-прежнему одной правкой. `editor.suggest.snippetsPreventQuickSuggestions` (дефолт `false`)
+  глушит quick suggest, пока идёт сессия.
 - Не сделано: режим `inline` (попап просто не открывает), провайдерский `suppressSuggestions`,
-  `snippetsPreventQuickSuggestions`, retrigger при переходе к новому слову (`_onNewContext`).
+  retrigger при переходе к новому слову (`_onNewContext`).
 
 ### Choice сниппета: эксклюзивный провайдер
 

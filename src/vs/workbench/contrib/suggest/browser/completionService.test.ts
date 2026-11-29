@@ -23,10 +23,12 @@ import type {
     ICoreResolvedCompletion,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
 import { CompletionTriggerKind } from "../../../../editor/common/languages/iCompletionSource.ts";
+import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
 import { LineTokens } from "../../../../editor/common/tokens/lineTokens.ts";
 import { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
+import { InMemoryClipboard } from "../../../../platform/clipboard/common/inMemoryClipboard.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { ConfigurationRegistry } from "../../../../platform/configuration/common/configurationRegistry.ts";
 import { isValidConfigurationValue } from "../../../../platform/configuration/common/configurationValidation.ts";
@@ -36,6 +38,7 @@ import type {
 } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import type { IStateDescriptor, IStateService } from "../../../../platform/state/common/iStateService.ts";
+import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { CONFIGURATION_CONTRIBUTIONS } from "../../../common/configuration/configurationContributions.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
@@ -302,6 +305,9 @@ function newService(
         focusTracker,
         languageFeatures,
         makeConfiguration(settings),
+        new InMemoryClipboard(),
+        NULL_LANGUAGE_CONFIGURATION_SERVICE,
+        new WorkspaceContextService(),
     );
     settingsOf.set(service, settings);
     return service;

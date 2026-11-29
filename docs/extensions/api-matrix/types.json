@@ -927,8 +927,7 @@
       "class": "ok"
     },
     "CompletionItem.insertText": {
-      "class": "B",
-      "note": "a SnippetString goes in as plain text, without a snippet session"
+      "class": "ok"
     },
     "CompletionItem.keepWhitespace": {
       "class": "ok"

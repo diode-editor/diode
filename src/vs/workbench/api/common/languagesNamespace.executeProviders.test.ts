@@ -17,6 +17,7 @@ import {
     MarkdownString,
     Position,
     Range,
+    SnippetString,
     Uri,
     WorkspaceEdit,
 } from "./vscodeTypes.ts";
@@ -146,6 +147,18 @@ describe("vscode.executeCompletionItemProvider", () => {
 
         expect(list.items[1]).toBe(item);
         expect(list.items.map((i) => i.label)).toEqual(["b", "a"]);
+    });
+
+    it("a snippet item comes back with its SnippetString insertText", async () => {
+        const { languages, executeProviders, doc } = setup();
+        const item = new CompletionItem("for");
+        item.insertText = new SnippetString("for ($1) {$0}");
+        languages.registerCompletionItemProvider("json", completions([item]));
+
+        const list = await executeProviders.completionItems(doc, AT, undefined, undefined);
+
+        expect(list.items[0].insertText).toBeInstanceOf(SnippetString);
+        expect((list.items[0].insertText as SnippetString).value).toBe("for ($1) {$0}");
     });
 });
 

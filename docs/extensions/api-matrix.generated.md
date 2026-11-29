@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1470 |
+| ok | 1471 |
 | A | 11 |
-| B | 167 |
+| B | 166 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 247 |
+| test | 248 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -680,7 +680,7 @@ Proposed API or a false hit: class X when real.
 | `CompletionItem.detail` | ok |  | 0 | 0 | bradlc.vscode-tailwindcss |
 | `CompletionItem.documentation` | ok |  | 0 | 0 | bradlc.vscode-tailwindcss |
 | `CompletionItem.filterText` | ok |  | 0 | 0 |  |
-| `CompletionItem.insertText` | B |  | 0 | 0 | bradlc.vscode-tailwindcss, redhat.vscode-yaml |
+| `CompletionItem.insertText` | ok | yes | 0 | 0 | bradlc.vscode-tailwindcss, redhat.vscode-yaml |
 | `CompletionItem.keepWhitespace` | ok | yes | 0 | 0 |  |
 | `CompletionItem.kind` | ok |  | 0 | 0 | bradlc.vscode-tailwindcss, christian-kohler.npm-intellisense, redhat.vscode-yaml |
 | `CompletionItem.label` | ok |  | 0 | 0 | bradlc.vscode-tailwindcss, christian-kohler.npm-intellisense, redhat.vscode-yaml |

@@ -33,11 +33,19 @@ import {
     isCompletionItemRanges,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
 import { type StandardTokenType, standardTokenTypeAt } from "../../../../editor/common/languages/standardTokenType.ts";
+import {
+    type ILanguageConfigurationService,
+    LanguageConfigurationServiceDIToken,
+} from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ITextDocument } from "../../../../editor/common/model/iTextDocument.ts";
+import { TrackedRangeStickiness } from "../../../../editor/common/model/trackedDecorations.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
+import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import { adjustTextWhitespace } from "../../../../editor/contrib/snippet/browser/snippetSession.ts";
 import { leadingWhitespaceBefore } from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import { ClipboardDIToken, type IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -47,6 +55,8 @@ import type { ContextKeyService } from "../../../../platform/contextkey/common/c
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IStateService } from "../../../../platform/state/common/iStateService.ts";
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
+import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { SUGGEST_DETAILS_VISIBLE_STATE } from "../../../common/stateKeys.ts";
 import { bindActiveEditor } from "../../../services/editor/browser/activeEditorBinding.ts";
@@ -68,6 +78,20 @@ import type { SuggestComponent } from "./suggestComponent.ts";
 import { SuggestComponentDIToken } from "./suggestComponent.ts";
 
 export const CompletionServiceDIToken = token<CompletionService>("CompletionService");
+
+/** Where an accept range is while the companion edits move it. */
+const ACCEPT_RANGE_DECORATION = {
+    description: "suggest-accept-range",
+    stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+};
+
+function isSnippet(core: ICoreCompletionItem): boolean {
+    return ((core.insertTextRules ?? 0) & CompletionItemInsertTextRule.InsertAsSnippet) !== 0;
+}
+
+function keepsWhitespace(core: ICoreCompletionItem): boolean {
+    return ((core.insertTextRules ?? 0) & CompletionItemInsertTextRule.KeepWhitespace) !== 0;
+}
 
 /**
  * Letters of any script, like upstream `DEFAULT_WORD_REGEXP`: with ASCII `\w`, quick suggest flickered
@@ -121,6 +145,9 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         FocusTrackerDIToken,
         LanguageFeaturesServiceDIToken,
         IConfigurationServiceDIToken,
+        ClipboardDIToken,
+        LanguageConfigurationServiceDIToken,
+        IWorkspaceContextServiceDIToken,
     ] as const;
 
     private readonly component: SuggestComponent;
@@ -170,6 +197,9 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         focusTracker: FocusTracker,
         languageFeatures: ILanguageFeaturesService,
         configuration: IConfigurationService,
+        private readonly clipboard: Pick<IClipboard, "readText">,
+        private readonly languageConfigurations: Pick<ILanguageConfigurationService, "get">,
+        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace" | "getWorkspaceFolder">,
     ) {
         super();
         this.configuration = configuration;
@@ -619,6 +649,14 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         if (this.isOpen()) return;
         // Guards against a silent editor change with no event (with an event, close cancels the schedule).
         if (this.group.getActiveEditor() !== editor) return;
+        if (
+            this.configuration.get("editor.suggest.snippetsPreventQuickSuggestions", {
+                overrideIdentifier: editor.languageId,
+            }) &&
+            SnippetController2.get(editor).isInSnippet
+        ) {
+            return;
+        }
         // A selection and multi-cursor are cut off by trigger() and by the wait's finish.
         const caret = editor.viewState.selections[0].active;
         if (!shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character)) return;
@@ -824,18 +862,29 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const resolve = this.resolverOf(core);
         // Edits that came in the list itself (gopls) apply right away — upstream doesn't wait
         // for resolve in this case (`suggestController`, "sync additional edits").
-        if (core.additionalEdits !== undefined || id === undefined || resolve === undefined) {
-            this.applyAccept(editor, ranges, core, core.additionalEdits ?? []);
+        const hasEdits = core.additionalEdits !== undefined || id === undefined || resolve === undefined;
+        if (beforeTyping) {
+            // The character is typed right after: nothing is waited for, the clipboard of `$CLIPBOARD` neither.
+            if (hasEdits) this.applyAccept(editor, ranges, core, core.additionalEdits ?? []);
+            else this.acceptBeforeTyping(editor, ranges, core, id, resolve);
             return;
         }
-        if (beforeTyping) {
-            this.acceptBeforeTyping(editor, ranges, core, id, resolve);
+        // Deviation: upstream reads the clipboard with the list, when one of its snippets needs it; here on accept.
+        const clipboardText =
+            isSnippet(core) && SnippetParser.guessNeedsClipboard(core.insertText)
+                ? this.clipboard.readText()
+                : undefined;
+        if (hasEdits && clipboardText === undefined) {
+            this.applyAccept(editor, ranges, core, core.additionalEdits ?? []);
             return;
         }
         // The server returns auto-import edits only on resolve, and the details panel is usually hidden.
         // Wait briefly: insertion must not hang on a silent server.
-        void this.resolveItem(id, resolve, ACCEPT_RESOLVE_TIMEOUT_MS).then((resolved) => {
-            this.applyAccept(editor, ranges, core, resolved?.additionalEdits ?? []);
+        const additionalEdits = hasEdits
+            ? core.additionalEdits
+            : this.resolveItem(id, resolve, ACCEPT_RESOLVE_TIMEOUT_MS).then((resolved) => resolved?.additionalEdits);
+        void Promise.all([additionalEdits, clipboardText]).then(([edits, clipboard]) => {
+            this.applyAccept(editor, ranges, core, edits ?? [], clipboard);
         });
     }
 
@@ -848,27 +897,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         ranges: readonly IRange[],
         core: ICoreCompletionItem,
         additionalEdits: readonly ITextEdit[],
+        clipboardText?: string,
     ): void {
-        // Upstream inserts every item as a snippet: `adjustWhitespace` unless the item keeps its whitespace.
-        const { viewState } = editor;
-        const textAt =
-            ((core.insertTextRules ?? 0) & CompletionItemInsertTextRule.KeepWhitespace) === 0
-                ? (range: IRange): string =>
-                      adjustTextWhitespace(
-                          core.insertText,
-                          leadingWhitespaceBefore(viewState.document, range.start),
-                          viewState,
-                      )
-                : (): string => core.insertText;
-        // The edit below synchronously calls onCaretChanged — don't let it auto-reopen the popup.
-        editor.applyExternalEdits(
-            [...ranges.map((range) => createTextEdit(range, textAt(range))), ...additionalEdits],
-            "Accept Completion",
-            (inverse) =>
-                inverse
-                    .slice(0, ranges.length)
-                    .map(({ range: { end } }) => createCursorSelection(end.line, end.character)),
-        );
+        if (isSnippet(core)) {
+            this.insertSnippet(editor, ranges, core, additionalEdits, clipboardText);
+        } else {
+            this.insertText(editor, ranges, core, additionalEdits);
+        }
 
         const command = core.command;
         if (command !== undefined) {
@@ -878,6 +913,74 @@ export class CompletionService extends Disposable implements IContextKeyContribu
                 this.commands.execute(command.command, ...(command.arguments ?? []));
             });
         }
+    }
+
+    /**
+     * Upstream inserts every item as a snippet, plain text escaped: `adjustWhitespace` unless the item keeps its
+     * whitespace. Here plain text is one edit with its companions.
+     */
+    private insertText(
+        editor: TextEditorPane,
+        ranges: readonly IRange[],
+        core: ICoreCompletionItem,
+        additionalEdits: readonly ITextEdit[],
+    ): void {
+        const { viewState } = editor;
+        const textAt = keepsWhitespace(core)
+            ? (): string => core.insertText
+            : (range: IRange): string =>
+                  adjustTextWhitespace(
+                      core.insertText,
+                      leadingWhitespaceBefore(viewState.document, range.start),
+                      viewState,
+                  );
+        // The edit below synchronously calls onCaretChanged — don't let it auto-reopen the popup.
+        editor.applyExternalEdits(
+            [...ranges.map((range) => createTextEdit(range, textAt(range))), ...additionalEdits],
+            "Accept Completion",
+            (inverse) =>
+                inverse
+                    .slice(0, ranges.length)
+                    .map(({ range: { end } }) => createCursorSelection(end.line, end.character)),
+        );
+    }
+
+    /**
+     * Upstream `_insertSuggestion` for a snippet item: the companion edits first, then the snippet at every caret,
+     * one undo step. The ranges are tracked through the companion edits (an import above moves them).
+     */
+    private insertSnippet(
+        editor: TextEditorPane,
+        ranges: readonly IRange[],
+        core: ICoreCompletionItem,
+        additionalEdits: readonly ITextEdit[],
+        clipboardText: string | undefined,
+    ): void {
+        const document = editor.model.document;
+        let targets = ranges;
+        const withCompanions = additionalEdits.length > 0;
+        if (withCompanions) {
+            const ids = document.deltaDecorations(
+                [],
+                ranges.map((range) => ({ range, options: ACCEPT_RANGE_DECORATION })),
+            );
+            editor.applyExternalEdits(additionalEdits, "Accept Completion", undefined, { undoStopAfter: false });
+            targets = ids.map((id) => assertReturnsDefined(document.getDecorationRange(id)));
+            document.deltaDecorations(ids, []);
+        }
+        SnippetController2.get(editor).apply(
+            targets.map((range) => ({ range, template: core.insertText })),
+            {
+                keepWhitespace: keepsWhitespace(core),
+                undoStopBefore: !withCompanions,
+                variables: {
+                    resource: editor.uri,
+                    clipboardText,
+                    comments: this.languageConfigurations.get(editor.languageId)?.comments,
+                    workspace: this.workspace,
+                },
+            },
+        );
     }
 
     /**
