@@ -8,6 +8,7 @@ import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import { createTextEdit, hasOverlappingEdits } from "../../../../editor/common/core/iTextEdit.ts";
 import { decodeBufferByBOM, encodeText, type IDecodedText } from "../../../../editor/common/model/encoding.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
+import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import {
@@ -36,7 +37,7 @@ import {
     type IFileOperationParticipant,
     NULL_FILE_OPERATION_PARTICIPANT,
 } from "../common/iFileOperationParticipant.ts";
-import type { BulkEdit, ResourceFileEdit, WorkspaceFileEdit } from "../common/workspaceEdit.ts";
+import type { BulkEdit, IBulkTextEdit, ResourceFileEdit, WorkspaceFileEdit } from "../common/workspaceEdit.ts";
 import { isResourceFileEdit } from "../common/workspaceEdit.ts";
 
 /** What a file operation did, for the "did" event, and the pair its undo reports (upstream's reversed operation). */
@@ -73,7 +74,7 @@ interface ITextSlot {
      * file operation that precedes the edit brings it back.
      */
     readonly bornInEdit: boolean;
-    readonly edits: ITextEdit[];
+    readonly edits: IBulkTextEdit[];
     setEndOfLine?: EndOfLine;
 }
 
@@ -453,9 +454,7 @@ export class WorkspaceEditService {
             for (const item of edit.edits) {
                 const start = clampPositionToDocument(doc, item.range.start);
                 const end = clampPositionToDocument(doc, item.range.end);
-                slot.edits.push(
-                    createTextEdit(createRange(start.line, start.character, end.line, end.character), item.text),
-                );
+                slot.edits.push({ ...item, range: createRange(start.line, start.character, end.line, end.character) });
             }
             // The document would apply overlapping edits to already consumed text —
             // corrupted contents and a broken undo.
@@ -498,7 +497,7 @@ export class WorkspaceEditService {
         if (buffer !== null) {
             if (slot.filePath !== null) resources.push(slot.filePath);
             edited.set(slot.resource, buffer);
-            const step = slot.edits.length === 0 ? null : buffer.applyEdits(slot.edits, label);
+            const step = slot.edits.length === 0 ? null : applyToBuffer(buffer, slot.edits, label);
             // `null` — the edits changed nothing; this is not a refusal.
             if (step !== null) ops.push(step);
             const eolStep = slot.setEndOfLine === undefined ? null : buffer.setEol(slot.setEndOfLine);
@@ -750,10 +749,33 @@ function slotKey(slot: ITextSlot): string {
     return slot.filePath ?? slot.resource;
 }
 
+/**
+ * Upstream `EditorEditTask.apply`: a snippet edit among the edits of the active editor's resource makes them all one
+ * snippet session; otherwise — another resource, no editor — every snippet is its text.
+ */
+function applyToBuffer(
+    buffer: IBulkEditBuffer,
+    edits: readonly IBulkTextEdit[],
+    label: string,
+): IUndoRedoElement | null {
+    if (buffer.applySnippetEdits !== undefined && edits.some((edit) => edit.insertAsSnippet === true)) {
+        return buffer.applySnippetEdits(edits);
+    }
+    return buffer.applyEdits(edits.map(asInsertTextEdit), label);
+}
+
+/** Upstream `_transformSnippetStringToInsertText`. */
+function asInsertTextEdit(edit: IBulkTextEdit): ITextEdit {
+    return createTextEdit(
+        edit.range,
+        edit.insertAsSnippet === true ? SnippetParser.asInsertText(edit.text) : edit.text,
+    );
+}
+
 /** Original coordinates, no overlaps. */
-function applyEditsToText(text: string, edits: readonly ITextEdit[], setEndOfLine?: EndOfLine): string {
+function applyEditsToText(text: string, edits: readonly IBulkTextEdit[], setEndOfLine?: EndOfLine): string {
     const doc = new TextDocument(text);
-    doc.applyEdits(edits);
+    doc.applyEdits(edits.map(asInsertTextEdit));
     if (setEndOfLine !== undefined) doc.setEol(setEndOfLine);
     return doc.serialize();
 }

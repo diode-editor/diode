@@ -646,13 +646,37 @@ describe("serializeWorkspaceEdit — broken ranges", () => {
         ]);
     });
 
-    it("a snippet edit with a reversed duck-typed range becomes text with the flipped range", () => {
+    it("a snippet edit with a reversed duck-typed range keeps its raw template with the flipped range", () => {
         const snippet = new SnippetTextEdit(new Range(0, 0, 0, 0), new SnippetString("f(${1:a})"));
         (snippet as { range: unknown }).range = REVERSED;
         const edit = new WorkspaceEdit();
         edit.set(URI_A, [snippet]);
         expect(serializeWorkspaceEdit(edit)).toStrictEqual([
-            { kind: "text", resource: URI_A.toString(), edits: [{ range: RANGE, text: "f(a)" }] },
+            {
+                kind: "text",
+                resource: URI_A.toString(),
+                edits: [{ range: RANGE, text: "f(${1:a})", insertAsSnippet: true }],
+            },
+        ]);
+    });
+
+    it("a snippet edit carries keepWhitespace when set, a plain edit next to it stays plain", () => {
+        const kept = new SnippetTextEdit(new Range(0, 0, 0, 0), new SnippetString("a\n\tb"));
+        kept.keepWhitespace = false;
+        const bare = new SnippetTextEdit(new Range(0, 2, 0, 2), new SnippetString("$0"));
+        const edit = new WorkspaceEdit();
+        edit.set(URI_A, [kept, bare, new TextEdit(new Range(0, 4, 0, 4), "x")]);
+        const at = (character: number) => ({ start: { line: 0, character }, end: { line: 0, character } });
+        expect(serializeWorkspaceEdit(edit)).toStrictEqual([
+            {
+                kind: "text",
+                resource: URI_A.toString(),
+                edits: [
+                    { range: at(0), text: "a\n\tb", insertAsSnippet: true, keepWhitespace: false },
+                    { range: at(2), text: "$0", insertAsSnippet: true },
+                    { range: at(4), text: "x" },
+                ],
+            },
         ]);
     });
 });

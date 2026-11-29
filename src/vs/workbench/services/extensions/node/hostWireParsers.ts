@@ -86,6 +86,7 @@ import {
     type IWireWatcherCreate,
     type IWireWorkspaceEditOp,
     type IWireWorkspaceSymbolProviderRegistration,
+    type IWireWorkspaceTextEdit,
     parseRange,
     parseWireEnvironmentDescriptions,
     parseWireEnvironmentVariableEntries,
@@ -655,6 +656,23 @@ export function parseWireEditorEdits(raw: unknown): IWireEditorEdit[] {
     return result;
 }
 
+/** Of a workspace edit: a `SnippetTextEdit` keeps its flags; a garbage edit is dropped, as {@link parseWireEditorEdits}. */
+function parseWireWorkspaceTextEdits(raw: unknown): IWireWorkspaceTextEdit[] {
+    if (!Array.isArray(raw)) return [];
+    const result: IWireWorkspaceTextEdit[] = [];
+    for (const item of raw) {
+        const parsed = parseWireEditorEdit(item);
+        if (parsed === null) continue;
+        const { insertAsSnippet, keepWhitespace } = item as Record<string, unknown>;
+        result.push(
+            insertAsSnippet === true
+                ? { ...parsed, insertAsSnippet, ...(typeof keepWhitespace === "boolean" ? { keepWhitespace } : {}) }
+                : parsed,
+        );
+    }
+    return result;
+}
+
 /**
  * A garbage operation drops the whole set: the edit applies all-or-nothing, silently losing one operation is worse
  * than an honest refusal.
@@ -678,7 +696,7 @@ function parseWireWorkspaceEditOp(raw: unknown): IWireWorkspaceEditOp | null {
     const obj = raw as Record<string, unknown>;
     if (obj.kind === "text") {
         if (typeof obj.resource !== "string") return null;
-        const edits = parseWireEditorEdits(obj.edits);
+        const edits = parseWireWorkspaceTextEdits(obj.edits);
         const setEndOfLine = obj.setEndOfLine === 1 || obj.setEndOfLine === 2 ? obj.setEndOfLine : undefined;
         if (edits.length === 0 && setEndOfLine === undefined) return null;
         return { kind: "text", resource: obj.resource, edits, ...(setEndOfLine === undefined ? {} : { setEndOfLine }) };

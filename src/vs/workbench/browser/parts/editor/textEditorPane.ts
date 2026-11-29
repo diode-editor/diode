@@ -267,6 +267,11 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         return this.model.applyExternalEditsDetached(edits, label, this.component.editTarget);
     }
 
+    /** A snippet insert inside `run` included: the bulk edit makes one step for the whole `workspace.applyEdit`. */
+    public captureDetachedStep(run: () => void): IUndoRedoElement | null {
+        return this.model.captureDetachedStep(run);
+    }
+
     public setEolDetached(eol: EndOfLine): IUndoRedoElement | null {
         return this.model.setEolDetached(eol, this.component.editTarget);
     }

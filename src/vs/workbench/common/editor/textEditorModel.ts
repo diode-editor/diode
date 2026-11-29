@@ -434,7 +434,8 @@ export abstract class BaseTextEditorModel extends Disposable {
         });
     }
 
-    private captureDetachedStep(run: () => void): IUndoRedoElement | null {
+    /** The step of whatever `run` edits goes to the caller, like {@link applyExternalEditsDetached}. */
+    public captureDetachedStep(run: () => void): IUndoRedoElement | null {
         const captured: IUndoRedoElement[] = [];
         this.detachedUndoSteps = captured;
         try {

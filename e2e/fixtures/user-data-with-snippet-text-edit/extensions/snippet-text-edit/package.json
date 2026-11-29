@@ -1,0 +1,19 @@
+{
+    "name": "snippet-text-edit",
+    "displayName": "Snippet Text Edit",
+    "description": "E2E demo extension: applies a WorkspaceEdit with a SnippetTextEdit to the active file, which starts a snippet session there.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "contributes": {
+        "commands": [
+            {
+                "command": "snippetTextEditDemo.call",
+                "title": "Snippet Text Edit: Call With Arguments"
+            }
+        ]
+    }
+}

@@ -301,8 +301,14 @@
   `IEditorOptionsService.applyWorkspaceEdit` (документ ищется в ЛЮБОЙ вкладке, каждый — своим
   undoable-батчем; all-or-nothing по валидации: закрытый или read-only ресурс — честный `false` без
   применения чего-либо). Файловые операции `WorkspaceEdit` не поддержаны — субпроцесс отвечает
-  `false` сам, без RPC; сниппет-правки (`SnippetTextEdit` — класс-ловушка конвертера клиента)
-  применяются текстом со стрипом плейсхолдеров. Люфты — [API-COVERAGE](../public/API-COVERAGE.md).
+  `false` сам, без RPC; сниппет-правка (`SnippetTextEdit`) едет сырым шаблоном с `insertAsSnippet` и
+  `keepWhitespace` (#1291), дальше — правило `EditorEditTask` эталона: есть сниппет среди правок файла
+  активного редактора — **все** правки файла идут одной сессией `SnippetController2.apply` (обычные
+  экранированы `SnippetParser.escape`) внутри `captureDetachedStep`, шаг — в общий шаг правки; любой
+  другой файл (фоновая вкладка, закрытый, диск) получает `SnippetParser.asInsertText`. Решает
+  `applyToBuffer` в `workspaceEditService.ts`, «активный» — `IBulkEditBuffer.applySnippetEdits`, который
+  `BulkEditBuffers` даёт только активной вкладке. Тот же путь — у правок code action. Люфты —
+  [API-COVERAGE](../public/API-COVERAGE.md).
 - **Document sync (LSP) — зеркало документа в субпроцессе (G3, как `$acceptModelChanged` эталона):**
   `editor.didOpen` — полный снапшот (`IWireDocumentSyncSnapshot`: uri, languageId, `version` =
   `versionId` модели, text — одной строкой, а не `lines` эталона: на 200 К строк массив строк
@@ -1631,9 +1637,10 @@ builtin `diode-lsp-typescript` (см. «Builtin LSP-клиент» выше) и�
   молчащий сервер не морозит правку. Сервер без `resolveProvider` (gopls) шлёт `additionalTextEdits`
   сразу в списке: они едут в пункте (`ICoreCompletionItem.additionalEdits`), и accept применяет их без
   resolve — как «sync additional edits» в `suggestController` эталона.
-- **Сниппет-сессия — у `insertSnippet` и подсказок** (цепочка #991, #1290): пункт подсказки с `SnippetString`
-  едет сырым шаблоном с битом `CompletionItemInsertTextRule.InsertAsSnippet` (как `CompletionItem.from` эталона;
-  старый `textEdit` — текст). В inline completions и `SnippetTextEdit` `SnippetString` — только транспорт,
+- **Сниппет-сессия — у `insertSnippet`, подсказок и `SnippetTextEdit` в активном редакторе** (цепочка #991, #1290,
+  #1291): пункт подсказки с `SnippetString` едет сырым шаблоном с битом `CompletionItemInsertTextRule.InsertAsSnippet`
+  (как `CompletionItem.from` эталона; старый `textEdit` — текст). В inline completions и `SnippetTextEdit` вне
+  активного редактора `SnippetString` — только транспорт,
   плейсхолдеры вырезаются (`stripSnippetPlaceholders` → `snippetText` в `extHostSnippetInsert.ts`: урезанное
   прочтение той же грамматики — табстопы, плейсхолдеры, choice, экранирование; вендорённый парсер ядра лежит в
   `browser` и общему коду субпроцесса недоступен), чтобы `${1:name}` не попал в буфер; перевод на парсер ядра — #1035.
