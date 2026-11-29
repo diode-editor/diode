@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
 import type { GetDocumentResult, NodeSnapshot, SendMouseParams } from "@tuidom/inspector/protocol";
 import { startHeadlessApp } from "../helpers/appSession.ts";
+import { dumpSession } from "../helpers/diagnostics.ts";
 import type { MouseModifiers, NodeClickOffset, SettleOption } from "../helpers/headlessSession.ts";
 import { saveScreenshot } from "../helpers/renderScreenshot.ts";
 
@@ -137,6 +138,11 @@ export async function runScenario(spec: ScenarioSpec): Promise<CapturedShot[]> {
     };
     try {
         await spec.run(driver);
+    } catch (err) {
+        // Taken from the still-live session, as in `finishHeadlessApp`: a scenario's timeout alone names only the
+        // wait, not what was on the screen or in OUTPUT.
+        console.error(`\n${await dumpSession(session, { root: app.env.root, label: `scenario failure: ${spec.name}` })}`);
+        throw err;
     } finally {
         await app.dispose();
     }
