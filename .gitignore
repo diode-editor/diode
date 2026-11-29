@@ -42,3 +42,6 @@ e2e/fixtures/javaSample/.settings/
 e2e/marketplace/api-trace/
 # TypeScript incremental build state — a local cache, never committed
 *.tsbuildinfo
+
+# A tsserver plugin is probed as <extension>/node_modules/<name>: the fixture ships its node_modules.
+!e2e/fixtures/tsServerPlugin/node_modules/
