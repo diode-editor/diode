@@ -110,6 +110,22 @@ describe("SnippetsService — contributes.snippets", () => {
         expect(read).toHaveBeenCalledTimes(1);
     });
 
+    it("a file named first with a language stays that language's when another entry names it without one", async () => {
+        const { service: snippets } = service();
+        snippets.registerExtensionSnippets(
+            [
+                extension([
+                    { language: "typescript", path: "./snippets/all.code-snippets" },
+                    { path: "./snippets/all.code-snippets" },
+                ]),
+            ],
+            () => Promise.resolve(snippetsJson("for")),
+            makeLogger(),
+        );
+        expect((await snippets.getSnippets("typescript", "/a.ts")).map((s) => s.prefix)).toEqual(["for"]);
+        expect(await snippets.getSnippets("javascript", "/a.js")).toEqual([]);
+    });
+
     it("snippets without a prefix and those the file's include/exclude rules out are not offered", async () => {
         const { service: snippets } = service();
         const content = JSON.stringify({

@@ -36,27 +36,25 @@ interface IAnchor {
  */
 function isPatternInWord(patternLow: string, wordLow: string): boolean {
     let patternPos = 0;
-    for (let wordPos = 0; patternPos < patternLow.length && wordPos < wordLow.length; wordPos++) {
-        if (patternLow[patternPos] === wordLow[wordPos]) patternPos++;
-    }
+    // Past the pattern's end `patternLow[patternPos]` is undefined and matches nothing.
+    for (const char of wordLow) if (char === patternLow[patternPos]) patternPos++;
     return patternPos === patternLow.length;
 }
 
-function isWhitespace(char: string | undefined): boolean {
-    return char !== undefined && /\s/.test(char);
+/** `char` is one character or `""` (`charAt` out of the line). */
+function isWhitespace(char: string): boolean {
+    return /\s/.test(char);
 }
 
 /** Every match of the word pattern, in one pass: `getWordAtText` would compile and rescan the line per column. */
-function wordRanges(line: string, wordPattern: RegExp): IWordRange[] {
-    const regex = new RegExp(wordPattern.source, wordPattern.global ? wordPattern.flags : wordPattern.flags + "g");
-    const ranges: IWordRange[] = [];
+function* wordRanges(line: string, wordPattern: RegExp): Generator<IWordRange> {
+    const regex = new RegExp(wordPattern.source, `${wordPattern.flags.replace("g", "")}g`);
     let match: RegExpExecArray | null;
     while ((match = regex.exec(line)) !== null) {
-        ranges.push({ start: match.index, end: regex.lastIndex });
+        yield { start: match.index, end: regex.lastIndex };
         // An empty match does not advance `lastIndex`.
         if (match[0].length === 0) regex.lastIndex++;
     }
-    return ranges;
 }
 
 /**
@@ -87,7 +85,7 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         const line = editor.viewState.document.getLineContent(lineNumber);
         const lineLow = line.toLowerCase();
         const configuration = this.languageConfigurations.get(request.languageId);
-        const words = wordRanges(line, configuration?.wordPattern ?? DEFAULT_WORD_REGEXP);
+        const words = [...wordRanges(line, configuration?.wordPattern ?? DEFAULT_WORD_REGEXP)];
         // `getWordAtText`: the first word touching the column.
         const wordAt = (character: number): IWordRange | undefined =>
             words.find((range) => range.start <= character && character <= range.end);
@@ -100,7 +98,7 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         for (const snippet of snippets) {
             const candidate = anchors.find(
                 (anchor) =>
-                    (!anchor.isWhitespace || isWhitespace(snippet.prefixLow[0])) &&
+                    (!anchor.isWhitespace || isWhitespace(snippet.prefixLow.charAt(0))) &&
                     isPatternInWord(anchor.prefixLow, snippet.prefixLow),
             );
             if (candidate === undefined) continue;
@@ -124,7 +122,7 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
             snippets.delete(snippet);
         }
 
-        if (isWhitespace(lineLow[caret - 1]) || lineLow === "") {
+        if (isWhitespace(lineLow.charAt(caret - 1)) || lineLow === "") {
             for (const snippet of snippets) {
                 const replaceEnd = lineLow.startsWith(snippet.prefixLow, caret)
                     ? caret + snippet.prefixLow.length
@@ -157,7 +155,7 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         const anchor = (start: number): IAnchor => ({
             start,
             prefixLow: lineWithWordLow.slice(start),
-            isWhitespace: isWhitespace(lineWithWordLow[start]),
+            isWhitespace: isWhitespace(lineWithWordLow.charAt(start)),
         });
         const result: IAnchor[] = [];
         for (let column = 0; column < word.start; column++) {

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import { typeText } from "../../../../../TestUtils/domQueries.ts";
 import { drawSelections } from "../../../../../TestUtils/snippetPane.ts";
-import type { ICoreCompletionItem } from "../../../../editor/common/languages/iCompletionSource.ts";
+import type {
+    CompletionItemProvider,
+    ICoreCompletionItem,
+} from "../../../../editor/common/languages/iCompletionSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
@@ -112,6 +115,21 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
         await vi.waitFor(() => {
             expect(ctx.activeEditor().getText()).toBe("x\n#region ");
         });
+    });
+
+    it("a replaced snippets provider's handle, disposed, leaves the new provider in place", async () => {
+        start("fo");
+        const completion = ctx.harness.container.get(CompletionServiceDIToken);
+        const provider = (label: string): CompletionItemProvider => ({
+            triggerCharacters: [],
+            provideCompletionItems: () =>
+                Promise.resolve({ items: [{ label, kind: 14, insertText: label }], isIncomplete: false }),
+        });
+        const first = completion.setSnippetSuggestSupport(provider("fofirst"));
+        completion.setSnippetSuggestSupport(provider("fosecond"));
+        first.dispose();
+        await ctx.completion.trigger();
+        expect(labels(ctx)).toEqual(["fosecond"]);
     });
 
     it("the snippets come with the buffer words, not instead of them", async () => {

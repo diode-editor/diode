@@ -144,6 +144,27 @@ describe("SnippetCompletionProvider — upstream provideCompletionItems", () => 
         expect(await items("x.fo|")).toEqual([]);
     });
 
+    it("a word pattern without the g flag, matching the empty string, still splits the line into words", async () => {
+        const { items } = setup([snippet(".foo")], { wordPattern: /[a-z]*/ });
+        expect(ranges(await items("x.fo|"))).toEqual({
+            ".foo": { insert: createRange(3, 1, 3, 4), replace: createRange(3, 1, 3, 4) },
+        });
+    });
+
+    it("two adjacent words of the pattern are two words: `12ab` has the word `ab`, not `b`", async () => {
+        const { items } = setup([snippet("ab"), snippet("b")], { wordPattern: /\d+|[a-z]+/ });
+        expect(ranges(await items("12ab|"))).toEqual({
+            ab: { insert: createRange(3, 2, 3, 4), replace: createRange(3, 2, 3, 4) },
+        });
+    });
+
+    it("at the start of a word the word is the prefix: `|foo` offers `foo`, not every snippet", async () => {
+        const { items } = setup([snippet("foo"), snippet("xyz")]);
+        expect(ranges(await items("|foo"))).toEqual({
+            foo: { insert: createRange(3, 0, 3, 0), replace: createRange(3, 0, 3, 3) },
+        });
+    });
+
     it("whitespace before the text matches only a prefix that starts with whitespace", async () => {
         const { items } = setup([snippet("a b"), snippet(" ab")]);
         expect((await items("x  ab|")).map((item) => item.label)).toEqual(["a b", " ab"]);
@@ -214,6 +235,28 @@ describe("SnippetCompletionProvider — upstream provideCompletionItems", () => 
         const { items, getSnippets } = setup([], undefined, Uri.parse("untitled:Untitled-1"));
         await items("|");
         expect(getSnippets).toHaveBeenCalledWith("typescript", "Untitled-1");
+    });
+
+    it("a file URI is matched by its file system path: a UNC path keeps the host", async () => {
+        const { items, getSnippets } = setup([], undefined, Uri.parse("file://host/p/a.ts"));
+        await items("|");
+        expect(getSnippets).toHaveBeenCalledWith("typescript", "//host/p/a.ts");
+    });
+
+    it("a URI of another scheme is matched by its path as is, not as a file system path", async () => {
+        const { items, getSnippets } = setup([], undefined, Uri.parse("untitled:/C:/notes.md"));
+        await items("|");
+        expect(getSnippets).toHaveBeenCalledWith("typescript", "/C:/notes.md");
+    });
+
+    it("without an active editor nothing is asked", async () => {
+        const getSnippets = vi.fn(() => Promise.resolve([snippet("for")]));
+        const editors = { getActiveEditor: () => undefined } as unknown as IEditorService;
+        const configurations = { get: () => undefined } as unknown as ILanguageConfigurationService;
+        const provider = new SnippetCompletionProvider({ getSnippets }, editors, configurations);
+        const request = { uri: "file:///p/a.ts", languageId: "typescript", versionId: 1, line: 0, character: 0 };
+        expect(await provider.provideCompletionItems(request)).toEqual({ items: [], isIncomplete: false });
+        expect(getSnippets).not.toHaveBeenCalled();
     });
 
     it("a request for a document other than the active editor's gets nothing", async () => {
