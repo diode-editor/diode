@@ -19,6 +19,8 @@ import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/the
 import type { IWorkspaceContextService } from "../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { ViewsService } from "../../browser/parts/views/viewsService.ts";
 import { onDidChangeTreeIndentGuides, treeIndentGuides } from "../../browser/treeIndentGuides.ts";
+import { type IDecorationsService, NULL_DECORATIONS_SERVICE } from "../../services/decorations/common/decorations.ts";
+import { DECORATIONS_SETTING, shownDecoration } from "../../services/decorations/common/decorationSettings.ts";
 import type { IExtensionTreeDataSource, IExtensionTreeViewsSink } from "../common/iExtensionTreeViewsSink.ts";
 import type { IThemeColorResolver } from "../common/iThemeColorResolver.ts";
 import type {
@@ -45,6 +47,8 @@ export interface IExtensionTreeViewsAdapterServices {
     readonly configuration: IConfigurationService;
     readonly workspace: IWorkspaceContextService;
     readonly colors: Pick<IThemeColorResolver, "resolve">;
+    /** The rows with a `resourceUri` ask it, as Explorer's; none — no decorations. */
+    readonly decorations?: IDecorationsService;
     /** A toast: upstream `notificationService.error` for a failed row command. */
     notifyError(message: string): void;
     readonly icons?: IProductIconService;
@@ -75,6 +79,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
 
     public constructor(private readonly services: IExtensionTreeViewsAdapterServices) {
         const { views, configuration, workspace, menus, contextKeys } = services;
+        const decorations = services.decorations ?? NULL_DECORATIONS_SERVICE;
         this.host = {
             openOnSingleClick: () => configuration.get("workbench.list.openMode") !== "doubleClick",
             expandOnRowClick: () => configuration.get("workbench.tree.expandMode") !== "doubleClick",
@@ -97,6 +102,23 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
                 });
             },
             executeCommand: (id, args) => services.commands.execute(id, ...args),
+            // Upstream reads `explorer.decorations` for the trees too: they have no settings of their own.
+            decoration: (resourceUri, isFolder) =>
+                shownDecoration(decorations.getDecoration(Uri.parse(resourceUri), isFolder), configuration),
+            onDidChangeDecorations: (listener) => {
+                const store = new DisposableStore();
+                store.add(
+                    decorations.onDidChangeDecorations((event) => {
+                        listener((resourceUri) => event.affectsResource(Uri.parse(resourceUri)));
+                    }),
+                );
+                store.add(
+                    configuration.onDidChangeConfiguration((event) => {
+                        if (event.affectsConfiguration(DECORATIONS_SETTING)) listener(() => true);
+                    }),
+                );
+                return store;
+            },
             logger: services.logger,
         };
         // Stryker disable next-line CallExpression: hygiene — the trees listening to it are disposed by `reset()` first

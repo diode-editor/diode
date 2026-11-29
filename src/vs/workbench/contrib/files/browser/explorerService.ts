@@ -23,6 +23,7 @@ import {
     type IDecorationsService,
     NULL_DECORATIONS_SERVICE,
 } from "../../../services/decorations/common/decorations.ts";
+import { DECORATIONS_SETTING, shownDecoration } from "../../../services/decorations/common/decorationSettings.ts";
 import type { ThemeService } from "../../../services/themes/common/themeService.ts";
 import { ThemeServiceDIToken } from "../../../services/themes/common/themeTokens.ts";
 
@@ -31,8 +32,6 @@ import { FileTreeDataProvider, type FileTreeNode, type IRowDecoration, nodeSegme
 export const ExplorerServiceDIToken = token<ExplorerService>("ExplorerService");
 
 const COMPACT_FOLDERS_SETTING = "explorer.compactFolders";
-const DECORATION_COLORS_SETTING = "explorer.decorations.colors";
-const DECORATION_BADGES_SETTING = "explorer.decorations.badges";
 
 /**
  * Ancestors are expanded along the way: the provider learns a compact chain only once its
@@ -152,12 +151,7 @@ export class ExplorerService extends Disposable {
         // reread the tree; the pattern set isn't compared — an extra refresh is cheaper than a missed one.
         this.register(
             configurationService.onDidChangeConfiguration((event) => {
-                if (
-                    event.affectsConfiguration(DECORATION_COLORS_SETTING) ||
-                    event.affectsConfiguration(DECORATION_BADGES_SETTING)
-                ) {
-                    void this.refresh();
-                }
+                if (event.affectsConfiguration(DECORATIONS_SETTING)) void this.refresh();
                 if (
                     !event.affectsConfiguration(FILES_EXCLUDE_SETTING) &&
                     !event.affectsConfiguration(COMPACT_FOLDERS_SETTING)
@@ -305,14 +299,14 @@ export class ExplorerService extends Disposable {
      * descendants' too. `explorer.decorations.colors`/`badges` turn off color and badge on all rows, as upstream.
      */
     private decorationOf(node: FileTreeNode): IRowDecoration | undefined {
-        const decoration = this.decorations.getDecoration(Uri.file(node.path), node.isDirectory);
-        if (decoration === undefined) return undefined;
+        const shown = shownDecoration(
+            this.decorations.getDecoration(Uri.file(node.path), node.isDirectory),
+            this.configurationService,
+        );
+        if (shown === undefined) return undefined;
         // No color: `getColor(undefined)` is undefined too.
-        const color = this.configurationService.get(DECORATION_COLORS_SETTING)
-            ? this.themeService?.theme.getColor(decoration.color as keyof IWorkbenchColors)
-            : undefined;
-        const badge = this.configurationService.get(DECORATION_BADGES_SETTING) ? decoration.badge : undefined;
-        return { color, badge };
+        const color = this.themeService?.theme.getColor(shown.color as keyof IWorkbenchColors);
+        return { color, badge: shown.badge };
     }
 
     private setCutPaths(paths: string[]): void {

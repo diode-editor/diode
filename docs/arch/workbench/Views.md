@@ -339,6 +339,19 @@ layout'а находит их.
   состава меню и на смену ключа, который читают его `when`/`enablement`/`toggled`
   (`MenuRegistry.getMenuContexts`, как `getMenuContexts` эталона), а `viewItem`
   берётся из строки — refresh с новым `contextValue` виден сразу.
+- **Файловые декорации строк** (#1278; эталон — `ResourceLabel` с
+  `fileDecorations` в `TreeRenderer.renderElement`). Строка с `resourceUri`
+  спрашивает сервис декораций (`workbench/services/decorations`, тот же, что у
+  проводника) о своём uri целиком, с `authority`/`query`: так maven отличает
+  `?hasConflict` от `?isDuplicate`. Строка-папка — по `getFileKind` эталона:
+  `ThemeIcon.Folder`, или раскрывается и не `ThemeIcon.File`; она берёт и
+  `propagate`-декорации потомков (`●` и цвет). Цвет — токен темы в `labelColor`
+  (неизвестный теме не рисуется), буква — `badge` с пробелом от края, как в
+  проводнике; строка без `resourceUri` декораций не получает. Своих настроек
+  нет: `explorer.decorations.colors`/`badges`, как в эталоне. Событие сервиса
+  или смена `explorer.decorations` — `redraw` дерева из кэша (без запроса к
+  субпроцессу и провайдеру), если среди известных строк есть затронутый uri;
+  смена темы перекрашивает токен сама. Tooltip декорации не рисуется.
 - **`when`** вычисляется по `ContextKeyService` и перевычисляется на каждое
   его изменение: вид регистрируется, пока условие истинно, и снимается
   `unregisterView`, когда ложно, — контейнер появляется и исчезает вместе с
