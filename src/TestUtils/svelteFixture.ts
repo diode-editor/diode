@@ -28,8 +28,23 @@ export function svelteSampleFiles(): Record<string, string> {
     );
 }
 
+/**
+ * A Svelte project has `svelte` in its `node_modules`: without it typescript-svelte-plugin reports "not a Svelte
+ * project" and leaves tsserver alone. The extension bundles the same package, so the project borrows it.
+ */
+export function linkSvelteRuntime(extensionPath: string, projectDir: string): void {
+    fs.mkdirSync(path.join(projectDir, "node_modules"), { recursive: true });
+    fs.symlinkSync(
+        path.join(extensionPath, "node_modules", "svelte"),
+        path.join(projectDir, "node_modules", "svelte"),
+        "dir",
+    );
+}
+
 export interface IInstalledSvelte {
     readonly registration: IExtensionRegistration;
+    /** The unpacked extension: its `node_modules` holds the language server, the plugin and `svelte`. */
+    readonly extensionPath: string;
     dispose(): void;
 }
 
@@ -39,6 +54,7 @@ export async function installSvelte(): Promise<IInstalledSvelte> {
     const { id, version } = await installVsix((await fetchStockVsix(SVELTE_ID)).vsixPath, extensionsDir);
     return {
         registration: await registrationFromInstalled(extensionsDir, id, version),
+        extensionPath: path.join(extensionsDir, `${id}-${version}`),
         dispose: (): void => {
             fs.rmSync(extensionsDir, { recursive: true, force: true });
         },

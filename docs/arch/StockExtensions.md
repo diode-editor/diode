@@ -186,11 +186,17 @@
   vsix, ставить ничего не надо. Гейт `engines.diode: ">=0.12.8"`: символы документа (#989) и рабочей области (#1014) и
   `showTextDocument` рядом из этой задачи — после тега 0.12.7. Inlay hints и линза ссылок идут по настройкам TypeScript
   (`typescript.inlayHints.*`, `typescript.referencesCodeLens.enabled`): своих ключей для них манифест не объявляет, сервер
-  читает чужие, как в VS Code. `support: partial`: TS-плагин (`contributes.typescriptServerPlugins`) не грузится, `.ts` не
-  видит пропсы компонентов и rename объявления из `.ts` до `.svelte` не доходит. Вопрос «включить TS-плагин?» приходит
-  при первом открытом `.svelte`; `Enable` только пишет `svelte.enable-ts-plugin`: `_typescript.configurePlugin`
-  расширение зовёт лишь при наличии `vscode.typescript-language-features`, а его в Diode нет, встроенный TypeScript не
-  задет. Сниппеты (`contributes.snippets`) не предлагаются. Rename из разметки переименовывает импорт через алиас
+  читает чужие, как в VS Code. TS-плагин `typescript-svelte-plugin` (#1283) грузится во встроенный TypeScript через
+  `contributes.typescriptServerPlugins` (#1282) и включается `_typescript.configurePlugin` по `svelte.enable-ts-plugin`
+  (по умолчанию `false`; вопрос «включить TS-плагин?» приходит при первом открытом `.svelte`, `Enable` пишет настройку):
+  `.ts` видит пропсы импортированного компонента в completion и hover, F12 ведёт в `.svelte` (и в шим-класс, как в
+  эталоне), rename пропса из `.ts` правит атрибут в разметке. Плагин работает только в проекте с `svelte` в
+  `node_modules` («not a Svelte project» иначе) — тесты и смоук берут его симлинком из vsix (`linkSvelteRuntime`). Он
+  загружен и выключенным, и тогда прячет шим `declare module '*.svelte'` из типов `svelte`: импорт `.svelte` в `.ts` даёт
+  2307, как в VS Code с тем же плагином. Включённый после того, как tsserver загрузил проект с выключенным плагином, он не
+  видит уже разрешённые импорты `.svelte` (tsserver не переразрешает их на `configurePlugin`, эталон шлёт ту же команду и
+  требует Restart TS Server; у нас — перезапуск Diode); вкл/выкл в проекте, загруженном с включённым, — сразу. Подробности
+  — `extensionHost.svelte.tsPlugin.test.ts`. `support: partial`: сниппеты (`contributes.snippets`) не предлагаются. Rename из разметки переименовывает импорт через алиас
   (`greet as salute`): сервер всегда просит у TS префикс и суффикс, в VS Code так же. Call hierarchy видит вызовы, а не
   ссылки: `on:click={increment}` — не вызов. Type hierarchy, on-type и ссылок документа у сервера нет, тест это фиксирует.
   `Extract Component` создаёт файл и пишет текст в его модель без вкладки: файл грязный до сохранения, выход спрашивает
@@ -199,7 +205,8 @@
   и просит у провайдера содержимого текст по `window.activeTextEditor`: новая пустая группа становилась активной до
   открытия, и превью писало «no svelte file selected»; теперь, как в эталоне, группа добавляется без активации, а
   активирует её открытие. Смоук — undercurl, `Enable` и настройка в файле,
-  `Show Compiled Code`, рестарт сервера и undercurl встроенного TypeScript в `.ts` после ответа.
+  `Show Compiled Code`, рестарт сервера, пропсы `Button` в completion `main.ts`, открытого после ответа, и undercurl
+  встроенного TypeScript в `.ts`.
 - **`Angular.ng-template`** (Angular Language Service) — прокси на сток Open VSX 22.2.0, universal, гейт
   `engines.diode: ">=0.18.0"`, `support: partial`. Ядро не правилось: сервер `@angular/language-server` и TypeScript
   лежат в vsix, клиент — `vscode-languageclient` по `TransportKind.ipc`, документы `{scheme: file, language: html}` и
