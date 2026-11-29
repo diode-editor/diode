@@ -54,7 +54,7 @@ export default defineScenario({
         await editor.capture("no-ghost-in-session");
 
         await editor.sendKey("Tab");
-        await editor.waitForText((text) => text.includes("Ln 1, Col 13"));
+        await editor.waitForText((text) => text.includes("Ln 1, Col 14"));
         await editor.capture("second-tab-stop");
     },
 });
