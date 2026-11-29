@@ -19,10 +19,9 @@ import type { IBulkTextEdit } from "../common/workspaceEdit.ts";
  * rules and the workspace from its services too.
  */
 function applySnippetEditsDetached(pane: TextEditorPane, edits: readonly IBulkTextEdit[]): IUndoRedoElement | null {
-    const snippetEdits = edits.map(({ range, text, insertAsSnippet, keepWhitespace }) => ({
-        range,
+    const snippetEdits = edits.map(({ text, insertAsSnippet, ...rest }) => ({
+        ...rest,
         template: insertAsSnippet === true ? text : SnippetParser.escape(text),
-        ...(keepWhitespace === undefined ? {} : { keepWhitespace }),
     }));
     return pane.captureDetachedStep(() => {
         SnippetController2.get(pane).apply(snippetEdits, { variables: { resource: pane.uri } });

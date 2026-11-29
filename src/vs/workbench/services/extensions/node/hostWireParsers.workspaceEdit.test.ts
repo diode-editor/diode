@@ -124,6 +124,7 @@ describe("parseWireApplyWorkspaceEditParams", () => {
         ["missing kind", [{ resource: "file:///a.ts", edits: [EDIT] }]],
         ["non-string resource", [{ kind: "text", resource: 5, edits: [EDIT] }]],
         ["text operation without edits", [{ kind: "text", resource: "file:///a.ts", edits: [] }]],
+        ["edits not an array", [{ kind: "text", resource: "file:///a.ts", edits: 5 }]],
         ["all edits are garbage", [{ kind: "text", resource: "file:///a.ts", edits: [{ range: null, text: "x" }] }]],
         ["create without resource", [{ kind: "create" }]],
         ["delete without resource", [{ kind: "delete", resource: 7 }]],

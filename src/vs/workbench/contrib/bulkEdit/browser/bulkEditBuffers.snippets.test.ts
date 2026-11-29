@@ -83,4 +83,14 @@ describe("BulkEditBuffers — snippet edits", () => {
         void step?.undo();
         expect(active.getText()).toBe("ab");
     });
+
+    it("the file variables resolve against the active editor's file", () => {
+        const active = open("named.txt", "");
+        const target = buffersOver(active, open("b.txt", "")).get(active.uri.toString());
+        if (target === null || target === "read-only") throw new Error("no buffer");
+
+        target.applySnippetEdits?.([{ range: createRange(0, 0, 0, 0), text: "$TM_FILENAME", insertAsSnippet: true }]);
+
+        expect(active.getText()).toBe("named.txt");
+    });
 });
