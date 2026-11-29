@@ -131,24 +131,16 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
         });
     });
 
-    it("`editor.snippetSuggestions: none` hides every snippet item, a language server's too", async () => {
+    it.each([
+        ["editor.snippetSuggestions", "none"],
+        ["editor.suggest.showSnippets", false],
+    ])("%s: %s hides every snippet item, a language server's too", async (key, value) => {
         start("fo");
         registerServer([
             { label: "forEach", insertText: "forEach" },
             { label: "fori", insertText: "for", kind: 14 },
         ]);
-        await setting("editor.snippetSuggestions", "none");
-        await ctx.completion.trigger();
-        expect(labels(ctx)).toEqual(["forEach"]);
-    });
-
-    it("`editor.suggest.showSnippets: false` hides them as well", async () => {
-        start("fo");
-        registerServer([
-            { label: "forEach", insertText: "forEach" },
-            { label: "fori", insertText: "for", kind: 14 },
-        ]);
-        await setting("editor.suggest.showSnippets", false);
+        await setting(key, value);
         await ctx.completion.trigger();
         expect(labels(ctx)).toEqual(["forEach"]);
     });

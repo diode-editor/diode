@@ -308,7 +308,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         // Upstream `providerFilter`: a trigger character asks only the providers that declare it — the snippets
         // provider declares none. Upstream `kindFilter`: hidden snippets are not even asked for.
-        const showsSnippets = this.showsSnippets(editor.languageId);
+        const snippetSuggestions = this.configuration.get("editor.snippetSuggestions", {
+            overrideIdentifier: editor.languageId,
+        });
+        // Upstream `createSuggestFilter`: either setting hides the snippet kind.
+        const showsSnippets =
+            snippetSuggestions !== "none" &&
+            this.configuration.get("editor.suggest.showSnippets", { overrideIdentifier: editor.languageId });
         const snippets =
             onlyFrom === undefined && triggerCharacter === undefined && showsSnippets
                 ? this.snippetSuggestSupport
@@ -413,10 +419,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.autoSession = auto;
 
         const view = this.component.view;
-        const snippetSortOrder = this.configuration.get("editor.snippetSuggestions", {
-            overrideIdentifier: editor.languageId,
-        });
-        const snippetGroup = SNIPPET_SORT_GROUPS[snippetSortOrder] ?? 0;
+        const snippetGroup = SNIPPET_SORT_GROUPS[snippetSuggestions] ?? 0;
         view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);
         if (view.items.length === 0) {
@@ -665,14 +668,6 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private cancelAutoSuggest(): void {
         this.autoSuggest.cancel();
         this.waitForInline.clear();
-    }
-
-    /** Upstream `createSuggestFilter`: either setting hides the snippet kind. */
-    private showsSnippets(languageId: string): boolean {
-        return (
-            this.configuration.get("editor.snippetSuggestions", { overrideIdentifier: languageId }) !== "none" &&
-            this.configuration.get("editor.suggest.showSnippets", { overrideIdentifier: languageId })
-        );
     }
 
     private quickSuggestions(languageId: string): IQuickSuggestionsOptions {

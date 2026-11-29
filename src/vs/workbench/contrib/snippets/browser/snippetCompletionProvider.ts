@@ -1,6 +1,6 @@
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import type { IWordRange } from "../../../../editor/common/core/wordClassification.ts";
-import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../../editor/common/core/wordHelper.ts";
+import { DEFAULT_WORD_REGEXP } from "../../../../editor/common/core/wordHelper.ts";
 import {
     CompletionItemInsertTextRule,
     type CompletionItemProvider,
@@ -26,9 +26,14 @@ export interface ISnippetSource {
 interface IAnchor {
     readonly start: number;
     readonly prefixLow: string;
+    /** Only a prefix starting with whitespace may match from here. */
+    readonly isWhitespace: boolean;
 }
 
-/** Upstream `isPatternInWord`: the pattern's characters appear in the word in order. */
+/**
+ * Upstream `isPatternInWord`: the pattern's characters appear in the word in order. `fuzzyMatchLower` would also
+ * build match indices and a score, per snippet and anchor on every keystroke.
+ */
 function isPatternInWord(patternLow: string, wordLow: string): boolean {
     let patternPos = 0;
     for (let wordPos = 0; patternPos < patternLow.length && wordPos < wordLow.length; wordPos++) {
@@ -39,6 +44,19 @@ function isPatternInWord(patternLow: string, wordLow: string): boolean {
 
 function isWhitespace(char: string | undefined): boolean {
     return char !== undefined && /\s/.test(char);
+}
+
+/** Every match of the word pattern, in one pass: `getWordAtText` would compile and rescan the line per column. */
+function wordRanges(line: string, wordPattern: RegExp): IWordRange[] {
+    const regex = new RegExp(wordPattern.source, wordPattern.global ? wordPattern.flags : wordPattern.flags + "g");
+    const ranges: IWordRange[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(line)) !== null) {
+        ranges.push({ start: match.index, end: regex.lastIndex });
+        // An empty match does not advance `lastIndex`.
+        if (match[0].length === 0) regex.lastIndex++;
+    }
+    return ranges;
 }
 
 /**
@@ -69,16 +87,20 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         const line = editor.viewState.document.getLineContent(lineNumber);
         const lineLow = line.toLowerCase();
         const configuration = this.languageConfigurations.get(request.languageId);
-        const wordPattern = configuration?.wordPattern ?? DEFAULT_WORD_REGEXP;
-        const wordAt = (character: number): IWordRange | null => getWordAtText(character, wordPattern, line);
+        const words = wordRanges(line, configuration?.wordPattern ?? DEFAULT_WORD_REGEXP);
+        // `getWordAtText`: the first word touching the column.
+        const wordAt = (character: number): IWordRange | undefined =>
+            words.find((range) => range.start <= character && character <= range.end);
         const word = wordAt(caret) ?? { start: caret, end: caret };
         const anchors = this.anchors(lineLow.slice(0, word.end), word, wordAt);
+        // An auto-closed character right of the caret is eaten when the prefix is the pair: `()` typed as `(`.
+        const closedAtCaret = configuration?.autoClosingPairs.filter((pair) => pair.close === lineLow[caret]) ?? [];
 
         const items: ICoreCompletionItem[] = [];
         for (const snippet of snippets) {
             const candidate = anchors.find(
                 (anchor) =>
-                    (!isWhitespace(anchor.prefixLow[0]) || isWhitespace(snippet.prefixLow[0])) &&
+                    (!anchor.isWhitespace || isWhitespace(snippet.prefixLow[0])) &&
                     isPatternInWord(anchor.prefixLow, snippet.prefixLow),
             );
             if (candidate === undefined) continue;
@@ -86,17 +108,13 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
             const typed = caret - candidate.start;
             const rest = snippet.prefixLow.slice(typed);
             let end = lineLow.startsWith(rest, caret) ? caret + rest.length : caret;
-            // An auto-closed character right of the caret is eaten when the prefix is the pair: `()` typed as `(`.
-            if (caret < lineLow.length) {
-                const eats = configuration?.autoClosingPairs.some(
-                    (pair) =>
-                        pair.close === lineLow[caret] &&
-                        pair.open === lineLow[candidate.start] &&
-                        snippet.prefix.startsWith(pair.open) &&
-                        snippet.prefix.endsWith(pair.close),
-                );
-                if (eats === true) end++;
-            }
+            const eats = closedAtCaret.some(
+                (pair) =>
+                    pair.open === lineLow[candidate.start] &&
+                    snippet.prefix.startsWith(pair.open) &&
+                    snippet.prefix.endsWith(pair.close),
+            );
+            if (eats) end++;
             items.push(
                 this.item(snippet, {
                     insert: createRange(lineNumber, candidate.start, lineNumber, caret),
@@ -134,21 +152,24 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
     private anchors(
         lineWithWordLow: string,
         word: IWordRange,
-        wordAt: (character: number) => IWordRange | null,
+        wordAt: (character: number) => IWordRange | undefined,
     ): IAnchor[] {
+        const anchor = (start: number): IAnchor => ({
+            start,
+            prefixLow: lineWithWordLow.slice(start),
+            isWhitespace: isWhitespace(lineWithWordLow[start]),
+        });
         const result: IAnchor[] = [];
         for (let column = 0; column < word.start; column++) {
-            result.push({ start: column, prefixLow: lineWithWordLow.slice(column) });
+            result.push(anchor(column));
             const before = wordAt(column);
-            if (before !== null) {
+            if (before !== undefined) {
                 column = before.end;
                 // The character right after a word is always an anchor.
-                result.push({ start: before.end, prefixLow: lineWithWordLow.slice(before.end) });
+                result.push(anchor(before.end));
             }
         }
-        if (word.end > word.start || result.length === 0) {
-            result.push({ start: word.start, prefixLow: lineWithWordLow.slice(word.start) });
-        }
+        if (word.end > word.start || result.length === 0) result.push(anchor(word.start));
         return result;
     }
 

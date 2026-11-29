@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { type ILanguageService, NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
@@ -14,17 +15,6 @@ const LANGUAGES: ILanguageService = {
     ...NULL_LANGUAGE_SERVICE,
     getRegisteredLanguageIds: () => ["plaintext", "typescript", "javascript", "javascriptreact"],
 };
-
-function logger() {
-    return {
-        trace: vi.fn<ILogger["trace"]>(),
-        debug: vi.fn<ILogger["debug"]>(),
-        info: vi.fn<ILogger["info"]>(),
-        warn: vi.fn<ILogger["warn"]>(),
-        error: vi.fn<ILogger["error"]>(),
-        isEnabled: () => true,
-    };
-}
 
 function extension(snippets: unknown, extra: Partial<IExtension["manifest"]> = {}): IExtension {
     return {
@@ -173,7 +163,7 @@ describe("SnippetsService — contributes.snippets", () => {
         [{ language: "typescript", path: "/etc/ts.json" }, "to be inside the extension's folder"],
     ])("an invalid entry %j is a warning and is skipped", async (entry, message) => {
         const { service: snippets } = service();
-        const log = logger();
+        const log = makeLogger();
         const read = vi.fn(() => Promise.resolve(snippetsJson("x")));
         snippets.registerExtensionSnippets([extension([entry])], read, log);
         expect(log.warn).toHaveBeenCalledWith(expect.stringContaining(message));
@@ -184,14 +174,14 @@ describe("SnippetsService — contributes.snippets", () => {
 
     it("`contributes.snippets` that is not an array is a warning", () => {
         const { service: snippets } = service();
-        const log = logger();
+        const log = makeLogger();
         snippets.registerExtensionSnippets([extension({ path: "x.json" })], vi.fn(), log);
         expect(log.warn).toHaveBeenCalledWith("pub.ext: `contributes.snippets` must be an array");
     });
 
     it("an extension without snippets is skipped quietly", async () => {
         const { service: snippets } = service();
-        const log = logger();
+        const log = makeLogger();
         snippets.registerExtensionSnippets(
             [{ ...extension(undefined), manifest: { ...extension(undefined).manifest, contributes: {} } }],
             vi.fn(),

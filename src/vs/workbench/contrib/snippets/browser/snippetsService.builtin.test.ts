@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { createDevAssetAccess } from "../../../../base/node/assets/createDefaultAssetAccess.ts";
 import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { scanExtensions } from "../../../../platform/extensions/common/extensionScanner.ts";
-import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { LanguageRegistry } from "../../../services/language/common/languageRegistry.ts";
 import type { CompletionService } from "../../suggest/browser/completionService.ts";
@@ -12,13 +12,9 @@ import type { CompletionService } from "../../suggest/browser/completionService.
 import { SnippetsService } from "./snippetsService.ts";
 
 /** The production chain on the real builtin extensions: their manifests, JSONC files and virtual paths. */
-async function builtinSnippets(): Promise<{
-    service: SnippetsService;
-    warn: ReturnType<typeof vi.fn<ILogger["warn"]>>;
-}> {
+async function builtinSnippets(): Promise<{ service: SnippetsService; logger: ReturnType<typeof makeLogger> }> {
     const assets = createDevAssetAccess();
-    const warn = vi.fn<ILogger["warn"]>();
-    const logger: ILogger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn, error: warn, isEnabled: () => true };
+    const logger = makeLogger();
     const extensions = await scanExtensions(assets, "Extensions/builtin/", { isBuiltin: true }, logger);
     const languages = new LanguageRegistry();
     for (const extension of extensions) languages.register(extension);
@@ -30,16 +26,17 @@ async function builtinSnippets(): Promise<{
         completion,
     );
     service.registerExtensionSnippets(extensions, (location) => assets.readText(location), logger);
-    return { service, warn };
+    return { service, logger };
 }
 
 describe("SnippetsService over the builtin extensions", () => {
     it("every contribution is valid and every file parses", async () => {
-        const { service, warn } = await builtinSnippets();
+        const { service, logger } = await builtinSnippets();
         for (const language of ["typescript", "javascript", "html", "cpp", "java", "csharp", "swift", "markdown"]) {
             await service.getSnippets(language, "/p/file");
         }
-        expect(warn).not.toHaveBeenCalled();
+        expect(logger.warn).not.toHaveBeenCalled();
+        expect(logger.error).not.toHaveBeenCalled();
     });
 
     it("typescript: `for` is the For Loop of typescript-basics", async () => {

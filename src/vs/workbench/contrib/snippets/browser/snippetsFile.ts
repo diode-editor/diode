@@ -3,6 +3,15 @@ import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc
 import { matchGlob } from "../../../../base/common/glob.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
+/** Reads an extension file by its virtual asset path. */
+export type ExtensionFileReader = (location: string) => Promise<string>;
+
+/** `a.b.c` → `a.b.c`, `a.b`, `a`: upstream `_scopeSelect` also serves `a.b` the snippets of `a`. */
+export function selectorChain(languageId: string): string[] {
+    const parts = languageId.split(".");
+    return parts.map((_, i) => parts.slice(0, parts.length - i).join("."));
+}
+
 /** Upstream `Snippet` (`snippetsFile.ts`) of an extension file. */
 export class Snippet {
     public readonly prefixLow: string;
@@ -76,19 +85,19 @@ export class SnippetFile {
         public readonly location: string,
         /** The path inside the extension, the prefix of a snippet's identifier. */
         private readonly relativePath: string,
-        public readonly defaultScopes: string[] | undefined,
+        public readonly defaultScopes: readonly string[] | undefined,
         private readonly source: string,
-        private readonly read: (location: string) => Promise<string>,
+        private readonly read: ExtensionFileReader,
         private readonly logger: ILogger | undefined,
     ) {}
 
     /** Upstream `_scopeSelect`: a snippet without scopes is for every language; `a.b` also takes the snippets of `a`. */
-    public select(selector: string, bucket: Snippet[]): void {
-        for (const snippet of this.data) {
-            if (snippet.scopes.length === 0 || snippet.scopes.includes(selector)) bucket.push(snippet);
+    public select(languageId: string, bucket: Snippet[]): void {
+        for (const selector of selectorChain(languageId)) {
+            for (const snippet of this.data) {
+                if (snippet.scopes.length === 0 || snippet.scopes.includes(selector)) bucket.push(snippet);
+            }
         }
-        const dot = selector.lastIndexOf(".");
-        if (dot >= 0) this.select(selector.slice(0, dot), bucket);
     }
 
     /** Never rejects: an unreadable file is a log line and no snippets. */

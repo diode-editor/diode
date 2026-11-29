@@ -1,4 +1,4 @@
-import { joinVirtualPath } from "../../../../base/common/assets/assetBundleFormat.ts";
+import { joinVirtualPath, validateVirtualPath } from "../../../../base/common/assets/assetBundleFormat.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import {
     type ILanguageConfigurationService,
@@ -12,12 +12,11 @@ import { EditorServiceDIToken, type IEditorService } from "../../../services/edi
 import { type CompletionService, CompletionServiceDIToken } from "../../suggest/browser/completionService.ts";
 
 import { SnippetCompletionProvider } from "./snippetCompletionProvider.ts";
-import { type Snippet, SnippetFile } from "./snippetsFile.ts";
+import { type ExtensionFileReader, selectorChain, type Snippet, SnippetFile } from "./snippetsFile.ts";
+
+export type { ExtensionFileReader } from "./snippetsFile.ts";
 
 export const SnippetsServiceDIToken = token<SnippetsService>("SnippetsService");
-
-/** Reads an extension file by its virtual asset path. */
-export type ExtensionFileReader = (location: string) => Promise<string>;
 
 /** Upstream `snippetExt.toValidSnippet`: `null` — the entry is logged and skipped. */
 function validContribution(
@@ -25,7 +24,7 @@ function validContribution(
     entry: unknown,
     languages: ReadonlySet<string>,
     logger: ILogger | undefined,
-): { readonly language: string | undefined; readonly path: string } | null {
+): { readonly language: string | undefined; readonly location: string; readonly path: string } | null {
     const { language, path } = (entry ?? {}) as Record<string, unknown>;
     if (typeof path !== "string" || path.trim() === "") {
         logger?.warn(
@@ -47,14 +46,16 @@ function validContribution(
         return null;
     }
     // The asset access takes no `..` segments: a path leaving the extension's folder is refused, as upstream does.
-    const relative = path.replace(/^\.\//, "");
-    if (relative.split("/").includes("..") || relative.startsWith("/")) {
+    const location = joinVirtualPath(extension.location, path);
+    try {
+        validateVirtualPath(location);
+    } catch {
         logger?.warn(
             `${extension.id}: expected \`contributes.snippets.path\` (${path}) to be inside the extension's folder`,
         );
         return null;
     }
-    return { language: hasLanguage ? language : undefined, path: relative };
+    return { language: hasLanguage ? language : undefined, location, path: location.slice(extension.location.length) };
 }
 
 /**
@@ -94,6 +95,7 @@ export class SnippetsService extends Disposable {
         logger?: ILogger,
     ): void {
         const languages = new Set(this.languages.getRegisteredLanguageIds());
+        const byLocation = new Map<string, { path: string; scopes: string[] | undefined; source: string }>();
         for (const extension of extensions) {
             const entries = extension.manifest.contributes?.snippets;
             if (entries === undefined) continue;
@@ -104,25 +106,20 @@ export class SnippetsService extends Disposable {
             for (const entry of entries as readonly unknown[]) {
                 const valid = validContribution(extension, entry, languages, logger);
                 if (valid === null) continue;
-                const location = joinVirtualPath(extension.location, valid.path);
-                const known = this.files.get(location);
-                if (known !== undefined) {
-                    if (valid.language !== undefined) known.defaultScopes?.push(valid.language);
-                    continue;
+                const known = byLocation.get(valid.location);
+                if (known === undefined) {
+                    byLocation.set(valid.location, {
+                        path: valid.path,
+                        scopes: valid.language === undefined ? undefined : [valid.language],
+                        source: extension.manifest.displayName ?? extension.manifest.name,
+                    });
+                } else if (valid.language !== undefined) {
+                    known.scopes?.push(valid.language);
                 }
-                const source = extension.manifest.displayName ?? extension.manifest.name;
-                this.files.set(
-                    location,
-                    new SnippetFile(
-                        location,
-                        valid.path,
-                        valid.language === undefined ? undefined : [valid.language],
-                        source,
-                        read,
-                        logger,
-                    ),
-                );
             }
+        }
+        for (const [location, { path, scopes, source }] of byLocation) {
+            this.files.set(location, new SnippetFile(location, path, scopes, source, read, logger));
         }
     }
 
@@ -142,12 +139,6 @@ export class SnippetsService extends Disposable {
             .filter((snippet) => snippet.prefix !== "" && snippet.isFileIncluded(path))
             .sort((a, b) => compare(a.source, b.source) || compare(a.name, b.name));
     }
-}
-
-/** `a.b.c` → `a.b.c`, `a.b`, `a`: the selectors `SnippetFile.select` tries. */
-function selectorChain(languageId: string): string[] {
-    const parts = languageId.split(".");
-    return parts.map((_, i) => parts.slice(0, parts.length - i).join("."));
 }
 
 function compare(a: string, b: string): number {

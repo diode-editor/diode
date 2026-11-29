@@ -1,24 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
 import { type Snippet, SnippetFile } from "./snippetsFile.ts";
 
-function logger() {
-    return {
-        trace: vi.fn<ILogger["trace"]>(),
-        debug: vi.fn<ILogger["debug"]>(),
-        info: vi.fn<ILogger["info"]>(),
-        warn: vi.fn<ILogger["warn"]>(),
-        error: vi.fn<ILogger["error"]>(),
-        isEnabled: () => true,
-    };
-}
-
 async function load(
     content: unknown,
     defaultScopes?: string[],
-    log: ILogger = logger(),
+    log: ILogger = makeLogger(),
 ): Promise<{ file: SnippetFile; snippets: Snippet[] }> {
     const text = typeof content === "string" ? content : JSON.stringify(content);
     const file = new SnippetFile(
@@ -103,7 +93,7 @@ describe("SnippetFile — the format of upstream snippetsFile.ts", () => {
     });
 
     it("broken JSON is a log line, not a failure: what parses is kept", async () => {
-        const log = logger();
+        const log = makeLogger();
         const { snippets } = await load('{ "S": { "prefix": "s", "body": "x" }, "T": { "prefix": ', undefined, log);
         expect(snippets.map((s) => s.prefix)).toEqual(["s"]);
         expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("ext/snippets/s.code-snippets"));
@@ -115,7 +105,7 @@ describe("SnippetFile — the format of upstream snippetsFile.ts", () => {
     });
 
     it("an unreadable file is a logged error and no snippets; it is read once", async () => {
-        const log = logger();
+        const log = makeLogger();
         const read = vi.fn(() => Promise.reject(new Error("ENOENT")));
         const file = new SnippetFile("ext/x.json", "x.json", undefined, "Ext", read, log);
         await file.load();
