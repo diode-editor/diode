@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,7 +21,7 @@ import { CLANGD_ID, clangdMissing, CPP_SAMPLE_DIR } from "../../src/TestUtils/cl
 import { ensureGopls, GO_SAMPLE_DIR, GO_SESSION_ENV, goToolchainMissing } from "../../src/TestUtils/goFixture.ts";
 import { APP_JAVA, APP_JAVA_PATH, POM_XML } from "../../src/TestUtils/javaFixture.ts";
 import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixture.ts";
-import { SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
+import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
@@ -1092,21 +1092,35 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
     },
     {
         // kind: "proxy-openvsx": the stock Svelte for VS Code with the bundled server, compiler and TypeScript. An
-        // unknown name in the markup is a squiggle; the question about its TypeScript plugin answers Enable, which
-        // only saves the setting (Diode has no `vscode.typescript-language-features` to configure), and the built-in
-        // TypeScript keeps its squiggle in the `.ts` file. The project sits in its own folder: the tsconfig's
-        // `**/*.ts` must not reach the installed extensions.
+        // unknown name in the markup is a squiggle; the question about its TypeScript plugin answers Enable, which saves
+        // the setting and configures the plugin in the built-in TypeScript: `main.ts`, opened after the answer, completes
+        // the props of `Button.svelte`. The plugin works only in a project with `svelte` in its node_modules, so the
+        // project borrows the extension's. The built-in TypeScript keeps its own squiggle in the `.ts` file. The project
+        // sits in its own folder: the tsconfig's `**/*.ts` must not reach the installed extensions.
         id: SVELTE_ID,
-        expectFiles: ["package.json", "dist/src/extension.js", "node_modules/svelte-language-server/package.json"],
+        expectFiles: [
+            "package.json",
+            "dist/src/extension.js",
+            "node_modules/svelte-language-server/package.json",
+            "node_modules/typescript-svelte-plugin/package.json",
+        ],
         timeoutMs: 300_000,
         run: async (ctx) => {
             const project = join(ctx.root, "svelte-app");
             cpSync(SVELTE_SAMPLE_DIR, project, { recursive: true });
             writeFileSync(join(project, "broken.ts"), 'export const answer: number = "42";\n');
+            const extensions = join(ctx.root, "user-data-dir", "extensions");
+            const installed = readdirSync(extensions).find((name) => name.startsWith(`${SVELTE_ID}-`));
+            if (installed === undefined) throw new Error(`${SVELTE_ID} is not in ${extensions}`);
+            linkSvelteRuntime(join(extensions, installed), project);
+            // Only the `.svelte` file: a `.ts` file open before the answer would load the project with the plugin off,
+            // and tsserver keeps the import of `./Button.svelte` unresolved after it is turned on, as in VS Code.
             const app = await startHeadlessApp({
                 root: ctx.root,
                 keepRoot: true,
-                open: [project, join(project, "broken.ts"), join(project, "App.svelte")],
+                open: [project, join(project, "App.svelte")],
+                // Without the words of the document: `label` in the popup must be TypeScript's.
+                settings: { "editor.wordBasedSuggestions": "off" },
             });
             const undercurl = (describe: string): Promise<unknown> =>
                 waitUntil(
@@ -1114,6 +1128,10 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     (frame) => frame.cells.some((cell) => (cell.style & 8) !== 0),
                     { describe, timeoutMs: 120_000, intervalMs: 500 },
                 );
+            const openFile = async (name: string): Promise<void> => {
+                await app.session.executeCommand("workbench.action.quickOpen", name);
+                await app.session.key("Enter");
+            };
             try {
                 await undercurl("undercurl under unknownVar from the Svelte server");
                 const frame = await app.session.waitForText((text) => text.includes("[ Enable ]"), {
@@ -1130,13 +1148,41 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 );
 
                 await app.session.executeCommand("svelte.showCompiledCodeToSide");
-                await app.session.waitForText((text) => text.includes("generated by Svelte"), { timeoutMs: 30_000 });
+                await app.session.waitForText((text) => text.includes("export default function App"), {
+                    timeoutMs: 30_000,
+                });
                 await app.session.executeCommand("workbench.action.closeActiveEditor");
 
                 await app.session.executeCommand("svelte.restartLanguageServer");
                 await undercurl("the squiggle after svelte.restartLanguageServer");
 
-                await app.session.executeCommand("workbench.action.previousEditor");
+                // `props: { lab|el: "Save" }`: until the server has the project the popup has nothing to show.
+                await openFile("main.ts");
+                await app.session.waitForText((text) => text.includes("props: { label"), { timeoutMs: 20_000 });
+                await app.session.executeCommand("workbench.action.gotoLine");
+                await app.session.text("3:71");
+                await app.session.key("Enter");
+                await waitUntil(
+                    async () => {
+                        await app.session.key("Escape");
+                        await app.session.executeCommand("editor.action.triggerSuggest");
+                        const widget = await app.session
+                            .waitForNode("#suggestWidget", { timeoutMs: 3_000 })
+                            .catch(() => null);
+                        if (widget === null) return "";
+                        const { box } = widget;
+                        const lines = frameToText(await app.session.captureFrame()).split("\n");
+                        return lines
+                            .slice(box.y, box.y + box.height)
+                            .map((line) => line.slice(box.x, box.x + box.width))
+                            .join("\n");
+                    },
+                    (popup) => popup.includes("label"),
+                    { describe: "the props of Button.svelte in main.ts", timeoutMs: 90_000, intervalMs: 1_000 },
+                );
+                await app.session.key("Escape");
+
+                await openFile("broken.ts");
                 await app.session.waitForText((text) => text.includes('answer: number = "42"'), { timeoutMs: 20_000 });
                 await undercurl("the built-in TypeScript squiggle in broken.ts after Enable");
             } finally {
