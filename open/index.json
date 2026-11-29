@@ -7060,5 +7060,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-11-29-add578bf32ec.json",
+    "generatedAt": "2026-11-29T21:18:34.985Z",
+    "commit": "add578bf32ec",
+    "binaryVersion": "nightly-add578b",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
