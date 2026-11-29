@@ -1,11 +1,13 @@
 import * as path from "node:path";
 
 import { Uri } from "../vs/base/common/uri.ts";
+import type { ICompletionRequest } from "../vs/editor/common/languages/iCompletionSource.ts";
 import { type ILanguageService, NULL_LANGUAGE_SERVICE } from "../vs/editor/common/languages/iLanguageService.ts";
 import type { INotificationRequest } from "../vs/workbench/api/common/iExtensionWindowSinks.ts";
 
 import { until } from "./basedpyrightFixture.ts";
 import {
+    activatingLanguageService,
     createExtensionTestHarness,
     documentVersion,
     type IExtensionHarness,
@@ -14,31 +16,24 @@ import {
 import { type IInstalledSvelte, linkSvelteRuntime, svelteSampleFiles } from "./svelteFixture.ts";
 import { typescriptLspRegistration } from "./typescriptLspFixture.ts";
 
-/** `.svelte` goes to the Svelte client, the rest to the built-in TypeScript one, as the app's language registry does. */
-const LANGUAGE_SERVICE: ILanguageService = {
-    ...NULL_LANGUAGE_SERVICE,
-    getLanguageIdForResource: (filePath) => (filePath.endsWith(".svelte") ? "svelte" : "typescript"),
-};
-
 const WAIT_MS = 90_000;
 
-export interface ISvelteTypescriptPosition {
-    readonly uri: string;
-    readonly languageId: string;
-    readonly versionId: number;
-    readonly line: number;
-    readonly character: number;
+/** `.svelte` goes to the Svelte client, the rest to the built-in TypeScript one, as the app's language registry does. */
+function languageOf(filePath: string): string {
+    return filePath.endsWith(".svelte") ? "svelte" : "typescript";
 }
+
+const LANGUAGE_SERVICE: ILanguageService = { ...NULL_LANGUAGE_SERVICE, getLanguageIdForResource: languageOf };
 
 export interface ISvelteTypescriptSession {
     readonly harness: IExtensionHarness;
     readonly output: readonly string[];
     readonly toasts: readonly INotificationRequest[];
     uriOf(name: string): string;
-    /** Opens `name` and fires its `onLanguage` event, as opening a file in the app does. */
-    open(name: string): Promise<void>;
-    /** The position of `needle` in the open file `name`, `offset` characters into it. */
-    at(name: string, needle: string, offset?: number): ISvelteTypescriptPosition;
+    /** Opens `name`: its language activates the extensions, as opening a file in the app does. */
+    open(name: string): void;
+    /** The position of `needle` in `main.ts`, `offset` characters into it. */
+    at(needle: string, offset?: number): ICompletionRequest;
     /** Answers the notification that offers `title`: until then it waits, as for a user who has not looked yet. */
     answer(title: string): Promise<void>;
     /**
@@ -69,7 +64,7 @@ export async function withSvelteAndTypescript(
     const choices = new Map<INotificationRequest, (index: number) => void>();
     const files = svelteSampleFiles();
     const harness = await createExtensionTestHarness({
-        languageService: LANGUAGE_SERVICE,
+        languageService: activatingLanguageService(LANGUAGE_SERVICE),
         activateEvents: [],
         configuration: settings,
         outputSink: {
@@ -92,33 +87,29 @@ export async function withSvelteAndTypescript(
     });
     try {
         for (const [name, content] of Object.entries(files)) harness.writeFile(name, content);
-        /* v8 ignore start -- an installed extension always has its directory */
-        linkSvelteRuntime(installed.registration.extensionPath ?? "", harness.tmpDir);
-        /* v8 ignore stop */
+        linkSvelteRuntime(installed.extensionPath, harness.tmpDir);
         const uriOf = (name: string): string => Uri.file(path.join(harness.tmpDir, name)).toString();
-        const languageOf = (name: string): string => (name.endsWith(".svelte") ? "svelte" : "typescript");
-        const open = async (name: string): Promise<void> => {
+        const open = (name: string): void => {
             harness.group.openFile(path.join(harness.tmpDir, name));
-            await harness.host.activateByEvent(`onLanguage:${languageOf(name)}`);
         };
-        const at = (name: string, needle: string, offset = 0): ISvelteTypescriptPosition => {
-            const lines = files[name].split("\n");
-            const line = lines.findIndex((text) => text.includes(needle));
+        const main = files["main.ts"].split("\n");
+        const at = (needle: string, offset = 0): ICompletionRequest => {
+            const line = main.findIndex((text) => text.includes(needle));
             /* v8 ignore start -- test helper: a needle that is not in the file is a mistake in the test */
-            if (line < 0) throw new Error(`"${needle}" is not in ${name}`);
+            if (line < 0) throw new Error(`"${needle}" is not in main.ts`);
             /* v8 ignore stop */
-            const uri = uriOf(name);
+            const uri = uriOf("main.ts");
             return {
                 uri,
-                languageId: languageOf(name),
+                languageId: "typescript",
                 versionId: documentVersion(harness, uri),
                 line,
-                character: lines[line].indexOf(needle) + offset,
+                character: main[line].indexOf(needle) + offset,
             };
         };
         const starts = (): number =>
             output.filter((line) => line.startsWith("diodeTypescript: language server started")).length;
-        await open(first);
+        open(first);
         await run({
             harness,
             output,
@@ -138,14 +129,16 @@ export async function withSvelteAndTypescript(
                 await until(
                     present ? "the props of Button" : "the props gone",
                     async () => {
-                        const result = await provideCompletions(harness, at("main.ts", "label:", 3));
+                        const result = await provideCompletions(harness, at("label:", 3));
                         const labels = result.items.map((item) => item.label);
                         return labels.length > 0 && labels.includes("label") === present ? true : null;
                     },
                     WAIT_MS,
                 );
             },
-            untilStarted: () => until("the TypeScript server", () => (starts() > 0 ? true : null), WAIT_MS),
+            untilStarted: async () => {
+                await until("the TypeScript server", () => (starts() > 0 ? true : null), WAIT_MS);
+            },
         });
     } finally {
         await harness.dispose();

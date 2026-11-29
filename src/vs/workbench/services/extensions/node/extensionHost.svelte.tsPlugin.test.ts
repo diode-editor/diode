@@ -12,8 +12,8 @@ import {
     withSvelteAndTypescript,
 } from "../../../../../TestUtils/svelteTypescriptSession.ts";
 import {
-    BUNDLED_TYPESCRIPT,
     buildTypescriptLspExtension,
+    BUNDLED_TYPESCRIPT,
     WORKSPACE_TYPESCRIPT,
 } from "../../../../../TestUtils/typescriptLspFixture.ts";
 
@@ -43,34 +43,26 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — the TypeScript plugin of
         installed.dispose();
     });
 
-    it("enabled: completion and hover in a .ts file know the props of a component", TIMEOUT, () =>
+    it("enabled: completion, hover, F12 and rename in a .ts file reach the component", TIMEOUT, () =>
         withSvelteAndTypescript(installed, ENABLED, "main.ts", async (session) => {
+            const { harness } = session;
             await session.untilProps(true);
-            const hovers = await provideHovers(session.harness, session.at("main.ts", "label:", 1));
+            const hovers = await provideHovers(harness, session.at("label:", 1));
             expect(hovers.flatMap((hover) => hover.contents).join("\n")).toContain("label: string");
-            expectCleanOutput(session);
-        }),
-    );
 
-    it("enabled: F12 on an imported component leads into the .svelte file", TIMEOUT, () =>
-        withSvelteAndTypescript(installed, ENABLED, "main.ts", async (session) => {
-            await session.untilProps(true);
-            const found = await provideDefinitions(session.harness, session.at("main.ts", "new Button", 5));
+            const found = await provideDefinitions(harness, session.at("new Button", 5));
             // Besides the component, tsserver also names the shim class it extends; VS Code lists both in a peek.
             expect(found.map(({ uri }) => uri)).toContain(session.uriOf("Button.svelte"));
-        }),
-    );
 
-    it("enabled: rename of a prop in a .ts file renames the attribute in a .svelte file", TIMEOUT, () =>
-        withSvelteAndTypescript(installed, ENABLED, "main.ts", async (session) => {
-            await session.untilProps(true);
-            const result = await provideRename(session.harness, session.at("main.ts", "label:", 1), "caption");
+            // Last: it edits the files. The plugin maps the prop to its attribute in the markup.
+            const result = await provideRename(harness, session.at("label:", 1), "caption");
             expect(result).toEqual({ applied: true });
-            expect(session.harness.group.getActiveEditor()?.getText()).toContain('props: { caption: "Save" }');
-            const app = path.join(session.harness.tmpDir, "App.svelte");
+            expect(harness.group.getActiveEditor()?.getText()).toContain('props: { caption: "Save" }');
+            const app = path.join(harness.tmpDir, "App.svelte");
             await until("App.svelte on the disk", () =>
                 fs.readFileSync(app, "utf8").includes('<Button caption="Add" on:click={increment} />') ? true : null,
             );
+            expectCleanOutput(session);
         }),
     );
 
@@ -98,7 +90,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — the TypeScript plugin of
                 await until("the setting", () =>
                     session.harness.extensionConfiguration.getValue("svelte.enable-ts-plugin") === true ? true : null,
                 );
-                await session.open("main.ts");
+                session.open("main.ts");
                 await session.untilProps(true);
 
                 await session.harness.extensionConfiguration.updateValue("svelte.enable-ts-plugin", false);

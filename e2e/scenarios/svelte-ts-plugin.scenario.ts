@@ -4,6 +4,9 @@ import { join } from "node:path";
 
 import { installSvelte, linkSvelteRuntime, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 
+import { textInBox } from "../helpers/frame.ts";
+import { waitUntil } from "../helpers/waitFor.ts";
+
 import { defineScenario } from "./framework.ts";
 
 // typescript-svelte-plugin of stock svelte.svelte-vscode: with `svelte.enable-ts-plugin` the built-in TypeScript
@@ -33,7 +36,7 @@ export default defineScenario({
         cpSync(SVELTE_SAMPLE_DIR, sampleDir, { recursive: true });
         // A Svelte project has `svelte` installed; the plugin leaves any other project alone.
         const installed = await installSvelte();
-        linkSvelteRuntime(installed.registration.extensionPath ?? "", sampleDir);
+        linkSvelteRuntime(installed.extensionPath, sampleDir);
     },
     async run(editor) {
         await editor.waitForText((t) => t.includes("props: { label"));
@@ -43,25 +46,17 @@ export default defineScenario({
         await editor.sendText("3:71");
         await editor.sendKey("Enter");
         // Until the server is up there is nothing to show, and the popup does not ask again by itself.
-        const offersLabel = async (): Promise<boolean> => {
-            const { box } = await editor.waitForNode("#suggestWidget", { timeoutMs: 3_000 });
-            await editor.waitForText(
-                (t) =>
-                    t
-                        .split("\n")
-                        .slice(box.y, box.y + box.height)
-                        .some((row) => row.slice(box.x, box.x + box.width).includes("label")),
-                { timeoutMs: 3_000 },
-            );
-            return true;
-        };
-        const deadline = Date.now() + 90_000;
-        for (;;) {
-            await editor.sendKey("Ctrl+Space");
-            if (await offersLabel().catch(() => false)) break;
-            if (Date.now() > deadline) throw new Error("the props of Button never showed");
-            await editor.sendKey("Escape");
-        }
+        await waitUntil(
+            async () => {
+                await editor.sendKey("Escape");
+                await editor.sendKey("Ctrl+Space");
+                const widget = await editor.waitForNode("#suggestWidget", { timeoutMs: 3_000 }).catch(() => null);
+                if (widget === null) return "";
+                return textInBox(await editor.captureFrame(), widget.box);
+            },
+            (popup) => popup.includes("label"),
+            { describe: "the props of Button.svelte in the popup", timeoutMs: 90_000, intervalMs: 1_000 },
+        );
         await editor.capture("props of Button.svelte in main.ts");
     },
 });

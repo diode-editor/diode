@@ -13,8 +13,8 @@ import {
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
 import {
-    BUNDLED_TYPESCRIPT,
     buildTypescriptLspExtension,
+    BUNDLED_TYPESCRIPT,
     typescriptLspRegistration,
     WORKSPACE_TYPESCRIPT,
 } from "../../../../../TestUtils/typescriptLspFixture.ts";

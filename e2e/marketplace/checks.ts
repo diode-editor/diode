@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,7 +27,7 @@ import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
-import { findTextCell, frameLine, frameToText } from "../helpers/frame.ts";
+import { findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
 import { npmMissing } from "../helpers/npmProject.ts";
 import {
     TAILWIND_CLASSES,
@@ -55,6 +55,8 @@ const FIXTURES = resolve(here, "..", "fixtures");
 export interface ICheckContext {
     /** Session root; the extension is already installed from the registry into `<root>/user-data-dir`. */
     readonly root: string;
+    /** Where the installed extension is unpacked. */
+    readonly extensionDir: string;
 }
 
 export interface IMarketplaceCheck {
@@ -1109,10 +1111,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             const project = join(ctx.root, "svelte-app");
             cpSync(SVELTE_SAMPLE_DIR, project, { recursive: true });
             writeFileSync(join(project, "broken.ts"), 'export const answer: number = "42";\n');
-            const extensions = join(ctx.root, "user-data-dir", "extensions");
-            const installed = readdirSync(extensions).find((name) => name.startsWith(`${SVELTE_ID}-`));
-            if (installed === undefined) throw new Error(`${SVELTE_ID} is not in ${extensions}`);
-            linkSvelteRuntime(join(extensions, installed), project);
+            linkSvelteRuntime(ctx.extensionDir, project);
             // Only the `.svelte` file: a `.ts` file open before the answer would load the project with the plugin off,
             // and tsserver keeps the import of `./Button.svelte` unresolved after it is turned on, as in VS Code.
             const app = await startHeadlessApp({
@@ -1170,12 +1169,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                             .waitForNode("#suggestWidget", { timeoutMs: 3_000 })
                             .catch(() => null);
                         if (widget === null) return "";
-                        const { box } = widget;
-                        const lines = frameToText(await app.session.captureFrame()).split("\n");
-                        return lines
-                            .slice(box.y, box.y + box.height)
-                            .map((line) => line.slice(box.x, box.x + box.width))
-                            .join("\n");
+                        return textInBox(await app.session.captureFrame(), widget.box);
                     },
                     (popup) => popup.includes("label"),
                     { describe: "the props of Button.svelte in main.ts", timeoutMs: 90_000, intervalMs: 1_000 },
