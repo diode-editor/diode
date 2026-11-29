@@ -550,21 +550,22 @@ function readLabelDetails(item: vscode.CompletionItem): { detail?: string; descr
 }
 
 /**
- * There are no snippet sessions: the text `insertSnippet` would put in the buffer, with the template as is
- * (`keepWhitespace`), so that `${1:name}` and the escapes of `SnippetString.appendText` do not end up there.
+ * The text `insertSnippet` would put in the buffer, with the template as is (`keepWhitespace`), so that `${1:name}`
+ * and the escapes of `SnippetString.appendText` do not end up there: for what has no snippet session.
  */
 export function stripSnippetPlaceholders(value: string): string {
     return snippetText(value);
 }
 
-function readInsertText(item: vscode.CompletionItem, label: string): string {
+/** A `SnippetString` goes as its template, as upstream `CompletionItem.from`, and accept inserts it as a snippet. */
+function readInsertText(item: vscode.CompletionItem, label: string): { text: string; isSnippet: boolean } {
     const insert = (item as { insertText?: unknown }).insertText;
-    if (typeof insert === "string") return insert;
-    if (insert instanceof SnippetString) return stripSnippetPlaceholders(insert.value);
+    if (typeof insert === "string") return { text: insert, isSnippet: false };
+    if (insert instanceof SnippetString) return { text: insert.value, isSnippet: true };
     if (typeof insert === "object" && insert !== null && typeof (insert as { value?: unknown }).value === "string") {
-        return (insert as { value: string }).value;
+        return { text: (insert as { value: string }).value, isSnippet: false };
     }
-    return label;
+    return { text: label, isSnippet: false };
 }
 
 export function readDocumentation(item: vscode.CompletionItem): string | undefined {
@@ -608,9 +609,15 @@ export function serializeCompletionItem(item: vscode.CompletionItem, id: string)
     const additionalEdits = readAdditionalTextEdits(item);
     const tags = readCompletionTags(item);
     const commitCharacters = readCommitCharacters(item);
+    // The old `textEdit` is text, as upstream.
+    const insert = textEdit === null ? readInsertText(item, label) : { text: textEdit.text, isSnippet: false };
+    const insertTextRules =
+        ((item as { keepWhitespace?: unknown }).keepWhitespace === true
+            ? CompletionItemInsertTextRule.KeepWhitespace
+            : 0) | (insert.isSnippet ? CompletionItemInsertTextRule.InsertAsSnippet : 0);
     return {
         label,
-        insertText: textEdit?.text ?? readInsertText(item, label),
+        insertText: insert.text,
         id,
         ...(labelDetails.detail !== undefined ? { labelDetail: labelDetails.detail } : {}),
         ...(labelDetails.description !== undefined ? { labelDescription: labelDetails.description } : {}),
@@ -632,9 +639,7 @@ export function serializeCompletionItem(item: vscode.CompletionItem, id: string)
         ...(tags.length > 0 ? { tags } : {}),
         ...((item as { preselect?: unknown }).preselect === true ? { preselect: true } : {}),
         ...(commitCharacters.length > 0 ? { commitCharacters } : {}),
-        ...((item as { keepWhitespace?: unknown }).keepWhitespace === true
-            ? { insertTextRules: CompletionItemInsertTextRule.KeepWhitespace }
-            : {}),
+        ...(insertTextRules !== 0 ? { insertTextRules } : {}),
     };
 }
 

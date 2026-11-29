@@ -7,7 +7,10 @@ import {
     openHtmlDocument,
     until,
 } from "../../../../../TestUtils/HtmlLanguageFeaturesHarness.ts";
-import type { ICoreCompletionItem } from "../../../../editor/common/languages/iCompletionSource.ts";
+import {
+    CompletionItemInsertTextRule,
+    type ICoreCompletionItem,
+} from "../../../../editor/common/languages/iCompletionSource.ts";
 
 // Completion and hover of the built-in HTML language features against the real server.
 
@@ -64,9 +67,12 @@ describe("ExtensionHost — built-in HTML language features: completion and hove
 
     it("inside a tag the attributes are offered, with the quotes", { timeout: 60_000 }, async () => {
         const items = await completionsAt("<a h></a>\n", 0, 4, "href");
-        // `html.completion.attributeDefaultValue` (default `doublequotes`). The server's snippet is `href="$1"`; the core
-        // has no snippet session in suggestions yet (#1035) and inserts it as text.
-        expect(items.find((item) => item.label === "href")?.insertText).toBe('href=""');
+        // `html.completion.attributeDefaultValue` (default `doublequotes`). The server's snippet `href="$1"` goes in as
+        // a snippet, the caret between the quotes (#1290).
+        expect(items.find((item) => item.label === "href")).toMatchObject({
+            insertText: 'href="$1"',
+            insertTextRules: CompletionItemInsertTextRule.InsertAsSnippet,
+        });
     });
 
     it(
@@ -76,7 +82,7 @@ describe("ExtensionHost — built-in HTML language features: completion and hove
             const items = await completionsAt("<a h></a>\n", 0, 4, "href", {
                 html: { completion: { attributeDefaultValue: "empty" } },
             });
-            expect(items.find((item) => item.label === "href")?.insertText).toBe("href=");
+            expect(items.find((item) => item.label === "href")?.insertText).toBe("href=$1");
         },
     );
 

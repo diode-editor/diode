@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { commonPrefixLength, splitLines } from "../../../../base/common/strings.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import { generateUuid } from "../../../../base/common/uuid.ts";
+import type { IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { ICommentRule } from "../../../../platform/extensions/common/iLanguageConfiguration.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { workspaceFileLabel } from "../../../../platform/workspace/common/workspaceFile.ts";
@@ -10,9 +11,10 @@ import type { IPosition } from "../../../common/core/iPosition.ts";
 import type { IRange } from "../../../common/core/iRange.ts";
 import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../common/core/wordHelper.ts";
 import { getLeadingWhitespace } from "../../../common/languages/autoIndent.ts";
+import type { ILanguageConfigurationService } from "../../../common/languages/iLanguageConfigurationService.ts";
 import type { ITextDocument } from "../../../common/model/iTextDocument.ts";
 
-import { Text, type TextmateSnippet, type Variable, type VariableResolver } from "./snippetParser.ts";
+import { SnippetParser, Text, type TextmateSnippet, type Variable, type VariableResolver } from "./snippetParser.ts";
 
 /**
  * Port of upstream `snippetVariables.ts`. Deviations: paths are the plain file system path (there is no label
@@ -29,6 +31,51 @@ export interface ISnippetVariableSources {
     /** Of the document's language. */
     readonly comments?: ICommentRule;
     readonly workspace?: Pick<IWorkspaceContextService, "getWorkspace" | "getWorkspaceFolder">;
+}
+
+/** What the workbench resolves {@link ISnippetVariableSources} from. */
+export interface ISnippetVariableServices {
+    readonly clipboard: Pick<IClipboard, "readText"> | undefined;
+    readonly languageConfigurations: Pick<ILanguageConfigurationService, "get" | "ensureLoaded">;
+    readonly workspace: Pick<IWorkspaceContextService, "getWorkspace" | "getWorkspaceFolder"> | undefined;
+}
+
+/**
+ * What needs no waiting: no clipboard, the comment tokens only of a language configuration already loaded. For an
+ * insert that cannot wait (a completion accepted by a commit character).
+ */
+export function snippetVariablesNow(
+    services: ISnippetVariableServices,
+    resource: Uri,
+    languageId: string,
+): ISnippetVariableSources {
+    return {
+        resource,
+        comments: services.languageConfigurations.get(languageId)?.comments,
+        workspace: services.workspace,
+    };
+}
+
+/**
+ * Upstream reads the clipboard only for a template that needs it. Synchronous when there is nothing to wait for: an
+ * insert that waited lets a key typed meanwhile in first.
+ */
+export function readSnippetVariables(
+    services: ISnippetVariableServices,
+    resource: Uri,
+    languageId: string,
+    template: string,
+): ISnippetVariableSources | Promise<ISnippetVariableSources> {
+    const { clipboard, languageConfigurations, workspace } = services;
+    const needsClipboard = clipboard !== undefined && SnippetParser.guessNeedsClipboard(template);
+    const configuration = languageConfigurations.get(languageId);
+    if (!needsClipboard && configuration !== undefined) {
+        return { resource, comments: configuration.comments, workspace };
+    }
+    return Promise.all([
+        needsClipboard ? clipboard.readText() : undefined,
+        configuration ?? languageConfigurations.ensureLoaded(languageId),
+    ]).then(([clipboardText, loaded]) => ({ resource, clipboardText, comments: loaded.comments, workspace }));
 }
 
 /** What the insert reads of the document; lines are LF-canonical, as `ITextDocument` stores them. */

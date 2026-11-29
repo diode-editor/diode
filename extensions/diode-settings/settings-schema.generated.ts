@@ -663,6 +663,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["insert", "replace"],
     },
     {
+        key: "editor.suggest.snippetsPreventQuickSuggestions",
+        type: "boolean",
+        default: false,
+        description: "Controls whether an active snippet prevents quick suggestions.",
+    },
+    {
         key: "editor.suggestOnTriggerCharacters",
         type: "boolean",
         default: true,

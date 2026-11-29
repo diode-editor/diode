@@ -1637,7 +1637,10 @@ builtin `diode-lsp-typescript` (см. «Builtin LSP-клиент» выше) и�
   молчащий сервер не морозит правку. Сервер без `resolveProvider` (gopls) шлёт `additionalTextEdits`
   сразу в списке: они едут в пункте (`ICoreCompletionItem.additionalEdits`), и accept применяет их без
   resolve — как «sync additional edits» в `suggestController` эталона.
-- **Сниппет-сессия — у `insertSnippet` и `SnippetTextEdit` в активном редакторе** (цепочка #991, #1291): в подсказках `SnippetString` — только транспорт,
+- **Сниппет-сессия — у `insertSnippet`, подсказок и `SnippetTextEdit` в активном редакторе** (цепочка #991, #1290,
+  #1291): пункт подсказки с `SnippetString` едет сырым шаблоном с битом `CompletionItemInsertTextRule.InsertAsSnippet`
+  (как `CompletionItem.from` эталона; старый `textEdit` — текст). В inline completions и `SnippetTextEdit` вне
+  активного редактора `SnippetString` — только транспорт,
   плейсхолдеры вырезаются (`stripSnippetPlaceholders` → `snippetText` в `extHostSnippetInsert.ts`: урезанное
   прочтение той же грамматики — табстопы, плейсхолдеры, choice, экранирование; вендорённый парсер ядра лежит в
   `browser` и общему коду субпроцесса недоступен), чтобы `${1:name}` не попал в буфер; перевод на парсер ядра — #1035.

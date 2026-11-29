@@ -33,6 +33,11 @@ import {
 export interface ISnippetEdit {
     readonly range: IRange;
     readonly template: string;
+    /**
+     * What the selection variables (`TM_SELECTED_TEXT`, `TM_CURRENT_LINE`, …) read; `range` when absent. A completion
+     * item's range only extends the caret's selection (upstream `overwriteBefore`/`overwriteAfter`).
+     */
+    readonly selection?: IRange;
     /** Upstream: this edit's own say over {@link ISnippetInsertOptions.adjustWhitespace} (a `SnippetTextEdit`). */
     readonly keepWhitespace?: boolean;
 }
@@ -160,7 +165,7 @@ export function createSnippetInsert(
     const workspaceBased = new WorkspaceBasedVariableResolver(workspace);
     const randomBased = new RandomBasedVariableResolver();
     let offset = 0;
-    indexed.forEach(({ edit: { range, template, keepWhitespace }, index }, i) => {
+    indexed.forEach(({ edit: { range, template, selection, keepWhitespace }, index }, i) => {
         if (i > 0) {
             const gap = new Text(document.getTextInRange({ start: indexed[i - 1].edit.range.end, end: range.start }));
             snippet.appendChild(gap);
@@ -178,7 +183,7 @@ export function createSnippetInsert(
         const resolver = new CompositeSnippetVariableResolver([
             ...modelBased,
             new ClipboardBasedVariableResolver(clipboardText, index, indexed.length),
-            new SelectionBasedVariableResolver(document, snippet, range, index),
+            new SelectionBasedVariableResolver(document, snippet, selection ?? range, index),
             commentBased,
             timeBased,
             workspaceBased,

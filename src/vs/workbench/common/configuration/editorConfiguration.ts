@@ -380,6 +380,12 @@ export const editorConfiguration = {
                 "Controls whether words are overwritten when accepting completions. Note that this depends on " +
                 "extensions opting into this feature.",
         },
+        "editor.suggest.snippetsPreventQuickSuggestions": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: false,
+            description: "Controls whether an active snippet prevents quick suggestions.",
+        },
         "editor.suggestOnTriggerCharacters": {
             scope: "language-overridable",
             type: "boolean",

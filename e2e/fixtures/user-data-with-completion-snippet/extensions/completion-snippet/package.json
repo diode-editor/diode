@@ -1,0 +1,14 @@
+{
+    "name": "completion-snippet",
+    "displayName": "Completion Snippet",
+    "description": "E2E demo extension: a completion item whose insertText is a SnippetString, with an auto-import additional edit.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onLanguage:plaintext"
+    ]
+}
