@@ -4,6 +4,8 @@ import { token } from "../../../../platform/instantiation/common/diContainer.ts"
 import type { IUndoRedoElement } from "../../../../platform/undoRedo/common/iUndoRedoElement.ts";
 import type { IUndoParticipant } from "../../../../platform/undoRedo/common/undoRedoService.ts";
 
+import type { IBulkTextEdit } from "./workspaceEdit.ts";
+
 /**
  * An open resource is edited through the document and stays dirty instead of being rewritten on disk: otherwise
  * buffer and file would diverge and unsaved edits would be lost.
@@ -16,6 +18,11 @@ export interface IBulkEditBuffer {
      * `null` — the edits changed nothing.
      */
     applyEdits(edits: readonly ITextEdit[], label: string): IUndoRedoElement | null;
+    /**
+     * Only the buffer of the active editor: upstream `EditorEditTask` — all edits as one snippet session (a plain one
+     * escaped), the step handed to the caller like {@link applyEdits}.
+     */
+    readonly applySnippetEdits?: (edits: readonly IBulkTextEdit[]) => IUndoRedoElement | null;
     /** `null` — the document already has this EOL. */
     setEol(eol: EndOfLine): IUndoRedoElement | null;
     /** A save refusal is not an error: the buffer stays dirty, as upstream (which only logs it). */

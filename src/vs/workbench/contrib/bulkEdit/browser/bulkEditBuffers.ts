@@ -2,6 +2,8 @@ import * as path from "node:path";
 
 import { Uri } from "../../../../base/common/uri.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
+import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import type { IUndoRedoElement } from "../../../../platform/undoRedo/common/iUndoRedoElement.ts";
 import type { IUndoParticipant } from "../../../../platform/undoRedo/common/undoRedoService.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
@@ -9,6 +11,22 @@ import type { IEditorService } from "../../../services/editor/common/editorServi
 import type { TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
 import type { TextFileModelService } from "../../../services/textfile/common/textFileModelService.ts";
 import type { BulkEditTarget, IBulkEditBuffer, IBulkEditBuffers } from "../common/iBulkEditBuffers.ts";
+import type { IBulkTextEdit } from "../common/workspaceEdit.ts";
+
+/**
+ * Upstream `EditorEditTask.apply`: a plain edit is escaped into the snippet. No undo stops: the bulk edit takes the
+ * step whole. Deviation: of the snippet variables only the file ones resolve; upstream's session reads the comment
+ * rules and the workspace from its services too.
+ */
+function applySnippetEditsDetached(pane: TextEditorPane, edits: readonly IBulkTextEdit[]): IUndoRedoElement | null {
+    const snippetEdits = edits.map(({ text, insertAsSnippet, ...rest }) => ({
+        ...rest,
+        template: insertAsSnippet === true ? text : SnippetParser.escape(text),
+    }));
+    return pane.captureDetachedStep(() => {
+        SnippetController2.get(pane).apply(snippetEdits, { variables: { resource: pane.uri } });
+    });
+}
 
 export class BulkEditBuffers implements IBulkEditBuffers {
     private readonly editors: IEditorService;
@@ -37,9 +55,11 @@ export class BulkEditBuffers implements IBulkEditBuffers {
             return this.editors.getFileModelsWithoutEditor().includes(model) ? this.modelBuffer(model) : "read-only";
         }
         if (pane.readOnly) return "read-only";
+        const isActive = pane === this.editors.getActiveTabEditor();
         return {
             text: () => pane.getText(),
             applyEdits: (edits, label) => pane.applyExternalEditsDetached(edits, label),
+            ...(isActive ? { applySnippetEdits: (edits) => applySnippetEditsDetached(pane, edits) } : {}),
             setEol: (eol) => pane.setEolDetached(eol),
             save: async () => {
                 if (pane.isModified) await pane.save();

@@ -4513,28 +4513,28 @@
       "note": "insertSnippet starts a snippet session; in a completion item or a WorkspaceEdit it goes in as plain text"
     },
     "SnippetTextEdit": {
-      "class": "B",
-      "note": "in a WorkspaceEdit the snippet goes in as plain text, without a snippet session"
+      "class": "ok",
+      "note": "in the active editor's file a snippet session, as upstream; elsewhere the text. Only the file variables resolve; a session already running ends instead of merging"
     },
     "SnippetTextEdit.insert": {
-      "class": "B",
-      "note": "in a WorkspaceEdit the snippet goes in as plain text, without a snippet session"
+      "class": "ok",
+      "note": "in the active editor's file a snippet session, as upstream; elsewhere the text. Only the file variables resolve; a session already running ends instead of merging"
     },
     "SnippetTextEdit.keepWhitespace": {
-      "class": "B",
-      "note": "in a WorkspaceEdit the snippet goes in as plain text, without a snippet session"
+      "class": "ok",
+      "note": "in the active editor's file a snippet session, as upstream; elsewhere the text. Only the file variables resolve; a session already running ends instead of merging"
     },
     "SnippetTextEdit.range": {
-      "class": "B",
-      "note": "in a WorkspaceEdit the snippet goes in as plain text, without a snippet session"
+      "class": "ok",
+      "note": "in the active editor's file a snippet session, as upstream; elsewhere the text. Only the file variables resolve; a session already running ends instead of merging"
     },
     "SnippetTextEdit.replace": {
-      "class": "B",
-      "note": "in a WorkspaceEdit the snippet goes in as plain text, without a snippet session"
+      "class": "ok",
+      "note": "in the active editor's file a snippet session, as upstream; elsewhere the text. Only the file variables resolve; a session already running ends instead of merging"
     },
     "SnippetTextEdit.snippet": {
-      "class": "B",
-      "note": "in a WorkspaceEdit the snippet goes in as plain text, without a snippet session"
+      "class": "ok",
+      "note": "in the active editor's file a snippet session, as upstream; elsewhere the text. Only the file variables resolve; a session already running ends instead of merging"
     },
     "SourceBreakpoint": {
       "class": "ok"

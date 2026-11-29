@@ -42,10 +42,19 @@ export type WorkspaceFileEdit =
       }
     | Extract<ResourceFileEdit, { kind: "delete" | "rename" }>;
 
+/**
+ * Upstream `IWorkspaceTextEdit.textEdit`: with `insertAsSnippet` the text is a snippet template. In the active editor
+ * all edits of the resource go in as one snippet; anywhere else the template becomes its text.
+ */
+export interface IBulkTextEdit extends ITextEdit {
+    readonly insertAsSnippet?: true;
+    readonly keepWhitespace?: boolean;
+}
+
 /** `resource` — `uri.toString()`. */
 export interface ResourceTextEdit {
     readonly resource: string;
-    readonly edits: readonly ITextEdit[];
+    readonly edits: readonly IBulkTextEdit[];
     readonly setEndOfLine?: EndOfLine;
 }
 

@@ -195,6 +195,17 @@ File» для чисто текстовых многофайловых прав�
 задачей. Нужны трёхкнопочный диалог (у `DialogService` только confirm) и шаг из
 частей по документу (`MultiModelEditStackElement.split` эталона).
 
+### [ ] Отмена шага нескольких документов не возвращает выделения
+
+Выделения при undo/redo возвращает только «действующий вид» (`actingView` в
+`BaseTextEditorModel.undo`), а он живёт до первого `await`: шаг `workspace.applyEdit`
+ждёт асинхронный `canUndo` своих операций, и `UndoManager` откатывает текст без вида —
+курсор остаётся, где был (построчный remap), события курсора нет. Эталон кладёт
+`resultingSelection` в событие изменения модели, и каждый курсор ставит его сам.
+Заплатка #1291: `SnippetController2` завершает сессию по версии и на изменение
+содержимого. Корень — выделения в `IDocumentContentChange` при `isUndoing/isRedoing`,
+применяет `EditorViewState`; тогда `actingView` и заплатка не нужны.
+
 ### [ ] Интерактивный «Move to file…» (`refactor.move.file`)
 
 В меню Refactor для JS/TS есть только «Move to a new file». Пункта эталона
