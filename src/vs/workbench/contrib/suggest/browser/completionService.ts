@@ -413,8 +413,11 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.autoSession = auto;
 
         const view = this.component.view;
-        const snippetGroup = SNIPPET_SORT_GROUPS[this.configuration.get("editor.snippetSuggestions", { overrideIdentifier: editor.languageId })];
-        view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : undefined)));
+        const snippetSortOrder = this.configuration.get("editor.snippetSuggestions", {
+            overrideIdentifier: editor.languageId,
+        });
+        const snippetGroup = SNIPPET_SORT_GROUPS[snippetSortOrder] ?? 0;
+        view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);
         if (view.items.length === 0) {
             // An auto request with no matches shows no popup (upstream: "nothing left" → cancel), otherwise any
@@ -1238,12 +1241,12 @@ function detailsContent(core: ICoreCompletionItem, resolved?: ICoreResolvedCompl
 }
 
 /** Upstream `snippetUpComparator`/`snippetDownComparator`: the kind is compared before the match score. */
-const SNIPPET_SORT_GROUPS: Readonly<Record<string, number | undefined>> = { top: -1, bottom: 1 };
+const SNIPPET_SORT_GROUPS: Readonly<Partial<Record<string, number>>> = { top: -1, bottom: 1 };
 
-function toListItem(core: ICoreCompletionItem, sortGroup: number | undefined): CompletionListItem {
+function toListItem(core: ICoreCompletionItem, sortGroup: number): CompletionListItem {
     let color: { readonly value: number | undefined } | undefined;
     return {
-        ...(sortGroup !== undefined ? { sortGroup } : {}),
+        sortGroup,
         label: core.label,
         ...(core.detail !== undefined ? { detail: core.detail } : {}),
         ...(core.labelDetail !== undefined ? { labelDetail: core.labelDetail } : {}),

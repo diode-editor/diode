@@ -15,8 +15,15 @@ const LANGUAGES: ILanguageService = {
     getRegisteredLanguageIds: () => ["plaintext", "typescript", "javascript", "javascriptreact"],
 };
 
-function logger(): ILogger & { warn: ReturnType<typeof vi.fn> } {
-    return { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), isEnabled: () => true };
+function logger() {
+    return {
+        trace: vi.fn<ILogger["trace"]>(),
+        debug: vi.fn<ILogger["debug"]>(),
+        info: vi.fn<ILogger["info"]>(),
+        warn: vi.fn<ILogger["warn"]>(),
+        error: vi.fn<ILogger["error"]>(),
+        isEnabled: () => true,
+    };
 }
 
 function extension(snippets: unknown, extra: Partial<IExtension["manifest"]> = {}): IExtension {
@@ -185,7 +192,11 @@ describe("SnippetsService — contributes.snippets", () => {
     it("an extension without snippets is skipped quietly", async () => {
         const { service: snippets } = service();
         const log = logger();
-        snippets.registerExtensionSnippets([{ ...extension(undefined), manifest: { ...extension(undefined).manifest, contributes: {} } }], vi.fn(), log);
+        snippets.registerExtensionSnippets(
+            [{ ...extension(undefined), manifest: { ...extension(undefined).manifest, contributes: {} } }],
+            vi.fn(),
+            log,
+        );
         expect(log.warn).not.toHaveBeenCalled();
         expect(await snippets.getSnippets("typescript", "/a.ts")).toEqual([]);
     });

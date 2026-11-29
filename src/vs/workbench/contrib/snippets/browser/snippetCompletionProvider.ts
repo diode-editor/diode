@@ -108,7 +108,9 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
 
         if (isWhitespace(lineLow[caret - 1]) || lineLow === "") {
             for (const snippet of snippets) {
-                const replaceEnd = lineLow.startsWith(snippet.prefixLow, caret) ? caret + snippet.prefixLow.length : caret;
+                const replaceEnd = lineLow.startsWith(snippet.prefixLow, caret)
+                    ? caret + snippet.prefixLow.length
+                    : caret;
                 items.push(
                     this.item(snippet, {
                         insert: createRange(lineNumber, caret, lineNumber, caret),

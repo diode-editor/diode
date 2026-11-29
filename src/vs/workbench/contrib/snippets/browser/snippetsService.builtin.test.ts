@@ -12,15 +12,23 @@ import type { CompletionService } from "../../suggest/browser/completionService.
 import { SnippetsService } from "./snippetsService.ts";
 
 /** The production chain on the real builtin extensions: their manifests, JSONC files and virtual paths. */
-async function builtinSnippets(): Promise<{ service: SnippetsService; warn: ReturnType<typeof vi.fn> }> {
+async function builtinSnippets(): Promise<{
+    service: SnippetsService;
+    warn: ReturnType<typeof vi.fn<ILogger["warn"]>>;
+}> {
     const assets = createDevAssetAccess();
-    const warn = vi.fn();
+    const warn = vi.fn<ILogger["warn"]>();
     const logger: ILogger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn, error: warn, isEnabled: () => true };
     const extensions = await scanExtensions(assets, "Extensions/builtin/", { isBuiltin: true }, logger);
     const languages = new LanguageRegistry();
     for (const extension of extensions) languages.register(extension);
     const completion = { setSnippetSuggestSupport: () => Disposable.None } as unknown as CompletionService;
-    const service = new SnippetsService(languages, NULL_LANGUAGE_CONFIGURATION_SERVICE, {} as IEditorService, completion);
+    const service = new SnippetsService(
+        languages,
+        NULL_LANGUAGE_CONFIGURATION_SERVICE,
+        {} as IEditorService,
+        completion,
+    );
     service.registerExtensionSnippets(extensions, (location) => assets.readText(location), logger);
     return { service, warn };
 }

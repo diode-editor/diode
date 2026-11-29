@@ -4,13 +4,13 @@ import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
 import { type Snippet, SnippetFile } from "./snippetsFile.ts";
 
-function logger(): ILogger & { warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> } {
+function logger() {
     return {
-        trace: vi.fn(),
-        debug: vi.fn(),
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
+        trace: vi.fn<ILogger["trace"]>(),
+        debug: vi.fn<ILogger["debug"]>(),
+        info: vi.fn<ILogger["info"]>(),
+        warn: vi.fn<ILogger["warn"]>(),
+        error: vi.fn<ILogger["error"]>(),
         isEnabled: () => true,
     };
 }

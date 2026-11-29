@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import {
@@ -20,7 +19,16 @@ import { Snippet } from "./snippetsFile.ts";
 
 function snippet(prefix: string, extra: { name?: string; description?: string; body?: string } = {}): Snippet {
     const name = extra.name ?? `${prefix} name`;
-    return new Snippet(false, [], name, prefix, extra.description ?? "", extra.body ?? `${prefix}$0`, "Ext", `s/${name}`);
+    return new Snippet(
+        false,
+        [],
+        name,
+        prefix,
+        extra.description ?? "",
+        extra.body ?? `${prefix}$0`,
+        "Ext",
+        `s/${name}`,
+    );
 }
 
 interface ISetup {
@@ -52,10 +60,13 @@ function setup(
         items: async (text, languageId = "typescript") => {
             const character = text.indexOf("|");
             line = text.replace("|", "");
-            const result = await provider.provideCompletionItems(
-                { uri: uri.toString(), languageId, versionId: 1, line: 3, character },
-                CancellationTokenNone,
-            );
+            const result = await provider.provideCompletionItems({
+                uri: uri.toString(),
+                languageId,
+                versionId: 1,
+                line: 3,
+                character,
+            });
             expect(result.isIncomplete).toBe(false);
             return result.items;
         },
@@ -207,10 +218,13 @@ describe("SnippetCompletionProvider — upstream provideCompletionItems", () => 
 
     it("a request for a document other than the active editor's gets nothing", async () => {
         const { provider, getSnippets } = setup([snippet("for")]);
-        const result = await provider.provideCompletionItems(
-            { uri: "file:///p/other.ts", languageId: "typescript", versionId: 1, line: 0, character: 0 },
-            CancellationTokenNone,
-        );
+        const result = await provider.provideCompletionItems({
+            uri: "file:///p/other.ts",
+            languageId: "typescript",
+            versionId: 1,
+            line: 0,
+            character: 0,
+        });
         expect(result).toEqual({ items: [], isIncomplete: false });
         expect(getSnippets).not.toHaveBeenCalled();
     });

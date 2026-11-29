@@ -1,10 +1,10 @@
 import { joinVirtualPath } from "../../../../base/common/assets/assetBundleFormat.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
-import { type ILanguageService, LanguageServiceDIToken } from "../../../../editor/common/languages/iLanguageService.ts";
 import {
     type ILanguageConfigurationService,
     LanguageConfigurationServiceDIToken,
 } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import { type ILanguageService, LanguageServiceDIToken } from "../../../../editor/common/languages/iLanguageService.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
@@ -28,7 +28,9 @@ function validContribution(
 ): { readonly language: string | undefined; readonly path: string } | null {
     const { language, path } = (entry ?? {}) as Record<string, unknown>;
     if (typeof path !== "string" || path.trim() === "") {
-        logger?.warn(`${extension.id}: expected string in \`contributes.snippets.path\`. Provided value: ${String(path)}`);
+        logger?.warn(
+            `${extension.id}: expected string in \`contributes.snippets.path\`. Provided value: ${String(path)}`,
+        );
         return null;
     }
     const hasLanguage = typeof language === "string" && language.trim() !== "";
@@ -39,13 +41,17 @@ function validContribution(
         return null;
     }
     if (hasLanguage && !languages.has(language)) {
-        logger?.warn(`${extension.id}: unknown language in \`contributes.snippets.language\`. Provided value: ${language}`);
+        logger?.warn(
+            `${extension.id}: unknown language in \`contributes.snippets.language\`. Provided value: ${language}`,
+        );
         return null;
     }
     // The asset access takes no `..` segments: a path leaving the extension's folder is refused, as upstream does.
     const relative = path.replace(/^\.\//, "");
     if (relative.split("/").includes("..") || relative.startsWith("/")) {
-        logger?.warn(`${extension.id}: expected \`contributes.snippets.path\` (${path}) to be inside the extension's folder`);
+        logger?.warn(
+            `${extension.id}: expected \`contributes.snippets.path\` (${path}) to be inside the extension's folder`,
+        );
         return null;
     }
     return { language: hasLanguage ? language : undefined, path: relative };
@@ -74,9 +80,7 @@ export class SnippetsService extends Disposable {
     ) {
         super();
         this.register(
-            completion.setSnippetSuggestSupport(
-                new SnippetCompletionProvider(this, editors, languageConfigurations),
-            ),
+            completion.setSnippetSuggestSupport(new SnippetCompletionProvider(this, editors, languageConfigurations)),
         );
     }
 
@@ -129,8 +133,7 @@ export class SnippetsService extends Disposable {
     public async getSnippets(languageId: string, path: string): Promise<Snippet[]> {
         const selectors = selectorChain(languageId);
         const files = [...this.files.values()].filter(
-            (file) =>
-                file.defaultScopes === undefined || file.defaultScopes.some((scope) => selectors.includes(scope)),
+            (file) => file.defaultScopes === undefined || file.defaultScopes.some((scope) => selectors.includes(scope)),
         );
         await Promise.all(files.map((file) => file.load()));
         const result: Snippet[] = [];

@@ -7,18 +7,23 @@ import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/servic
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
+import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import {
     createSuggestApp,
     disposeSuggestApp,
     type SuggestContext,
 } from "../../../browser/workbench.suggest.testUtils.ts";
-
+import type { TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
 import { CompletionServiceDIToken } from "../../suggest/browser/completionService.ts";
 
 import { SnippetsServiceDIToken } from "./snippetsService.ts";
 
 const SNIPPETS = JSON.stringify({
-    "For Loop": { prefix: "for", body: ["for (${1:i} = 0; $1 < ${2:n}; $1++) {", "\t$0", "}"], description: "For Loop" },
+    "For Loop": {
+        prefix: "for",
+        body: ["for (${1:i} = 0; $1 < ${2:n}; $1++) {", "\t$0", "}"],
+        description: "For Loop",
+    },
     "Region Start": { prefix: "#region", body: "#region $0", description: "Folding Region Start" },
 });
 
@@ -81,7 +86,7 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
         expect(screen()).toMatch(/for\s+For Loop/);
 
         ctx.testApp.sendKey("Enter");
-        const pane = ctx.activeEditor();
+        const pane = ctx.activeEditor() as TextEditorPane<TextFileModel>;
         await vi.waitFor(() => {
             expect(SnippetController2.get(pane).isInSnippet).toBe(true);
         });
