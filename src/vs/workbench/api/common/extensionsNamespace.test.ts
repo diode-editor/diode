@@ -36,6 +36,30 @@ describe("extensionsNamespace", () => {
         expect(extensions.getExtension("pub.two")?.isActive).toBe(false);
     });
 
+    it("the upstream TypeScript id answers with the built-in TypeScript extension, in any case", () => {
+        const stub = makeStubRpc();
+        const { extensions } = createExtensionsNamespace(stub.rpc);
+        expect(extensions.getExtension("vscode.typescript-language-features")).toBeUndefined();
+        stub.fire("extensions.catalog", { extensions: [description("diode.diode-lsp-typescript")] });
+        const ours = extensions.getExtension("diode.diode-lsp-typescript");
+        expect(ours).toBeDefined();
+        expect(extensions.getExtension("vscode.typescript-language-features")).toBe(ours);
+        expect(extensions.getExtension("VSCode.TypeScript-Language-Features")).toBe(ours);
+        expect(ours?.id).toBe("diode.diode-lsp-typescript");
+        expect(extensions.all).toHaveLength(1);
+    });
+
+    it("an installed upstream TypeScript extension wins over the alias", () => {
+        const stub = makeStubRpc();
+        const { extensions } = createExtensionsNamespace(stub.rpc);
+        stub.fire("extensions.catalog", {
+            extensions: [description("diode.diode-lsp-typescript"), description("vscode.typescript-language-features")],
+        });
+        expect(extensions.getExtension("vscode.typescript-language-features")?.id).toBe(
+            "vscode.typescript-language-features",
+        );
+    });
+
     it("onDidReceiveCatalog fires with each accepted catalog in full, even without a set change", () => {
         const stub = makeStubRpc();
         const { onDidReceiveCatalog } = createExtensionsNamespace(stub.rpc);

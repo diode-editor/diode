@@ -16,7 +16,8 @@
     "onLanguage:typescript",
     "onLanguage:typescriptreact",
     "onLanguage:javascript",
-    "onLanguage:javascriptreact"
+    "onLanguage:javascriptreact",
+    "onCommand:_typescript.configurePlugin"
   ],
   "main": "./out/extension.cjs",
   "contributes": {
