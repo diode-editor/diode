@@ -439,7 +439,7 @@ describe("ExplorerService — files.exclude", () => {
         ws.dispose();
     });
 
-    it("a decoration change and a theme change redraw the rows; the theme's first call does not", () => {
+    it("a decoration change and a theme change redraw the rows", () => {
         const decorations = new Emitter<IResourceDecorationChangeEvent>();
         const themeService = new ThemeService(WorkbenchTheme.fromThemeFile(darkPlusTheme));
         const service = createService({
@@ -457,5 +457,25 @@ describe("ExplorerService — files.exclude", () => {
         service.dispose();
         decorations.fire({ affectsResource: () => true });
         expect(view.refreshCount).toBe(2);
+    });
+
+    it("without a theme service a decoration keeps its badge and leaves the row's own color", () => {
+        const ws = createTempWorkspace({ prefix: "diode-explorer-deco-no-theme-", files: { "a.ts": "" } });
+        const service = createService({
+            configurationService: emittingConfig({
+                "explorer.decorations.colors": true,
+                "explorer.decorations.badges": true,
+            }),
+            decorations: {
+                ...NULL_DECORATIONS_SERVICE,
+                getDecoration: () => ({ color: "charts.red", badge: "M", tooltip: "" }),
+            },
+        });
+        service.setRootPath(ws.dir);
+        const item = service.provider?.getTreeItem({ name: "a.ts", path: ws.path("a.ts"), isDirectory: false });
+        expect(item).toMatchObject({ label: "a.ts", badge: "M " });
+        expect(item?.labelColor).toBeUndefined();
+        service.dispose();
+        ws.dispose();
     });
 });

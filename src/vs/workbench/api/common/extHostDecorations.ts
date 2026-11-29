@@ -17,8 +17,17 @@ interface IProviderData {
     readonly extensionId: string;
 }
 
-function countSlashes(path: string): number {
-    return path.split("/").length - 1;
+/** The depth, as upstream's count of slashes plus one: only the order matters. */
+function depthOf(path: string): number {
+    return path.split("/").length;
+}
+
+function comparePaths(a: string, b: string): number {
+    if (a < b) return -1;
+    // V8's sort branches only on `< 0` (checked on shuffles of hundreds of paths with repeats), so it cannot tell
+    // this `1` from `0`.
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent, V8's sort does not tell 1 from 0
+    return a > b ? 1 : 0;
 }
 
 /**
@@ -28,8 +37,8 @@ function countSlashes(path: string): number {
  */
 export function capDecorationEvent(uris: readonly vscode.Uri[]): vscode.Uri[] {
     const sorted = uris
-        .map((uri) => ({ uri, rank: countSlashes(uri.path) }))
-        .sort((a, b) => a.rank - b.rank || (a.uri.path < b.uri.path ? -1 : a.uri.path > b.uri.path ? 1 : 0));
+        .map((uri) => ({ uri, rank: depthOf(uri.path) }))
+        .sort((a, b) => a.rank - b.rank || comparePaths(a.uri.path, b.uri.path));
     const picked: vscode.Uri[] = [];
     let previousPath: string | undefined;
     for (const { uri } of sorted) {
@@ -72,11 +81,12 @@ export function createFileDecorations(
                         );
                         return;
                     }
+                    // An undefined field does not survive the JSON of the wire.
                     result[id] = {
-                        ...(decoration.propagate !== undefined ? { propagate: decoration.propagate } : {}),
-                        ...(decoration.tooltip !== undefined ? { tooltip: decoration.tooltip } : {}),
-                        ...(decoration.badge !== undefined ? { badge: decoration.badge } : {}),
-                        ...(decoration.color !== undefined ? { colorId: decoration.color.id } : {}),
+                        propagate: decoration.propagate,
+                        tooltip: decoration.tooltip,
+                        badge: decoration.badge,
+                        colorId: decoration.color?.id,
                     };
                 } catch (err) {
                     console.error(

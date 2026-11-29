@@ -823,7 +823,8 @@ export class FileDecoration implements vscode.FileDecoration {
         const badge: unknown = d.badge;
         if (typeof badge === "string") {
             let count = 0;
-            graphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+            // The default granularity is "grapheme".
+            graphemes ??= new Intl.Segmenter();
             for (const _ of graphemes.segment(badge)) {
                 if (++count > 2) throw new Error("The 'badge'-property must be undefined or a short character");
             }

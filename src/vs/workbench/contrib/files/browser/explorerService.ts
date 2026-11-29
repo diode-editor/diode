@@ -131,12 +131,10 @@ export class ExplorerService extends Disposable {
             }),
         );
         if (themeService !== null) {
-            let seeded = false;
+            // The first call is the current theme, before any view is attached: that refresh is a no-op.
             this.register(
                 themeService.onThemeChange(() => {
-                    // The first call is the current theme, not a change.
-                    if (seeded) void this.refresh();
-                    seeded = true;
+                    void this.refresh();
                 }),
             );
         }
@@ -309,10 +307,10 @@ export class ExplorerService extends Disposable {
     private decorationOf(node: FileTreeNode): IRowDecoration | undefined {
         const decoration = this.decorations.getDecoration(Uri.file(node.path), node.isDirectory);
         if (decoration === undefined) return undefined;
-        const color =
-            decoration.color !== undefined && this.configurationService.get(DECORATION_COLORS_SETTING)
-                ? this.themeService?.theme.getColor(decoration.color as keyof IWorkbenchColors)
-                : undefined;
+        // No color: `getColor(undefined)` is undefined too.
+        const color = this.configurationService.get(DECORATION_COLORS_SETTING)
+            ? this.themeService?.theme.getColor(decoration.color as keyof IWorkbenchColors)
+            : undefined;
         const badge = this.configurationService.get(DECORATION_BADGES_SETTING) ? decoration.badge : undefined;
         return { color, badge };
     }

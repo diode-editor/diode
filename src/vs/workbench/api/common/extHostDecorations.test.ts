@@ -115,6 +115,11 @@ describe("registerFileDecorationProvider — change events", () => {
 });
 
 describe("capDecorationEvent", () => {
+    it("depth is the count of folders, not the length of the path", () => {
+        const uris = [Uri.file("/a/b.ts"), Uri.file("/a-long-file-name.ts")];
+        expect(capDecorationEvent(uris).map((uri) => uri.path)).toEqual(["/a-long-file-name.ts", "/a/b.ts"]);
+    });
+
     it("sorts by depth, then by path, and drops repeats of a path (upstream's groupBy)", () => {
         const uris = [
             Uri.file("/a/b/c.ts"),
@@ -211,6 +216,23 @@ describe("window.provideFileDecorations", () => {
         );
     });
 
+    it("undefined and null are no decoration: no key and no warning", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const h = setup();
+        h.register({ provideFileDecoration: (uri) => (uri.toString() === A ? undefined : null) });
+        const reply = await h.provide({
+            handle: 0,
+            requests: [
+                { id: 1, uri: A },
+                { id: 2, uri: B },
+            ],
+        });
+        expect(reply).toEqual({});
+        expect(warn).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+    });
+
     it("an invalid decoration is dropped with a warning", async () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const h = setup();
@@ -263,8 +285,9 @@ describe("FileDecoration.validate", () => {
         expect(() => valid("ABC")).toThrow("short character");
     });
 
-    it("a non-string badge (a codicon, proposed API) is invalid", () => {
+    it("a non-string badge (a codicon, proposed API) is invalid; a null one is no badge, as upstream's `!badge`", () => {
         expect(() => valid({ id: "check" })).toThrow("not a valid ThemeIcon");
+        expect(valid(null, "tip")).toBe(true);
     });
 
     it("an empty decoration is invalid; a tooltip or a color alone is enough", () => {
