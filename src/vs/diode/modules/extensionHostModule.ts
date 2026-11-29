@@ -437,6 +437,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 configuration: configService,
                 workspace: workspaceContext,
                 colors: themeColorResolver,
+                decorations: fileDecorations,
                 icons,
                 notifyError: (message) => {
                     container

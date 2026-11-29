@@ -43,7 +43,10 @@ describe.skipIf(OFFLINE)("marketplace: published extensions on the current code"
         const check = MARKETPLACE_CHECKS.find((c) => c.id === entry.id);
         // The check depth shows in the case name: for an entry without a check the run
         // goes as far as unpacking and stops there.
-        const what = check === undefined ? "installs from the marketplace" : "installs from the marketplace and works in the editor";
+        const what =
+            check === undefined
+                ? "installs from the marketplace"
+                : "installs from the marketplace and works in the editor";
         it(
             `${entry.id}@${entry.latest.version} ${what}`,
             async (testContext) => {
@@ -79,7 +82,7 @@ describe.skipIf(OFFLINE)("marketplace: published extensions on the current code"
                         // reason, not a green case: the install above is already verified.
                         const missing = check.requires?.();
                         if (missing !== undefined) testContext.skip(missing);
-                        await check.run({ root });
+                        await check.run({ root, extensionDir: extDir });
                         // Only a green check hands its journal over; the signal covers the last check timing out.
                         if (!testContext.signal.aborted) journal.keep();
                     }
