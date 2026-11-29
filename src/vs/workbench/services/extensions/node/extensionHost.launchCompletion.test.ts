@@ -122,10 +122,10 @@ describe("diode-settings — IntelliSense in launch.json (e2e via subprocess)", 
         const items = await complete(".diode/launch.json", '{\n  "configurations": [\n    |\n  ]\n}');
         expect(items).toHaveLength(1);
         expect(items[0]).toMatchObject({ label: "Synthetic: Launch", documentation: "A new synthetic configuration." });
-        // No snippet sessions in Diode: the placeholder's text goes in, the lines indented from the caret's line
-        // in the editor's unit (two spaces, detected from the file).
+        // The snippet as is (accept starts a session on `${1:Launch}`), the lines indented from the caret's line in
+        // the editor's unit (two spaces, detected from the file).
         expect(items[0].insertText).toBe(
-            '{\n      "type": "synthetic",\n      "request": "launch",\n      "name": "Launch"\n    }',
+            '{\n      "type": "synthetic",\n      "request": "launch",\n      "name": "${1:Launch}"\n    }',
         );
     });
 

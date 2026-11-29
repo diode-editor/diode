@@ -152,7 +152,7 @@ describe("vscode.executeCompletionItemProvider", () => {
     it("a snippet item comes back with its SnippetString insertText", async () => {
         const { languages, executeProviders, doc } = setup();
         const item = new CompletionItem("for");
-        item.insertText = new SnippetString("for ($1) {$0}");
+        item.insertText = new SnippetString("for ($1) {$0}") as unknown as string;
         languages.registerCompletionItemProvider("json", completions([item]));
 
         const list = await executeProviders.completionItems(doc, AT, undefined, undefined);

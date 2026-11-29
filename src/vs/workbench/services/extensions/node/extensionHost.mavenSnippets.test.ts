@@ -56,44 +56,61 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vscjava.vscode-mav
         installed.dispose();
     });
 
-    it("the dependency item arrives as a snippet and goes in with tab stops and indentation", { timeout: 120_000 }, async () => {
-        const harness = await createExtensionTestHarness({
-            languageService: XML_LANGUAGE_SERVICE,
-            activateEvents: [],
-            extensions: [installed.registration],
-        });
-        try {
-            const file = path.join(harness.tmpDir, "pom.xml");
-            fs.writeFileSync(file, POM);
-            harness.group.openFile(file);
-            // Activation awaits `setContext` (the workbench contributes it) before it registers the pom providers.
-            harness.commandRegistry.register("setContext", () => undefined);
-            await harness.host.activateByEvent("workspaceContains:**/pom.xml");
-            const editor = harness.group.getActiveEditor() as TextEditorPane<TextFileModel> | null;
-            if (editor === null) throw new Error("no active editor");
-            const target = { uri: Uri.file(file), languageId: "xml" };
-            await waitUntil("the pom completion provider", () => harness.languageFeatures.completionProvider.has(target), 60_000);
-            const uri = Uri.file(file).toString();
-            const request = { uri, languageId: "xml", versionId: documentVersion(harness, uri), line: 7, character: 4 };
+    it(
+        "the dependency item arrives as a snippet and goes in with tab stops and indentation",
+        { timeout: 120_000 },
+        async () => {
+            const harness = await createExtensionTestHarness({
+                languageService: XML_LANGUAGE_SERVICE,
+                activateEvents: [],
+                extensions: [installed.registration],
+            });
+            try {
+                const file = path.join(harness.tmpDir, "pom.xml");
+                fs.writeFileSync(file, POM);
+                harness.group.openFile(file);
+                // Activation awaits `setContext` (the workbench contributes it) before it registers the pom providers.
+                harness.commandRegistry.register("setContext", () => undefined);
+                await harness.host.activateByEvent("workspaceContains:**/pom.xml");
+                const editor = harness.group.getActiveEditor() as TextEditorPane<TextFileModel> | null;
+                if (editor === null) throw new Error("no active editor");
+                const target = { uri: Uri.file(file), languageId: "xml" };
+                await waitUntil(
+                    "the pom completion provider",
+                    () => harness.languageFeatures.completionProvider.has(target),
+                    60_000,
+                );
+                const uri = Uri.file(file).toString();
+                const request = {
+                    uri,
+                    languageId: "xml",
+                    versionId: documentVersion(harness, uri),
+                    line: 7,
+                    character: 4,
+                };
 
-            const { items } = await provideCompletions(harness, request);
-            const dependency = items.find((item) => item.label === "dependency");
-            expect(dependency).toBeDefined();
-            expect((dependency?.insertTextRules ?? 0) & CompletionItemInsertTextRule.InsertAsSnippet).not.toBe(0);
-            expect(dependency?.insertText).toContain("$1");
+                const { items } = await provideCompletions(harness, request);
+                const dependency = items.find((item) => item.label === "dependency");
+                expect(dependency).toBeDefined();
+                expect((dependency?.insertTextRules ?? 0) & CompletionItemInsertTextRule.InsertAsSnippet).not.toBe(0);
+                expect(dependency?.insertText).toContain("$1");
 
-            // As accept inserts it: the item's template at the caret, whitespace adjusted.
-            SnippetController2.get(editor).apply([{ range: createRange(7, 4, 7, 4), template: dependency?.insertText ?? "" }], {});
-            expect(drawSelections(editor).split("\n").slice(7, 12)).toEqual([
-                "    <dependency>",
-                "      <groupId>|</groupId>",
-                "      <artifactId></artifactId>",
-                "    </dependency>",
-                "  </dependencies>",
-            ]);
-            expect(SnippetController2.get(editor).isInSnippet).toBe(true);
-        } finally {
-            await harness.dispose();
-        }
-    });
+                // As accept inserts it: the item's template at the caret, whitespace adjusted.
+                SnippetController2.get(editor).apply(
+                    [{ range: createRange(7, 4, 7, 4), template: dependency?.insertText ?? "" }],
+                    {},
+                );
+                expect(drawSelections(editor).split("\n").slice(7, 12)).toEqual([
+                    "    <dependency>",
+                    "      <groupId>|</groupId>",
+                    "      <artifactId></artifactId>",
+                    "    </dependency>",
+                    "  </dependencies>",
+                ]);
+                expect(SnippetController2.get(editor).isInSnippet).toBe(true);
+            } finally {
+                await harness.dispose();
+            }
+        },
+    );
 });

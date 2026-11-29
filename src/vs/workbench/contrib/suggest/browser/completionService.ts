@@ -32,11 +32,11 @@ import {
     CompletionTriggerKind,
     isCompletionItemRanges,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
-import { type StandardTokenType, standardTokenTypeAt } from "../../../../editor/common/languages/standardTokenType.ts";
 import {
     type ILanguageConfigurationService,
     LanguageConfigurationServiceDIToken,
 } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import { type StandardTokenType, standardTokenTypeAt } from "../../../../editor/common/languages/standardTokenType.ts";
 import type { ITextDocument } from "../../../../editor/common/model/iTextDocument.ts";
 import { TrackedRangeStickiness } from "../../../../editor/common/model/trackedDecorations.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
