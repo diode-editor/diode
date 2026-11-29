@@ -224,11 +224,15 @@ export class SnippetController2 {
     private updateState(): void {
         const { session } = this;
         if (session === null) return;
-        if (this.versionBeforeInsert === this.editor.model.document.alternativeVersionId) {
+        const version = this.editor.model.document.alternativeVersionId;
+        if (this.versionBeforeInsert === version) {
             // Undone back to before the insert.
             this.cancel();
             return;
         }
+        // An undo of a merge first clamps the carets into the shorter text, then restores them: the merge is undone on
+        // the first move, the selections are judged on the restored ones.
+        if (session.undoMerge(version)) return;
         if (session.isAtLastPlaceholder || !session.isSelectionWithinPlaceholders(this.editor.viewState.selections)) {
             this.cancel();
             return;

@@ -267,6 +267,19 @@ describe("SnippetController2.insert: a snippet nested in the session", () => {
         expect(h.pane.viewState.document.getText()).toBe("");
     });
 
+    it("undo of the nested insert from a caret past the end of the restored line: the session is back too", () => {
+        // The undo first clamps the caret into the shorter line, then restores the selection.
+        const h = setup("", "(${1:value}, ${2:label})");
+        h.insert("${1:a}-${2:bbbbbbbbbbbbbbbb}");
+        h.controller.next();
+        h.controller.next();
+        expect(h.frame()).toBe("(a-bbbbbbbbbbbbbbbb|, label)");
+        h.pane.undo();
+        expect(h.frame()).toBe("([value], label)");
+        h.controller.next();
+        expect(h.frame()).toBe("(value, [label])");
+    });
+
     it("undo of typing in the nested snippet keeps it; the next undo takes it away", () => {
         const h = setup("", "${1:i} ${2:n}");
         h.type("q");
