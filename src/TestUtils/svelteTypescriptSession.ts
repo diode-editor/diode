@@ -14,6 +14,7 @@ import {
     provideCompletions,
 } from "./ExtensionTestHarness.ts";
 import { type IInstalledSvelte, linkSvelteRuntime, svelteSampleFiles } from "./svelteFixture.ts";
+import { waitUntil } from "./timing.ts";
 import { typescriptLspRegistration } from "./typescriptLspFixture.ts";
 
 const WAIT_MS = 90_000;
@@ -119,10 +120,10 @@ export async function withSvelteAndTypescript(
             at,
             starts,
             answer: async (title) => {
-                const toast = await until(
-                    `the notification with ${title}`,
-                    () => toasts.find((request) => request.items.some((item) => item.title === title)) ?? null,
-                );
+                const offers = (request: INotificationRequest): boolean =>
+                    request.items.some((item) => item.title === title);
+                await waitUntil(`the notification with ${title}`, () => toasts.some(offers), WAIT_MS);
+                const [toast] = toasts.filter(offers);
                 choices.get(toast)?.(toast.items.findIndex((item) => item.title === title));
             },
             untilProps: async (present) => {
