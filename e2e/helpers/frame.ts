@@ -1,6 +1,5 @@
 import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
 
-
 /** One frame row by index (untrimmed). */
 export function frameLine(frame: GridSnapshot, y: number): string {
     let line = "";
@@ -12,6 +11,18 @@ export function frameLine(frame: GridSnapshot, y: number): string {
 export function frameToText(frame: GridSnapshot): string {
     const lines: string[] = [];
     for (let y = 0; y < frame.rows; y++) lines.push(frameLine(frame, y).replace(/\s+$/u, ""));
+    return lines.join("\n");
+}
+
+/** The rows of a node's box (`NodeSnapshot.box`), cut to its columns: the text of a popup without the editor under it. */
+export function textInBox(
+    frame: GridSnapshot,
+    box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+): string {
+    const lines: string[] = [];
+    for (let y = box.y; y < Math.min(box.y + box.height, frame.rows); y++) {
+        lines.push(frameLine(frame, y).slice(box.x, box.x + box.width));
+    }
     return lines.join("\n");
 }
 

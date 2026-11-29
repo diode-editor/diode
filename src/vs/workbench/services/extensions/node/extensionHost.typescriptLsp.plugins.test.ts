@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,19 +12,20 @@ import {
     provideCompletions,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
-import { buildTypescriptLspExtension } from "../../../../../TestUtils/typescriptLspFixture.ts";
+import {
+    buildTypescriptLspExtension,
+    BUNDLED_TYPESCRIPT,
+    typescriptLspRegistration,
+    WORKSPACE_TYPESCRIPT,
+} from "../../../../../TestUtils/typescriptLspFixture.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { ILanguageService } from "../../../../editor/common/languages/iLanguageService.ts";
 import { NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
 
 import type { IExtensionRegistration } from "./iExtensionEntry.ts";
 
-const require_ = createRequire(import.meta.url);
 const REPO_ROOT = fileURLToPath(new URL("../../../../../..", import.meta.url));
-const EXTENSION_DIR = path.join(REPO_ROOT, "extensions/diode-lsp-typescript");
 const PLUGIN_EXTENSION_DIR = path.join(REPO_ROOT, "e2e/fixtures/tsServerPlugin");
-const SERVER_CLI = require_.resolve("typescript-language-server/lib/cli.mjs");
-const TSSERVER_JS = require_.resolve("typescript/lib/tsserver.js");
 
 const PLUGIN_NAME = "diode-fixture-ts-plugin";
 const PLUGIN_ENTRY = "diodeFixturePluginEntry";
@@ -38,29 +37,11 @@ const TS_LANGUAGE_SERVICE: ILanguageService = {
     getLanguageDisplayName: () => undefined,
 };
 
-/** The server resolves TypeScript as in a workspace: the `tsserverPath` setting is a user's own TypeScript. */
-const WORKSPACE_TYPESCRIPT = { serverPath: SERVER_CLI, tsserverPath: TSSERVER_JS };
-/** As the app injects it (builtinConfigInjection): only the bundled server and tsserver, no user settings. */
-const BUNDLED_TYPESCRIPT = { bundledServerPath: SERVER_CLI, bundledTsserverPath: TSSERVER_JS };
-
 /** Configures the plugin the way lit-plugin and styled-components do: the upstream id and its `getAPI(0)`. */
 const API_CLIENT: IExtensionRegistration = {
     ...extensionFixture("test.apiClient", "configuresTsPluginThroughApi.cjs"),
     activationEvents: ["*"],
 };
-
-type Manifest = IExtensionRegistration["manifest"] & { readonly activationEvents: readonly string[] };
-
-/** The real manifest: its activation events (`onCommand:_typescript.configurePlugin` among them) are under test. */
-function typescriptRegistration(): IExtensionRegistration {
-    const manifest = JSON.parse(readFileSync(path.join(EXTENSION_DIR, "package.json"), "utf8")) as Manifest;
-    return {
-        id: "diode.diode-lsp-typescript",
-        manifest,
-        mainPath: path.join(EXTENSION_DIR, "out/extension.cjs"),
-        activationEvents: manifest.activationEvents,
-    };
-}
 
 function pluginExtension(
     id: string,
@@ -104,7 +85,7 @@ async function openTypescript(
         activateEvents: [],
         configuration: { diode: { lsp: { typescript } } },
         outputSink: { append: (_channel, _label, _level, value) => output.push(value), show: () => undefined },
-        extensions: [typescriptRegistration(), ...extensions],
+        extensions: [typescriptLspRegistration(), ...extensions],
     });
     onTestFinished(() => harness.dispose());
     if (plugins !== undefined) harness.host.registerDeclarativeExtension(pluginExtension("fixture.plugin", plugins));
