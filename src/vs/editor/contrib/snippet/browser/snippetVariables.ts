@@ -56,19 +56,26 @@ export function snippetVariablesNow(
     };
 }
 
-/** Upstream reads the clipboard only for a template that needs it. */
-export async function readSnippetVariables(
+/**
+ * Upstream reads the clipboard only for a template that needs it. Synchronous when there is nothing to wait for: an
+ * insert that waited lets a key typed meanwhile in first.
+ */
+export function readSnippetVariables(
     services: ISnippetVariableServices,
     resource: Uri,
     languageId: string,
     template: string,
-): Promise<ISnippetVariableSources> {
+): ISnippetVariableSources | Promise<ISnippetVariableSources> {
     const { clipboard, languageConfigurations, workspace } = services;
-    const [clipboardText, configuration] = await Promise.all([
-        clipboard !== undefined && SnippetParser.guessNeedsClipboard(template) ? clipboard.readText() : undefined,
-        languageConfigurations.get(languageId) ?? languageConfigurations.ensureLoaded(languageId),
-    ]);
-    return { resource, clipboardText, comments: configuration.comments, workspace };
+    const needsClipboard = clipboard !== undefined && SnippetParser.guessNeedsClipboard(template);
+    const configuration = languageConfigurations.get(languageId);
+    if (!needsClipboard && configuration !== undefined) {
+        return { resource, comments: configuration.comments, workspace };
+    }
+    return Promise.all([
+        needsClipboard ? clipboard.readText() : undefined,
+        configuration ?? languageConfigurations.ensureLoaded(languageId),
+    ]).then(([clipboardText, loaded]) => ({ resource, clipboardText, comments: loaded.comments, workspace }));
 }
 
 /** What the insert reads of the document; lines are LF-canonical, as `ITextDocument` stores them. */

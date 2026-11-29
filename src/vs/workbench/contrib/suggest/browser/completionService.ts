@@ -869,15 +869,17 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         // A commit character is typed right after: nothing is waited for, `$CLIPBOARD` stays empty. Deviation: upstream
         // reads the clipboard with the list, when one of its snippets needs it.
         const insert = (additionalEdits: readonly ITextEdit[]): void => {
-            if (!isSnippet(core) || beforeTyping) {
-                this.applyAccept(editor, ranges, carets, core, additionalEdits);
-                return;
+            const variables =
+                isSnippet(core) && !beforeTyping
+                    ? readSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, core.insertText)
+                    : undefined;
+            if (variables instanceof Promise) {
+                void variables.then((read) => {
+                    this.applyAccept(editor, ranges, carets, core, additionalEdits, read);
+                });
+            } else {
+                this.applyAccept(editor, ranges, carets, core, additionalEdits, variables);
             }
-            void readSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, core.insertText).then(
-                (variables) => {
-                    this.applyAccept(editor, ranges, carets, core, additionalEdits, variables);
-                },
-            );
         };
         if (id === undefined || resolve === undefined || core.additionalEdits !== undefined) {
             insert(core.additionalEdits ?? []);
