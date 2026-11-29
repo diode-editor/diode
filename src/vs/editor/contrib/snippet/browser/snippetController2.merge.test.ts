@@ -41,7 +41,10 @@ function setup(text: string, template: string, ranges: readonly IRange[] = [at(0
         frame: () => drawSelections(pane),
         insert: (nested) =>
             controller.insert(
-                pane.viewState.selections.map((selection) => ({ range: selectionToRange(selection), template: nested })),
+                pane.viewState.selections.map((selection) => ({
+                    range: selectionToRange(selection),
+                    template: nested,
+                })),
                 {},
             ),
         type: (typed) => {

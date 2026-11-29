@@ -114,7 +114,8 @@ function adjustWhitespace(
     const lineLeadingWhitespace = leadingWhitespaceBefore(document, position);
     let snippetText: string | undefined;
     snippet.walk((marker) => {
-        if (!(marker instanceof Text) || marker.parent instanceof Choice || fragment?.has(marker) === false) return true;
+        if (!(marker instanceof Text) || marker.parent instanceof Choice || fragment?.has(marker) === false)
+            return true;
         const lines = splitLines(marker.value);
         if (options.adjustWhitespace) {
             const offset = snippet.offset(marker);
