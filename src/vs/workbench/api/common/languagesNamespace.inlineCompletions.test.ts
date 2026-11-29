@@ -101,7 +101,7 @@ describe("LanguagesNamespace — languages.provideInlineCompletions", () => {
         ]);
     });
 
-    it("InlineCompletionList is normalized, SnippetString becomes text with placeholders stripped", async () => {
+    it("InlineCompletionList is normalized, a SnippetString goes as its template", async () => {
         const { stub, ctx } = makeCtx();
         const { languages } = createLanguagesNamespace(ctx);
         languages.registerInlineCompletionItemProvider(
@@ -116,7 +116,7 @@ describe("LanguagesNamespace — languages.provideInlineCompletions", () => {
 
         const result = await stub.callRequest("languages.provideInlineCompletions", requestParams());
 
-        expect(result).toStrictEqual([[{ insertText: "log(msg)" }]]);
+        expect(result).toStrictEqual([[{ insertText: "log(${1:msg})$0", isSnippet: true }]]);
     });
 
     it("filterText goes into the wire item", async () => {

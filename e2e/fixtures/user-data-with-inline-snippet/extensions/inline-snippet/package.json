@@ -1,0 +1,14 @@
+{
+    "name": "inline-snippet",
+    "displayName": "Inline Snippet",
+    "description": "E2E demo extension: an inline completion whose insertText is a SnippetString.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onLanguage:plaintext"
+    ]
+}

@@ -280,7 +280,7 @@ export class TextEdit implements vscode.TextEdit {
     }
 }
 
-/** The languageclient converter calls `new code.SnippetTextEdit`; without the class the whole `WorkspaceEdit` fails. No tabstops: applying strips placeholders. */
+/** The languageclient converter calls `new code.SnippetTextEdit`; without the class the whole `WorkspaceEdit` fails. The core applies it as a snippet session in the active editor. */
 export class SnippetTextEdit {
     public range: Range;
     public snippet: SnippetString;

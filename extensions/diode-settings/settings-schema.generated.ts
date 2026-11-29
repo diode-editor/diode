@@ -561,6 +561,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Milliseconds to wait for an inline suggestion provider to answer. After that the request is given up on and no suggestion is shown.",
     },
     {
+        key: "editor.inlineSuggest.suppressInSnippetMode",
+        type: "boolean",
+        default: true,
+        description: "Controls whether inline suggestions are suppressed when in snippet mode.",
+    },
+    {
         key: "editor.inlineSuggest.suppressSuggestions",
         type: "boolean",
         default: false,

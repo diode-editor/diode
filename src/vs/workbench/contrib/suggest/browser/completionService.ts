@@ -50,8 +50,8 @@ import {
     type ISnippetVariableServices,
     type ISnippetVariableSources,
     leadingWhitespaceBefore,
-    readSnippetVariables,
     snippetVariablesNow,
+    withSnippetVariables,
 } from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
 import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -910,16 +910,12 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         // A commit character is typed right after: nothing is waited for, `$CLIPBOARD` stays empty. Deviation: upstream
         // reads the clipboard with the list, when one of its snippets needs it.
         const insert = (additionalEdits: readonly ITextEdit[]): void => {
-            const variables =
-                isSnippet(core) && !beforeTyping
-                    ? readSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, core.insertText)
-                    : undefined;
-            if (variables instanceof Promise) {
-                void variables.then((read) => {
+            if (isSnippet(core) && !beforeTyping) {
+                withSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, core.insertText, (read) => {
                     this.applyAccept(editor, ranges, carets, core, additionalEdits, read);
                 });
             } else {
-                this.applyAccept(editor, ranges, carets, core, additionalEdits, variables);
+                this.applyAccept(editor, ranges, carets, core, additionalEdits);
             }
         };
         if (id === undefined || resolve === undefined || core.additionalEdits !== undefined) {

@@ -12,7 +12,6 @@ import {
     serializeTextEdit,
     serializeWillSaveTextEdit,
     serializeWorkspaceEdit,
-    stripSnippetPlaceholders,
     toVscodeRange,
     toVscodeSelection,
     toVscodeSignatureHelp,
@@ -91,41 +90,6 @@ describe("rangeFrom", () => {
         expect(rangeFrom({ start: { line: 0, character: 0 } })).toBeNull();
         expect(rangeFrom({ startLine: 0, startCharacter: 1, endLine: 0, endCharacter: 2 })).toBeNull();
         expect(rangeFrom({ start: { line: "0", character: 0 }, end: { line: 0, character: 0 } })).toBeNull();
-    });
-});
-
-describe("stripSnippetPlaceholders", () => {
-    it("strips placeholders, keeping their text", () => {
-        expect(stripSnippetPlaceholders("greet(${1:name})$0")).toBe("greet(name)");
-        expect(stripSnippetPlaceholders("if ${1|a,b|} then")).toBe("if a then");
-        expect(stripSnippetPlaceholders("call(${1})")).toBe("call()");
-        expect(stripSnippetPlaceholders("sum($1, $2)")).toBe("sum(, )");
-    });
-
-    it("an escaped dollar stays a dollar", () => {
-        expect(stripSnippetPlaceholders("cost: \\$5")).toBe("cost: $5");
-    });
-
-    it("the escapes of SnippetString builders come out as plain characters, inside placeholders and choices too", () => {
-        expect(stripSnippetPlaceholders("f() {$0\\}")).toBe("f() {}");
-        expect(stripSnippetPlaceholders("C:\\\\Users\\\\")).toBe("C:\\Users\\");
-        expect(stripSnippetPlaceholders("${1:a\\}\\\\b}")).toBe("a}\\b");
-        expect(stripSnippetPlaceholders("${1|a\\,b\\|c\\\\,d|}")).toBe("a,b|c\\");
-    });
-
-    it("multi-digit tabstop indices are parsed whole", () => {
-        expect(stripSnippetPlaceholders("f(${10:x})")).toBe("f(x)");
-        expect(stripSnippetPlaceholders("f(${12})")).toBe("f()");
-        expect(stripSnippetPlaceholders("f($12)")).toBe("f()");
-        expect(stripSnippetPlaceholders("if ${10|a,b|} then")).toBe("if a then");
-    });
-
-    it("a choice of several options gives the whole first option", () => {
-        expect(stripSnippetPlaceholders("${1|foo,bar|}")).toBe("foo");
-    });
-
-    it("an empty choice list does not break parsing", () => {
-        expect(stripSnippetPlaceholders("x${1||}y")).toBe("xy");
     });
 });
 
