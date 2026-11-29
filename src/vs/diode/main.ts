@@ -535,7 +535,13 @@ async function runEditor(): Promise<void> {
 
     await startWorkbench(
         container,
-        { targets, workspace, extensions: allExtensions, extensionsLogger },
+        {
+            targets,
+            workspace,
+            extensions: allExtensions,
+            readExtensionFile: (virtualPath) => assets.readText(virtualPath),
+            extensionsLogger,
+        },
         {
             attachRoot: (view) => {
                 app.root = view;

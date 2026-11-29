@@ -380,6 +380,25 @@ export const editorConfiguration = {
                 "Controls whether words are overwritten when accepting completions. Note that this depends on " +
                 "extensions opting into this feature.",
         },
+        "editor.snippetSuggestions": {
+            scope: "language-overridable",
+            type: "string",
+            enum: ["top", "bottom", "inline", "none"],
+            enumDescriptions: [
+                "Show snippet suggestions on top of other suggestions.",
+                "Show snippet suggestions below other suggestions.",
+                "Show snippets suggestions with other suggestions.",
+                "Do not show snippet suggestions.",
+            ],
+            default: "inline",
+            description: "Controls whether snippets are shown with other suggestions and how they are sorted.",
+        },
+        "editor.suggest.showSnippets": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "When enabled IntelliSense shows `snippet`-suggestions.",
+        },
         "editor.suggest.snippetsPreventQuickSuggestions": {
             scope: "language-overridable",
             type: "boolean",

@@ -1,0 +1,169 @@
+import { createRange } from "../../../../editor/common/core/iRange.ts";
+import type { IWordRange } from "../../../../editor/common/core/wordClassification.ts";
+import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../../editor/common/core/wordHelper.ts";
+import {
+    CompletionItemInsertTextRule,
+    type CompletionItemProvider,
+    type ICompletionItemRanges,
+    type ICompletionRequest,
+    type ICoreCompletionItem,
+    type ICoreCompletionResult,
+    type ICoreResolvedCompletion,
+} from "../../../../editor/common/languages/iCompletionSource.ts";
+import type { ILanguageConfigurationService } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
+import type { IEditorService } from "../../../services/editor/common/editorService.ts";
+import { KIND_SNIPPET } from "../../suggest/browser/completionService.ts";
+
+import type { Snippet } from "./snippetsFile.ts";
+
+const ID_PREFIX = "snippet:";
+
+export interface ISnippetSource {
+    getSnippets(languageId: string, path: string): Promise<Snippet[]>;
+}
+
+interface IAnchor {
+    readonly start: number;
+    readonly prefixLow: string;
+}
+
+/** Upstream `isPatternInWord`: the pattern's characters appear in the word in order. */
+function isPatternInWord(patternLow: string, wordLow: string): boolean {
+    let patternPos = 0;
+    for (let wordPos = 0; patternPos < patternLow.length && wordPos < wordLow.length; wordPos++) {
+        if (patternLow[patternPos] === wordLow[wordPos]) patternPos++;
+    }
+    return patternPos === patternLow.length;
+}
+
+function isWhitespace(char: string | undefined): boolean {
+    return char !== undefined && /\s/.test(char);
+}
+
+/**
+ * Upstream `SnippetCompletionProvider`, 0-based: a snippet is offered when its prefix matches the text from an anchor
+ * (a word start or any non-word character before the caret) up to the end of the word at the caret, so `#reg` finds
+ * `#region` and `-dis` finds `markdownlint-disable`. After whitespace or on an empty line every snippet is offered.
+ * The language is the document's: upstream asks the embedded language at the caret.
+ */
+export class SnippetCompletionProvider implements CompletionItemProvider {
+    public readonly triggerCharacters: readonly string[] = [];
+    private readonly byId = new Map<string, Snippet>();
+
+    public constructor(
+        private readonly snippets: ISnippetSource,
+        private readonly editors: IEditorService,
+        private readonly languageConfigurations: ILanguageConfigurationService,
+    ) {}
+
+    public async provideCompletionItems(request: ICompletionRequest): Promise<ICoreCompletionResult> {
+        const editor = this.editors.getActiveEditor();
+        if (editor?.uri.toString() !== request.uri) return { items: [], isIncomplete: false };
+        const { uri } = editor;
+        const path = uri.scheme === "file" ? uri.fsPath : uri.path;
+        const snippets = new Set(await this.snippets.getSnippets(request.languageId, path));
+
+        const lineNumber = request.line;
+        const caret = request.character;
+        const line = editor.viewState.document.getLineContent(lineNumber);
+        const lineLow = line.toLowerCase();
+        const configuration = this.languageConfigurations.get(request.languageId);
+        const wordPattern = configuration?.wordPattern ?? DEFAULT_WORD_REGEXP;
+        const wordAt = (character: number): IWordRange | null => getWordAtText(character, wordPattern, line);
+        const word = wordAt(caret) ?? { start: caret, end: caret };
+        const anchors = this.anchors(lineLow.slice(0, word.end), word, wordAt);
+
+        const items: ICoreCompletionItem[] = [];
+        for (const snippet of snippets) {
+            const candidate = anchors.find(
+                (anchor) =>
+                    (!isWhitespace(anchor.prefixLow[0]) || isWhitespace(snippet.prefixLow[0])) &&
+                    isPatternInWord(anchor.prefixLow, snippet.prefixLow),
+            );
+            if (candidate === undefined) continue;
+
+            const typed = caret - candidate.start;
+            const rest = snippet.prefixLow.slice(typed);
+            let end = lineLow.startsWith(rest, caret) ? caret + rest.length : caret;
+            // An auto-closed character right of the caret is eaten when the prefix is the pair: `()` typed as `(`.
+            if (caret < lineLow.length) {
+                const eats = configuration?.autoClosingPairs.some(
+                    (pair) =>
+                        pair.close === lineLow[caret] &&
+                        pair.open === lineLow[candidate.start] &&
+                        snippet.prefix.startsWith(pair.open) &&
+                        snippet.prefix.endsWith(pair.close),
+                );
+                if (eats === true) end++;
+            }
+            items.push(
+                this.item(snippet, {
+                    insert: createRange(lineNumber, candidate.start, lineNumber, caret),
+                    replace: createRange(lineNumber, candidate.start, lineNumber, end),
+                }),
+            );
+            snippets.delete(snippet);
+        }
+
+        if (isWhitespace(lineLow[caret - 1]) || lineLow === "") {
+            for (const snippet of snippets) {
+                const replaceEnd = lineLow.startsWith(snippet.prefixLow, caret) ? caret + snippet.prefixLow.length : caret;
+                items.push(
+                    this.item(snippet, {
+                        insert: createRange(lineNumber, caret, lineNumber, caret),
+                        replace: createRange(lineNumber, caret, lineNumber, replaceEnd),
+                    }),
+                );
+            }
+        }
+        return { items, isIncomplete: false };
+    }
+
+    /** Upstream `resolve`: the body as it would be inserted, without tab stops. */
+    public resolveCompletionItem(id: string): Promise<ICoreResolvedCompletion | null> {
+        const snippet = this.byId.get(id);
+        return Promise.resolve(
+            snippet === undefined ? null : { documentation: SnippetParser.asInsertText(snippet.body) },
+        );
+    }
+
+    /** Upstream `_computeSnippetPositions`: every column before the word, words skipped, plus the word's start. */
+    private anchors(
+        lineWithWordLow: string,
+        word: IWordRange,
+        wordAt: (character: number) => IWordRange | null,
+    ): IAnchor[] {
+        const result: IAnchor[] = [];
+        for (let column = 0; column < word.start; column++) {
+            result.push({ start: column, prefixLow: lineWithWordLow.slice(column) });
+            const before = wordAt(column);
+            if (before !== null) {
+                column = before.end;
+                // The character right after a word is always an anchor.
+                result.push({ start: before.end, prefixLow: lineWithWordLow.slice(before.end) });
+            }
+        }
+        if (word.end > word.start || result.length === 0) {
+            result.push({ start: word.start, prefixLow: lineWithWordLow.slice(word.start) });
+        }
+        return result;
+    }
+
+    /** Upstream `SnippetCompletion`; `z-` sorts extension snippets after user ones. */
+    private item(snippet: Snippet, range: ICompletionItemRanges): ICoreCompletionItem {
+        const id = ID_PREFIX + snippet.snippetIdentifier;
+        this.byId.set(id, snippet);
+        return {
+            id,
+            label: snippet.prefix,
+            labelDescription: snippet.name,
+            kind: KIND_SNIPPET,
+            detail: snippet.description || snippet.name,
+            insertText: snippet.body,
+            insertTextRules: CompletionItemInsertTextRule.InsertAsSnippet,
+            sortText: `z-${snippet.prefix}`,
+            range,
+        };
+    }
+}

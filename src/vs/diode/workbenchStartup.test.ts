@@ -23,6 +23,7 @@ import { loadState } from "../platform/state/node/stateService.ts";
 import { computeThemeVars } from "../platform/theme/browser/themeStyleVars.ts";
 import { IWorkspaceContextServiceDIToken } from "../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { ExtensionViewWelcomesDIToken } from "../workbench/api/browser/extensionViewWelcomes.ts";
+import { SnippetsServiceDIToken } from "../workbench/contrib/snippets/browser/snippetsService.ts";
 import { DiffEditorPane2 } from "../workbench/browser/parts/editor/diffEditorPane2.ts";
 import { TextEditorPane } from "../workbench/browser/parts/editor/textEditorPane.ts";
 import { WorkbenchComponentDIToken } from "../workbench/browser/workbenchComponent.ts";
@@ -77,6 +78,11 @@ interface IStartup {
     run(targets: IStartupTargets, extensions?: readonly IExtension[], workspace?: IStartupWorkspace): Promise<void>;
 }
 
+/** What `readExtensionFile` finds, by virtual path. */
+const EXTENSION_FILES: Readonly<Record<string, string>> = {
+    "ext/snippets/plain.code-snippets": JSON.stringify({ Hello: { prefix: "hello", body: "hello ${1:world}" } }),
+};
+
 function setup(stateService?: IStateService): IStartup {
     const { container, bindApp } = createTestContainer();
     if (stateService !== undefined) container.bind(StateServiceDIToken, () => stateService);
@@ -123,7 +129,16 @@ function setup(stateService?: IStateService): IStartup {
         },
         testApp: () => testApp,
         run: (targets, extensions = [], workspace) =>
-            startWorkbench(container, { targets, extensions, ...(workspace !== undefined ? { workspace } : {}) }, host),
+            startWorkbench(
+                container,
+                {
+                    targets,
+                    extensions,
+                    readExtensionFile: (location) => Promise.resolve(EXTENSION_FILES[location] ?? ""),
+                    ...(workspace !== undefined ? { workspace } : {}),
+                },
+                host,
+            ),
     };
 }
 
@@ -265,6 +280,24 @@ describe("startWorkbench", () => {
         await startup.run(NO_TARGETS, [bookmarks]);
 
         expect(startup.container.get(ExtensionViewWelcomesDIToken).getWelcome("test.bookmarks.view")).not.toBeNull();
+    });
+
+    it("snippets contributions register at startup and are read through readExtensionFile", async () => {
+        const startup = setup();
+        const snippets: IExtension = {
+            ...MENU_EXTENSION,
+            id: "test.snippets",
+            location: "ext/",
+            manifest: {
+                ...MENU_EXTENSION.manifest,
+                contributes: { snippets: [{ language: "plaintext", path: "./snippets/plain.code-snippets" }] },
+            },
+        };
+
+        await startup.run(NO_TARGETS, [snippets]);
+
+        const found = await startup.container.get(SnippetsServiceDIToken).getSnippets("plaintext", "/a.txt");
+        expect(found.map((snippet) => snippet.prefix)).toEqual(["hello"]);
     });
 
     it("workspace folder is set before mount (present by the ready phase)", async () => {
