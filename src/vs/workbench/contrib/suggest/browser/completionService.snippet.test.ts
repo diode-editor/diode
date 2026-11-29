@@ -186,6 +186,14 @@ describe("CompletionService — a snippet item", () => {
         expect(drawSelections(pane())).toBe("file.txt copied |");
     });
 
+    it("$TM_SELECTED_TEXT is the editor's selection, not the typed word the item replaces", async () => {
+        // Upstream `SnippetSession` resolves it from the caret's selection (`SelectionBasedVariableResolver(model,
+        // selection, …)`), while the word goes through `overwriteBefore`: an empty caret gives the default.
+        start("fo");
+        await acceptFirst([snippetItem("for", "<b>${TM_SELECTED_TEXT:txt}</b>$0")]);
+        expect(drawSelections(pane())).toBe("<b>txt</b>|");
+    });
+
     it("a choice opens its own list once the completion list has closed", async () => {
         start("fo");
         await acceptFirst([snippetItem("for", "${1|let,const|} x")]);
