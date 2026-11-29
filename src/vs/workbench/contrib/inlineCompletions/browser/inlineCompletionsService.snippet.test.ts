@@ -21,7 +21,16 @@ import type { TextFileModel } from "../../../services/textfile/common/textFileMo
 
 import { type InlineCompletionsService, InlineCompletionsServiceDIToken } from "./inlineCompletionsService.ts";
 
-const CALL = "log(${1:msg}, ${2:level})$0";
+/** Over the typed `lo`. */
+const CALL: ICoreInlineCompletionItem = {
+    insertText: "log(${1:msg}, ${2:level})$0",
+    isSnippet: true,
+    range: createRange(0, 0, 0, 2),
+};
+
+function snippetItem(template: string, extra: Partial<ICoreInlineCompletionItem> = {}): ICoreInlineCompletionItem {
+    return { insertText: template, isSnippet: true, ...extra };
+}
 
 /** Upstream `inlineCompletionsModel.accept` for an item with `snippetInfo`, and `suppressInSnippetMode`. */
 describe("InlineCompletionsService — a snippet item", () => {
@@ -66,7 +75,7 @@ describe("InlineCompletionsService — a snippet item", () => {
     }
 
     it("the ghost is the text of the template, without its placeholder syntax", async () => {
-        await start("lo", [{ insertText: "ignored", snippet: CALL, range: createRange(0, 0, 0, 2) }]);
+        await start("lo", [CALL]);
         await showGhost();
         const frame = screen();
         expect(frame).toContain("log(msg, level)");
@@ -74,7 +83,7 @@ describe("InlineCompletionsService — a snippet item", () => {
     });
 
     it("Tab inserts the template as a snippet: the caret on the first tab stop, Tab moves on", async () => {
-        await start("lo", [{ insertText: "log(msg, level)", snippet: CALL, range: createRange(0, 0, 0, 2) }]);
+        await start("lo", [CALL]);
         await showGhost();
         ctx.testApp.sendKey("Tab");
         expect(drawSelections(pane())).toBe("log([msg], level)");
@@ -86,7 +95,7 @@ describe("InlineCompletionsService — a snippet item", () => {
     });
 
     it("the accept is one undo step back to the typed text", async () => {
-        await start("lo", [{ insertText: "log(msg, level)", snippet: CALL, range: createRange(0, 0, 0, 2) }]);
+        await start("lo", [CALL]);
         await showGhost();
         ctx.testApp.sendKey("Tab");
         ctx.testApp.sendKey("Ctrl+Z");
@@ -95,14 +104,14 @@ describe("InlineCompletionsService — a snippet item", () => {
     });
 
     it("without a range the template goes in at the caret, after the typed text", async () => {
-        await start("x = ", [{ insertText: "f(a)", snippet: "f(${1:a})" }]);
+        await start("x = ", [snippetItem("f(${1:a})")]);
         await showGhost();
         ctx.testApp.sendKey("Tab");
         expect(drawSelections(pane())).toBe("x = f([a])");
     });
 
     it("typing that matches the ghost shrinks it, Tab inserts the whole template over the typed part", async () => {
-        await start("", [{ insertText: "log(msg, level)", snippet: CALL, range: createRange(0, 0, 0, 0) }]);
+        await start("", [{ ...CALL, range: createRange(0, 0, 0, 0) }]);
         await showGhost();
         typeText(ctx.testApp, "log(");
         expect(inline().isOpen()).toBe(true);
@@ -111,16 +120,14 @@ describe("InlineCompletionsService — a snippet item", () => {
     });
 
     it("the snippet's lines get the indentation of the line", async () => {
-        await start("    if", [
-            { insertText: "if {\n\t\n}", snippet: "if {\n\t$1\n}", range: createRange(0, 4, 0, 6) },
-        ]);
+        await start("    if", [snippetItem("if {\n\t$1\n}", { range: createRange(0, 4, 0, 6) })]);
         await showGhost();
         ctx.testApp.sendKey("Tab");
         expect(drawSelections(pane())).toBe("    if {\n        |\n    }");
     });
 
     it("a template of plain text goes in as text, with no session", async () => {
-        await start("lo", [{ insertText: "log$x", snippet: "log\\$x", range: createRange(0, 0, 0, 2) }]);
+        await start("lo", [snippetItem("log\\$x", { range: createRange(0, 0, 0, 2) })]);
         await showGhost();
         expect(screen()).toContain("log$x");
         ctx.testApp.sendKey("Tab");
@@ -129,7 +136,7 @@ describe("InlineCompletionsService — a snippet item", () => {
     });
 
     it("$CLIPBOARD is read before the insert", async () => {
-        await start("", [{ insertText: "say()", snippet: "say($CLIPBOARD$1)" }]);
+        await start("", [snippetItem("say($CLIPBOARD$1)")]);
         await ctx.harness.container.get(ClipboardDIToken).writeText("hi");
         await showGhost();
         ctx.testApp.sendKey("Tab");
@@ -141,7 +148,7 @@ describe("InlineCompletionsService — a snippet item", () => {
     describe("editor.inlineSuggest.suppressInSnippetMode", () => {
         /** A snippet session on `log(msg, level)`, then a key typed into its first tab stop. */
         async function typeInSession(suppress?: boolean): Promise<void> {
-            await start("lo", [{ insertText: "log(msg, level)", snippet: CALL, range: createRange(0, 0, 0, 2) }]);
+            await start("lo", [CALL]);
             if (suppress !== undefined) {
                 // In the language's section: the setting is read for the editor's language.
                 await ctx.harness.container

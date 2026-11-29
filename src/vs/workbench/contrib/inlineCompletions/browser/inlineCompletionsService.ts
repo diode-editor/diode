@@ -15,8 +15,7 @@ import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/s
 import { SnippetParser, Text } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import {
     type ISnippetVariableServices,
-    type ISnippetVariableSources,
-    readSnippetVariables,
+    withSnippetVariables,
 } from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
 import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -311,13 +310,10 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             return;
         }
         // Upstream `accept` with `snippetInfo`: the range replaced by the snippet at its start, one undo step.
-        const insert = (variables: ISnippetVariableSources): void => {
+        withSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, snippet, (variables) => {
             this.suppressAutoTriggerOnce = true;
             SnippetController2.get(editor).apply([{ range, template: snippet }], { variables });
-        };
-        const variables = readSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, snippet);
-        if (variables instanceof Promise) void variables.then(insert);
-        else insert(variables);
+        });
     }
 
     /**
@@ -448,11 +444,11 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
  * the template's text and accept inserts the template.
  */
 function textOf(item: ICoreInlineCompletionItem): Pick<IInlineSession, "insertText" | "snippet"> {
-    if (item.snippet === undefined) return { insertText: item.insertText };
-    const parsed = new SnippetParser().parse(item.snippet);
+    if (item.isSnippet !== true) return { insertText: item.insertText };
+    const parsed = new SnippetParser().parse(item.insertText);
     const [first] = parsed.children;
     if (parsed.children.length === 1 && first instanceof Text) return { insertText: first.value };
-    return { insertText: parsed.toString(), snippet: item.snippet };
+    return { insertText: parsed.toString(), snippet: item.insertText };
 }
 
 /** An "indented" suggestion with the cursor in the indentation must not steal Tab from indenting (upstream `getIndentationInfo`). */

@@ -78,6 +78,19 @@ export function readSnippetVariables(
     ]).then(([clipboardText, loaded]) => ({ resource, clipboardText, comments: loaded.comments, workspace }));
 }
 
+/** {@link readSnippetVariables}, then `insert` — at once when nothing has to be waited for. */
+export function withSnippetVariables(
+    services: ISnippetVariableServices,
+    resource: Uri,
+    languageId: string,
+    template: string,
+    insert: (variables: ISnippetVariableSources) => void,
+): void {
+    const variables = readSnippetVariables(services, resource, languageId, template);
+    if (variables instanceof Promise) void variables.then(insert);
+    else insert(variables);
+}
+
 /** What the insert reads of the document; lines are LF-canonical, as `ITextDocument` stores them. */
 export type ISnippetDocument = Pick<ITextDocument, "getLineContent" | "getTextInRange">;
 

@@ -612,9 +612,8 @@
   с completion, но проще: ОДИН RPC `languages.provideInlineCompletions` пачкой `{handles, …}` (без
   resolve и кэша идентичности — v1 не исполняет `item.command` и не шлёт lifecycle-хуки). Ядро
   склеивает ответы подошедших провайдеров
-  (`ICoreInlineCompletionItem {insertText, snippet?, filterText?, range?}`; `SnippetString` — текстом со
-  стрипом плейсхолдеров плюс сам шаблон в `snippet`: ядро разбирает его `SnippetParser`-ом, призрак — его
-  `toString()`, Tab — `SnippetController2.apply` на диапазон `range.start..каретка` (сессия, одна единица отмены,
+  (`ICoreInlineCompletionItem {insertText, isSnippet?, filterText?, range?}`; `SnippetString` — шаблоном в
+  `insertText` с `isSnippet: true`: ядро разбирает его `SnippetParser`-ом, призрак и фильтр — его `toString()`, Tab — `SnippetController2.apply` на диапазон `range.start..каретка` (сессия, одна единица отмены,
   переменные — `readSnippetVariables`); шаблон из одного текста — обычный текст, как эталонный `snippetInfo:
   undefined`. `editor.inlineSuggest.suppressInSnippetMode` (дефолт `true`): во время сессии запроса нет вовсе;
   `selectedCompletionInfo` всегда `undefined` — при открытом suggest-попапе
@@ -1641,13 +1640,11 @@ builtin `diode-lsp-typescript` (см. «Builtin LSP-клиент» выше) и�
   молчащий сервер не морозит правку. Сервер без `resolveProvider` (gopls) шлёт `additionalTextEdits`
   сразу в списке: они едут в пункте (`ICoreCompletionItem.additionalEdits`), и accept применяет их без
   resolve — как «sync additional edits» в `suggestController` эталона.
-- **Сниппет-сессия — у `insertSnippet`, подсказок и `SnippetTextEdit` в активном редакторе** (цепочка #991, #1290,
-  #1291): пункт подсказки с `SnippetString` едет сырым шаблоном с битом `CompletionItemInsertTextRule.InsertAsSnippet`
-  (как `CompletionItem.from` эталона; старый `textEdit` — текст). В inline completions и `SnippetTextEdit` вне
-  активного редактора `SnippetString` — только транспорт,
-  плейсхолдеры вырезаются (`stripSnippetPlaceholders` → `snippetText` в `extHostSnippetInsert.ts`: урезанное
-  прочтение той же грамматики — табстопы, плейсхолдеры, choice, экранирование; вендорённый парсер ядра лежит в
-  `browser` и общему коду субпроцесса недоступен), чтобы `${1:name}` не попал в буфер; перевод на парсер ядра — #1035.
+- **Сниппет-сессия — у `insertSnippet`, подсказок, inline-подсказок и `SnippetTextEdit` в активном редакторе**
+  (цепочка #991, #1290, #1291, #1292): пункт подсказки с `SnippetString` едет сырым шаблоном с битом
+  `CompletionItemInsertTextRule.InsertAsSnippet` (как `CompletionItem.from` эталона; старый `textEdit` — текст),
+  inline-пункт — шаблоном с `isSnippet: true`. Субпроцесс шаблонов не разбирает: текст из шаблона получает только
+  ядро, парсером эталона.
   `TextEditor.insertSnippet` идёт как в эталоне (`$tryInsertSnippet`): субпроцесс шаблон не разбирает, а шлёт
   `snippet.value` и диапазоны `where` (`snippetRanges` в `extHostSnippetInsert.ts`, `validateRange` документа)
   запросом `editor.insertSnippet` `{uri, groupId, version, template, ranges, undoStopBefore?, undoStopAfter?,
