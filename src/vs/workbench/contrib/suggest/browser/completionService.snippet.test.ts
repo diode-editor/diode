@@ -194,6 +194,16 @@ describe("CompletionService — a snippet item", () => {
         expect(drawSelections(pane())).toBe("<b>txt</b>|");
     });
 
+    it("the caret's selection follows an additional edit above: the line variables read the moved line", async () => {
+        start("fo");
+        await acceptFirst([
+            snippetItem("for", "$TM_LINE_NUMBER", {
+                additionalEdits: [{ range: createRange(0, 0, 0, 0), text: "import x;\n" }],
+            }),
+        ]);
+        expect(drawSelections(pane())).toBe("import x;\n2|");
+    });
+
     it("a choice opens its own list once the completion list has closed", async () => {
         start("fo");
         await acceptFirst([snippetItem("for", "${1|let,const|} x")]);

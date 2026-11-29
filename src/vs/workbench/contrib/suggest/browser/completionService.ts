@@ -859,6 +859,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             selections,
             this.resolveAcceptRange(editor, core, prefixRange, alternative),
         );
+        const carets = selections.map(selectionToRange);
         this.close();
 
         const id = core.id;
@@ -869,12 +870,12 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         // reads the clipboard with the list, when one of its snippets needs it.
         const insert = (additionalEdits: readonly ITextEdit[]): void => {
             if (!isSnippet(core) || beforeTyping) {
-                this.applyAccept(editor, ranges, core, additionalEdits);
+                this.applyAccept(editor, ranges, carets, core, additionalEdits);
                 return;
             }
             void readSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, core.insertText).then(
                 (variables) => {
-                    this.applyAccept(editor, ranges, core, additionalEdits, variables);
+                    this.applyAccept(editor, ranges, carets, core, additionalEdits, variables);
                 },
             );
         };
@@ -883,7 +884,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             return;
         }
         if (beforeTyping) {
-            this.acceptBeforeTyping(editor, ranges, core, id, resolve);
+            this.acceptBeforeTyping(editor, ranges, carets, core, id, resolve);
             return;
         }
         // The server returns auto-import edits only on resolve, and the details panel is usually hidden.
@@ -900,6 +901,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private applyAccept(
         editor: TextEditorPane,
         ranges: readonly IRange[],
+        carets: readonly IRange[],
         core: ICoreCompletionItem,
         additionalEdits: readonly ITextEdit[],
         variables?: ISnippetVariableSources,
@@ -908,6 +910,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             this.insertSnippet(
                 editor,
                 ranges,
+                carets,
                 core,
                 additionalEdits,
                 variables ?? snippetVariablesNow(this.snippetVariables, editor.uri, editor.languageId),
@@ -958,29 +961,35 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
     /**
      * Upstream `_insertSuggestion` for a snippet item: the companion edits first, then the snippet at every caret,
-     * one undo step. The ranges are tracked through the companion edits (an import above moves them).
+     * one undo step. The ranges and the carets' selections, which the selection variables read, are tracked through
+     * the companion edits (an import above moves them).
      */
     private insertSnippet(
         editor: TextEditorPane,
         ranges: readonly IRange[],
+        carets: readonly IRange[],
         core: ICoreCompletionItem,
         additionalEdits: readonly ITextEdit[],
         variables: ISnippetVariableSources,
     ): void {
         const document = editor.model.document;
-        let targets = ranges;
+        let tracked = [...ranges, ...carets];
         const withCompanions = additionalEdits.length > 0;
         if (withCompanions) {
             const ids = document.deltaDecorations(
                 [],
-                ranges.map((range) => ({ range, options: ACCEPT_RANGE_DECORATION })),
+                tracked.map((range) => ({ range, options: ACCEPT_RANGE_DECORATION })),
             );
             editor.applyExternalEdits(additionalEdits, "Accept Completion", undefined, { undoStopAfter: false });
-            targets = ids.map((id) => assertReturnsDefined(document.getDecorationRange(id)));
+            tracked = ids.map((id) => assertReturnsDefined(document.getDecorationRange(id)));
             document.deltaDecorations(ids, []);
         }
         SnippetController2.get(editor).apply(
-            targets.map((range) => ({ range, template: core.insertText })),
+            ranges.map((_, i) => ({
+                range: tracked[i],
+                template: core.insertText,
+                selection: tracked[ranges.length + i],
+            })),
             {
                 keepWhitespace: keepsWhitespace(core),
                 undoStopBefore: !withCompanions,
@@ -996,12 +1005,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private acceptBeforeTyping(
         editor: TextEditorPane,
         ranges: readonly IRange[],
+        carets: readonly IRange[],
         core: ICoreCompletionItem,
         id: string,
         resolve: (id: string) => Promise<ICoreResolvedCompletion | null>,
     ): void {
         const cached = this.resolvedItems.get(id);
-        this.applyAccept(editor, ranges, core, cached?.additionalEdits ?? []);
+        this.applyAccept(editor, ranges, carets, core, cached?.additionalEdits ?? []);
         if (cached !== undefined) return;
         // The ends of the changes since the insertion; a reload from disk invalidates every position.
         // Stryker disable next-line ArrayDeclaration: equivalent — a non-position element compares as NaN and never counts as a change
