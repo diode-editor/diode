@@ -2,8 +2,7 @@ import type { ColorContribution } from "../colorRegistry.ts";
 
 /**
  * Upstream `contrib/testing/browser/theme.ts`: the state icons of the Test Explorer and the messages shown inline in
- * the editor. Upstream's `testing.iconQueued` refers to `list.warningForeground`, which this registry does not have:
- * its values are baked in, as `transparent(editorForeground, 0.5)` of `testing.message.info.decorationForeground`.
+ * the editor. A `transparent(editorForeground, 0.5)` is baked in, as in `testing.message.info.decorationForeground`.
  * The badge's border and the lines' margin colors are registered as the contract: a cell has no border, the margin
  * is not painted.
  */
@@ -25,7 +24,7 @@ export const testingColors = {
         description: "Color for 'run' icons in the editor.",
     },
     "testing.iconQueued": {
-        defaults: { dark: "#CCA700", light: "#855F00" },
+        defaults: { dark: "list.warningForeground", light: "list.warningForeground" },
         description: "Color for the 'Queued' icon in the test explorer.",
     },
     "testing.iconUnset": {

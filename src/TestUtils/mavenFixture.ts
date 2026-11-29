@@ -42,6 +42,34 @@ export const CHILD_POM = [
     "",
 ].join("\n");
 
+/**
+ * Packaging `jar` with a version conflict: httpclient's transitive `commons-codec:1.11` is omitted for the direct
+ * `1.15`. Maven for Java marks the conflict and every row up to the root `?hasConflict` in Dependencies.
+ */
+export const CONFLICT_POM = [
+    '<?xml version="1.0"?>',
+    '<project xmlns="http://maven.apache.org/POM/4.0.0">',
+    "  <modelVersion>4.0.0</modelVersion>",
+    "  <groupId>a</groupId>",
+    "  <artifactId>conflict</artifactId>",
+    "  <version>1.0</version>",
+    "  <packaging>jar</packaging>",
+    "  <dependencies>",
+    "    <dependency>",
+    "      <groupId>commons-codec</groupId>",
+    "      <artifactId>commons-codec</artifactId>",
+    "      <version>1.15</version>",
+    "    </dependency>",
+    "    <dependency>",
+    "      <groupId>org.apache.httpcomponents</groupId>",
+    "      <artifactId>httpclient</artifactId>",
+    "      <version>4.5.13</version>",
+    "    </dependency>",
+    "  </dependencies>",
+    "</project>",
+    "",
+].join("\n");
+
 export function writeMavenProject(root: string): string {
     fs.mkdirSync(path.join(root, "child"), { recursive: true });
     const pom = path.join(root, "pom.xml");

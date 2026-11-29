@@ -19,6 +19,7 @@ import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/the
 import type { IWorkspaceContextService } from "../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { ViewsService } from "../../browser/parts/views/viewsService.ts";
 import { onDidChangeTreeIndentGuides, treeIndentGuides } from "../../browser/treeIndentGuides.ts";
+import { type IDecorationsService, NULL_DECORATIONS_SERVICE } from "../../services/decorations/common/decorations.ts";
 import type { IExtensionTreeDataSource, IExtensionTreeViewsSink } from "../common/iExtensionTreeViewsSink.ts";
 import type { IThemeColorResolver } from "../common/iThemeColorResolver.ts";
 import type {
@@ -45,11 +46,16 @@ export interface IExtensionTreeViewsAdapterServices {
     readonly configuration: IConfigurationService;
     readonly workspace: IWorkspaceContextService;
     readonly colors: Pick<IThemeColorResolver, "resolve">;
+    /** The rows with a `resourceUri` ask it, as Explorer's; none — no decorations. */
+    readonly decorations?: IDecorationsService;
     /** A toast: upstream `notificationService.error` for a failed row command. */
     notifyError(message: string): void;
     readonly icons?: IProductIconService;
     readonly logger?: ILogger;
 }
+
+const DECORATION_COLORS_SETTING = "explorer.decorations.colors";
+const DECORATION_BADGES_SETTING = "explorer.decorations.badges";
 
 interface IRegisteredTree {
     readonly tree: ExtensionTreeView;
@@ -75,6 +81,9 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
 
     public constructor(private readonly services: IExtensionTreeViewsAdapterServices) {
         const { views, configuration, workspace, menus, contextKeys } = services;
+        const decorations = services.decorations ?? NULL_DECORATIONS_SERVICE;
+        // `typeof`: a theme table answers `toString` too.
+        const hasColor = (token: string): boolean => typeof services.colors.resolve(token) === "number";
         this.host = {
             openOnSingleClick: () => configuration.get("workbench.list.openMode") !== "doubleClick",
             expandOnRowClick: () => configuration.get("workbench.tree.expandMode") !== "doubleClick",
@@ -83,8 +92,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             notifyError: (message) => {
                 services.notifyError(message);
             },
-            // `typeof`: a theme table answers `toString` too.
-            hasColor: (token) => typeof services.colors.resolve(token) === "number",
+            hasColor,
             relativeDirectory: (uri) => relativeDirectory(workspace, uri),
             icons: services.icons ?? NERD_FONT_ICONS,
             itemMenu: (viewId, contextValue) => this.itemMenu(viewId, contextValue),
@@ -97,6 +105,33 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
                 });
             },
             executeCommand: (id, args) => services.commands.execute(id, ...args),
+            // Upstream reads `explorer.decorations` for the trees too: they have no settings of their own.
+            decoration: (resourceUri, isFolder) => {
+                const decoration = decorations.getDecoration(Uri.parse(resourceUri), isFolder);
+                if (decoration === undefined) return undefined;
+                const { color, badge } = decoration;
+                return {
+                    color:
+                        configuration.get(DECORATION_COLORS_SETTING) && color !== undefined && hasColor(color)
+                            ? color
+                            : undefined,
+                    badge: configuration.get(DECORATION_BADGES_SETTING) ? badge : undefined,
+                };
+            },
+            onDidChangeDecorations: (listener) => {
+                const store = new DisposableStore();
+                store.add(
+                    decorations.onDidChangeDecorations((event) => {
+                        listener((resourceUri) => event.affectsResource(Uri.parse(resourceUri)));
+                    }),
+                );
+                store.add(
+                    configuration.onDidChangeConfiguration((event) => {
+                        if (event.affectsConfiguration("explorer.decorations")) listener(() => true);
+                    }),
+                );
+                return store;
+            },
             logger: services.logger,
         };
         // Stryker disable next-line CallExpression: hygiene — the trees listening to it are disposed by `reset()` first

@@ -1,0 +1,24 @@
+{
+    "name": "tree-decorations",
+    "displayName": "Tree Decorations",
+    "description": "E2E demo extension, shaped like vscjava.vscode-maven's Dependencies: tree rows with a resourceUri whose query a pull-only file decoration provider answers with a colored badge.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "contributes": {
+        "views": {
+            "explorer": [
+                {
+                    "id": "treeDecorations.dependencies",
+                    "name": "Dependencies"
+                }
+            ]
+        }
+    }
+}
