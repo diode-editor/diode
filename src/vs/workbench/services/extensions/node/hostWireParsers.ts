@@ -771,8 +771,8 @@ export function parseWireFileDecorationsChanged(raw: unknown): IWireFileDecorati
 /** By request id; a field of a foreign type is dropped, an entry that isn't an object too. */
 export function parseWireFileDecorationReply(raw: unknown): Map<number, IWireFileDecoration> {
     const result = new Map<number, IWireFileDecoration>();
-    if (typeof raw !== "object" || raw === null) return result;
-    for (const [key, value] of Object.entries(raw)) {
+    // A string or a number has no object entries: only null needs a stand-in.
+    for (const [key, value] of Object.entries(raw ?? {})) {
         if (typeof value !== "object" || value === null) continue;
         const d = value as { propagate?: unknown; tooltip?: unknown; badge?: unknown; colorId?: unknown };
         result.set(Number(key), {

@@ -253,6 +253,14 @@ describe("DecorationsService", () => {
             expect(service.getDecoration(file("/w/src"), true)?.badge).toBe("S");
         });
 
+        it("a sibling whose name starts with the folder's is not its descendant", async () => {
+            const p = tableProvider("a", { [key("/w/src2/a.ts")]: { color: "modified", bubble: true } });
+            service.registerDecorationsProvider(p.provider);
+            service.getDecoration(file("/w/src2/a.ts"), false);
+            await settle();
+            expect(service.getDecoration(file("/w/src"), true)).toBeUndefined();
+        });
+
         it("a folder uri with a trailing slash finds the same descendants", async () => {
             const p = tableProvider("a", { [key("/w/src/a.ts")]: { color: "modified", bubble: true } });
             service.registerDecorationsProvider(p.provider);
