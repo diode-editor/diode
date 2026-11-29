@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import { typeText } from "../../../../../TestUtils/domQueries.ts";
 import { drawSelections } from "../../../../../TestUtils/snippetPane.ts";
 import type { ICoreCompletionItem } from "../../../../editor/common/languages/iCompletionSource.ts";
@@ -58,7 +59,7 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
         ctx = createSuggestApp(text);
         ctx.harness.container
             .get(SnippetsServiceDIToken)
-            .registerExtensionSnippets([EXTENSION], () => Promise.resolve(SNIPPETS));
+            .registerExtensionSnippets([EXTENSION], () => Promise.resolve(SNIPPETS), makeLogger());
         ctx.harness.workbench.focusEditor();
         ctx.testApp.sendKey("Ctrl+End");
     }

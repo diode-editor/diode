@@ -66,6 +66,7 @@ describe("SnippetsService — contributes.snippets", () => {
                 ]),
             ],
             read,
+            makeLogger(),
         );
         expect(read).not.toHaveBeenCalled();
 
@@ -83,8 +84,10 @@ describe("SnippetsService — contributes.snippets", () => {
             Ts: { prefix: "ts", body: "x", scope: "typescript" },
             Js: { prefix: "js", body: "x", scope: "javascript" },
         });
-        snippets.registerExtensionSnippets([extension([{ path: "all.code-snippets" }])], () =>
-            Promise.resolve(content),
+        snippets.registerExtensionSnippets(
+            [extension([{ path: "all.code-snippets" }])],
+            () => Promise.resolve(content),
+            makeLogger(),
         );
         expect((await snippets.getSnippets("javascript", "/a.js")).map((s) => s.prefix)).toEqual(["js"]);
     });
@@ -100,6 +103,7 @@ describe("SnippetsService — contributes.snippets", () => {
                 ]),
             ],
             read,
+            makeLogger(),
         );
         expect((await snippets.getSnippets("javascript", "/a.js")).map((s) => s.prefix)).toEqual(["for"]);
         expect((await snippets.getSnippets("javascriptreact", "/a.jsx")).map((s) => s.prefix)).toEqual(["for"]);
@@ -113,8 +117,10 @@ describe("SnippetsService — contributes.snippets", () => {
             Tests: { prefix: "test", body: "x", include: "*.test.ts" },
             Plain: { prefix: "plain", body: "x" },
         });
-        snippets.registerExtensionSnippets([extension([{ language: "typescript", path: "s.json" }])], () =>
-            Promise.resolve(content),
+        snippets.registerExtensionSnippets(
+            [extension([{ language: "typescript", path: "s.json" }])],
+            () => Promise.resolve(content),
+            makeLogger(),
         );
         expect((await snippets.getSnippets("typescript", "/p/a.ts")).map((s) => s.prefix)).toEqual(["plain"]);
         expect((await snippets.getSnippets("typescript", "/p/a.test.ts")).map((s) => s.prefix)).toEqual([
@@ -126,7 +132,11 @@ describe("SnippetsService — contributes.snippets", () => {
     it("sorted by source (the extension's display name, else its name), then by name", async () => {
         const { service: snippets } = service();
         const files: Readonly<Record<string, string>> = {
-            "b/s.json": JSON.stringify({ Z: { prefix: "z", body: "x" }, A: { prefix: "a", body: "x" } }),
+            "b/s.json": JSON.stringify({
+                Z: { prefix: "z", body: "x" },
+                A: { prefix: "a", body: "x" },
+                M: { prefix: "m", body: "x" },
+            }),
             "a/s.json": JSON.stringify({ M: { prefix: "m", body: "x" } }),
         };
         snippets.registerExtensionSnippets(
@@ -135,19 +145,46 @@ describe("SnippetsService — contributes.snippets", () => {
                 { ...extension([{ language: "typescript", path: "s.json" }], { name: "alpha" }), location: "a/" },
             ],
             (location) => Promise.resolve(files[location]),
+            makeLogger(),
         );
         const found = await snippets.getSnippets("typescript", "/a.ts");
         expect(found.map((s) => [s.source, s.name])).toEqual([
             ["Beta", "A"],
+            ["Beta", "M"],
             ["Beta", "Z"],
             ["alpha", "M"],
         ]);
     });
 
+    it("a snippet's identifier is its file's path inside the extension and its name", async () => {
+        const { service: snippets } = service();
+        snippets.registerExtensionSnippets(
+            [extension([{ language: "typescript", path: "./snippets/ts.json" }])],
+            () => Promise.resolve(snippetsJson("ts")),
+            makeLogger(),
+        );
+        const [found] = await snippets.getSnippets("typescript", "/a.ts");
+        expect(found.snippetIdentifier).toBe("snippets/ts.json/ts name");
+    });
+
+    it("a file named first without a language keeps each snippet's `scope` when another entry names a language", async () => {
+        const { service: snippets } = service();
+        const content = JSON.stringify({ Js: { prefix: "js", body: "x", scope: "javascript" } });
+        snippets.registerExtensionSnippets(
+            [extension([{ path: "all.code-snippets" }, { language: "typescript", path: "all.code-snippets" }])],
+            () => Promise.resolve(content),
+            makeLogger(),
+        );
+        expect((await snippets.getSnippets("javascript", "/a.js")).map((s) => s.prefix)).toEqual(["js"]);
+        expect(await snippets.getSnippets("typescript", "/a.ts")).toEqual([]);
+    });
+
     it("a language of the form `a.b` also gets the snippets contributed for `a`", async () => {
         const { service: snippets } = service();
-        snippets.registerExtensionSnippets([extension([{ language: "typescript", path: "s.json" }])], () =>
-            Promise.resolve(snippetsJson("ts")),
+        snippets.registerExtensionSnippets(
+            [extension([{ language: "typescript", path: "s.json" }])],
+            () => Promise.resolve(snippetsJson("ts")),
+            makeLogger(),
         );
         expect((await snippets.getSnippets("typescript.special", "/a.ts")).map((s) => s.prefix)).toEqual(["ts"]);
     });
@@ -182,8 +219,9 @@ describe("SnippetsService — contributes.snippets", () => {
     it("an extension without snippets is skipped quietly", async () => {
         const { service: snippets } = service();
         const log = makeLogger();
+        const { contributes: _, ...withoutContributes } = extension(undefined).manifest;
         snippets.registerExtensionSnippets(
-            [{ ...extension(undefined), manifest: { ...extension(undefined).manifest, contributes: {} } }],
+            [extension(undefined), { ...extension(undefined), manifest: withoutContributes }],
             vi.fn(),
             log,
         );

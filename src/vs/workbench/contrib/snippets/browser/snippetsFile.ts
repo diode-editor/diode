@@ -88,7 +88,7 @@ export class SnippetFile {
         public readonly defaultScopes: readonly string[] | undefined,
         private readonly source: string,
         private readonly read: ExtensionFileReader,
-        private readonly logger: ILogger | undefined,
+        private readonly logger: ILogger,
     ) {}
 
     /** Upstream `_scopeSelect`: a snippet without scopes is for every language; `a.b` also takes the snippets of `a`. */
@@ -107,7 +107,7 @@ export class SnippetFile {
                 this.parse(content);
             },
             (err: unknown) => {
-                this.logger?.error(`Failed to read snippets ${this.location}`, err);
+                this.logger.error(`Failed to read snippets ${this.location}`, err);
             },
         );
         return this.loading;
@@ -118,7 +118,7 @@ export class SnippetFile {
         // Upstream's parser is as lenient: comments and trailing commas are fine, a broken part is skipped.
         const parsed: unknown = parseJsonc(content, errors, { allowTrailingComma: true });
         for (const err of errors) {
-            this.logger?.warn(
+            this.logger.warn(
                 `JSON parse error in ${this.location} at offset ${String(err.offset)}: ${printParseErrorCode(err.error)}`,
             );
         }

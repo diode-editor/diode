@@ -11,6 +11,7 @@ import type { IExtension } from "../platform/extensions/common/iExtension.ts";
 import type { ServiceAccessor } from "../platform/instantiation/common/diContainer.ts";
 import { KeybindingRegistryDIToken } from "../platform/keybinding/common/keybindingRegistry.ts";
 import type { ILogger } from "../platform/log/common/iLogger.ts";
+import { NULL_LOGGER } from "../platform/log/common/nullLogService.ts";
 import { ExtensionViewWelcomesDIToken } from "../workbench/api/browser/extensionViewWelcomes.ts";
 import { registerExtensionViews } from "../workbench/api/browser/viewsExtensionPoint.ts";
 import { readViewsWelcome } from "../workbench/api/browser/viewsWelcomeExtensionPoint.ts";
@@ -90,7 +91,11 @@ export async function startWorkbench(
         .registerContents(readViewsWelcome(options.extensions, options.extensionsLogger));
     accessor
         .get(SnippetsServiceDIToken)
-        .registerExtensionSnippets(options.extensions, options.readExtensionFile, options.extensionsLogger);
+        .registerExtensionSnippets(
+            options.extensions,
+            options.readExtensionFile,
+            options.extensionsLogger ?? NULL_LOGGER,
+        );
 
     // Without an explicit folder the window is empty — no scan of the current directory.
     if (options.workspace !== undefined) {

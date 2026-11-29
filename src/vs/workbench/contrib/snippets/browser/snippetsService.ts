@@ -23,24 +23,24 @@ function validContribution(
     extension: IExtension,
     entry: unknown,
     languages: ReadonlySet<string>,
-    logger: ILogger | undefined,
+    logger: ILogger,
 ): { readonly language: string | undefined; readonly location: string; readonly path: string } | null {
     const { language, path } = (entry ?? {}) as Record<string, unknown>;
     if (typeof path !== "string" || path.trim() === "") {
-        logger?.warn(
+        logger.warn(
             `${extension.id}: expected string in \`contributes.snippets.path\`. Provided value: ${String(path)}`,
         );
         return null;
     }
     const hasLanguage = typeof language === "string" && language.trim() !== "";
     if (!hasLanguage && !path.endsWith(".code-snippets")) {
-        logger?.warn(
+        logger.warn(
             `${extension.id}: when omitting the language, the value of \`contributes.snippets.path\` must be a \`.code-snippets\`-file. Provided value: ${path}`,
         );
         return null;
     }
     if (hasLanguage && !languages.has(language)) {
-        logger?.warn(
+        logger.warn(
             `${extension.id}: unknown language in \`contributes.snippets.language\`. Provided value: ${language}`,
         );
         return null;
@@ -50,7 +50,7 @@ function validContribution(
     try {
         validateVirtualPath(location);
     } catch {
-        logger?.warn(
+        logger.warn(
             `${extension.id}: expected \`contributes.snippets.path\` (${path}) to be inside the extension's folder`,
         );
         return null;
@@ -92,7 +92,7 @@ export class SnippetsService extends Disposable {
     public registerExtensionSnippets(
         extensions: readonly IExtension[],
         read: ExtensionFileReader,
-        logger?: ILogger,
+        logger: ILogger,
     ): void {
         const languages = new Set(this.languages.getRegisteredLanguageIds());
         const byLocation = new Map<string, { path: string; scopes: string[] | undefined; source: string }>();
@@ -100,7 +100,7 @@ export class SnippetsService extends Disposable {
             const entries = extension.manifest.contributes?.snippets;
             if (entries === undefined) continue;
             if (!Array.isArray(entries)) {
-                logger?.warn(`${extension.id}: \`contributes.snippets\` must be an array`);
+                logger.warn(`${extension.id}: \`contributes.snippets\` must be an array`);
                 continue;
             }
             for (const entry of entries as readonly unknown[]) {
@@ -113,6 +113,7 @@ export class SnippetsService extends Disposable {
                         scopes: valid.language === undefined ? undefined : [valid.language],
                         source: extension.manifest.displayName ?? extension.manifest.name,
                     });
+                    // Stryker disable next-line ConditionalExpression: equivalent — an undefined scope never equals a language id
                 } else if (valid.language !== undefined) {
                     known.scopes?.push(valid.language);
                 }
