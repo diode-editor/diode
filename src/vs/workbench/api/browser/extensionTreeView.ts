@@ -25,6 +25,7 @@ import {
     runMenuEntry,
 } from "../../browser/parts/views/treeItemMenu.ts";
 import { ViewMessageElement } from "../../browser/parts/views/viewMessageElement.ts";
+import type { IShownDecoration } from "../../services/decorations/common/decorationSettings.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type { IWireTreeItem, IWireTreeItemHandleArg, IWireTreeViewReveal } from "../common/treeViewWireTypes.ts";
 
@@ -60,6 +61,14 @@ export interface IExtensionTreeViewHost {
     showContextMenu(owner: TUIElement, anchor: OverlayAnchorPosition, entries: MenuEntry[]): void;
     /** A menu item's command; a throw or a rejection becomes {@link notifyError}. */
     executeCommand(id: string, args: readonly unknown[]): unknown;
+    /**
+     * Upstream `ResourceLabel` with `fileDecorations`: what the decorations service knows of the resource now,
+     * with the descendants' for a folder row; `explorer.decorations.colors`/`badges` already applied. The color
+     * is a theme token, so a theme change repaints it without asking the provider again.
+     */
+    decoration(resourceUri: string, isFolder: boolean): IShownDecoration | undefined;
+    /** A decoration or `explorer.decorations` changed: a tree showing an affected resource is redrawn. */
+    readonly onDidChangeDecorations: Event<(resourceUri: string) => boolean>;
     readonly logger?: ILogger;
 }
 
@@ -87,6 +96,8 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     private source: IExtensionTreeDataSource;
     private canSelectMany: boolean;
     private readonly nodes = new Map<string, IExtensionTreeNode>();
+    /** The resources of the rows drawn so far: a decoration change about another resource redraws nothing. */
+    private readonly drawnResources = new Set<string>();
     /**
      * The last answer per parent (`""` is the root): a failed request leaves the rows that were there,
      * also when the request is the new provider's after a re-registration.
@@ -172,6 +183,11 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             }),
         );
         this.subscriptions.add(host.onDidChangeItemMenu(redraw));
+        this.subscriptions.add(
+            host.onDidChangeDecorations((affects) => {
+                if (this.hasResource(affects)) redraw();
+            }),
+        );
     }
 
     public dispose(): void {
@@ -439,8 +455,18 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         });
     }
 
+    /** A resource a row was drawn with is affected by the change. */
+    private hasResource(affects: (resourceUri: string) => boolean): boolean {
+        for (const uri of this.drawnResources) {
+            if (affects(uri)) return true;
+        }
+        return false;
+    }
+
     private toTreeItem(item: IWireTreeItem): ITreeItem {
         const icon = iconOf(item, this.host);
+        // Upstream decorates only through the resource label: a row without `resourceUri` has none.
+        const decoration = item.resourceUri === undefined ? undefined : this.decorationOf(item.resourceUri, item);
         return {
             label: item.label,
             collapsible: item.collapsibleState !== 0,
@@ -448,7 +474,20 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             iconColor: icon?.color,
             description: this.descriptionOf(item),
             actions: inlineMenuActions(this.menuGroups(item, true)),
+            labelColor: decoration?.color,
+            // The space keeps the letter off the edge, as in Explorer.
+            badge: decoration?.badge && `${decoration.badge} `,
         };
+    }
+
+    /** A color the theme lacks is dropped, as a `ThemeIcon`'s: an unknown token would throw in the frame. */
+    private decorationOf(resourceUri: string, item: IWireTreeItem): IShownDecoration | undefined {
+        this.drawnResources.add(resourceUri);
+        const shown = this.host.decoration(resourceUri, isFolderRow(item));
+        if (shown === undefined) return undefined;
+        const { color, badge } = shown;
+        // Stryker disable next-line ConditionalExpression: equivalent — no theme has an `undefined` token, the row is uncolored either way
+        return { color: color !== undefined && this.host.hasColor(color) ? color : undefined, badge };
     }
 
     /** `undefined` and `""` are no description. */
@@ -486,8 +525,7 @@ function iconOf(item: IWireTreeItem, host: IExtensionTreeViewHost): IRowIcon | n
     const themeIcon = item.themeIcon;
     const resourceIcon = themeIcon === undefined || themeIcon.id === "file" || themeIcon.id === "folder";
     if (resourceIcon && item.resourceUri !== undefined) {
-        const isFolder = themeIcon === undefined ? item.collapsibleState !== 0 : themeIcon.id === "folder";
-        if (isFolder) return null;
+        if (isFolderRow(item)) return null;
         const fileIcon = host.icons.fileIcon(basename(item.resourceUri));
         return fileIcon === undefined ? null : { glyph: fileIcon.icon, color: fileIcon.color };
     }
@@ -498,6 +536,13 @@ function iconOf(item: IWireTreeItem, host: IExtensionTreeViewHost): IRowIcon | n
     const color = themeIcon.color;
     // Stryker disable next-line ConditionalExpression: equivalent — no theme has an `undefined` token, the row is uncolored either way
     return { glyph, color: color !== undefined && host.hasColor(color) ? color : undefined };
+}
+
+/** Upstream `getFileKind`: `ThemeIcon.File`/`Folder` decide, otherwise a row that expands is a folder. */
+function isFolderRow(item: IWireTreeItem): boolean {
+    const id = item.themeIcon?.id;
+    if (id === "file" || id === "folder") return id === "folder";
+    return item.collapsibleState !== 0;
 }
 
 function basename(uri: string): string {

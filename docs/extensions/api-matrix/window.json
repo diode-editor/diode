@@ -107,7 +107,7 @@
     },
     "window.registerFileDecorationProvider": {
       "class": "A",
-      "note": "by request, as upstream: the explorer asks the provider about the files it shows (batched, cached until its event); tree views of extensions (resourceUri) don't ask yet, tooltip is carried but not drawn, codicon badges are not supported"
+      "note": "by request, as upstream: the explorer and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); tooltip is carried but not drawn, codicon badges are not supported"
     },
     "window.registerTerminalLinkProvider": {
       "class": "B",

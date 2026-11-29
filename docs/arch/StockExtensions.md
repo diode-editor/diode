@@ -152,7 +152,7 @@
   сохранение чистит снова. Сообщение «Deleting N trailing space regions» в статус-баре обрезано общим пределом
   `MAX_ITEM_WIDTH` (24 ячейки, `extensionStatusBarAdapter.ts`), в эталоне предел — 40% ширины окна. Смоук — колонка
   каретки в кадре и байты файла, для команды и для `trimOnSave`.
-- **`vscjava.vscode-maven`** (#977) — прокси на сток Open VSX 0.45.3. Гейт `engines.diode: ">=0.12.6"`: нужны `window.createInputBox` и кнопка Back (`New Project`), константно ложные `commandPalette` и ключ `isWorkspaceTrusted`. Плагины в дереве приходят со строки без `id`, а после `mvn help:describe` расширение переименовывает строку: handle такой строки строится из подписи и меняется, поэтому `treeView.refresh` несёт `previousHandle`, и воркбенч перечитывает родителя (как `getItemsToRefresh` эталона). `support: partial`: `Debug` в меню цели плагина отладчик не запускает (тост расширения `Debugger for Java is required`), сниппеты `pom.xml` вставляются без табстопов и поправки отступа: это пункты подсказок, а сниппет-сессия есть только у `insertSnippet` (#1032), подсказки — #1035, пункт в меню чужого вида `javaProject.maven` не показывается. Нужен `mvn` из PATH или `maven.executable.path`: без него тост `Maven executable not found in PATH`, битый явный путь расширение передаёт в терминал как есть. `maven.goal.custom` и `maven.project.effectivePom` без аргумента не показывают ничего или падают, и в эталоне тоже: у них `when: never`, зовут их из дерева или через `maven.goal.execute` → `Custom ...`. Quick fix `Add a dependency` появляется, только когда каретка внутри `<dependencies>`, а не на самом теге. Генерация архетипа задаёт вопросы в терминале (`Define value for property`), фокус туда не переходит, как в эталоне. Смоук — `a:b` в секции, чистая от `when: never` палитра и `BUILD SUCCESS` цели, без `mvn` кейс пропускается (`requires`).
+- **`vscjava.vscode-maven`** (#977) — прокси на сток Open VSX 0.45.3. Гейт `engines.diode: ">=0.12.6"`: нужны `window.createInputBox` и кнопка Back (`New Project`), константно ложные `commandPalette` и ключ `isWorkspaceTrusted`. Плагины в дереве приходят со строки без `id`, а после `mvn help:describe` расширение переименовывает строку: handle такой строки строится из подписи и меняется, поэтому `treeView.refresh` несёт `previousHandle`, и воркбенч перечитывает родителя (как `getItemsToRefresh` эталона). В Dependencies конфликт и его предки до корня несут `resourceUri` с `?hasConflict`, дубль — `?isDuplicate`; провайдер декораций расширения (без события, только по запросу) отвечает `C` цветом `list.warningForeground` и `D` цветом `list.deemphasizedForeground`, и они видны у правого края строк (#1278; стоковый кейс — `extensionHost.mavenTreeView.test.ts`, нужен `mvn`). `support: partial`: `Debug` в меню цели плагина отладчик не запускает (тост расширения `Debugger for Java is required`), сниппеты `pom.xml` вставляются без табстопов и поправки отступа: это пункты подсказок, а сниппет-сессия есть только у `insertSnippet` (#1032), подсказки — #1035, пункт в меню чужого вида `javaProject.maven` не показывается. Нужен `mvn` из PATH или `maven.executable.path`: без него тост `Maven executable not found in PATH`, битый явный путь расширение передаёт в терминал как есть. `maven.goal.custom` и `maven.project.effectivePom` без аргумента не показывают ничего или падают, и в эталоне тоже: у них `when: never`, зовут их из дерева или через `maven.goal.execute` → `Custom ...`. Quick fix `Add a dependency` появляется, только когда каретка внутри `<dependencies>`, а не на самом теге. Генерация архетипа задаёт вопросы в терминале (`Define value for property`), фокус туда не переходит, как в эталоне. Смоук — `a:b` в секции, чистая от `when: never` палитра и `BUILD SUCCESS` цели, без `mvn` кейс пропускается (`requires`).
 - **`llvm-vs-code-extensions.vscode-clangd`** (#976, сайт#43) — прокси на сток Open VSX 0.6.0, universal. Гейт
   `engines.diode: ">=0.12.8"`: нужны ключи `resource*` (без них `Alt+O`, `Shift+Alt+T` и пункты меню редактора с
   `resourceLangId == cpp` молчали) и `reveal` сразу после `setContext` (`Show AST` ставит `clangd.ast.hasData` и зовёт
@@ -186,11 +186,17 @@
   vsix, ставить ничего не надо. Гейт `engines.diode: ">=0.12.8"`: символы документа (#989) и рабочей области (#1014) и
   `showTextDocument` рядом из этой задачи — после тега 0.12.7. Inlay hints и линза ссылок идут по настройкам TypeScript
   (`typescript.inlayHints.*`, `typescript.referencesCodeLens.enabled`): своих ключей для них манифест не объявляет, сервер
-  читает чужие, как в VS Code. `support: partial`: TS-плагин (`contributes.typescriptServerPlugins`) не грузится, `.ts` не
-  видит пропсы компонентов и rename объявления из `.ts` до `.svelte` не доходит. Вопрос «включить TS-плагин?» приходит
-  при первом открытом `.svelte`; `Enable` только пишет `svelte.enable-ts-plugin`: `_typescript.configurePlugin`
-  расширение зовёт лишь при наличии `vscode.typescript-language-features`, а его в Diode нет, встроенный TypeScript не
-  задет. Сниппеты (`contributes.snippets`) не предлагаются. Rename из разметки переименовывает импорт через алиас
+  читает чужие, как в VS Code. TS-плагин `typescript-svelte-plugin` (#1283) грузится во встроенный TypeScript через
+  `contributes.typescriptServerPlugins` (#1282) и включается `_typescript.configurePlugin` по `svelte.enable-ts-plugin`
+  (по умолчанию `false`; вопрос «включить TS-плагин?» приходит при первом открытом `.svelte`, `Enable` пишет настройку):
+  `.ts` видит пропсы импортированного компонента в completion и hover, F12 ведёт в `.svelte` (и в шим-класс, как в
+  эталоне), rename пропса из `.ts` правит атрибут в разметке. Плагин работает только в проекте с `svelte` в
+  `node_modules` («not a Svelte project» иначе) — тесты и смоук берут его симлинком из vsix (`linkSvelteRuntime`). Он
+  загружен и выключенным, и тогда прячет шим `declare module '*.svelte'` из типов `svelte`: импорт `.svelte` в `.ts` даёт
+  2307, как в VS Code с тем же плагином. Включённый после того, как tsserver загрузил проект с выключенным плагином, он не
+  видит уже разрешённые импорты `.svelte` (tsserver не переразрешает их на `configurePlugin`, эталон шлёт ту же команду и
+  требует Restart TS Server; у нас — перезапуск Diode); вкл/выкл в проекте, загруженном с включённым, — сразу. Подробности
+  — `extensionHost.svelte.tsPlugin.test.ts`. `support: partial`: сниппеты (`contributes.snippets`) не предлагаются. Rename из разметки переименовывает импорт через алиас
   (`greet as salute`): сервер всегда просит у TS префикс и суффикс, в VS Code так же. Call hierarchy видит вызовы, а не
   ссылки: `on:click={increment}` — не вызов. Type hierarchy, on-type и ссылок документа у сервера нет, тест это фиксирует.
   `Extract Component` создаёт файл и пишет текст в его модель без вкладки: файл грязный до сохранения, выход спрашивает
@@ -199,7 +205,8 @@
   и просит у провайдера содержимого текст по `window.activeTextEditor`: новая пустая группа становилась активной до
   открытия, и превью писало «no svelte file selected»; теперь, как в эталоне, группа добавляется без активации, а
   активирует её открытие. Смоук — undercurl, `Enable` и настройка в файле,
-  `Show Compiled Code`, рестарт сервера и undercurl встроенного TypeScript в `.ts` после ответа.
+  `Show Compiled Code`, рестарт сервера, пропсы `Button` в completion `main.ts`, открытого после ответа, и undercurl
+  встроенного TypeScript в `.ts`.
 - **`Angular.ng-template`** (Angular Language Service) — прокси на сток Open VSX 22.2.0, universal, гейт
   `engines.diode: ">=0.18.0"`, `support: partial`. Ядро не правилось: сервер `@angular/language-server` и TypeScript
   лежат в vsix, клиент — `vscode-languageclient` по `TransportKind.ipc`, документы `{scheme: file, language: html}` и

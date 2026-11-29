@@ -76,6 +76,11 @@ export const controlColors = {
         defaults: { dark: "#F88070", light: "#B01011" },
         description: "Foreground color of list items containing errors.",
     },
+    // Upstream `listColors.ts`; Maven for Java colors a dependency conflict with it.
+    "list.warningForeground": {
+        defaults: { dark: "#CCA700", light: "#855F00" },
+        description: "Foreground color of list items containing warnings.",
+    },
     // Values come from the VS Code registry (`colorRegistry.ts`); `dropdown.listBackground` is
     // `null` there (inherits editorWidget.background), so we take what our imported themes ship.
     "dropdown.background": {

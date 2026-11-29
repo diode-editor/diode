@@ -103,6 +103,8 @@ function mount(
             onDidChangeItemMenu: Event.None,
             showContextMenu: () => undefined,
             executeCommand: () => undefined,
+            decoration: () => undefined,
+            onDidChangeDecorations: Event.None,
             logger,
             ...options.host,
         },
