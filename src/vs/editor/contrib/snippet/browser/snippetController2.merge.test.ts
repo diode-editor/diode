@@ -280,6 +280,23 @@ describe("SnippetController2.insert: a snippet nested in the session", () => {
         expect(h.frame()).toBe("q [n]");
     });
 
+    it("the nested snippet's lines get the indentation of its line, unless it keeps its whitespace", () => {
+        const h = setup("  ", "x(${1:a}) ${2:z}");
+        h.insert("{\n\t${1:b}\n}");
+        expect(h.frame()).toBe("  x({\n    [b]\n  }) z");
+        const k = setup("  ", "x(${1:a}) ${2:z}");
+        k.controller.insert([{ range: selectionToRange(k.pane.viewState.selections[0]), template: "{\n\t${1:b}\n}" }], {
+            keepWhitespace: true,
+        });
+        expect(k.frame()).toBe("  x({\n\t[b]\n}) z");
+    });
+
+    it("the variables of the nested snippet read its own selection and caret", () => {
+        const h = setup("", "${1:word} ${2:z}");
+        h.insert("<${1:$TM_SELECTED_TEXT}:$CURSOR_INDEX>");
+        expect(h.frame()).toBe("<[word]:0> z");
+    });
+
     it("with no session, insert starts one", () => {
         const pane = snippetPane("");
         panes.push(pane);

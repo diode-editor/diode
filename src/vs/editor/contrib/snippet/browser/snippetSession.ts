@@ -100,20 +100,21 @@ export function adjustTextWhitespace(
 }
 
 /**
- * Upstream `SnippetSession.adjustWhitespace` over the markers of one edit: the snippet start is only normalized,
- * every further line and a text that follows a line break get the leading whitespace of the line at `position`.
+ * Upstream `SnippetSession.adjustWhitespace` over the markers of one edit (`fragment`; all when absent): the snippet
+ * start is only normalized, every further line and a text that follows a line break get the leading whitespace of
+ * the line at `position`.
  */
 function adjustWhitespace(
     document: ISnippetDocument,
     position: IPosition,
     snippet: TextmateSnippet,
-    fragment: ReadonlySet<Marker>,
     options: ISnippetInsertOptions,
+    fragment?: ReadonlySet<Marker>,
 ): void {
     const lineLeadingWhitespace = leadingWhitespaceBefore(document, position);
     let snippetText: string | undefined;
     snippet.walk((marker) => {
-        if (!(marker instanceof Text) || marker.parent instanceof Choice || !fragment.has(marker)) return true;
+        if (!(marker instanceof Text) || marker.parent instanceof Choice || fragment?.has(marker) === false) return true;
         const lines = splitLines(marker.value);
         if (options.adjustWhitespace) {
             const offset = snippet.offset(marker);
@@ -171,7 +172,7 @@ export function createSnippetInsert(
         });
         const fragment = parser.parseFragment(template, snippet);
         const adjust = keepWhitespace === undefined ? options.adjustWhitespace : !keepWhitespace;
-        adjustWhitespace(document, range.start, snippet, new Set(fragment), { ...options, adjustWhitespace: adjust });
+        adjustWhitespace(document, range.start, snippet, { ...options, adjustWhitespace: adjust }, new Set(fragment));
         const resolver = resolverFor(snippet, selection ?? range, index);
         snippet.walk((marker) => {
             if (marker instanceof Variable && !before.has(marker)) marker.resolve(resolver);
@@ -237,12 +238,7 @@ export function createNestedSnippetInsert(
     const resolverFor = variableResolvers(document, options.variables, indexed.length);
     const snippets = indexed.map(({ edit: { range, template, selection }, index }) => {
         const snippet = new SnippetParser().parse(template, true, true);
-        const all = new Set<Marker>();
-        snippet.walk((marker) => {
-            all.add(marker);
-            return true;
-        });
-        adjustWhitespace(document, range.start, snippet, all, options);
+        adjustWhitespace(document, range.start, snippet, options);
         return snippet.resolveVariables(resolverFor(snippet, selection ?? range, index));
     });
     return {
