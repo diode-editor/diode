@@ -318,6 +318,12 @@
                 "linux"
             ],
             "note": "waitUntil(screen text predicate) timed out after 10000ms on ubuntu (run 46227498578 attempt 2, PR #1287, whose diff is file decorations in extension trees; the C debugger is untouched); green in attempt 1 of the same run"
+        },
+        {
+            "file": "src/vs/workbench/services/extensions/node/extensionHost.svelte.tsPlugin.test.ts",
+            "test": "ExtensionHost — the TypeScript plugin of stock svelte.svelte-vscode > Enable on Svelte's question turns the plugin on without a restart, the setting turns it off and on",
+            "action": "retry",
+            "note": "until(the TypeScript server) timed out after 90000ms under coverage on CI (run 46299587307, PR #1301, diff: inline completion snippets)"
         }
     ]
 }
