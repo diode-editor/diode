@@ -229,12 +229,9 @@ export class EditorOptionsServiceAdapter implements IEditorOptionsService {
         const document = editor.model.document;
         // Upstream gives up if the editor changed while the variables were read: an edit fails the version check
         // below, a moved selection this one.
-        let variables = readSnippetVariables(this.snippetVariables, editor.uri, document.languageId, template);
-        if (variables instanceof Promise) {
-            const selectionsBefore = editor.viewState.selections;
-            variables = await variables;
-            if (!sameSelections(editor.viewState.selections, selectionsBefore)) return false;
-        }
+        const selectionsBefore = editor.viewState.selections;
+        const variables = await readSnippetVariables(this.snippetVariables, editor.uri, document.languageId, template);
+        if (!sameSelections(editor.viewState.selections, selectionsBefore)) return false;
         if (options.version !== document.versionId) return false;
         return SnippetController2.get(editor).apply(
             ranges.map(({ start, end }) => ({

@@ -10,6 +10,8 @@ import {
     CompositeSnippetVariableResolver,
     ModelBasedVariableResolver,
     RandomBasedVariableResolver,
+    readSnippetVariables,
+    snippetVariablesNow,
     TimeBasedVariableResolver,
     WorkspaceBasedVariableResolver,
 } from "./snippetVariables.ts";
@@ -251,5 +253,32 @@ describe("CompositeSnippetVariableResolver", () => {
             new CommentBasedVariableResolver({ lineComment: "#" }),
         ]);
         expect(resolve(resolver, "$LINE_COMMENT ${FOO:x}")).toBe("// x");
+    });
+});
+
+describe("snippetVariablesNow / readSnippetVariables", () => {
+    const resource = Uri.file("/w/a.py");
+    /** A language whose configuration is not loaded yet: `get` has nothing, `ensureLoaded` gives `#`. */
+    const notLoaded = {
+        languageConfigurations: {
+            get: () => undefined,
+            ensureLoaded: () => Promise.resolve({ comments: { lineComment: "#" } }),
+        },
+        clipboard: undefined,
+        workspace: undefined,
+    } as unknown as Parameters<typeof snippetVariablesNow>[0];
+
+    it("now: a configuration not loaded yet gives no comment tokens", () => {
+        expect(snippetVariablesNow(notLoaded, resource, "python")).toEqual({
+            resource,
+            comments: undefined,
+            workspace: undefined,
+        });
+    });
+
+    it("read: waits for a configuration not loaded yet", async () => {
+        const read = readSnippetVariables(notLoaded, resource, "python", "$LINE_COMMENT");
+        expect(read).toBeInstanceOf(Promise);
+        expect((await read).comments).toEqual({ lineComment: "#" });
     });
 });

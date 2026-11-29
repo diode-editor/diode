@@ -977,8 +977,10 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const document = editor.model.document;
         let tracked = [...ranges, ...carets];
         const withCompanions = additionalEdits.length > 0;
+        // Stryker disable next-line ConditionalExpression: equivalent — with no companion edits the tracked ranges come back as they went in
         if (withCompanions) {
             const ids = document.deltaDecorations(
+                // Stryker disable next-line ArrayDeclaration: deltaDecorations ignores an id it does not hold
                 [],
                 tracked.map((range) => ({ range, options: ACCEPT_RANGE_DECORATION })),
             );

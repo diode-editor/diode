@@ -134,14 +134,15 @@ describe("CompletionService — a snippet item", () => {
     });
 
     it("every caret gets the snippet, its own range replaced; the tab stops are selected at each", async () => {
-        // The popup opens at several carets only for simple suggestions (a choice of a snippet).
+        // The popup opens at several carets only for simple suggestions (a choice of a snippet). Each caret's
+        // `$TM_SELECTED_TEXT` reads its own empty selection, not the word another caret replaces.
         start("fo\nfo");
         pane().viewState.selections = [createCursorSelection(0, 2), createCursorSelection(1, 2)];
         await ctx.harness.container.get(CompletionServiceDIToken).showSimpleSuggestions({
             triggerCharacters: [],
             provideCompletionItems: () =>
                 Promise.resolve({
-                    items: [snippetItem("for", "for(${1:x})", { range: createRange(0, 0, 0, 2) })],
+                    items: [snippetItem("for", "${TM_SELECTED_TEXT:for}(${1:x})", { range: createRange(0, 0, 0, 2) })],
                     isIncomplete: false,
                 }),
         });
@@ -153,8 +154,18 @@ describe("CompletionService — a snippet item", () => {
         expect(pane().getText()).toBe("for(y)\nfor(y)");
     });
 
+    it("Ctrl+Z takes back the snippet alone, not the typing before it", async () => {
+        start("");
+        typeText(ctx.testApp, "fo");
+        await acceptFirst([snippetItem("for", "for(${1:x})")]);
+        ctx.testApp.sendKey("Escape");
+        ctx.testApp.sendKey("Ctrl+Z");
+        expect(pane().getText()).toBe("fo");
+    });
+
     it("an additional edit above moves the snippet's range; one Ctrl+Z takes back both", async () => {
         start("fo");
+        const apply = vi.spyOn(pane(), "applyExternalEdits");
         await acceptFirst([
             snippetItem("for", "for(${1:x})", {
                 additionalEdits: [{ range: createRange(0, 0, 0, 0), text: "import x;\n" }],
@@ -162,6 +173,7 @@ describe("CompletionService — a snippet item", () => {
         ]);
         expect(drawSelections(pane())).toBe("import x;\nfor([x])");
         expect(SnippetController2.get(pane()).isInSnippet).toBe(true);
+        expect(apply.mock.calls[0][1]).toBe("Accept Completion");
         ctx.testApp.sendKey("Ctrl+Z");
         expect(pane().getText()).toBe("fo");
         expect(SnippetController2.get(pane()).isInSnippet).toBe(false);
@@ -221,6 +233,15 @@ describe("CompletionService — a snippet item", () => {
         expect(pane().getText()).toBe("for(;)");
     });
 
+    it("a commit character inserts at once: the variables that need no waiting resolve, the clipboard stays empty", async () => {
+        start("fo");
+        await ctx.harness.container.get(ClipboardDIToken).writeText("copied");
+        register([snippetItem("for", "$TM_FILENAME$CLIPBOARD$1", { commitCharacters: [";"] })]);
+        await ctx.completion.trigger();
+        typeText(ctx.testApp, ";");
+        expect(pane().getText()).toBe("file.txt;");
+    });
+
     it("the item's command runs after the insert", async () => {
         start("fo");
         const seen: string[] = [];
@@ -236,9 +257,10 @@ describe("CompletionService — a snippet item", () => {
     describe("editor.suggest.snippetsPreventQuickSuggestions", () => {
         async function typeInSnippet(prevent: boolean): Promise<void> {
             start("fo");
+            // In the language's section: the setting is read for the editor's language.
             await ctx.harness.container
                 .get(IConfigurationServiceDIToken)
-                .updateValue("editor.suggest.snippetsPreventQuickSuggestions", prevent);
+                .updateValue(`[${pane().languageId}]`, { "editor.suggest.snippetsPreventQuickSuggestions": prevent });
             await ctx.harness.container
                 .get(IConfigurationServiceDIToken)
                 .updateValue("editor.quickSuggestionsDelay", 0);
