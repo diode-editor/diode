@@ -42,6 +42,7 @@ class DecorationRequestsQueue implements IDisposable {
         token.onCancellationRequested(() => {
             this.requests.delete(id);
         });
+        // Stryker disable next-line ConditionalExpression: equivalent, rescheduling a 0 ms timer within the tick sends the same batch
         if (!this.scheduler.isScheduled()) this.scheduler.schedule();
         return promise;
     }
@@ -79,9 +80,9 @@ function decorationDataOf(data: IWireFileDecoration | undefined): IDecorationDat
     if (data === undefined) return undefined;
     return {
         bubble: data.propagate ?? false,
-        ...(data.colorId !== undefined ? { color: data.colorId } : {}),
-        ...(data.tooltip !== undefined ? { tooltip: data.tooltip } : {}),
-        ...(data.badge !== undefined ? { letter: data.badge } : {}),
+        color: data.colorId,
+        tooltip: data.tooltip,
+        letter: data.badge,
     };
 }
 
@@ -113,7 +114,6 @@ export class FileDecorationsCustomer implements IExtensionHostCustomer {
                     dispose: () => {
                         serviceRegistration.dispose();
                         queue.dispose();
-                        emitter.dispose();
                     },
                 });
             }),

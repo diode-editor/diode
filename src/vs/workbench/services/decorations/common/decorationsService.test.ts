@@ -99,6 +99,18 @@ describe("DecorationsService", () => {
         expect(p.asked).toHaveLength(1);
     });
 
+    it("a later answer does not push the pending event back: it goes one debounce after the first", async () => {
+        const p = tableProvider("a", { [key("/w/1")]: { letter: "1" }, [key("/w/2")]: { letter: "2" } });
+        service.registerDecorationsProvider(p.provider);
+        events.length = 0;
+        service.getDecoration(file("/w/1"), false);
+        await vi.advanceTimersByTimeAsync(DECORATION_CHANGE_DEBOUNCE_MS - 1);
+        service.getDecoration(file("/w/2"), false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(events).toHaveLength(1);
+        expect(events[0].affectsResource(file("/w/2"))).toBe(true);
+    });
+
     it("answers of one tick merge into one event", async () => {
         const p = tableProvider("a", { [key("/w/1")]: { letter: "1" }, [key("/w/2")]: { letter: "2" } });
         service.registerDecorationsProvider(p.provider);
@@ -219,6 +231,46 @@ describe("DecorationsService", () => {
             service.getDecoration(file("/w/src/main.ts"), false);
             await settle();
             expect(service.getDecoration(file("/w/src"), true)?.color).toBe("modified");
+        });
+
+        it("a bubbling descendant without a color does not hide a later one's color", async () => {
+            const p = tableProvider("a", {
+                [key("/w/src/a.ts")]: { letter: "U", bubble: true },
+                [key("/w/src/b.ts")]: { color: "modified", bubble: true },
+            });
+            service.registerDecorationsProvider(p.provider);
+            service.getDecoration(file("/w/src/a.ts"), false);
+            service.getDecoration(file("/w/src/b.ts"), false);
+            await settle();
+            expect(service.getDecoration(file("/w/src"), true)?.color).toBe("modified");
+        });
+
+        it("a folder's own bubbling decoration is not its descendant: its letter, not '●'", async () => {
+            const p = tableProvider("a", { [key("/w/src")]: { letter: "S", bubble: true } });
+            service.registerDecorationsProvider(p.provider);
+            service.getDecoration(file("/w/src"), true);
+            await settle();
+            expect(service.getDecoration(file("/w/src"), true)?.badge).toBe("S");
+        });
+
+        it("a folder uri with a trailing slash finds the same descendants", async () => {
+            const p = tableProvider("a", { [key("/w/src/a.ts")]: { color: "modified", bubble: true } });
+            service.registerDecorationsProvider(p.provider);
+            service.getDecoration(file("/w/src/a.ts"), false);
+            await settle();
+            expect(service.getDecoration(Uri.parse("file:///w/src/"), true)?.badge).toBe("●");
+        });
+
+        it("the first differing folder decides, not the names below it", async () => {
+            const p = tableProvider("a", {
+                [key("/w/a/z.ts")]: { color: "first", bubble: true },
+                [key("/w/b/a.ts")]: { color: "second", bubble: true },
+            });
+            service.registerDecorationsProvider(p.provider);
+            service.getDecoration(file("/w/a/z.ts"), false);
+            service.getDecoration(file("/w/b/a.ts"), false);
+            await settle();
+            expect(service.getDecoration(file("/w"), true)?.color).toBe("first");
         });
 
         it("a deeper path sorts after its parent's sibling with a smaller name", async () => {

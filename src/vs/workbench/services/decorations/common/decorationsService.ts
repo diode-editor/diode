@@ -41,7 +41,7 @@ class ResourceDecorationChangeEvent implements IResourceDecorationChangeEvent {
     }
 
     public affectsResource(uri: Uri): boolean {
-        return this.changed.get(uri) !== undefined || !this.changed.descendants(uri).next().done;
+        return this.changed.get(uri) === true || !this.changed.descendants(uri).next().done;
     }
 }
 
@@ -49,18 +49,21 @@ function isData(value: DecorationRequest | IDecorationData | null | undefined): 
     return value !== undefined && value !== null && !(value instanceof DecorationRequest);
 }
 
-/** Tree order, as upstream's search tree iterates: segment by segment, a parent before its continuations. */
-function compareTreeOrder(a: Uri, b: Uri): number {
+/**
+ * Whether `a` precedes `b` in tree order, as upstream's search tree iterates: segment by segment. A prefix is
+ * not compared: the walk of the descendants yields a parent before its continuations anyway.
+ */
+function precedesInTreeOrder(a: Uri, b: Uri): boolean {
     const left = a.path.split("/");
     const right = b.path.split("/");
-    // Stryker disable next-line MethodExpression,EqualityOperator: a step past the shorter one compares with undefined — both comparisons are false, the length below decides
+    // Stryker disable next-line MethodExpression,EqualityOperator: a step past the shorter one compares with undefined — both comparisons are false, the loop ends with false
     const n = Math.min(left.length, right.length);
     // Stryker disable next-line EqualityOperator: see above — a step past the end decides nothing
     for (let i = 0; i < n; i++) {
-        if (left[i] < right[i]) return -1;
-        if (left[i] > right[i]) return 1;
+        if (left[i] < right[i]) return true;
+        if (left[i] > right[i]) return false;
     }
-    return left.length - right.length;
+    return false;
 }
 
 /**
@@ -136,7 +139,7 @@ export class DecorationsService extends Disposable implements IDecorationsServic
                     bubbles = true;
                     if (
                         data.color !== undefined &&
-                        (bubbledColor === undefined || compareTreeOrder(descendant.uri, bubbledColor.uri) < 0)
+                        (bubbledColor === undefined || precedesInTreeOrder(descendant.uri, bubbledColor.uri))
                     ) {
                         bubbledColor = { uri: descendant.uri, color: data.color };
                     }

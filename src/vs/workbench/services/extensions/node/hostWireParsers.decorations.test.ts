@@ -91,6 +91,7 @@ describe("hostWireParsers — decorations serialization (Chunk 4)", () => {
             });
             expect(parseWireFileDecorationsChanged({ handle: 1, uris: null })).toEqual({ handle: 1, uris: null });
             expect(parseWireFileDecorationsChanged({ uris: [] })).toBeNull();
+            expect(parseWireFileDecorationsChanged(null)).toBeNull();
         });
         it("a reply by request id: fields of a foreign type and non-object entries are dropped", () => {
             const reply = parseWireFileDecorationReply({

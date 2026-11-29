@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeLogger } from "../../../../../../TestUtils/configurationLayersFixture.ts";
 import { Uri } from "../../../../../base/common/uri.ts";
 import type { SubprocessRpc } from "../../../../api/common/extHostProtocol.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
@@ -31,9 +32,12 @@ function setup() {
         }
         return reply;
     });
-    const attached = customer.attach({ rpc: new RpcEndpoint(a), logger: undefined });
+    // The endpoint logs a handler that threw instead of passing it on.
+    const logger = makeLogger();
+    const attached = customer.attach({ rpc: new RpcEndpoint(a, logger), logger: undefined });
     return {
         service,
+        logger,
         peer,
         attached,
         batches,
@@ -158,6 +162,7 @@ describe("FileDecorationsCustomer", () => {
         h.peer.notify("window.unregisterFileDecorationProvider", { handle: "1" } as never);
         await settle();
         expect(h.batches).toEqual([]);
+        expect(h.logger.warn).not.toHaveBeenCalled();
         // The malformed unregister left the provider in place: it is still asked.
         h.service.getDecoration(file("/w/a"), false);
         await settle();
