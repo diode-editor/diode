@@ -28,6 +28,19 @@ export function svelteSampleFiles(): Record<string, string> {
     );
 }
 
+/**
+ * A Svelte project has `svelte` in its `node_modules`: without it typescript-svelte-plugin reports "not a Svelte
+ * project" and leaves tsserver alone. The extension bundles the same package, so the project borrows it.
+ */
+export function linkSvelteRuntime(extensionPath: string, projectDir: string): void {
+    fs.mkdirSync(path.join(projectDir, "node_modules"), { recursive: true });
+    fs.symlinkSync(
+        path.join(extensionPath, "node_modules", "svelte"),
+        path.join(projectDir, "node_modules", "svelte"),
+        "dir",
+    );
+}
+
 export interface IInstalledSvelte {
     readonly registration: IExtensionRegistration;
     dispose(): void;

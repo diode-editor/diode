@@ -41,6 +41,22 @@ function readManifest(): ContributedManifest {
     return JSON.parse(readFileSync(path.join(EXTENSION_DIR, "package.json"), "utf8")) as ContributedManifest;
 }
 
+/** As the app injects them (builtinConfigInjection): only the bundled server and tsserver, no user settings. */
+export const BUNDLED_TYPESCRIPT = { bundledServerPath: SERVER_CLI, bundledTsserverPath: TSSERVER_JS };
+/** The server resolves TypeScript as in a workspace: the `tsserverPath` setting is a user's own TypeScript. */
+export const WORKSPACE_TYPESCRIPT = { serverPath: SERVER_CLI, tsserverPath: TSSERVER_JS };
+
+/** The real manifest: its activation events (`onCommand:_typescript.configurePlugin` among them) are under test. */
+export function typescriptLspRegistration(): IExtensionRegistration {
+    const manifest = readManifest() as ContributedManifest & { readonly activationEvents: readonly string[] };
+    return {
+        id: "diode.diode-lsp-typescript",
+        manifest,
+        mainPath: path.join(EXTENSION_DIR, "out/extension.cjs"),
+        activationEvents: manifest.activationEvents,
+    };
+}
+
 export async function buildTypescriptLspExtension(): Promise<void> {
     const { buildExtensions } = (await import(new URL("../../scripts/build-extensions.mjs", import.meta.url).href)) as {
         buildExtensions: (options: { repoRoot: string }) => Promise<unknown>;
