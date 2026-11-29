@@ -42,6 +42,19 @@
   Тот же пустой файл у «writes formatted line per entry» и «appends args separated by tabs» (run 46153049458,
   PR #1279, дифф — разделители quick pick): оба в `test-flakes.json`. Три теста одного файла — повод
   разобрать саму запись `FileSink` в тестах, а не копить повторы.
+- [ ] `buf-lsp.scenario.ts`, «buf-lsp», и marketplace-проверка `bufbuild.vscode-buf` (только Linux): за 180 с нет
+  волнистой линии от buf, обе попытки e2e, оба теста разом (run 46259453512, PR #1289, дифф — сценарий
+  rename-symbol; раньше run 46201872433, PR #1282, и run 46227498578, PR #1287); `main` зелёный. Падают целым
+  языком, как Java-кластер ниже: подозрение на внешний сервис (бинарь `buf` с GitHub releases, лимит API 60 запросов
+  в час на IP раннера, см. `src/TestUtils/bufFixture.ts`), не подтверждено. Пост-мортем с OUTPUT (PR #1332) покажет
+  лог расширения при следующем падении.
+- [ ] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
+  marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
+  44202675206, 44397576364, 44637159897; PR run 44485995350, 44543101165, 45788532446, 45789149960, 46175198716).
+  На экране только «Java: Warning» в статус-баре, лога jdt.ls в выводе job нет. Локально набор зелёный (88 с),
+  `~/.m2` при импорте не наполняется, образ раннера тот же, что в зелёных. Два независимых прогона 26.11 упали
+  в 09:04 и 09:08: похоже на внешний сервис, а не на раннер. Не в `test-flakes.json`: повтор в том же прогоне
+  тоже красный. Следующий шаг — прочитать OUTPUT `Language Support for Java` из пост-мортема (PR #1332).
 - [ ] `workbench.saveConflict.test.ts`, «saves without a prompt when the file was not changed externally»: тесты
   зелёные, но после теста — unhandled rejection: `stat` файла `doc.txt` получил ENOENT, когда `afterEach` уже удалил
   временный каталог (coverage-джоба, run 46158522339, PR #1279, дифф — разделители quick pick, сохранения не касается).
