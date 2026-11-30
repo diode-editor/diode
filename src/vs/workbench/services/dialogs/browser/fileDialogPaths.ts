@@ -46,7 +46,8 @@ export function startsWithIgnoreCase(value: string, prefix: string): boolean {
 
 /** A file name the file system accepts (simplified upstream `isValidBasename`). */
 export function isValidBasename(name: string, platform: NodeJS.Platform = process.platform): boolean {
-    if (name === "" || name === "." || name === "..") return false;
+    // Upstream: a name of whitespace only is no name.
+    if (name.trim() === "" || name === "." || name === "..") return false;
     if (/[/\\]/.test(name)) return false;
     if (platform === "win32" && /[<>:"|?*]/.test(name)) return false;
     return name.length <= 255;

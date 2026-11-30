@@ -457,7 +457,8 @@
         "4_preferences": [
             "workbench.action.openSettings",
             "workbench.action.openGlobalKeybindings",
-            "workbench.action.openGlobalKeybindingsFile"
+            "workbench.action.openGlobalKeybindingsFile",
+            "workbench.action.openSnippets"
         ],
         "5_close": [
             "workbench.action.closeActiveEditor"

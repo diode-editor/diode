@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
-import { Disposable } from "../../../../base/common/lifecycle.ts";
+import { createSnippetsServiceFixture } from "../../../../../TestUtils/snippetsServiceFixture.ts";
 import { createDevAssetAccess } from "../../../../base/node/assets/createDefaultAssetAccess.ts";
-import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { scanExtensions } from "../../../../platform/extensions/common/extensionScanner.ts";
-import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { LanguageRegistry } from "../../../services/language/common/languageRegistry.ts";
-import type { CompletionService } from "../../suggest/browser/completionService.ts";
 
-import { SnippetsService } from "./snippetsService.ts";
+import type { SnippetsService } from "./snippetsService.ts";
 
 /** The production chain on the real builtin extensions: their manifests, JSONC files and virtual paths. */
 async function builtinSnippets(): Promise<{ service: SnippetsService; logger: ReturnType<typeof makeLogger> }> {
@@ -18,13 +15,7 @@ async function builtinSnippets(): Promise<{ service: SnippetsService; logger: Re
     const extensions = await scanExtensions(assets, "Extensions/builtin/", { isBuiltin: true }, logger);
     const languages = new LanguageRegistry();
     for (const extension of extensions) languages.register(extension);
-    const completion = { setSnippetSuggestSupport: () => Disposable.None } as unknown as CompletionService;
-    const service = new SnippetsService(
-        languages,
-        NULL_LANGUAGE_CONFIGURATION_SERVICE,
-        {} as IEditorService,
-        completion,
-    );
+    const { service } = await createSnippetsServiceFixture(languages);
     service.registerExtensionSnippets(extensions, (location) => assets.readText(location), logger);
     return { service, logger };
 }

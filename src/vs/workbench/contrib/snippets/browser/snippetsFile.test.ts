@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
-import { selectorChain, type Snippet, SnippetFile } from "./snippetsFile.ts";
+import { selectorChain, type Snippet, SnippetFile, SnippetSource } from "./snippetsFile.ts";
 
 async function load(
     content: unknown,
@@ -12,6 +12,7 @@ async function load(
 ): Promise<{ file: SnippetFile; snippets: Snippet[] }> {
     const text = typeof content === "string" ? content : JSON.stringify(content);
     const file = new SnippetFile(
+        SnippetSource.Extension,
         "ext/snippets/s.code-snippets",
         "snippets/s.code-snippets",
         defaultScopes,
@@ -127,7 +128,7 @@ describe("SnippetFile — the format of upstream snippetsFile.ts", () => {
     it("an unreadable file is a logged error and no snippets; it is read once", async () => {
         const log = makeLogger();
         const read = vi.fn(() => Promise.reject(new Error("ENOENT")));
-        const file = new SnippetFile("ext/x.json", "x.json", undefined, "Ext", read, log);
+        const file = new SnippetFile(SnippetSource.Extension, "ext/x.json", "x.json", undefined, "Ext", read, log);
         await file.load();
         await file.load();
         expect(file.data).toEqual([]);

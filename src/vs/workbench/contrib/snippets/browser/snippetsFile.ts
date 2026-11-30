@@ -4,8 +4,15 @@ import { matchGlob } from "../../../../base/common/glob.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
-/** Reads an extension file by its virtual asset path. */
+/** Reads a snippets file: an extension's by its virtual asset path, a user or workspace one by its path. */
 export type ExtensionFileReader = (location: string) => Promise<string>;
+
+/** Upstream `SnippetSource`: the order of the groups in the suggest widget and in Insert Snippet. */
+export enum SnippetSource {
+    User = 1,
+    Workspace = 2,
+    Extension = 3,
+}
 
 /** `a.b.c` → `a.b.c`, `a.b`, `a`: upstream `_scopeSelect` also serves `a.b` the snippets of `a`. */
 export function selectorChain(languageId: string): string[] {
@@ -18,7 +25,7 @@ export function snippetPathOf(uri: Uri): string {
     return uri.scheme === "file" ? uri.fsPath : uri.path;
 }
 
-/** Upstream `Snippet` (`snippetsFile.ts`) of an extension file. */
+/** Upstream `Snippet` (`snippetsFile.ts`). */
 export class Snippet {
     public readonly prefixLow: string;
 
@@ -29,9 +36,10 @@ export class Snippet {
         public readonly prefix: string,
         public readonly description: string,
         public readonly body: string,
-        /** The extension's display name, as upstream shows it. */
+        /** The extension's display name, or `User Snippet`, `Global User Snippet`, `Workspace Snippet`. */
         public readonly source: string,
-        /** `<path in the extension>/<name>`: unique per snippet, stable across windows. */
+        public readonly snippetSource: SnippetSource,
+        /** `<path in the extension>/<name>`, `<file name>/<name>` otherwise: stable across windows. */
         public readonly snippetIdentifier: string,
         public readonly include?: readonly string[],
         public readonly exclude?: readonly string[],
@@ -80,26 +88,40 @@ function stringList(value: unknown): readonly string[] | undefined {
 }
 
 /**
- * Upstream `SnippetFile` of an extension: read on the first {@link load}, then kept. `defaultScopes` — the languages of
- * `contributes.snippets` entries naming this file; without one each snippet's `scope` decides.
+ * Upstream `SnippetFile`: read on the first {@link load}, then kept; a file changed on disk is a new object.
+ * `defaultScopes` — the languages of `contributes.snippets` entries naming this file, or the language of a user
+ * `<language>.json`; without one each snippet's `scope` decides.
  */
 export class SnippetFile {
     public readonly data: Snippet[] = [];
+    /** A `.code-snippets` file: its snippets name their languages in `scope`. */
+    public readonly isGlobalSnippets: boolean;
     private loading: Promise<void> | undefined;
 
     public constructor(
-        /** Virtual asset path. */
+        public readonly snippetSource: SnippetSource,
+        /** Virtual asset path of an extension file, a file system path otherwise. */
         public readonly location: string,
-        /** The path inside the extension, the prefix of a snippet's identifier. */
+        /** The path inside the extension or the file name: the prefix of a snippet's identifier. */
         private readonly relativePath: string,
         public readonly defaultScopes: readonly string[] | undefined,
         private readonly source: string,
+        /** Reads {@link location}. */
         private readonly read: ExtensionFileReader,
         private readonly logger: ILogger,
-    ) {}
+    ) {
+        this.isGlobalSnippets = location.endsWith(".code-snippets");
+    }
 
-    /** Upstream `_scopeSelect`: a snippet without scopes is for every language; `a.b` also takes the snippets of `a`. */
+    /**
+     * Upstream `select`: a user `<language>.json` serves exactly that language (`_filepathSelect`); otherwise
+     * `_scopeSelect` — a snippet without scopes is for every language, `a.b` also takes the snippets of `a`.
+     */
     public select(languageId: string, bucket: Snippet[]): void {
+        if (this.snippetSource !== SnippetSource.Extension && this.defaultScopes !== undefined) {
+            if (this.defaultScopes.includes(languageId)) bucket.push(...this.data);
+            return;
+        }
         for (const selector of selectorChain(languageId)) {
             for (const snippet of this.data) {
                 if (snippet.scopes.length === 0 || snippet.scopes.includes(selector)) bucket.push(snippet);
@@ -169,6 +191,7 @@ export class SnippetFile {
                     description,
                     body,
                     this.source,
+                    this.snippetSource,
                     `${this.relativePath}/${name}`,
                     stringList(snippet.include),
                     stringList(snippet.exclude),

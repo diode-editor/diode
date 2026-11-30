@@ -181,6 +181,7 @@
     "leaveSnippet",
     "acceptSnippet",
     "editor.action.insertSnippet",
+    "workbench.action.openSnippets",
     "insertSnippet",
     "editor.action.openLink",
     "editor.action.triggerParameterHints",

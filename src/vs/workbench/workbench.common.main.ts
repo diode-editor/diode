@@ -229,6 +229,7 @@ import { SearchComponentDIToken } from "./contrib/search/browser/searchComponent
 import { SMART_SELECT_ACTIONS } from "./contrib/smartSelect/browser/smartSelectActions.ts";
 import { SNIPPET_ACTIONS } from "./contrib/snippet/browser/snippetActions.ts";
 import { SnippetServiceDIToken } from "./contrib/snippet/browser/snippetService.ts";
+import { CONFIGURE_SNIPPETS_ACTIONS } from "./contrib/snippets/browser/commands/configureSnippets.ts";
 import { SNIPPETS_ACTIONS } from "./contrib/snippets/browser/commands/insertSnippet.ts";
 import { SnippetsServiceDIToken } from "./contrib/snippets/browser/snippetsService.ts";
 import { insertSnippetAction, TabCompletionControllerDIToken } from "./contrib/snippets/browser/tabCompletion.ts";
@@ -490,6 +491,7 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     ...LINKED_EDITING_ACTIONS,
     ...SNIPPET_ACTIONS,
     ...SNIPPETS_ACTIONS,
+    ...CONFIGURE_SNIPPETS_ACTIONS,
     insertSnippetAction,
     ...LINKS_ACTIONS,
     ...PARAMETER_HINTS_ACTIONS,

@@ -15,9 +15,12 @@ import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPan
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 
 import { SnippetCompletionProvider } from "./snippetCompletionProvider.ts";
-import { Snippet } from "./snippetsFile.ts";
+import { Snippet, SnippetSource } from "./snippetsFile.ts";
 
-function snippet(prefix: string, extra: { name?: string; description?: string; body?: string } = {}): Snippet {
+function snippet(
+    prefix: string,
+    extra: { name?: string; description?: string; body?: string; snippetSource?: SnippetSource } = {},
+): Snippet {
     const name = extra.name ?? `${prefix} name`;
     return new Snippet(
         false,
@@ -27,6 +30,7 @@ function snippet(prefix: string, extra: { name?: string; description?: string; b
         extra.description ?? "",
         extra.body ?? `${prefix}$0`,
         "Ext",
+        extra.snippetSource ?? SnippetSource.Extension,
         `s/${name}`,
     );
 }
@@ -93,6 +97,15 @@ describe("SnippetCompletionProvider — upstream provideCompletionItems", () => 
                 range: { insert: createRange(3, 0, 3, 2), replace: createRange(3, 0, 3, 2) },
             },
         ]);
+    });
+
+    it("user and workspace snippets sort above those of extensions: `a-` before `z-`", async () => {
+        const { items } = setup([
+            snippet("fo", { snippetSource: SnippetSource.Extension }),
+            snippet("for", { snippetSource: SnippetSource.User }),
+            snippet("fox", { snippetSource: SnippetSource.Workspace }),
+        ]);
+        expect((await items("fo|")).map((item) => item.sortText)).toEqual(["z-fo", "a-for", "a-fox"]);
     });
 
     it("without a description the detail is the name", async () => {

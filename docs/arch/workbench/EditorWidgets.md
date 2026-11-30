@@ -168,7 +168,7 @@
 так `#reg` находит `#region`, а `markdownlint-dis` — `markdownlint-disable`; пробельный якорь — только для префикса
 с пробела. После пробела и на пустой строке — все сниппеты в каретку. Автозакрытый символ справа съедается, если
 префикс — эта пара. Пункт: `label` = префикс, `labelDescription` = имя, `detail` = описание или имя (его и видно
-в ряду попапа), `kind: Snippet`, `sortText` `z-<prefix>`, `InsertAsSnippet` (сессия — как у пункта-сниппета выше),
+в ряду попапа), `kind: Snippet`, `sortText` `z-<prefix>` (`a-` у своих сниппетов), `InsertAsSnippet` (сессия — как у пункта-сниппета выше),
 документация (`resolve`) — тело без табстопов. Язык — документа (эталон берёт встроенный язык под кареткой).
 
 **Insert Snippet** (#1295) — `commands/insertSnippet.ts`, `InsertSnippetAction` эталона: одна ядровая команда
@@ -215,6 +215,36 @@
   Tab (`insertNextSuggestion`) нет.
 - Видимый призрак inline suggestion забирает Tab первым: `editor.action.inlineSuggest.commit` на Tab — вес 200
   (`WorkbenchContrib`), как в эталоне, выше `insertBestCompletion`.
+
+### Пользовательские и workspace-сниппеты
+
+#1297. `SnippetsService` (`_initUserSnippets`/`_initWorkspaceSnippets`/`_initFolderSnippets` эталона) держит ещё две
+папки: профиля — `IUserDataProfile.snippetsHome` (`<профиль>/snippets/`, создаётся на старте, как у эталона) и
+каждой папки воркспейса — **`<папка>/.diode/`** (отступление: у эталона `.vscode/`; у нас каталог проекта свой, как
+у `settings.json`/`tasks.json`, `.vscode/` не читается). В папке профиля `<язык>.json` — сниппеты ровно этого языка
+(`_filepathSelect`: без цепочки `a.b` → `a`, `scope` внутри не действует), `*.code-snippets` — языки из `scope`,
+без него — все; в `.diode/` — только `*.code-snippets`. Источник (`Snippet.source`) — `User Snippet`,
+`Global User Snippet`, `Workspace Snippet`, `snippetSource` — `User`/`Workspace`/`Extension`: в этом порядке
+`getSnippets` отдаёт группы, подсказки сортируют `a-<prefix>` выше `z-<prefix>` расширений, пикер Insert Snippet
+подписывает группы «User Snippets», «Workspace Snippets» и именем расширения.
+
+Папка перечитывается целиком (новые объекты `SnippetFile` — файл читается заново при следующем запросе) на
+любую операцию окна внутри неё (`IFileService.onDidRunOperation`: сохранение, создание, удаление, перенос — это
+заменяет `onDidSave` эталона) и на изменения с диска (`ITreeFileWatcher`, только прямые дети). Папки ещё нет
+(`.diode/` в свежем проекте) — вотчер ждёт её появления в родителе и переезжает в неё. Перечитывание, которое
+обогнало более позднее, отбрасывается (номер запроса). `getSnippets` ждёт идущие перечитывания
+(`_joinSnippets`). Смена папок воркспейса снимает сниппеты старых папок. Битый JSONC и нечитаемая папка — в лог
+`Snippets`. Папка профиля берётся на старте окна: профиль меняется перезапуском окна.
+
+**Configure Snippets** (`commands/configureSnippets.ts`, `workbench.action.openSnippets`, «Snippets: Configure
+Snippets», в меню File рядом с настройками — у нас нет меню Preferences и шестерёнки): пикер эталона —
+«Existing Snippets» (сначала `.code-snippets` с языками до четырёх и «...» или «(global)», затем `<язык>.json`),
+«New Snippets»: «New Global Snippets file...», «New Snippets file for '<папка>'...» на каждую папку воркспейса (без
+папки — нет), затем языки с именем, у которых ещё нет файла. Новый `.code-snippets` — ввод имени с проверками
+эталона («Invalid file name», «'x' is not a valid file name», «'x' already exists»), `.code-snippets` дописывается;
+файл пишется с закомментированным шаблоном эталона и открывается; `<язык>.json` создаётся так же, а существующий
+не перезаписывается. Отступление: ряд пикера в одну строку — путь файла (detail эталона) не виден. Нет: JSON-схемы
+для этих файлов (механизма схем JSON нет), `snippets.ignoredSnippets`, синхронизации.
 
 ### Choice сниппета: эксклюзивный провайдер
 
