@@ -24,8 +24,10 @@ export default defineScenario({
     async run(editor) {
         const goTo = async (lineColumn: string): Promise<void> => {
             await editor.sendKey("Ctrl+G");
+            await editor.waitForNode("#quickInput");
             await editor.sendText(lineColumn);
             await editor.sendKey("Enter");
+            await editor.waitForText((t) => t.includes(`Ln ${lineColumn.replace(":", ", Col ")}`));
         };
 
         // `{missingName.length}`: the squiggle, its message on Ctrl+K Ctrl+U.

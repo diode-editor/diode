@@ -40,6 +40,17 @@ function neighbour(id: string): IExtensionRegistration {
     return extensionFixture(id, "noopExtension.cjs");
 }
 
+/** A dormant neighbour from an in-memory source: nothing but `activate()` of the API wakes it. */
+function dormant(id: string, source: string, manifest: Record<string, unknown> = {}): IExtensionRegistration {
+    return {
+        id,
+        manifest: { name: id, publisher: "test", version: "0.0.1", ...manifest },
+        source,
+        filename: `/builtins/${id}/extension.cjs`,
+        activationEvents: ["onCommand:never.happens"],
+    };
+}
+
 async function withHarness(
     extensions: readonly IExtensionRegistration[],
     run: (harness: IExtensionHarness) => Promise<void>,
@@ -132,30 +143,17 @@ describe("ExtensionHost — vscode.extensions catalog", () => {
 
     it("activate() wakes a dormant neighbour, with its dependency first, and returns its exports", async () => {
         // MDX wakes the TypeScript extension this way: its tsserver plugin serves `.mdx` while no JS/TS file is open.
-        const dependency: IExtensionRegistration = {
-            id: "test.dependency",
-            manifest: { name: "dependency", publisher: "test", version: "0.0.1" },
-            source: "exports.activate = function () { return { order: [] }; };",
-            filename: "/builtins/test.dependency/extension.cjs",
-            activationEvents: ["onCommand:never.happens"],
-        };
-        const sleeping: IExtensionRegistration = {
-            id: "test.sleeping",
-            manifest: {
-                name: "sleeping",
-                publisher: "test",
-                version: "0.0.1",
-                extensionDependencies: ["test.dependency"],
-            },
-            source: [
+        const dependency = dormant("test.dependency", "exports.activate = function () {};");
+        const sleeping = dormant(
+            "test.sleeping",
+            [
                 "const vscode = require('vscode');",
                 "exports.activate = function () {",
                 "    return { woke: true, dependencyActive: vscode.extensions.getExtension('test.dependency').isActive };",
                 "};",
             ].join("\n"),
-            filename: "/builtins/test.sleeping/extension.cjs",
-            activationEvents: ["onCommand:never.happens"],
-        };
+            { extensionDependencies: ["test.dependency"] },
+        );
         await withHarness([inspector(), dependency, sleeping], async (harness) => {
             expect(
                 await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.inspector"),
@@ -178,13 +176,7 @@ describe("ExtensionHost — vscode.extensions catalog", () => {
     });
 
     it("activate() of a neighbour whose activate() throws rejects with its id; a declarative one resolves", async () => {
-        const broken: IExtensionRegistration = {
-            id: "test.broken",
-            manifest: { name: "broken", publisher: "test", version: "0.0.1" },
-            source: "exports.activate = function () { throw new Error('boom'); };",
-            filename: "/builtins/test.broken/extension.cjs",
-            activationEvents: ["onCommand:never.happens"],
-        };
+        const broken = dormant("test.broken", "exports.activate = function () { throw new Error('boom'); };");
         await withHarness([inspector(), broken], async (harness) => {
             harness.host.registerDeclarativeExtension({
                 id: "vscode.handlebars",

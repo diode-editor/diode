@@ -147,7 +147,7 @@ import {
     type IWireDocumentStateChanged,
     type IWireExtensionCatalog,
     type IWireExtensionDescription,
-    parseWireExtensionActivated,
+    parseWireExtensionId,
 } from "../../../api/common/wireTypes.ts";
 import { type IDecorationsService, NULL_DECORATIONS_SERVICE } from "../../decorations/common/decorations.ts";
 import type { IExternalOpener } from "../../externalOpener/common/iExternalOpener.ts";
@@ -564,6 +564,17 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
         }
         // After dispose() `pending` is empty, so ensureSubprocess is never reached.
         await Promise.all([this.activateRegistrations(this.pendingMatching([event]), event), ...inFlight]);
+    }
+
+    /**
+     * Upstream `activateById`, behind `Extension.activate()`: dependencies first, as for an event. An id without code
+     * (declarative) or unknown has nothing to activate; a failed activation rejects.
+     */
+    private async activateById(rpc: HostRpc, id: string): Promise<void> {
+        const reg = this.findRegistration(extensionKey(id));
+        if (reg === undefined) return;
+        await this.activateRegistration(rpc, reg, "activate() of the API");
+        if (!this.phases.isActive(reg.id)) throw new Error(`Extension '${reg.id}' failed to activate`);
     }
 
     private pendingMatching(events: readonly string[]): IExtensionRegistration[] {
@@ -1366,12 +1377,9 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
         for (const customer of this.customers) spawnStore.add(customer.attach({ rpc, logger: this.logger }));
         this.installMementoHandlers(rpc);
         rpc.handleRequest("extensions.activate", async (params): Promise<null> => {
-            const id = parseWireExtensionActivated(params);
+            const id = parseWireExtensionId(params);
             if (id === null) throw new Error("extensions.activate: malformed params");
-            const reg = this.findRegistration(extensionKey(id));
-            if (reg === undefined) return null;
-            await this.activateRegistration(rpc, reg, "activate() of the API");
-            if (!this.phases.isActive(reg.id)) throw new Error(`Extension '${reg.id}' failed to activate`);
+            await this.activateById(rpc, id);
             return null;
         });
     }

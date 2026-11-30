@@ -28,7 +28,7 @@ import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/b
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
-import { findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
+import { fgAfterText, findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
 import { npmMissing } from "../helpers/npmProject.ts";
 import {
     TAILWIND_CLASSES,
@@ -290,10 +290,11 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     { describe: "undercurl squiggle from the GraphQL server", timeoutMs: 180_000, intervalMs: 500 },
                 );
                 // The dependency's grammar is there: the keyword `query` is not drawn like the brace after the name.
-                const at = findTextCell(frame, "query Shelf {");
-                if (at === null) throw new Error("query.graphql is not on the frame");
-                const fg = (dx: number): number => frame.cells[at.y * frame.cols + at.x + dx].fg;
-                if (fg(0) === fg("query Shelf ".length)) throw new Error("`query` is not highlighted");
+                if (
+                    fgAfterText(frame, "query Shelf {") === fgAfterText(frame, "query Shelf {", "query Shelf ".length)
+                ) {
+                    throw new Error("`query` is not highlighted");
+                }
 
                 // Hover on `title` (line 3): the type and the description from the schema.
                 await session.key("Ctrl+Home");
@@ -333,10 +334,9 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     { describe: "undercurl from the Astro server", timeoutMs: 180_000, intervalMs: 500 },
                 );
                 // The extension's grammar: the keyword `const` is not drawn like the name after it.
-                const at = findTextCell(frame, "const count");
-                if (at === null) throw new Error("index.astro is not on the frame");
-                const fg = (dx: number): number => frame.cells[at.y * frame.cols + at.x + dx].fg;
-                if (fg(0) === fg("const ".length)) throw new Error("`const` is not highlighted");
+                if (fgAfterText(frame, "const count") === fgAfterText(frame, "const count", "const ".length)) {
+                    throw new Error("`const` is not highlighted");
+                }
 
                 // Hover on the imported component (line 6, `<Card`).
                 await session.executeCommand("workbench.action.gotoLine");
@@ -389,14 +389,9 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     { describe: "undercurl from the MDX TypeScript plugin", timeoutMs: 180_000, intervalMs: 500 },
                 );
                 // The extension's grammar: the heading and the JSX tag name are not drawn like plain text.
-                const fgAt = (text: string, dx: number): number => {
-                    const at = findTextCell(frame, text);
-                    if (at === null) throw new Error(`${text} is not on the frame`);
-                    return frame.cells[at.y * frame.cols + at.x + dx].fg;
-                };
-                const plain = fgAt("Some", 0);
-                if (fgAt("# Hello", 0) === plain) throw new Error("the heading is not highlighted");
-                if (fgAt("<Button", 1) === plain) throw new Error("the JSX tag is not highlighted");
+                const plain = fgAfterText(frame, "Some");
+                if (fgAfterText(frame, "# Hello") === plain) throw new Error("the heading is not highlighted");
+                if (fgAfterText(frame, "<Button", 1) === plain) throw new Error("the JSX tag is not highlighted");
 
                 // Hover on the imported component (line 7, `<Button`).
                 await session.executeCommand("workbench.action.gotoLine");

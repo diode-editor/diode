@@ -3,7 +3,7 @@ import type * as vscode from "vscode";
 import { implementsApi } from "./apiSurface.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { EventEmitter, ExtensionKind, Uri } from "./vscodeTypes.ts";
-import { type IWireExtensionDescription, parseWireExtensionActivated, parseWireExtensionCatalog } from "./wireTypes.ts";
+import { type IWireExtensionDescription, parseWireExtensionId, parseWireExtensionCatalog } from "./wireTypes.ts";
 
 /**
  * Only the host knows the catalog: it arrives via the `extensions.catalog` notification
@@ -84,7 +84,7 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
     });
 
     rpc.handleNotification("extensions.activated", (params) => {
-        const id = parseWireExtensionActivated(params);
+        const id = parseWireExtensionId(params);
         // Stryker disable next-line ConditionalExpression: without the guard `null` itself lands in `activeIds`, and `activeIds.has(<any id>)` doesn't change — the mutant is equivalent, nothing to observe
         if (id === null) return;
         activeIds.add(id);

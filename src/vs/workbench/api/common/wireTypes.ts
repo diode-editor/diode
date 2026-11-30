@@ -2086,7 +2086,7 @@ export function parseWireExtensionCatalog(raw: unknown): IWireExtensionCatalog |
     return { extensions: parsed };
 }
 
-export function parseWireExtensionActivated(raw: unknown): string | null {
+export function parseWireExtensionId(raw: unknown): string | null {
     // Stryker disable next-line ConditionalExpression: `typeof raw !== "object"` is a fast path; the field check below rejects a non-object anyway
     if (typeof raw !== "object" || raw === null) return null;
     const { id } = raw as { id?: unknown };
