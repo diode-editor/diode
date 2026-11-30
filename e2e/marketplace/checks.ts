@@ -24,6 +24,7 @@ import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixtur
 import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
+import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
@@ -222,6 +223,41 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
                     { describe: "undercurl squiggle from intelephense", timeoutMs: 180_000, intervalMs: 500 },
                 );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal vsix: bash-language-server is a node script inside it. Its diagnostics are
+        // the machine's `shellcheck` (CI installs it with apt), the hover is its own tree-sitter analysis.
+        id: BASH_IDE_ID,
+        expectFiles: ["package.json", "out/extension.js", "out/server.js"],
+        timeoutMs: 300_000,
+        requires: bashToolsMissing,
+        run: async (ctx) => {
+            const project = join(ctx.root, "bash-project");
+            cpSync(BASH_IDE_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "main.sh")],
+            });
+            const { session } = app;
+            try {
+                // `echo $x` → SC2086 → undercurl.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from Bash IDE", timeoutMs: 120_000, intervalMs: 500 },
+                );
+                // `greet` on line 7, defined in the sourced lib.sh: the hover carries the comment above it.
+                await session.key("Ctrl+Home");
+                for (let i = 0; i < 6; i++) await session.key("ArrowDown");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("Prints a greeting for the given name."), {
+                    timeoutMs: 30_000,
+                });
             } finally {
                 await app.dispose();
             }
