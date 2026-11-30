@@ -226,6 +226,22 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         expect(content).toContain('\t// \t"scope": "javascript,typescript",');
     });
 
+    it("a name of spaces only is refused, as upstream's `isValidBasename`: no ` .code-snippets` file", async () => {
+        start();
+        await openPicker();
+        await pick("New Global", /New Global Snippets file\.\.\./);
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Type snippet file name");
+        });
+        typeText(harness.testApp, "  ");
+        await vi.waitFor(() => {
+            expect(screen()).toContain("'  ' is not a valid file name");
+        });
+        harness.testApp.sendKey("Enter");
+        expect(screen()).toContain("'  ' is not a valid file name");
+        expect(fs.readdirSync(snippetsHome)).toEqual([]);
+    });
+
     it("Escape in the name box creates nothing", async () => {
         start();
         await openPicker();
