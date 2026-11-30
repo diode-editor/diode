@@ -15,7 +15,6 @@ import type { ContextKeyService } from "../../../../platform/contextkey/common/c
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { KeybindingWeight } from "../../../../platform/keybinding/common/keybindingResolver.ts";
-import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../../services/editor/common/editorService.ts";
 import { type CompletionService, CompletionServiceDIToken } from "../../suggest/browser/completionService.ts";
 
@@ -28,11 +27,14 @@ export const TabCompletionControllerDIToken = token<TabCompletionController>("Ta
 /** Upstream does not analyze more characters. */
 const MAX_PREFIX_LENGTH = 100;
 
-/** Upstream `getNonWhitespacePrefix`: the text left of `character` back to whitespace, at most 100 characters. */
+/**
+ * Upstream `getNonWhitespacePrefix`: the text left of `character` back to whitespace; a longer run than 100 characters
+ * is not looked at (upstream also takes a run of exactly 100 after other text as none).
+ */
 export function nonWhitespacePrefix(line: string, character: number): string {
-    const before = line.slice(Math.max(0, character - MAX_PREFIX_LENGTH), character);
-    const match = /\S*$/.exec(before);
-    return match === null ? "" : match[0];
+    const before = line.slice(0, character);
+    const run = before.slice(before.search(/\S*$/));
+    return run.length <= MAX_PREFIX_LENGTH ? run : "";
 }
 
 /**
@@ -56,64 +58,53 @@ export class TabCompletionController implements IContextKeyContributor {
     ) {}
 
     public updateContextKeys(contextKeys: ContextKeyService, _active: TUIElement | null): void {
-        contextKeys.set("hasSnippetCompletions", this.activeSnippets() !== null);
+        contextKeys.set("hasSnippetCompletions", this.activeSnippets().length > 0);
     }
 
     /** `insertSnippet`. */
     public async performSnippetCompletions(): Promise<void> {
         const active = this.activeSnippets();
-        if (active === null) return;
-        const { editor, snippets, range } = active;
         const byId = new Map<string, Snippet>();
-        const items: ICoreCompletionItem[] = snippets.map((snippet) => {
-            const item = snippetCompletion(snippet, range(snippet));
+        const items = active.map(({ snippet, range }) => {
+            const item = snippetCompletion(snippet, range);
             byId.set(item.id, snippet);
             return item;
         });
         const provider: CompletionItemProvider = {
             triggerCharacters: [],
-            provideCompletionItems: (request) =>
-                Promise.resolve({
-                    items: request.uri === editor.uri.toString() ? items : [],
-                    isIncomplete: false,
-                }),
+            provideCompletionItems: () => Promise.resolve({ items, isIncomplete: false }),
             resolveCompletionItem: (id) => resolveSnippetCompletion(byId.get(id)),
         };
         if (items.length === 1) await this.completion.acceptBest(provider);
-        else await this.completion.showSimpleSuggestions(provider);
+        else if (items.length > 1) await this.completion.showSimpleSuggestions(provider);
     }
 
-    private activeSnippets(): {
-        readonly editor: TextEditorPane;
-        readonly snippets: readonly Snippet[];
-        readonly range: (snippet: Snippet) => IRange;
-    } | null {
+    /** Each snippet with the range it replaces. A snippet's prefix is never empty: `getSnippetsSync` drops those. */
+    private activeSnippets(): { readonly snippet: Snippet; readonly range: IRange }[] {
         const editor = this.editors.getActiveEditor();
-        if (editor === null) return null;
+        if (editor === null) return [];
         const mode = this.configuration.get("editor.tabCompletion", { overrideIdentifier: editor.languageId });
-        if (mode !== "onlySnippets") return null;
+        if (mode !== "onlySnippets") return [];
 
         const { uri, viewState } = editor;
         const selection = viewState.selections[0];
         const all = this.snippets.getSnippetsSync(editor.languageId, uri.scheme === "file" ? uri.fsPath : uri.path);
-        const { line, character } = selection.active;
-        let snippets: Snippet[];
-        let range: (snippet: Snippet) => IRange;
         if (isSelectionCollapsed(selection)) {
+            const { line, character } = selection.active;
             const prefix = nonWhitespacePrefix(viewState.document.getLineContent(line), character);
-            snippets = prefix === "" ? [] : all.filter((snippet) => prefix.endsWith(snippet.prefix));
-            range = (snippet) => createRange(line, character - snippet.prefix.length, line, character);
-        } else {
-            const selected = selectionToRange(selection);
-            const text =
-                selected.start.line === selected.end.line &&
-                selected.end.character - selected.start.character <= MAX_PREFIX_LENGTH
-                    ? viewState.document.getTextInRange(selected)
-                    : "";
-            snippets = text === "" ? [] : all.filter((snippet) => snippet.prefix === text);
-            range = () => selected;
+            return all
+                .filter((snippet) => prefix.endsWith(snippet.prefix))
+                .map((snippet) => ({
+                    snippet,
+                    range: createRange(line, character - snippet.prefix.length, line, character),
+                }));
         }
-        return snippets.length === 0 ? null : { editor, snippets, range };
+        const range = selectionToRange(selection);
+        if (range.start.line !== range.end.line || range.end.character - range.start.character > MAX_PREFIX_LENGTH) {
+            return [];
+        }
+        const selected = viewState.document.getTextInRange(range);
+        return all.filter((snippet) => snippet.prefix === selected).map((snippet) => ({ snippet, range }));
     }
 }
 

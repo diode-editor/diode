@@ -143,6 +143,30 @@ describe("Tab completion — the keyboard", () => {
             });
         });
 
+        it("a selection over two lines, or longer than 100 characters, is not a prefix: Tab indents", async () => {
+            await start("for\nfor", "onlySnippets");
+            pane().viewState.selections = [createSelection(0, 0, 1, 3)];
+            await tab();
+            expect(text()).toBe("    for\n    for");
+        });
+
+        it("before the snippet files are read Tab indents; the read starts, and the next Tab expands", async () => {
+            ctx = createSuggestApp("for");
+            ctx.harness.container
+                .get(SnippetsServiceDIToken)
+                .registerExtensionSnippets([EXTENSION], () => Promise.resolve(SNIPPETS), makeLogger());
+            await setting("editor.tabCompletion", "onlySnippets");
+            ctx.harness.workbench.focusEditor();
+            ctx.testApp.sendKey("Ctrl+End");
+            await tab();
+            expect(text()).toBe("for ");
+            ctx.testApp.sendKey("Backspace");
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("for (i = 0; i < n; i++) {}");
+            });
+        });
+
         it("in a session Tab goes through the tab stops, a prefix typed into one is not expanded", async () => {
             await start("", "onlySnippets");
             SnippetController2.get(pane()).apply([{ range: createRange(0, 0, 0, 0), template: "${1:a} $2" }], {});
@@ -214,6 +238,28 @@ describe("Tab completion — the keyboard", () => {
             await vi.waitFor(() => {
                 expect(text()).toBe("foobar  ");
             });
+        });
+
+        it("a suggestion already typed out but with additional edits is still accepted", async () => {
+            await start("foobar", "on");
+            registerServer([
+                {
+                    label: "foobar",
+                    insertText: "foobar",
+                    additionalEdits: [{ range: createRange(0, 0, 0, 0), text: "import x;\n" }],
+                },
+            ]);
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("import x;\nfoobar");
+            });
+        });
+
+        it("a selection over two lines: not at the end of a word, Tab indents the lines", async () => {
+            await start("fo\nfo", "on");
+            pane().viewState.selections = [createSelection(0, 2, 1, 2)];
+            await tab();
+            expect(text()).toBe("    fo\n    fo");
         });
 
         it("not at the end of a word: Tab indents, nothing is asked", async () => {

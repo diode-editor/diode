@@ -453,11 +453,11 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     /** Upstream `makesTextEdit`: a plain item that is already typed out is not accepted. */
     private acceptBestOf(editor: TextEditorPane): boolean {
         const item = this.component.view.getSelectedItem();
-        const core = item?.data as ICoreCompletionItem | undefined;
-        if (item === null || core === undefined) {
+        if (item === null) {
             this.close();
             return false;
         }
+        const core = item.data as ICoreCompletionItem;
         const caret = editor.viewState.selections[0].active;
         const { start } = this.resolveAcceptRange(editor, core, assertReturnsDefined(this.prefixRange), false);
         const typed = editor.viewState.document.getTextInRange(
