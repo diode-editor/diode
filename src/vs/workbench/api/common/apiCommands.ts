@@ -231,10 +231,10 @@ class MergedInfo extends SymbolInformation implements vscode.DocumentSymbol {
         return info;
     }
 
-    public detail = "";
+    public detail!: string;
     public range!: vscode.Range;
     public selectionRange!: vscode.Range;
-    public children: vscode.DocumentSymbol[] = [];
+    public children!: vscode.DocumentSymbol[];
 }
 
 /** Upstream's `ApiCommandArgument.optional()`: `null` passes too. */

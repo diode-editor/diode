@@ -428,6 +428,17 @@ describe("CompletionService", () => {
         expect(edits[0].range).toEqual({ start: { line: 0, character: 3 }, end: { line: 0, character: 5 } });
     });
 
+    it("items without a range: a language configuration not loaded yet gives the default word", async () => {
+        const fake = makeEditor("os.pa", 5);
+        const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));
+        const { service, component } = createService(group, undefined, {}, undefined, {
+            ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
+            get: () => undefined,
+        });
+        await service.trigger();
+        expect(component.view.items.map((i) => i.label)).toEqual(["path", "pardir"]);
+    });
+
     it("items without a range: the language's wordPattern sets the prefix", async () => {
         const fake = makeEditor("os.pa", 5);
         const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));
