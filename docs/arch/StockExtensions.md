@@ -85,6 +85,17 @@
   в любом JS-проекте: без конфига сервер пишет `graphql-config error, only highlighting is enabled` в свой канал
   Output, на экран ничего, как в VS Code; сказано в readme записи. Смоук — undercurl неизвестного поля,
   подсвеченный `query` (грамматика зависимости) и hover с описанием из схемы; демо — `graphql`.
+- **`astro-build.astro-vscode`** (#1307, сайт#72) — Astro 2.17.5, universal: language server, TypeScript и Prettier
+  внутри vsix, тулчейна нет. Грабли: `tsdk` клиент берёт в `activate()` из
+  `<env.appRoot>/extensions/node_modules/typescript/lib` (как Volar) и без него падает на `reading 'tsdk'` —
+  теперь там ссылка на наш TypeScript ([Common.md](Common.md), `loadAppRoot.ts`), отсюда гейт
+  `engines.diode: ">=0.21.1"`. Astro: Find File References на время команды пишет в настройки воркспейса
+  `references.preferredLocation` встроенного references-view — ключ объявлен дословно как в эталоне; наш peek и
+  так панель Locations. Без `astro` в `node_modules` проекта сервер показывает тост `Couldn't find Astro in
+  workspace` и работает дальше, как в VS Code; сказано в readme записи. TS-плагин расширения
+  (`astro-ts-plugin-bundle`) работает во встроенном TypeScript: `.ts` видит тип импортированного `.astro`.
+  Drag and drop файла в редактор (`DocumentDropEdit`) — в `limits`. Смоук — undercurl во frontmatter,
+  подсвеченный `const`, hover на компоненте и Find File References; демо — `astro`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

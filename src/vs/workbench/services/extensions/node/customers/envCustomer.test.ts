@@ -9,7 +9,8 @@ import { LogLevel } from "../../../../../platform/log/common/logLevel.ts";
 import { LogService } from "../../../../../platform/log/common/logService.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
 import { RpcEndpoint } from "../../../../api/common/rpcEndpoint.ts";
-import { loadRipgrepAppRoot, RIPGREP_APP_ROOT_DIR } from "../../../search/node/loadRipgrep.ts";
+import { RIPGREP_APP_ROOT_DIR } from "../../../search/node/loadRipgrep.ts";
+import { loadAppRoot } from "../loadAppRoot.ts";
 
 import { EnvCustomer, fallbackExtensionHostEnvironment, type IExtensionHostEnvironment } from "./envCustomer.ts";
 
@@ -109,7 +110,7 @@ describe("fallbackExtensionHostEnvironment", () => {
         expect(id).toMatch(/^([0-9a-f]{64}|[0-9a-f-]{36})$/);
         expect(env.machineId()).toBe(id);
         expect(env.defaultShell()).toBe(getSystemShell());
-        expect(env.appRoot()).toBe(loadRipgrepAppRoot());
+        expect(env.appRoot()).toBe(loadAppRoot());
         expect(existsSync(path.join(env.appRoot(), RIPGREP_APP_ROOT_DIR, RG))).toBe(true);
         expect(env.logLevel()).toBe(LogLevel.Info);
     });

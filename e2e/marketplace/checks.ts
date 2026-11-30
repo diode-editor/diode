@@ -39,6 +39,7 @@ import {
     writeTailwindProject,
 } from "../helpers/tailwindFixture.ts";
 import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
+import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
@@ -301,6 +302,57 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.executeCommand("editor.action.showHover");
                 await session.waitForText((t) => t.includes("Book.title: String!") && t.includes("The book's title."), {
                     timeoutMs: 30_000,
+                });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the language server, TypeScript and Prettier are bundled. The extension
+        // reads its `tsdk` from `<env.appRoot>/extensions/node_modules/typescript/lib` in activate(): without
+        // TypeScript there it threw `Cannot read properties of undefined (reading 'tsdk')` and nothing worked.
+        id: ASTRO_ID,
+        expectFiles: ["package.json", "dist/node/client.js", "dist/node/server.js"],
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "astro-project");
+            cpSync(ASTRO_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "src", "pages", "index.astro")],
+            });
+            const { session } = app;
+            try {
+                // `const count: number = "three"` in the frontmatter → TypeScript's undercurl.
+                const frame = await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => f.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl from the Astro server", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // The extension's grammar: the keyword `const` is not drawn like the name after it.
+                const at = findTextCell(frame, "const count");
+                if (at === null) throw new Error("index.astro is not on the frame");
+                const fg = (dx: number): number => frame.cells[at.y * frame.cols + at.x + dx].fg;
+                if (fg(0) === fg("const ".length)) throw new Error("`const` is not highlighted");
+
+                // Hover on the imported component (line 6, `<Card`).
+                await session.executeCommand("workbench.action.gotoLine");
+                await session.text("6:7");
+                await session.key("Enter");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("function Card(_props: Props)"), { timeoutMs: 30_000 });
+                await session.key("Escape");
+
+                // Astro: Find File References sets `references.preferredLocation` of the built-in references-view
+                // around the command: both importers of Card.astro, the page and the `.ts` file.
+                await session.executeCommand("workbench.action.quickOpen", "Card.astro");
+                await session.key("Enter");
+                await session.waitForText((t) => t.includes("Astro.props"), { timeoutMs: 20_000 });
+                await session.executeCommand("astro.findFileReferences");
+                await session.waitForText((t) => t.includes("2 results in 2 files") && t.includes("src/util.ts"), {
+                    timeoutMs: 60_000,
                 });
             } finally {
                 await app.dispose();

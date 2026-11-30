@@ -123,6 +123,7 @@ import {
     extensionStorageHomes,
     type IExtensionStorageHomes,
 } from "../../workbench/services/extensions/node/extensionStoragePaths.ts";
+import { loadAppRoot } from "../../workbench/services/extensions/node/loadAppRoot.ts";
 import { resolveMachineId } from "../../workbench/services/extensions/node/machineIdState.ts";
 import { createRipgrepWorkspaceScanner } from "../../workbench/services/extensions/node/workspaceContainsActivation.ts";
 import { ExternalOpenerDIToken } from "../../workbench/services/externalOpener/common/iExternalOpener.ts";
@@ -133,7 +134,6 @@ import { NotificationServiceDIToken } from "../../workbench/services/notificatio
 import { OUTPUT_VIEW_ID, OutputChannelRegistryDIToken } from "../../workbench/services/output/common/output.ts";
 import { OutputServiceDIToken } from "../../workbench/services/output/common/outputService.ts";
 import { FileSearchServiceDIToken } from "../../workbench/services/search/common/fileSearch.ts";
-import { loadRipgrepAppRoot } from "../../workbench/services/search/node/loadRipgrep.ts";
 import { StatusBarServiceDIToken } from "../../workbench/services/statusbar/common/statusBarService.ts";
 import { ThemeServiceDIToken } from "../../workbench/services/themes/common/themeTokens.ts";
 import { UserActivityServiceDIToken } from "../../workbench/services/userActivity/common/userActivityService.ts";
@@ -407,7 +407,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             environment: {
                 machineId: () => resolveMachineId(container.get(StateServiceDIToken)),
                 defaultShell: container.get(DefaultShellResolverDIToken),
-                appRoot: loadRipgrepAppRoot,
+                appRoot: loadAppRoot,
                 logLevel: () => logService.getWindowLevel(),
                 onDidChangeLogLevel: logService.onDidChangeWindowLevel,
             },

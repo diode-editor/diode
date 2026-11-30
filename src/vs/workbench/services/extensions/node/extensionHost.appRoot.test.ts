@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import * as path from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
@@ -5,8 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import { createExtensionTestHarness } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 import { ExtensionStatusBarAdapter } from "../../../api/browser/extensionStatusBarAdapter.ts";
-import { loadRipgrepAppRoot } from "../../search/node/loadRipgrep.ts";
 import { StatusBarService } from "../../statusbar/common/statusBarService.ts";
+
+import { loadAppRoot } from "./loadAppRoot.ts";
+
+/** The project's TypeScript: in dev the app root links `node_modules/typescript`. */
+const TYPESCRIPT_VERSION = (createRequire(import.meta.url)("typescript/package.json") as { version: string }).version;
 
 /** The same probe as the binary's e2e (`sea-extensions.test.ts`); here the app root is the dev symlink layout. */
 const PROBE_MAIN = path.resolve(
@@ -15,7 +20,7 @@ const PROBE_MAIN = path.resolve(
 );
 
 describe("ExtensionHost — env.appRoot (subprocess, from sources)", () => {
-    it("activate() finds rg at VS Code's path under appRoot, like Todo Tree", async () => {
+    it("activate() finds rg (Todo Tree) and TypeScript (Astro, Volar) at VS Code's paths under appRoot", async () => {
         const bar = new StatusBarService(NULL_STATE_SERVICE);
         const harness = await createExtensionTestHarness({
             extensions: [
@@ -38,8 +43,9 @@ describe("ExtensionHost — env.appRoot (subprocess, from sources)", () => {
                 expect(bar.entries().map((e) => e.text)).toContain("appRoot-ok");
             });
             expect(await harness.commandRegistry.execute("test.appRoot.probe")).toStrictEqual({
-                appRoot: loadRipgrepAppRoot(),
+                appRoot: loadAppRoot(),
                 found: true,
+                typescriptVersion: TYPESCRIPT_VERSION,
             });
         } finally {
             await harness.dispose();
