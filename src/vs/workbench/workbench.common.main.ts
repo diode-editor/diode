@@ -230,7 +230,10 @@ import { SMART_SELECT_ACTIONS } from "./contrib/smartSelect/browser/smartSelectA
 import { SNIPPET_ACTIONS } from "./contrib/snippet/browser/snippetActions.ts";
 import { SnippetServiceDIToken } from "./contrib/snippet/browser/snippetService.ts";
 import { CONFIGURE_SNIPPETS_ACTIONS } from "./contrib/snippets/browser/commands/configureSnippets.ts";
+import { fillFileWithSnippetAction } from "./contrib/snippets/browser/commands/fileTemplateSnippets.ts";
 import { SNIPPETS_ACTIONS } from "./contrib/snippets/browser/commands/insertSnippet.ts";
+import { surroundWithSnippetAction } from "./contrib/snippets/browser/commands/surroundWithSnippet.ts";
+import { SnippetCodeActionsDIToken } from "./contrib/snippets/browser/snippetCodeActions.ts";
 import { SnippetsServiceDIToken } from "./contrib/snippets/browser/snippetsService.ts";
 import { insertSnippetAction, TabCompletionControllerDIToken } from "./contrib/snippets/browser/tabCompletion.ts";
 import { CompletionServiceDIToken } from "./contrib/suggest/browser/completionService.ts";
@@ -301,6 +304,7 @@ export const WORKBENCH_CONTRIBUTIONS: readonly IWorkbenchContributionRegistratio
     // Stryker disable next-line ObjectLiteral,StringLiteral: the service is resolved anyway (WorkbenchContextKeys holds it) — the entry only hands over lifetime ownership
     { token: SnippetServiceDIToken, phase: "blockStartup" },
     { token: SnippetsServiceDIToken, phase: "blockStartup" },
+    { token: SnippetCodeActionsDIToken, phase: "blockStartup" },
     { token: LinksServiceDIToken, phase: "blockStartup" },
     { token: FormatOnTypeServiceDIToken, phase: "blockStartup" },
     // Stryker disable next-line ObjectLiteral,StringLiteral: the component is resolved anyway (ParameterHintsService in the next entry holds it) — the entry only hands over lifetime ownership
@@ -491,6 +495,8 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     ...LINKED_EDITING_ACTIONS,
     ...SNIPPET_ACTIONS,
     ...SNIPPETS_ACTIONS,
+    surroundWithSnippetAction,
+    fillFileWithSnippetAction,
     ...CONFIGURE_SNIPPETS_ACTIONS,
     insertSnippetAction,
     ...LINKS_ACTIONS,

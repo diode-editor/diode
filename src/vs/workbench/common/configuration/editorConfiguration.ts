@@ -411,6 +411,12 @@ export const editorConfiguration = {
             default: "off",
             description: "Enables tab completions.",
         },
+        "editor.snippets.codeActions.enabled": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "Controls if surround-with-snippets or file template snippets show as Code Actions.",
+        },
         "editor.suggest.showSnippets": {
             scope: "language-overridable",
             type: "boolean",

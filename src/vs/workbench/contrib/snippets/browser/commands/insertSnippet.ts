@@ -1,8 +1,12 @@
+import type { IRange } from "../../../../../editor/common/core/iRange.ts";
 import { selectionToRange } from "../../../../../editor/common/core/iSelection.ts";
 import { LanguageConfigurationServiceDIToken } from "../../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { LanguageServiceDIToken } from "../../../../../editor/common/languages/iLanguageService.ts";
 import { SnippetController2 } from "../../../../../editor/contrib/snippet/browser/snippetController2.ts";
-import { withSnippetVariables } from "../../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import {
+    type ISnippetVariableServices,
+    withSnippetVariables,
+} from "../../../../../editor/contrib/snippet/browser/snippetVariables.ts";
 import type { CommandAction } from "../../../../../platform/actions/common/commandAction.ts";
 import { ClipboardDIToken } from "../../../../../platform/clipboard/common/iClipboard.ts";
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
@@ -28,23 +32,55 @@ function argsFromUser(arg: unknown): { snippet?: string; name?: string; langId?:
  * without it), else one picked from the file's language. It goes in at every caret, merged into a snippet session the
  * caret is in. Deviation: the file's language is the document's; upstream takes the embedded one at the caret.
  */
-async function insertSnippet(accessor: ServiceAccessor, arg: unknown): Promise<void> {
-    const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
-    // `editorReadonly` is of the focused editor: an extension may call this with the focus elsewhere.
-    if (editor === null || editor.readOnly) return;
+async function insertSnippet(accessor: ServiceAccessor, editor: TextEditorPane, arg: unknown): Promise<void> {
     const args = argsFromUser(arg);
     const template = args.snippet ?? (await snippetTemplate(accessor, editor, args));
     if (template === undefined) return;
-    const services = {
+    insertAtSelections(snippetVariableServices(accessor), editor, template);
+}
+
+/**
+ * A snippet command's `run`: `run` with the active editor if it takes edits, nothing otherwise. `editorReadonly` is of
+ * the focused editor, and an extension may call a command with the focus elsewhere.
+ */
+export function inWritableEditor(
+    run: (accessor: ServiceAccessor, editor: TextEditorPane, ...args: unknown[]) => Promise<void>,
+): (accessor: ServiceAccessor, ...args: unknown[]) => Promise<void> {
+    return async (accessor, ...args) => {
+        const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
+        if (editor === null || editor.readOnly) return;
+        await run(accessor, editor, ...args);
+    };
+}
+
+/** What the snippet variables of a command's insert are read from. */
+export function snippetVariableServices(accessor: ServiceAccessor): ISnippetVariableServices {
+    return {
         clipboard: accessor.get(ClipboardDIToken),
         languageConfigurations: accessor.get(LanguageConfigurationServiceDIToken),
         workspace: accessor.get(IWorkspaceContextServiceDIToken),
     };
+}
+
+/** `template` at every selection, merged into a snippet session a caret is in; a selection is `TM_SELECTED_TEXT`. */
+export function insertAtSelections(services: ISnippetVariableServices, editor: TextEditorPane, template: string): void {
     withSnippetVariables(services, editor.uri, editor.languageId, template, (variables) => {
         SnippetController2.get(editor).insert(
             editor.viewState.selections.map((selection) => ({ range: selectionToRange(selection), template })),
             { variables },
         );
+    });
+}
+
+/** `template` in place of `range`, as a snippet session of its own; the range is `TM_SELECTED_TEXT`. */
+export function applySnippetAt(
+    services: ISnippetVariableServices,
+    editor: TextEditorPane,
+    range: IRange,
+    template: string,
+): void {
+    withSnippetVariables(services, editor.uri, editor.languageId, template, (variables) => {
+        SnippetController2.get(editor).apply([{ range, template }], { variables });
     });
 }
 
@@ -72,7 +108,7 @@ const insertSnippetAction: CommandAction = {
     shortTitle: "Insert Snippet",
     // Upstream `precondition: EditorContextKeys.writable`.
     enablement: "!editorReadonly",
-    run: insertSnippet,
+    run: inWritableEditor(insertSnippet),
 };
 
 export const SNIPPETS_ACTIONS: readonly CommandAction[] = [insertSnippetAction];
