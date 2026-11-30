@@ -77,6 +77,14 @@
 
   `XML: Open XML Documentation` — webview, в `limits`. Смоук — undercurl `ETagRequired` и одно `</extra>`
   после набора `<extra>`; демо — `xml-lemminx`.
+- **`GraphQL.vscode-graphql`** (#1306, сайт#71) — GraphQL 1.0.1, universal: сервер `graphql-language-service-server`
+  на Node.js внутри vsix, тулчейна нет; работает на выпущенном 0.21.0, гейта нет. Язык `graphql`, грамматика и
+  инъекция в `gql`-шаблоны JS/TS живут в зависимости `GraphQL.vscode-graphql-syntax` (`extensionDependencies`) —
+  у неё своя запись в реестре, ставится следом за основным. Без файла graphql-config (`.graphqlrc*`,
+  `graphql.config.*`) работает только подсветка. Активация `workspaceContains:**/package.json` будит расширение
+  в любом JS-проекте: без конфига сервер пишет `graphql-config error, only highlighting is enabled` в свой канал
+  Output, на экран ничего, как в VS Code; сказано в readme записи. Смоук — undercurl неизвестного поля,
+  подсвеченный `query` (грамматика зависимости) и hover с описанием из схемы; демо — `graphql`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
