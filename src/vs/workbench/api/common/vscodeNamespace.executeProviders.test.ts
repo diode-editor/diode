@@ -163,6 +163,61 @@ describe("API commands and documents in the composed vscode namespace", () => {
         ).resolves.toBeUndefined();
     });
 
+    // Upstream DocumentSymbolAdapter._asDocumentSymbolTree: a flat SymbolInformation[] is nested by range containment,
+    // so the command returns only the outer symbol, with the inner one among its children.
+    it("vscode.executeDocumentSymbolProvider nests a flat SymbolInformation list by range containment, as upstream", async () => {
+        const { vscode: api } = setup();
+        api.languages.registerDocumentSymbolProvider(
+            { language: "json" },
+            {
+                provideDocumentSymbols: () => [
+                    new SymbolInformation(
+                        "inner",
+                        SymbolKind.Method,
+                        "Outer",
+                        new Location(file, new Range(1, 2, 2, 0)),
+                    ),
+                    new SymbolInformation("Outer", SymbolKind.Class, "", new Location(file, new Range(0, 0, 4, 0))),
+                    new SymbolInformation("after", SymbolKind.Variable, "", new Location(file, new Range(5, 0, 5, 4))),
+                ],
+            },
+        );
+
+        const symbols = await api.commands.executeCommand<(vscode.SymbolInformation & vscode.DocumentSymbol)[]>(
+            "vscode.executeDocumentSymbolProvider",
+            file,
+        );
+
+        expect(symbols.map((symbol) => symbol.name)).toEqual(["Outer", "after"]);
+        expect(symbols[0].children.map((child) => child.name)).toEqual(["inner"]);
+    });
+
+    // Upstream OutlineModel.create: a failing provider is reported (onUnexpectedExternalError) and skipped; the
+    // symbols of the other providers still come back.
+    it("vscode.executeDocumentSymbolProvider skips a provider that throws and returns the others' symbols", async () => {
+        const { vscode: api } = setup();
+        api.languages.registerDocumentSymbolProvider(
+            { language: "json" },
+            {
+                provideDocumentSymbols: () => {
+                    throw new Error("provider failed");
+                },
+            },
+        );
+        api.languages.registerDocumentSymbolProvider("*", {
+            provideDocumentSymbols: () => [
+                new DocumentSymbol("ok", "", SymbolKind.Variable, new Range(0, 0, 0, 2), new Range(0, 0, 0, 2)),
+            ],
+        });
+
+        const symbols = await api.commands.executeCommand<vscode.DocumentSymbol[]>(
+            "vscode.executeDocumentSymbolProvider",
+            file,
+        );
+
+        expect(symbols.map((symbol) => symbol.name)).toEqual(["ok"]);
+    });
+
     it("vscode.open goes on working next to them", async () => {
         const { stub, vscode: api } = setup();
 
