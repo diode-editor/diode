@@ -1,6 +1,7 @@
 import * as nodePath from "node:path";
 
 import { joinVirtualPath, validateVirtualPath } from "../../../../base/common/assets/assetBundleFormat.ts";
+import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { Disposable, DisposableStore, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import {
@@ -9,7 +10,12 @@ import {
 } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { type ILanguageService, LanguageServiceDIToken } from "../../../../editor/common/languages/iLanguageService.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
-import { type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
+import {
+    FileOperationResult,
+    type IFileService,
+    IFileServiceDIToken,
+    isFileOperationError,
+} from "../../../../platform/files/common/files.ts";
 import type { ITreeFileWatcher } from "../../../../platform/files/common/iTreeFileWatcher.ts";
 import { ITreeFileWatcherDIToken } from "../../../../platform/files/common/iTreeFileWatcherDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
@@ -142,7 +148,9 @@ export class SnippetsService extends Disposable {
                 .catch((err: unknown) => {
                     this.logger.error(`Failed to create the snippets folder '${folder}'`, err);
                 })
-                .then(() => this.initFolderSnippets(SnippetSource.User, folder, bucket)),
+                .then(() => {
+                    this.initFolderSnippets(SnippetSource.User, folder, bucket);
+                }),
         );
     }
 
@@ -151,24 +159,22 @@ export class SnippetsService extends Disposable {
         this.workspaceFolders.clear();
         for (const folder of this.workspace.getWorkspace().folders) {
             const snippetFolder = nodePath.join(folder.uri.fsPath, WORKSPACE_CONFIG_FOLDER_NAME);
-            this.pendingWork.push(
-                this.initFolderSnippets(SnippetSource.Workspace, snippetFolder, this.workspaceFolders),
-            );
+            this.initFolderSnippets(SnippetSource.Workspace, snippetFolder, this.workspaceFolders);
         }
     }
 
     /**
-     * Upstream `_initFolderSnippets`: lists the folder now and on every change in it; a listing that a later one
-     * overtook is dropped. A folder that does not exist yet has no files until it appears.
+     * Upstream `_initFolderSnippets`: lists the folder now and on every change in it (the listing is pending work);
+     * a listing that a later one overtook is dropped. A folder that does not exist yet has no files until it appears.
      */
-    private initFolderSnippets(source: SnippetSource, folder: string, bucket: DisposableStore): Promise<void> {
+    private initFolderSnippets(source: SnippetSource, folder: string, bucket: DisposableStore): void {
         const owned = new Set<string>();
-        let latest = 0;
-        let disposed = false;
-        const rescan = (): Promise<void> => {
-            const ticket = ++latest;
+        const listing = bucket.add(new LatestRequest());
+        const rescan = (): void => {
+            const ticket = listing.start();
             const work = this.listFolder(folder).then((names) => {
-                if (disposed || ticket !== latest) return;
+                if (ticket.isStale()) return;
+                ticket.done();
                 for (const location of owned) this.files.delete(location);
                 owned.clear();
                 for (const name of names) {
@@ -179,31 +185,28 @@ export class SnippetsService extends Disposable {
                 }
             });
             this.pendingWork.push(work);
-            return work;
         };
         // Another scheme's path that happens to fall in the folder costs one listing more.
         const affects = (uri: Uri | undefined): boolean =>
             uri !== undefined && (uri.fsPath === folder || uri.fsPath.startsWith(folder + nodePath.sep));
         bucket.add(
             this.fileService.onDidRunOperation((e) => {
-                if (affects(e.resource) || affects(e.target)) void rescan();
+                if (affects(e.resource) || affects(e.target)) rescan();
             }),
         );
-        bucket.add(
-            this.watchFolder(folder, () => {
-                void rescan();
-            }),
-        );
+        bucket.add(this.watchFolder(folder, rescan));
         bucket.add(
             toDisposable(() => {
-                disposed = true;
                 for (const location of owned) this.files.delete(location);
             }),
         );
-        return rescan();
+        rescan();
     }
 
-    /** The folder's direct children on disk; a missing folder waits for its creation in the parent. */
+    /**
+     * The folder's direct children on disk; a missing folder waits for its creation in the parent. Not left to the
+     * tree watcher: chokidar on a missing root reports the root appearing, but none of the changes in it after that.
+     */
     private watchFolder(folder: string, onChange: () => void): IDisposable {
         let watch: IDisposable | undefined;
         let disposed = false;
@@ -227,29 +230,31 @@ export class SnippetsService extends Disposable {
         });
     }
 
+    /** A missing folder has no children. */
     private async listFolder(folder: string): Promise<string[]> {
-        const uri = Uri.file(folder);
-        if (!(await this.fileService.exists(uri))) return [];
         try {
-            return (await this.fileService.resolve(uri)).children.map((child) => child.name);
+            return (await this.fileService.resolve(Uri.file(folder))).children.map((child) => child.name);
         } catch (err) {
-            this.logger.error(`Failed snippets from folder '${folder}'`, err);
+            if (!isFileOperationError(err, FileOperationResult.NotFound)) {
+                this.logger.error(`Failed snippets from folder '${folder}'`, err);
+            }
             return [];
         }
     }
 
+    private readonly readFile = (location: string): Promise<string> =>
+        this.fileService.readFile(Uri.file(location)).then((content) => new TextDecoder().decode(content.value));
+
     /** Upstream `_addSnippetFile`: a user `<language>.json` serves its language; `*.code-snippets` name theirs. */
     private folderFile(source: SnippetSource, location: string): SnippetFile | undefined {
         const name = nodePath.basename(location);
-        const read = (file: string): Promise<string> =>
-            this.fileService.readFile(Uri.file(file)).then((content) => new TextDecoder().decode(content.value));
         if (source === SnippetSource.User && name.endsWith(".json")) {
             const language = name.slice(0, -".json".length);
-            return new SnippetFile(source, location, name, [language], "User Snippet", read, this.logger);
+            return new SnippetFile(source, location, name, [language], "User Snippet", this.readFile, this.logger);
         }
         if (!name.endsWith(".code-snippets")) return undefined;
         const label = source === SnippetSource.User ? "Global User Snippet" : "Workspace Snippet";
-        return new SnippetFile(source, location, name, undefined, label, read, this.logger);
+        return new SnippetFile(source, location, name, undefined, label, this.readFile, this.logger);
     }
 
     /** Upstream `_joinSnippets`, also for the work that the awaited work started. */

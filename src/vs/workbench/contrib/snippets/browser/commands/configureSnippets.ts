@@ -22,12 +22,6 @@ interface IConfigurePick extends QuickPickSessionItem {
     readonly run: () => Promise<void>;
 }
 
-interface IExistingFile {
-    readonly label: string;
-    readonly description: string;
-    readonly location: string;
-}
-
 /** Upstream's comment template of a new `.code-snippets` file, verbatim. */
 function globalTemplate(scope: string): string {
     return [
@@ -96,9 +90,8 @@ function languageTemplate(language: string): string {
     ].join("\n");
 }
 
-/** The languages a `.code-snippets` file names: up to four, a fifth one ends the list with `...`. */
-async function scopeNames(file: SnippetFile, languages: ILanguageService): Promise<string[]> {
-    await file.load();
+/** The languages a loaded `.code-snippets` file names: up to four, a fifth one ends the list with `...`. */
+function scopeNames(file: SnippetFile, languages: ILanguageService): string[] {
     const names = new Set<string>();
     for (const snippet of file.data) {
         for (const scope of snippet.scopes) {
@@ -115,24 +108,25 @@ async function scopeNames(file: SnippetFile, languages: ILanguageService): Promi
 async function existingFiles(
     files: readonly SnippetFile[],
     languages: ILanguageService,
-): Promise<{ existing: IExistingFile[]; languagesWithFile: Set<string> }> {
-    const existing: IExistingFile[] = [];
+): Promise<{ existing: { label: string; description: string; location: string }[]; languagesWithFile: Set<string> }> {
+    await Promise.all(files.filter((file) => file.isGlobalSnippets).map((file) => file.load()));
+    const rank = (file: SnippetFile): number => (file.isGlobalSnippets ? 0 : 1);
+    const label = (file: SnippetFile): string => nodePath.basename(file.location);
+    const sorted = [...files].sort((a, b) => rank(a) - rank(b) || label(a).localeCompare(label(b)));
     const languagesWithFile = new Set<string>();
-    for (const file of files) {
-        const label = nodePath.basename(file.location);
-        if (file.isGlobalSnippets) {
-            const names = await scopeNames(file, languages);
-            const description = names.length === 0 ? "(global)" : `(${names.join(", ")})`;
-            existing.push({ label, description, location: file.location });
+    const existing = sorted.map((file) => {
+        // A user `<language>.json` serves the one language it is named after.
+        const language = file.defaultScopes?.[0];
+        let description: string;
+        if (language === undefined) {
+            const names = scopeNames(file, languages);
+            description = names.length === 0 ? "(global)" : `(${names.join(", ")})`;
         } else {
-            const language = label.replace(/\.json$/, "");
-            const description = `(${languages.getLanguageDisplayName(language) ?? language})`;
-            existing.push({ label, description, location: file.location });
+            description = `(${languages.getLanguageDisplayName(language) ?? language})`;
             languagesWithFile.add(language);
         }
-    }
-    const rank = (file: IExistingFile): number => (file.label.endsWith(".code-snippets") ? 0 : 1);
-    existing.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
+        return { label: label(file), description, location: file.location };
+    });
     return { existing, languagesWithFile };
 }
 

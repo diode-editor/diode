@@ -1,5 +1,3 @@
-import * as nodePath from "node:path";
-
 import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc-parser";
 
 import { matchGlob } from "../../../../base/common/glob.ts";
@@ -121,7 +119,7 @@ export class SnippetFile {
      */
     public select(languageId: string, bucket: Snippet[]): void {
         if (this.snippetSource !== SnippetSource.Extension && !this.isGlobalSnippets) {
-            if (nodePath.basename(this.location) === `${languageId}.json`) bucket.push(...this.data);
+            if (this.defaultScopes?.includes(languageId) === true) bucket.push(...this.data);
             return;
         }
         for (const selector of selectorChain(languageId)) {

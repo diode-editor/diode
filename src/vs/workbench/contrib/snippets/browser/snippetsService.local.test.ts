@@ -259,8 +259,7 @@ describe("SnippetsService — user and workspace snippets", () => {
     });
 
     it("a folder that cannot be listed is logged and has no files", async () => {
-        fixture = await createSnippetsServiceFixture(LANGUAGES, { folders: [WS], files: { [WS_SNIPPETS]: null } });
-        const { files, logger, write } = fixture;
+        const { files, logger, write } = await start({ [WS_SNIPPETS]: null }, [WS]);
         await fixture.service.getSnippets("typescript", "/p/a.ts");
         vi.spyOn(files, "resolve").mockRejectedValue(new Error("EACCES"));
         await write(`${WS_SNIPPETS}/x.code-snippets`, snippets({ Ws: { prefix: "ws" } }));
