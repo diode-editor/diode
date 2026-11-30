@@ -206,6 +206,28 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
         },
     },
     {
+        // kind: "proxy-openvsx", universal vsix: the Intelephense server is a node script inside it, PHP itself is
+        // not needed. Proprietary freemium: the free features (diagnostics, hover, completion, F12) need no key.
+        id: "bmewburn.vscode-intelephense-client",
+        expectFiles: ["package.json", "lib/extension.js", "node_modules/intelephense/lib/intelephense.js"],
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            // A call of an unknown function → "Undefined function" (P1010) → undercurl.
+            const file = join(ctx.root, "main.php");
+            writeFileSync(file, "<?php\n\nundefined_function_call();\n");
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            try {
+                await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from intelephense", timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
         // kind: "proxy-openvsx", platform-specific vsix with a bundled `terraform-ls`. Full activation
         // (TreeItem, context.extension, createTelemetryLogger, authentication: without any of them the
         // server didn't start) up to diagnostics in the frame. Provider schemas are bundled: no terraform
