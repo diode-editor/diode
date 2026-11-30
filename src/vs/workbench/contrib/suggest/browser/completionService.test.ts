@@ -23,7 +23,11 @@ import type {
     ICoreResolvedCompletion,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
 import { CompletionTriggerKind } from "../../../../editor/common/languages/iCompletionSource.ts";
-import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import {
+    type ILanguageConfigurationService,
+    NULL_LANGUAGE_CONFIGURATION_SERVICE,
+} from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
 import { LineTokens } from "../../../../editor/common/tokens/lineTokens.ts";
@@ -295,6 +299,7 @@ function newService(
     focusTracker: FocusTracker,
     languageFeatures: LanguageFeaturesService,
     initial: TestSettings = {},
+    languageConfigurations: ILanguageConfigurationService = NULL_LANGUAGE_CONFIGURATION_SERVICE,
 ): CompletionService {
     const settings: TestSettings = { "editor.quickSuggestionsDelay": 0, ...initial };
     const service = new CompletionService(
@@ -306,7 +311,7 @@ function newService(
         languageFeatures,
         makeConfiguration(settings),
         new InMemoryClipboard(),
-        NULL_LANGUAGE_CONFIGURATION_SERVICE,
+        languageConfigurations,
         new WorkspaceContextService(),
     );
     settingsOf.set(service, settings);
@@ -318,6 +323,7 @@ function createService(
     state: IStateService = makeStateService(),
     settings: TestSettings = {},
     languageFeatures: LanguageFeaturesService = languageFeaturesOf(group),
+    languageConfigurations: ILanguageConfigurationService = NULL_LANGUAGE_CONFIGURATION_SERVICE,
 ): {
     service: CompletionService;
     component: SuggestComponent;
@@ -330,7 +336,16 @@ function createService(
     const body = new BodyElement();
     const component = new SuggestComponent(testLayoutService(body));
     const focusTracker = new FocusTracker();
-    const service = newService(component, group, commands, state, focusTracker, languageFeatures, settings);
+    const service = newService(
+        component,
+        group,
+        commands,
+        state,
+        focusTracker,
+        languageFeatures,
+        settings,
+        languageConfigurations,
+    );
     return { service, component, body, execute, focusTracker };
 }
 
@@ -393,6 +408,48 @@ describe("CompletionService", () => {
         service.acceptSelected();
         const [edits] = fake.applyExternalEdits.mock.calls[0];
         expect(edits[0].range).toEqual({ start: { line: 0, character: 4 }, end: { line: 0, character: 7 } });
+    });
+
+    // Pyrefly's items carry no range: the prefix is the language's word up to the cursor (upstream
+    // `getWordUntilPosition`), and the dot is not part of it.
+    const MODULE_MEMBERS: ICoreCompletionItem[] = [
+        { label: "CLD_EXITED", insertText: "CLD_EXITED" },
+        { label: "path", insertText: "path" },
+        { label: "pardir", insertText: "pardir" },
+    ];
+
+    it("items without a range: the prefix after a dot is the word after it (`os.pa` → `pa`)", async () => {
+        const { service, component, fake } = setup(MODULE_MEMBERS, "os.pa", 5);
+        await service.trigger();
+        expect(component.view.items.map((i) => i.label)).toEqual(["path", "pardir"]);
+
+        service.acceptSelected();
+        const [edits] = fake.applyExternalEdits.mock.calls[0];
+        expect(edits[0].range).toEqual({ start: { line: 0, character: 3 }, end: { line: 0, character: 5 } });
+    });
+
+    it("items without a range: a language configuration not loaded yet gives the default word", async () => {
+        const fake = makeEditor("os.pa", 5);
+        const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));
+        const { service, component } = createService(group, undefined, {}, undefined, {
+            ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
+            get: () => undefined,
+        });
+        await service.trigger();
+        expect(component.view.items.map((i) => i.label)).toEqual(["path", "pardir"]);
+    });
+
+    it("items without a range: the language's wordPattern sets the prefix", async () => {
+        const fake = makeEditor("os.pa", 5);
+        const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));
+        const dotted = { ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern: /[\w.]+/g };
+        const { service, component } = createService(group, undefined, {}, undefined, {
+            ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
+            get: () => dotted,
+        });
+        await service.trigger();
+        // The word is `os.pa`: nothing matches it, so the explicit popup falls back to the full list.
+        expect(component.view.items).toHaveLength(3);
     });
 
     it("onDidClose fires when an OPEN popup closes and stays silent on idle close calls", async () => {

@@ -263,6 +263,7 @@ export function buildVscodeNamespace(
         executeCompletionItemProvider: (...args) => executeProviders.completionItems(...args),
         executeCodeActionProvider: (...args) => executeProviders.codeActions(...args),
         executeHoverProvider: (...args) => executeProviders.hovers(...args),
+        executeDocumentSymbolProvider: (document) => executeProviders.documentSymbols(document),
         executeHostCommand: (id, args) => rpc.request("commands.executeCommand", { id, args }),
     });
     const testing = createExtHostTesting(rpc);

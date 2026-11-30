@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 250 |
+| test | 251 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1367,7 +1367,7 @@ Proposed API or a false hit: class X when real.
 | `languages.registerDocumentRangeFormattingEditProvider` | ok | yes | 82 | 583,756,526 |  |
 | `languages.registerDocumentRangeSemanticTokensProvider` | ok |  | 76 | 569,313,167 | svelte.svelte-vscode |
 | `languages.registerDocumentSemanticTokensProvider` | ok |  | 75 | 565,816,142 | llvm-vs-code-extensions.vscode-clangd, svelte.svelte-vscode, tamasfe.even-better-toml |
-| `languages.registerDocumentSymbolProvider` | ok |  | 82 | 576,800,363 | tamasfe.even-better-toml |
+| `languages.registerDocumentSymbolProvider` | ok | yes | 82 | 576,800,363 | tamasfe.even-better-toml |
 | `languages.registerEvaluatableExpressionProvider` | ok | yes | 0 | 0 |  |
 | `languages.registerFoldingRangeProvider` | ok |  | 79 | 569,599,357 | Angular.ng-template, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml |
 | `languages.registerHoverProvider` | ok | yes | 95 | 715,352,419 | bradlc.vscode-tailwindcss, timonwong.shellcheck |

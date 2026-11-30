@@ -14,6 +14,7 @@ function setup(): { open: (...args: unknown[]) => Promise<unknown>; deps: IApiCo
         executeCompletionItemProvider: vi.fn(() => Promise.resolve({ items: [] })),
         executeCodeActionProvider: vi.fn(() => Promise.resolve([])),
         executeHoverProvider: vi.fn(() => Promise.resolve([])),
+        executeDocumentSymbolProvider: vi.fn(() => Promise.resolve([])),
         executeHostCommand: vi.fn(() => Promise.resolve(undefined)),
     };
     const handler = createApiCommands(deps).get("vscode.open");
@@ -124,6 +125,7 @@ describe("apiCommands — vscode.execute*", () => {
             executeCompletionItemProvider: vi.fn(() => Promise.resolve({ items: [] })),
             executeCodeActionProvider: vi.fn(() => Promise.resolve([])),
             executeHoverProvider: vi.fn(() => Promise.resolve([])),
+            executeDocumentSymbolProvider: vi.fn(() => Promise.resolve([])),
             executeHostCommand: vi.fn(() => Promise.resolve(undefined)),
         };
         const handler = createApiCommands(deps).get(id);
@@ -239,6 +241,7 @@ describe("apiCommands — vscode.execute*", () => {
             '{\n\t"line": 0,\n\t"character": 0\n}',
         ],
         ["vscode.experimental.executeHoverProvider_recursive", [uri, 1], "position", "1"],
+        ["vscode.executeDocumentSymbolProvider", ["nope"], "uri", "nope"],
     ])("%s refuses a bad argument %#", async (id, args, name, received) => {
         const { call, deps } = run(id);
 
@@ -260,6 +263,7 @@ describe("apiCommands — vscode.diff", () => {
             executeCompletionItemProvider: vi.fn(() => Promise.resolve({ items: [] })),
             executeCodeActionProvider: vi.fn(() => Promise.resolve([])),
             executeHoverProvider: vi.fn(() => Promise.resolve([])),
+            executeDocumentSymbolProvider: vi.fn(() => Promise.resolve([])),
             executeHostCommand: vi.fn(() => Promise.resolve("host result")),
         };
         const handler = createApiCommands(deps).get("vscode.diff");
