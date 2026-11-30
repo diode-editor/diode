@@ -117,7 +117,7 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
         });
     });
 
-    it("a replaced snippets provider's handle, disposed, leaves the new provider in place", async () => {
+    it("a replaced snippets provider's handle, disposed, leaves the new provider in place; the new one's removes it", async () => {
         start("fo");
         const completion = ctx.harness.container.get(CompletionServiceDIToken);
         const provider = (label: string): CompletionItemProvider => ({
@@ -126,10 +126,15 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
                 Promise.resolve({ items: [{ label, kind: 14, insertText: label }], isIncomplete: false }),
         });
         const first = completion.setSnippetSuggestSupport(provider("fofirst"));
-        completion.setSnippetSuggestSupport(provider("fosecond"));
+        const second = completion.setSnippetSuggestSupport(provider("fosecond"));
         first.dispose();
         await ctx.completion.trigger();
         expect(labels(ctx)).toEqual(["fosecond"]);
+
+        ctx.testApp.sendKey("Escape");
+        second.dispose();
+        await ctx.completion.trigger();
+        expect(ctx.completion.isOpen()).toBe(false);
     });
 
     it("the snippets come with the buffer words, not instead of them", async () => {
@@ -153,6 +158,8 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
     it.each([
         ["editor.snippetSuggestions", "none"],
         ["editor.suggest.showSnippets", false],
+        ["[plaintext]", { "editor.snippetSuggestions": "none" }],
+        ["[plaintext]", { "editor.suggest.showSnippets": false }],
     ])("%s: %s hides every snippet item, a language server's too", async (key, value) => {
         start("fo");
         registerServer([

@@ -11,6 +11,7 @@ import {
     type ICoreResolvedCompletion,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
 import type { ILanguageConfigurationService } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
 import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { KIND_SNIPPET } from "../../suggest/browser/completionService.ts";
@@ -84,15 +85,15 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         const caret = request.character;
         const line = editor.viewState.document.getLineContent(lineNumber);
         const lineLow = line.toLowerCase();
-        const configuration = this.languageConfigurations.get(request.languageId);
-        const words = [...wordRanges(line, configuration?.wordPattern ?? DEFAULT_WORD_REGEXP)];
+        const configuration = this.languageConfigurations.get(request.languageId) ?? EMPTY_LANGUAGE_CONFIGURATION;
+        const words = [...wordRanges(line, configuration.wordPattern ?? DEFAULT_WORD_REGEXP)];
         // `getWordAtText`: the first word touching the column.
         const wordAt = (character: number): IWordRange | undefined =>
             words.find((range) => range.start <= character && character <= range.end);
         const word = wordAt(caret) ?? { start: caret, end: caret };
         const anchors = this.anchors(lineLow.slice(0, word.end), word, wordAt);
         // An auto-closed character right of the caret is eaten when the prefix is the pair: `()` typed as `(`.
-        const closedAtCaret = configuration?.autoClosingPairs.filter((pair) => pair.close === lineLow[caret]) ?? [];
+        const closedAtCaret = configuration.autoClosingPairs.filter((pair) => pair.close === lineLow[caret]);
 
         const items: ICoreCompletionItem[] = [];
         for (const snippet of snippets) {
@@ -122,7 +123,8 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
             snippets.delete(snippet);
         }
 
-        if (isWhitespace(lineLow.charAt(caret - 1)) || lineLow === "") {
+        // An empty line needs no case of its own: its only anchor has an empty prefix, which matches every snippet.
+        if (isWhitespace(lineLow.charAt(caret - 1))) {
             for (const snippet of snippets) {
                 const replaceEnd = lineLow.startsWith(snippet.prefixLow, caret)
                     ? caret + snippet.prefixLow.length

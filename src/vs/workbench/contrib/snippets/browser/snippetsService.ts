@@ -113,10 +113,10 @@ export class SnippetsService extends Disposable {
                         scopes: valid.language === undefined ? undefined : [valid.language],
                         source: extension.manifest.displayName ?? extension.manifest.name,
                     });
-                    // Stryker disable next-line ConditionalExpression: equivalent — an undefined scope never equals a language id
-                } else if (valid.language !== undefined) {
-                    known.scopes?.push(valid.language);
+                    continue;
                 }
+                // Stryker disable next-line ConditionalExpression: equivalent — an undefined scope never equals a language id
+                if (valid.language !== undefined) known.scopes?.push(valid.language);
             }
         }
         for (const [location, { path, scopes, source }] of byLocation) {

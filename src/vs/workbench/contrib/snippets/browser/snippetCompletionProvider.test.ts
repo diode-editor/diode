@@ -165,6 +165,44 @@ describe("SnippetCompletionProvider — upstream provideCompletionItems", () => 
         });
     });
 
+    it("inside a word no column is an anchor: `foo.ba` matches `o.bar` from the `.`, not from the `o`", async () => {
+        const { items } = setup([snippet("o.bar")]);
+        expect(ranges(await items("foo.ba|"))).toEqual({
+            "o.bar": { insert: createRange(3, 3, 3, 6), replace: createRange(3, 3, 3, 6) },
+        });
+    });
+
+    it("right after a non-word character the empty word is no anchor: `x.|` offers `.foo`, not `bar`", async () => {
+        const { items } = setup([snippet(".foo"), snippet("bar")]);
+        expect((await items("x.|")).map((item) => item.label)).toEqual([".foo"]);
+    });
+
+    it("off any word, the text from a non-word character is the prefix: `(|` → `(foo)` from the `(`", async () => {
+        const { items } = setup([snippet("(foo)")]);
+        expect(ranges(await items("(|"))).toEqual({
+            "(foo)": { insert: createRange(3, 0, 3, 1), replace: createRange(3, 0, 3, 1) },
+        });
+    });
+
+    it("the rest of the prefix right of the caret is replaced from an anchor past the line start too", async () => {
+        const { items } = setup([snippet(".foo")]);
+        expect(ranges(await items("x.fo|o"))).toEqual({
+            ".foo": { insert: createRange(3, 1, 3, 4), replace: createRange(3, 1, 3, 5) },
+        });
+    });
+
+    it("a whitespace anchor does not serve a prefix with whitespace only inside it", async () => {
+        const { items } = setup([snippet("a  ab")]);
+        expect(ranges(await items("x  ab|"))).toEqual({
+            "a  ab": { insert: createRange(3, 3, 3, 5), replace: createRange(3, 3, 3, 5) },
+        });
+    });
+
+    it("whitespace elsewhere on the line does not offer every snippet: only right before the caret", async () => {
+        const { items } = setup([snippet("for"), snippet("while")]);
+        expect((await items("x fo|")).map((item) => item.label)).toEqual(["for"]);
+    });
+
     it("whitespace before the text matches only a prefix that starts with whitespace", async () => {
         const { items } = setup([snippet("a b"), snippet(" ab")]);
         expect((await items("x  ab|")).map((item) => item.label)).toEqual(["a b", " ab"]);
@@ -218,6 +256,15 @@ describe("SnippetCompletionProvider — upstream provideCompletionItems", () => 
         expect(ranges(await setup([snippet("foo)")], pairs).items("(fo|)"))["foo)"]).toEqual({
             insert: createRange(3, 1, 3, 3),
             replace: createRange(3, 1, 3, 3),
+        });
+        // The pair's close is not right of the caret, or the match does not start at its open: kept.
+        expect(ranges(await setup([snippet("(foo)")], pairs).items("(fo|"))["(foo)"]).toEqual({
+            insert: createRange(3, 0, 3, 3),
+            replace: createRange(3, 0, 3, 3),
+        });
+        expect(ranges(await setup([snippet("(foo)")], pairs).items("y fo|)"))["(foo)"]).toEqual({
+            insert: createRange(3, 2, 3, 4),
+            replace: createRange(3, 2, 3, 4),
         });
         expect(ranges(await setup([snippet("(foo)")]).items("(fo|)"))["(foo)"]).toEqual({
             insert: createRange(3, 0, 3, 3),

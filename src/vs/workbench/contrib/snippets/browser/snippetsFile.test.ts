@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
-import { type Snippet, SnippetFile } from "./snippetsFile.ts";
+import { selectorChain, type Snippet, SnippetFile } from "./snippetsFile.ts";
 
 async function load(
     content: unknown,
@@ -43,6 +43,26 @@ describe("SnippetFile — the format of upstream snippetsFile.ts", () => {
         const { snippets } = await load({ S: { prefix: "s", body: ["a", "b"], description: ["one", "two"] } });
         expect(snippets[0].body).toBe("a\nb");
         expect(snippets[0].description).toBe("one\ntwo");
+    });
+
+    it("a description neither text nor a list, or none, is empty", async () => {
+        const { snippets } = await load({
+            A: { prefix: "a", body: "x", description: 5 },
+            B: { prefix: "b", body: "x" },
+        });
+        expect(snippets.map((s) => s.description)).toEqual(["", ""]);
+    });
+
+    it("trailing commas are fine, as upstream: no warning", async () => {
+        const log = makeLogger();
+        const { snippets } = await load('{ "S": { "prefix": "s", "body": "x", }, }', undefined, log);
+        expect(snippets.map((s) => s.prefix)).toEqual(["s"]);
+        expect(log.warn).not.toHaveBeenCalled();
+    });
+
+    it("a group's entry that is not an object is skipped, the rest of the group kept", async () => {
+        const { snippets } = await load({ Group: { Broken: null, S: { prefix: "s", body: "x" } } });
+        expect(snippets.map((s) => s.name)).toEqual(["S"]);
     });
 
     it("an array prefix gives one snippet per prefix; the lower-cased one is kept for matching", async () => {
@@ -117,6 +137,10 @@ describe("SnippetFile — the format of upstream snippetsFile.ts", () => {
 });
 
 describe("SnippetFile.select — upstream _scopeSelect", () => {
+    it("the selector chain of `a.b.c` is `a.b.c`, `a.b`, `a`", () => {
+        expect(selectorChain("a.b.c")).toEqual(["a.b.c", "a.b", "a"]);
+    });
+
     it("a snippet without scopes is for every language; with scopes only for theirs", async () => {
         const { file } = await load({
             Any: { prefix: "any", body: "x" },
@@ -166,6 +190,10 @@ describe("Snippet.isFileIncluded — upstream include/exclude", () => {
     it("an empty string is no pattern; an empty `include` array lets no file in", async () => {
         expect((await snippet("", "")).isFileIncluded("/p/a.ts")).toBe(true);
         expect((await snippet([])).isFileIncluded("/p/a.ts")).toBe(false);
+    });
+
+    it("one matching pattern of several excludes the file", async () => {
+        expect((await snippet(undefined, ["other.ts", "a.ts"])).isFileIncluded("/p/a.ts")).toBe(false);
     });
 
     it("empty patterns inside a list are ignored", async () => {

@@ -41,9 +41,9 @@ export class Snippet {
         const fileName = path.slice(path.lastIndexOf("/") + 1);
         const matches = (pattern: string): boolean =>
             matchGlob(pattern.toLowerCase(), (pattern.includes("/") ? path : fileName).toLowerCase());
-        if (this.exclude?.some((pattern) => pattern !== "" && matches(pattern)) === true) return false;
-        if (this.include === undefined) return true;
-        return this.include.some((pattern) => pattern !== "" && matches(pattern));
+        // Upstream drops blank patterns; a blank glob matches only an empty name, and a document's never is.
+        if (this.exclude?.some(matches) === true) return false;
+        return this.include?.some(matches) ?? true;
     }
 }
 
@@ -58,6 +58,7 @@ interface IJsonSnippet {
 }
 
 function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+    // Stryker disable next-line ConditionalExpression: equivalent — a primitive that passes yields no snippet: neither it nor its entries have a `body`
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
