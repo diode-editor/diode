@@ -68,6 +68,7 @@ class SnippetActionProvider implements CodeActionProvider {
         const offers = await this.offer(editor, request.range);
         this.offered.clear();
         return offers.map(({ title, apply }) => {
+            // Stryker disable next-line UpdateOperator: equivalent — the ids only need to differ from the earlier answers
             const id = String(++this.lastId);
             this.offered.set(id, { uri: request.uri, versionId: request.versionId, apply });
             return { id, title, kind: KIND };

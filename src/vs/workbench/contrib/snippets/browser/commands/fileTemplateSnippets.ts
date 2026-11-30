@@ -5,9 +5,9 @@ import {
 } from "../../../../../editor/common/languages/iLanguageService.ts";
 import type { CommandAction } from "../../../../../platform/actions/common/commandAction.ts";
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
+import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
 import type { QuickPickSessionItem } from "../../../../browser/parts/quickinput/quickPickSession.ts";
-import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { pickOne } from "../snippetPicker.ts";
 import { type Snippet, snippetPathOf } from "../snippetsFile.ts";
 import { compare, SnippetsServiceDIToken } from "../snippetsService.ts";

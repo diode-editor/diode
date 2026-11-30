@@ -126,7 +126,7 @@ describe("snippet code actions", () => {
         });
     });
 
-    it("applied by id: an offered one goes in, an unknown id does nothing", async () => {
+    it("applied by id: one of the last answer goes in; an unknown id, or one of an earlier answer, does nothing", async () => {
         app = startSnippetsApp({ text: "", snippets: SNIPPETS });
         const registry = app.harness.container.get(LanguageFeaturesServiceDIToken).codeActionProvider;
         const pane = app.pane();
@@ -137,8 +137,11 @@ describe("snippet code actions", () => {
             range: createRange(0, 0, 0, 0),
         };
         const [item] = await getCodeActions(registry, pane, request, CancellationTokenNone);
+        const [latest] = await getCodeActions(registry, pane, request, CancellationTokenNone);
         await expect(item.provider.applyCodeAction("unknown")).resolves.toBe(false);
-        await expect(item.provider.applyCodeAction(item.action.id)).resolves.toBe(true);
+        await expect(item.provider.applyCodeAction(item.action.id)).resolves.toBe(false);
+        expect(pane.getText()).toBe("");
+        await expect(latest.provider.applyCodeAction(latest.action.id)).resolves.toBe(true);
         expect(pane.getText()).toBe("Dear name,\n");
     });
 
