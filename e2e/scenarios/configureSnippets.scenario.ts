@@ -47,10 +47,11 @@ export default defineScenario({
         await editor.sendKey("Ctrl+S");
         await editor.waitForText((text) => text.includes("typescript.json ×"));
 
-        await editor.sendKey("Ctrl+Shift+Tab");
+        await editor.sendKey("Ctrl+PageUp");
         await editor.waitForText((text) => text.includes("const items") && !text.includes('"Hello"'));
         await editor.sendKey("Ctrl+End");
         await editor.sendText("hel");
+        await editor.sendKey("Ctrl+Space");
         await editor.waitForText((text) => /hello\s+Hello/.test(text));
         await editor.capture("user-snippet-suggested");
 

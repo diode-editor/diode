@@ -126,6 +126,8 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         start({
             userFiles: {
                 "markdown.json": "{}",
+                // A language not registered: named by its id.
+                "zzz.json": "{}",
                 "b.code-snippets": JSON.stringify({
                     One: { prefix: "1", body: "1", scope: "markdown,json,unknown" },
                     Two: { prefix: "2", body: "2", scope: "typescript,go,rust" },
@@ -140,11 +142,13 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
             /b\.code-snippets\s+\(Markdown, JSON, TypeScript, Go, Rust\.\.\.\)/.test(row),
         );
         const markdown = frame.findIndex((row) => /markdown\.json\s+\(Markdown\)/.test(row));
+        const zzz = frame.findIndex((row) => /zzz\.json\s+\(zzz\)/.test(row));
         const newGlobal = frame.findIndex((row) => row.includes("New Global Snippets file..."));
-        expect([a, b, markdown, newGlobal].every((index) => index >= 0)).toBe(true);
+        expect([a, b, markdown, zzz, newGlobal].every((index) => index >= 0)).toBe(true);
         expect(a).toBeLessThan(b);
         expect(b).toBeLessThan(markdown);
-        expect(markdown).toBeLessThan(newGlobal);
+        expect(markdown).toBeLessThan(zzz);
+        expect(zzz).toBeLessThan(newGlobal);
         expect(frame.some((row) => /^\W*markdown\s+\(Markdown\)/.test(row.trim()))).toBe(false);
     });
 
