@@ -622,7 +622,10 @@
   `ILanguageFeaturesService.inlineCompletionsProvider` (тип
   `editor/common/languages/iInlineCompletionSource.ts`); UI — contrib `inlineCompletions`
   (`InlineCompletionsService`: авто-запрос на правку с дебаунсом 50 мс, latest-wins
-  (`LatestRequest`), локальное сжатие/рост ghost при совпадающем наборе; рендер —
+  (`LatestRequest`), локальное сжатие/рост ghost при совпадающем наборе; правка, которая вписала в диапазон
+  подсказки ровно её текст, подсказку гасит — `inlineCompletionIsVisible` эталона: сессия помнит длину строки
+  правее диапазона, и правки у диапазона растят его, как `withEdit` (у LemMinX на `>` приходят и
+  `insertSnippet("$0</tag>")`, и inline-подсказка `</tag>`, иначе тег рисовался дважды); рендер —
   `EditorElement.setGhostText`: хвост строки каретки + собственные view zones; Tab
   `editor.action.inlineSuggest.commit` / Esc `.hide`, ключи `inlineSuggestionVisible` и
   `inlineSuggestionHasIndentationLessThanTabSize` — имена дословно vscode). **Отмена**: запрос несёт

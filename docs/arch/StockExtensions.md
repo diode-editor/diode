@@ -63,6 +63,19 @@
   разрыв `SnippetTextEdit` — шум `vscode-languageclient`, в матрице он уже `ok`. Рядом с
   `timonwong.shellcheck` каждая диагностика ShellCheck двоится — так и в VS Code, сказано в readme
   записи. Смоук — undercurl SC2086 и hover на функции из `source`-файла; демо — `bash-ide`.
+- **`redhat.vscode-xml`** (#1305, сайт#70) — XML 0.30.0, пять платформенных записей с нативным LemMinX
+  (`server/lemminx-*`, GraalVM native image), как у ruff; Java не нужна. Universal-сборка — только Java-сервер,
+  в реестр не взята; `0.30.2026112808` из issue — pre-release. При Java на PATH расширение само выбирает
+  Java-сервер из того же vsix (`xml.server.preferBinary: false`, как в VS Code). Тост о телеметрии Red Hat
+  смоук и демо гасят `redhat.telemetry.enabled: false`, как у YAML. Грабли:
+  - **Авто-закрытие рисовалось дважды.** На `>` расширение зовёт `insertSnippet("$0</extra>")` после
+    каретки, а сервер ещё и отвечает inline-подсказкой `</extra>`: призрак оставался рядом со вставленным
+    тегом, Tab вставил бы его второй раз. Теперь правка, вписавшая в диапазон подсказки ровно её текст,
+    гасит призрак, как `inlineCompletionIsVisible` эталона ([Extensions.md](Extensions.md)). Гейт
+    `engines.diode: ">=0.21.1"`.
+
+  `XML: Open XML Documentation` — webview, в `limits`. Смоук — undercurl `ETagRequired` и одно `</extra>`
+  после набора `<extra>`; демо — `xml-lemminx`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
