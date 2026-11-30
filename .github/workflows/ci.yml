@@ -159,6 +159,9 @@ jobs:
       # Stock .vsix between runs: open-vsx stalls fail the stock extension suites' beforeAll.
       - uses: ./.github/actions/stock-vsix-cache
 
+      # Maven plugins for the redhat.java suites: a Central hiccup otherwise leaves `Java: Warning` for the whole job.
+      - uses: ./.github/actions/maven-cache
+
       - run: npm run test:coverage
 
       # Post (or update) a comment with the coverage table and the uncovered
@@ -213,6 +216,9 @@ jobs:
 
       # Stock .vsix between runs: an open-vsx stall in the dry run fails the whole gate.
       - uses: ./.github/actions/stock-vsix-cache
+
+      # Maven plugins for the redhat.java suites: a Central hiccup otherwise leaves `Java: Warning` for the whole job.
+      - uses: ./.github/actions/maven-cache
 
       # Incremental mode: the results of the previous push of this same branch live in
       # reports/stryker-incremental.json, and a mutant whose code and killing test
@@ -400,6 +406,11 @@ jobs:
 
       # Stock .vsix for sea-install between runs (the cache key carries the OS).
       - uses: ./.github/actions/stock-vsix-cache
+
+      # Maven plugins for the redhat.java suites and scenarios (Linux only): a Central hiccup otherwise
+      # leaves `Java: Warning` for the whole job.
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/maven-cache
 
       # Sequential run in CI (as before parallelization): determinism on shared
       # runners matters more than speed, since several SEA/PTY processes on a weak
