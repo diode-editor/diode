@@ -10,6 +10,7 @@ const SNIPPETS = {
         Bold: { prefix: "bold", body: "<b>$TM_SELECTED_TEXT</b>$0" },
         Quote: { body: '"${SELECTION}"', description: "No prefix, by name" },
         Plain: { prefix: "plain", body: "plain $0" },
+        Stamp: { prefix: "stamp", body: "$CURRENT_YEAR $0" },
         Page: { prefix: "page", body: "<p>$TM_SELECTED_TEXT</p>", isFileTemplate: true },
     },
 };
@@ -36,8 +37,9 @@ describe("editor.action.surroundWithSnippet", () => {
         const frame = app.screen();
         expect(frame).toMatch(/bold\s+Bold/);
         expect(frame).toContain("Quote");
-        // No selection variable; a file template.
+        // No selection variable, another variable; a file template.
         expect(frame).not.toContain("plain");
+        expect(frame).not.toContain("stamp");
         expect(frame).not.toContain("page");
         app.harness.testApp.sendKey("Enter");
         await vi.waitFor(() => {
@@ -59,12 +61,16 @@ describe("editor.action.surroundWithSnippet", () => {
 
     it("Escape wraps nothing", async () => {
         start("word");
-        app.pane().viewState.selections = [createSelection(0, 0, 0, 4)];
-        await openPicker();
-        app.harness.testApp.sendKey("Escape");
+        app.harness.testApp.sendKey("Shift+End");
+        // The precondition's keys are read on the next key.
+        app.harness.testApp.sendKey("Shift+End");
+        const run = app.harness.commands.execute("editor.action.surroundWithSnippet");
         await vi.waitFor(() => {
-            expect(app.screen()).not.toContain("Select a snippet");
+            expect(app.screen()).toContain("Select a snippet");
         });
+        app.harness.testApp.sendKey("Escape");
+        await expect(run).resolves.toBeUndefined();
+        expect(app.screen()).not.toContain("Select a snippet");
         expect(app.pane().getText()).toBe("word");
     });
 
@@ -87,7 +93,6 @@ describe("editor.action.surroundWithSnippet", () => {
 
         // A selection by keys: the precondition's keys are read on a key.
         app.harness.testApp.sendKey("Shift+End");
-        // The keys still say writable: the command itself checks the editor.
         app.pane().readOnly = true;
         await app.harness.commands.execute("editor.action.surroundWithSnippet");
         expect(app.screen()).not.toContain("Select a snippet");

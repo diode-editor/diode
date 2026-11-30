@@ -32,14 +32,25 @@ function argsFromUser(arg: unknown): { snippet?: string; name?: string; langId?:
  * without it), else one picked from the file's language. It goes in at every caret, merged into a snippet session the
  * caret is in. Deviation: the file's language is the document's; upstream takes the embedded one at the caret.
  */
-async function insertSnippet(accessor: ServiceAccessor, arg: unknown): Promise<void> {
-    const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
-    // `editorReadonly` is of the focused editor: an extension may call this with the focus elsewhere.
-    if (editor === null || editor.readOnly) return;
+async function insertSnippet(accessor: ServiceAccessor, editor: TextEditorPane, arg: unknown): Promise<void> {
     const args = argsFromUser(arg);
     const template = args.snippet ?? (await snippetTemplate(accessor, editor, args));
     if (template === undefined) return;
     insertAtSelections(snippetVariableServices(accessor), editor, template);
+}
+
+/**
+ * A snippet command's `run`: `run` with the active editor if it takes edits, nothing otherwise. `editorReadonly` is of
+ * the focused editor, and an extension may call a command with the focus elsewhere.
+ */
+export function inWritableEditor(
+    run: (accessor: ServiceAccessor, editor: TextEditorPane, ...args: unknown[]) => Promise<void>,
+): (accessor: ServiceAccessor, ...args: unknown[]) => Promise<void> {
+    return async (accessor, ...args) => {
+        const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
+        if (editor === null || editor.readOnly) return;
+        await run(accessor, editor, ...args);
+    };
 }
 
 /** What the snippet variables of a command's insert are read from. */
@@ -97,7 +108,7 @@ const insertSnippetAction: CommandAction = {
     shortTitle: "Insert Snippet",
     // Upstream `precondition: EditorContextKeys.writable`.
     enablement: "!editorReadonly",
-    run: insertSnippet,
+    run: inWritableEditor(insertSnippet),
 };
 
 export const SNIPPETS_ACTIONS: readonly CommandAction[] = [insertSnippetAction];

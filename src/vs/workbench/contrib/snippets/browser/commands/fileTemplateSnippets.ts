@@ -7,12 +7,12 @@ import type { CommandAction } from "../../../../../platform/actions/common/comma
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
 import type { QuickPickSessionItem } from "../../../../browser/parts/quickinput/quickPickSession.ts";
-import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
+import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { pickOne } from "../snippetPicker.ts";
 import { type Snippet, snippetPathOf } from "../snippetsFile.ts";
 import { compare, SnippetsServiceDIToken } from "../snippetsService.ts";
 
-import { applySnippetAt, snippetVariableServices } from "./insertSnippet.ts";
+import { applySnippetAt, inWritableEditor, snippetVariableServices } from "./insertSnippet.ts";
 
 export const FILL_FILE_WITH_SNIPPET_ID = "workbench.action.populateFileFromSnippet";
 
@@ -51,9 +51,7 @@ function templatePicks(languages: ILanguageService, snippets: readonly Snippet[]
  * opens anyway and says so (upstream does nothing); a template without a language keeps the file's (upstream sets
  * plain text); a read-only editor is left alone.
  */
-async function fillFileWithSnippet(accessor: ServiceAccessor): Promise<void> {
-    const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
-    if (editor === null || editor.readOnly) return;
+async function fillFileWithSnippet(accessor: ServiceAccessor, editor: TextEditorPane): Promise<void> {
     const snippets = await accessor.get(SnippetsServiceDIToken).getSnippets(undefined, snippetPathOf(editor.uri), {
         includeNoPrefixSnippets: true,
         fileTemplateSnippets: true,
@@ -78,5 +76,5 @@ export const fillFileWithSnippetAction: CommandAction = {
     id: FILL_FILE_WITH_SNIPPET_ID,
     title: "Snippets: Fill File with Snippet",
     shortTitle: "Fill File with Snippet",
-    run: fillFileWithSnippet,
+    run: inWritableEditor(fillFileWithSnippet),
 };

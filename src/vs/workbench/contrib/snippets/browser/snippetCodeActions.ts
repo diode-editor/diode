@@ -63,6 +63,7 @@ class SnippetActionProvider implements CodeActionProvider {
     public async provideCodeActions(request: ICodeActionRequest): Promise<readonly ICoreCodeAction[]> {
         // Ours are only for the editor the menu is of: the snippet goes in there.
         const editor = this.editors.getActiveEditor();
+        // Stryker disable next-line OptionalChaining: equivalent — `getCodeActions` makes a provider's throw no actions, as this returns
         if (editor?.uri.toString() !== request.uri) return [];
         const offers = await this.offer(editor, request.range);
         this.offered.clear();

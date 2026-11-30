@@ -2,12 +2,11 @@ import type { CommandAction } from "../../../../../platform/actions/common/comma
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
 import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
-import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
 import { pickSnippet } from "../snippetPicker.ts";
 import { type Snippet, snippetPathOf } from "../snippetsFile.ts";
 import { type SnippetsService, SnippetsServiceDIToken } from "../snippetsService.ts";
 
-import { insertAtSelections, snippetVariableServices } from "./insertSnippet.ts";
+import { insertAtSelections, inWritableEditor, snippetVariableServices } from "./insertSnippet.ts";
 
 export const SURROUND_WITH_SNIPPET_ID = "editor.action.surroundWithSnippet";
 
@@ -31,10 +30,7 @@ export async function getSurroundableSnippets(
  * Upstream `SurroundWithSnippetEditorAction`: the picked snippet goes in at every selection, the selection being its
  * `TM_SELECTED_TEXT`. Deviation: with no such snippet the picker opens anyway and says so; upstream does nothing.
  */
-async function surroundWithSnippet(accessor: ServiceAccessor): Promise<void> {
-    const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
-    // The precondition is of the focused editor: an extension may call this with the focus elsewhere.
-    if (editor === null || editor.readOnly) return;
+async function surroundWithSnippet(accessor: ServiceAccessor, editor: TextEditorPane): Promise<void> {
     const snippets = await getSurroundableSnippets(accessor.get(SnippetsServiceDIToken), editor);
     const picked = await pickSnippet(accessor.get(QuickInputServiceDIToken), snippets);
     if (picked === undefined) return;
@@ -47,5 +43,5 @@ export const surroundWithSnippetAction: CommandAction = {
     shortTitle: "Surround with Snippet...",
     // Upstream `precondition: writable && hasNonEmptySelection`.
     enablement: "!editorReadonly && editorHasSelection",
-    run: surroundWithSnippet,
+    run: inWritableEditor(surroundWithSnippet),
 };

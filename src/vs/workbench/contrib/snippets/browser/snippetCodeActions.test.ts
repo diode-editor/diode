@@ -54,6 +54,7 @@ describe("snippet code actions", () => {
         expect(menu).toMatch(/Surround With: Bold\s+refactor\.surround/);
         expect(menu).not.toContain("Surround With: Plain");
         expect(menu).not.toContain("Letter");
+        expect(menu).not.toContain("More...");
         app.harness.testApp.sendKey("Enter");
         await vi.waitFor(() => {
             expect(drawSelections(app.pane())).toBe("<b>word</b>|");
@@ -96,6 +97,24 @@ describe("snippet code actions", () => {
         expect(app.screen()).toContain(hidden);
     });
 
+    it("four: all of them, no overflow action", async () => {
+        const four = Object.fromEntries(["A", "B", "C", "D"].map((name) => [`Wrap ${name}`, surround(name)]));
+        app = startSnippetsApp({ text: "word", snippets: { plaintext: four } });
+        app.harness.testApp.sendKey("Shift+End");
+        const menu = await openMenu();
+        expect(menu).toContain("Surround With: Wrap D");
+        expect(menu).not.toContain("More...");
+    });
+
+    it("of kind refactor.surround: not among the source actions", async () => {
+        app = startSnippetsApp({ text: "word", snippets: SNIPPETS });
+        app.harness.testApp.sendKey("Shift+End");
+        void app.harness.commands.execute("editor.action.sourceAction");
+        await vi.waitFor(() => {
+            expect(app.screen()).toContain("No source actions available");
+        });
+    });
+
     it("editor.snippets.codeActions.enabled: false — none in the menu; true again brings them back", async () => {
         app = startSnippetsApp({ text: "", snippets: SNIPPETS });
         const configuration = app.harness.container.get(IConfigurationServiceDIToken);
@@ -105,6 +124,37 @@ describe("snippet code actions", () => {
         await vi.waitFor(async () => {
             expect(await openMenu()).toContain("Start with: Letter");
         });
+    });
+
+    it("applied by id: an offered one goes in, an unknown id does nothing", async () => {
+        app = startSnippetsApp({ text: "", snippets: SNIPPETS });
+        const registry = app.harness.container.get(LanguageFeaturesServiceDIToken).codeActionProvider;
+        const pane = app.pane();
+        const request = {
+            uri: pane.uri.toString(),
+            languageId: pane.languageId,
+            versionId: pane.model.document.versionId,
+            range: createRange(0, 0, 0, 0),
+        };
+        const [item] = await getCodeActions(registry, pane, request, CancellationTokenNone);
+        await expect(item.provider.applyCodeAction("unknown")).resolves.toBe(false);
+        await expect(item.provider.applyCodeAction(item.action.id)).resolves.toBe(true);
+        expect(pane.getText()).toBe("Dear name,\n");
+    });
+
+    it("with no editor, an offered action does not apply", async () => {
+        app = startSnippetsApp({ text: "", snippets: SNIPPETS });
+        const registry = app.harness.container.get(LanguageFeaturesServiceDIToken).codeActionProvider;
+        const pane = app.pane();
+        const request = {
+            uri: pane.uri.toString(),
+            languageId: pane.languageId,
+            versionId: pane.model.document.versionId,
+            range: createRange(0, 0, 0, 0),
+        };
+        const [item] = await getCodeActions(registry, pane, request, CancellationTokenNone);
+        await app.harness.commands.execute("workbench.action.closeAllEditors");
+        await expect(item.provider.applyCodeAction(item.action.id)).resolves.toBe(false);
     });
 
     it("an action offered for another version of the file, or for another file, does not apply", async () => {
