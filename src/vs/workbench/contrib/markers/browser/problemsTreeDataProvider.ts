@@ -75,7 +75,9 @@ export class ProblemsTreeDataProvider implements ITreeDataProvider<ProblemNode> 
         const start = element.marker.range.start;
         return {
             label: [
-                element.marker.message,
+                // A row is one line: the lines of a message (Tinymist's `Hint:`) are joined by a space, as VS Code's
+                // single-line message mode does, not glued together by the row.
+                element.marker.message.replace(/\s*[\r\n]+\s*/g, " "),
                 markerOriginLabel(element.marker),
                 `[Ln ${start.line + 1}, Col ${start.character + 1}]`,
             ]

@@ -111,6 +111,17 @@ describe("ProblemsComponent", () => {
         expect(screen).toContain("[Ln 2, Col 1]");
     });
 
+    it("a multi-line message is one row with its lines joined by a space (Tinymist's hints)", async () => {
+        markerService.changeOne("settings", RESOURCE, [
+            warning("`#` is not valid in code\nHint: in code mode\r\n  Hint: remove it"),
+        ]);
+        await settleMarkers();
+        testApp.render();
+        expect(testApp.backend.screenToString()).toContain(
+            "`#` is not valid in code Hint: in code mode Hint: remove it",
+        );
+    });
+
     it("diode.icons.nerdFont: severity icons redraw live, both ways", async () => {
         // Before any marker the tree is detached: a switch there is harmless.
         await switchIcons(false);

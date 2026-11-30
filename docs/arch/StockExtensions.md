@@ -77,6 +77,20 @@
 
   `XML: Open XML Documentation` — webview, в `limits`. Смоук — undercurl `ETagRequired` и одно `</extra>`
   после набора `<extra>`; демо — `xml-lemminx`.
+- **`myriad-dreamin.tinymist`** (#1309, сайт#74) — Tinymist Typst 0.15.12, шесть платформенных записей с нативным
+  `out/tinymist` (сервер, компилятор Typst и typstyle), как у ruff; тулчейна нет. В манифесте только
+  `onWebviewPanel:typst-preview`, встаёт расширение при открытии `.typ` по неявному событию языка. Грабли:
+  - **Активация падала.** `activate()` без проверки зовёт `languages.registerDocumentDropEditProvider` и
+    `registerDocumentPasteEditProvider` — теперь обе no-op. Гейт `engines.diode: ">=0.21.1"`.
+  - **Многострочные сообщения в Problems склеивались** (`…in codeHint: …`): строка дерева однострочная, и
+    переводы строк теперь заменяются пробелом, как в однострочном режиме Problems эталона. Hover показывает их
+    строками.
+  - **Enter в `.typ` — команда `tinymist.onEnter`**: запрос к серверу, потом `default:type "\n"` в текущую
+    позицию. Набор, пришедший до ответа, обгоняет перевод строки (и в VS Code) — сценарий ждёт новую строку.
+
+  `*strong*` и `_emphasis_` жирные и курсивные только по семантическим токенам — это признак живого сервера.
+  Превью, Symbol/Content и прочие панели — webview, в `limits`; деревья Tool/Package/Label работают. Смоук —
+  жирный `*Strong*`, Export PDF рядом с файлом, `#tab` → `table`, undercurl; демо — `tinymist`.
 - **`GraphQL.vscode-graphql`** (#1306, сайт#71) — GraphQL 1.0.1, universal: сервер `graphql-language-service-server`
   на Node.js внутри vsix, тулчейна нет; работает на выпущенном 0.21.0, гейта нет. Язык `graphql`, грамматика и
   инъекция в `gql`-шаблоны JS/TS живут в зависимости `GraphQL.vscode-graphql-syntax` (`extensionDependencies`) —

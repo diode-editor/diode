@@ -44,6 +44,7 @@ import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
+import { TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
 
@@ -203,6 +204,58 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     () => app.session.captureFrame(),
                     (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
                     { describe: "undercurl squiggle from pyrefly", timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", PLATFORM-SPECIFIC vsix with the native `out/tinymist` (language server, Typst compiler,
+        // typstyle): no toolchain. activate() registers drop and paste edit providers without checking for the
+        // functions: before they were accepted as no-ops the activation failed and nothing worked.
+        id: TINYMIST_ID,
+        expectFiles: ["package.json", "out/extension.js", "out/tinymist"],
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "typst-project");
+            cpSync(TYPST_SAMPLE_DIR, project, { recursive: true });
+            const main = join(project, "main.typ");
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [project, main] });
+            const { session } = app;
+            try {
+                // `*Strong*` is bold only through the server's semantic tokens: the grammar leaves it plain.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => {
+                        const at = findTextCell(frame, "*Strong*");
+                        return at !== null && (frame.cells[at.y * frame.cols + at.x].style & StyleFlags.Bold) !== 0;
+                    },
+                    { describe: "*Strong* drawn bold by Tinymist", timeoutMs: 180_000, intervalMs: 500 },
+                );
+
+                await session.executeCommand("tinymist.exportCurrentPdf");
+                await waitUntil(
+                    () => existsSync(join(project, "main.pdf")),
+                    (exists) => exists,
+                    { describe: "main.pdf next to main.typ", timeoutMs: 60_000, intervalMs: 500 },
+                );
+                await session.executeCommand("notifications.clearAll");
+
+                // Key by key, as a user types: `#tab` offers `table`.
+                await session.key("Ctrl+End");
+                for (const key of ["#", "t", "a", "b"]) await session.key(key);
+                await session.waitForNode("#suggestWidget", { timeoutMs: 30_000 });
+                await session.waitForText((t) => t.includes("table"), { timeoutMs: 30_000 });
+                await session.key("Escape");
+                for (let i = 0; i < "#tab".length; i++) await session.key("Backspace");
+
+                // An unclosed parenthesis → Typst's syntax error as an undercurl.
+                await session.text("#let x = (1 +");
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl from Tinymist", timeoutMs: 60_000, intervalMs: 500 },
                 );
             } finally {
                 await app.dispose();
