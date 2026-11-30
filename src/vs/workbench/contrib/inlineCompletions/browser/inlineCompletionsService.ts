@@ -352,13 +352,11 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         lineContent: string,
     ): IInlineSession | null {
         let startCharacter = caret.character;
-        let endCharacter = caret.character;
         if (item.range !== undefined) {
             const range = item.range;
             if (range.start.line !== caret.line || range.end.line !== caret.line) return null;
             if (range.start.character > caret.character || range.end.character < caret.character) return null;
             startCharacter = range.start.character;
-            endCharacter = range.end.character;
         }
         const text = textOf(item);
         const { insertText } = text;
@@ -366,7 +364,13 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         if (!(item.filterText ?? insertText).startsWith(typed)) return null;
         if (!insertText.startsWith(typed)) return null;
         if (insertText.length === typed.length) return null;
-        return { editor, line: caret.line, startCharacter, ...text, tailLength: lineContent.length - endCharacter };
+        return {
+            editor,
+            line: caret.line,
+            startCharacter,
+            ...text,
+            tailLength: lineContent.length - (item.range?.end.character ?? caret.character),
+        };
     }
 
     /** `null` means the session is broken. The rest of the line RIGHT of the cursor does not count: it shifts right past the ghost. */
