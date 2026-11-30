@@ -126,9 +126,14 @@ export class SnippetsService extends Disposable {
 
     /**
      * Upstream `getSnippets` + `_filterAndSortSnippets` without the usage recency and the disabled snippets (no UI for
-     * either yet): the snippets with a prefix for `languageId` that the file at `path` includes, by source, then name.
+     * either yet): the snippets for `languageId` that the file at `path` includes (any file without one), by source,
+     * then name; those without a prefix only with `includeNoPrefixSnippets`.
      */
-    public async getSnippets(languageId: string, path: string): Promise<Snippet[]> {
+    public async getSnippets(
+        languageId: string,
+        path: string | undefined,
+        options: { readonly includeNoPrefixSnippets?: boolean } = {},
+    ): Promise<Snippet[]> {
         const selectors = selectorChain(languageId);
         const files = [...this.files.values()].filter(
             (file) => file.defaultScopes === undefined || file.defaultScopes.some((scope) => selectors.includes(scope)),
@@ -137,7 +142,11 @@ export class SnippetsService extends Disposable {
         const result: Snippet[] = [];
         for (const file of files) file.select(languageId, result);
         return result
-            .filter((snippet) => snippet.prefix !== "" && snippet.isFileIncluded(path))
+            .filter(
+                (snippet) =>
+                    (options.includeNoPrefixSnippets === true || snippet.prefix !== "") &&
+                    (path === undefined || snippet.isFileIncluded(path)),
+            )
             .sort((a, b) => compare(a.source, b.source) || compare(a.name, b.name));
     }
 }

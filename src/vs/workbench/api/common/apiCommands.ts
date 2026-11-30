@@ -1,7 +1,7 @@
 import type * as vscode from "vscode";
 
 import { toVscodeRange } from "./extHostTypeConverters.ts";
-import { DocumentLink, Position, Range, SnippetString, Uri } from "./vscodeTypes.ts";
+import { DocumentLink, Position, Range, Uri } from "./vscodeTypes.ts";
 import type { IWireExecutedDocumentLink } from "./wireTypes.ts";
 import type { IDocumentReference } from "./workspaceNamespace.ts";
 
@@ -25,7 +25,6 @@ export interface IApiCommandsDeps {
         itemResolveCount: number | undefined,
     ): Promise<(vscode.CodeAction | vscode.Command)[]>;
     executeHoverProvider(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.Hover[]>;
-    getActiveTextEditor(): vscode.TextEditor | undefined;
     /** The core's own command, bypassing the API commands. */
     executeHostCommand(id: string, args: readonly unknown[]): Thenable<unknown>;
 }
@@ -42,19 +41,7 @@ export function createApiCommands(deps: IApiCommandsDeps): ReadonlyMap<string, A
         ...["vscode.executeHoverProvider", "vscode.experimental.executeHoverProvider_recursive"].map(
             (id): [string, ApiCommandHandler] => [id, (...args) => executeHoverProvider(deps, id, args)],
         ),
-        ["editor.action.insertSnippet", (...args) => insertSnippet(deps, args)],
     ]);
-}
-
-/**
- * Upstream's `InsertSnippetAction` with an inline `snippet`, on top of `TextEditor.insertSnippet`.
- * Deviation: `langId` + `name` look up contributed snippets upstream, and we have none: nothing happens.
- */
-async function insertSnippet(deps: IApiCommandsDeps, args: readonly unknown[]): Promise<void> {
-    const snippet = (args[0] as { readonly snippet?: unknown } | null | undefined)?.snippet;
-    const editor = deps.getActiveTextEditor();
-    if (typeof snippet !== "string" || editor === undefined) return;
-    await editor.insertSnippet(new SnippetString(snippet));
 }
 
 /**

@@ -1653,7 +1653,9 @@ builtin `diode-lsp-typescript` (см. «Builtin LSP-клиент» выше) и�
   шагом undo вместе с кареткой на первой позиции и раскрывает её; чужая версия, read-only или закрытый
   редактор, перекрытые диапазоны — `false` без правки. Дальше редактор в сниппет-сессии: Tab/Shift+Tab по
   позициям, набор во все зеркала, `$0` и Esc завершают (#1032, [Editor.md](Editor.md#editorcontribsnippet-сниппеты)).
-  `editor.action.insertSnippet {snippet}` идёт тем же путём через `TextEditor.insertSnippet`.
+  `editor.action.insertSnippet` — ядровая команда (`contrib/snippets/browser/commands/insertSnippet.ts`), в
+  субпроцессе своей копии нет: `executeCommand` расширения уходит в ядро с аргументами как есть
+  ([EditorWidgets.md](workbench/EditorWidgets.md#сниппеты-расширений-contributessnippets)).
 - **Клавиши ждут текстовую команду расширения** (отступление от эталона). `registerTextEditorCommand`
   помечает регистрацию `textEditor: true`; пока прокси не получил ответ, `attachKeyboardInputHold`
   (`keyboardInputHold.ts`) держит клавиши в capture на корне и затем прогоняет их в порядке нажатия. Иначе
