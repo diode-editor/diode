@@ -198,12 +198,12 @@ async function configureSnippets(accessor: ServiceAccessor): Promise<void> {
                 ),
         });
     }
-    const future: IConfigurePick[] = [];
-    for (const language of languages.getRegisteredLanguageIds()) {
+    const byId = [...languages.getRegisteredLanguageIds()].sort((a, b) => a.localeCompare(b));
+    for (const language of byId) {
         const name = languages.getLanguageDisplayName(language);
         if (name === undefined || languagesWithFile.has(language)) continue;
         const location = nodePath.join(snippetsHome, `${language}.json`);
-        future.push({
+        items.push({
             label: language,
             description: `(${name})`,
             run: async () => {
@@ -213,8 +213,6 @@ async function configureSnippets(accessor: ServiceAccessor): Promise<void> {
             },
         });
     }
-    future.sort((a, b) => a.label.localeCompare(b.label));
-    items.push(...future);
 
     const picked = await pickOne(accessor.get(QuickInputServiceDIToken), {
         placeholder: "Select Snippets File or Create Snippets",

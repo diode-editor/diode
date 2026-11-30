@@ -175,7 +175,12 @@ export class SnippetsService extends Disposable {
      * a listing that a later one overtook is dropped. A folder that does not exist yet has no files until it appears.
      */
     private initFolderSnippets(source: SnippetSource, folder: string, bucket: DisposableStore): void {
-        const owned = new Set<string>();
+        // The folder's files are those directly in it: no extension's file lives in a snippets folder.
+        const forget = (): void => {
+            for (const location of this.files.keys()) {
+                if (nodePath.dirname(location) === folder) this.files.delete(location);
+            }
+        };
         const listing = bucket.add(new LatestRequest());
         const rescan = (): void => {
             const ticket = listing.start();
@@ -183,13 +188,10 @@ export class SnippetsService extends Disposable {
                 if (ticket.isStale()) return;
                 // Stryker disable next-line CallExpression: equivalent, the listing applies synchronously after the check, so a later `start` cancelling this ticket changes nothing
                 ticket.done();
-                for (const location of owned) this.files.delete(location);
-                owned.clear();
+                forget();
                 for (const name of names) {
                     const file = this.folderFile(source, nodePath.join(folder, name));
-                    if (file === undefined) continue;
-                    this.files.set(file.location, file);
-                    owned.add(file.location);
+                    if (file !== undefined) this.files.set(file.location, file);
                 }
             });
             this.pendingWork.push(work);
@@ -203,11 +205,7 @@ export class SnippetsService extends Disposable {
             }),
         );
         bucket.add(this.watchFolder(folder, rescan));
-        bucket.add(
-            toDisposable(() => {
-                for (const location of owned) this.files.delete(location);
-            }),
-        );
+        bucket.add(toDisposable(forget));
         rescan();
     }
 
