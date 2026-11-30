@@ -25,11 +25,8 @@ describe("editor.action.surroundWithSnippet", () => {
         app = startSnippetsApp({ text, file, snippets: SNIPPETS });
     }
 
-    async function openPicker(): Promise<void> {
-        await app.runFromPalette("Surround with", "Snippets: Surround with Snippet...");
-        await vi.waitFor(() => {
-            expect(app.screen()).toContain("Select a snippet");
-        });
+    function openPicker(): Promise<void> {
+        return app.openSnippetPicker("Surround with", "Snippets: Surround with Snippet...");
     }
 
     it("the palette lists the snippets that take the selection; the picked one wraps it", async () => {

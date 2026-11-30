@@ -76,37 +76,24 @@ describe("snippet code actions", () => {
         expect(await openMenu()).toContain("No code actions available");
     });
 
-    it("the fifth surrounding snippet is behind More..., which opens Surround with Snippet", async () => {
-        app = startSnippetsApp({ text: "word", snippets: MANY });
+    it.each([
+        { text: "word", shown: "Surround With: Wrap D", hidden: "Wrap E", more: "More...", first: "Wrap A" },
+        { text: "", shown: "Start with: Start D", hidden: "Start E", more: "Start with Snippet", first: "Start A" },
+    ])("the fifth is behind $more, which opens the command's picker", async ({ text, shown, hidden, more, first }) => {
+        app = startSnippetsApp({ text, snippets: MANY });
         app.harness.testApp.sendKey("Shift+End");
         const menu = await openMenu();
-        expect(menu).toContain("Surround With: Wrap D");
-        expect(menu).not.toContain("Wrap E");
-        typeText(app.harness.testApp, "More");
+        expect(menu).toContain(shown);
+        expect(menu).not.toContain(hidden);
+        typeText(app.harness.testApp, more);
         await vi.waitFor(() => {
-            expect(app.screen()).not.toContain("Wrap A");
+            expect(app.screen()).not.toContain(first);
         });
         app.harness.testApp.sendKey("Enter");
         await vi.waitFor(() => {
             expect(app.screen()).toContain("Select a snippet");
         });
-        expect(app.screen()).toContain("Wrap E");
-    });
-
-    it("the fifth file template is behind Start with Snippet, which opens Fill File with Snippet", async () => {
-        app = startSnippetsApp({ text: "", snippets: MANY });
-        const menu = await openMenu();
-        expect(menu).toContain("Start with: Start D");
-        expect(menu).not.toContain("Start E");
-        typeText(app.harness.testApp, "Start with Snippet");
-        await vi.waitFor(() => {
-            expect(app.screen()).not.toContain("Start A");
-        });
-        app.harness.testApp.sendKey("Enter");
-        await vi.waitFor(() => {
-            expect(app.screen()).toContain("Start E");
-        });
-        expect(app.screen()).toContain("Select a snippet");
+        expect(app.screen()).toContain(hidden);
     });
 
     it("editor.snippets.codeActions.enabled: false — none in the menu; true again brings them back", async () => {

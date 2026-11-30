@@ -16,8 +16,8 @@ export interface ISnippetsApp {
     readonly harness: IAppHarness;
     pane(): TextEditorPane<TextFileModel>;
     screen(): string;
-    /** Runs a palette command by the text typed, once its title shows. */
-    runFromPalette(query: string, title: string): Promise<void>;
+    /** Runs the palette command titled `title`, found by `query`, and waits for its snippet picker. */
+    openSnippetPicker(query: string, title: string): Promise<void>;
     dispose(): void;
 }
 
@@ -96,13 +96,16 @@ export function startSnippetsApp(options: {
         harness,
         pane: () => harness.activeEditor() as TextEditorPane<TextFileModel>,
         screen,
-        async runFromPalette(query, title) {
+        async openSnippetPicker(query, title) {
             harness.testApp.sendKey("Ctrl+Shift+P");
             typeText(harness.testApp, query);
             await vi.waitFor(() => {
                 expect(screen()).toContain(title);
             });
             harness.testApp.sendKey("Enter");
+            await vi.waitFor(() => {
+                expect(screen()).toContain("Select a snippet");
+            });
         },
         dispose() {
             harness.dispose();

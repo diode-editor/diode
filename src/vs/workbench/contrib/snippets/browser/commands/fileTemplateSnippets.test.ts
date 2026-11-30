@@ -30,10 +30,7 @@ describe("workbench.action.populateFileFromSnippet", () => {
         snippets: Record<string, unknown> = SNIPPETS,
     ): Promise<void> {
         app = startSnippetsApp({ text, file, snippets });
-        await app.runFromPalette("Fill File with Snippet", "Snippets: Fill File with Snippet");
-        await vi.waitFor(() => {
-            expect(app.screen()).toContain("Select a snippet");
-        });
+        await app.openSnippetPicker("Fill File with Snippet", "Snippets: Fill File with Snippet");
     }
 
     it("lists every language's file templates under the language; the picked one replaces the text in its language", async () => {

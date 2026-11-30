@@ -369,6 +369,6 @@ function filterAndSort(
         .sort((a, b) => a.snippetSource - b.snippetSource || compare(a.source, b.source) || compare(a.name, b.name));
 }
 
-function compare(a: string, b: string): number {
+export function compare(a: string, b: string): number {
     return a < b ? -1 : a > b ? 1 : 0;
 }

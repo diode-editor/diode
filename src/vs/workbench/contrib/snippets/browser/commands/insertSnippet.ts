@@ -1,3 +1,4 @@
+import type { IRange } from "../../../../../editor/common/core/iRange.ts";
 import { selectionToRange } from "../../../../../editor/common/core/iSelection.ts";
 import { LanguageConfigurationServiceDIToken } from "../../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { LanguageServiceDIToken } from "../../../../../editor/common/languages/iLanguageService.ts";
@@ -57,6 +58,18 @@ export function insertAtSelections(services: ISnippetVariableServices, editor: T
             editor.viewState.selections.map((selection) => ({ range: selectionToRange(selection), template })),
             { variables },
         );
+    });
+}
+
+/** `template` in place of `range`, as a snippet session of its own; the range is `TM_SELECTED_TEXT`. */
+export function applySnippetAt(
+    services: ISnippetVariableServices,
+    editor: TextEditorPane,
+    range: IRange,
+    template: string,
+): void {
+    withSnippetVariables(services, editor.uri, editor.languageId, template, (variables) => {
+        SnippetController2.get(editor).apply([{ range, template }], { variables });
     });
 }
 

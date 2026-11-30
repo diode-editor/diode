@@ -1,4 +1,4 @@
-import { Disposable, MutableDisposable } from "../../../../base/common/lifecycle.ts";
+import { combinedDisposable, Disposable, MutableDisposable } from "../../../../base/common/lifecycle.ts";
 import { type IRange, isEmptyRange } from "../../../../editor/common/core/iRange.ts";
 import type {
     CodeActionProvider,
@@ -13,11 +13,7 @@ import {
     type ILanguageFeaturesService,
     LanguageFeaturesServiceDIToken,
 } from "../../../../editor/common/services/languageFeatures.ts";
-import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
-import {
-    type ISnippetVariableServices,
-    withSnippetVariables,
-} from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import type { ISnippetVariableServices } from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
 import { ClipboardDIToken, type IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
 import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -28,7 +24,8 @@ import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../../services/editor/common/editorService.ts";
 
-import { FILL_FILE_WITH_SNIPPET_ID, fillWithTemplate } from "./commands/fileTemplateSnippets.ts";
+import { FILL_FILE_WITH_SNIPPET_ID } from "./commands/fileTemplateSnippets.ts";
+import { applySnippetAt } from "./commands/insertSnippet.ts";
 import { getSurroundableSnippets, SURROUND_WITH_SNIPPET_ID } from "./commands/surroundWithSnippet.ts";
 import { type Snippet, snippetPathOf } from "./snippetsFile.ts";
 import { type SnippetsService, SnippetsServiceDIToken } from "./snippetsService.ts";
@@ -43,22 +40,24 @@ const MAX_CODE_ACTIONS = 4;
 /** What an action does when applied: the snippet goes in, or a command runs. */
 type Apply = (editor: TextEditorPane) => void;
 
+interface IOffer {
+    readonly title: string;
+    readonly apply: Apply;
+}
+
 /**
  * Upstream's two snippet `CodeActionProvider`s share this: the actions of the last answer are applied by id, on the
  * document version they were offered for (upstream's workspace edit carries `versionId`).
  */
 class SnippetActionProvider implements CodeActionProvider {
     public readonly providedCodeActionKinds = [KIND];
-    /** The last answer's actions by id. */
+    /** The last answer's actions by id, with the document they were offered for. */
     private readonly offered = new Map<string, { readonly uri: string; readonly versionId: number; apply: Apply }>();
     private lastId = 0;
 
     public constructor(
         private readonly editors: IEditorService,
-        private readonly offer: (
-            editor: TextEditorPane,
-            range: IRange,
-        ) => Promise<readonly { readonly title: string; readonly apply: Apply }[]>,
+        private readonly offer: (editor: TextEditorPane, range: IRange) => Promise<readonly IOffer[]>,
     ) {}
 
     public async provideCodeActions(request: ICodeActionRequest): Promise<readonly ICoreCodeAction[]> {
@@ -108,6 +107,7 @@ export class SnippetCodeActions extends Disposable {
     ] as const;
 
     private readonly registrations = this.register(new MutableDisposable());
+    private readonly services: ISnippetVariableServices;
 
     public constructor(
         languageFeatures: ILanguageFeaturesService,
@@ -120,22 +120,16 @@ export class SnippetCodeActions extends Disposable {
         workspace: IWorkspaceContextService,
     ) {
         super();
-        const services: ISnippetVariableServices = { clipboard, languageConfigurations, workspace };
+        this.services = { clipboard, languageConfigurations, workspace };
         const update = (): void => {
             this.registrations.clear();
             if (configuration.get<boolean>(SETTING) !== true) return;
-            const surround = new SnippetActionProvider(editors, (editor, range) =>
-                this.surroundOffers(services, editor, range),
+            const surround = new SnippetActionProvider(editors, (editor, range) => this.surroundOffers(editor, range));
+            const templates = new SnippetActionProvider(editors, (editor, range) => this.templateOffers(editor, range));
+            this.registrations.value = combinedDisposable(
+                languageFeatures.codeActionProvider.register("*", surround),
+                languageFeatures.codeActionProvider.register("*", templates),
             );
-            const templates = new SnippetActionProvider(editors, (editor) => this.templateOffers(services, editor));
-            const first = languageFeatures.codeActionProvider.register("*", surround);
-            const second = languageFeatures.codeActionProvider.register("*", templates);
-            this.registrations.value = {
-                dispose: () => {
-                    first.dispose();
-                    second.dispose();
-                },
-            };
         };
         update();
         this.register(
@@ -146,53 +140,42 @@ export class SnippetCodeActions extends Disposable {
     }
 
     /** Upstream `SurroundWithSnippetCodeActionProvider`. */
-    private async surroundOffers(
-        services: ISnippetVariableServices,
-        editor: TextEditorPane,
-        range: IRange,
-    ): Promise<{ title: string; apply: Apply }[]> {
+    private async surroundOffers(editor: TextEditorPane, range: IRange): Promise<readonly IOffer[]> {
         if (isEmptyRange(range)) return [];
         const snippets = await getSurroundableSnippets(this.snippets, editor);
         return this.capped(
-            snippets.map((snippet) => ({
-                title: `Surround With: ${snippet.name}`,
-                apply: (target) => {
-                    insertSnippetAt(services, target, range, snippet);
-                },
-            })),
+            snippets.map((snippet) => this.snippetOffer(`Surround With: ${snippet.name}`, range, snippet)),
             "More...",
             SURROUND_WITH_SNIPPET_ID,
         );
     }
 
-    /** Upstream `FileTemplateCodeActionProvider`: only for an empty file. */
-    private async templateOffers(
-        services: ISnippetVariableServices,
-        editor: TextEditorPane,
-    ): Promise<{ title: string; apply: Apply }[]> {
+    /** Upstream `FileTemplateCodeActionProvider`: only for an empty file, whose whole range the request's is. */
+    private async templateOffers(editor: TextEditorPane, range: IRange): Promise<readonly IOffer[]> {
         if (editor.model.document.getValueLength() !== 0) return [];
         const snippets = await this.snippets.getSnippets(editor.languageId, snippetPathOf(editor.uri), {
             includeNoPrefixSnippets: true,
             fileTemplateSnippets: true,
         });
         return this.capped(
-            snippets.map((snippet) => ({
-                title: `Start with: ${snippet.name}`,
-                apply: (target) => {
-                    fillWithTemplate(services, target, snippet.body);
-                },
-            })),
+            snippets.map((snippet) => this.snippetOffer(`Start with: ${snippet.name}`, range, snippet)),
             "Start with Snippet",
             FILL_FILE_WITH_SNIPPET_ID,
         );
     }
 
+    /** Upstream's snippet edit of the range: a session of its own. */
+    private snippetOffer(title: string, range: IRange, snippet: Snippet): IOffer {
+        return {
+            title,
+            apply: (editor) => {
+                applySnippetAt(this.services, editor, range, snippet.body);
+            },
+        };
+    }
+
     /** The first four, and an action running `command` in place of the rest. */
-    private capped(
-        offers: { title: string; apply: Apply }[],
-        moreTitle: string,
-        command: string,
-    ): { title: string; apply: Apply }[] {
+    private capped(offers: readonly IOffer[], moreTitle: string, command: string): readonly IOffer[] {
         if (offers.length <= MAX_CODE_ACTIONS) return offers;
         return [
             ...offers.slice(0, MAX_CODE_ACTIONS),
@@ -204,16 +187,4 @@ export class SnippetCodeActions extends Disposable {
             },
         ];
     }
-}
-
-/** Upstream's snippet edit of the selection's range: a session of its own, the range being `TM_SELECTED_TEXT`. */
-function insertSnippetAt(
-    services: ISnippetVariableServices,
-    editor: TextEditorPane,
-    range: IRange,
-    snippet: Snippet,
-): void {
-    withSnippetVariables(services, editor.uri, editor.languageId, snippet.body, (variables) => {
-        SnippetController2.get(editor).apply([{ range, template: snippet.body }], { variables });
-    });
 }

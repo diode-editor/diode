@@ -3,41 +3,22 @@ import {
     type ILanguageService,
     LanguageServiceDIToken,
 } from "../../../../../editor/common/languages/iLanguageService.ts";
-import { SnippetController2 } from "../../../../../editor/contrib/snippet/browser/snippetController2.ts";
-import {
-    type ISnippetVariableServices,
-    withSnippetVariables,
-} from "../../../../../editor/contrib/snippet/browser/snippetVariables.ts";
 import type { CommandAction } from "../../../../../platform/actions/common/commandAction.ts";
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
-import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
 import type { QuickPickSessionItem } from "../../../../browser/parts/quickinput/quickPickSession.ts";
 import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
 import { pickOne } from "../snippetPicker.ts";
 import { type Snippet, snippetPathOf } from "../snippetsFile.ts";
-import { SnippetsServiceDIToken } from "../snippetsService.ts";
+import { compare, SnippetsServiceDIToken } from "../snippetsService.ts";
 
-import { snippetVariableServices } from "./insertSnippet.ts";
+import { applySnippetAt, snippetVariableServices } from "./insertSnippet.ts";
 
 export const FILL_FILE_WITH_SNIPPET_ID = "workbench.action.populateFileFromSnippet";
 
 interface ITemplatePick extends QuickPickSessionItem {
     readonly langId: string;
     readonly snippet: Snippet;
-}
-
-/**
- * The template replaces the editor's whole text, as one snippet session. Upstream applies it as a snippet edit of the
- * full range.
- */
-export function fillWithTemplate(services: ISnippetVariableServices, editor: TextEditorPane, template: string): void {
-    withSnippetVariables(services, editor.uri, editor.languageId, template, (variables) => {
-        const lineCount = editor.model.document.lineCount;
-        const lastLine = editor.model.document.getLineContent(lineCount - 1);
-        const range = createRange(0, 0, lineCount - 1, lastLine.length);
-        SnippetController2.get(editor).apply([{ range, template }], { variables });
-    });
 }
 
 /**
@@ -49,7 +30,7 @@ function templatePicks(languages: ILanguageService, snippets: readonly Snippet[]
         snippet.scopes.length === 0 ? [{ langId: "", snippet }] : snippet.scopes.map((langId) => ({ langId, snippet })),
     );
     // Stable: within a language the service's order stays.
-    all.sort((a, b) => (a.langId < b.langId ? -1 : a.langId > b.langId ? 1 : 0));
+    all.sort((a, b) => compare(a.langId, b.langId));
     return all.map(({ langId, snippet }, i) => {
         const label = snippet.prefix || snippet.name;
         return {
@@ -86,7 +67,11 @@ async function fillFileWithSnippet(accessor: ServiceAccessor): Promise<void> {
     });
     if (picked === undefined) return;
     if (picked.langId !== "") editor.setLanguage(picked.langId);
-    fillWithTemplate(snippetVariableServices(accessor), editor, picked.snippet.body);
+    // Upstream applies the template as a snippet edit of the full range.
+    const { document } = editor.model;
+    const lastLine = document.lineCount - 1;
+    const range = createRange(0, 0, lastLine, document.getLineLength(lastLine));
+    applySnippetAt(snippetVariableServices(accessor), editor, range, picked.snippet.body);
 }
 
 export const fillFileWithSnippetAction: CommandAction = {
