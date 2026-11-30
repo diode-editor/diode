@@ -8,10 +8,12 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../../../../Test
 import { createSelection } from "../../../../../editor/common/core/iSelection.ts";
 import { LanguageServiceDIToken } from "../../../../../editor/common/languages/iLanguageService.ts";
 import { SnippetController2 } from "../../../../../editor/contrib/snippet/browser/snippetController2.ts";
+import { ClipboardDIToken } from "../../../../../platform/clipboard/common/iClipboard.ts";
 import { ContextKeyServiceDIToken } from "../../../../../platform/contextkey/common/contextKeyService.ts";
 import type { IExtension } from "../../../../../platform/extensions/common/iExtension.ts";
 import { UserKeybindingsDIToken } from "../../../../../platform/keybinding/common/userKeybindings.ts";
 import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
+import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
 import { LanguageRegistry } from "../../../../services/language/common/languageRegistry.ts";
 import type { TextFileModel } from "../../../../services/textfile/common/textFileModel.ts";
 import { SnippetsServiceDIToken } from "../snippetsService.ts";
@@ -20,13 +22,18 @@ const PLAIN = JSON.stringify({
     "For Loop": {
         prefix: "for",
         body: ["for (${1:i} = 0; $1 < ${2:n}; $1++) {", "\t$0", "}"],
-        description: "For Loop",
+        description: "Counting loop",
     },
     "Region Start": { prefix: "#region", body: "#region $0", description: "Folding Region Start" },
     "No Prefix": { body: "no prefix $0", description: "Only by name" },
 });
 const MARKDOWN = JSON.stringify({ Bold: { prefix: "bold", body: "**$1**$0" } });
-const OTHER = JSON.stringify({ Shrug: { prefix: "shrug", body: "¯\\\\_(ツ)_/¯" } });
+/** For every language, but in Markdown files only. */
+const GLOBAL = JSON.stringify({ Anywhere: { prefix: "anywhere", body: "anywhere $TM_FILENAME$0", include: ["*.md"] } });
+const OTHER = JSON.stringify({
+    Shrug: { prefix: "shrug", body: "¯\\\\_(ツ)_/¯" },
+    Paste: { prefix: "paste", body: "<$CLIPBOARD>" },
+});
 
 function extension(id: string, displayName: string, contributes: IExtension["manifest"]["contributes"]): IExtension {
     return {
@@ -52,6 +59,7 @@ const EXTENSIONS = [
         ],
     }),
     extension("other", "Other Snippets", { snippets: [{ language: "plaintext", path: "./other.code-snippets" }] }),
+    extension("global", "Global Snippets", { snippets: [{ path: "./global.code-snippets" }] }),
 ];
 
 const LANGUAGES = extension("languages", "Languages", {
@@ -65,6 +73,7 @@ const FILES: Record<string, string> = {
     "plain/plain.code-snippets": PLAIN,
     "plain/markdown.code-snippets": MARKDOWN,
     "other/other.code-snippets": OTHER,
+    "global/global.code-snippets": GLOBAL,
 };
 
 describe("editor.action.insertSnippet", () => {
@@ -139,6 +148,14 @@ describe("editor.action.insertSnippet", () => {
         expect(frame).not.toContain("bold");
         // By source: Other before Plain.
         expect(frame.indexOf("shrug")).toBeLessThan(frame.indexOf("#region"));
+        // A group's label on its first row only; the name is not repeated for a snippet without a prefix.
+        const rows = frame.split("\n");
+        expect(rows.filter((row) => row.includes("Plain Snippets"))).toEqual([
+            expect.stringMatching(/for\s+For Loop\s+Plain Snippets/),
+        ]);
+        expect(rows.find((row) => row.includes("No Prefix"))?.match(/No Prefix/g)).toHaveLength(1);
+        // Its `include` leaves this file out.
+        expect(frame).not.toContain("anywhere");
 
         typeText(harness.testApp, "for");
         await vi.waitFor(() => {
@@ -155,6 +172,12 @@ describe("editor.action.insertSnippet", () => {
     it("the picker filters by the name and the description too", async () => {
         start("");
         await openPicker();
+        typeText(harness.testApp, "for loop");
+        await vi.waitFor(() => {
+            expect(screen()).not.toContain("#region");
+        });
+        expect(screen()).toContain("For Loop");
+        for (const _ of "for loop") harness.testApp.sendKey("Backspace");
         typeText(harness.testApp, "folding");
         await vi.waitFor(() => {
             expect(screen()).not.toContain("For Loop");
@@ -168,12 +191,76 @@ describe("editor.action.insertSnippet", () => {
 
     it("Escape closes the picker and inserts nothing", async () => {
         start("x");
-        await openPicker();
-        harness.testApp.sendKey("Escape");
+        const call = run();
         await vi.waitFor(() => {
-            expect(screen()).not.toContain("Select a snippet");
+            expect(screen()).toContain("Select a snippet");
         });
+        harness.testApp.sendKey("Escape");
+        await expect(call).resolves.toBeUndefined();
+        expect(screen()).not.toContain("Select a snippet");
         expect(pane().getText()).toBe("x");
+    });
+
+    it("Enter closes the picker at once, before the clipboard the snippet needs is read", async () => {
+        start("");
+        let paste: (text: string) => void = () => undefined;
+        vi.spyOn(harness.container.get(ClipboardDIToken), "readText").mockReturnValue(
+            new Promise((resolve) => {
+                paste = resolve;
+            }),
+        );
+        void run();
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Select a snippet");
+        });
+        typeText(harness.testApp, "paste");
+        await vi.waitFor(() => {
+            expect(screen()).not.toContain("shrug");
+        });
+        expect(screen()).toContain("Paste");
+        harness.testApp.sendKey("Enter");
+        // The row is the name; the query shows only `paste`.
+        await vi.waitFor(() => {
+            expect(screen()).not.toContain("Paste");
+        });
+        expect(pane().getText()).toBe("");
+        paste("text");
+        await vi.waitFor(() => {
+            expect(pane().getText()).toBe("<text>");
+        });
+    });
+
+    it("Enter with no row left inserts nothing", async () => {
+        start("x");
+        const call = run();
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Select a snippet");
+        });
+        typeText(harness.testApp, "zzzz");
+        await vi.waitFor(() => {
+            expect(screen()).not.toContain("shrug");
+        });
+        harness.testApp.sendKey("Enter");
+        harness.testApp.sendKey("Escape");
+        await expect(call).resolves.toBeUndefined();
+        expect(pane().getText()).toBe("x");
+    });
+
+    it("without an active editor: nothing", async () => {
+        start("x");
+        await harness.commands.execute("workbench.action.closeAllEditors");
+        await vi.waitFor(() => {
+            expect(harness.container.get(EditorServiceDIToken).getActiveEditor()).toBeNull();
+        });
+        await expect(run({ snippet: "y" })).resolves.toBeUndefined();
+    });
+
+    it("by name, a file's include and exclude do not apply; the variables resolve", async () => {
+        start("");
+        await run({ name: "Anywhere" });
+        await vi.waitFor(() => {
+            expect(pane().getText()).toBe("anywhere file.txt");
+        });
     });
 
     it("a language without snippets: an empty picker that says so", async () => {
@@ -202,6 +289,8 @@ describe("editor.action.insertSnippet", () => {
     it("an unknown langId, a name nobody has or one of another language: nothing", async () => {
         start("x");
         await run({ langId: "nope", name: "For Loop" });
+        // A snippet for every language, of a language nobody registered.
+        await run({ langId: "nope", name: "Anywhere" });
         await run({ name: "Bold" });
         await run({ name: "Nothing" });
         expect(pane().getText()).toBe("x");
