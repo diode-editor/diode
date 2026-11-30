@@ -2,7 +2,10 @@ import { selectionToRange } from "../../../../../editor/common/core/iSelection.t
 import { LanguageConfigurationServiceDIToken } from "../../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { LanguageServiceDIToken } from "../../../../../editor/common/languages/iLanguageService.ts";
 import { SnippetController2 } from "../../../../../editor/contrib/snippet/browser/snippetController2.ts";
-import { withSnippetVariables } from "../../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import {
+    type ISnippetVariableServices,
+    withSnippetVariables,
+} from "../../../../../editor/contrib/snippet/browser/snippetVariables.ts";
 import type { CommandAction } from "../../../../../platform/actions/common/commandAction.ts";
 import { ClipboardDIToken } from "../../../../../platform/clipboard/common/iClipboard.ts";
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
@@ -35,11 +38,20 @@ async function insertSnippet(accessor: ServiceAccessor, arg: unknown): Promise<v
     const args = argsFromUser(arg);
     const template = args.snippet ?? (await snippetTemplate(accessor, editor, args));
     if (template === undefined) return;
-    const services = {
+    insertAtSelections(snippetVariableServices(accessor), editor, template);
+}
+
+/** What the snippet variables of a command's insert are read from. */
+export function snippetVariableServices(accessor: ServiceAccessor): ISnippetVariableServices {
+    return {
         clipboard: accessor.get(ClipboardDIToken),
         languageConfigurations: accessor.get(LanguageConfigurationServiceDIToken),
         workspace: accessor.get(IWorkspaceContextServiceDIToken),
     };
+}
+
+/** `template` at every selection, merged into a snippet session a caret is in; a selection is `TM_SELECTED_TEXT`. */
+export function insertAtSelections(services: ISnippetVariableServices, editor: TextEditorPane, template: string): void {
     withSnippetVariables(services, editor.uri, editor.languageId, template, (variables) => {
         SnippetController2.get(editor).insert(
             editor.viewState.selections.map((selection) => ({ range: selectionToRange(selection), template })),

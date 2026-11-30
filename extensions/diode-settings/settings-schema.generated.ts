@@ -661,6 +661,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         description: "Whether subwords (like 'foo' in 'fooBar' or 'foo_bar') should be selected.",
     },
     {
+        key: "editor.snippets.codeActions.enabled",
+        type: "boolean",
+        default: true,
+        description: "Controls if surround-with-snippets or file template snippets show as Code Actions.",
+    },
+    {
         key: "editor.snippetSuggestions",
         type: "string",
         default: "inline",
