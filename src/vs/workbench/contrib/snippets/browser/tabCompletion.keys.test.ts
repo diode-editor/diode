@@ -21,6 +21,7 @@ import {
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import type { TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
 import { InlineCompletionsServiceDIToken } from "../../inlineCompletions/browser/inlineCompletionsService.ts";
+import { CompletionServiceDIToken } from "../../suggest/browser/completionService.ts";
 
 import { SnippetsServiceDIToken } from "./snippetsService.ts";
 
@@ -166,9 +167,12 @@ describe("Tab completion — the keyboard", () => {
             expect(text()).toBe("format\nforofzq|\n");
         });
 
-        it("a selection equal to the prefix is replaced by the snippet", async () => {
+        it.each([
+            ["left to right", createSelection(0, 0, 0, 3)],
+            ["right to left", createSelection(0, 3, 0, 0)],
+        ])("a selection equal to the prefix (%s) is replaced by the snippet", async (_, selection) => {
             await start("for x", "onlySnippets");
-            pane().viewState.selections = [createSelection(0, 0, 0, 3)];
+            pane().viewState.selections = [selection];
             await tab();
             await vi.waitFor(() => {
                 expect(text()).toBe("for (i = 0; i < n; i++) {} x");
@@ -366,9 +370,17 @@ describe("Tab completion — the keyboard", () => {
 
         it("a selection over two lines: not at the end of a word, Tab indents the lines", async () => {
             await start("fo\nfo", "on");
+            const acceptBest = vi.spyOn(ctx.harness.container.get(CompletionServiceDIToken), "acceptBest");
             pane().viewState.selections = [createSelection(0, 2, 1, 2)];
             await tab();
             expect(text()).toBe("    fo\n    fo");
+            expect(acceptBest).not.toHaveBeenCalled();
+        });
+
+        it("after whitespace: no word, Tab indents", async () => {
+            await start("fo ", "on");
+            await tab();
+            expect(text()).toBe("fo  ");
         });
 
         it("not at the end of a word: Tab indents, nothing is asked", async () => {

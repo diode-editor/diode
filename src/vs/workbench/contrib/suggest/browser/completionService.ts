@@ -266,8 +266,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * `auto` — quick suggest: like upstream, the popup is not shown if nothing matches the typed text,
      * and closes once further typing filters the list down to nothing.
      */
-    public async trigger(triggerCharacter?: string, auto = false): Promise<void> {
-        await this.request(triggerCharacter, auto, false);
+    public trigger(triggerCharacter?: string, auto = false): Promise<void> {
+        return this.request(triggerCharacter, auto, false);
     }
 
     /**
@@ -275,16 +275,24 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * caret even with a selection or several carets (a snippet choice and its mirrors): accept replaces the same text
      * around each caret.
      */
-    public async showSimpleSuggestions(provider: CompletionItemProvider): Promise<void> {
-        await this.request(undefined, false, false, { onlyFrom: provider });
+    public showSimpleSuggestions(provider: CompletionItemProvider): Promise<void> {
+        return this.request(undefined, false, false, { onlyFrom: provider });
     }
 
     /**
      * Upstream `triggerSuggestAndAcceptBest` for tab completion: the item the popup would select is accepted without
      * showing the popup. `false` — nothing was inserted: no items, or the best one would leave the text as it is.
      */
-    public acceptBest(onlyFrom?: CompletionItemProvider): Promise<boolean> {
-        return this.request(undefined, false, false, { onlyFrom, acceptBest: true });
+    public async acceptBest(onlyFrom?: CompletionItemProvider): Promise<boolean> {
+        let accepted = false;
+        // Stryker disable next-line BooleanLiteral: `auto` is read only by the popup, and accepting the best item returns before it
+        await this.request(undefined, false, false, {
+            onlyFrom,
+            onBest: (inserted) => {
+                accepted = inserted;
+            },
+        });
+        return accepted;
     }
 
     /**
@@ -300,8 +308,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
     /**
      * `retrigger` — the popup is open: keep the items of the providers not asked now, and the prefix boundary.
-     * `onlyFrom` — {@link showSimpleSuggestions}; `acceptBest` — {@link acceptBest}, the result says whether an item
-     * was accepted.
+     * `onlyFrom` — {@link showSimpleSuggestions}; `onBest` — {@link acceptBest}: no popup, the best item is accepted
+     * and `onBest` hears whether it was.
      */
     private async request(
         triggerCharacter: string | undefined,
@@ -309,17 +317,20 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         retrigger: boolean,
         {
             onlyFrom,
-            acceptBest = false,
-        }: { readonly onlyFrom?: CompletionItemProvider; readonly acceptBest?: boolean } = {},
-    ): Promise<boolean> {
+            onBest,
+        }: {
+            readonly onlyFrom?: CompletionItemProvider;
+            readonly onBest?: (accepted: boolean) => void;
+        } = {},
+    ): Promise<void> {
         this.cancelAutoSuggest();
         const editor = this.group.getActiveEditor();
-        if (editor === null) return false;
+        if (editor === null) return;
 
         // Multi-cursor and a selection are left to `showSimpleSuggestions`: the user's other carets may sit in other
         // words, which accept would overwrite.
         const selections = editor.viewState.selections;
-        if (onlyFrom === undefined && (selections.length !== 1 || !isSelectionCollapsed(selections[0]))) return false;
+        if (onlyFrom === undefined && (selections.length !== 1 || !isSelectionCollapsed(selections[0]))) return;
 
         const active = selections[0].active;
 
@@ -372,7 +383,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
                       },
                       ticket.token,
                   );
-        if (ticket.isStale()) return false;
+        if (ticket.isStale()) return;
 
         // The word may have grown while we waited: the list narrows to what is typed, not to the request snapshot.
         const caret = editor.viewState.selections[0].active;
@@ -381,7 +392,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         // (gopls gives all items one `filterText`): re-request, like upstream `_onNewContext`.
         if (result.isIncomplete && caret.character > active.character) {
             void this.trigger(undefined, auto);
-            return false;
+            return;
         }
         const caretLine = editor.viewState.document.getLineContent(caret.line);
 
@@ -412,12 +423,12 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         if (items.length === 0) {
             // A retrigger left nothing: the old list was all from the providers asked again.
             if (reused !== null) this.close();
-            return false;
+            return;
         }
 
         // Only the popup needs the caret on screen: the best item is accepted with the caret scrolled away too.
         const anchor = editor.getCaretAnchor();
-        if (anchor === null && !acceptBest) return false;
+        if (anchor === null && onBest === undefined) return;
 
         this.activeEditor = editor;
         this.prefixRange = createRange(caret.line, prefixStart, caret.line, caret.character);
@@ -437,13 +448,16 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const snippetGroup = SNIPPET_SORT_GROUPS[snippetSuggestions] ?? 0;
         view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);
-        if (acceptBest) return this.acceptBestOf(editor);
+        if (onBest !== undefined) {
+            onBest(this.acceptBestOf(editor));
+            return;
+        }
         if (view.items.length === 0) {
             // An auto request with no matches shows no popup (upstream: "nothing left" → cancel), otherwise any
             // word would open the whole list of buffer words.
             if (auto) {
                 this.close();
-                return false;
+                return;
             }
             view.setFilter("");
         }
@@ -452,26 +466,22 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const wasOpen = this.isOpen();
         this.component.openAt(assertReturnsDefined(anchor));
         if (!wasOpen) this.onDidShowEmitter.fire();
-        return false;
+        return;
     }
 
     /** Upstream `makesTextEdit`: a plain item that is already typed out is not accepted. */
     private acceptBestOf(editor: TextEditorPane): boolean {
+        // A failed accept leaves the request state behind: only `accept` reads it, after a new request sets it.
         const item = this.component.view.getSelectedItem();
-        if (item === null) {
-            this.close();
-            return false;
-        }
+        if (item === null) return false;
         const core = item.data as ICoreCompletionItem;
         const caret = editor.viewState.selections[0].active;
+        // Stryker disable next-line BooleanLiteral: the insert and the replace range start at the same place
         const { start } = this.resolveAcceptRange(editor, core, assertReturnsDefined(this.prefixRange), false);
         const typed = editor.viewState.document.getTextInRange(
             createRange(start.line, start.character, caret.line, caret.character),
         );
-        if (!isSnippet(core) && core.additionalEdits === undefined && typed === core.insertText) {
-            this.close();
-            return false;
-        }
+        if (!isSnippet(core) && core.additionalEdits === undefined && typed === core.insertText) return false;
         this.accept(item);
         return true;
     }
