@@ -323,6 +323,7 @@ function createService(
     state: IStateService = makeStateService(),
     settings: TestSettings = {},
     languageFeatures: LanguageFeaturesService = languageFeaturesOf(group),
+    languageConfigurations: ILanguageConfigurationService = NULL_LANGUAGE_CONFIGURATION_SERVICE,
 ): {
     service: CompletionService;
     component: SuggestComponent;
@@ -335,7 +336,16 @@ function createService(
     const body = new BodyElement();
     const component = new SuggestComponent(testLayoutService(body));
     const focusTracker = new FocusTracker();
-    const service = newService(component, group, commands, state, focusTracker, languageFeatures, settings);
+    const service = newService(
+        component,
+        group,
+        commands,
+        state,
+        focusTracker,
+        languageFeatures,
+        settings,
+        languageConfigurations,
+    );
     return { service, component, body, execute, focusTracker };
 }
 
@@ -420,26 +430,12 @@ describe("CompletionService", () => {
 
     it("items without a range: the language's wordPattern sets the prefix", async () => {
         const fake = makeEditor("os.pa", 5);
-        const group = makeGroup(
-            fake.editor,
-            vi.fn(() => Promise.resolve(completionResult(MODULE_MEMBERS))),
-        );
+        const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));
         const dotted = { ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern: /[\w.]+/g };
-        const languageConfigurations: ILanguageConfigurationService = {
+        const { service, component } = createService(group, undefined, {}, undefined, {
             ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
-            get: (languageId) => (languageId === "editorconfig" ? dotted : EMPTY_LANGUAGE_CONFIGURATION),
-        };
-        const component = new SuggestComponent(testLayoutService(new BodyElement()));
-        const service = newService(
-            component,
-            group,
-            { execute: vi.fn() } as unknown as CommandRegistry,
-            makeStateService(),
-            new FocusTracker(),
-            languageFeaturesOf(group),
-            {},
-            languageConfigurations,
-        );
+            get: () => dotted,
+        });
         await service.trigger();
         // The word is `os.pa`: nothing matches it, so the explicit popup falls back to the full list.
         expect(component.view.items).toHaveLength(3);

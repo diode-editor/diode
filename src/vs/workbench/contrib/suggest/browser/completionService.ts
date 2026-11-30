@@ -96,7 +96,8 @@ function keepsWhitespace(core: ICoreCompletionItem): boolean {
 
 /**
  * Letters of any script, like upstream `DEFAULT_WORD_REGEXP`: with ASCII `\w`, quick suggest flickered
- * on Cyrillic — it opened with an empty prefix and closed on the very next letter.
+ * on Cyrillic — it opened with an empty prefix and closed on the very next letter. Only for keeping a
+ * pending request alive while the caret continues its run: `.` and `-` keep it across `os.` and `a-b`.
  */
 const WORD_CHAR = /[\p{L}\p{M}\p{N}_.-]/u;
 
@@ -335,10 +336,11 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const caretLine = editor.viewState.document.getLineContent(caret.line);
 
         const extensionItems = result.items;
-        // The provider sets the prefix boundary with its `range`; without one it is the language's word up to the
-        // cursor (upstream `getWordUntilPosition`): `os.pa` filters by `pa`. A retrigger keeps the original boundary: upstream filters every item from its own `editStart`,
-        // our widget has one filter per list, and the reused items were anchored there. The popup survived the
-        // wait (the ticket is fresh), so its boundary is still set.
+        // The provider sets the prefix boundary with its `range`; without one it is the language's word up to
+        // the cursor (upstream `getWordUntilPosition`): `os.pa` filters by `pa`. A retrigger keeps the original
+        // boundary: upstream filters every item from its own `editStart`, our widget has one filter per list,
+        // and the reused items were anchored there. The popup survived the wait (the ticket is fresh), so its
+        // boundary is still set.
         const prefixStart =
             reused !== null
                 ? assertReturnsDefined(this.prefixRange).start.character

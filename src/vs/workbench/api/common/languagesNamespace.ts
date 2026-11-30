@@ -1650,16 +1650,25 @@ export function createLanguagesNamespace(
         if (reg === undefined) return [];
         const doc = documentSync.resolve(p.uri, p.version, p.languageId);
         if (doc === null) return [];
+        return provideDocumentSymbols(reg, doc, cancellation);
+    });
+
+    /** A failing provider answers nothing. */
+    async function provideDocumentSymbols(
+        registration: Owned<IDocumentSymbolRegistration>,
+        document: vscode.TextDocument,
+        cancellation: ICancellationToken,
+    ): Promise<ICoreDocumentSymbol[]> {
         try {
             const result = await callWithVscodeToken(cancellation, (token) =>
-                reg.provider.provideDocumentSymbols(doc, token),
+                registration.provider.provideDocumentSymbols(document, token),
             );
             return serializeDocumentSymbols(result);
         } catch (err) {
-            reportProviderFailure("provideDocumentSymbols", err, reg.owner);
+            reportProviderFailure("provideDocumentSymbols", err, registration.owner);
             return [];
         }
-    });
+    }
 
     rpc.handleRequest("languages.provideWorkspaceSymbols", async (params, cancellation) => {
         const empty = { cacheId: 0, symbols: [] };
@@ -2227,17 +2236,9 @@ export function createLanguagesNamespace(
         },
         documentSymbols: async (document) => {
             const answers = await Promise.all(
-                matching(documentSymbolProviders, document).map(async (registration) => {
-                    try {
-                        const result = await callWithVscodeToken(CancellationTokenNone, (token) =>
-                            registration.provider.provideDocumentSymbols(document, token),
-                        );
-                        return serializeDocumentSymbols(result);
-                    } catch (err) {
-                        reportProviderFailure("provideDocumentSymbols", err, registration.owner);
-                        return [];
-                    }
-                }),
+                matching(documentSymbolProviders, document).map((registration) =>
+                    provideDocumentSymbols(registration, document, CancellationTokenNone),
+                ),
             );
             // Upstream `Range.compareRangesUsingStarts`.
             return answers
