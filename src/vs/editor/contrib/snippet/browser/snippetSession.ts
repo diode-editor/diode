@@ -100,20 +100,22 @@ export function adjustTextWhitespace(
 }
 
 /**
- * Upstream `SnippetSession.adjustWhitespace` over the markers of one edit: the snippet start is only normalized,
- * every further line and a text that follows a line break get the leading whitespace of the line at `position`.
+ * Upstream `SnippetSession.adjustWhitespace` over the markers of one edit (`fragment`; all when absent): the snippet
+ * start is only normalized, every further line and a text that follows a line break get the leading whitespace of
+ * the line at `position`.
  */
 function adjustWhitespace(
     document: ISnippetDocument,
     position: IPosition,
     snippet: TextmateSnippet,
-    fragment: ReadonlySet<Marker>,
     options: ISnippetInsertOptions,
+    fragment?: ReadonlySet<Marker>,
 ): void {
     const lineLeadingWhitespace = leadingWhitespaceBefore(document, position);
     let snippetText: string | undefined;
     snippet.walk((marker) => {
-        if (!(marker instanceof Text) || marker.parent instanceof Choice || !fragment.has(marker)) return true;
+        if (!(marker instanceof Text) || marker.parent instanceof Choice || fragment?.has(marker) === false)
+            return true;
         const lines = splitLines(marker.value);
         if (options.adjustWhitespace) {
             const offset = snippet.offset(marker);
@@ -151,19 +153,11 @@ export function createSnippetInsert(
     snippetEdits: readonly ISnippetEdit[],
     options: ISnippetInsertOptions,
 ): ISnippetInsert {
-    const indexed = snippetEdits
-        .map((edit, index) => ({ edit, index }))
-        .sort((a, b) => comparePositions(a.edit.range.start, b.edit.range.start));
+    const indexed = inDocumentOrder(snippetEdits);
     const parser = new SnippetParser();
     const snippet = new TextmateSnippet();
     const edits: ITextEdit[] = [];
-    // One resolver for all edits where the value does not depend on the edit; upstream's order.
-    const { resource, clipboardText, comments, workspace } = options.variables ?? {};
-    const modelBased = resource === undefined ? [] : [new ModelBasedVariableResolver(resource, workspace)];
-    const commentBased = new CommentBasedVariableResolver(comments);
-    const timeBased = new TimeBasedVariableResolver();
-    const workspaceBased = new WorkspaceBasedVariableResolver(workspace);
-    const randomBased = new RandomBasedVariableResolver();
+    const resolverFor = variableResolvers(document, options.variables, indexed.length);
     let offset = 0;
     indexed.forEach(({ edit: { range, template, selection, keepWhitespace }, index }, i) => {
         if (i > 0) {
@@ -179,16 +173,8 @@ export function createSnippetInsert(
         });
         const fragment = parser.parseFragment(template, snippet);
         const adjust = keepWhitespace === undefined ? options.adjustWhitespace : !keepWhitespace;
-        adjustWhitespace(document, range.start, snippet, new Set(fragment), { ...options, adjustWhitespace: adjust });
-        const resolver = new CompositeSnippetVariableResolver([
-            ...modelBased,
-            new ClipboardBasedVariableResolver(clipboardText, index, indexed.length),
-            new SelectionBasedVariableResolver(document, snippet, selection ?? range, index),
-            commentBased,
-            timeBased,
-            workspaceBased,
-            randomBased,
-        ]);
+        adjustWhitespace(document, range.start, snippet, { ...options, adjustWhitespace: adjust }, new Set(fragment));
+        const resolver = resolverFor(snippet, selection ?? range, index);
         snippet.walk((marker) => {
             if (marker instanceof Variable && !before.has(marker)) marker.resolve(resolver);
             return true;
@@ -200,6 +186,67 @@ export function createSnippetInsert(
     // Upstream `createEditsAndSnippetsFromEdits`: a snippet with placeholders and no `$0` ends in one.
     parser.ensureFinalTabstop(snippet, false, true);
     return { edits, snippet };
+}
+
+function inDocumentOrder(snippetEdits: readonly ISnippetEdit[]): { edit: ISnippetEdit; index: number }[] {
+    return snippetEdits
+        .map((edit, index) => ({ edit, index }))
+        .sort((a, b) => comparePositions(a.edit.range.start, b.edit.range.start));
+}
+
+/** The resolver of the edit at `index` of `count`; one resolver for all edits where the value does not depend on the edit. */
+function variableResolvers(
+    document: ISnippetDocument,
+    variables: ISnippetVariableSources | undefined,
+    count: number,
+): (snippet: TextmateSnippet, selection: IRange, index: number) => CompositeSnippetVariableResolver {
+    const { resource, clipboardText, comments, workspace } = variables ?? {};
+    const modelBased = resource === undefined ? [] : [new ModelBasedVariableResolver(resource, workspace)];
+    const commentBased = new CommentBasedVariableResolver(comments);
+    const timeBased = new TimeBasedVariableResolver();
+    const workspaceBased = new WorkspaceBasedVariableResolver(workspace);
+    const randomBased = new RandomBasedVariableResolver();
+    // Upstream's order.
+    return (snippet, selection, index) =>
+        new CompositeSnippetVariableResolver([
+            ...modelBased,
+            new ClipboardBasedVariableResolver(clipboardText, index, count),
+            new SelectionBasedVariableResolver(document, snippet, selection, index),
+            commentBased,
+            timeBased,
+            workspaceBased,
+            randomBased,
+        ]);
+}
+
+export interface INestedSnippetInsert {
+    /** In document order, against the text before the insert. */
+    readonly edits: readonly ITextEdit[];
+    /** One per edit, as its text. */
+    readonly snippets: readonly TextmateSnippet[];
+}
+
+/**
+ * Upstream `createEditsAndSnippetsFromSelections` with `enforceFinalTabstop`, as `merge` calls it: a snippet of its
+ * own per edit, ending in `$0` if it has none. `snippetEdits` is not empty.
+ */
+export function createNestedSnippetInsert(
+    document: ISnippetDocument,
+    snippetEdits: readonly ISnippetEdit[],
+    options: ISnippetInsertOptions,
+): INestedSnippetInsert {
+    const indexed = inDocumentOrder(snippetEdits);
+    const resolverFor = variableResolvers(document, options.variables, indexed.length);
+    const snippets = indexed.map(({ edit: { range, template, selection }, index }) => {
+        // Upstream enforces `$0` in plain text too; it is trivial either way.
+        const snippet = new SnippetParser().parse(template, true);
+        adjustWhitespace(document, range.start, snippet, options);
+        return snippet.resolveVariables(resolverFor(snippet, selection ?? range, index));
+    });
+    return {
+        edits: indexed.map(({ edit: { range } }, i) => createTextEdit(range, snippets[i].toString())),
+        snippets,
+    };
 }
 
 /** What a session reads and decorates of the document. */
@@ -228,6 +275,58 @@ const ACTIVE = {
 };
 const INACTIVE = { description: "snippet-placeholder", stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges };
 
+/** A snippet merged into a session's tab stop: its text is in the document from `start`. */
+export interface INestedSnippet {
+    readonly snippet: TextmateSnippet;
+    readonly start: IPosition;
+}
+
+/**
+ * Upstream's tab stop order after merges. Upstream rewrites the indexes and the tree of its snippet; here the trees
+ * stay as parsed and the order lives beside them, so a merge is undone by putting the previous layout back.
+ */
+interface ISnippetLayout {
+    /** By index, `$0` of the outermost snippet last; a nested snippet's groups where its tab stop was. */
+    readonly groups: readonly (readonly Placeholder[])[];
+    /** Upstream `enclosingPlaceholders` in the merged tree: through the snippets a placeholder is nested in. */
+    readonly enclosing: ReadonlyMap<Placeholder, readonly Placeholder[]>;
+}
+
+interface ISnippetMerge {
+    readonly key: number;
+    readonly layout: ISnippetLayout;
+    readonly groupIndex: number;
+    /** The decorations of then. The replaced placeholders keep theirs: the one of a tab stop tracks the nested text. */
+    readonly decorations: Map<Placeholder, string>;
+    readonly added: readonly Placeholder[];
+}
+
+/** Upstream `groupBy(placeholders, Placeholder.compareByIndex)`: by index, `$0` last, the given order inside. */
+function groupByIndex(placeholders: readonly Placeholder[]): Placeholder[][] {
+    return [
+        ...groupAdjacentBy(
+            [...placeholders].sort((a, b) => Placeholder.compareByIndex(a, b)),
+            (a, b) => a.index === b.index,
+        ),
+    ];
+}
+
+/** The placeholders inside `marker`, at any depth. */
+function placeholdersWithin(marker: Marker): Placeholder[] {
+    return marker.children.flatMap((child) =>
+        child instanceof Placeholder ? [child, ...placeholdersWithin(child)] : placeholdersWithin(child),
+    );
+}
+
+/**
+ * Upstream `OneSnippet.isTrivialSnippet`: no placeholder, or only a final one at its very end — it goes in as text,
+ * without a merge.
+ */
+export function isTrivialSnippet(snippet: TextmateSnippet): boolean {
+    // In document order, the rightmost one is the last and only one; with others, a `$0` came after it.
+    return snippet.placeholders.every((placeholder) => placeholder === snippet.rightMostDescendant);
+}
+
 /**
  * Port of upstream `OneSnippet` with the parts of `SnippetSession` it needs: an insert from edits is always one
  * snippet over all of them. A placeholder is a tracked decoration; the active group's placeholders (and the ones
@@ -235,28 +334,35 @@ const INACTIVE = { description: "snippet-placeholder", stickiness: TrackedRangeS
  * gives a selection per placeholder of the group, and the editor's carets type into each.
  */
 export class SnippetSession {
-    /** Upstream `groupBy(placeholders, Placeholder.compareByIndex)`: by index, `$0` last, document order inside. */
-    private readonly groups: Placeholder[][];
+    private layout: ISnippetLayout;
     private groupIndex = -1;
-    private readonly decorations = new Map<Placeholder, string>();
+    private decorations = new Map<Placeholder, string>();
+    /** The merges, the last one on top. */
+    private readonly merges: ISnippetMerge[] = [];
 
     /** `snippet` is in the document from `start`, as {@link createSnippetInsert} built it. */
     public constructor(
         private readonly document: ISnippetSessionDocument,
-        private readonly snippet: TextmateSnippet,
+        snippet: TextmateSnippet,
         start: IPosition,
         private readonly indentation: ISnippetSessionIndentation,
     ) {
-        this.groups = [
-            ...groupAdjacentBy(
-                [...snippet.placeholders].sort((a, b) => Placeholder.compareByIndex(a, b)),
-                (a, b) => a.index === b.index,
+        const { placeholders } = snippet;
+        this.layout = {
+            groups: groupByIndex(placeholders),
+            enclosing: new Map(
+                placeholders.map((placeholder) => [placeholder, snippet.enclosingPlaceholders(placeholder)]),
             ),
-        ];
+        };
+        this.decorate({ snippet, start });
+    }
+
+    /** A decoration for every placeholder of `nested`. */
+    private decorate({ snippet, start }: INestedSnippet): void {
         const text = snippet.toString();
         const at = (snippetOffset: number): IPosition => positionAfter(start, text.slice(0, snippetOffset));
         const { placeholders } = snippet;
-        const ids = document.deltaDecorations(
+        const ids = this.document.deltaDecorations(
             // Stryker disable next-line ArrayDeclaration: equivalent, an unknown id to remove is ignored
             [],
             placeholders.map((placeholder) => {
@@ -279,7 +385,12 @@ export class SnippetSession {
     }
 
     public get isAtLastPlaceholder(): boolean {
-        return this.groupIndex === this.groups.length - 1;
+        return this.groupIndex === this.layout.groups.length - 1;
+    }
+
+    /** Upstream `activePlaceholderCount`: the placeholders of the current group. */
+    public get activePlaceholderCount(): number {
+        return this.layout.groups[this.groupIndex].length;
     }
 
     /**
@@ -289,7 +400,7 @@ export class SnippetSession {
      */
     public placeholderTransformEdits(): ITextEdit[] {
         const edits: ITextEdit[] = [];
-        for (const placeholder of this.groups[this.groupIndex]) {
+        for (const placeholder of this.layout.groups[this.groupIndex]) {
             const { transform } = placeholder;
             if (transform === undefined) continue;
             const range = this.rangeOf(placeholder);
@@ -305,38 +416,102 @@ export class SnippetSession {
      * placeholder is now. Only after the first {@link move}.
      */
     public get activeChoice(): ISnippetActiveChoice | undefined {
-        const [placeholder] = this.groups[this.groupIndex];
+        const [placeholder] = this.layout.groups[this.groupIndex];
         const { choice } = placeholder;
         return choice === undefined ? undefined : { choice, range: this.rangeOf(placeholder) };
     }
 
     /**
-     * Upstream `OneSnippet.move`, its second half: to the next group or the previous one; a group whose placeholders were all deleted
-     * by the user is skipped.
+     * Upstream `OneSnippet.move`, its second half: to the next group or the previous one, or with `undefined` the
+     * current one again; a group whose placeholders were all deleted by the user is skipped.
      */
-    public move(fwd: boolean): ISelection[] {
+    public move(fwd: boolean | undefined): ISelection[] {
         let couldSkipThisPlaceholder = false;
-        if (fwd && this.groupIndex < this.groups.length - 1) {
+        if (fwd === true && !this.isAtLastPlaceholder) {
             this.groupIndex += 1;
             couldSkipThisPlaceholder = true;
-        } else if (!fwd && this.groupIndex > 0) {
+        } else if (fwd === false && this.groupIndex > 0) {
             this.groupIndex -= 1;
             couldSkipThisPlaceholder = true;
         }
-        const active = new Set<Placeholder>();
-        const selections: ISelection[] = [];
-        for (const placeholder of this.groups[this.groupIndex]) {
-            couldSkipThisPlaceholder &&= this.hasPlaceholderBeenCollapsed(placeholder);
+        const group = this.layout.groups[this.groupIndex];
+        couldSkipThisPlaceholder &&= group.every((placeholder) => this.hasPlaceholderBeenCollapsed(placeholder));
+        this.activateGroup();
+        if (couldSkipThisPlaceholder) return this.move(fwd);
+        return group.map((placeholder) => {
             const { start, end } = this.rangeOf(placeholder);
-            selections.push(createSelection(start.line, start.character, end.line, end.character));
+            return createSelection(start.line, start.character, end.line, end.character);
+        });
+    }
+
+    /** The current group's placeholders and the ones enclosing them grow when typing at their edges. */
+    private activateGroup(): void {
+        const active = new Set<Placeholder>();
+        for (const placeholder of this.layout.groups[this.groupIndex]) {
             // Upstream keeps the final tab stop from growing; the session ends on it, so that never shows.
             active.add(placeholder);
-            for (const enclosing of this.snippet.enclosingPlaceholders(placeholder)) active.add(enclosing);
+            for (const enclosing of this.enclosingOf(placeholder)) active.add(enclosing);
         }
         for (const [placeholder, id] of this.decorations) {
             this.document.changeDecorationOptions(id, active.has(placeholder) ? ACTIVE : INACTIVE);
         }
-        return couldSkipThisPlaceholder ? this.move(fwd) : selections;
+    }
+
+    /**
+     * Upstream `OneSnippet.merge`: `nested` — one per placeholder of the current group, in document order, each
+     * inserted in its place — takes that group's place, every replaced placeholder gone with the ones inside it; a
+     * nested `$0` is a tab stop back to the outer snippet. {@link undoMerge} with `key` puts the session back. Then
+     * {@link move} with `undefined` selects the first nested group.
+     */
+    public merge(nested: readonly INestedSnippet[], key: number): void {
+        const { layout, groupIndex } = this;
+        const enclosing = new Map(layout.enclosing);
+        const decorations = new Map(this.decorations);
+        const replaced = new Set<Placeholder>();
+        const added: Placeholder[] = [];
+        layout.groups[groupIndex].forEach((placeholder, i) => {
+            const { snippet } = nested[i];
+            const outer = this.enclosingOf(placeholder);
+            for (const inner of snippet.placeholders) {
+                enclosing.set(inner, [...snippet.enclosingPlaceholders(inner), ...outer]);
+                added.push(inner);
+            }
+            for (const gone of [placeholder, ...placeholdersWithin(placeholder)]) replaced.add(gone);
+            this.decorate(nested[i]);
+        });
+        this.merges.push({ key, layout, groupIndex, decorations, added });
+        // A group left empty is skipped by `move`, as one collapsed.
+        const kept = (groups: readonly (readonly Placeholder[])[]): (readonly Placeholder[])[] =>
+            groups.map((group) => group.filter((placeholder) => !replaced.has(placeholder)));
+        const before = kept(layout.groups.slice(0, groupIndex));
+        this.layout = {
+            groups: [...before, ...groupByIndex(added), ...kept(layout.groups.slice(groupIndex + 1))],
+            enclosing,
+        };
+        this.groupIndex = before.length;
+    }
+
+    /**
+     * The last {@link merge}, if made with `key`, undone: its nested placeholders go, the replaced ones come back on
+     * the group of then. `false`, with nothing changed, otherwise.
+     */
+    public undoMerge(key: number): boolean {
+        const merge = this.merges.at(-1);
+        if (merge?.key !== key) return false;
+        this.merges.pop();
+        this.document.deltaDecorations(
+            merge.added.map((placeholder) => assertReturnsDefined(this.decorations.get(placeholder))),
+            [],
+        );
+        this.decorations = merge.decorations;
+        this.layout = merge.layout;
+        this.groupIndex = merge.groupIndex;
+        this.activateGroup();
+        return true;
+    }
+
+    private enclosingOf(placeholder: Placeholder): readonly Placeholder[] {
+        return assertReturnsDefined(this.layout.enclosing.get(placeholder));
     }
 
     /**
@@ -344,7 +519,7 @@ export class SnippetSession {
      * range is empty now.
      */
     private hasPlaceholderBeenCollapsed(placeholder: Placeholder): boolean {
-        return [placeholder, ...this.snippet.enclosingPlaceholders(placeholder)].some((marker) => {
+        return [placeholder, ...this.enclosingOf(placeholder)].some((marker) => {
             const { start, end } = this.rangeOf(marker);
             return positionsEqual(start, end) && marker.toString().length > 0;
         });
@@ -353,27 +528,30 @@ export class SnippetSession {
     /**
      * Upstream `SnippetSession.isSelectionWithinPlaceholders` for one snippet: some group other than `$0` has as many
      * placeholders as there are selections, each containing its selection. Both are in document order already: the
-     * editor sorts its selections, and a group keeps the order of the snippet, which tracked ranges never change.
+     * editor sorts its selections, and a group keeps the document order, which tracked ranges never change.
      */
     public isSelectionWithinPlaceholders(selections: readonly ISelection[]): boolean {
-        return this.groups.some(
-            (group) =>
-                !group[0].isFinalTabstop &&
-                group.length === selections.length &&
-                group.every((placeholder, i) =>
-                    rangeContainsRange(this.rangeOf(placeholder), selectionToRange(selections[i])),
-                ),
-        );
+        return this.layout.groups
+            .slice(0, -1)
+            .some(
+                (group) =>
+                    group.length === selections.length &&
+                    group.every((placeholder, i) =>
+                        rangeContainsRange(this.rangeOf(placeholder), selectionToRange(selections[i])),
+                    ),
+            );
     }
 
     /**
      * Where the tab stops are now, `$0` left out, for the frame: a placeholder inside another one left out, so none
-     * overlap. Sorted as the snippet walks them, an enclosing placeholder before the ones it holds.
+     * overlap. In document order, an enclosing placeholder before the ones it holds.
      */
     public tabstopRanges(): IRange[] {
-        const ranges = [...this.decorations.keys()]
-            .filter((placeholder) => !placeholder.isFinalTabstop)
-            .map((placeholder) => this.rangeOf(placeholder));
+        const ranges = this.layout.groups
+            .slice(0, -1)
+            .flat()
+            .map((placeholder) => this.rangeOf(placeholder))
+            .sort((a, b) => comparePositions(a.start, b.start) || comparePositions(b.end, a.end));
         const outer: IRange[] = [];
         for (const range of ranges) {
             const last = outer.at(-1);
