@@ -78,6 +78,29 @@ describe("SnippetsService — contributes.snippets", () => {
         expect(read).toHaveBeenCalledTimes(1);
     });
 
+    it("getSnippetsSync: empty until the files are read, starts reading only the files for the language", async () => {
+        const { service: snippets } = service();
+        const read = vi.fn((location: string) =>
+            Promise.resolve(location.endsWith("ts.json") ? snippetsJson("ts", "") : snippetsJson("js")),
+        );
+        snippets.registerExtensionSnippets(
+            [
+                extension([
+                    { language: "typescript", path: "./snippets/ts.json" },
+                    { language: "javascript", path: "./snippets/js.json" },
+                ]),
+            ],
+            read,
+            makeLogger(),
+        );
+        expect(snippets.getSnippetsSync("typescript", "/p/a.ts")).toEqual([]);
+        expect(read.mock.calls).toEqual([["ext/snippets/ts.json"]]);
+        await vi.waitFor(() => {
+            expect(snippets.getSnippetsSync("typescript", "/p/a.ts").map((s) => s.prefix)).toEqual(["ts"]);
+        });
+        expect(read).toHaveBeenCalledTimes(1);
+    });
+
     it("a file without a language is read for every language and its `scope` decides", async () => {
         const { service: snippets } = service();
         const content = JSON.stringify({
