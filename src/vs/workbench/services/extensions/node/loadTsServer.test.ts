@@ -82,6 +82,7 @@ describe("bundledTsServerTarget", () => {
             "/cache/ts-server/abc/html-language-features/server/out/node/htmlServerMain.mjs",
         );
         expect(target?.tsserverPath).toBe("/cache/ts-server/abc/node_modules/typescript/lib/tsserver.js");
+        expect(target?.typescriptDir).toBe("/cache/ts-server/abc/node_modules/typescript");
     });
 
     it("in dev the HTML server is the one build-extensions.mjs builds in the repo", async () => {
@@ -91,5 +92,7 @@ describe("bundledTsServerTarget", () => {
         expect(target?.htmlServerPath).toBe(
             path.join(repoRoot, "extensions/html-language-features/server/out/node/htmlServerMain.mjs"),
         );
+        // The package that holds tsserver; under Stryker's sandbox node_modules is not beside the repo root.
+        expect(target?.tsserverPath).toBe(path.join(target?.typescriptDir ?? "", "lib", "tsserver.js"));
     });
 });

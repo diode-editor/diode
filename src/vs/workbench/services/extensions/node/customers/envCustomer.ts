@@ -8,8 +8,8 @@ import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import { LogLevel as ApiLogLevel } from "../../../../api/common/vscodeTypes.ts";
 import type { IWireClipboardText } from "../../../../api/common/wireTypes.ts";
 import type { IExternalOpener } from "../../../externalOpener/common/iExternalOpener.ts";
-import { loadRipgrepAppRoot } from "../../../search/node/loadRipgrep.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
+import { loadAppRoot } from "../loadAppRoot.ts";
 
 /** Upstream `initData`. */
 export interface IExtensionHostEnvironment {
@@ -17,7 +17,7 @@ export interface IExtensionHostEnvironment {
     readonly machineId: () => string;
     /** The shell a terminal without `shellPath` would start with. */
     readonly defaultShell: () => string;
-    /** `env.appRoot`: an existing directory with VS Code's layout (rg), or `""`. */
+    /** `env.appRoot`: an existing directory with VS Code's layout (rg, TypeScript), or `""`. */
     readonly appRoot: () => string;
     /** `env.logLevel`: the window's level, `ILogService.getWindowLevel`. */
     readonly logLevel: () => LogLevel;
@@ -30,7 +30,7 @@ export function fallbackExtensionHostEnvironment(): IExtensionHostEnvironment {
     return {
         machineId: () => (machineId ??= getMachineId()),
         defaultShell: () => getSystemShell(),
-        appRoot: loadRipgrepAppRoot,
+        appRoot: loadAppRoot,
         logLevel: () => DEFAULT_WINDOW_LOG_LEVEL,
         onDidChangeLogLevel: Event.None,
     };

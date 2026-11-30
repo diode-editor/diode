@@ -1290,6 +1290,14 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["Current", "Beside", "Below"],
     },
     {
+        key: "references.preferredLocation",
+        type: "string",
+        default: "peek",
+        description:
+            "Controls whether 'Peek References' or 'Find References' is invoked when selecting CodeLens references.",
+        enum: ["peek", "view"],
+    },
+    {
         key: "scm.graph.pageSize",
         type: "number",
         default: 50,
