@@ -6,7 +6,7 @@ import { matchGlob } from "../../../../base/common/glob.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
-/** Reads an extension file by its virtual asset path. */
+/** Reads a snippets file: an extension's by its virtual asset path, a user or workspace one by its path. */
 export type ExtensionFileReader = (location: string) => Promise<string>;
 
 /** Upstream `SnippetSource`: the order of the groups in the suggest widget and in Insert Snippet. */

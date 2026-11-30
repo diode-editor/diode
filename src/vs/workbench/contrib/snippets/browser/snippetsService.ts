@@ -177,8 +177,9 @@ export class SnippetsService extends Disposable {
             this.pendingWork.push(work);
             return work;
         };
+        // Another scheme's path that happens to fall in the folder costs one listing more.
         const affects = (uri: Uri | undefined): boolean =>
-            uri?.scheme === "file" && (uri.fsPath === folder || uri.fsPath.startsWith(folder + nodePath.sep));
+            uri !== undefined && (uri.fsPath === folder || uri.fsPath.startsWith(folder + nodePath.sep));
         bucket.add(
             this.fileService.onDidRunOperation((e) => {
                 if (affects(e.resource) || affects(e.target)) void rescan();
@@ -205,7 +206,8 @@ export class SnippetsService extends Disposable {
             watch = exists
                 ? this.treeWatcher.watchTree(folder, DIRECT_CHILDREN, onChange)
                 : this.treeWatcher.watchTree(nodePath.dirname(folder), DIRECT_CHILDREN, (changes) => {
-                      if (!changes.some((change) => change.path === folder && change.type === "created")) return;
+                      // Only its creation names a folder that is not there.
+                      if (!changes.some((change) => change.path === folder)) return;
                       onChange();
                       void arm();
                   });

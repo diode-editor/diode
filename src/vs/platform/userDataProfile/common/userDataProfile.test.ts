@@ -33,6 +33,7 @@ describe("toUserDataProfile / createDefaultProfile", () => {
             location: "/u/User/profiles/work",
             settingsResource: path.join("/u/User/profiles/work", "settings.json"),
             keybindingsResource: path.join("/u/User/profiles/work", "keybindings.json"),
+            snippetsHome: path.join("/u/User/profiles/work", "snippets"),
             globalStorageHome: path.join("/u/User/profiles/work", "globalStorage"),
             extensionsResource: path.join("/u/User/profiles/work", "extensions.json"),
         });

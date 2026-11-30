@@ -146,6 +146,10 @@ describe("SnippetsService — user and workspace snippets", () => {
 
         await files.del(Uri.file(TS_JSON));
         expect(await prefixes("typescript")).toEqual(["ws"]);
+
+        // The folder itself, deleted from the explorer.
+        await files.del(Uri.file(WS_SNIPPETS), { recursive: true });
+        expect(await prefixes("typescript")).toEqual([]);
     });
 
     it("a file renamed into the folder by the window is listed", async () => {
@@ -197,6 +201,8 @@ describe("SnippetsService — user and workspace snippets", () => {
         await vi.waitFor(() => {
             expect(watchedRoots().sort()).toEqual([SNIPPETS_HOME, WS_SNIPPETS]);
         });
+        // A missing folder is no error.
+        expect(fixture.logger.error).not.toHaveBeenCalled();
     });
 
     it("a change of the workspace folders drops the old folder's snippets and lists the new one's", async () => {
@@ -300,6 +306,22 @@ describe("SnippetsService — user and workspace snippets", () => {
             [TS_JSON, SnippetSource.User],
             [`${WS_SNIPPETS}/x.code-snippets`, SnippetSource.Workspace],
         ]);
+    });
+
+    it("disposed at once, it never watches and lists nothing", async () => {
+        const { service, watchedRoots } = await start({ [TS_JSON]: snippets({ Log: { prefix: "log" } }) }, [WS]);
+        service.dispose();
+        expect(await service.getUserSnippetFiles()).toEqual([]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(watchedRoots()).toEqual([]);
+    });
+
+    it("disposed during a listing, it keeps none of its files", async () => {
+        const { service, write } = await start();
+        await service.getSnippets("typescript", "/p/a.ts");
+        await write(TS_JSON, snippets({ Log: { prefix: "log" } }));
+        service.dispose();
+        expect(await service.getUserSnippetFiles()).toEqual([]);
     });
 
     it("disposed, it watches nothing and keeps no files", async () => {
