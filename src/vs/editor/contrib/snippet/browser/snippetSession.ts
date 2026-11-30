@@ -238,7 +238,8 @@ export function createNestedSnippetInsert(
     const indexed = inDocumentOrder(snippetEdits);
     const resolverFor = variableResolvers(document, options.variables, indexed.length);
     const snippets = indexed.map(({ edit: { range, template, selection }, index }) => {
-        const snippet = new SnippetParser().parse(template, true, true);
+        // Upstream enforces `$0` in plain text too; it is trivial either way.
+        const snippet = new SnippetParser().parse(template, true);
         adjustWhitespace(document, range.start, snippet, options);
         return snippet.resolveVariables(resolverFor(snippet, selection ?? range, index));
     });
@@ -295,8 +296,8 @@ interface ISnippetMerge {
     readonly key: number;
     readonly layout: ISnippetLayout;
     readonly groupIndex: number;
-    /** The decorations of the replaced placeholders, kept: the one of a replaced tab stop tracks the nested text. */
-    readonly replaced: ReadonlyMap<Placeholder, string>;
+    /** The decorations of then. The replaced placeholders keep theirs: the one of a tab stop tracks the nested text. */
+    readonly decorations: Map<Placeholder, string>;
     readonly added: readonly Placeholder[];
 }
 
@@ -322,11 +323,8 @@ function placeholdersWithin(marker: Marker): Placeholder[] {
  * without a merge.
  */
 export function isTrivialSnippet(snippet: TextmateSnippet): boolean {
-    const { placeholders } = snippet;
-    return (
-        placeholders.length === 0 ||
-        (placeholders.length === 1 && placeholders[0].isFinalTabstop && snippet.rightMostDescendant === placeholders[0])
-    );
+    // In document order, the rightmost one is the last and only one; with others, a `$0` came after it.
+    return snippet.placeholders.every((placeholder) => placeholder === snippet.rightMostDescendant);
 }
 
 /**
@@ -338,7 +336,7 @@ export function isTrivialSnippet(snippet: TextmateSnippet): boolean {
 export class SnippetSession {
     private layout: ISnippetLayout;
     private groupIndex = -1;
-    private readonly decorations = new Map<Placeholder, string>();
+    private decorations = new Map<Placeholder, string>();
     /** The merges, the last one on top. */
     private readonly merges: ISnippetMerge[] = [];
 
@@ -379,8 +377,7 @@ export class SnippetSession {
     }
 
     public dispose(): void {
-        const replaced = this.merges.flatMap((merge) => [...merge.replaced.values()]);
-        this.document.deltaDecorations([...this.decorations.values(), ...replaced], []);
+        this.document.deltaDecorations([...this.decorations.values()], []);
     }
 
     public get isAtFirstPlaceholder(): boolean {
@@ -469,7 +466,8 @@ export class SnippetSession {
     public merge(nested: readonly INestedSnippet[], key: number): void {
         const { layout, groupIndex } = this;
         const enclosing = new Map(layout.enclosing);
-        const replaced = new Map<Placeholder, string>();
+        const decorations = new Map(this.decorations);
+        const replaced = new Set<Placeholder>();
         const added: Placeholder[] = [];
         layout.groups[groupIndex].forEach((placeholder, i) => {
             const { snippet } = nested[i];
@@ -478,17 +476,13 @@ export class SnippetSession {
                 enclosing.set(inner, [...snippet.enclosingPlaceholders(inner), ...outer]);
                 added.push(inner);
             }
-            for (const gone of [placeholder, ...placeholdersWithin(placeholder)]) {
-                replaced.set(gone, assertReturnsDefined(this.decorations.get(gone)));
-                this.decorations.delete(gone);
-            }
+            for (const gone of [placeholder, ...placeholdersWithin(placeholder)]) replaced.add(gone);
             this.decorate(nested[i]);
         });
-        this.merges.push({ key, layout, groupIndex, replaced, added });
+        this.merges.push({ key, layout, groupIndex, decorations, added });
+        // A group left empty is skipped by `move`, as one collapsed.
         const kept = (groups: readonly (readonly Placeholder[])[]): (readonly Placeholder[])[] =>
-            groups
-                .map((group) => group.filter((placeholder) => !replaced.has(placeholder)))
-                .filter((group) => group.length > 0);
+            groups.map((group) => group.filter((placeholder) => !replaced.has(placeholder)));
         const before = kept(layout.groups.slice(0, groupIndex));
         this.layout = {
             groups: [...before, ...groupByIndex(added), ...kept(layout.groups.slice(groupIndex + 1))],
@@ -509,8 +503,7 @@ export class SnippetSession {
             merge.added.map((placeholder) => assertReturnsDefined(this.decorations.get(placeholder))),
             [],
         );
-        for (const placeholder of merge.added) this.decorations.delete(placeholder);
-        for (const [placeholder, id] of merge.replaced) this.decorations.set(placeholder, id);
+        this.decorations = merge.decorations;
         this.layout = merge.layout;
         this.groupIndex = merge.groupIndex;
         this.activateGroup();

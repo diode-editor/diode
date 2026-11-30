@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { drawSelections, snippetPane } from "../../../../../TestUtils/snippetPane.ts";
 import type { TextEditorPane } from "../../../../workbench/browser/parts/editor/textEditorPane.ts";
@@ -97,6 +97,19 @@ describe("SnippetController2.insert: a snippet nested in the session", () => {
         expect(h.frame()).toBe("[x] <a> z");
         h.controller.next();
         expect(h.frame()).toBe("x <[a]> z");
+        h.controller.next();
+        expect(h.frame()).toBe("x <a>| z");
+        h.controller.next();
+        expect(h.frame()).toBe("x <a> [z]");
+    });
+
+    it("a nested snippet without `$0` gets one at its end", () => {
+        const h = setup("", "(${1:x}, ${2:y})");
+        h.insert("${1:a}");
+        h.controller.next();
+        expect(h.frame()).toBe("(a|, y)");
+        h.controller.next();
+        expect(h.frame()).toBe("(a, [y])");
     });
 
     it("one nested snippet per caret: in each line, `$0` of the nested one, then the session ends (upstream `insert, nested snippet`)", () => {
@@ -117,6 +130,9 @@ describe("SnippetController2.insert: a snippet nested in the session", () => {
         h.insert("FOO$0");
         expect(h.frame()).toBe("FOO|bar");
         expect(h.keys()).toEqual([true, false]);
+        // Still the outer tab stop, grown over the text: a merge would have left only an empty `$0` at its end.
+        h.pane.viewState.selections = [createCursorSelection(0, 1)];
+        expect(h.controller.isInSnippet).toBe(true);
         h.controller.next();
         expect(h.frame()).toBe("FOObar|");
         expect(h.controller.isInSnippet).toBe(false);
@@ -189,6 +205,15 @@ describe("SnippetController2.insert: a snippet nested in the session", () => {
         expect(h.frame()).toBe("This [is really nestedAAA].");
     });
 
+    it("an empty tab stop inside the replaced placeholder goes with it too", () => {
+        const h = setup("", "${1:foo $2} ${3:baz}");
+        h.insert("${1:x}");
+        h.controller.next();
+        expect(h.frame()).toBe("x| baz");
+        h.controller.next();
+        expect(h.frame()).toBe("x [baz]");
+    });
+
     it("the tab stops inside the replaced placeholder go with it", () => {
         const h = setup("", "${1:foo ${2:bar}} ${3:baz}");
         h.insert("${1:x}");
@@ -244,11 +269,14 @@ describe("SnippetController2.insert: a snippet nested in the session", () => {
         expect(h.frame()).toBe(`${"\\sin(".repeat(26)}[x]${") ".repeat(26)}`);
     });
 
-    it("fewer carets than the tab stop has placeholders: text, no merge (upstream: occurrences collapse)", () => {
-        const h = setup("", "$1$1$0");
-        expect(h.pane.viewState.selections).toHaveLength(1);
+    it("fewer carets than the current tab stop has placeholders: text, no merge", () => {
+        // The one caret in a later tab stop keeps the session, on the current one.
+        const h = setup("", "${1:a} ${1:a} ${2:b}");
+        h.pane.viewState.selections = [createCursorSelection(0, 4)];
+        expect(h.controller.isInSnippet).toBe(true);
         h.insert("${1:nested}$0");
-        expect(h.pane.viewState.document.getText()).toBe("nested");
+        expect(h.frame()).toBe("a a nested|b");
+        expect(h.controller.isInSnippet).toBe(true);
     });
 
     it("undo of the nested insert puts the outer session back on its tab stop", () => {
@@ -265,6 +293,50 @@ describe("SnippetController2.insert: a snippet nested in the session", () => {
         h.pane.undo();
         expect(h.controller.isInSnippet).toBe(false);
         expect(h.pane.viewState.document.getText()).toBe("");
+    });
+
+    it("after the undo the outer tab stop grows again when typing at its end", () => {
+        const h = setup("", "${1:i} ${2:n}");
+        h.insert("${1:a}-${2:b}");
+        h.pane.undo();
+        h.pane.viewState.selections = [createCursorSelection(0, 1)];
+        h.type("Q");
+        expect(h.controller.isInSnippet).toBe(true);
+        h.controller.next();
+        expect(h.frame()).toBe("iQ [n]");
+    });
+
+    it("the decorations of a merge go with its undo, and all of them with the session", () => {
+        const pane = snippetPane("");
+        panes.push(pane);
+        const { document } = pane.model;
+        const live = new Set<string>();
+        const delta = document.deltaDecorations.bind(document);
+        vi.spyOn(document, "deltaDecorations").mockImplementation((oldIds, decorations) => {
+            for (const id of oldIds) live.delete(id);
+            const ids = delta(oldIds, decorations);
+            for (const id of ids) live.add(id);
+            return ids;
+        });
+        const controller = SnippetController2.get(pane);
+        controller.apply([{ range: at(0, 0), template: "${1:i} ${2:n}" }], {});
+        const outer = live.size;
+        controller.insert([{ range: createRange(0, 0, 0, 1), template: "${1:a}-${2:b}" }], {});
+        expect(live.size).toBe(outer + 3);
+        pane.undo();
+        expect(live.size).toBe(outer);
+        controller.insert([{ range: createRange(0, 0, 0, 1), template: "${1:a}" }], {});
+        controller.cancel();
+        expect(live.size).toBe(0);
+    });
+
+    it("the nested insert focuses the editor and reveals its first tab stop", () => {
+        const h = setup("", "${1:a} ${2:b}");
+        h.pane.viewState.viewportHeight = 10;
+        const focus = vi.spyOn(h.pane, "focusEditor");
+        h.insert(`${"\n".repeat(50)}\${1:x}`);
+        expect(focus).toHaveBeenCalledTimes(1);
+        expect(h.pane.viewState.scrollTop).toBe(41);
     });
 
     it("undo of the nested insert from a caret past the end of the restored line: the session is back too", () => {

@@ -140,7 +140,8 @@ export class SnippetController2 {
             },
             options,
         );
-        this.revealPrimary();
+        const [primary] = viewState.selections;
+        viewState.revealRangeByType({ start: primary.active, end: primary.active }, "default");
         this.updateState();
         const { session } = this;
         if (session !== null) this.listen(session);
@@ -171,6 +172,7 @@ export class SnippetController2 {
         const merge = !isTrivialSnippet(snippets[0]) && snippets.length === session.activePlaceholderCount;
         editor.applyExternalEdits(
             edits,
+            // Stryker disable next-line StringLiteral: the label of an undo step is shown nowhere
             "snippet",
             (inverseEdits) => {
                 if (!merge) {
@@ -184,16 +186,10 @@ export class SnippetController2 {
             },
             options,
         );
-        this.revealPrimary();
+        // The callers' edits go through the view, which reveals the caret.
         this.listen(session);
         this.updateState();
         return true;
-    }
-
-    private revealPrimary(): void {
-        const { viewState } = this.editor;
-        const [primary] = viewState.selections;
-        viewState.revealRangeByType({ start: primary.active, end: primary.active }, "default");
     }
 
     private listen(session: SnippetSession): void {
@@ -208,8 +204,6 @@ export class SnippetController2 {
                     this.cancel();
                     return;
                 }
-                // Deviation: upstream keeps the merged snippet when its insert is undone.
-                session.undoMerge(version);
                 this.publishTabstops(session);
             }),
         );
@@ -224,15 +218,10 @@ export class SnippetController2 {
     private updateState(): void {
         const { session } = this;
         if (session === null) return;
-        const version = this.editor.model.document.alternativeVersionId;
-        if (this.versionBeforeInsert === version) {
-            // Undone back to before the insert.
-            this.cancel();
-            return;
-        }
-        // An undo of a merge first clamps the carets into the shorter text, then restores them: the merge is undone on
-        // the first move, the selections are judged on the restored ones.
-        if (session.undoMerge(version)) return;
+        // Deviation: upstream keeps the merged snippet when its insert is undone. The undo first clamps the carets into
+        // the shorter text, then restores them: the merge is undone on the first move, the selections are judged on the
+        // restored ones. An undo back to before the insert is the content listener's.
+        if (session.undoMerge(this.editor.model.document.alternativeVersionId)) return;
         if (session.isAtLastPlaceholder || !session.isSelectionWithinPlaceholders(this.editor.viewState.selections)) {
             this.cancel();
             return;
