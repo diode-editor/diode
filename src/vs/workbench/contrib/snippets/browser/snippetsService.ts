@@ -110,6 +110,7 @@ export class SnippetsService extends Disposable {
 
     private readonly files = new Map<string, SnippetFile>();
     /** Upstream `_pendingWork`: folder listings a request waits for. */
+    // Stryker disable next-line ArrayDeclaration: equivalent, `Promise.all` takes a non-promise as already settled
     private readonly pendingWork: Promise<unknown>[] = [];
     private readonly logger: ILogger;
     private readonly workspaceFolders = this.register(new DisposableStore());
@@ -180,6 +181,7 @@ export class SnippetsService extends Disposable {
             const ticket = listing.start();
             const work = this.listFolder(folder).then((names) => {
                 if (ticket.isStale()) return;
+                // Stryker disable next-line CallExpression: equivalent, the listing applies synchronously after the check, so a later `start` cancelling this ticket changes nothing
                 ticket.done();
                 for (const location of owned) this.files.delete(location);
                 owned.clear();
@@ -244,6 +246,7 @@ export class SnippetsService extends Disposable {
             if (!isFileOperationError(err, FileOperationResult.NotFound)) {
                 this.logger.error(`Failed snippets from folder '${folder}'`, err);
             }
+            // Stryker disable next-line ArrayDeclaration: equivalent, a name that is neither `*.json` nor `*.code-snippets` is no snippets file
             return [];
         }
     }

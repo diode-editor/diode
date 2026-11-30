@@ -109,7 +109,7 @@ async function existingFiles(
     files: readonly SnippetFile[],
     languages: ILanguageService,
 ): Promise<{ existing: { label: string; description: string; location: string }[]; languagesWithFile: Set<string> }> {
-    await Promise.all(files.filter((file) => file.isGlobalSnippets).map((file) => file.load()));
+    await Promise.all(files.map((file) => file.load()));
     const rank = (file: SnippetFile): number => (file.isGlobalSnippets ? 0 : 1);
     const label = (file: SnippetFile): string => nodePath.basename(file.location);
     const sorted = [...files].sort((a, b) => rank(a) - rank(b) || label(a).localeCompare(label(b)));

@@ -196,7 +196,11 @@ describe("SnippetsService — user and workspace snippets", () => {
         expect(await prefixes("typescript")).toEqual([]);
         expect(watchedRoots().sort()).toEqual(["/user", SNIPPETS_HOME, WS]);
 
-        changeOnDisk(WS, [{ type: "created", path: WS_SNIPPETS }]);
+        // The folder among other changes of one batch.
+        changeOnDisk(WS, [
+            { type: "created", path: `${WS}/another` },
+            { type: "created", path: WS_SNIPPETS },
+        ]);
         expect(await prefixes("typescript")).toEqual(["ws"]);
         await vi.waitFor(() => {
             expect(watchedRoots().sort()).toEqual(["/user", SNIPPETS_HOME, WS, WS_SNIPPETS]);
@@ -271,6 +275,11 @@ describe("SnippetsService — user and workspace snippets", () => {
         });
         releaseFirst();
         expect(await prefixes("typescript")).toEqual(["log"]);
+    });
+
+    it("logs to its own `Snippets` channel", async () => {
+        await start();
+        expect(fixture.createLogger).toHaveBeenCalledWith("snippets", { label: "Snippets" });
     });
 
     it("a broken file is logged; the other files still serve", async () => {

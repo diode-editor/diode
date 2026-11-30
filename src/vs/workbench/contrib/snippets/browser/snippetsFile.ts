@@ -118,8 +118,8 @@ export class SnippetFile {
      * `_scopeSelect` — a snippet without scopes is for every language, `a.b` also takes the snippets of `a`.
      */
     public select(languageId: string, bucket: Snippet[]): void {
-        if (this.snippetSource !== SnippetSource.Extension && !this.isGlobalSnippets) {
-            if (this.defaultScopes?.includes(languageId) === true) bucket.push(...this.data);
+        if (this.snippetSource !== SnippetSource.Extension && this.defaultScopes !== undefined) {
+            if (this.defaultScopes.includes(languageId)) bucket.push(...this.data);
             return;
         }
         for (const selector of selectorChain(languageId)) {

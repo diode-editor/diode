@@ -27,6 +27,8 @@ export interface ISnippetsServiceFixture {
     readonly files: FileService;
     /** The `snippets` channel. */
     readonly logger: ReturnType<typeof makeLogger>;
+    /** The service's `createLogger`: returns {@link logger}. */
+    readonly createLogger: ReturnType<typeof vi.fn>;
     readonly setSnippetSuggestSupport: ReturnType<typeof vi.fn>;
     /** Replaces the workspace folders and fires their change. */
     setFolders(folders: readonly string[]): void;
@@ -82,6 +84,7 @@ export async function createSnippetsServiceFixture(
         onDidChangeWorkspaceFolders: foldersChanged.event,
     } as unknown as IWorkspaceContextService;
     const logger = makeLogger();
+    const createLogger = vi.fn(() => logger);
     const setSnippetSuggestSupport = vi.fn(() => Disposable.None);
     const service = new SnippetsService(
         languages,
@@ -92,12 +95,13 @@ export async function createSnippetsServiceFixture(
         treeWatcher,
         { currentProfile: { snippetsHome: SNIPPETS_HOME } as IUserDataProfile },
         workspace,
-        { ...NULL_LOG_SERVICE, createLogger: () => logger },
+        { ...NULL_LOG_SERVICE, createLogger },
     );
     return {
         service,
         files,
         logger,
+        createLogger,
         setSnippetSuggestSupport,
         setFolders: (next) => {
             folders = next;

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppTestHarness, type IAppHarness } from "../../../../../../TestUtils/AppTestHarness.ts";
 import { typeText } from "../../../../../../TestUtils/domQueries.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../../TestUtils/TempWorkspace.ts";
+import { CommandRegistryDIToken } from "../../../../../platform/commands/common/commandRegistry.ts";
 import { LanguageServiceDIToken } from "../../../../../editor/common/languages/iLanguageService.ts";
 import type { IExtension } from "../../../../../platform/extensions/common/iExtension.ts";
 import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
@@ -143,6 +144,15 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         });
     }
 
+    /** Runs the command directly, so that a test can await its end: the palette only logs a rejection. */
+    async function runPicker(): Promise<{ run: unknown }> {
+        const run = harness.container.get(CommandRegistryDIToken).execute("workbench.action.openSnippets");
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Select Snippets File or Create Snippets");
+        });
+        return { run };
+    }
+
     async function pick(query: string, row: string | RegExp): Promise<void> {
         typeText(harness.testApp, query);
         await vi.waitFor(() => {
@@ -173,11 +183,16 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         expect(frame.find((row) => row.includes("New Global Snippets file..."))).toMatch(/New Snippets/);
         expect(screen()).not.toContain("Existing Snippets");
         expect(screen()).not.toContain("New Snippets file for");
-        // By id; a language without a name is not offered.
-        const go = frame.findIndex((row) => /\bgo\s+\(Go\)/.test(row));
-        const json = frame.findIndex((row) => /\bjson\s+\(JSON\)/.test(row));
-        expect(go).toBeGreaterThan(0);
-        expect(json).toBeGreaterThan(go);
+        // By id, right after the new global file; a language without a name is not offered.
+        const newGlobal = frame.findIndex((row) => row.includes("New Global Snippets file..."));
+        expect(frame.slice(newGlobal + 1, newGlobal + 7).map((row) => /^\W*(\w+)/.exec(row)?.[1])).toEqual([
+            "go",
+            "json",
+            "markdown",
+            "plaintext",
+            "rust",
+            "typescript",
+        ]);
         expect(screen()).not.toContain("unnamed");
     });
 
@@ -193,6 +208,7 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
                     Two: { prefix: "2", body: "2", scope: "typescript,go,rust" },
                 }),
                 "a.code-snippets": JSON.stringify({ Any: { prefix: "any", body: "any" } }),
+                "t.code-snippets": JSON.stringify({ Ts: { prefix: "ts", body: "ts", scope: "typescript" } }),
             },
         });
         await openPicker();
@@ -201,12 +217,14 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         const b = frame.findIndex((row) =>
             /n\.code-snippets\s+\(Markdown, JSON, TypeScript, Go, Rust\.\.\.\)/.test(row),
         );
+        const t = frame.findIndex((row) => /t\.code-snippets\s+\(TypeScript\)/.test(row));
         const markdown = frame.findIndex((row) => /markdown\.json\s+\(Markdown\)/.test(row));
         const zzz = frame.findIndex((row) => /zzz\.json\s+\(zzz\)/.test(row));
         const newGlobal = frame.findIndex((row) => row.includes("New Global Snippets file..."));
-        expect([a, b, markdown, zzz, newGlobal].every((index) => index >= 0)).toBe(true);
+        expect([a, b, t, markdown, zzz, newGlobal].every((index) => index >= 0)).toBe(true);
         expect(a).toBeLessThan(b);
-        expect(b).toBeLessThan(markdown);
+        expect(b).toBeLessThan(t);
+        expect(t).toBeLessThan(markdown);
         expect(markdown).toBeLessThan(zzz);
         expect(zzz).toBeLessThan(newGlobal);
         expect(frame.some((row) => /^\W*markdown\s+\(Markdown\)/.test(row.trim()))).toBe(false);
@@ -298,7 +316,7 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
 
     it("Escape in the name box creates nothing", async () => {
         start();
-        await openPicker();
+        const { run } = await runPicker();
         await pick("New Global", /New Global Snippets file\.\.\./);
         await vi.waitFor(() => {
             expect(screen()).toContain("Type snippet file name");
@@ -307,6 +325,7 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         await vi.waitFor(() => {
             expect(screen()).not.toContain("Type snippet file name");
         });
+        await expect(run).resolves.toBeUndefined();
         expect(fs.readdirSync(snippetsHome)).toEqual([]);
     });
 
@@ -339,11 +358,9 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
 
     it("Escape in the picker does nothing", async () => {
         start();
-        await openPicker();
+        const { run } = await runPicker();
         harness.testApp.sendKey("Escape");
-        await vi.waitFor(() => {
-            expect(screen()).not.toContain("Select Snippets File or Create Snippets");
-        });
+        await expect(run).resolves.toBeUndefined();
         expect(harness.container.get(EditorServiceDIToken).getActiveEditor()).toBeNull();
     });
 });
