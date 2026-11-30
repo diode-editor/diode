@@ -2,7 +2,13 @@ import * as nodePath from "node:path";
 
 import { joinVirtualPath, validateVirtualPath } from "../../../../base/common/assets/assetBundleFormat.ts";
 import { LatestRequest } from "../../../../base/common/cancellation.ts";
-import { Disposable, DisposableStore, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
+import {
+    Disposable,
+    DisposableStore,
+    type IDisposable,
+    MutableDisposable,
+    toDisposable,
+} from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import {
     type ILanguageConfigurationService,
@@ -204,29 +210,29 @@ export class SnippetsService extends Disposable {
     }
 
     /**
-     * The folder's direct children on disk; a missing folder waits for its creation in the parent. Not left to the
-     * tree watcher: chokidar on a missing root reports the root appearing, but none of the changes in it after that.
+     * The folder's direct children on disk, while it exists; the parent tells when the folder itself appears or goes
+     * (`git checkout`, `rm -rf`), and the watch on it is set up again. Not left to the tree watcher: chokidar on a
+     * missing root reports the root appearing, but none of the changes in it after that, and a watch on a deleted
+     * root is dead.
      */
     private watchFolder(folder: string, onChange: () => void): IDisposable {
-        let watch: IDisposable | undefined;
+        const inside = new MutableDisposable();
         let disposed = false;
         const arm = async (): Promise<void> => {
             const exists = await this.fileService.exists(Uri.file(folder));
             if (disposed) return;
-            watch?.dispose();
-            watch = exists
-                ? this.treeWatcher.watchTree(folder, DIRECT_CHILDREN, onChange)
-                : this.treeWatcher.watchTree(nodePath.dirname(folder), DIRECT_CHILDREN, (changes) => {
-                      // Only its creation names a folder that is not there.
-                      if (!changes.some((change) => change.path === folder)) return;
-                      onChange();
-                      void arm();
-                  });
+            inside.value = exists ? this.treeWatcher.watchTree(folder, DIRECT_CHILDREN, onChange) : undefined;
         };
+        const parent = this.treeWatcher.watchTree(nodePath.dirname(folder), DIRECT_CHILDREN, (changes) => {
+            if (!changes.some((change) => change.path === folder)) return;
+            onChange();
+            void arm();
+        });
         void arm();
         return toDisposable(() => {
             disposed = true;
-            watch?.dispose();
+            parent.dispose();
+            inside.dispose();
         });
     }
 

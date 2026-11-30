@@ -72,6 +72,8 @@ describe("fileDialogPaths — names and filters", () => {
     it("isValidBasename rejects empty names, dots, separators and too long names", () => {
         expect(isValidBasename("a.txt", "linux")).toBe(true);
         expect(isValidBasename("", "linux")).toBe(false);
+        expect(isValidBasename("  ", "linux")).toBe(false);
+        expect(isValidBasename(" a ", "linux")).toBe(true);
         expect(isValidBasename(".", "linux")).toBe(false);
         expect(isValidBasename("..", "linux")).toBe(false);
         expect(isValidBasename("...", "linux")).toBe(true);

@@ -170,7 +170,7 @@ describe("SnippetsService — user and workspace snippets", () => {
     it("a change on disk that the tree watcher reports lists the folder again", async () => {
         const { writeOnDisk, deleteOnDisk, changeOnDisk, watchedRoots } = await start();
         await vi.waitFor(() => {
-            expect(watchedRoots()).toEqual([SNIPPETS_HOME]);
+            expect(watchedRoots().sort()).toEqual(["/user", SNIPPETS_HOME]);
         });
 
         await writeOnDisk(TS_JSON, snippets({ Log: { prefix: "log" } }));
@@ -183,26 +183,51 @@ describe("SnippetsService — user and workspace snippets", () => {
         expect(await prefixes("typescript")).toEqual([]);
     });
 
-    it("a missing `.diode` is awaited in its folder; once created, the watch moves into it", async () => {
+    it("a missing `.diode` is awaited in its folder; once created, its children are watched", async () => {
         const { writeOnDisk, changeOnDisk, watchedRoots } = await start({ [WS]: null }, [WS]);
         await fixture.service.getSnippets("typescript", "/p/a.ts");
         await vi.waitFor(() => {
-            expect(watchedRoots().sort()).toEqual([SNIPPETS_HOME, WS]);
+            expect(watchedRoots().sort()).toEqual(["/user", SNIPPETS_HOME, WS]);
         });
 
         // Another child of the folder is no reason to look.
         await writeOnDisk(`${WS_SNIPPETS}/x.code-snippets`, snippets({ Ws: { prefix: "ws" } }));
         changeOnDisk(WS, [{ type: "created", path: `${WS}/other` }]);
         expect(await prefixes("typescript")).toEqual([]);
-        expect(watchedRoots().sort()).toEqual([SNIPPETS_HOME, WS]);
+        expect(watchedRoots().sort()).toEqual(["/user", SNIPPETS_HOME, WS]);
 
         changeOnDisk(WS, [{ type: "created", path: WS_SNIPPETS }]);
         expect(await prefixes("typescript")).toEqual(["ws"]);
         await vi.waitFor(() => {
-            expect(watchedRoots().sort()).toEqual([SNIPPETS_HOME, WS_SNIPPETS]);
+            expect(watchedRoots().sort()).toEqual(["/user", SNIPPETS_HOME, WS, WS_SNIPPETS]);
         });
         // A missing folder is no error.
         expect(fixture.logger.error).not.toHaveBeenCalled();
+    });
+
+    it("a folder deleted and created again on disk is watched again", async () => {
+        const { writeOnDisk, deleteOnDisk, changeOnDisk, watchedRoots } = await start(
+            { [`${WS_SNIPPETS}/x.code-snippets`]: snippets({ X: { prefix: "x" } }) },
+            [WS],
+        );
+        expect(await prefixes("typescript")).toEqual(["x"]);
+
+        await deleteOnDisk(WS_SNIPPETS);
+        changeOnDisk(WS, [{ type: "deleted", path: WS_SNIPPETS }]);
+        expect(await prefixes("typescript")).toEqual([]);
+        await vi.waitFor(() => {
+            expect(watchedRoots()).not.toContain(WS_SNIPPETS);
+        });
+
+        await writeOnDisk(`${WS_SNIPPETS}/y.code-snippets`, snippets({ Y: { prefix: "y" } }));
+        changeOnDisk(WS, [{ type: "created", path: WS_SNIPPETS }]);
+        expect(await prefixes("typescript")).toEqual(["y"]);
+        await vi.waitFor(() => {
+            expect(watchedRoots()).toContain(WS_SNIPPETS);
+        });
+        await writeOnDisk(`${WS_SNIPPETS}/z.code-snippets`, snippets({ Z: { prefix: "z" } }));
+        changeOnDisk(WS_SNIPPETS, [{ type: "created", path: `${WS_SNIPPETS}/z.code-snippets` }]);
+        expect(await prefixes("typescript")).toEqual(["y", "z"]);
     });
 
     it("a change of the workspace folders drops the old folder's snippets and lists the new one's", async () => {
@@ -217,11 +242,11 @@ describe("SnippetsService — user and workspace snippets", () => {
         setFolders(["/b"]);
         expect(await prefixes("typescript")).toEqual(["b"]);
         await vi.waitFor(() => {
-            expect(watchedRoots().sort()).toEqual(["/b/.diode", SNIPPETS_HOME]);
+            expect(watchedRoots().sort()).toEqual(["/b", "/b/.diode", "/user", SNIPPETS_HOME]);
         });
         setFolders([]);
         expect(await prefixes("typescript")).toEqual([]);
-        expect(watchedRoots()).toEqual([SNIPPETS_HOME]);
+        expect(watchedRoots().sort()).toEqual(["/user", SNIPPETS_HOME]);
     });
 
     it("a listing overtaken by a later one is dropped", async () => {
@@ -326,7 +351,7 @@ describe("SnippetsService — user and workspace snippets", () => {
     it("disposed, it watches nothing and keeps no files", async () => {
         const { service, watchedRoots, write } = await start({}, [WS]);
         await vi.waitFor(() => {
-            expect(watchedRoots()).toHaveLength(2);
+            expect(watchedRoots()).toHaveLength(3);
         });
         service.dispose();
         expect(watchedRoots()).toEqual([]);
