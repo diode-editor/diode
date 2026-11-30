@@ -147,6 +147,7 @@ import {
     type IWireDocumentStateChanged,
     type IWireExtensionCatalog,
     type IWireExtensionDescription,
+    parseWireExtensionActivated,
 } from "../../../api/common/wireTypes.ts";
 import { type IDecorationsService, NULL_DECORATIONS_SERVICE } from "../../decorations/common/decorations.ts";
 import type { IExternalOpener } from "../../externalOpener/common/iExternalOpener.ts";
@@ -1364,6 +1365,15 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
         const spawnStore = this.spawnStore;
         for (const customer of this.customers) spawnStore.add(customer.attach({ rpc, logger: this.logger }));
         this.installMementoHandlers(rpc);
+        rpc.handleRequest("extensions.activate", async (params): Promise<null> => {
+            const id = parseWireExtensionActivated(params);
+            if (id === null) throw new Error("extensions.activate: malformed params");
+            const reg = this.findRegistration(extensionKey(id));
+            if (reg === undefined) return null;
+            await this.activateRegistration(rpc, reg, "activate() of the API");
+            if (!this.phases.isActive(reg.id)) throw new Error(`Extension '${reg.id}' failed to activate`);
+            return null;
+        });
     }
 
     /**

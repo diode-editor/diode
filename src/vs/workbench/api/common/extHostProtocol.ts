@@ -556,6 +556,12 @@ export interface ISubprocessToHost {
         readonly "editor.closeTabs": readonly [IWireCloseTabsParams, boolean];
         readonly "editor.closeGroups": readonly [IWireCloseGroupsParams, boolean];
 
+        /**
+         * Upstream `Extension.activate()`: responds once the extension (and its dependencies) is active; rejects if its
+         * activation failed. An id without code (declarative) or unknown has nothing to activate.
+         */
+        readonly "extensions.activate": readonly [IWireExtensionId, null];
+
         readonly "commands.executeCommand": readonly [IWireExecuteCommandParams, unknown];
         /** Upstream `$getCommands`: everything in the core registry, internal ones too. */
         readonly "commands.getCommands": readonly [undefined, readonly string[]];

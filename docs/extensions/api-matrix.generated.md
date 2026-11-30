@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1477 |
-| A | 11 |
+| ok | 1478 |
+| A | 10 |
 | B | 160 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 251 |
+| test | 252 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -107,7 +107,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `lm.onDidChangeChatModels` | C | 1 | 19,530,838 | needs a chat surface and a model backend |
 | `NotebookEdit.deleteCells` | X | 3 | 18,795,463 | notebook |
 | `DocumentDropEdit` | C | 4 | 18,598,773 | no drag and drop in the editor |
-| `languages.registerDocumentDropEditProvider` | C | 4 | 18,598,773 | no drag and drop in the editor |
+| `languages.registerDocumentDropEditProvider` | C | 4 | 18,598,773 | no drag and drop in the editor: accepted at runtime as a no-op |
 | `NotebookEdit.updateNotebookMetadata` | X | 3 | 17,968,663 | notebook |
 | `FilePermission.Readonly` | B | 6 | 17,128,692 | not declared in vscode.d.ts |
 | `NotebookCellOutputItem` | X | 3 | 14,870,471 | notebook |
@@ -1026,7 +1026,7 @@ Proposed API or a false hit: class X when real.
 | `EventEmitter.dispose` | ok |  | 0 | 0 |  |
 | `EventEmitter.event` | ok |  | 0 | 0 |  |
 | `EventEmitter.fire` | ok |  | 0 | 0 |  |
-| `Extension.activate` | A |  | 0 | 0 |  |
+| `Extension.activate` | ok |  | 0 | 0 |  |
 | `Extension.exports` | ok |  | 0 | 0 |  |
 | `Extension.extensionKind` | ok |  | 0 | 0 |  |
 | `Extension.extensionPath` | ok |  | 0 | 0 |  |
@@ -1359,7 +1359,7 @@ Proposed API or a false hit: class X when real.
 | `languages.registerCompletionItemProvider` | ok | yes | 101 | 786,996,418 | bradlc.vscode-tailwindcss, christian-kohler.npm-intellisense, redhat.vscode-yaml |
 | `languages.registerDeclarationProvider` | ok |  | 75 | 565,816,142 |  |
 | `languages.registerDefinitionProvider` | ok |  | 82 | 601,448,321 |  |
-| `languages.registerDocumentDropEditProvider` | C |  | 4 | 18,598,773 |  |
+| `languages.registerDocumentDropEditProvider` | C | yes | 4 | 18,598,773 |  |
 | `languages.registerDocumentFormattingEditProvider` | ok | yes | 83 | 645,983,524 | biomejs.biome, tamasfe.even-better-toml, yzhang.markdown-all-in-one |
 | `languages.registerDocumentHighlightProvider` | ok |  | 76 | 567,104,682 |  |
 | `languages.registerDocumentLinkProvider` | ok |  | 81 | 603,774,647 | bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, tamasfe.even-better-toml, timonwong.shellcheck |

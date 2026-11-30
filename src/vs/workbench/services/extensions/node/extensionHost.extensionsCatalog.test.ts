@@ -130,21 +130,75 @@ describe("ExtensionHost — vscode.extensions catalog", () => {
         });
     });
 
-    it("activate() on an active extension returns its exports, on a dormant one a plain rejection", async () => {
-        const sleeping: IExtensionRegistration = {
-            ...neighbour("test.sleeping"),
+    it("activate() wakes a dormant neighbour, with its dependency first, and returns its exports", async () => {
+        // MDX wakes the TypeScript extension this way: its tsserver plugin serves `.mdx` while no JS/TS file is open.
+        const dependency: IExtensionRegistration = {
+            id: "test.dependency",
+            manifest: { name: "dependency", publisher: "test", version: "0.0.1" },
+            source: "exports.activate = function () { return { order: [] }; };",
+            filename: "/builtins/test.dependency/extension.cjs",
             activationEvents: ["onCommand:never.happens"],
         };
-        await withHarness([inspector(), sleeping], async (harness) => {
+        const sleeping: IExtensionRegistration = {
+            id: "test.sleeping",
+            manifest: {
+                name: "sleeping",
+                publisher: "test",
+                version: "0.0.1",
+                extensionDependencies: ["test.dependency"],
+            },
+            source: [
+                "const vscode = require('vscode');",
+                "exports.activate = function () {",
+                "    return { woke: true, dependencyActive: vscode.extensions.getExtension('test.dependency').isActive };",
+                "};",
+            ].join("\n"),
+            filename: "/builtins/test.sleeping/extension.cjs",
+            activationEvents: ["onCommand:never.happens"],
+        };
+        await withHarness([inspector(), dependency, sleeping], async (harness) => {
             expect(
                 await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.inspector"),
             ).toEqual({ ok: true, value: { hello: "from inspector" } });
-            const refused = (await harness.commandRegistry.execute(
-                "test.extensions.activateNeighbour",
+            expect(harness.host.hasExtension("test.sleeping")).toBe(false);
+
+            expect(await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.sleeping")).toEqual(
+                {
+                    ok: true,
+                    value: { woke: true, dependencyActive: true },
+                },
+            );
+            expect(harness.host.hasExtension("test.sleeping")).toBe(true);
+            const report = (await harness.commandRegistry.execute(
+                "test.extensions.get",
                 "test.sleeping",
-            )) as { ok: boolean; error: string };
-            expect(refused.ok).toBe(false);
-            expect(refused.error).toContain("not implemented");
+            )) as IExtensionReport;
+            expect(report.isActive).toBe(true);
+        });
+    });
+
+    it("activate() of a neighbour whose activate() throws rejects with its id; a declarative one resolves", async () => {
+        const broken: IExtensionRegistration = {
+            id: "test.broken",
+            manifest: { name: "broken", publisher: "test", version: "0.0.1" },
+            source: "exports.activate = function () { throw new Error('boom'); };",
+            filename: "/builtins/test.broken/extension.cjs",
+            activationEvents: ["onCommand:never.happens"],
+        };
+        await withHarness([inspector(), broken], async (harness) => {
+            harness.host.registerDeclarativeExtension({
+                id: "vscode.handlebars",
+                manifest: { name: "handlebars", publisher: "vscode", version: "1.0.0" },
+                extensionPath: "/extensions/handlebars",
+            });
+            await harness.flushRpc(4);
+            expect(await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.broken")).toEqual({
+                ok: false,
+                error: "Extension 'test.broken' failed to activate",
+            });
+            expect(
+                await harness.commandRegistry.execute("test.extensions.activateNeighbour", "vscode.handlebars"),
+            ).toEqual({ ok: true });
         });
     });
 

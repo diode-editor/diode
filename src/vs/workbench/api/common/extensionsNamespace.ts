@@ -20,14 +20,6 @@ export interface IExtensionsNamespace {
 }
 
 /**
- * Intentional: activation is up to the host. An already active extension answers
- * with its `exports`, as upstream — there is nothing to activate.
- */
-const ACTIVATE_NOT_IMPLEMENTED =
-    "extension.activate() is not implemented in Diode: activation is driven by the host. " +
-    "Extensions that are already active return their exports.";
-
-/**
  * Upstream ids served by the diode extension that takes their place: extensions look up the upstream one by id
  * (Svelte, lit-plugin and styled-components configure their tsserver plugins only when they find it). Keys are
  * lowercase. The real upstream extension, if installed, wins.
@@ -63,10 +55,12 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
         get exports(): unknown {
             return exportsById.get(description.id);
         },
-        activate: (): Thenable<unknown> =>
-            activeIds.has(description.id)
-                ? Promise.resolve(exportsById.get(description.id))
-                : Promise.reject(new Error(ACTIVATE_NOT_IMPLEMENTED)),
+        // The host activates it the same way as by an event (dependencies first); the exports are filled here before
+        // the host hears about the activation, so they are in place when the request answers.
+        activate: async (): Promise<unknown> => {
+            if (!activeIds.has(description.id)) await rpc.request("extensions.activate", { id: description.id });
+            return exportsById.get(description.id);
+        },
     });
 
     rpc.handleNotification("extensions.catalog", (params) => {

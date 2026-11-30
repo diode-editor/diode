@@ -40,6 +40,7 @@ import {
 } from "../helpers/tailwindFixture.ts";
 import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
 import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
+import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
@@ -354,6 +355,64 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText((t) => t.includes("2 results in 2 files") && t.includes("src/util.ts"), {
                     timeoutMs: 60_000,
                 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal. The TypeScript features of `.mdx` come from the extension's tsserver plugin
+        // in the built-in TypeScript, which the extension wakes with `extensions.getExtension(...).activate()`: before
+        // that API activated anything, an `.mdx`-only session had highlighting and nothing else.
+        id: MDX_ID,
+        expectFiles: [
+            "package.json",
+            "out/extension.js",
+            "out/language-server.js",
+            "node_modules/@mdx-js/typescript-plugin.js",
+        ],
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "mdx-project");
+            cpSync(MDX_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "doc.mdx")],
+            });
+            const { session } = app;
+            try {
+                // `{missingName.length}` → TypeScript's undercurl through the plugin.
+                const frame = await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => f.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl from the MDX TypeScript plugin", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // The extension's grammar: the heading and the JSX tag name are not drawn like plain text.
+                const fgAt = (text: string, dx: number): number => {
+                    const at = findTextCell(frame, text);
+                    if (at === null) throw new Error(`${text} is not on the frame`);
+                    return frame.cells[at.y * frame.cols + at.x + dx].fg;
+                };
+                const plain = fgAt("Some", 0);
+                if (fgAt("# Hello", 0) === plain) throw new Error("the heading is not highlighted");
+                if (fgAt("<Button", 1) === plain) throw new Error("the JSX tag is not highlighted");
+
+                // Hover on the imported component (line 7, `<Button`).
+                await session.executeCommand("workbench.action.gotoLine");
+                await session.text("7:3");
+                await session.key("Enter");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("function Button(props"), { timeoutMs: 30_000 });
+                await session.key("Escape");
+
+                // MDX: Toggle Strong on `word` (line 5): the server answers with a workspace edit.
+                await session.executeCommand("workbench.action.gotoLine");
+                await session.text("5:26");
+                await session.key("Enter");
+                for (let i = 0; i < "word".length; i++) await session.key("Shift+ArrowRight");
+                await session.executeCommand("mdx.toggleStrong");
+                await session.waitForText((t) => t.includes("a **word** here"), { timeoutMs: 30_000 });
             } finally {
                 await app.dispose();
             }
