@@ -49,13 +49,19 @@
   в час на IP раннера, см. `src/TestUtils/bufFixture.ts`), не подтверждено. Пост-мортем с OUTPUT (PR #1332) покажет
   лог расширения при следующем падении. Marketplace-проверка не в `test-flakes.json`: имя её `it` строится из
   списка расширений, и `testFlakes.test.ts` не находит его в исходнике; в списке только сценарий.
-- [ ] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
+- [x] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
   marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
   44202675206, 44397576364, 44637159897; PR run 44485995350, 44543101165, 45788532446, 45789149960, 46175198716).
-  На экране только «Java: Warning» в статус-баре, лога jdt.ls в выводе job нет. Локально набор зелёный (88 с),
-  `~/.m2` при импорте не наполняется, образ раннера тот же, что в зелёных. Два независимых прогона 26.11 упали
-  в 09:04 и 09:08: похоже на внешний сервис, а не на раннер. Не в `test-flakes.json`: повтор в том же прогоне
-  тоже красный. Следующий шаг — прочитать OUTPUT `Language Support for Java` из пост-мортема (PR #1332).
+  На экране только «Java: Warning». Причина — Maven Central: импорт pom через m2e качает плагины Maven (compiler,
+  resources, surefire, …) даже без зависимостей, а на раннере `~/.m2` каждый раз пустой. Не ответил Central —
+  jdt.ls шлёт `ProjectStatus: WARNING`, Maven кэширует неудачу (`*.lastUpdated`) и не повторяет, а redhat.java
+  после предупреждения игнорирует `ready`, пока статус не станет OK, — и все Java-наборы job ждут до таймаута.
+  Локально зелено, потому что `~/.m2` тёплый: Java берёт `user.home` из passwd, изоляция HOME в e2e его не меняет.
+  Воспроизведено с пустым `user.home` и мёртвым зеркалом в `settings.xml` (Warning через 4 с, в OUTPUT
+  `PluginResolutionException … failure was cached`). Исправлено кэшем `~/.m2/repository` в CI
+  (`.github/actions/maven-cache`); прогон без кэша (первый или после вытеснения —
+  GitHub чистит кэш, не тронутый 7 дней) по-прежнему зависит от Central. Открыто: e2e пишут в настоящий
+  `~/.m2` разработчика (тот же `user.home`).
 - [ ] `workbench.saveConflict.test.ts`, «saves without a prompt when the file was not changed externally»: тесты
   зелёные, но после теста — unhandled rejection: `stat` файла `doc.txt` получил ENOENT, когда `afterEach` уже удалил
   временный каталог (coverage-джоба, run 46158522339, PR #1279, дифф — разделители quick pick, сохранения не касается).
