@@ -6,7 +6,13 @@ import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Emitter, type Event } from "../../../../base/common/event.ts";
-import { Disposable, DisposableStore, type IDisposable, MutableDisposable } from "../../../../base/common/lifecycle.ts";
+import {
+    Disposable,
+    DisposableStore,
+    type IDisposable,
+    MutableDisposable,
+    toDisposable,
+} from "../../../../base/common/lifecycle.ts";
 import { EditorElement } from "../../../../editor/browser/editorElement.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { comparePositions } from "../../../../editor/common/core/iPosition.ts";
@@ -104,6 +110,9 @@ const WORD_CHAR = /[\p{L}\p{M}\p{N}_.-]/u;
 /** `CompletionItemKind.Text` — for word-based items. */
 const KIND_TEXT = 0;
 
+/** `vscode.CompletionItemKind.Snippet`. */
+export const KIND_SNIPPET = 14;
+
 /** How long to wait for resolve before inserting (auto-import edits). */
 const ACCEPT_RESOLVE_TIMEOUT_MS = 300;
 
@@ -188,6 +197,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     // The server filtered the list by the prefix — further typing must re-request, not narrow locally.
     private isIncomplete = false;
     private providerOf: ReadonlyMap<ICoreCompletionItem, CompletionItemProvider> = new Map();
+    private snippetSuggestSupport: CompletionItemProvider | undefined;
     // Keyed by the item id at its source.
     private readonly resolvedItems = new Map<string, ICoreResolvedCompletion>();
     private readonly pendingResolves = new Map<string, Promise<ICoreResolvedCompletion | null>>();
@@ -268,6 +278,17 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         return this.request(undefined, false, false, provider);
     }
 
+    /**
+     * Upstream `setSnippetSuggestSupport`: the snippets provider is asked alongside the registered ones, outside their
+     * groups — its items neither stand in for the buffer words nor hide them.
+     */
+    public setSnippetSuggestSupport(provider: CompletionItemProvider): IDisposable {
+        this.snippetSuggestSupport = provider;
+        return toDisposable(() => {
+            if (this.snippetSuggestSupport === provider) this.snippetSuggestSupport = undefined;
+        });
+    }
+
     /** `retrigger` — the popup is open: keep the items of the providers not asked now, and the prefix boundary. */
     private async request(
         triggerCharacter: string | undefined,
@@ -286,16 +307,29 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         const active = selections[0].active;
 
-        // Upstream `providerFilter`: a trigger character asks only the providers that declare it.
+        // Upstream `providerFilter`: a trigger character asks only the providers that declare it — the snippets
+        // provider declares none. Upstream `kindFilter`: hidden snippets are not even asked for.
+        const snippetSuggestions = this.configuration.get("editor.snippetSuggestions", {
+            overrideIdentifier: editor.languageId,
+        });
+        // Upstream `createSuggestFilter`: either setting hides the snippet kind.
+        const showsSnippets =
+            snippetSuggestions !== "none" &&
+            this.configuration.get("editor.suggest.showSnippets", { overrideIdentifier: editor.languageId });
+        const snippets = triggerCharacter === undefined && showsSnippets ? this.snippetSuggestSupport : undefined;
         const providers =
             onlyFrom !== undefined
                 ? [onlyFrom]
-                : this.languageFeatures.completionProvider
-                      .ordered(editor)
-                      .filter(
-                          (provider) =>
-                              triggerCharacter === undefined || provider.triggerCharacters.includes(triggerCharacter),
-                      );
+                : [
+                      ...this.languageFeatures.completionProvider
+                          .ordered(editor)
+                          .filter(
+                              (provider) =>
+                                  triggerCharacter === undefined ||
+                                  provider.triggerCharacters.includes(triggerCharacter),
+                          ),
+                      ...(snippets !== undefined ? [snippets] : []),
+                  ];
         const reused = retrigger ? this.reusableItems(providers, active) : null;
         const ticket = this.latest.start();
         this.requestCaret = active;
@@ -335,7 +369,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         const caretLine = editor.viewState.document.getLineContent(caret.line);
 
-        const extensionItems = result.items;
+        // Upstream `kindFilter`: hidden snippets go whoever sent them, a language server included.
+        const extensionItems = showsSnippets ? result.items : result.items.filter((item) => item.kind !== KIND_SNIPPET);
         // The provider sets the prefix boundary with its `range`; without one it is the language's word up to
         // the cursor (upstream `getWordUntilPosition`): `os.pa` filters by `pa`. A retrigger keeps the original
         // boundary: upstream filters every item from its own `editStart`, our widget has one filter per list,
@@ -353,9 +388,11 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const items =
             reused !== null
                 ? [...reused.items, ...extensionItems]
-                : extensionItems.length > 0 || triggerCharacter !== undefined || onlyFrom !== undefined
+                : extensionItems.some((item) => result.providerOf.get(item) !== snippets) ||
+                    triggerCharacter !== undefined ||
+                    onlyFrom !== undefined
                   ? extensionItems
-                  : this.wordItems(editor, prefix);
+                  : [...extensionItems, ...this.wordItems(editor, prefix)];
         if (items.length === 0) {
             // A retrigger left nothing: the old list was all from the providers asked again.
             if (reused !== null) this.close();
@@ -380,7 +417,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.autoSession = auto;
 
         const view = this.component.view;
-        view.setItems(items.map(toListItem));
+        const snippetGroup = SNIPPET_SORT_GROUPS[snippetSuggestions] ?? 0;
+        view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);
         if (view.items.length === 0) {
             // An auto request with no matches shows no popup (upstream: "nothing left" → cancel), otherwise any
@@ -1192,9 +1230,13 @@ function detailsContent(core: ICoreCompletionItem, resolved?: ICoreResolvedCompl
     };
 }
 
-function toListItem(core: ICoreCompletionItem): CompletionListItem {
+/** Upstream `snippetUpComparator`/`snippetDownComparator`: the kind is compared before the match score. */
+const SNIPPET_SORT_GROUPS: Readonly<Partial<Record<string, number>>> = { top: -1, bottom: 1 };
+
+function toListItem(core: ICoreCompletionItem, sortGroup: number): CompletionListItem {
     let color: { readonly value: number | undefined } | undefined;
     return {
+        sortGroup,
         label: core.label,
         ...(core.detail !== undefined ? { detail: core.detail } : {}),
         ...(core.labelDetail !== undefined ? { labelDetail: core.labelDetail } : {}),

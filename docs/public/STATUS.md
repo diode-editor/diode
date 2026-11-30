@@ -18,7 +18,8 @@ differently is on [Differences from VS Code](DIFFERENCES.md).
   of VS Code is there. Conditions are edited in a quick input, not in place. Not there: the debug visualizers of
   extensions, the font settings of the Debug Console (it is the terminal's), and the disassembly and memory views,
   which are not planned.
-- **Snippets** from extensions are not read; **file icon themes** are not applied.
+- **Snippets** from extensions are suggested while typing; your own snippet files, Insert Snippet by name,
+  Tab completion and Surround With are not there yet. **File icon themes** are not applied.
 - **Source control extensions.** Built-in git works (diffs, commit graph, staging); an extension
   that brings another version control system has no API to plug into yet.
 - **Notebooks, chat and language model APIs** are not exposed to extensions.
