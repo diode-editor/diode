@@ -7,9 +7,11 @@ import type { CommandAction } from "../../../../../platform/actions/common/comma
 import { ClipboardDIToken } from "../../../../../platform/clipboard/common/iClipboard.ts";
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
 import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
 import { pickSnippet } from "../snippetPicker.ts";
+import { snippetPathOf } from "../snippetsFile.ts";
 import { SnippetsServiceDIToken } from "../snippetsService.ts";
 
 /** Upstream `Args.fromUser`: a field of the wrong type is no field, and an empty one is none either (upstream tests truthiness). */
@@ -28,47 +30,49 @@ function argsFromUser(arg: unknown): { snippet?: string; name?: string; langId?:
  */
 async function insertSnippet(accessor: ServiceAccessor, arg: unknown): Promise<void> {
     const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
-    // The palette has the focus when it runs the command: `editorReadonly` is false there.
+    // `editorReadonly` is of the focused editor: an extension may call this with the focus elsewhere.
     if (editor === null || editor.readOnly) return;
-    const { snippet, name, langId } = argsFromUser(arg);
-    let template = snippet;
-    if (template === undefined) {
-        if (langId !== undefined && !accessor.get(LanguageServiceDIToken).getRegisteredLanguageIds().includes(langId))
-            return;
-        const languageId = langId ?? editor.languageId;
-        const snippets = accessor.get(SnippetsServiceDIToken);
-        if (name !== undefined) {
-            const all = await snippets.getSnippets(languageId, undefined, { includeNoPrefixSnippets: true });
-            template = all.find((candidate) => candidate.name === name)?.body;
-        } else {
-            const { uri } = editor;
-            const path = uri.scheme === "file" ? uri.fsPath : uri.path;
-            const all = await snippets.getSnippets(languageId, path, { includeNoPrefixSnippets: true });
-            template = (await pickSnippet(accessor.get(QuickInputServiceDIToken), all))?.body;
-        }
-    }
+    const args = argsFromUser(arg);
+    const template = args.snippet ?? (await snippetTemplate(accessor, editor, args));
     if (template === undefined) return;
-    const body = template;
     const services = {
         clipboard: accessor.get(ClipboardDIToken),
         languageConfigurations: accessor.get(LanguageConfigurationServiceDIToken),
         workspace: accessor.get(IWorkspaceContextServiceDIToken),
     };
-    withSnippetVariables(services, editor.uri, editor.languageId, body, (variables) => {
+    withSnippetVariables(services, editor.uri, editor.languageId, template, (variables) => {
         SnippetController2.get(editor).insert(
-            editor.viewState.selections.map((selection) => ({ range: selectionToRange(selection), template: body })),
+            editor.viewState.selections.map((selection) => ({ range: selectionToRange(selection), template })),
             { variables },
         );
     });
 }
 
-export const insertSnippetAction: CommandAction = {
+/** The body of the snippet `name` names, or of the one picked; by name, any file's snippets are in. */
+async function snippetTemplate(
+    accessor: ServiceAccessor,
+    editor: TextEditorPane,
+    { name, langId }: { name?: string; langId?: string },
+): Promise<string | undefined> {
+    if (langId !== undefined && !accessor.get(LanguageServiceDIToken).getRegisteredLanguageIds().includes(langId)) {
+        return undefined;
+    }
+    const snippets = await accessor
+        .get(SnippetsServiceDIToken)
+        .getSnippets(langId ?? editor.languageId, name === undefined ? snippetPathOf(editor.uri) : undefined, {
+            includeNoPrefixSnippets: true,
+        });
+    if (name !== undefined) return snippets.find((snippet) => snippet.name === name)?.body;
+    return (await pickSnippet(accessor.get(QuickInputServiceDIToken), snippets))?.body;
+}
+
+const insertSnippetAction: CommandAction = {
     id: "editor.action.insertSnippet",
     title: "Snippets: Insert Snippet",
     shortTitle: "Insert Snippet",
     // Upstream `precondition: EditorContextKeys.writable`.
     enablement: "!editorReadonly",
-    run(accessor, arg) {
-        return insertSnippet(accessor, arg);
-    },
+    run: insertSnippet,
 };
+
+export const SNIPPETS_ACTIONS: readonly CommandAction[] = [insertSnippetAction];

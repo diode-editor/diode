@@ -8,6 +8,7 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../../../../Test
 import { createSelection } from "../../../../../editor/common/core/iSelection.ts";
 import { LanguageServiceDIToken } from "../../../../../editor/common/languages/iLanguageService.ts";
 import { SnippetController2 } from "../../../../../editor/contrib/snippet/browser/snippetController2.ts";
+import { ContextKeyServiceDIToken } from "../../../../../platform/contextkey/common/contextKeyService.ts";
 import type { IExtension } from "../../../../../platform/extensions/common/iExtension.ts";
 import { UserKeybindingsDIToken } from "../../../../../platform/keybinding/common/userKeybindings.ts";
 import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
@@ -230,7 +231,21 @@ describe("editor.action.insertSnippet", () => {
         await run({ snippet: "y" });
         await run();
         harness.testApp.sendKey("Ctrl+Alt+K");
-        await Promise.resolve();
+        // The palette does not list it: its precondition is read against the active editor.
+        harness.testApp.sendKey("Ctrl+Shift+P");
+        typeText(harness.testApp, "Insert Snippet");
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Insert Snippet");
+        });
+        expect(screen()).not.toContain("Snippets: Insert Snippet");
+        harness.testApp.sendKey("Escape");
+        // An extension's call with the focus elsewhere: the key is false there, the editor itself is read-only.
+        await harness.commands.execute("workbench.view.explorer");
+        await vi.waitFor(() => {
+            expect(harness.container.get(ContextKeyServiceDIToken).get("textInputFocus")).toBe(false);
+        });
+        await run({ snippet: "y" });
+        await run();
         expect(pane().getText()).toBe("x");
         expect(screen()).not.toContain("Select a snippet");
     });

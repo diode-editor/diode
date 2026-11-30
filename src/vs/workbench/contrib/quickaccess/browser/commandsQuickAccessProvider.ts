@@ -58,12 +58,13 @@ export class CommandsQuickAccessProvider implements IQuickAccessProvider {
         const prepared = prepareQuery(query.slice(CommandsQuickAccessProvider.PREFIX.length));
         // A disabled command is hidden, like VS Code (`precondition` moves into the palette item's
         // `when`): we can't gray out an item in place.
-        // Upstream reads `commandPalette` items in the active editor's scoped context: the palette has the
-        // focus now, and our focus-driven `editorLangId` would be empty.
-        const paletteKeys = { editorLangId: this.editors.getActiveEditor()?.languageId ?? "" };
+        // Upstream reads `commandPalette` items and preconditions in the active editor's scoped context: the palette
+        // has the focus now, and our focus-driven `editorLangId` and `editorReadonly` would be empty and false.
+        const active = this.editors.getActiveEditor();
+        const paletteKeys = { editorLangId: active?.languageId ?? "", editorReadonly: active?.readOnly ?? false };
         const all = this.commands
             .listCommands()
-            .filter((cmd) => cmd.enablement === undefined || this.contextKeys.evaluate(cmd.enablement))
+            .filter((cmd) => cmd.enablement === undefined || this.contextKeys.evaluate(cmd.enablement, paletteKeys))
             .filter((cmd) => this.menus.isInCommandPalette(cmd.id, paletteKeys));
 
         const matched = all.flatMap((cmd): MatchedCommand[] => {

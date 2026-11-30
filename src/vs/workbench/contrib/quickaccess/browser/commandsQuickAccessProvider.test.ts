@@ -14,10 +14,12 @@ function createProvider() {
     const keybindings = new KeybindingRegistry();
     const contextKeys = new ContextKeyService();
     const menus = new MenuRegistry(commands, keybindings, contextKeys, []);
-    const active: { languageId: string | undefined } = { languageId: undefined };
+    const active: { languageId: string | undefined; readOnly?: boolean } = { languageId: undefined };
     const editors = {
         getActiveEditor: () =>
-            active.languageId === undefined ? null : ({ languageId: active.languageId } as TextEditorPane),
+            active.languageId === undefined
+                ? null
+                : ({ languageId: active.languageId, readOnly: active.readOnly === true } as TextEditorPane),
     };
     const provider = new CommandsQuickAccessProvider(commands, keybindings, contextKeys, menus, editors);
     return { provider, commands, menus, contextKeys, active };
@@ -223,6 +225,21 @@ describe("CommandsQuickAccessProvider — commandPalette items", () => {
         contextKeys.set("editorLangId", "javascript");
         active.languageId = "json";
         expect(labels(provider, "")).toEqual([]);
+    });
+
+    it("editorReadonly of an enablement is the active editor's: a writing command is hidden for a read-only one", () => {
+        const { provider, commands, contextKeys, active } = createProvider();
+        commands.register("a.write", () => undefined, "Write", "!editorReadonly");
+
+        contextKeys.set("editorReadonly", false);
+        active.languageId = "plaintext";
+        active.readOnly = true;
+        expect(labels(provider, "")).toEqual([]);
+        contextKeys.set("editorReadonly", true);
+        active.readOnly = false;
+        expect(labels(provider, "")).toEqual(["Write"]);
+        active.languageId = undefined;
+        expect(labels(provider, "")).toEqual(["Write"]);
     });
 
     it("without an active editor editorLangId is empty", () => {
