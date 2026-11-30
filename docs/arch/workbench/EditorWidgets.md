@@ -192,6 +192,30 @@
 (tuidom ≥ 0.44), он сравнивается раньше ранга совпадения, как `snippetUpComparator` эталона ставит вид раньше
 счёта.
 
+### Tab completion (`editor.tabCompletion`)
+
+Настройка дословно эталона (`on`/`off`/`onlySnippets`, по умолчанию `off`, language-overridable).
+
+- `onlySnippets` — `snippets/browser/tabCompletion.ts`, порт `TabCompletionController` эталона. Ключ
+  `hasSnippetCompletions` — **контрибьютор контекстных ключей** (тянется перед каждой клавишей), а не слушатель
+  выделения: сниппеты, чей префикс оканчивает текст слева от каретки до пробела (`getNonWhitespacePrefix`, до 100
+  символов: `x.for` тоже раскрывается, `x.` остаётся), или равен выделению в одной строке. Сниппеты — синхронно
+  (`SnippetsService.getSnippetsSync`, как `getSnippetsSync` эталона: что уже прочитано, остальное начинает грузиться).
+  Команда `insertSnippet` на Tab — вес `EditorContrib`, `when: editorTextFocus && !inSnippetMode` (в сессии Tab
+  ходит по табстопам, `!tabMovesFocus` эталона не нужен — Tab из редактора фокус не уводит). Один сниппет —
+  `CompletionService.acceptBest` с провайдером из одного пункта (вставка, переменные и мультикаретка — общим путём
+  accept'а), несколько — `showSimpleSuggestions` с ними.
+- `on` — `insertBestCompletion` в `suggestActions.ts` (вес `EditorContrib + 90`, enablement
+  `textInputFocus && atEndOfWord && !suggestWidgetVisible && !inSnippetMode`). `atEndOfWord` (`WordContextKey`
+  эталона) считает `CompletionService` только при `on` с учётом секции языка — поэтому `config.editor.tabCompletion
+  == 'on'` эталона в условии не нужен (ключ `config.*` секцию языка не видит). Оба ключа считаются, только пока
+  фокус в редакторе: контрибьюторы опрашиваются на каждую клавишу. `acceptBest()` — `triggerSuggestAndAcceptBest`:
+  обычный запрос без показа попапа, принимается пункт, который выбрал бы попап; нет пунктов или лучший уже набран
+  (`makesTextEdit`) — `false`, и команда зовёт `tab`, если каретка не сдвинулась. Перебора альтернатив повторным
+  Tab (`insertNextSuggestion`) нет.
+- Видимый призрак inline suggestion забирает Tab первым: `editor.action.inlineSuggest.commit` на Tab — вес 200
+  (`WorkbenchContrib`), как в эталоне, выше `insertBestCompletion`.
+
 ### Пользовательские и workspace-сниппеты
 
 #1297. `SnippetsService` (`_initUserSnippets`/`_initWorkspaceSnippets`/`_initFolderSnippets` эталона) держит ещё две

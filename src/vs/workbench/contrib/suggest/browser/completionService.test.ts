@@ -1841,10 +1841,10 @@ describe("CompletionService", () => {
     it("suggestWidgetVisible reflects whether the popup is open", async () => {
         const { service } = setup(ITEMS);
         const keys = new ContextKeyService();
-        service.updateContextKeys(keys);
+        service.updateContextKeys(keys, null);
         expect(keys.get("suggestWidgetVisible")).toBe(false);
         await service.trigger();
-        service.updateContextKeys(keys);
+        service.updateContextKeys(keys, null);
         expect(keys.get("suggestWidgetVisible")).toBe(true);
     });
 

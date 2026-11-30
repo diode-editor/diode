@@ -65,6 +65,7 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "editor.suggest.insertMode": "language-overridable",
     "editor.suggest.snippetsPreventQuickSuggestions": "language-overridable",
     "editor.snippetSuggestions": "language-overridable",
+    "editor.tabCompletion": "language-overridable",
     "editor.suggest.showSnippets": "language-overridable",
     "editor.suggestOnTriggerCharacters": "language-overridable",
     "editor.wordBasedSuggestions": "language-overridable",

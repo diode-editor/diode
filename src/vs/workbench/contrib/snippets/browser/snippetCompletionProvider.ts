@@ -1,4 +1,4 @@
-import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { createRange, type IRange } from "../../../../editor/common/core/iRange.ts";
 import type { IWordRange } from "../../../../editor/common/core/wordClassification.ts";
 import { DEFAULT_WORD_REGEXP } from "../../../../editor/common/core/wordHelper.ts";
 import {
@@ -138,12 +138,8 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         return { items, isIncomplete: false };
     }
 
-    /** Upstream `resolve`: the body as it would be inserted, without tab stops. */
     public resolveCompletionItem(id: string): Promise<ICoreResolvedCompletion | null> {
-        const snippet = this.byId.get(id);
-        return Promise.resolve(
-            snippet === undefined ? null : { documentation: SnippetParser.asInsertText(snippet.body) },
-        );
+        return resolveSnippetCompletion(this.byId.get(id));
     }
 
     /** Upstream `_computeSnippetPositions`: every column before the word, words skipped, plus the word's start. */
@@ -171,20 +167,34 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         return result;
     }
 
-    /** Upstream `SnippetCompletion`; `z-` sorts extension snippets after user and workspace ones (`a-`). */
     private item(snippet: Snippet, range: ICompletionItemRanges): ICoreCompletionItem {
-        const id = ID_PREFIX + snippet.snippetIdentifier;
-        this.byId.set(id, snippet);
-        return {
-            id,
-            label: snippet.prefix,
-            labelDescription: snippet.name,
-            kind: KIND_SNIPPET,
-            detail: snippet.description || snippet.name,
-            insertText: snippet.body,
-            insertTextRules: CompletionItemInsertTextRule.InsertAsSnippet,
-            sortText: `${snippet.snippetSource === SnippetSource.Extension ? "z" : "a"}-${snippet.prefix}`,
-            range,
-        };
+        const item = snippetCompletion(snippet, range);
+        this.byId.set(item.id, snippet);
+        return item;
     }
+}
+
+/** Upstream `SnippetCompletion`; `z-` sorts extension snippets after user and workspace ones (`a-`). */
+export function snippetCompletion(
+    snippet: Snippet,
+    range: IRange | ICompletionItemRanges,
+): ICoreCompletionItem & {
+    readonly id: string;
+} {
+    return {
+        id: ID_PREFIX + snippet.snippetIdentifier,
+        label: snippet.prefix,
+        labelDescription: snippet.name,
+        kind: KIND_SNIPPET,
+        detail: snippet.description || snippet.name,
+        insertText: snippet.body,
+        insertTextRules: CompletionItemInsertTextRule.InsertAsSnippet,
+        sortText: `${snippet.snippetSource === SnippetSource.Extension ? "z" : "a"}-${snippet.prefix}`,
+        range,
+    };
+}
+
+/** Upstream `resolve`: the body as it would be inserted, without tab stops. */
+export function resolveSnippetCompletion(snippet: Snippet | undefined): Promise<ICoreResolvedCompletion | null> {
+    return Promise.resolve(snippet === undefined ? null : { documentation: SnippetParser.asInsertText(snippet.body) });
 }

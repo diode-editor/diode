@@ -693,6 +693,13 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         default: true,
         description: "Controls whether suggestions should automatically show up when typing trigger characters.",
     },
+    {
+        key: "editor.tabCompletion",
+        type: "string",
+        default: "off",
+        description: "Enables tab completions.",
+        enum: ["on", "off", "onlySnippets"],
+    },
     { key: "editor.tabSize", type: "number", default: 4, description: "The number of spaces a tab is equal to." },
     {
         key: "editor.wordBasedSuggestions",

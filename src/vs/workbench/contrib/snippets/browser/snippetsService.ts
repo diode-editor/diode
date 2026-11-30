@@ -322,23 +322,44 @@ export class SnippetsService extends Disposable {
         options: { readonly includeNoPrefixSnippets?: boolean } = {},
     ): Promise<Snippet[]> {
         await this.settled();
+        const files = this.filesFor(languageId);
+        await Promise.all(files.map((file) => file.load()));
+        return selectSnippets(files, languageId, path, options.includeNoPrefixSnippets === true);
+    }
+
+    /**
+     * Upstream `getSnippetsSync`: what the files read so far hold; the rest start loading and count on a later call.
+     * For tab completion, which decides on every caret move.
+     */
+    public getSnippetsSync(languageId: string, path: string): Snippet[] {
+        const files = this.filesFor(languageId);
+        for (const file of files) void file.load();
+        return selectSnippets(files, languageId, path, false);
+    }
+
+    private filesFor(languageId: string): SnippetFile[] {
         const selectors = selectorChain(languageId);
-        const files = [...this.files.values()].filter(
+        return [...this.files.values()].filter(
             (file) => file.defaultScopes === undefined || file.defaultScopes.some((scope) => selectors.includes(scope)),
         );
-        await Promise.all(files.map((file) => file.load()));
-        const result: Snippet[] = [];
-        for (const file of files) file.select(languageId, result);
-        return result
-            .filter(
-                (snippet) =>
-                    (options.includeNoPrefixSnippets === true || snippet.prefix !== "") &&
-                    (path === undefined || snippet.isFileIncluded(path)),
-            )
-            .sort(
-                (a, b) => a.snippetSource - b.snippetSource || compare(a.source, b.source) || compare(a.name, b.name),
-            );
     }
+}
+
+function selectSnippets(
+    files: readonly SnippetFile[],
+    languageId: string,
+    path: string | undefined,
+    includeNoPrefixSnippets: boolean,
+): Snippet[] {
+    const result: Snippet[] = [];
+    for (const file of files) file.select(languageId, result);
+    return result
+        .filter(
+            (snippet) =>
+                (includeNoPrefixSnippets || snippet.prefix !== "") &&
+                (path === undefined || snippet.isFileIncluded(path)),
+        )
+        .sort((a, b) => a.snippetSource - b.snippetSource || compare(a.source, b.source) || compare(a.name, b.name));
 }
 
 function compare(a: string, b: string): number {

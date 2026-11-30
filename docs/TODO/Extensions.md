@@ -25,8 +25,10 @@
   `editor.snippetSuggestions`, `editor.suggest.showSnippets`.
 - [x] `editor.action.insertSnippet` с `langId` + `name` и пикер Insert Snippet (#1295); пользовательские и
   workspace-сниппеты, `Configure Snippets` (#1297).
-- [ ] Tab completion, Surround With, Fill File with Snippet (эпик #1215); JSON-схема файлов сниппетов (механизма
-  схем JSON у нас нет — подсказки ключей есть только у `settings.json`).
+- [x] Tab completion — `editor.tabCompletion` (`onlySnippets`, `on`) (#1296); `insertNextSuggestion`/
+  `insertPrevSuggestion` (повторный Tab перебирает альтернативы) — нет.
+- [ ] Surround With, Fill File with Snippet (эпик #1215); JSON-схема файлов сниппетов (механизма схем JSON у нас
+  нет — подсказки ключей есть только у `settings.json`).
 - [ ] Запись настройки в секцию языка (`WorkspaceConfiguration.update(…, overrideInLanguage)`) — пока отказ.
 - [ ] `menus.commandPalette` стоковых расширений: фильтр палитры есть, но включён только у встроенных
   (`extensionMenuContributor.ts`). Включить для всех — после ключей, которые читают их `when`

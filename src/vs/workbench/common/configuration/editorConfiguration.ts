@@ -399,6 +399,18 @@ export const editorConfiguration = {
             default: "inline",
             description: "Controls whether snippets are shown with other suggestions and how they are sorted.",
         },
+        "editor.tabCompletion": {
+            scope: "language-overridable",
+            type: "string",
+            enum: ["on", "off", "onlySnippets"],
+            enumDescriptions: [
+                "Tab complete will insert the best matching suggestion when pressing tab.",
+                "Disable tab completions.",
+                "Tab complete snippets when their prefix match. Works best when 'quickSuggestions' aren't enabled.",
+            ],
+            default: "off",
+            description: "Enables tab completions.",
+        },
         "editor.suggest.showSnippets": {
             scope: "language-overridable",
             type: "boolean",

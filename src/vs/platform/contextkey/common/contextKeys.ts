@@ -40,6 +40,10 @@ export interface ContextKeyTypes {
     hasPrevTabstop: boolean;
     /** Upstream `SnippetController2.InSnippetChoice`: the session's current tab stop is a choice. */
     inSnippetChoice: boolean;
+    /** Upstream `TabCompletionController.ContextKey`: with `editor.tabCompletion: onlySnippets`, Tab inserts a snippet. */
+    hasSnippetCompletions: boolean;
+    /** Upstream `WordContextKey.AtEnd`: with `editor.tabCompletion: on`, the caret ends a word. */
+    atEndOfWord: boolean;
     editorLangId: string;
     /** Upstream name of our {@link textInputFocus}, kept for extension `when` clauses. */
     editorTextFocus: boolean;
