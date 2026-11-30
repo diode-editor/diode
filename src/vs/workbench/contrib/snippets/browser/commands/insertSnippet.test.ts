@@ -1,3 +1,5 @@
+import * as path from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../../../../TestUtils/AppTestHarness.ts";
@@ -5,16 +7,19 @@ import { makeLogger } from "../../../../../../TestUtils/configurationLayersFixtu
 import { typeText } from "../../../../../../TestUtils/domQueries.ts";
 import { drawSelections } from "../../../../../../TestUtils/snippetPane.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../../TestUtils/TempWorkspace.ts";
+import { Uri } from "../../../../../base/common/uri.ts";
 import { createSelection } from "../../../../../editor/common/core/iSelection.ts";
 import { LanguageServiceDIToken } from "../../../../../editor/common/languages/iLanguageService.ts";
 import { SnippetController2 } from "../../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { ClipboardDIToken } from "../../../../../platform/clipboard/common/iClipboard.ts";
 import { ContextKeyServiceDIToken } from "../../../../../platform/contextkey/common/contextKeyService.ts";
 import type { IExtension } from "../../../../../platform/extensions/common/iExtension.ts";
+import { IFileServiceDIToken } from "../../../../../platform/files/common/files.ts";
 import { UserKeybindingsDIToken } from "../../../../../platform/keybinding/common/userKeybindings.ts";
 import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
 import { LanguageRegistry } from "../../../../services/language/common/languageRegistry.ts";
+import { IUserDataProfileServiceDIToken } from "../../../../services/userDataProfile/common/userDataProfile.ts";
 import type { TextFileModel } from "../../../../services/textfile/common/textFileModel.ts";
 import { SnippetsServiceDIToken } from "../snippetsService.ts";
 
@@ -89,6 +94,7 @@ describe("editor.action.insertSnippet", () => {
     function start(text: string, keybindings: unknown[] = [], file = "file.txt"): void {
         workspace = createTempWorkspace({ prefix: "diode-insert-snippet-", files: { [file]: text } });
         harness = createAppTestHarness({
+            workspaceFolder: workspace.dir,
             openFile: workspace.path(file),
             focusEditor: true,
             containerOverrides: (container) => {
@@ -167,6 +173,25 @@ describe("editor.action.insertSnippet", () => {
         });
         expect(screen()).not.toContain("Select a snippet");
         expect(drawSelections(pane())).toBe("for ([i] = 0; [i] < n; [i]++) {\n    \n}");
+    });
+
+    it("user and workspace snippets come first, under `User Snippets` and `Workspace Snippets`", async () => {
+        start("");
+        const files = harness.container.get(IFileServiceDIToken);
+        const write = async (location: string, content: unknown): Promise<void> => {
+            await files.createFolder(Uri.file(path.dirname(location)));
+            await files.writeFile(Uri.file(location), new TextEncoder().encode(JSON.stringify(content)));
+        };
+        const snippetsHome = harness.container.get(IUserDataProfileServiceDIToken).currentProfile.snippetsHome;
+        await write(path.join(snippetsHome, "plaintext.json"), { Mine: { prefix: "mine", body: "mine" } });
+        await write(workspace.path(".diode/x.code-snippets"), { Ours: { prefix: "ours", body: "ours" } });
+        await openPicker();
+        const rows = screen().split("\n");
+        const row = (label: string): number => rows.findIndex((line) => line.includes(label));
+        expect(rows[row("mine")]).toMatch(/mine\s+Mine\s+User Snippets/);
+        expect(rows[row("ours")]).toMatch(/ours\s+Ours\s+Workspace Snippets/);
+        expect(row("mine")).toBeLessThan(row("ours"));
+        expect(row("ours")).toBeLessThan(row("Other Snippets"));
     });
 
     it("the picker filters by the name and the description too", async () => {

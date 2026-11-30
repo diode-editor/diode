@@ -16,7 +16,7 @@ import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippe
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { KIND_SNIPPET } from "../../suggest/browser/completionService.ts";
 
-import { type Snippet, snippetPathOf } from "./snippetsFile.ts";
+import { type Snippet, snippetPathOf, SnippetSource } from "./snippetsFile.ts";
 
 const ID_PREFIX = "snippet:";
 
@@ -171,7 +171,7 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
         return result;
     }
 
-    /** Upstream `SnippetCompletion`; `z-` sorts extension snippets after user ones. */
+    /** Upstream `SnippetCompletion`; `z-` sorts extension snippets after user and workspace ones (`a-`). */
     private item(snippet: Snippet, range: ICompletionItemRanges): ICoreCompletionItem {
         const id = ID_PREFIX + snippet.snippetIdentifier;
         this.byId.set(id, snippet);
@@ -183,7 +183,7 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
             detail: snippet.description || snippet.name,
             insertText: snippet.body,
             insertTextRules: CompletionItemInsertTextRule.InsertAsSnippet,
-            sortText: `z-${snippet.prefix}`,
+            sortText: `${snippet.snippetSource === SnippetSource.Extension ? "z" : "a"}-${snippet.prefix}`,
             range,
         };
     }

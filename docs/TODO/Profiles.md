@@ -50,7 +50,10 @@ PR #601, #602.
 
 - [ ] `useDefaultFlags` (settings/keybindings/extensions/…): ресурс профиля берётся из Default.
 - [ ] `workbench.settings.applyToAllProfiles` — ключи, которые читаются из Default во всех профилях.
-- [ ] snippets / tasks / prompts / mcp в модели профиля (по мере появления самих фич).
+- [x] snippets в модели профиля (#1297): `IUserDataProfile.snippetsHome` — `<location>/snippets/` (у Default
+  `User/snippets/`, у именованного `profiles/<id>/snippets/`); без `useDefaultFlags` у именованного профиля
+  своя папка. Копирование сниппетов при создании профиля из другого — с UI профилей (итерация 4).
+- [ ] tasks / prompts / mcp в модели профиля (по мере появления самих фич).
 - [ ] привязка пустого окна (`emptyWindows`) — чтобы `diode` без папки помнил профиль.
 - [ ] `window.newWindowProfile` — когда появится «новое окно».
 

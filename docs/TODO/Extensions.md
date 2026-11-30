@@ -23,8 +23,10 @@
   `notIn` string/comment у auto-closing пар (у планировщика нет токенов). `onEnterRules` работают (#985).
 - [x] `contributes.snippets` — загрузка файлов сниппетов и пункты в попапе подсказок (#1293),
   `editor.snippetSuggestions`, `editor.suggest.showSnippets`.
-- [ ] `editor.action.insertSnippet` с `langId` + `name` и пикер Insert Snippet; Tab completion, Surround With,
-  Fill File with Snippet; пользовательские и workspace-сниппеты, `Configure Snippets` (эпик #1215).
+- [x] `editor.action.insertSnippet` с `langId` + `name` и пикер Insert Snippet (#1295); пользовательские и
+  workspace-сниппеты, `Configure Snippets` (#1297).
+- [ ] Tab completion, Surround With, Fill File with Snippet (эпик #1215); JSON-схема файлов сниппетов (механизма
+  схем JSON у нас нет — подсказки ключей есть только у `settings.json`).
 - [ ] Запись настройки в секцию языка (`WorkspaceConfiguration.update(…, overrideInLanguage)`) — пока отказ.
 - [ ] `menus.commandPalette` стоковых расширений: фильтр палитры есть, но включён только у встроенных
   (`extensionMenuContributor.ts`). Включить для всех — после ключей, которые читают их `when`
