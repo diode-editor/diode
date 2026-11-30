@@ -1,0 +1,29 @@
+name: Maven repository cache for the redhat.java suites
+description: >-
+  Restores ~/.m2/repository and saves it after a green job. jdt.ls imports the test pom (src/TestUtils/javaFixture.ts)
+  through m2e, and the import downloads the Maven plugins (compiler, resources, surefire, …) from Maven Central even
+  for a pom without dependencies. On a fresh runner a failed download leaves `Java: Warning` for the whole job:
+  Maven caches the failed transfer (`*.lastUpdated`) and does not retry it, and redhat.java ignores `ready` after a
+  warning until the project status turns OK — every Java suite and scenario then waits out its timeout.
+  Java reads `user.home` from passwd, not `$HOME`, so the e2e HOME isolation does not move this directory.
+
+runs:
+  using: composite
+  steps:
+    # The month in the key, as in stock-vsix-cache: actions/cache entries are immutable, so a new plugin version
+    # gets in within a month; restore-keys fall back to last month so that month starts warm.
+    - name: Maven cache key
+      id: key
+      shell: bash
+      run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+    # Saved only when the job is green, and the failed-transfer markers are left out, so a run where Central
+    # did not answer cannot poison the next ones.
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.m2/repository
+          !~/.m2/repository/**/*.lastUpdated
+        key: maven-${{ runner.os }}-${{ steps.key.outputs.month }}
+        restore-keys: |
+          maven-${{ runner.os }}-
