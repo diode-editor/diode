@@ -2,12 +2,14 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import {
     createExtensionTestHarness,
     EXTENSION_FIXTURES_DIR,
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
 import type { IExtensionRegistration } from "./iExtensionEntry.ts";
 
@@ -55,10 +57,12 @@ async function withHarness(
     extensions: readonly IExtensionRegistration[],
     run: (harness: IExtensionHarness) => Promise<void>,
     activateEvents?: readonly string[],
+    logger?: ILogger,
 ): Promise<void> {
     const harness = await createExtensionTestHarness({
         extensions,
         ...(activateEvents !== undefined ? { activateEvents } : {}),
+        ...(logger !== undefined ? { logger } : {}),
     });
     try {
         await run(harness);
@@ -154,25 +158,33 @@ describe("ExtensionHost — vscode.extensions catalog", () => {
             ].join("\n"),
             { extensionDependencies: ["test.dependency"] },
         );
-        await withHarness([inspector(), dependency, sleeping], async (harness) => {
-            expect(
-                await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.inspector"),
-            ).toEqual({ ok: true, value: { hello: "from inspector" } });
-            expect(harness.host.hasExtension("test.sleeping")).toBe(false);
+        const logger = makeLogger();
+        await withHarness(
+            [inspector(), dependency, sleeping],
+            async (harness) => {
+                expect(
+                    await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.inspector"),
+                ).toEqual({ ok: true, value: { hello: "from inspector" } });
+                expect(harness.host.hasExtension("test.sleeping")).toBe(false);
 
-            expect(await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.sleeping")).toEqual(
-                {
+                expect(
+                    await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.sleeping"),
+                ).toEqual({
                     ok: true,
                     value: { woke: true, dependencyActive: true },
-                },
-            );
-            expect(harness.host.hasExtension("test.sleeping")).toBe(true);
-            const report = (await harness.commandRegistry.execute(
-                "test.extensions.get",
-                "test.sleeping",
-            )) as IExtensionReport;
-            expect(report.isActive).toBe(true);
-        });
+                });
+                expect(harness.host.hasExtension("test.sleeping")).toBe(true);
+                const report = (await harness.commandRegistry.execute(
+                    "test.extensions.get",
+                    "test.sleeping",
+                )) as IExtensionReport;
+                expect(report.isActive).toBe(true);
+                // The log names why it woke: a person reading it sees the API call, not a missing event.
+                expect(logger.info).toHaveBeenCalledWith('activated extension "test.sleeping" (activate() of the API)');
+            },
+            undefined,
+            logger,
+        );
     });
 
     it("activate() of a neighbour whose activate() throws rejects with its id; a declarative one resolves", async () => {
