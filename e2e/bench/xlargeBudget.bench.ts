@@ -35,6 +35,10 @@ import { median } from "./stats.ts";
 //    1.5× headroom; a sync pass over the file on the key path (folding, projection: +50 ms and more) is caught.
 //    Recalibration (human's decision 2026-11-05): on the main runs of 2026-11-04/05 the Enter median was 10-18 ms
 //    and twice 20-21 ms over the budget of 20 with no trend; Enter is 25 now, ~1.2x the worst observed median.
+//    Recalibration (human's decision 2026-11-30): main runs 2026-11-20..30 (25 jobs) — undo (Enter) median 10 ms,
+//    p90 15, max 16 (= the budget); undo (char) 9/14/15. Bimodal runners (slow class ~1.5x the fast one) plus a
+//    gradual drift since 2026-11-15 (slow class 7 → 12 ms), no single regression commit; undo is 22 now,
+//    ~1.4x the worst observed median.
 //
 // Cost: the quiet moment comes ~20 s after spawn on CI (~45 s locally on 4 slower cores): the TextMate
 // tokenizer walks 200 K lines on the main thread, ~100–200 µs a line. So every key run is the expensive part —
@@ -49,8 +53,8 @@ export const XLARGE_BUDGET_OURS_MS = 350;
 /** Median keystroke latency (ms) after the background work has settled; keys not listed are reported only. */
 export const KEY_BUDGET_MS: Readonly<Partial<Record<WorkloadStepKey, number>>> = {
     enter: 25,
-    undoEnter: 16,
-    undoInsert: 16,
+    undoEnter: 22,
+    undoInsert: 22,
 };
 const SAMPLES = 5;
 const KEY_RUNS = 2;
