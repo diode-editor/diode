@@ -136,6 +136,23 @@ describe("Tab completion — the keyboard", () => {
             });
         });
 
+        it("two snippets: typing on past the prefix filters both out — the popup closes, Enter keeps the typed text", async () => {
+            // Upstream: the popup's items are filtered by the word from the prefix start to the caret, so
+            // `forofzq` matches neither `forof` snippet and the popup cancels.
+            await start("format\nforof", "onlySnippets");
+            await tab();
+            await vi.waitFor(() => {
+                expect(ctx.completion.isOpen()).toBe(true);
+            });
+            typeText(ctx.testApp, "zq");
+            await settle(0);
+            expect(text()).toBe("format\nforofzq");
+            expect(ctx.completion.isOpen()).toBe(false);
+            ctx.testApp.sendKey("Enter");
+            await settle(0);
+            expect(text()).toBe("format\nforofzq\n");
+        });
+
         it("a selection equal to the prefix is replaced by the snippet", async () => {
             await start("for x", "onlySnippets");
             pane().viewState.selections = [createSelection(0, 0, 0, 3)];
