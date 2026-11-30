@@ -1,5 +1,6 @@
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 
+import { EditorElement } from "../../../../editor/browser/editorElement.ts";
 import { createRange, type IRange } from "../../../../editor/common/core/iRange.ts";
 import { isSelectionCollapsed, selectionToRange } from "../../../../editor/common/core/iSelection.ts";
 import type {
@@ -19,7 +20,7 @@ import { EditorServiceDIToken, type IEditorService } from "../../../services/edi
 import { type CompletionService, CompletionServiceDIToken } from "../../suggest/browser/completionService.ts";
 
 import { resolveSnippetCompletion, snippetCompletion } from "./snippetCompletionProvider.ts";
-import type { Snippet } from "./snippetsFile.ts";
+import { type Snippet, snippetPath } from "./snippetsFile.ts";
 import { type SnippetsService, SnippetsServiceDIToken } from "./snippetsService.ts";
 
 export const TabCompletionControllerDIToken = token<TabCompletionController>("TabCompletionController");
@@ -57,8 +58,8 @@ export class TabCompletionController implements IContextKeyContributor {
         private readonly configuration: IConfigurationService,
     ) {}
 
-    public updateContextKeys(contextKeys: ContextKeyService, _active: TUIElement | null): void {
-        contextKeys.set("hasSnippetCompletions", this.activeSnippets().length > 0);
+    public updateContextKeys(contextKeys: ContextKeyService, active: TUIElement | null): void {
+        contextKeys.set("hasSnippetCompletions", active instanceof EditorElement && this.activeSnippets().length > 0);
     }
 
     /** `insertSnippet`. */
@@ -86,13 +87,15 @@ export class TabCompletionController implements IContextKeyContributor {
         const mode = this.configuration.get("editor.tabCompletion", { overrideIdentifier: editor.languageId });
         if (mode !== "onlySnippets") return [];
 
-        const { uri, viewState } = editor;
+        const { viewState } = editor;
         const selection = viewState.selections[0];
-        const all = this.snippets.getSnippetsSync(editor.languageId, uri.scheme === "file" ? uri.fsPath : uri.path);
+        const all = (): Snippet[] => this.snippets.getSnippetsSync(editor.languageId, snippetPath(editor.uri));
         if (isSelectionCollapsed(selection)) {
             const { line, character } = selection.active;
             const prefix = nonWhitespacePrefix(viewState.document.getLineContent(line), character);
-            return all
+            // Asked on every key: after whitespace no snippet is looked at.
+            if (prefix === "") return [];
+            return all()
                 .filter((snippet) => prefix.endsWith(snippet.prefix))
                 .map((snippet) => ({
                     snippet,
@@ -104,7 +107,9 @@ export class TabCompletionController implements IContextKeyContributor {
             return [];
         }
         const selected = viewState.document.getTextInRange(range);
-        return all.filter((snippet) => snippet.prefix === selected).map((snippet) => ({ snippet, range }));
+        return all()
+            .filter((snippet) => snippet.prefix === selected)
+            .map((snippet) => ({ snippet, range }));
     }
 }
 

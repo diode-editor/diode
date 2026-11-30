@@ -127,8 +127,9 @@ export const insertBestCompletionAction: CommandAction = {
     weight: SUGGEST_WEIGHT,
     title: "Insert Best Completion",
     keybinding: parseKeybinding("tab"),
-    enablement:
-        "textInputFocus && config.editor.tabCompletion == 'on' && atEndOfWord && !suggestWidgetVisible && !inSnippetMode",
+    // `atEndOfWord` holds only with the setting `on` (for the document's language): upstream's
+    // `config.editor.tabCompletion == 'on'` would miss a language override.
+    enablement: "textInputFocus && atEndOfWord && !suggestWidgetVisible && !inSnippetMode",
     menus: [{ menuId: MenuId.CommandPalette, when: "false" }],
     async run(accessor) {
         const editor = accessor.get(EditorServiceDIToken).getActiveEditor();

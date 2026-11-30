@@ -16,7 +16,7 @@ import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippe
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { KIND_SNIPPET } from "../../suggest/browser/completionService.ts";
 
-import type { Snippet } from "./snippetsFile.ts";
+import { type Snippet, snippetPath } from "./snippetsFile.ts";
 
 const ID_PREFIX = "snippet:";
 
@@ -77,9 +77,7 @@ export class SnippetCompletionProvider implements CompletionItemProvider {
     public async provideCompletionItems(request: ICompletionRequest): Promise<ICoreCompletionResult> {
         const editor = this.editors.getActiveEditor();
         if (editor?.uri.toString() !== request.uri) return { items: [], isIncomplete: false };
-        const { uri } = editor;
-        const path = uri.scheme === "file" ? uri.fsPath : uri.path;
-        const snippets = new Set(await this.snippets.getSnippets(request.languageId, path));
+        const snippets = new Set(await this.snippets.getSnippets(request.languageId, snippetPath(editor.uri)));
 
         const lineNumber = request.line;
         const caret = request.character;

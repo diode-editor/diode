@@ -1,7 +1,13 @@
 import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc-parser";
 
 import { matchGlob } from "../../../../base/common/glob.ts";
+import type { Uri } from "../../../../base/common/uri.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
+
+/** The path a snippet's `include`/`exclude` is matched against. */
+export function snippetPath(uri: Uri): string {
+    return uri.scheme === "file" ? uri.fsPath : uri.path;
+}
 
 /** Reads an extension file by its virtual asset path. */
 export type ExtensionFileReader = (location: string) => Promise<string>;

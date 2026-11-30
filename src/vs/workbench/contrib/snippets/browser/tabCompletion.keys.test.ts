@@ -3,12 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import { typeText } from "../../../../../TestUtils/domQueries.ts";
 import { drawSelections } from "../../../../../TestUtils/snippetPane.ts";
+import { settle } from "../../../../../TestUtils/timing.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createCursorSelection, createSelection } from "../../../../editor/common/core/iSelection.ts";
 import type { ICoreCompletionItem } from "../../../../editor/common/languages/iCompletionSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
+import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import {
@@ -82,7 +84,7 @@ describe("Tab completion — the keyboard", () => {
     /** Tab, then a turn of the event loop: an insertion through the providers is asynchronous. */
     async function tab(): Promise<void> {
         ctx.testApp.sendKey("Tab");
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await settle(0);
     }
 
     describe("onlySnippets", () => {
@@ -198,6 +200,19 @@ describe("Tab completion — the keyboard", () => {
         });
     });
 
+    it.each([
+        ["onlySnippets", "hasSnippetCompletions", "for"],
+        ["on", "atEndOfWord", "fo"],
+    ] as const)("%s: %s holds only while the editor has focus", async (mode, key, content) => {
+        await start(content, mode);
+        const keys = ctx.harness.container.get(ContextKeyServiceDIToken);
+        ctx.testApp.sendKey("End");
+        expect(keys.get(key)).toBe(true);
+        await ctx.harness.commands.execute("workbench.view.explorer");
+        ctx.testApp.sendKey("ArrowDown");
+        expect(keys.get(key)).toBe(false);
+    });
+
     it("off (the default): `for` + Tab indents", async () => {
         await start("for", "off");
         await tab();
@@ -213,6 +228,16 @@ describe("Tab completion — the keyboard", () => {
                 expect(text()).toBe("foobar");
             });
             expect(ctx.completion.isOpen()).toBe(false);
+        });
+
+        it("a language override turns it on for that language", async () => {
+            await start("fo", "off");
+            await setting("[plaintext]", { "editor.tabCompletion": "on" });
+            registerServer([{ label: "foobar", insertText: "foobar" }]);
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("foobar");
+            });
         });
 
         it("a snippet is the best suggestion too: `for` + Tab expands it", async () => {

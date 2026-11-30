@@ -1,3 +1,4 @@
+import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { CompletionDetailsContent } from "@tuidom/elements/completionlist/completionDetailsElement";
 import type { CompletionListItem } from "@tuidom/elements/completionlist/completionListElement";
 
@@ -275,7 +276,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * around each caret.
      */
     public async showSimpleSuggestions(provider: CompletionItemProvider): Promise<void> {
-        await this.request(undefined, false, false, provider);
+        await this.request(undefined, false, false, { onlyFrom: provider });
     }
 
     /**
@@ -283,7 +284,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * showing the popup. `false` — nothing was inserted: no items, or the best one would leave the text as it is.
      */
     public acceptBest(onlyFrom?: CompletionItemProvider): Promise<boolean> {
-        return this.request(undefined, false, false, onlyFrom, true);
+        return this.request(undefined, false, false, { onlyFrom, acceptBest: true });
     }
 
     /**
@@ -299,14 +300,17 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
     /**
      * `retrigger` — the popup is open: keep the items of the providers not asked now, and the prefix boundary.
-     * `acceptBest` — {@link acceptBest}; the result says whether an item was accepted.
+     * `onlyFrom` — {@link showSimpleSuggestions}; `acceptBest` — {@link acceptBest}, the result says whether an item
+     * was accepted.
      */
     private async request(
         triggerCharacter: string | undefined,
         auto: boolean,
         retrigger: boolean,
-        onlyFrom?: CompletionItemProvider,
-        acceptBest = false,
+        {
+            onlyFrom,
+            acceptBest = false,
+        }: { readonly onlyFrom?: CompletionItemProvider; readonly acceptBest?: boolean } = {},
     ): Promise<boolean> {
         this.cancelAutoSuggest();
         const editor = this.group.getActiveEditor();
@@ -517,12 +521,15 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         return this.component.isOpen();
     }
 
-    public updateContextKeys(contextKeys: ContextKeyService): void {
+    public updateContextKeys(contextKeys: ContextKeyService, active: TUIElement | null): void {
         contextKeys.set("suggestWidgetVisible", this.isOpen());
-        contextKeys.set("atEndOfWord", this.isAtEndOfWord());
+        contextKeys.set("atEndOfWord", active instanceof EditorElement && this.isAtEndOfWord());
     }
 
-    /** Upstream `WordContextKey`: only with `editor.tabCompletion: on`, the start of the selection ends a word. */
+    /**
+     * Upstream `WordContextKey`: only with `editor.tabCompletion: on`, the start of a one-line selection ends a word.
+     * Asked on every key while an editor has focus: the cheap checks go first.
+     */
     private isAtEndOfWord(): boolean {
         const editor = this.group.getActiveEditor();
         if (editor === null) return false;
@@ -531,8 +538,9 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         const range = selectionToRange(editor.viewState.selections[0]);
         const { line, character } = range.start;
+        if (range.end.line !== line) return false;
         const word = getWordAtText(character, this.wordPattern(editor), editor.viewState.document.getLineContent(line));
-        return word?.end === character && range.end.line === line;
+        return word?.end === character;
     }
 
     public selectNext(): void {
