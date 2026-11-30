@@ -72,6 +72,13 @@ describe("InlineCompletionsService — an edit that is not typing", () => {
         expect(screen()).not.toContain("</extra></extra>");
     });
 
+    it("in the middle of a line the text right of the suggestion stays out of its range", async () => {
+        await start("<extra>tail", CLOSE_TAG, "tail".length);
+        insertAfterCaret("$0</extra>");
+        expect(inline().isOpen()).toBe(false);
+        expect(screen()).toContain("<extra></extra>tail");
+    });
+
     it("inserted text that differs from the suggestion keeps the ghost before it", async () => {
         await start("<extra>", CLOSE_TAG);
         insertAfterCaret("$0x");
