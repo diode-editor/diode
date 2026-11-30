@@ -3,7 +3,7 @@ import type * as vscode from "vscode";
 import { implementsApi } from "./apiSurface.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { EventEmitter, ExtensionKind, Uri } from "./vscodeTypes.ts";
-import { type IWireExtensionDescription, parseWireExtensionId, parseWireExtensionCatalog } from "./wireTypes.ts";
+import { type IWireExtensionDescription, parseWireExtensionCatalog, parseWireExtensionId } from "./wireTypes.ts";
 
 /**
  * Only the host knows the catalog: it arrives via the `extensions.catalog` notification

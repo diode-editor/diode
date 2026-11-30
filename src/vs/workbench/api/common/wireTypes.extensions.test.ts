@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseWireExtensionId, parseWireExtensionCatalog } from "./wireTypes.ts";
+import { parseWireExtensionCatalog, parseWireExtensionId } from "./wireTypes.ts";
 
 describe("parseWireExtensionCatalog", () => {
     it("parses a full catalog", () => {
