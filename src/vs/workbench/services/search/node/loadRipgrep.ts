@@ -36,7 +36,7 @@ export function loadRipgrepPath(env: NodeJS.ProcessEnv = process.env): string {
     return loadRipgrepLayout().rgPath;
 }
 
-/** `vscode.env.appRoot`: the directory exists once this returns, extensions check it in `activate()`. */
+/** The rg part of `vscode.env.appRoot` (`loadAppRoot.ts`): the directory exists once this returns. */
 export function loadRipgrepAppRoot(layout: () => IRipgrepLayout = loadRipgrepLayout): string {
     try {
         return layout().appRoot;
