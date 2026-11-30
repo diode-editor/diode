@@ -12,6 +12,7 @@ import { settle } from "../../../../../TestUtils/timing.ts";
 import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { InlineCompletionTriggerKind } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
+import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 
 /**
  * A `SnippetString` from the builders (#1030) reaches the buffer not only through `insertSnippet`. Without a
@@ -48,8 +49,11 @@ describe("ExtensionHost — SnippetString builders outside insertSnippet (subpro
             character: 1,
         });
 
-        expect(items.find((item) => item.label === "body")?.insertText).toBe("f() {}");
-        expect(items.find((item) => item.label === "path")?.insertText).toBe("C:\\Users\\name");
+        // The template travels as is; the core's parser reads the escapes back as plain characters.
+        const textOf = (label: string): string =>
+            SnippetParser.asInsertText(items.find((item) => item.label === label)?.insertText ?? "");
+        expect(textOf("body")).toBe("f() {}");
+        expect(textOf("path")).toBe("C:\\Users\\name");
     });
 
     it("[api:SnippetString.appendText] an inline completion built with the builders shows the text unescaped", async () => {
@@ -68,7 +72,9 @@ describe("ExtensionHost — SnippetString builders outside insertSnippet (subpro
             CancellationTokenNone,
         );
 
-        expect(items.map((item) => item.insertText)).toEqual(["f() {}"]);
+        // The template goes as is: the core's parser gives the ghost its text.
+        expect(items.map((item) => item.isSnippet)).toEqual([true]);
+        expect(items.map((item) => new SnippetParser().parse(item.insertText).toString())).toEqual(["f() {}"]);
     });
 
     it("[api:SnippetString.appendText] a SnippetTextEdit built with the builders puts the text in the buffer unescaped", async () => {

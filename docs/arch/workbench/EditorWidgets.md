@@ -133,8 +133,118 @@
 - **Отступы** (эталон вставляет пункт сниппетом с `adjustWhitespace`): строки 2+ многострочного
   `insertText` получают ведущие пробелы текущей строки, нормализованные по `tabSize`/`insertSpaces`
   редактора (`adjustTextWhitespace` в `snippetSession.ts`); `keepWhitespace` — вставка как есть.
+- **Пункт-сниппет** (`insertTextRules & InsertAsSnippet`, #1290) идёт через `SnippetController2.apply` по всем
+  кареткам — сессия, как у `insertSnippet`. `additionalEdits` применяются первыми (`undoStopAfter: false`), сниппет
+  за ними (`undoStopBefore: false`) — один шаг undo; диапазоны вставки переживают правки-спутники трекнутыми
+  декорациями (импорт строкой выше их сдвигает). Переменные — тем же `readSnippetVariables`
+  (`snippetVariables.ts`), что и у `insertSnippet`: буфер обмена читается при принятии, если шаблону он нужен
+  (отступление: эталон читает его при построении списка). Принятие commit character-ом не ждёт ничего
+  (`snippetVariablesNow`): `$CLIPBOARD` там пуст, комментарии — только из уже загруженной конфигурации языка. Обычный
+  текст вставляется по-прежнему одной правкой. `editor.suggest.snippetsPreventQuickSuggestions` (дефолт `false`)
+  глушит quick suggest, пока идёт сессия.
 - Не сделано: режим `inline` (попап просто не открывает), провайдерский `suppressSuggestions`,
-  `snippetsPreventQuickSuggestions`, retrigger при переходе к новому слову (`_onNewContext`).
+  retrigger при переходе к новому слову (`_onNewContext`).
+
+### Сниппеты расширений (`contributes.snippets`)
+
+`workbench/contrib/snippets/browser/` — порт `contrib/snippets` эталона (имя эталона; `contrib/snippet` — сессия,
+это другое). `snippetsService.ts`: `registerExtensionSnippets` зовёт `startWorkbench` с набором расширений окна и
+читателем ассетов (`readExtensionFile` из `main.ts`), как `viewsWelcome`; проверки записи — `toValidSnippet` эталона
+(нет `path`; без `language` не `.code-snippets`; неизвестный язык; путь с `..`) — `warn` в лог расширений. Файл,
+названный двумя записями (`javascript` + `javascriptreact`), — один файл двух языков. **Ничего не читается на
+старте**: `getSnippets(language, path)` грузит при первом запросе только файлы, которые могут служить языку
+(язык записи в цепочке `a.b` → `a` или записи без языка), и держит разобранное. `snippetsFile.ts` — формат
+`snippetsFile.ts` эталона (JSONC через `jsonc-parser`, битое — лог и что разобралось; `prefix`/`body` строкой или
+массивом, группы, `scope` через запятую, `include`/`exclude` по имени файла или пути с `/`, без регистра).
+Без `prefix` сниппет хранится (его находит Insert Snippet), в подсказки не идёт. Порядок —
+источник (displayName расширения), потом имя; `_disambiguateSnippets` эталона не перенесён: он сравнивает объекты
+лейблов и никогда не срабатывает. Нет учёта недавних (`snippets.usageTimestamps`) и выключенных сниппетов —
+их UI нет. Набор расширений окна фиксирован: установка, удаление, отключение — после Reload Window, как у
+остальных вкладов.
+
+`snippetCompletionProvider.ts` — `SnippetCompletionProvider` эталона в 0-based: якоря — каждый столбец до слова
+под кареткой (слова целиком пропускаются, символ сразу за словом — якорь) и начало слова; слово — по `wordPattern`
+языка. Сниппет подходит, если текст от якоря до конца слова — подпоследовательность префикса (`isPatternInWord`),
+так `#reg` находит `#region`, а `markdownlint-dis` — `markdownlint-disable`; пробельный якорь — только для префикса
+с пробела. После пробела и на пустой строке — все сниппеты в каретку. Автозакрытый символ справа съедается, если
+префикс — эта пара. Пункт: `label` = префикс, `labelDescription` = имя, `detail` = описание или имя (его и видно
+в ряду попапа), `kind: Snippet`, `sortText` `z-<prefix>` (`a-` у своих сниппетов), `InsertAsSnippet` (сессия — как у пункта-сниппета выше),
+документация (`resolve`) — тело без табстопов. Язык — документа (эталон берёт встроенный язык под кареткой).
+
+**Insert Snippet** (#1295) — `commands/insertSnippet.ts`, `InsertSnippetAction` эталона: одна ядровая команда
+`editor.action.insertSnippet` для палитры («Snippets: Insert Snippet»), `keybindings.json` (`args`) и
+`executeCommand` расширений. Разбор аргументов — `Args.fromUser`: `snippet` (шаблон) > `name` (сниппет этого имени
+языка `langId`, иначе языка файла, с пустым `prefix` тоже, без фильтра `include`/`exclude`; незарегистрированный
+`langId` или имя без совпадения — ничего) > пикер. Вставка — `SnippetController2.insert` в каждую каретку с теми же
+переменными, что у `insertSnippet` (сессия сливается с текущей). Read-only редактор — ничего: `enablement:
+"!editorReadonly"` (палитра читает его, как и `editorLangId`, у активного редактора — команды нет в списке) плюс проверка
+в самой команде: ключ — фокусного редактора, а расширение зовёт её и с фокусом в другом месте.
+`snippetPicker.ts` — `pickSnippet` эталона на `createQuickPick`: группа на источник, пункт — `prefix` (или имя),
+справа имя; поиск по ним и по описанию/телу (`matchOnDetail`); пусто — «No snippet available». Отступления: ряд в
+одну строку, так что строки detail не видно; кнопки «Hide from IntelliSense» нет (нет `snippets.ignoredSnippets`).
+
+`CompletionService.setSnippetSuggestSupport` — `setSnippetSuggestSupport` эталона: провайдер сниппетов
+спрашивается вместе с зарегистрированными, но **вне их групп** — его пункты не заменяют слова буфера (слова
+приходят, когда нет пунктов других провайдеров) и не прячут их. Триггер-символом не спрашивается (символов не
+объявляет, `providerFilter`). Настройки дословно эталона: `editor.snippetSuggestions` (`none` и
+`editor.suggest.showSnippets: false` — `kindFilter`: из попапа уходят все пункты `kind: Snippet`, в том числе
+от language server'а, провайдер сниппетов не спрашивается); `top`/`bottom` — `sortGroup` пункта списка
+(tuidom ≥ 0.44), он сравнивается раньше ранга совпадения, как `snippetUpComparator` эталона ставит вид раньше
+счёта.
+
+### Tab completion (`editor.tabCompletion`)
+
+Настройка дословно эталона (`on`/`off`/`onlySnippets`, по умолчанию `off`, language-overridable).
+
+- `onlySnippets` — `snippets/browser/tabCompletion.ts`, порт `TabCompletionController` эталона. Ключ
+  `hasSnippetCompletions` — **контрибьютор контекстных ключей** (тянется перед каждой клавишей), а не слушатель
+  выделения: сниппеты, чей префикс оканчивает текст слева от каретки до пробела (`getNonWhitespacePrefix`, до 100
+  символов: `x.for` тоже раскрывается, `x.` остаётся), или равен выделению в одной строке. Сниппеты — синхронно
+  (`SnippetsService.getSnippetsSync`, как `getSnippetsSync` эталона: что уже прочитано, остальное начинает грузиться).
+  Команда `insertSnippet` на Tab — вес `EditorContrib`, `when: editorTextFocus && !inSnippetMode` (в сессии Tab
+  ходит по табстопам, `!tabMovesFocus` эталона не нужен — Tab из редактора фокус не уводит). Один сниппет —
+  `CompletionService.acceptBest` с провайдером из одного пункта (вставка, переменные и мультикаретка — общим путём
+  accept'а), несколько — `showSimpleSuggestions` с ними.
+- `on` — `insertBestCompletion` в `suggestActions.ts` (вес `EditorContrib + 90`, enablement
+  `textInputFocus && atEndOfWord && !suggestWidgetVisible && !inSnippetMode`). `atEndOfWord` (`WordContextKey`
+  эталона) считает `CompletionService` только при `on` с учётом секции языка — поэтому `config.editor.tabCompletion
+  == 'on'` эталона в условии не нужен (ключ `config.*` секцию языка не видит). Оба ключа считаются, только пока
+  фокус в редакторе: контрибьюторы опрашиваются на каждую клавишу. `acceptBest()` — `triggerSuggestAndAcceptBest`:
+  обычный запрос без показа попапа, принимается пункт, который выбрал бы попап; нет пунктов или лучший уже набран
+  (`makesTextEdit`) — `false`, и команда зовёт `tab`, если каретка не сдвинулась. Перебора альтернатив повторным
+  Tab (`insertNextSuggestion`) нет.
+- Видимый призрак inline suggestion забирает Tab первым: `editor.action.inlineSuggest.commit` на Tab — вес 200
+  (`WorkbenchContrib`), как в эталоне, выше `insertBestCompletion`.
+
+### Пользовательские и workspace-сниппеты
+
+#1297. `SnippetsService` (`_initUserSnippets`/`_initWorkspaceSnippets`/`_initFolderSnippets` эталона) держит ещё две
+папки: профиля — `IUserDataProfile.snippetsHome` (`<профиль>/snippets/`, создаётся на старте, как у эталона) и
+каждой папки воркспейса — **`<папка>/.diode/`** (отступление: у эталона `.vscode/`; у нас каталог проекта свой, как
+у `settings.json`/`tasks.json`, `.vscode/` не читается). В папке профиля `<язык>.json` — сниппеты ровно этого языка
+(`_filepathSelect`: без цепочки `a.b` → `a`, `scope` внутри не действует), `*.code-snippets` — языки из `scope`,
+без него — все; в `.diode/` — только `*.code-snippets`. Источник (`Snippet.source`) — `User Snippet`,
+`Global User Snippet`, `Workspace Snippet`, `snippetSource` — `User`/`Workspace`/`Extension`: в этом порядке
+`getSnippets` отдаёт группы, подсказки сортируют `a-<prefix>` выше `z-<prefix>` расширений, пикер Insert Snippet
+подписывает группы «User Snippets», «Workspace Snippets» и именем расширения.
+
+Папка перечитывается целиком (новые объекты `SnippetFile` — файл читается заново при следующем запросе) на
+любую операцию окна внутри неё (`IFileService.onDidRunOperation`: сохранение, создание, удаление, перенос — это
+заменяет `onDidSave` эталона) и на изменения с диска (`ITreeFileWatcher`, только прямые дети). Папки ещё нет
+(`.diode/` в свежем проекте) — вотчер ждёт её появления в родителе и переезжает в неё. Перечитывание, которое
+обогнало более позднее, отбрасывается (номер запроса). `getSnippets` ждёт идущие перечитывания
+(`_joinSnippets`). Смена папок воркспейса снимает сниппеты старых папок. Битый JSONC и нечитаемая папка — в лог
+`Snippets`. Папка профиля берётся на старте окна: профиль меняется перезапуском окна.
+
+**Configure Snippets** (`commands/configureSnippets.ts`, `workbench.action.openSnippets`, «Snippets: Configure
+Snippets», в меню File рядом с настройками — у нас нет меню Preferences и шестерёнки): пикер эталона —
+«Existing Snippets» (сначала `.code-snippets` с языками до четырёх и «...» или «(global)», затем `<язык>.json`),
+«New Snippets»: «New Global Snippets file...», «New Snippets file for '<папка>'...» на каждую папку воркспейса (без
+папки — нет), затем языки с именем, у которых ещё нет файла. Новый `.code-snippets` — ввод имени с проверками
+эталона («Invalid file name», «'x' is not a valid file name», «'x' already exists»), `.code-snippets` дописывается;
+файл пишется с закомментированным шаблоном эталона и открывается; `<язык>.json` создаётся так же, а существующий
+не перезаписывается. Отступление: ряд пикера в одну строку — путь файла (detail эталона) не виден. Нет: JSON-схемы
+для этих файлов (механизма схем JSON нет), `snippets.ignoredSnippets`, синхронизации.
 
 ### Choice сниппета: эксклюзивный провайдер
 

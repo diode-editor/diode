@@ -33,12 +33,29 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionHost.svelte.tsPlugin.test.ts`, «Enable on Svelte's question…»: `until(the TypeScript server) timed out
+  after 90000ms` под покрытием в CI (run 46299587307, PR #1301, дифф — сниппеты в inline completions, TS-сервера не
+  касается).
 - [ ] `fileSink.test.ts`, «serializes Error with stack»: файл лога ещё пуст в момент чтения (`expected '' to contain
   '[ERROR]'`) под покрытием в CI (run 45790209222, PR #1273, дифф — заголовок Search, логирования не касается);
   `main` на той же базе зелёный. Видимо, запись не успела дойти до диска на нагруженном раннере.
   Тот же пустой файл у «writes formatted line per entry» и «appends args separated by tabs» (run 46153049458,
   PR #1279, дифф — разделители quick pick): оба в `test-flakes.json`. Три теста одного файла — повод
   разобрать саму запись `FileSink` в тестах, а не копить повторы.
+- [ ] `buf-lsp.scenario.ts`, «buf-lsp», и marketplace-проверка `bufbuild.vscode-buf` (только Linux): за 180 с нет
+  волнистой линии от buf, обе попытки e2e, оба теста разом (run 46259453512, PR #1289, дифф — сценарий
+  rename-symbol; раньше run 46201872433, PR #1282, и run 46227498578, PR #1287); `main` зелёный. Падают целым
+  языком, как Java-кластер ниже: подозрение на внешний сервис (бинарь `buf` с GitHub releases, лимит API 60 запросов
+  в час на IP раннера, см. `src/TestUtils/bufFixture.ts`), не подтверждено. Пост-мортем с OUTPUT (PR #1332) покажет
+  лог расширения при следующем падении. Marketplace-проверка не в `test-flakes.json`: имя её `it` строится из
+  списка расширений, и `testFlakes.test.ts` не находит его в исходнике; в списке только сценарий.
+- [ ] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
+  marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
+  44202675206, 44397576364, 44637159897; PR run 44485995350, 44543101165, 45788532446, 45789149960, 46175198716).
+  На экране только «Java: Warning» в статус-баре, лога jdt.ls в выводе job нет. Локально набор зелёный (88 с),
+  `~/.m2` при импорте не наполняется, образ раннера тот же, что в зелёных. Два независимых прогона 26.11 упали
+  в 09:04 и 09:08: похоже на внешний сервис, а не на раннер. Не в `test-flakes.json`: повтор в том же прогоне
+  тоже красный. Следующий шаг — прочитать OUTPUT `Language Support for Java` из пост-мортема (PR #1332).
 - [ ] `workbench.saveConflict.test.ts`, «saves without a prompt when the file was not changed externally»: тесты
   зелёные, но после теста — unhandled rejection: `stat` файла `doc.txt` получил ENOENT, когда `afterEach` уже удалил
   временный каталог (coverage-джоба, run 46158522339, PR #1279, дифф — разделители quick pick, сохранения не касается).
@@ -82,10 +99,11 @@
   `plain.txt` временного каталога, `stat` файлового сервиса пережил тест (run 44099949637, PR #1193, дифф — виды
   брейкпоинтов отладки); `gh run rerun --failed` зелёный. Лечение — дождаться отложенного `stat` до уборки каталога.
 
-- [ ] `extensionHost.onDidChangeWorkspaceFolders.test.ts`, «updateWorkspaceFolders onto one folder»: `expect.poll`
+- [x] `extensionHost.onDidChangeWorkspaceFolders.test.ts`, «updateWorkspaceFolders onto one folder»: `expect.poll`
   (1 с) видит только две строки журнала первого субпроцесса — перезапуск не успел под полной локальной нагрузкой,
   дважды (`check:diff` и initial test run Stryker'а, PR #1178, дифф — адаптеры отладки расширений); в одиночку
-  зелёный. Лечение — явный срок у `expect.poll` по реальной цене перезапуска.
+  зелёный. Лечение — явный срок у `expect.poll` по реальной цене перезапуска: сделано в #1291 (15 с; там флак
+  трижды уронил `check:diff` и initial run Stryker'а даже с повторами).
 
 - [ ] `testingDecorations.test.ts`, «the progress clock redraws only the editors with a running test»: `vi.waitFor`
   за 1 с увидел лишь 2 разных кадра настоящего 100-мс тикера `ProgressService` под coverage (run 42780424813,

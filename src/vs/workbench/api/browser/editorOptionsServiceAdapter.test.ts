@@ -6,12 +6,13 @@ import type { ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../editor/common/languages/languageConfiguration.ts";
 import { TextDocument } from "../../../editor/common/model/textDocument.ts";
+import type { ISnippetVariableServices } from "../../../editor/contrib/snippet/browser/snippetVariables.ts";
 import { WorkspaceContextService } from "../../../platform/workspace/common/workspaceContextService.ts";
 import type { IBulkEditService } from "../../contrib/bulkEdit/common/iBulkEditService.ts";
 import type { IEditorGroupsService } from "../../services/editor/common/editorGroupsService.ts";
 import type { IEditorService } from "../../services/editor/common/editorService.ts";
 
-import { EditorOptionsServiceAdapter, type ISnippetVariableServices } from "./editorOptionsServiceAdapter.ts";
+import { EditorOptionsServiceAdapter } from "./editorOptionsServiceAdapter.ts";
 const NO_BULK_EDITS: IBulkEditService = { applyWorkspaceEdit: () => Promise.resolve(false) };
 
 const GROUP_SURFACE = {

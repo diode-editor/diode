@@ -14,9 +14,13 @@ import {
     CompletionList,
     Diagnostic,
     Hover,
+    Location,
     MarkdownString,
     Position,
     Range,
+    SnippetString,
+    SymbolInformation,
+    SymbolKind,
     Uri,
     WorkspaceEdit,
 } from "./vscodeTypes.ts";
@@ -146,6 +150,18 @@ describe("vscode.executeCompletionItemProvider", () => {
 
         expect(list.items[1]).toBe(item);
         expect(list.items.map((i) => i.label)).toEqual(["b", "a"]);
+    });
+
+    it("a snippet item comes back with its SnippetString insertText", async () => {
+        const { languages, executeProviders, doc } = setup();
+        const item = new CompletionItem("for");
+        item.insertText = new SnippetString("for ($1) {$0}") as unknown as string;
+        languages.registerCompletionItemProvider("json", completions([item]));
+
+        const list = await executeProviders.completionItems(doc, AT, undefined, undefined);
+
+        expect(list.items[0].insertText).toBeInstanceOf(SnippetString);
+        expect((list.items[0].insertText as SnippetString).value).toBe("for ($1) {$0}");
     });
 });
 
@@ -361,6 +377,43 @@ describe("vscode.executeHoverProvider", () => {
 
         expect(result.map((hover) => hover.contents)).toEqual([[new MarkdownString("kept")]]);
         expect(error).toHaveBeenCalledWith(expect.stringContaining("provideHover failed: Error: boom"));
+        error.mockRestore();
+    });
+});
+
+describe("vscode.executeDocumentSymbolProvider", () => {
+    it("asks the matching providers only; a failing one adds nothing; the symbols keep containerName", async () => {
+        const { languages, executeProviders, doc } = setup();
+        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        languages.registerDocumentSymbolProvider("json", {
+            provideDocumentSymbols: () => {
+                throw new Error("boom");
+            },
+        });
+        const symbol = (name: string, containerName: string, end: number) => ({
+            provideDocumentSymbols: () => [
+                new SymbolInformation(
+                    name,
+                    SymbolKind.Field,
+                    containerName,
+                    new Location(doc.uri, new Range(0, 1, 0, end)),
+                ),
+            ],
+        });
+        languages.registerDocumentSymbolProvider("json", symbol("a", "", 2));
+        languages.registerDocumentSymbolProvider("json", symbol("b", "outer", 3));
+        const foreign = vi.fn(() => []);
+        languages.registerDocumentSymbolProvider("python", { provideDocumentSymbols: foreign });
+
+        const symbols = await executeProviders.documentSymbols(doc);
+
+        // Same start: the shorter range first, as upstream `compareRangesUsingStarts` (the later provider answers first).
+        expect(symbols.map(({ name, containerName }) => ({ name, containerName }))).toEqual([
+            { name: "a", containerName: "" },
+            { name: "b", containerName: "outer" },
+        ]);
+        expect(foreign).not.toHaveBeenCalled();
+        expect(error).toHaveBeenCalledWith(expect.stringContaining("provideDocumentSymbols failed: Error: boom"));
         error.mockRestore();
     });
 });

@@ -111,6 +111,20 @@ describe("createSnippetInsert: whitespace (upstream adjustWhitespace)", () => {
         expect(insert("    x", [at(0, 5)], "a\n\tb", { keepWhitespace: true })).toBe("    xa\n\tb|");
     });
 
+    it("an edit's own keepWhitespace wins over the option, either way, as upstream", () => {
+        const pane = snippetPane("    x\n    y");
+        SnippetController2.get(pane).apply(
+            [
+                { range: at(0, 5), template: "a\n\tb", keepWhitespace: true },
+                // A leading placeholder: the text of a later edit would join the gap before it otherwise.
+                { range: at(1, 5), template: "$1c\n\td", keepWhitespace: false },
+            ],
+            { keepWhitespace: true },
+        );
+        expect(pane.getText()).toBe("    xa\n\tb\n    yc\n        d");
+        pane.dispose();
+    });
+
     it("a CRLF in the template becomes the document's line break", () => {
         expect(insert("", [at(0, 0)], "a\r\nb", { keepWhitespace: true })).toBe("a\nb|");
     });

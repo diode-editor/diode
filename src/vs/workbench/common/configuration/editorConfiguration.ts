@@ -337,6 +337,12 @@ export const editorConfiguration = {
                 "Controls how inline suggestions interact with the suggest widget. If enabled, the suggest widget is " +
                 "not shown automatically when inline suggestions are available.",
         },
+        "editor.inlineSuggest.suppressInSnippetMode": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "Controls whether inline suggestions are suppressed when in snippet mode.",
+        },
         // Upstream's schema is anyOf; we have no anyOf, so three types without enum, and
         // `readQuickSuggestions` validates the modes (garbage → default, like upstream's `validate`).
         "editor.quickSuggestions": {
@@ -379,6 +385,43 @@ export const editorConfiguration = {
             description:
                 "Controls whether words are overwritten when accepting completions. Note that this depends on " +
                 "extensions opting into this feature.",
+        },
+        "editor.snippetSuggestions": {
+            scope: "language-overridable",
+            type: "string",
+            enum: ["top", "bottom", "inline", "none"],
+            enumDescriptions: [
+                "Show snippet suggestions on top of other suggestions.",
+                "Show snippet suggestions below other suggestions.",
+                "Show snippets suggestions with other suggestions.",
+                "Do not show snippet suggestions.",
+            ],
+            default: "inline",
+            description: "Controls whether snippets are shown with other suggestions and how they are sorted.",
+        },
+        "editor.tabCompletion": {
+            scope: "language-overridable",
+            type: "string",
+            enum: ["on", "off", "onlySnippets"],
+            enumDescriptions: [
+                "Tab complete will insert the best matching suggestion when pressing tab.",
+                "Disable tab completions.",
+                "Tab complete snippets when their prefix match. Works best when 'quickSuggestions' aren't enabled.",
+            ],
+            default: "off",
+            description: "Enables tab completions.",
+        },
+        "editor.suggest.showSnippets": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "When enabled IntelliSense shows `snippet`-suggestions.",
+        },
+        "editor.suggest.snippetsPreventQuickSuggestions": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: false,
+            description: "Controls whether an active snippet prevents quick suggestions.",
         },
         "editor.suggestOnTriggerCharacters": {
             scope: "language-overridable",

@@ -100,7 +100,7 @@ describe("workspace.applyEdit — RPC producer", () => {
         });
     });
 
-    it("a snippet edit lands as text with placeholders stripped", () => {
+    it("a snippet edit goes to the core as its raw template, marked as a snippet", () => {
         const { stub, workspace } = makeWorkspace();
         const edit = new WorkspaceEdit();
         edit.set(URI_A, [new SnippetTextEdit(new Range(0, 0, 0, 0), new SnippetString("foo(${1:bar})$0"))]);
@@ -116,7 +116,8 @@ describe("workspace.applyEdit — RPC producer", () => {
                     edits: [
                         {
                             range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-                            text: "foo(bar)",
+                            text: "foo(${1:bar})$0",
+                            insertAsSnippet: true,
                         },
                     ],
                 },

@@ -28,7 +28,9 @@ export const triggerInlineSuggestAction: CommandAction = {
  */
 export const commitInlineSuggestAction: CommandAction = {
     id: "editor.action.inlineSuggest.commit",
-    weight: INLINE_WEIGHT,
+    // Upstream 200: above tab completion's `insertBestCompletion` (EditorContrib + 90) — a visible ghost takes Tab
+    // first. The popup is kept out by `!suggestWidgetVisible`.
+    weight: KeybindingWeight.WorkbenchContrib,
     title: "Accept Inline Suggestion",
     keybinding: parseKeybinding("tab"),
     when: "inlineSuggestionVisible && !suggestWidgetVisible && inlineSuggestionHasIndentationLessThanTabSize",

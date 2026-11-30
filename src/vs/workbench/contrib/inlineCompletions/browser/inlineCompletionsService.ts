@@ -8,13 +8,22 @@ import { createCursorSelection, isSelectionCollapsed } from "../../../../editor/
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import type { ICoreInlineCompletionItem } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { InlineCompletionTriggerKind } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
+import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
+import { SnippetParser, Text } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
+import {
+    type ISnippetVariableServices,
+    withSnippetVariables,
+} from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { IContextKeyContributor } from "../../../../platform/contextkey/common/contextKeyContributor.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { bindActiveEditor } from "../../../services/editor/browser/activeEditorBinding.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
@@ -35,7 +44,15 @@ interface IInlineSession {
     readonly line: number;
     /** Start of the replaced range: the provider's `range.start` or the request cursor. */
     readonly startCharacter: number;
+    /** The text the ghost shows and the typing matches; of a snippet, the text of its template. */
     readonly insertText: string;
+    /** Upstream `snippetInfo`: accept inserts this template as a snippet. */
+    readonly snippet?: string;
+    /**
+     * Length of the line right of the replaced range when the suggestion came. Edits touch the range, not the text
+     * after it, so the range ends this far from the end of the line (upstream `withEdit` grows the range likewise).
+     */
+    readonly tailLength: number;
 }
 
 /**
@@ -48,12 +65,16 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         CompletionServiceDIToken,
         IConfigurationServiceDIToken,
         LanguageFeaturesServiceDIToken,
+        ClipboardDIToken,
+        LanguageConfigurationServiceDIToken,
+        IWorkspaceContextServiceDIToken,
     ] as const;
 
     private readonly group: IEditorService;
     private readonly completionService: CompletionService;
     private readonly configuration: IConfigurationService;
     private readonly languageFeatures: ILanguageFeaturesService;
+    private readonly snippetVariables: ISnippetVariableServices;
 
     private session: IInlineSession | null = null;
     // A "shown / awaiting answer" change — quick suggest waits for it (offWhenInlineCompletions).
@@ -77,8 +98,12 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         completionService: CompletionService,
         configuration: IConfigurationService,
         languageFeatures: ILanguageFeaturesService,
+        clipboard: ISnippetVariableServices["clipboard"],
+        languageConfigurations: ISnippetVariableServices["languageConfigurations"],
+        workspace: ISnippetVariableServices["workspace"],
     ) {
         super();
+        this.snippetVariables = { clipboard, languageConfigurations, workspace };
         this.group = group;
         this.completionService = completionService;
         this.configuration = configuration;
@@ -189,6 +214,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const providers = this.languageFeatures.inlineCompletionsProvider.ordered(editor);
         if (providers.length === 0) return;
         if (editor.readOnly) return;
+        if (this.suppressedInSnippetMode(editor)) return;
         if (triggerKind === InlineCompletionTriggerKind.Automatic && !this.autoTriggerEnabled(editor.languageId))
             return;
 
@@ -238,6 +264,18 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         return this.configuration.get("editor.inlineSuggest.enabled", { overrideIdentifier: languageId });
     }
 
+    /**
+     * Upstream `suppressInSnippetMode` hides the suggestion state as a whole: no request, of either kind. A session
+     * starts with an edit, which has already taken the ghost away.
+     */
+    private suppressedInSnippetMode(editor: TextEditorPane): boolean {
+        return (
+            this.configuration.get("editor.inlineSuggest.suppressInSnippetMode", {
+                overrideIdentifier: editor.languageId,
+            }) && SnippetController2.get(editor).isInSnippet
+        );
+    }
+
     /** Ms. */
     private autoTriggerDelayMs(languageId: string | undefined): number {
         return this.configuration.get("editor.inlineSuggest.delay", { overrideIdentifier: languageId });
@@ -264,18 +302,23 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         // Stryker restore ConditionalExpression,LogicalOperator,BlockStatement,CallExpression
         /* v8 ignore stop */
         this.hide();
-        // The edit below synchronously fires onCaretChanged — keep it from re-requesting.
-        this.suppressAutoTriggerOnce = true;
-        editor.applyExternalEdits(
-            [
-                createTextEdit(
-                    createRange(session.line, session.startCharacter, session.line, caret.character),
-                    session.insertText,
-                ),
-            ],
-            "Accept Inline Suggestion",
-            ([inserted]) => [createCursorSelection(inserted.range.end.line, inserted.range.end.character)],
-        );
+        const range = createRange(session.line, session.startCharacter, session.line, caret.character);
+        const { snippet } = session;
+        if (snippet === undefined) {
+            // The edit below synchronously fires onCaretChanged — keep it from re-requesting.
+            this.suppressAutoTriggerOnce = true;
+            editor.applyExternalEdits(
+                [createTextEdit(range, session.insertText)],
+                "Accept Inline Suggestion",
+                ([inserted]) => [createCursorSelection(inserted.range.end.line, inserted.range.end.character)],
+            );
+            return;
+        }
+        // Upstream `accept` with `snippetInfo`: the range replaced by the snippet at its start, one undo step.
+        withSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, snippet, (variables) => {
+            this.suppressAutoTriggerOnce = true;
+            SnippetController2.get(editor).insert([{ range, template: snippet }], { variables });
+        });
     }
 
     /**
@@ -315,11 +358,19 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             if (range.start.character > caret.character || range.end.character < caret.character) return null;
             startCharacter = range.start.character;
         }
+        const text = textOf(item);
+        const { insertText } = text;
         const typed = lineContent.slice(startCharacter, caret.character);
-        if (!(item.filterText ?? item.insertText).startsWith(typed)) return null;
-        if (!item.insertText.startsWith(typed)) return null;
-        if (item.insertText.length === typed.length) return null;
-        return { editor, line: caret.line, startCharacter, insertText: item.insertText };
+        if (!(item.filterText ?? insertText).startsWith(typed)) return null;
+        if (!insertText.startsWith(typed)) return null;
+        if (insertText.length === typed.length) return null;
+        return {
+            editor,
+            line: caret.line,
+            startCharacter,
+            ...text,
+            tailLength: lineContent.length - (item.range?.end.character ?? caret.character),
+        };
     }
 
     /** `null` means the session is broken. The rest of the line RIGHT of the cursor does not count: it shifts right past the ghost. */
@@ -333,6 +384,10 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const typed = lineContent.slice(session.startCharacter, caret.character);
         if (!session.insertText.startsWith(typed)) return null;
         if (session.insertText.length === typed.length) return null;
+        // Upstream `inlineCompletionIsVisible`: an edit put the suggestion's whole text into its range (the XML
+        // extension inserts the closing tag after the caret while its inline completion offers the same tag).
+        if (lineContent.slice(session.startCharacter, lineContent.length - session.tailLength) === session.insertText)
+            return null;
         return caret;
     }
 
@@ -397,6 +452,18 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
     private cancelAutoTrigger(): void {
         this.autoTrigger.cancel();
     }
+}
+
+/**
+ * Upstream `provideInlineCompletions` → `snippetInfo`: a template of plain text is that text, otherwise the ghost shows
+ * the template's text and accept inserts the template.
+ */
+function textOf(item: ICoreInlineCompletionItem): Pick<IInlineSession, "insertText" | "snippet"> {
+    if (item.isSnippet !== true) return { insertText: item.insertText };
+    const parsed = new SnippetParser().parse(item.insertText);
+    const [first] = parsed.children;
+    if (parsed.children.length === 1 && first instanceof Text) return { insertText: first.value };
+    return { insertText: parsed.toString(), snippet: item.insertText };
 }
 
 /** An "indented" suggestion with the cursor in the indentation must not steal Tab from indenting (upstream `getIndentationInfo`). */

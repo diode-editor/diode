@@ -2,6 +2,15 @@
     "$comment": "Known flaky tests, unit and e2e: vitest retries (retry) or skips (skip) them, see src/TestUtils/flakeTestRunner.ts. A screenshot scenario is keyed by its *.scenario.ts file and name (e2e/scenarios/suite.ts); optional platforms limits an entry to those process.platform values. Process and details: docs/TODO/TestFlakes.md.",
     "flakes": [
         {
+            "file": "e2e/scenarios/buf-lsp.scenario.ts",
+            "test": "buf-lsp",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes (run 46259453512, PR #1289, whose diff is the rename-symbol scenario); together with the bufbuild.vscode-buf marketplace check, as in runs 46201872433 and 46227498578; main green"
+        },
+        {
             "file": "e2e/scenarios/quickOpenHistory.scenario.ts",
             "test": "quick-open-history",
             "action": "retry",
@@ -309,6 +318,12 @@
                 "linux"
             ],
             "note": "waitUntil(screen text predicate) timed out after 10000ms on ubuntu (run 46227498578 attempt 2, PR #1287, whose diff is file decorations in extension trees; the C debugger is untouched); green in attempt 1 of the same run"
+        },
+        {
+            "file": "src/vs/workbench/services/extensions/node/extensionHost.svelte.tsPlugin.test.ts",
+            "test": "ExtensionHost — the TypeScript plugin of stock svelte.svelte-vscode > Enable on Svelte's question turns the plugin on without a restart, the setting turns it off and on",
+            "action": "retry",
+            "note": "until(the TypeScript server) timed out after 90000ms under coverage on CI (run 46299587307, PR #1301, diff: inline completion snippets)"
         }
     ]
 }

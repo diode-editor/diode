@@ -301,8 +301,14 @@
   `IEditorOptionsService.applyWorkspaceEdit` (документ ищется в ЛЮБОЙ вкладке, каждый — своим
   undoable-батчем; all-or-nothing по валидации: закрытый или read-only ресурс — честный `false` без
   применения чего-либо). Файловые операции `WorkspaceEdit` не поддержаны — субпроцесс отвечает
-  `false` сам, без RPC; сниппет-правки (`SnippetTextEdit` — класс-ловушка конвертера клиента)
-  применяются текстом со стрипом плейсхолдеров. Люфты — [API-COVERAGE](../public/API-COVERAGE.md).
+  `false` сам, без RPC; сниппет-правка (`SnippetTextEdit`) едет сырым шаблоном с `insertAsSnippet` и
+  `keepWhitespace` (#1291), дальше — правило `EditorEditTask` эталона: есть сниппет среди правок файла
+  активного редактора — **все** правки файла идут одной сессией `SnippetController2.apply` (обычные
+  экранированы `SnippetParser.escape`) внутри `captureDetachedStep`, шаг — в общий шаг правки; любой
+  другой файл (фоновая вкладка, закрытый, диск) получает `SnippetParser.asInsertText`. Решает
+  `applyToBuffer` в `workspaceEditService.ts`, «активный» — `IBulkEditBuffer.applySnippetEdits`, который
+  `BulkEditBuffers` даёт только активной вкладке. Тот же путь — у правок code action. Люфты —
+  [API-COVERAGE](../public/API-COVERAGE.md).
 - **Document sync (LSP) — зеркало документа в субпроцессе (G3, как `$acceptModelChanged` эталона):**
   `editor.didOpen` — полный снапшот (`IWireDocumentSyncSnapshot`: uri, languageId, `version` =
   `versionId` модели, text — одной строкой, а не `lines` эталона: на 200 К строк массив строк
@@ -606,14 +612,20 @@
   с completion, но проще: ОДИН RPC `languages.provideInlineCompletions` пачкой `{handles, …}` (без
   resolve и кэша идентичности — v1 не исполняет `item.command` и не шлёт lifecycle-хуки). Ядро
   склеивает ответы подошедших провайдеров
-  (`ICoreInlineCompletionItem {insertText, filterText?, range?}`; `SnippetString` — текстом со
-  стрипом плейсхолдеров; `selectedCompletionInfo` всегда `undefined` — при открытом suggest-попапе
+  (`ICoreInlineCompletionItem {insertText, isSnippet?, filterText?, range?}`; `SnippetString` — шаблоном в
+  `insertText` с `isSnippet: true`: ядро разбирает его `SnippetParser`-ом, призрак и фильтр — его `toString()`, Tab — `SnippetController2.apply` на диапазон `range.start..каретка` (сессия, одна единица отмены,
+  переменные — `readSnippetVariables`); шаблон из одного текста — обычный текст, как эталонный `snippetInfo:
+  undefined`. `editor.inlineSuggest.suppressInSnippetMode` (дефолт `true`): во время сессии запроса нет вовсе;
+  `selectedCompletionInfo` всегда `undefined` — при открытом suggest-попапе
   ядро ghost не запрашивает, а его закрытие (`CompletionService.onDidClose`: Esc/accept/уход из
   слова) перезапрашивает подсказку без правки). Реестр —
   `ILanguageFeaturesService.inlineCompletionsProvider` (тип
   `editor/common/languages/iInlineCompletionSource.ts`); UI — contrib `inlineCompletions`
   (`InlineCompletionsService`: авто-запрос на правку с дебаунсом 50 мс, latest-wins
-  (`LatestRequest`), локальное сжатие/рост ghost при совпадающем наборе; рендер —
+  (`LatestRequest`), локальное сжатие/рост ghost при совпадающем наборе; правка, которая вписала в диапазон
+  подсказки ровно её текст, подсказку гасит — `inlineCompletionIsVisible` эталона: сессия помнит длину строки
+  правее диапазона, и правки у диапазона растят его, как `withEdit` (у LemMinX на `>` приходят и
+  `insertSnippet("$0</tag>")`, и inline-подсказка `</tag>`, иначе тег рисовался дважды); рендер —
   `EditorElement.setGhostText`: хвост строки каретки + собственные view zones; Tab
   `editor.action.inlineSuggest.commit` / Esc `.hide`, ключи `inlineSuggestionVisible` и
   `inlineSuggestionHasIndentationLessThanTabSize` — имена дословно vscode). **Отмена**: запрос несёт
@@ -1631,10 +1643,11 @@ builtin `diode-lsp-typescript` (см. «Builtin LSP-клиент» выше) и�
   молчащий сервер не морозит правку. Сервер без `resolveProvider` (gopls) шлёт `additionalTextEdits`
   сразу в списке: они едут в пункте (`ICoreCompletionItem.additionalEdits`), и accept применяет их без
   resolve — как «sync additional edits» в `suggestController` эталона.
-- **Сниппет-сессия — только у `insertSnippet`** (цепочка #991): в подсказках и `SnippetTextEdit` `SnippetString` — только транспорт,
-  плейсхолдеры вырезаются (`stripSnippetPlaceholders` → `snippetText` в `extHostSnippetInsert.ts`: урезанное
-  прочтение той же грамматики — табстопы, плейсхолдеры, choice, экранирование; вендорённый парсер ядра лежит в
-  `browser` и общему коду субпроцесса недоступен), чтобы `${1:name}` не попал в буфер; перевод на парсер ядра — #1035.
+- **Сниппет-сессия — у `insertSnippet`, подсказок, inline-подсказок и `SnippetTextEdit` в активном редакторе**
+  (цепочка #991, #1290, #1291, #1292): пункт подсказки с `SnippetString` едет сырым шаблоном с битом
+  `CompletionItemInsertTextRule.InsertAsSnippet` (как `CompletionItem.from` эталона; старый `textEdit` — текст),
+  inline-пункт — шаблоном с `isSnippet: true`. Субпроцесс шаблонов не разбирает: текст из шаблона получает только
+  ядро, парсером эталона.
   `TextEditor.insertSnippet` идёт как в эталоне (`$tryInsertSnippet`): субпроцесс шаблон не разбирает, а шлёт
   `snippet.value` и диапазоны `where` (`snippetRanges` в `extHostSnippetInsert.ts`, `validateRange` документа)
   запросом `editor.insertSnippet` `{uri, groupId, version, template, ranges, undoStopBefore?, undoStopAfter?,
@@ -1643,7 +1656,9 @@ builtin `diode-lsp-typescript` (см. «Builtin LSP-клиент» выше) и�
   шагом undo вместе с кареткой на первой позиции и раскрывает её; чужая версия, read-only или закрытый
   редактор, перекрытые диапазоны — `false` без правки. Дальше редактор в сниппет-сессии: Tab/Shift+Tab по
   позициям, набор во все зеркала, `$0` и Esc завершают (#1032, [Editor.md](Editor.md#editorcontribsnippet-сниппеты)).
-  `editor.action.insertSnippet {snippet}` идёт тем же путём через `TextEditor.insertSnippet`.
+  `editor.action.insertSnippet` — ядровая команда (`contrib/snippets/browser/commands/insertSnippet.ts`), в
+  субпроцессе своей копии нет: `executeCommand` расширения уходит в ядро с аргументами как есть
+  ([EditorWidgets.md](workbench/EditorWidgets.md#сниппеты-расширений-contributessnippets)).
 - **Клавиши ждут текстовую команду расширения** (отступление от эталона). `registerTextEditorCommand`
   помечает регистрацию `textEditor: true`; пока прокси не получил ответ, `attachKeyboardInputHold`
   (`keyboardInputHold.ts`) держит клавиши в capture на корне и затем прогоняет их в порядке нажатия. Иначе

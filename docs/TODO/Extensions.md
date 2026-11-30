@@ -21,9 +21,14 @@
 - [ ] `contributes.iconThemes` / `productIconThemes` — файловые иконки.
 - [ ] Language configuration: `indentationRules` (умный отступ после `{`), bracket matching, folding markers;
   `notIn` string/comment у auto-closing пар (у планировщика нет токенов). `onEnterRules` работают (#985).
-- [ ] `contributes.snippets` — загрузка файлов сниппетов и интеграция с автодополнением
-  (`editor.action.insertSnippet` с `langId` + `name` пока ничего не делает). Парсер, сниппет-сессия и
-  переменные уже есть (#1042, #1043, #1045) — их даёт `TextEditor.insertSnippet`; см. [Suggest](Suggest.md).
+- [x] `contributes.snippets` — загрузка файлов сниппетов и пункты в попапе подсказок (#1293),
+  `editor.snippetSuggestions`, `editor.suggest.showSnippets`.
+- [x] `editor.action.insertSnippet` с `langId` + `name` и пикер Insert Snippet (#1295); пользовательские и
+  workspace-сниппеты, `Configure Snippets` (#1297).
+- [x] Tab completion — `editor.tabCompletion` (`onlySnippets`, `on`) (#1296); `insertNextSuggestion`/
+  `insertPrevSuggestion` (повторный Tab перебирает альтернативы) — нет.
+- [ ] Surround With, Fill File with Snippet (эпик #1215); JSON-схема файлов сниппетов (механизма схем JSON у нас
+  нет — подсказки ключей есть только у `settings.json`).
 - [ ] Запись настройки в секцию языка (`WorkspaceConfiguration.update(…, overrideInLanguage)`) — пока отказ.
 - [ ] `menus.commandPalette` стоковых расширений: фильтр палитры есть, но включён только у встроенных
   (`extensionMenuContributor.ts`). Включить для всех — после ключей, которые читают их `when`

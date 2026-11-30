@@ -92,7 +92,7 @@
 
 ## Слой воркспейса (`.diode/settings.json`)
 
-> Каталог проекта `.diode/` общий для всех его файлов: `settings.json` и `tasks.json` ([workbench/Tasks.md](workbench/Tasks.md)) берут путь из `platform/workspace/common/workspaceConfigFolder.ts`; `tasks.json` к тому же — раздел `tasks` этого слоя (ниже, «Раздел `tasks`»); `.vscode/` не читается вовсе (импорт настроек VS Code — отдельной задачей).
+> Каталог проекта `.diode/` общий для всех его файлов: `settings.json`, `tasks.json` ([workbench/Tasks.md](workbench/Tasks.md)) и сниппеты `*.code-snippets` ([workbench/EditorWidgets.md](workbench/EditorWidgets.md#пользовательские-и-workspace-сниппеты)) берут путь из `platform/workspace/common/workspaceConfigFolder.ts`; `tasks.json` к тому же — раздел `tasks` этого слоя (ниже, «Раздел `tasks`»); `.vscode/` не читается вовсе (импорт настроек VS Code — отдельной задачей).
 
 Эталон в однопапочном окне держит в слое `workspace` файл `<папка>/.vscode/settings.json`. У нас каталог свой — **`.diode/`**: настройки Diode не читают и не перетирают файл VS Code в том же проекте (`.vscode/settings.json` игнорируется). Константы и пути — `platform/configuration/common/workspaceSettings.ts`.
 

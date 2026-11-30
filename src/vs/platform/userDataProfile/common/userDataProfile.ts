@@ -7,7 +7,7 @@ import type { IStateDescriptor } from "../../state/common/iStateService.ts";
 import type { IWorkspace } from "../../workspace/common/iWorkspaceContextService.ts";
 
 /**
- * Subset of upstream `IUserDataProfile` (no snippets/tasks/prompts/mcp, see docs/TODO/Profiles.md).
+ * Subset of upstream `IUserDataProfile` (no tasks/prompts/mcp, see docs/TODO/Profiles.md).
  * Deviation (owner's decision): `id` is not a random hex but a slug of the name ({@link profileIdFromName})
  * and the directory name under `User/profiles/`; renaming doesn't move the directory, so the id stops
  * matching the name.
@@ -20,6 +20,8 @@ export interface IUserDataProfile {
     readonly location: string;
     readonly settingsResource: string;
     readonly keybindingsResource: string;
+    /** `<location>/snippets`: the user's `<language>.json` and `*.code-snippets` files. */
+    readonly snippetsHome: string;
     /** `<location>/globalStorage`: parent of the profile's private extension directories. */
     readonly globalStorageHome: string;
     /** Named: `<location>/extensions.json`; Default: in the extensions directory (upstream `getDefaultProfileExtensionsLocation`). */
@@ -131,6 +133,7 @@ export function toUserDataProfile(id: string, name: string, location: string): I
         location,
         settingsResource: path.join(location, "settings.json"),
         keybindingsResource: path.join(location, "keybindings.json"),
+        snippetsHome: path.join(location, "snippets"),
         globalStorageHome: path.join(location, "globalStorage"),
         extensionsResource: path.join(location, "extensions.json"),
     };

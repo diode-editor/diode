@@ -393,6 +393,11 @@ import {
     SmartSelectServiceDIToken,
 } from "../../workbench/contrib/smartSelect/browser/smartSelectService.ts";
 import { SnippetService, SnippetServiceDIToken } from "../../workbench/contrib/snippet/browser/snippetService.ts";
+import { SnippetsService, SnippetsServiceDIToken } from "../../workbench/contrib/snippets/browser/snippetsService.ts";
+import {
+    TabCompletionController,
+    TabCompletionControllerDIToken,
+} from "../../workbench/contrib/snippets/browser/tabCompletion.ts";
 import {
     CompletionService,
     CompletionServiceDIToken,
@@ -726,6 +731,8 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(HoverServiceDIToken, HoverService);
     container.bind(LinkedEditingServiceDIToken, LinkedEditingService);
     container.bind(SnippetServiceDIToken, SnippetService);
+    container.bind(SnippetsServiceDIToken, SnippetsService);
+    container.bind(TabCompletionControllerDIToken, TabCompletionController);
     container.bind(LinksServiceDIToken, LinksService);
     container.bind(FormatOnTypeServiceDIToken, FormatOnTypeService);
     container.bind(ParameterHintsComponentDIToken, ParameterHintsComponent);

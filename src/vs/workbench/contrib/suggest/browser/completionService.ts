@@ -1,3 +1,4 @@
+import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { CompletionDetailsContent } from "@tuidom/elements/completionlist/completionDetailsElement";
 import type { CompletionListItem } from "@tuidom/elements/completionlist/completionListElement";
 
@@ -6,7 +7,13 @@ import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Emitter, type Event } from "../../../../base/common/event.ts";
-import { Disposable, DisposableStore, type IDisposable, MutableDisposable } from "../../../../base/common/lifecycle.ts";
+import {
+    Disposable,
+    DisposableStore,
+    type IDisposable,
+    MutableDisposable,
+    toDisposable,
+} from "../../../../base/common/lifecycle.ts";
 import { EditorElement } from "../../../../editor/browser/editorElement.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { comparePositions } from "../../../../editor/common/core/iPosition.ts";
@@ -32,12 +39,22 @@ import {
     CompletionTriggerKind,
     isCompletionItemRanges,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
+import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { type StandardTokenType, standardTokenTypeAt } from "../../../../editor/common/languages/standardTokenType.ts";
 import type { ITextDocument } from "../../../../editor/common/model/iTextDocument.ts";
+import { TrackedRangeStickiness } from "../../../../editor/common/model/trackedDecorations.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { adjustTextWhitespace } from "../../../../editor/contrib/snippet/browser/snippetSession.ts";
-import { leadingWhitespaceBefore } from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import {
+    type ISnippetVariableServices,
+    type ISnippetVariableSources,
+    leadingWhitespaceBefore,
+    snippetVariablesNow,
+    withSnippetVariables,
+} from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -47,6 +64,7 @@ import type { ContextKeyService } from "../../../../platform/contextkey/common/c
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IStateService } from "../../../../platform/state/common/iStateService.ts";
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { SUGGEST_DETAILS_VISIBLE_STATE } from "../../../common/stateKeys.ts";
 import { bindActiveEditor } from "../../../services/editor/browser/activeEditorBinding.ts";
@@ -69,14 +87,32 @@ import { SuggestComponentDIToken } from "./suggestComponent.ts";
 
 export const CompletionServiceDIToken = token<CompletionService>("CompletionService");
 
+/** Where an accept range is while the companion edits move it. */
+const ACCEPT_RANGE_DECORATION = {
+    description: "suggest-accept-range",
+    stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+};
+
+function isSnippet(core: ICoreCompletionItem): boolean {
+    return ((core.insertTextRules ?? 0) & CompletionItemInsertTextRule.InsertAsSnippet) !== 0;
+}
+
+function keepsWhitespace(core: ICoreCompletionItem): boolean {
+    return ((core.insertTextRules ?? 0) & CompletionItemInsertTextRule.KeepWhitespace) !== 0;
+}
+
 /**
  * Letters of any script, like upstream `DEFAULT_WORD_REGEXP`: with ASCII `\w`, quick suggest flickered
- * on Cyrillic — it opened with an empty prefix and closed on the very next letter.
+ * on Cyrillic — it opened with an empty prefix and closed on the very next letter. Only for keeping a
+ * pending request alive while the caret continues its run: `.` and `-` keep it across `os.` and `a-b`.
  */
 const WORD_CHAR = /[\p{L}\p{M}\p{N}_.-]/u;
 
 /** `CompletionItemKind.Text` — for word-based items. */
 const KIND_TEXT = 0;
+
+/** `vscode.CompletionItemKind.Snippet`. */
+export const KIND_SNIPPET = 14;
 
 /** How long to wait for resolve before inserting (auto-import edits). */
 const ACCEPT_RESOLVE_TIMEOUT_MS = 300;
@@ -121,6 +157,9 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         FocusTrackerDIToken,
         LanguageFeaturesServiceDIToken,
         IConfigurationServiceDIToken,
+        ClipboardDIToken,
+        LanguageConfigurationServiceDIToken,
+        IWorkspaceContextServiceDIToken,
     ] as const;
 
     private readonly component: SuggestComponent;
@@ -129,6 +168,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private readonly state: IStateService;
     private readonly languageFeatures: ILanguageFeaturesService;
     private readonly configuration: IConfigurationService;
+    private readonly snippetVariables: ISnippetVariableServices;
     private inlineSuggestions: IInlineSuggestionsState | null = null;
     private readonly waitForInline = this.register(new MutableDisposable<DisposableStore>());
     private activeEditor: TextEditorPane | null = null;
@@ -158,6 +198,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     // The server filtered the list by the prefix — further typing must re-request, not narrow locally.
     private isIncomplete = false;
     private providerOf: ReadonlyMap<ICoreCompletionItem, CompletionItemProvider> = new Map();
+    private snippetSuggestSupport: CompletionItemProvider | undefined;
     // Keyed by the item id at its source.
     private readonly resolvedItems = new Map<string, ICoreResolvedCompletion>();
     private readonly pendingResolves = new Map<string, Promise<ICoreResolvedCompletion | null>>();
@@ -170,8 +211,12 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         focusTracker: FocusTracker,
         languageFeatures: ILanguageFeaturesService,
         configuration: IConfigurationService,
+        clipboard: ISnippetVariableServices["clipboard"],
+        languageConfigurations: ISnippetVariableServices["languageConfigurations"],
+        workspace: ISnippetVariableServices["workspace"],
     ) {
         super();
+        this.snippetVariables = { clipboard, languageConfigurations, workspace };
         this.configuration = configuration;
         this.component = component;
         this.group = group;
@@ -231,15 +276,52 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * around each caret.
      */
     public showSimpleSuggestions(provider: CompletionItemProvider): Promise<void> {
-        return this.request(undefined, false, false, provider);
+        return this.request(undefined, false, false, { onlyFrom: provider });
     }
 
-    /** `retrigger` — the popup is open: keep the items of the providers not asked now, and the prefix boundary. */
+    /**
+     * Upstream `triggerSuggestAndAcceptBest` for tab completion: the item the popup would select is accepted without
+     * showing the popup. `false` — nothing was inserted: no items, or the best one would leave the text as it is.
+     */
+    public async acceptBest(onlyFrom?: CompletionItemProvider): Promise<boolean> {
+        let accepted = false;
+        // Stryker disable next-line BooleanLiteral: `auto` is read only by the popup, and accepting the best item returns before it
+        await this.request(undefined, false, false, {
+            onlyFrom,
+            onBest: (inserted) => {
+                accepted = inserted;
+            },
+        });
+        return accepted;
+    }
+
+    /**
+     * Upstream `setSnippetSuggestSupport`: the snippets provider is asked alongside the registered ones, outside their
+     * groups — its items neither stand in for the buffer words nor hide them.
+     */
+    public setSnippetSuggestSupport(provider: CompletionItemProvider): IDisposable {
+        this.snippetSuggestSupport = provider;
+        return toDisposable(() => {
+            if (this.snippetSuggestSupport === provider) this.snippetSuggestSupport = undefined;
+        });
+    }
+
+    /**
+     * `retrigger` — the popup is open: keep the items of the providers not asked now, and the prefix boundary.
+     * `onlyFrom` — {@link showSimpleSuggestions}; `onBest` — {@link acceptBest}: no popup, the best item is accepted
+     * and `onBest` hears whether it was.
+     */
     private async request(
         triggerCharacter: string | undefined,
         auto: boolean,
         retrigger: boolean,
-        onlyFrom?: CompletionItemProvider,
+        {
+            onlyFrom,
+            onBest,
+        }: {
+            readonly onlyFrom?: CompletionItemProvider;
+            readonly onBest?: (accepted: boolean) => void;
+        } = {},
     ): Promise<void> {
         this.cancelAutoSuggest();
         const editor = this.group.getActiveEditor();
@@ -252,16 +334,29 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         const active = selections[0].active;
 
-        // Upstream `providerFilter`: a trigger character asks only the providers that declare it.
+        // Upstream `providerFilter`: a trigger character asks only the providers that declare it — the snippets
+        // provider declares none. Upstream `kindFilter`: hidden snippets are not even asked for.
+        const snippetSuggestions = this.configuration.get("editor.snippetSuggestions", {
+            overrideIdentifier: editor.languageId,
+        });
+        // Upstream `createSuggestFilter`: either setting hides the snippet kind.
+        const showsSnippets =
+            snippetSuggestions !== "none" &&
+            this.configuration.get("editor.suggest.showSnippets", { overrideIdentifier: editor.languageId });
+        const snippets = triggerCharacter === undefined && showsSnippets ? this.snippetSuggestSupport : undefined;
         const providers =
             onlyFrom !== undefined
                 ? [onlyFrom]
-                : this.languageFeatures.completionProvider
-                      .ordered(editor)
-                      .filter(
-                          (provider) =>
-                              triggerCharacter === undefined || provider.triggerCharacters.includes(triggerCharacter),
-                      );
+                : [
+                      ...this.languageFeatures.completionProvider
+                          .ordered(editor)
+                          .filter(
+                              (provider) =>
+                                  triggerCharacter === undefined ||
+                                  provider.triggerCharacters.includes(triggerCharacter),
+                          ),
+                      ...(snippets !== undefined ? [snippets] : []),
+                  ];
         const reused = retrigger ? this.reusableItems(providers, active) : null;
         const ticket = this.latest.start();
         this.requestCaret = active;
@@ -301,16 +396,17 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         const caretLine = editor.viewState.document.getLineContent(caret.line);
 
-        const extensionItems = result.items;
-        // The provider sets the prefix boundary: after `d.` its `range` starts past the dot, while our
-        // wordStart (WORD_CHAR includes `.` and `-` for settings.json) would give the prefix `d.`.
-        // A retrigger keeps the original boundary: upstream filters every item from its own `editStart`,
-        // our widget has one filter per list, and the reused items were anchored there. The popup survived the
-        // wait (the ticket is fresh), so its boundary is still set.
+        // Upstream `kindFilter`: hidden snippets go whoever sent them, a language server included.
+        const extensionItems = showsSnippets ? result.items : result.items.filter((item) => item.kind !== KIND_SNIPPET);
+        // The provider sets the prefix boundary with its `range`; without one it is the language's word up to
+        // the cursor (upstream `getWordUntilPosition`): `os.pa` filters by `pa`. A retrigger keeps the original
+        // boundary: upstream filters every item from its own `editStart`, our widget has one filter per list,
+        // and the reused items were anchored there. The popup survived the wait (the ticket is fresh), so its
+        // boundary is still set.
         const prefixStart =
             reused !== null
                 ? assertReturnsDefined(this.prefixRange).start.character
-                : (commonPrefixStart(extensionItems, active) ?? wordStart(caretLine, caret.character));
+                : (commonPrefixStart(extensionItems, active) ?? this.wordStart(editor, caretLine, caret.character));
         const prefix = caretLine.slice(prefixStart, caret.character);
 
         // Upstream's word provider is registered for `*`, in the last group of `orderedGroups`, and
@@ -319,17 +415,20 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const items =
             reused !== null
                 ? [...reused.items, ...extensionItems]
-                : extensionItems.length > 0 || triggerCharacter !== undefined || onlyFrom !== undefined
+                : extensionItems.some((item) => result.providerOf.get(item) !== snippets) ||
+                    triggerCharacter !== undefined ||
+                    onlyFrom !== undefined
                   ? extensionItems
-                  : this.wordItems(editor, prefix);
+                  : [...extensionItems, ...this.wordItems(editor, prefix)];
         if (items.length === 0) {
             // A retrigger left nothing: the old list was all from the providers asked again.
             if (reused !== null) this.close();
             return;
         }
 
+        // Only the popup needs the caret on screen: the best item is accepted with the caret scrolled away too.
         const anchor = editor.getCaretAnchor();
-        if (anchor === null) return;
+        if (anchor === null && onBest === undefined) return;
 
         this.activeEditor = editor;
         this.prefixRange = createRange(caret.line, prefixStart, caret.line, caret.character);
@@ -346,8 +445,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.autoSession = auto;
 
         const view = this.component.view;
-        view.setItems(items.map(toListItem));
+        const snippetGroup = SNIPPET_SORT_GROUPS[snippetSuggestions] ?? 0;
+        view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);
+        if (onBest !== undefined) {
+            onBest(this.acceptBestOf(editor));
+            return;
+        }
         if (view.items.length === 0) {
             // An auto request with no matches shows no popup (upstream: "nothing left" → cancel), otherwise any
             // word would open the whole list of buffer words.
@@ -360,8 +464,35 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         // The popup does not take focus — like VS Code.
         const wasOpen = this.isOpen();
-        this.component.openAt(anchor);
+        this.component.openAt(assertReturnsDefined(anchor));
         if (!wasOpen) this.onDidShowEmitter.fire();
+        return;
+    }
+
+    /** Upstream `makesTextEdit`: a plain item that is already typed out is not accepted. */
+    private acceptBestOf(editor: TextEditorPane): boolean {
+        // A failed accept leaves the request state behind: only `accept` reads it, after a new request sets it.
+        const item = this.component.view.getSelectedItem();
+        if (item === null) return false;
+        const core = item.data as ICoreCompletionItem;
+        const caret = editor.viewState.selections[0].active;
+        // Stryker disable next-line BooleanLiteral: the insert and the replace range start at the same place
+        const { start } = this.resolveAcceptRange(editor, core, assertReturnsDefined(this.prefixRange), false);
+        const typed = editor.viewState.document.getTextInRange(
+            createRange(start.line, start.character, caret.line, caret.character),
+        );
+        if (!isSnippet(core) && core.additionalEdits === undefined && typed === core.insertText) return false;
+        this.accept(item);
+        return true;
+    }
+
+    /** Upstream `getWordUntilPosition`: the start of the language's word at the cursor, or the cursor itself. */
+    private wordStart(editor: TextEditorPane, line: string, character: number): number {
+        return getWordAtText(character, this.wordPattern(editor), line)?.start ?? character;
+    }
+
+    private wordPattern(editor: TextEditorPane): RegExp {
+        return this.snippetVariables.languageConfigurations.get(editor.languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
     }
 
     public close(): void {
@@ -401,8 +532,26 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         return this.component.isOpen();
     }
 
-    public updateContextKeys(contextKeys: ContextKeyService): void {
+    public updateContextKeys(contextKeys: ContextKeyService, active: TUIElement | null): void {
         contextKeys.set("suggestWidgetVisible", this.isOpen());
+        contextKeys.set("atEndOfWord", active instanceof EditorElement && this.isAtEndOfWord());
+    }
+
+    /**
+     * Upstream `WordContextKey`: only with `editor.tabCompletion: on`, the start of a one-line selection ends a word.
+     * Asked on every key while an editor has focus: the cheap checks go first.
+     */
+    private isAtEndOfWord(): boolean {
+        const editor = this.group.getActiveEditor();
+        if (editor === null) return false;
+        if (this.configuration.get("editor.tabCompletion", { overrideIdentifier: editor.languageId }) !== "on") {
+            return false;
+        }
+        const range = selectionToRange(editor.viewState.selections[0]);
+        const { line, character } = range.start;
+        if (range.end.line !== line) return false;
+        const word = getWordAtText(character, this.wordPattern(editor), editor.viewState.document.getLineContent(line));
+        return word?.end === character;
     }
 
     public selectNext(): void {
@@ -619,6 +768,14 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         if (this.isOpen()) return;
         // Guards against a silent editor change with no event (with an event, close cancels the schedule).
         if (this.group.getActiveEditor() !== editor) return;
+        if (
+            this.configuration.get("editor.suggest.snippetsPreventQuickSuggestions", {
+                overrideIdentifier: editor.languageId,
+            }) &&
+            SnippetController2.get(editor).isInSnippet
+        ) {
+            return;
+        }
         // A selection and multi-cursor are cut off by trigger() and by the wait's finish.
         const caret = editor.viewState.selections[0].active;
         if (!shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character)) return;
@@ -818,24 +975,36 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             selections,
             this.resolveAcceptRange(editor, core, prefixRange, alternative),
         );
+        const carets = selections.map(selectionToRange);
         this.close();
 
         const id = core.id;
         const resolve = this.resolverOf(core);
         // Edits that came in the list itself (gopls) apply right away — upstream doesn't wait
         // for resolve in this case (`suggestController`, "sync additional edits").
-        if (core.additionalEdits !== undefined || id === undefined || resolve === undefined) {
-            this.applyAccept(editor, ranges, core, core.additionalEdits ?? []);
+        // A commit character is typed right after: nothing is waited for, `$CLIPBOARD` stays empty. Deviation: upstream
+        // reads the clipboard with the list, when one of its snippets needs it.
+        const insert = (additionalEdits: readonly ITextEdit[]): void => {
+            if (isSnippet(core) && !beforeTyping) {
+                withSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, core.insertText, (read) => {
+                    this.applyAccept(editor, ranges, carets, core, additionalEdits, read);
+                });
+            } else {
+                this.applyAccept(editor, ranges, carets, core, additionalEdits);
+            }
+        };
+        if (id === undefined || resolve === undefined || core.additionalEdits !== undefined) {
+            insert(core.additionalEdits ?? []);
             return;
         }
         if (beforeTyping) {
-            this.acceptBeforeTyping(editor, ranges, core, id, resolve);
+            this.acceptBeforeTyping(editor, ranges, carets, core, id, resolve);
             return;
         }
         // The server returns auto-import edits only on resolve, and the details panel is usually hidden.
         // Wait briefly: insertion must not hang on a silent server.
         void this.resolveItem(id, resolve, ACCEPT_RESOLVE_TIMEOUT_MS).then((resolved) => {
-            this.applyAccept(editor, ranges, core, resolved?.additionalEdits ?? []);
+            insert(resolved?.additionalEdits ?? []);
         });
     }
 
@@ -846,31 +1015,26 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private applyAccept(
         editor: TextEditorPane,
         ranges: readonly IRange[],
+        carets: readonly IRange[],
         core: ICoreCompletionItem,
         additionalEdits: readonly ITextEdit[],
+        variables?: ISnippetVariableSources,
     ): void {
-        // Upstream inserts every item as a snippet: `adjustWhitespace` unless the item keeps its whitespace.
-        const { viewState } = editor;
-        const textAt =
-            ((core.insertTextRules ?? 0) & CompletionItemInsertTextRule.KeepWhitespace) === 0
-                ? (range: IRange): string =>
-                      adjustTextWhitespace(
-                          core.insertText,
-                          leadingWhitespaceBefore(viewState.document, range.start),
-                          viewState,
-                      )
-                : (): string => core.insertText;
-        // The edit below synchronously calls onCaretChanged — don't let it auto-reopen the popup.
-        editor.applyExternalEdits(
-            [...ranges.map((range) => createTextEdit(range, textAt(range))), ...additionalEdits],
-            "Accept Completion",
-            (inverse) =>
-                inverse
-                    .slice(0, ranges.length)
-                    .map(({ range: { end } }) => createCursorSelection(end.line, end.character)),
-        );
+        if (isSnippet(core)) {
+            this.insertSnippet(
+                editor,
+                ranges,
+                carets,
+                core,
+                additionalEdits,
+                variables ?? snippetVariablesNow(this.snippetVariables, editor.uri, editor.languageId),
+            );
+        } else {
+            this.insertText(editor, ranges, core, additionalEdits);
+        }
 
         const command = core.command;
+        // Stryker disable next-line ConditionalExpression: the runner fails on an unhandled error from a microtask, see #275
         if (command !== undefined) {
             // Run after the insertion, outside the current stack (editorconfig's
             // _triggerSuggestAfterDelay reopens the popup).
@@ -881,18 +1045,90 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     }
 
     /**
+     * Upstream inserts every item as a snippet, plain text escaped: `adjustWhitespace` unless the item keeps its
+     * whitespace. Here plain text is one edit with its companions.
+     */
+    private insertText(
+        editor: TextEditorPane,
+        ranges: readonly IRange[],
+        core: ICoreCompletionItem,
+        additionalEdits: readonly ITextEdit[],
+    ): void {
+        const { viewState } = editor;
+        const textAt = keepsWhitespace(core)
+            ? (): string => core.insertText
+            : (range: IRange): string =>
+                  adjustTextWhitespace(
+                      core.insertText,
+                      leadingWhitespaceBefore(viewState.document, range.start),
+                      viewState,
+                  );
+        // The edit below synchronously calls onCaretChanged — don't let it auto-reopen the popup.
+        editor.applyExternalEdits(
+            [...ranges.map((range) => createTextEdit(range, textAt(range))), ...additionalEdits],
+            "Accept Completion",
+            (inverse) =>
+                inverse
+                    .slice(0, ranges.length)
+                    .map(({ range: { end } }) => createCursorSelection(end.line, end.character)),
+        );
+    }
+
+    /**
+     * Upstream `_insertSuggestion` for a snippet item: the companion edits first, then the snippet at every caret,
+     * one undo step. The ranges and the carets' selections, which the selection variables read, are tracked through
+     * the companion edits (an import above moves them).
+     */
+    private insertSnippet(
+        editor: TextEditorPane,
+        ranges: readonly IRange[],
+        carets: readonly IRange[],
+        core: ICoreCompletionItem,
+        additionalEdits: readonly ITextEdit[],
+        variables: ISnippetVariableSources,
+    ): void {
+        const document = editor.model.document;
+        let tracked = [...ranges, ...carets];
+        const withCompanions = additionalEdits.length > 0;
+        // Stryker disable next-line ConditionalExpression: equivalent — with no companion edits the tracked ranges come back as they went in
+        if (withCompanions) {
+            const ids = document.deltaDecorations(
+                // Stryker disable next-line ArrayDeclaration: deltaDecorations ignores an id it does not hold
+                [],
+                tracked.map((range) => ({ range, options: ACCEPT_RANGE_DECORATION })),
+            );
+            editor.applyExternalEdits(additionalEdits, "Accept Completion", undefined, { undoStopAfter: false });
+            tracked = ids.map((id) => assertReturnsDefined(document.getDecorationRange(id)));
+            document.deltaDecorations(ids, []);
+        }
+        SnippetController2.get(editor).insert(
+            ranges.map((_, i) => ({
+                range: tracked[i],
+                template: core.insertText,
+                selection: tracked[ranges.length + i],
+            })),
+            {
+                keepWhitespace: keepsWhitespace(core),
+                undoStopBefore: !withCompanions,
+                variables,
+            },
+        );
+    }
+
+    /**
      * Upstream's "async additional edits": the item goes in now with the edits resolve already brought, or else the
      * edits follow when it answers, as their own undo step — unless the document changed before one of them meanwhile.
      */
     private acceptBeforeTyping(
         editor: TextEditorPane,
         ranges: readonly IRange[],
+        carets: readonly IRange[],
         core: ICoreCompletionItem,
         id: string,
         resolve: (id: string) => Promise<ICoreResolvedCompletion | null>,
     ): void {
         const cached = this.resolvedItems.get(id);
-        this.applyAccept(editor, ranges, core, cached?.additionalEdits ?? []);
+        this.applyAccept(editor, ranges, carets, core, cached?.additionalEdits ?? []);
         if (cached !== undefined) return;
         // The ends of the changes since the insertion; a reload from disk invalidates every position.
         // Stryker disable next-line ArrayDeclaration: equivalent — a non-position element compares as NaN and never counts as a change
@@ -999,12 +1235,6 @@ function isWordRun(text: string): boolean {
     return true;
 }
 
-function wordStart(line: string, character: number): number {
-    let start = Math.min(character, line.length);
-    while (start > 0 && WORD_CHAR.test(line[start - 1])) start--;
-    return start;
-}
-
 /**
  * Moves the end of a `range` snapshotted at `from` by the characters typed up to `to` — only for a range ending
  * on the cursor line.
@@ -1070,9 +1300,13 @@ function detailsContent(core: ICoreCompletionItem, resolved?: ICoreResolvedCompl
     };
 }
 
-function toListItem(core: ICoreCompletionItem): CompletionListItem {
+/** Upstream `snippetUpComparator`/`snippetDownComparator`: the kind is compared before the match score. */
+const SNIPPET_SORT_GROUPS: Readonly<Partial<Record<string, number>>> = { top: -1, bottom: 1 };
+
+function toListItem(core: ICoreCompletionItem, sortGroup: number): CompletionListItem {
     let color: { readonly value: number | undefined } | undefined;
     return {
+        sortGroup,
         label: core.label,
         ...(core.detail !== undefined ? { detail: core.detail } : {}),
         ...(core.labelDetail !== undefined ? { labelDetail: core.labelDetail } : {}),

@@ -30,7 +30,6 @@ import type {
 } from "../../../editor/common/languages/iWorkspaceSymbolSource.ts";
 
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
-import { snippetText } from "./extHostSnippetInsert.ts";
 import {
     Diagnostic,
     EndOfLine,
@@ -61,6 +60,7 @@ import type {
     IWireLinkedEditingRanges,
     IWireSelection,
     IWireWorkspaceEditOp,
+    IWireWorkspaceTextEdit,
     SerializedColor,
     SerializedDecorationAttachmentRenderOptions,
     SerializedDecorationInstanceRenderOptions,
@@ -548,22 +548,15 @@ function readLabelDetails(item: vscode.CompletionItem): { detail?: string; descr
     };
 }
 
-/**
- * There are no snippet sessions: the text `insertSnippet` would put in the buffer, with the template as is
- * (`keepWhitespace`), so that `${1:name}` and the escapes of `SnippetString.appendText` do not end up there.
- */
-export function stripSnippetPlaceholders(value: string): string {
-    return snippetText(value);
-}
-
-function readInsertText(item: vscode.CompletionItem, label: string): string {
+/** A `SnippetString` goes as its template, as upstream `CompletionItem.from`, and accept inserts it as a snippet. */
+function readInsertText(item: vscode.CompletionItem, label: string): { text: string; isSnippet: boolean } {
     const insert = (item as { insertText?: unknown }).insertText;
-    if (typeof insert === "string") return insert;
-    if (insert instanceof SnippetString) return stripSnippetPlaceholders(insert.value);
+    if (typeof insert === "string") return { text: insert, isSnippet: false };
+    if (insert instanceof SnippetString) return { text: insert.value, isSnippet: true };
     if (typeof insert === "object" && insert !== null && typeof (insert as { value?: unknown }).value === "string") {
-        return (insert as { value: string }).value;
+        return { text: (insert as { value: string }).value, isSnippet: false };
     }
-    return label;
+    return { text: label, isSnippet: false };
 }
 
 export function readDocumentation(item: vscode.CompletionItem): string | undefined {
@@ -607,9 +600,15 @@ export function serializeCompletionItem(item: vscode.CompletionItem, id: string)
     const additionalEdits = readAdditionalTextEdits(item);
     const tags = readCompletionTags(item);
     const commitCharacters = readCommitCharacters(item);
+    // The old `textEdit` is text, as upstream.
+    const insert = textEdit === null ? readInsertText(item, label) : { text: textEdit.text, isSnippet: false };
+    const insertTextRules =
+        ((item as { keepWhitespace?: unknown }).keepWhitespace === true
+            ? CompletionItemInsertTextRule.KeepWhitespace
+            : 0) | (insert.isSnippet ? CompletionItemInsertTextRule.InsertAsSnippet : 0);
     return {
         label,
-        insertText: textEdit?.text ?? readInsertText(item, label),
+        insertText: insert.text,
         id,
         ...(labelDetails.detail !== undefined ? { labelDetail: labelDetails.detail } : {}),
         ...(labelDetails.description !== undefined ? { labelDescription: labelDetails.description } : {}),
@@ -631,9 +630,7 @@ export function serializeCompletionItem(item: vscode.CompletionItem, id: string)
         ...(tags.length > 0 ? { tags } : {}),
         ...((item as { preselect?: unknown }).preselect === true ? { preselect: true } : {}),
         ...(commitCharacters.length > 0 ? { commitCharacters } : {}),
-        ...((item as { keepWhitespace?: unknown }).keepWhitespace === true
-            ? { insertTextRules: CompletionItemInsertTextRule.KeepWhitespace }
-            : {}),
+        ...(insertTextRules !== 0 ? { insertTextRules } : {}),
     };
 }
 
@@ -667,18 +664,18 @@ export function serializeInlineCompletionItem(item: unknown): ICoreInlineComplet
     // Stryker disable next-line ConditionalExpression: see above
     if (typeof item !== "object" || item === null) return null;
     const obj = item as { insertText?: unknown; filterText?: unknown; range?: unknown };
-    let insertText: string;
+    let text: Pick<ICoreInlineCompletionItem, "insertText" | "isSnippet">;
     if (typeof obj.insertText === "string") {
-        insertText = obj.insertText;
+        text = { insertText: obj.insertText };
     } else if (obj.insertText instanceof SnippetString) {
-        insertText = stripSnippetPlaceholders(obj.insertText.value);
+        text = { insertText: obj.insertText.value, isSnippet: true };
     } else {
         return null;
     }
-    if (insertText === "") return null;
+    if (text.insertText === "") return null;
     const range = rangeFrom(obj.range);
     return {
-        insertText,
+        ...text,
         ...(typeof obj.filterText === "string" ? { filterText: obj.filterText } : {}),
         ...(range === null ? {} : { range }),
     };
@@ -1049,10 +1046,17 @@ export function serializeWillSaveTextEdit(edit: TextEdit): WireTextEdit | null {
     return serializeTextEdit(edit);
 }
 
-/** A snippet edit becomes text (no tab stops); a pure EOL edit becomes `null`. */
-function serializeWorkspaceTextEdit(edit: TextEdit | SnippetTextEdit, range: IRange): IWireEditorEdit | null {
+/** A snippet edit keeps its raw template (upstream's converter); a pure EOL edit becomes `null`. */
+function serializeWorkspaceTextEdit(edit: TextEdit | SnippetTextEdit, range: IRange): IWireWorkspaceTextEdit | null {
     if (edit instanceof SnippetTextEdit) {
-        return { range, text: stripSnippetPlaceholders(edit.snippet.value) };
+        // The host's parser drops a `keepWhitespace` that is not a boolean.
+        const { keepWhitespace } = edit;
+        return {
+            range,
+            text: edit.snippet.value,
+            insertAsSnippet: true,
+            ...(keepWhitespace === undefined ? {} : { keepWhitespace }),
+        };
     }
     if (edit.newEol !== undefined && edit.newText === "" && edit.range.isEmpty) return null;
     return { range, text: edit.newText };
@@ -1067,7 +1071,7 @@ export function serializeWorkspaceEdit(edit: WorkspaceEdit): IWireWorkspaceEditO
     const ops: IWireWorkspaceEditOp[] = [];
     for (const op of edit.operations()) {
         if (op.kind === "text") {
-            const edits: IWireEditorEdit[] = [];
+            const edits: IWireWorkspaceTextEdit[] = [];
             let broken = false;
             let setEndOfLine: 1 | 2 | undefined;
             for (const item of op.edits) {

@@ -195,14 +195,14 @@ describe("diode-settings — launch.json IntelliSense edge cases (e2e via subpro
             '{\n  "configurations": [\n    |\n    { "type": "synthetic" }\n  ]\n}',
         );
         expect(before[0].insertText).toBe(
-            '{\n      "type": "synthetic",\n      "request": "launch",\n      "name": "Launch"\n    },',
+            '{\n      "type": "synthetic",\n      "request": "launch",\n      "name": "${1:Launch}"\n    },',
         );
         const after = await complete(
             "j/.diode/launch.json",
             '{\n  "configurations": [\n    { "type": "synthetic" },\n    |\n  ]\n}',
         );
         expect(after[0].insertText).toBe(
-            '{\n      "type": "synthetic",\n      "request": "launch",\n      "name": "Launch"\n    }',
+            '{\n      "type": "synthetic",\n      "request": "launch",\n      "name": "${1:Launch}"\n    }',
         );
     });
 

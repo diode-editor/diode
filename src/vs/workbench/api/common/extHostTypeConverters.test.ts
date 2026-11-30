@@ -12,7 +12,6 @@ import {
     serializeTextEdit,
     serializeWillSaveTextEdit,
     serializeWorkspaceEdit,
-    stripSnippetPlaceholders,
     toVscodeRange,
     toVscodeSelection,
     toVscodeSignatureHelp,
@@ -91,41 +90,6 @@ describe("rangeFrom", () => {
         expect(rangeFrom({ start: { line: 0, character: 0 } })).toBeNull();
         expect(rangeFrom({ startLine: 0, startCharacter: 1, endLine: 0, endCharacter: 2 })).toBeNull();
         expect(rangeFrom({ start: { line: "0", character: 0 }, end: { line: 0, character: 0 } })).toBeNull();
-    });
-});
-
-describe("stripSnippetPlaceholders", () => {
-    it("strips placeholders, keeping their text", () => {
-        expect(stripSnippetPlaceholders("greet(${1:name})$0")).toBe("greet(name)");
-        expect(stripSnippetPlaceholders("if ${1|a,b|} then")).toBe("if a then");
-        expect(stripSnippetPlaceholders("call(${1})")).toBe("call()");
-        expect(stripSnippetPlaceholders("sum($1, $2)")).toBe("sum(, )");
-    });
-
-    it("an escaped dollar stays a dollar", () => {
-        expect(stripSnippetPlaceholders("cost: \\$5")).toBe("cost: $5");
-    });
-
-    it("the escapes of SnippetString builders come out as plain characters, inside placeholders and choices too", () => {
-        expect(stripSnippetPlaceholders("f() {$0\\}")).toBe("f() {}");
-        expect(stripSnippetPlaceholders("C:\\\\Users\\\\")).toBe("C:\\Users\\");
-        expect(stripSnippetPlaceholders("${1:a\\}\\\\b}")).toBe("a}\\b");
-        expect(stripSnippetPlaceholders("${1|a\\,b\\|c\\\\,d|}")).toBe("a,b|c\\");
-    });
-
-    it("multi-digit tabstop indices are parsed whole", () => {
-        expect(stripSnippetPlaceholders("f(${10:x})")).toBe("f(x)");
-        expect(stripSnippetPlaceholders("f(${12})")).toBe("f()");
-        expect(stripSnippetPlaceholders("f($12)")).toBe("f()");
-        expect(stripSnippetPlaceholders("if ${10|a,b|} then")).toBe("if a then");
-    });
-
-    it("a choice of several options gives the whole first option", () => {
-        expect(stripSnippetPlaceholders("${1|foo,bar|}")).toBe("foo");
-    });
-
-    it("an empty choice list does not break parsing", () => {
-        expect(stripSnippetPlaceholders("x${1||}y")).toBe("xy");
     });
 });
 
@@ -646,13 +610,37 @@ describe("serializeWorkspaceEdit — broken ranges", () => {
         ]);
     });
 
-    it("a snippet edit with a reversed duck-typed range becomes text with the flipped range", () => {
+    it("a snippet edit with a reversed duck-typed range keeps its raw template with the flipped range", () => {
         const snippet = new SnippetTextEdit(new Range(0, 0, 0, 0), new SnippetString("f(${1:a})"));
         (snippet as { range: unknown }).range = REVERSED;
         const edit = new WorkspaceEdit();
         edit.set(URI_A, [snippet]);
         expect(serializeWorkspaceEdit(edit)).toStrictEqual([
-            { kind: "text", resource: URI_A.toString(), edits: [{ range: RANGE, text: "f(a)" }] },
+            {
+                kind: "text",
+                resource: URI_A.toString(),
+                edits: [{ range: RANGE, text: "f(${1:a})", insertAsSnippet: true }],
+            },
+        ]);
+    });
+
+    it("a snippet edit carries keepWhitespace when set, a plain edit next to it stays plain", () => {
+        const kept = new SnippetTextEdit(new Range(0, 0, 0, 0), new SnippetString("a\n\tb"));
+        kept.keepWhitespace = false;
+        const bare = new SnippetTextEdit(new Range(0, 2, 0, 2), new SnippetString("$0"));
+        const edit = new WorkspaceEdit();
+        edit.set(URI_A, [kept, bare, new TextEdit(new Range(0, 4, 0, 4), "x")]);
+        const at = (character: number) => ({ start: { line: 0, character }, end: { line: 0, character } });
+        expect(serializeWorkspaceEdit(edit)).toStrictEqual([
+            {
+                kind: "text",
+                resource: URI_A.toString(),
+                edits: [
+                    { range: at(0), text: "a\n\tb", insertAsSnippet: true, keepWhitespace: false },
+                    { range: at(2), text: "$0", insertAsSnippet: true },
+                    { range: at(4), text: "x" },
+                ],
+            },
         ]);
     });
 });

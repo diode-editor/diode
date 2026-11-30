@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 
 import { createApiCommands, type IApiCommandsDeps } from "./apiCommands.ts";
-import { DocumentLink, Position, Range, Selection, SnippetString, Uri } from "./vscodeTypes.ts";
+import { DocumentLink, Position, Range, Selection, Uri } from "./vscodeTypes.ts";
 
 function setup(): { open: (...args: unknown[]) => Promise<unknown>; deps: IApiCommandsDeps } {
     const deps: IApiCommandsDeps = {
@@ -14,7 +14,7 @@ function setup(): { open: (...args: unknown[]) => Promise<unknown>; deps: IApiCo
         executeCompletionItemProvider: vi.fn(() => Promise.resolve({ items: [] })),
         executeCodeActionProvider: vi.fn(() => Promise.resolve([])),
         executeHoverProvider: vi.fn(() => Promise.resolve([])),
-        getActiveTextEditor: () => undefined,
+        executeDocumentSymbolProvider: vi.fn(() => Promise.resolve([])),
         executeHostCommand: vi.fn(() => Promise.resolve(undefined)),
     };
     const handler = createApiCommands(deps).get("vscode.open");
@@ -108,50 +108,6 @@ describe("apiCommands — vscode.open", () => {
     });
 });
 
-describe("apiCommands — editor.action.insertSnippet", () => {
-    function run(editor: vscode.TextEditor | undefined): (...args: unknown[]) => Promise<unknown> {
-        const deps: IApiCommandsDeps = {
-            showTextDocument: vi.fn(() => Promise.resolve({})),
-            openExternal: vi.fn(() => Promise.resolve(true)),
-            referenceDocument: vi.fn(() =>
-                Promise.resolve({ document: {} as vscode.TextDocument, dispose: () => undefined }),
-            ),
-            executeCompletionItemProvider: vi.fn(() => Promise.resolve({ items: [] })),
-            executeCodeActionProvider: vi.fn(() => Promise.resolve([])),
-            executeHoverProvider: vi.fn(() => Promise.resolve([])),
-            getActiveTextEditor: () => editor,
-            executeHostCommand: vi.fn(() => Promise.resolve(undefined)),
-        };
-        const handler = createApiCommands(deps).get("editor.action.insertSnippet");
-        if (handler === undefined) throw new Error("editor.action.insertSnippet is not registered");
-        return async (...args) => handler(...args);
-    }
-
-    it("[api:commands.executeCommand] hands an inline snippet to the active editor", async () => {
-        const insertSnippet = vi.fn(() => Promise.resolve(true));
-        const call = run({ insertSnippet } as unknown as vscode.TextEditor);
-
-        await expect(call({ snippet: "[$TM_SELECTED_TEXT$0](url)" })).resolves.toBeUndefined();
-
-        expect(insertSnippet).toHaveBeenCalledTimes(1);
-        expect(insertSnippet.mock.calls[0]).toStrictEqual([new SnippetString("[$TM_SELECTED_TEXT$0](url)")]);
-    });
-
-    it("does nothing without an inline snippet: a lookup by langId and name has no contributed snippets", async () => {
-        const insertSnippet = vi.fn(() => Promise.resolve(true));
-        const call = run({ insertSnippet } as unknown as vscode.TextEditor);
-
-        await call({ langId: "markdown", name: "x" });
-        await call();
-
-        expect(insertSnippet).not.toHaveBeenCalled();
-    });
-
-    it("does nothing without an active editor", async () => {
-        await expect(run(undefined)({ snippet: "x" })).resolves.toBeUndefined();
-    });
-});
-
 describe("apiCommands — vscode.execute*", () => {
     const uri = Uri.file("/ws/a.json");
     const doc = {} as vscode.TextDocument;
@@ -169,7 +125,7 @@ describe("apiCommands — vscode.execute*", () => {
             executeCompletionItemProvider: vi.fn(() => Promise.resolve({ items: [] })),
             executeCodeActionProvider: vi.fn(() => Promise.resolve([])),
             executeHoverProvider: vi.fn(() => Promise.resolve([])),
-            getActiveTextEditor: () => undefined,
+            executeDocumentSymbolProvider: vi.fn(() => Promise.resolve([])),
             executeHostCommand: vi.fn(() => Promise.resolve(undefined)),
         };
         const handler = createApiCommands(deps).get(id);
@@ -285,6 +241,7 @@ describe("apiCommands — vscode.execute*", () => {
             '{\n\t"line": 0,\n\t"character": 0\n}',
         ],
         ["vscode.experimental.executeHoverProvider_recursive", [uri, 1], "position", "1"],
+        ["vscode.executeDocumentSymbolProvider", ["nope"], "uri", "nope"],
     ])("%s refuses a bad argument %#", async (id, args, name, received) => {
         const { call, deps } = run(id);
 
@@ -306,7 +263,7 @@ describe("apiCommands — vscode.diff", () => {
             executeCompletionItemProvider: vi.fn(() => Promise.resolve({ items: [] })),
             executeCodeActionProvider: vi.fn(() => Promise.resolve([])),
             executeHoverProvider: vi.fn(() => Promise.resolve([])),
-            getActiveTextEditor: () => undefined,
+            executeDocumentSymbolProvider: vi.fn(() => Promise.resolve([])),
             executeHostCommand: vi.fn(() => Promise.resolve("host result")),
         };
         const handler = createApiCommands(deps).get("vscode.diff");

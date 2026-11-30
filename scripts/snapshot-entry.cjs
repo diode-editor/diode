@@ -19,6 +19,14 @@ if (mainPath === undefined || mainPath === "") {
 }
 const source = fs.readFileSync(mainPath, "utf8");
 
+// Node drops `console.Console` from a userland snapshot (`node --build-snapshot` alone shows it), while the
+// constructor itself survives. Code run on our binary in node mode builds consoles from it: Intelephense's
+// server (diagnostic-channel) does `new (require("console").Console)(out, err)` at startup.
+const { Console } = console;
+v8.startupSnapshot.addDeserializeCallback(() => {
+    console.Console = Console;
+});
+
 v8.setFlagsFromString("--no-lazy");
 let runMain;
 try {

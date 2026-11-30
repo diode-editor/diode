@@ -294,7 +294,7 @@ export function checkDeserializedBehaviour({ mainPath, blob, workDir }) {
     const evalCode =
         'const os = require("node:os"); process.stdout.write(JSON.stringify({ cwd: process.cwd(), home: os.homedir(), ' +
         'tmp: os.tmpdir(), argv: process.argv.slice(1), filename: __filename, module: typeof module, ' +
-        'path: typeof require("node:path").join }));';
+        'path: typeof require("node:path").join, console: typeof require("node:console").Console }));';
     const evalRun = probe("run-as-node -e", ["-e", evalCode, "arg-1"], {
         cwd: runCwd,
         home: runHome,
@@ -303,6 +303,8 @@ export function checkDeserializedBehaviour({ mainPath, blob, workDir }) {
         filename: join(runCwd, "[eval]"),
         module: "object",
         path: "function",
+        // Node drops it from a userland snapshot; snapshot-entry.cjs restores it (Intelephense builds a console).
+        console: "function",
     });
 
     // Like a language server. `require.main === module` is false even without the snapshot:

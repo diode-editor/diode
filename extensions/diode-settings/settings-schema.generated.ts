@@ -561,6 +561,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Milliseconds to wait for an inline suggestion provider to answer. After that the request is given up on and no suggestion is shown.",
     },
     {
+        key: "editor.inlineSuggest.suppressInSnippetMode",
+        type: "boolean",
+        default: true,
+        description: "Controls whether inline suggestions are suppressed when in snippet mode.",
+    },
+    {
         key: "editor.inlineSuggest.suppressSuggestions",
         type: "boolean",
         default: false,
@@ -655,6 +661,13 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         description: "Whether subwords (like 'foo' in 'fooBar' or 'foo_bar') should be selected.",
     },
     {
+        key: "editor.snippetSuggestions",
+        type: "string",
+        default: "inline",
+        description: "Controls whether snippets are shown with other suggestions and how they are sorted.",
+        enum: ["top", "bottom", "inline", "none"],
+    },
+    {
         key: "editor.suggest.insertMode",
         type: "string",
         default: "insert",
@@ -663,10 +676,29 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["insert", "replace"],
     },
     {
+        key: "editor.suggest.showSnippets",
+        type: "boolean",
+        default: true,
+        description: "When enabled IntelliSense shows `snippet`-suggestions.",
+    },
+    {
+        key: "editor.suggest.snippetsPreventQuickSuggestions",
+        type: "boolean",
+        default: false,
+        description: "Controls whether an active snippet prevents quick suggestions.",
+    },
+    {
         key: "editor.suggestOnTriggerCharacters",
         type: "boolean",
         default: true,
         description: "Controls whether suggestions should automatically show up when typing trigger characters.",
+    },
+    {
+        key: "editor.tabCompletion",
+        type: "string",
+        default: "off",
+        description: "Enables tab completions.",
+        enum: ["on", "off", "onlySnippets"],
     },
     { key: "editor.tabSize", type: "number", default: 4, description: "The number of spaces a tab is equal to." },
     {

@@ -1,0 +1,14 @@
+"""A book on the shelf."""
+type Book {
+  """The book's title."""
+  title: String!
+  author: Author
+}
+
+type Author {
+  name: String!
+}
+
+type Query {
+  books: [Book!]!
+}

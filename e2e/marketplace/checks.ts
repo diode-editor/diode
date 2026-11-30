@@ -24,6 +24,7 @@ import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixtur
 import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
+import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
@@ -37,9 +38,11 @@ import {
     TAILWIND_P4_COLUMN,
     writeTailwindProject,
 } from "../helpers/tailwindFixture.ts";
+import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
+import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
 
@@ -176,6 +179,166 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     (frame) => frame.cells.some((cell) => (cell.style & 8) !== 0),
                     { describe: "undercurl squiggle from ruff", timeoutMs: 180_000, intervalMs: 500 },
                 );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", PLATFORM-SPECIFIC vsix with the native `bin/pyrefly` language server: no
+        // Python or ms-python.python needed (`from-environment` falls back to the bundled binary).
+        id: "meta.pyrefly",
+        expectFiles: ["package.json", "dist/extension.js", "bin/pyrefly"],
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            // Without a `pyrefly.toml` Pyrefly runs the `basic` preset, which has no `bad-assignment`: the
+            // config file is what turns the type error into an undercurl, in VS Code too.
+            writeFileSync(join(ctx.root, "pyrefly.toml"), "");
+            const file = join(ctx.root, "typed.py");
+            writeFileSync(file, 'reply: int = "hi"\nprint(reply)\n');
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            try {
+                await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from pyrefly", timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal vsix: the Intelephense server is a node script inside it, PHP itself is
+        // not needed. Proprietary freemium: the free features (diagnostics, hover, completion, F12) need no key.
+        id: "bmewburn.vscode-intelephense-client",
+        expectFiles: ["package.json", "lib/extension.js", "node_modules/intelephense/lib/intelephense.js"],
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            // A call of an unknown function → "Undefined function" (P1010) → undercurl.
+            const file = join(ctx.root, "main.php");
+            writeFileSync(file, "<?php\n\nundefined_function_call();\n");
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            try {
+                await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from intelephense", timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal vsix: bash-language-server is a node script inside it. Its diagnostics are
+        // the machine's `shellcheck` (CI installs it with apt), the hover is its own tree-sitter analysis.
+        id: BASH_IDE_ID,
+        expectFiles: ["package.json", "out/extension.js", "out/server.js"],
+        timeoutMs: 300_000,
+        requires: bashToolsMissing,
+        run: async (ctx) => {
+            const project = join(ctx.root, "bash-project");
+            cpSync(BASH_IDE_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "main.sh")],
+            });
+            const { session } = app;
+            try {
+                // `echo $x` → SC2086 → undercurl.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from Bash IDE", timeoutMs: 120_000, intervalMs: 500 },
+                );
+                // `greet` on line 7, defined in the sourced lib.sh: the hover carries the comment above it.
+                await session.key("Ctrl+Home");
+                for (let i = 0; i < 6; i++) await session.key("ArrowDown");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("Prints a greeting for the given name."), {
+                    timeoutMs: 30_000,
+                });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the language server runs on Node.js inside the vsix. The language and the
+        // grammar come from `extensionDependencies` (GraphQL.vscode-graphql-syntax), installed from the registry too.
+        id: GRAPHQL_ID,
+        expectFiles: ["package.json", "out/extension.js"],
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "graphql-project");
+            cpSync(GRAPHQL_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "query.graphql")],
+            });
+            const { session } = app;
+            try {
+                // `pages` is not a field of `Book` in the schema from `.graphqlrc.yml` → undercurl.
+                const frame = await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => f.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from the GraphQL server", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // The dependency's grammar is there: the keyword `query` is not drawn like the brace after the name.
+                const at = findTextCell(frame, "query Shelf {");
+                if (at === null) throw new Error("query.graphql is not on the frame");
+                const fg = (dx: number): number => frame.cells[at.y * frame.cols + at.x + dx].fg;
+                if (fg(0) === fg("query Shelf ".length)) throw new Error("`query` is not highlighted");
+
+                // Hover on `title` (line 3): the type and the description from the schema.
+                await session.key("Ctrl+Home");
+                for (let i = 0; i < 2; i++) await session.key("ArrowDown");
+                await session.key("End");
+                await session.key("ArrowLeft");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("Book.title: String!") && t.includes("The book's title."), {
+                    timeoutMs: 30_000,
+                });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", PLATFORM-SPECIFIC vsix with the native LemMinX binary (`server/lemminx-*`): no Java.
+        // Auto-closing on `>` comes twice from the server, as an `insertSnippet` and as an inline completion: the
+        // inserted tag must not keep the stale ghost text of the same tag next to it.
+        id: XML_ID,
+        expectFiles: ["package.json", "dist/extension.js"],
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "xml-project");
+            cpSync(XML_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "broken.xml")],
+                settings: XML_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                // The unclosed `<item>` → ETagRequired → undercurl.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from LemMinX", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                await session.key("Ctrl+End");
+                // Key by key, as the user types: a paste asks for no inline completion.
+                for (const char of "<extra>") await session.key(char);
+                await session.waitForText((t) => t.includes("<extra></extra>"), { timeoutMs: 30_000 });
+                await session.waitForIdle();
+                if (frameToText(await session.captureFrame()).includes("</extra></extra>")) {
+                    throw new Error("the auto-closed tag is drawn twice");
+                }
             } finally {
                 await app.dispose();
             }

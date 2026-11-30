@@ -1180,9 +1180,18 @@ export function parseWireSelections(raw: unknown): IWireSelection[] {
     return result;
 }
 
+/**
+ * Upstream `IWorkspaceTextEdit.textEdit`: a `SnippetTextEdit` carries its raw template, and the core decides whether
+ * it becomes a snippet session or text.
+ */
+export interface IWireWorkspaceTextEdit extends ITextEdit {
+    readonly insertAsSnippet?: true;
+    readonly keepWhitespace?: boolean;
+}
+
 export interface IWireResourceTextEdits {
     readonly resource: string;
-    readonly edits: readonly IWireEditorEdit[];
+    readonly edits: readonly IWireWorkspaceTextEdit[];
 }
 
 /**

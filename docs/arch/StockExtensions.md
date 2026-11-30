@@ -23,6 +23,68 @@
   `bundled/libs/bin/ruff`, его исполняемость восстанавливает `installVsix` (exec-бит из
   zip-атрибутов). Курируемый дефолт `ruff.importStrategy: "useBundled"` — детерминированный
   нативный сервер без Python. Смоук — undercurl F401.
+- **`meta.pyrefly`** (#1302, сайт#66) — 1.5.0, шесть платформенных записей с нативным `bin/pyrefly`,
+  как у ruff; 1.5.9001 на Open VSX — pre-release. Гейт `engines.diode: ">=0.21.1"`. Курируемых дефолтов
+  нет: `pyrefly.pyreflyExecutable: "from-environment"` без `ms-python.python` сам падает на вшитый
+  бинарь. Грабли:
+  - **Без `pyrefly.toml` ошибок типов нет**, и это не поломка. Пресет `basic` не включает
+    `bad-assignment`, поэтому `x: int = "a"` чист — в VS Code так же. Смоук и сценарий кладут пустой
+    `pyrefly.toml`.
+  - **Префикс автодополнения.** Пункты Pyrefly без `range`, а префикс считался по `WORD_CHAR` с точкой:
+    `os.pa` фильтровалось по `os.pa`, и попап на наборе не открывался. Теперь префикс — слово языка у
+    каретки (`wordPattern`, иначе `DEFAULT_WORD_REGEXP`), как `getWordUntilPosition` эталона.
+  - **Code lens «Overrides / Implemented by»** зовёт `vscode.executeDocumentSymbolProvider`. Команда
+    появилась здесь: верхние символы всех провайдеров по началу диапазона, каждый — `MergedInfo`
+    эталона.
+
+  Рядом с basedpyright ошибки двоятся: `configurationDefaults` Pyrefly гасит его language services,
+  но не диагностики. Порядок пунктов в попапе — подстрочный фильтр tuidom без `fuzzyScore`, поэтому
+  `PathLike` стоит раньше `path` (#1215). Смоук — undercurl `bad-assignment`; демо — `pyrefly-lsp`.
+- **`bmewburn.vscode-intelephense-client`** (#1303, сайт#67) — PHP Intelephense 1.18.5, universal:
+  сервер — node-скрипт `node_modules/intelephense` внутри vsix, его форкает `vscode-languageclient`
+  (`TransportKind.ipc`), то есть на бинаре он идёт в run-as-node. PHP не нужен, стабы стандартной
+  библиотеки — в vsix. Лицензия проприетарная (freemium): rename, code actions, folding и прочее
+  помеченное PREMIUM включает только ключ (**Intelephense: Enter licence key**) — это не пробел Diode.
+  Грабли:
+  - **`console.Console` в снапшоте.** Сервер падал при старте на бинаре (`e.Console is not a
+    constructor`), а из исходников работал: node теряет `console.Console` в userland-снапшоте, вход
+    снапшота возвращает его ([Common.md](Common.md#верхний-уровень-модулей-и-v8-снапшот)). Гейт
+    `engines.diode` в запись не поставить — опубликованная версия неизменна, поэтому «нужен Diode
+    0.21.1+» записан в `limits` и readme записи.
+  - **Форматтер не трогает пробелы после `function`** (`function   ugly(…)` остаётся) — так отвечает
+    сам сервер, правки применяются верно.
+
+  Смоук — undercurl `Undefined function` (P1010); демо — `intelephense-lsp`.
+- **`mads-hartmann.bash-ide-vscode`** (#1304, сайт#69) — Bash IDE 1.43.2, universal: bash-language-server
+  — node-скрипт `out/server.js` (tree-sitter на WASM), форк через `TransportKind.ipc`, как у Intelephense;
+  работает и на выпущенном 0.21.0, гейта нет. Диагностики — машинный `shellcheck`, Format Document —
+  машинный `shfmt`; без них сервер пишет предупреждение в Output → Bash IDE, остальное живёт. CI ставит
+  оба apt'ом в job `e2e`, локально без них смоук и демо пропускаются (`bashToolsMissing`). Статический
+  разрыв `SnippetTextEdit` — шум `vscode-languageclient`, в матрице он уже `ok`. Рядом с
+  `timonwong.shellcheck` каждая диагностика ShellCheck двоится — так и в VS Code, сказано в readme
+  записи. Смоук — undercurl SC2086 и hover на функции из `source`-файла; демо — `bash-ide`.
+- **`redhat.vscode-xml`** (#1305, сайт#70) — XML 0.30.0, пять платформенных записей с нативным LemMinX
+  (`server/lemminx-*`, GraalVM native image), как у ruff; Java не нужна. Universal-сборка — только Java-сервер,
+  в реестр не взята; `0.30.2026112808` из issue — pre-release. При Java на PATH расширение само выбирает
+  Java-сервер из того же vsix (`xml.server.preferBinary: false`, как в VS Code). Тост о телеметрии Red Hat
+  смоук и демо гасят `redhat.telemetry.enabled: false`, как у YAML. Воркспейс с XSD/DTD расширение на старте
+  спрашивает тостом про Workspace Index (как в VS Code); демо его закрывает. Грабли:
+  - **Авто-закрытие рисовалось дважды.** На `>` расширение зовёт `insertSnippet("$0</extra>")` после
+    каретки, а сервер ещё и отвечает inline-подсказкой `</extra>`: призрак оставался рядом со вставленным
+    тегом, Tab вставил бы его второй раз. Теперь правка, вписавшая в диапазон подсказки ровно её текст,
+    гасит призрак, как `inlineCompletionIsVisible` эталона ([Extensions.md](Extensions.md)). Гейт
+    `engines.diode: ">=0.21.1"`.
+
+  `XML: Open XML Documentation` — webview, в `limits`. Смоук — undercurl `ETagRequired` и одно `</extra>`
+  после набора `<extra>`; демо — `xml-lemminx`.
+- **`GraphQL.vscode-graphql`** (#1306, сайт#71) — GraphQL 1.0.1, universal: сервер `graphql-language-service-server`
+  на Node.js внутри vsix, тулчейна нет; работает на выпущенном 0.21.0, гейта нет. Язык `graphql`, грамматика и
+  инъекция в `gql`-шаблоны JS/TS живут в зависимости `GraphQL.vscode-graphql-syntax` (`extensionDependencies`) —
+  у неё своя запись в реестре, ставится следом за основным. Без файла graphql-config (`.graphqlrc*`,
+  `graphql.config.*`) работает только подсветка. Активация `workspaceContains:**/package.json` будит расширение
+  в любом JS-проекте: без конфига сервер пишет `graphql-config error, only highlighting is enabled` в свой канал
+  Output, на экран ничего, как в VS Code; сказано в readme записи. Смоук — undercurl неизвестного поля,
+  подсвеченный `query` (грамматика зависимости) и hover с описанием из схемы; демо — `graphql`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
@@ -81,8 +143,8 @@
   воспроизводится. Эталон отвергает устаревшую правку той же проверкой версии (`mainThreadEditor.applyEdits`).
 - **`DavidAnson.vscode-markdownlint`** — прокси на сток Open VSX 0.62.1, линтер в бандле, без языкового сервера. Гейт
   `engines.diode: ">=0.12.5"`: на 0.12.4 `markdownlint.openConfigFile` пишет конфиг по умолчанию в активный документ,
-  а не в безымянный `.markdownlint.json` (#931). `support: partial`: нет сниппетов комментариев `markdownlint-disable`
-  (`contributes.snippets`). Смоук — MD018 в Problems, quick fix через `Ctrl+.`, конфиг в отдельной вкладке. После
+  а не в безымянный `.markdownlint.json` (#931). Сниппеты комментариев `markdownlint-disable` предлагаются в попапе
+  подсказок (#1293). Смоук — MD018 в Problems, quick fix через `Ctrl+.`, конфиг в отдельной вкладке. После
   `source.fixAll` каретка сдвигается: расширение заменяет документ целиком через `editor.edit`.
 - **`yzhang.markdown-all-in-one`** — прокси на сток Open VSX 3.6.2, без языкового сервера. Гейт `engines.diode: ">=0.12.6"`:
   расширению нужны ядровые `tab`, `editor.action.insertLineAfter` и `editor.action.insertSnippet` (#968), в 0.12.5 их нет.
@@ -152,7 +214,7 @@
   сохранение чистит снова. Сообщение «Deleting N trailing space regions» в статус-баре обрезано общим пределом
   `MAX_ITEM_WIDTH` (24 ячейки, `extensionStatusBarAdapter.ts`), в эталоне предел — 40% ширины окна. Смоук — колонка
   каретки в кадре и байты файла, для команды и для `trimOnSave`.
-- **`vscjava.vscode-maven`** (#977) — прокси на сток Open VSX 0.45.3. Гейт `engines.diode: ">=0.12.6"`: нужны `window.createInputBox` и кнопка Back (`New Project`), константно ложные `commandPalette` и ключ `isWorkspaceTrusted`. Плагины в дереве приходят со строки без `id`, а после `mvn help:describe` расширение переименовывает строку: handle такой строки строится из подписи и меняется, поэтому `treeView.refresh` несёт `previousHandle`, и воркбенч перечитывает родителя (как `getItemsToRefresh` эталона). В Dependencies конфликт и его предки до корня несут `resourceUri` с `?hasConflict`, дубль — `?isDuplicate`; провайдер декораций расширения (без события, только по запросу) отвечает `C` цветом `list.warningForeground` и `D` цветом `list.deemphasizedForeground`, и они видны у правого края строк (#1278; стоковый кейс — `extensionHost.mavenTreeView.test.ts`, нужен `mvn`). `support: partial`: `Debug` в меню цели плагина отладчик не запускает (тост расширения `Debugger for Java is required`), сниппеты `pom.xml` вставляются без табстопов и поправки отступа: это пункты подсказок, а сниппет-сессия есть только у `insertSnippet` (#1032), подсказки — #1035, пункт в меню чужого вида `javaProject.maven` не показывается. Нужен `mvn` из PATH или `maven.executable.path`: без него тост `Maven executable not found in PATH`, битый явный путь расширение передаёт в терминал как есть. `maven.goal.custom` и `maven.project.effectivePom` без аргумента не показывают ничего или падают, и в эталоне тоже: у них `when: never`, зовут их из дерева или через `maven.goal.execute` → `Custom ...`. Quick fix `Add a dependency` появляется, только когда каретка внутри `<dependencies>`, а не на самом теге. Генерация архетипа задаёт вопросы в терминале (`Define value for property`), фокус туда не переходит, как в эталоне. Смоук — `a:b` в секции, чистая от `when: never` палитра и `BUILD SUCCESS` цели, без `mvn` кейс пропускается (`requires`).
+- **`vscjava.vscode-maven`** (#977) — прокси на сток Open VSX 0.45.3. Гейт `engines.diode: ">=0.12.6"`: нужны `window.createInputBox` и кнопка Back (`New Project`), константно ложные `commandPalette` и ключ `isWorkspaceTrusted`. Плагины в дереве приходят со строки без `id`, а после `mvn help:describe` расширение переименовывает строку: handle такой строки строится из подписи и меняется, поэтому `treeView.refresh` несёт `previousHandle`, и воркбенч перечитывает родителя (как `getItemsToRefresh` эталона). В Dependencies конфликт и его предки до корня несут `resourceUri` с `?hasConflict`, дубль — `?isDuplicate`; провайдер декораций расширения (без события, только по запросу) отвечает `C` цветом `list.warningForeground` и `D` цветом `list.deemphasizedForeground`, и они видны у правого края строк (#1278; стоковый кейс — `extensionHost.mavenTreeView.test.ts`, нужен `mvn`). `support: partial`: `Debug` в меню цели плагина отладчик не запускает (тост расширения `Debugger for Java is required`), пункт в меню чужого вида `javaProject.maven` не показывается. Нужен `mvn` из PATH или `maven.executable.path`: без него тост `Maven executable not found in PATH`, битый явный путь расширение передаёт в терминал как есть. `maven.goal.custom` и `maven.project.effectivePom` без аргумента не показывают ничего или падают, и в эталоне тоже: у них `when: never`, зовут их из дерева или через `maven.goal.execute` → `Custom ...`. Quick fix `Add a dependency` появляется, только когда каретка внутри `<dependencies>`, а не на самом теге. Генерация архетипа задаёт вопросы в терминале (`Define value for property`), фокус туда не переходит, как в эталоне. Смоук — `a:b` в секции, чистая от `when: never` палитра и `BUILD SUCCESS` цели, без `mvn` кейс пропускается (`requires`).
 - **`llvm-vs-code-extensions.vscode-clangd`** (#976, сайт#43) — прокси на сток Open VSX 0.6.0, universal. Гейт
   `engines.diode: ">=0.12.8"`: нужны ключи `resource*` (без них `Alt+O`, `Shift+Alt+T` и пункты меню редактора с
   `resourceLangId == cpp` молчали) и `reveal` сразу после `setContext` (`Show AST` ставит `clangd.ast.hasData` и зовёт
@@ -196,7 +258,7 @@
   2307, как в VS Code с тем же плагином. Включённый после того, как tsserver загрузил проект с выключенным плагином, он не
   видит уже разрешённые импорты `.svelte` (tsserver не переразрешает их на `configurePlugin`, эталон шлёт ту же команду и
   требует Restart TS Server; у нас — перезапуск Diode); вкл/выкл в проекте, загруженном с включённым, — сразу. Подробности
-  — `extensionHost.svelte.tsPlugin.test.ts`. `support: partial`: сниппеты (`contributes.snippets`) не предлагаются. Rename из разметки переименовывает импорт через алиас
+  — `extensionHost.svelte.tsPlugin.test.ts`. Сниппеты (`contributes.snippets`) предлагаются в попапе подсказок (#1293). Rename из разметки переименовывает импорт через алиас
   (`greet as salute`): сервер всегда просит у TS префикс и суффикс, в VS Code так же. Call hierarchy видит вызовы, а не
   ссылки: `on:click={increment}` — не вызов. Type hierarchy, on-type и ссылок документа у сервера нет, тест это фиксирует.
   `Extract Component` создаёт файл и пишет текст в его модель без вкладки: файл грязный до сохранения, выход спрашивает
@@ -243,7 +305,7 @@
     Смоук — undercurl ngtsc(2339) под `missingProp` в `.html`; сьют — `extensionHost.angular.test.ts`, демо —
     `angular-lsp`.
 
-- **`timonwong.shellcheck`** (#970) — прокси на сток Open VSX 0.48.4. Гейт `engines.diode: ">=0.12.8"`: нужны ссылки в редакторе (#953) и правки этой задачи из коммитов после тега 0.12.7. `shellcheck.runtime: "auto"` на десктопе — это `native`, сам на wasm не падает: без бинаря расширение пишет `The shellcheck program was not found`, кнопка `Try experimental WebAssembly` тоста переключает настройку. При первом запуске этот тост стоит в очереди за `What's New` (тосты идут по одному), редактор живёт. `Apply fix` расширение отдаёт, только если запрошенный диапазон лежит внутри диагностики, поэтому `Ctrl+.` шлёт точное выделение, как `CodeActionOracle`, а если под кареткой исправлений нет, они добираются запросом `only: quickfix` с конца ближайшего маркера строки (`includeNearbyQuickFixes` эталона, но он спрашивает у всех маркеров, и настройки у нас нет). `support: partial`: нет сниппетов и walkthrough — кнопка `See What's New` только пишет в лог `command "workbench.action.openWalkthrough" not found`. С `shellcheck.markdownDiagnostics` hover под диагностикой показывает и блок расширения: `stripMarkdown` срезает HTML-теги (`supportHtml` до UI не доходит и не нужен), иконки `codicon` и цвета не рисуются (#1021). `Show wiki` и ссылка в `# shellcheck disable=` идут через внешний открыватель: браузер, а без графической сессии тост с адресом. Клика по коду в Problems нет: `Diagnostic.code.target` до панели не доезжает. Hover открывается командой (`Ctrl+K Ctrl+U`), наведения мышью в редакторе нет. Смоук — wasm, без внешнего инструмента: undercurl, код в Problems, hover с `markdownDiagnostics` без тегов, `Apply fix`, диагностика при наборе, `Disable`, ссылка, модальный диалог.
+- **`timonwong.shellcheck`** (#970) — прокси на сток Open VSX 0.48.4. Гейт `engines.diode: ">=0.12.8"`: нужны ссылки в редакторе (#953) и правки этой задачи из коммитов после тега 0.12.7. `shellcheck.runtime: "auto"` на десктопе — это `native`, сам на wasm не падает: без бинаря расширение пишет `The shellcheck program was not found`, кнопка `Try experimental WebAssembly` тоста переключает настройку. При первом запуске этот тост стоит в очереди за `What's New` (тосты идут по одному), редактор живёт. `Apply fix` расширение отдаёт, только если запрошенный диапазон лежит внутри диагностики, поэтому `Ctrl+.` шлёт точное выделение, как `CodeActionOracle`, а если под кареткой исправлений нет, они добираются запросом `only: quickfix` с конца ближайшего маркера строки (`includeNearbyQuickFixes` эталона, но он спрашивает у всех маркеров, и настройки у нас нет). `support: partial`: нет walkthrough (сниппеты предлагаются в попапе, #1293) — кнопка `See What's New` только пишет в лог `command "workbench.action.openWalkthrough" not found`. С `shellcheck.markdownDiagnostics` hover под диагностикой показывает и блок расширения: `stripMarkdown` срезает HTML-теги (`supportHtml` до UI не доходит и не нужен), иконки `codicon` и цвета не рисуются (#1021). `Show wiki` и ссылка в `# shellcheck disable=` идут через внешний открыватель: браузер, а без графической сессии тост с адресом. Клика по коду в Problems нет: `Diagnostic.code.target` до панели не доезжает. Hover открывается командой (`Ctrl+K Ctrl+U`), наведения мышью в редакторе нет. Смоук — wasm, без внешнего инструмента: undercurl, код в Problems, hover с `markdownDiagnostics` без тегов, `Apply fix`, диагностика при наборе, `Disable`, ссылка, модальный диалог.
 - **`waderyan.gitblame`** (#1234, сайт#61) — прокси на сток Open VSX 13.1.0: 14.0 требует `vscode >=1.138`, последний совместимый с нашим 1.127 — 13.1. Гейт `engines.diode: ">=0.19.1"`. Расширение встаёт по `onFileSystem:file` (его `workspaceContains:**/.git/HEAD` прячет дефолтный `files.exclude`, в эталоне так же) и ищет git через `git.path`: дефолт обязан быть `null`, как в эталоне — на пустой строке `?? "git"` не срабатывал, и расширение звало пустую команду («Not in a git repository»). С `gitblame.inlineMessageEnabled` blame текущей строки стоит после неё (пустой диапазон на столбце `MAX_SAFE_INTEGER`, `after` + MarkdownString `hoverMessage`); Show Hover (`Ctrl+K Ctrl+U`) с кареткой в конце строки показывает ховер — по умолчанию строку `git blame`, с `gitblame.extendedHoverInformation: "inline"` — коммит, автора и время. `<br>` между строками ховера срезается вместе с тегами, и строки склеиваются (рендеринга markdown нет). Мышиного ховера нет. Сьют — `e2e/gitBlameStock.test.ts`.
 - **`maptz.regionfolder`** — на Open VSX не опубликован, немодифицированный vsix перевыложен в
   `artifacts/` реестра (`kind: "proxy-hosted"`, MIT).
@@ -355,9 +417,8 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
 - **handlebars** подключается, как в эталоне, через `contributes.htmlLanguageParticipants` своего манифеста —
   клиент читает его из `extensions.allAcrossExtensionHosts` (proposed `extensionsAny`, у нас один хост — это
   `extensions.all`). Для этого декларативные расширения теперь в каталоге `extensions.all` с `packageJSON`.
-- **Отступления.** Сниппеты в подсказках вставляются текстом (`href="$1"` → `href=""`, каретка после кавычек)
-  — сниппет-сессии в подсказках нет (#1035); авто-вставка `html/autoInsert` идёт через `insertSnippet`, там каретка
-  встаёт как в VS Code. Картинка Baseline в hover элемента рисуется подписью `!Baseline icon` — markdown движка
+- **Отступления.** Авто-вставка `html/autoInsert` идёт через `insertSnippet`, сниппеты подсказок — сниппет-сессией
+  (#1290): каретка встаёт как в VS Code. Картинка Baseline в hover элемента рисуется подписью `!Baseline icon` — markdown движка
   картинок не знает. `editor.suggest.insertMode` у нас нет, ядро и так берёт `replacing`-диапазон — как
   `configurationDefaults` эталона для html. `html.mirrorCursorOnMatchingTag` устарел и в эталоне ни на что не влияет.
 - **Тесты** — `extensionHost.htmlLsp*.test.ts` против собранного сервера (completion, hover, авто-вставка, формат,

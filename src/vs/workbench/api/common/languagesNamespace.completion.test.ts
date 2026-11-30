@@ -46,7 +46,7 @@ function makeCtx(stub: IStubRpc = makeStubRpc()): { ctx: IVscodeHostContext; stu
 }
 
 describe("LanguagesNamespace — completion: source field serialization", () => {
-    it("labelDetails, sortText/filterText and snippet insertText arrive in wire form", async () => {
+    it("[api:CompletionItem.insertText] labelDetails, sortText/filterText and snippet insertText arrive in wire form", async () => {
         const { ctx, stub } = makeCtx();
         const { languages } = createLanguagesNamespace(ctx);
 
@@ -70,10 +70,37 @@ describe("LanguagesNamespace — completion: source field serialization", () => 
             labelDescription: "lib.es5.d.ts",
             filterText: ".getTime",
             sortText: "11",
-            // Snippet syntax is kept out of the buffer (we have no tab stops).
-            insertText: "getTime(arg)",
+            // The template as is, as upstream `CompletionItem.from`: accept starts a snippet session.
+            insertText: "getTime(${1:arg})$0",
+            insertTextRules: CompletionItemInsertTextRule.InsertAsSnippet,
         });
         expect(result.items[0].id).toBeDefined();
+    });
+
+    it("a snippet keeping its whitespace has both bits; the old textEdit and a foreign { value } are text", async () => {
+        const { ctx, stub } = makeCtx();
+        const { languages } = createLanguagesNamespace(ctx);
+        const kept = new CompletionItem("kept");
+        kept.insertText = new SnippetString("a\n\t$1") as unknown as string;
+        kept.keepWhitespace = true;
+        const edited = new CompletionItem("edited");
+        edited.insertText = new SnippetString("ignored($1)") as unknown as string;
+        (edited as { textEdit?: TextEdit }).textEdit = new TextEdit(new Range(0, 0, 0, 2), "edit($1)");
+        const foreign = new CompletionItem("foreign");
+        (foreign as { insertText: unknown }).insertText = { value: "f($1)" };
+        languages.registerCompletionItemProvider({ language: "typescript" }, {
+            provideCompletionItems: () => [kept, edited, foreign],
+        } as never);
+
+        const [result] = (await stub.callRequest("languages.provideCompletionItems", REQ)) as ICoreCompletionResult[];
+
+        expect(result.items[0].insertTextRules).toBe(
+            CompletionItemInsertTextRule.KeepWhitespace | CompletionItemInsertTextRule.InsertAsSnippet,
+        );
+        expect(result.items[1]).toMatchObject({ insertText: "edit($1)" });
+        expect(result.items[1]).not.toHaveProperty("insertTextRules");
+        expect(result.items[2]).toMatchObject({ insertText: "f($1)" });
+        expect(result.items[2]).not.toHaveProperty("insertTextRules");
     });
 
     it("additionalTextEdits from the list itself arrive in the item; empty and broken ones omit the field", async () => {

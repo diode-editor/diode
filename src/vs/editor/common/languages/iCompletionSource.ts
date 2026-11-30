@@ -41,6 +41,8 @@ export type CompletionItemTag = (typeof CompletionItemTag)[keyof typeof Completi
 export const CompletionItemInsertTextRule = {
     /** `vscode.CompletionItem.keepWhitespace`: the inserted lines keep their indentation as is. */
     KeepWhitespace: 1,
+    /** `insertText` is a snippet template (`vscode.SnippetString`): accept starts a snippet session. */
+    InsertAsSnippet: 4,
 } as const;
 
 /**
@@ -56,7 +58,10 @@ export function isCompletionItemRanges(range: IRange | ICompletionItemRanges): r
     return "insert" in range;
 }
 
-/** `insertText` is already normalized: the host falls back to `label` when serializing. */
+/**
+ * `insertText` is already normalized: the host falls back to `label` when serializing. With
+ * {@link CompletionItemInsertTextRule.InsertAsSnippet} it is a snippet template.
+ */
 export interface ICoreCompletionItem {
     readonly label: string;
     readonly insertText: string;

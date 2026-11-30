@@ -289,6 +289,13 @@ describe("SnippetController2: the session", () => {
         expect(h.pane.viewState.snippetTabstopRanges).toEqual([createRange(0, 0, 0, 2), createRange(0, 3, 0, 7)]);
     });
 
+    it("a tab stop with only some of its placeholders collapsed is not skipped", () => {
+        const h = setup("1\n2", "${1:foo}${2:bar}$0", [at(0, 1), at(1, 1)]);
+        h.pane.viewState.document.applyEdits([{ range: createRange(0, 4, 0, 7), text: "" }]);
+        h.controller.next();
+        expect(h.frame()).toBe("1foo|\n2foo[bar]");
+    });
+
     it("an edit from elsewhere inside a placeholder keeps the session, the ranges ride along", () => {
         const h = setup("", "${1:ab} ${2:c}");
         h.pane.applyExternalEdits([{ range: at(0, 1), text: "ZZ" }], "extension edit");
