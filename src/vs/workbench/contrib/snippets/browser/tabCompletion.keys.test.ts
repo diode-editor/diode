@@ -136,9 +136,10 @@ describe("Tab completion — the keyboard", () => {
             });
         });
 
-        it("two snippets: typing on past the prefix filters both out — the popup closes, Enter keeps the typed text", async () => {
-            // Upstream: the popup's items are filtered by the word from the prefix start to the caret, so
-            // `forofzq` matches neither `forof` snippet and the popup cancels.
+        it("two snippets: typing a word past the prefix freezes the popup, a non-word character closes it", async () => {
+            // Upstream `showSimpleSuggestions` is a manual request (`auto: false`), and `_refilterCompletionItems`
+            // freezes a manual popup whose filter leaves nothing while the caret is on a word — as Ctrl+Space does
+            // here (`completionService.test.ts`, "keeps the last non-empty list"). Off a word it cancels.
             await start("format\nforof", "onlySnippets");
             await tab();
             await vi.waitFor(() => {
@@ -147,10 +148,14 @@ describe("Tab completion — the keyboard", () => {
             typeText(ctx.testApp, "zq");
             await settle(0);
             expect(text()).toBe("format\nforofzq");
+            expect(ctx.completion.isOpen()).toBe(true);
+            expect(ctx.completion.view.items).toHaveLength(2);
+            typeText(ctx.testApp, "|");
+            await settle(0);
             expect(ctx.completion.isOpen()).toBe(false);
             ctx.testApp.sendKey("Enter");
             await settle(0);
-            expect(text()).toBe("format\nforofzq\n");
+            expect(text()).toBe("format\nforofzq|\n");
         });
 
         it("a selection equal to the prefix is replaced by the snippet", async () => {
