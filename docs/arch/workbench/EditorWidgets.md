@@ -193,9 +193,11 @@
   ходит по табстопам, `!tabMovesFocus` эталона не нужен — Tab из редактора фокус не уводит). Один сниппет —
   `CompletionService.acceptBest` с провайдером из одного пункта (вставка, переменные и мультикаретка — общим путём
   accept'а), несколько — `showSimpleSuggestions` с ними.
-- `on` — `insertBestCompletion` в `suggestActions.ts` (вес `EditorContrib + 90`, enablement с
-  `config.editor.tabCompletion == 'on' && atEndOfWord && !suggestWidgetVisible && !inSnippetMode`). `atEndOfWord`
-  (`WordContextKey` эталона) считает `CompletionService` только при `on`. `acceptBest()` — `triggerSuggestAndAcceptBest`:
+- `on` — `insertBestCompletion` в `suggestActions.ts` (вес `EditorContrib + 90`, enablement
+  `textInputFocus && atEndOfWord && !suggestWidgetVisible && !inSnippetMode`). `atEndOfWord` (`WordContextKey`
+  эталона) считает `CompletionService` только при `on` с учётом секции языка — поэтому `config.editor.tabCompletion
+  == 'on'` эталона в условии не нужен (ключ `config.*` секцию языка не видит). Оба ключа считаются, только пока
+  фокус в редакторе: контрибьюторы опрашиваются на каждую клавишу. `acceptBest()` — `triggerSuggestAndAcceptBest`:
   обычный запрос без показа попапа, принимается пункт, который выбрал бы попап; нет пунктов или лучший уже набран
   (`makesTextEdit`) — `false`, и команда зовёт `tab`, если каретка не сдвинулась. Перебора альтернатив повторным
   Tab (`insertNextSuggestion`) нет.
