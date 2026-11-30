@@ -1,6 +1,10 @@
+import { positionsEqual } from "../../../../editor/common/core/iPosition.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
+import { MenuId } from "../../../../platform/actions/common/menuId.ts";
+import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { KeybindingWeight } from "../../../../platform/keybinding/common/keybindingResolver.ts";
+import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 
 import { CompletionServiceDIToken } from "./completionService.ts";
 
@@ -113,7 +117,32 @@ export const hideSuggestWidgetAction: CommandAction = {
     },
 };
 
+/**
+ * Upstream tab completion (`editor.tabCompletion: on`): Tab at the end of a word with the popup closed inserts the best
+ * suggestion without showing the popup; with none, or one already typed out, Tab does what it would without this.
+ * Upstream's `insertNextSuggestion`/`insertPrevSuggestion` (Tab again cycles the alternatives) are not here.
+ */
+export const insertBestCompletionAction: CommandAction = {
+    id: "insertBestCompletion",
+    weight: SUGGEST_WEIGHT,
+    title: "Insert Best Completion",
+    keybinding: parseKeybinding("tab"),
+    enablement:
+        "textInputFocus && config.editor.tabCompletion == 'on' && atEndOfWord && !suggestWidgetVisible && !inSnippetMode",
+    menus: [{ menuId: MenuId.CommandPalette, when: "false" }],
+    async run(accessor) {
+        const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
+        const before = editor?.viewState.selections[0].active;
+        if (await accessor.get(CompletionServiceDIToken).acceptBest()) return;
+        const after = editor?.viewState.selections[0].active;
+        if (before !== undefined && after !== undefined && positionsEqual(before, after)) {
+            accessor.get(CommandRegistryDIToken).execute("tab");
+        }
+    },
+};
+
 export const SUGGEST_ACTIONS: readonly CommandAction[] = [
+    insertBestCompletionAction,
     triggerSuggestAction,
     selectNextSuggestionAction,
     selectPrevSuggestionAction,

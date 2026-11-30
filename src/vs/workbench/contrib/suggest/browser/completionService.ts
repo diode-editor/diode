@@ -265,8 +265,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * `auto` — quick suggest: like upstream, the popup is not shown if nothing matches the typed text,
      * and closes once further typing filters the list down to nothing.
      */
-    public trigger(triggerCharacter?: string, auto = false): Promise<void> {
-        return this.request(triggerCharacter, auto, false);
+    public async trigger(triggerCharacter?: string, auto = false): Promise<void> {
+        await this.request(triggerCharacter, auto, false);
     }
 
     /**
@@ -274,8 +274,16 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * caret even with a selection or several carets (a snippet choice and its mirrors): accept replaces the same text
      * around each caret.
      */
-    public showSimpleSuggestions(provider: CompletionItemProvider): Promise<void> {
-        return this.request(undefined, false, false, provider);
+    public async showSimpleSuggestions(provider: CompletionItemProvider): Promise<void> {
+        await this.request(undefined, false, false, provider);
+    }
+
+    /**
+     * Upstream `triggerSuggestAndAcceptBest` for tab completion: the item the popup would select is accepted without
+     * showing the popup. `false` — nothing was inserted: no items, or the best one would leave the text as it is.
+     */
+    public acceptBest(onlyFrom?: CompletionItemProvider): Promise<boolean> {
+        return this.request(undefined, false, false, onlyFrom, true);
     }
 
     /**
@@ -289,21 +297,25 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         });
     }
 
-    /** `retrigger` — the popup is open: keep the items of the providers not asked now, and the prefix boundary. */
+    /**
+     * `retrigger` — the popup is open: keep the items of the providers not asked now, and the prefix boundary.
+     * `acceptBest` — {@link acceptBest}; the result says whether an item was accepted.
+     */
     private async request(
         triggerCharacter: string | undefined,
         auto: boolean,
         retrigger: boolean,
         onlyFrom?: CompletionItemProvider,
-    ): Promise<void> {
+        acceptBest = false,
+    ): Promise<boolean> {
         this.cancelAutoSuggest();
         const editor = this.group.getActiveEditor();
-        if (editor === null) return;
+        if (editor === null) return false;
 
         // Multi-cursor and a selection are left to `showSimpleSuggestions`: the user's other carets may sit in other
         // words, which accept would overwrite.
         const selections = editor.viewState.selections;
-        if (onlyFrom === undefined && (selections.length !== 1 || !isSelectionCollapsed(selections[0]))) return;
+        if (onlyFrom === undefined && (selections.length !== 1 || !isSelectionCollapsed(selections[0]))) return false;
 
         const active = selections[0].active;
 
@@ -356,7 +368,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
                       },
                       ticket.token,
                   );
-        if (ticket.isStale()) return;
+        if (ticket.isStale()) return false;
 
         // The word may have grown while we waited: the list narrows to what is typed, not to the request snapshot.
         const caret = editor.viewState.selections[0].active;
@@ -365,7 +377,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         // (gopls gives all items one `filterText`): re-request, like upstream `_onNewContext`.
         if (result.isIncomplete && caret.character > active.character) {
             void this.trigger(undefined, auto);
-            return;
+            return false;
         }
         const caretLine = editor.viewState.document.getLineContent(caret.line);
 
@@ -396,11 +408,11 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         if (items.length === 0) {
             // A retrigger left nothing: the old list was all from the providers asked again.
             if (reused !== null) this.close();
-            return;
+            return false;
         }
 
         const anchor = editor.getCaretAnchor();
-        if (anchor === null) return;
+        if (anchor === null) return false;
 
         this.activeEditor = editor;
         this.prefixRange = createRange(caret.line, prefixStart, caret.line, caret.character);
@@ -420,12 +432,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const snippetGroup = SNIPPET_SORT_GROUPS[snippetSuggestions] ?? 0;
         view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);
+        if (acceptBest) return this.acceptBestOf(editor);
         if (view.items.length === 0) {
             // An auto request with no matches shows no popup (upstream: "nothing left" → cancel), otherwise any
             // word would open the whole list of buffer words.
             if (auto) {
                 this.close();
-                return;
+                return false;
             }
             view.setFilter("");
         }
@@ -434,13 +447,37 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const wasOpen = this.isOpen();
         this.component.openAt(anchor);
         if (!wasOpen) this.onDidShowEmitter.fire();
+        return false;
+    }
+
+    /** Upstream `makesTextEdit`: a plain item that is already typed out is not accepted. */
+    private acceptBestOf(editor: TextEditorPane): boolean {
+        const item = this.component.view.getSelectedItem();
+        const core = item?.data as ICoreCompletionItem | undefined;
+        if (item === null || core === undefined) {
+            this.close();
+            return false;
+        }
+        const caret = editor.viewState.selections[0].active;
+        const { start } = this.resolveAcceptRange(editor, core, assertReturnsDefined(this.prefixRange), false);
+        const typed = editor.viewState.document.getTextInRange(
+            createRange(start.line, start.character, caret.line, caret.character),
+        );
+        if (!isSnippet(core) && core.additionalEdits === undefined && typed === core.insertText) {
+            this.close();
+            return false;
+        }
+        this.accept(item);
+        return true;
     }
 
     /** Upstream `getWordUntilPosition`: the start of the language's word at the cursor, or the cursor itself. */
     private wordStart(editor: TextEditorPane, line: string, character: number): number {
-        const wordPattern =
-            this.snippetVariables.languageConfigurations.get(editor.languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
-        return getWordAtText(character, wordPattern, line)?.start ?? character;
+        return getWordAtText(character, this.wordPattern(editor), line)?.start ?? character;
+    }
+
+    private wordPattern(editor: TextEditorPane): RegExp {
+        return this.snippetVariables.languageConfigurations.get(editor.languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
     }
 
     public close(): void {
@@ -482,6 +519,20 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
     public updateContextKeys(contextKeys: ContextKeyService): void {
         contextKeys.set("suggestWidgetVisible", this.isOpen());
+        contextKeys.set("atEndOfWord", this.isAtEndOfWord());
+    }
+
+    /** Upstream `WordContextKey`: only with `editor.tabCompletion: on`, the start of the selection ends a word. */
+    private isAtEndOfWord(): boolean {
+        const editor = this.group.getActiveEditor();
+        if (editor === null) return false;
+        if (this.configuration.get("editor.tabCompletion", { overrideIdentifier: editor.languageId }) !== "on") {
+            return false;
+        }
+        const range = selectionToRange(editor.viewState.selections[0]);
+        const { line, character } = range.start;
+        const word = getWordAtText(character, this.wordPattern(editor), editor.viewState.document.getLineContent(line));
+        return word?.end === character && range.end.line === line;
     }
 
     public selectNext(): void {

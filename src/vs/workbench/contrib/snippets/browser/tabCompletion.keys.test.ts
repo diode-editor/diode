@@ -1,0 +1,245 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
+import { typeText } from "../../../../../TestUtils/domQueries.ts";
+import { drawSelections } from "../../../../../TestUtils/snippetPane.ts";
+import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { createCursorSelection, createSelection } from "../../../../editor/common/core/iSelection.ts";
+import type { ICoreCompletionItem } from "../../../../editor/common/languages/iCompletionSource.ts";
+import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
+import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
+import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
+import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
+import {
+    createSuggestApp,
+    disposeSuggestApp,
+    type SuggestContext,
+} from "../../../browser/workbench.suggest.testUtils.ts";
+import type { TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
+import { InlineCompletionsServiceDIToken } from "../../inlineCompletions/browser/inlineCompletionsService.ts";
+
+import { SnippetsServiceDIToken } from "./snippetsService.ts";
+
+const SNIPPETS = JSON.stringify({
+    "For Loop": { prefix: "for", body: "for (${1:i} = 0; $1 < ${2:n}; $1++) {}", description: "For Loop" },
+    "For Of": { prefix: "forof", body: "for (const ${1:x} of ${2:xs}) {}" },
+    "For Of Again": { prefix: "forof", body: "for (const ${1:y} of ${2:ys}) {}" },
+    "Region Start": { prefix: "#region", body: "#region $0" },
+});
+
+const EXTENSION: IExtension = {
+    id: "test.snippets",
+    location: "ext/",
+    isBuiltin: true,
+    manifest: {
+        name: "snippets",
+        publisher: "test",
+        version: "1.0.0",
+        engines: { vscode: "*" },
+        contributes: { snippets: [{ language: "plaintext", path: "./snippets/plain.code-snippets" }] },
+    },
+};
+
+/** `editor.tabCompletion` in the whole workbench: the Tab bindings, their weights and the keys behind them. */
+describe("Tab completion — the keyboard", () => {
+    let ctx: SuggestContext;
+
+    afterEach(() => {
+        disposeSuggestApp(ctx);
+    });
+
+    /** `text` with the caret at the end, the snippets read, `editor.tabCompletion` set to `mode`. */
+    async function start(text: string, mode: "on" | "off" | "onlySnippets"): Promise<void> {
+        ctx = createSuggestApp(text);
+        const snippets = ctx.harness.container.get(SnippetsServiceDIToken);
+        snippets.registerExtensionSnippets([EXTENSION], () => Promise.resolve(SNIPPETS), makeLogger());
+        await snippets.getSnippets("plaintext", "/x");
+        await setting("editor.tabCompletion", mode);
+        ctx.harness.workbench.focusEditor();
+        ctx.testApp.sendKey("Ctrl+End");
+    }
+
+    async function setting(key: string, value: unknown): Promise<void> {
+        await ctx.harness.container.get(IConfigurationServiceDIToken).updateValue(key, value);
+    }
+
+    function pane(): TextEditorPane<TextFileModel> {
+        return ctx.activeEditor() as TextEditorPane<TextFileModel>;
+    }
+
+    function text(): string {
+        return pane().viewState.document.getText();
+    }
+
+    function registerServer(items: readonly ICoreCompletionItem[]): void {
+        ctx.harness.container.get(LanguageFeaturesServiceDIToken).completionProvider.register("*", {
+            triggerCharacters: [],
+            provideCompletionItems: () => Promise.resolve({ items, isIncomplete: false }),
+        });
+    }
+
+    /** Tab, then a turn of the event loop: an insertion through the providers is asynchronous. */
+    async function tab(): Promise<void> {
+        ctx.testApp.sendKey("Tab");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    describe("onlySnippets", () => {
+        it("`for` + Tab expands the snippet into a session, no popup; the next Tab goes to the next tab stop", async () => {
+            await start("for", "onlySnippets");
+            await tab();
+            await vi.waitFor(() => {
+                expect(drawSelections(pane())).toBe("for ([i] = 0; [i] < n; [i]++) {}");
+            });
+            expect(ctx.completion.isOpen()).toBe(false);
+
+            ctx.testApp.sendKey("Tab");
+            expect(drawSelections(pane())).toBe("for (i = 0; i < [n]; i++) {}");
+        });
+
+        it("`fo` + Tab indents: no snippet has exactly that prefix", async () => {
+            await start("fo", "onlySnippets");
+            await tab();
+            expect(text()).toBe("fo  ");
+            expect(ctx.completion.isOpen()).toBe(false);
+        });
+
+        it("the prefix only has to end the text back to whitespace: `x.for` keeps `x.`", async () => {
+            await start("x.for", "onlySnippets");
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("x.for (i = 0; i < n; i++) {}");
+            });
+        });
+
+        it("a prefix with a non-word character: `#region` + Tab expands", async () => {
+            await start("#region", "onlySnippets");
+            await tab();
+            await vi.waitFor(() => {
+                expect(drawSelections(pane())).toBe("#region |");
+            });
+        });
+
+        it("two snippets with the prefix: Tab shows the popup with just the two; Enter inserts the selected", async () => {
+            await start("format\nforof", "onlySnippets");
+            await tab();
+            await vi.waitFor(() => {
+                expect(ctx.completion.isOpen()).toBe(true);
+            });
+            expect(ctx.completion.view.items.map((item) => item.detail)).toEqual(["For Of", "For Of Again"]);
+            ctx.testApp.sendKey("Enter");
+            await vi.waitFor(() => {
+                expect(drawSelections(pane())).toBe("format\nfor (const [x] of xs) {}");
+            });
+        });
+
+        it("a selection equal to the prefix is replaced by the snippet", async () => {
+            await start("for x", "onlySnippets");
+            pane().viewState.selections = [createSelection(0, 0, 0, 3)];
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("for (i = 0; i < n; i++) {} x");
+            });
+        });
+
+        it("in a session Tab goes through the tab stops, a prefix typed into one is not expanded", async () => {
+            await start("", "onlySnippets");
+            SnippetController2.get(pane()).apply([{ range: createRange(0, 0, 0, 0), template: "${1:a} $2" }], {});
+            typeText(ctx.testApp, "for");
+            await tab();
+            expect(drawSelections(pane())).toBe("for |");
+        });
+
+        it("Tab of a visible inline suggestion takes it first", async () => {
+            await start("for", "onlySnippets");
+            ctx.harness.container.get(LanguageFeaturesServiceDIToken).inlineCompletionsProvider.register("*", {
+                provideInlineCompletions: () =>
+                    Promise.resolve([{ insertText: "for each", range: createRange(0, 0, 0, 3) }]),
+            });
+            const inline = ctx.harness.container.get(InlineCompletionsServiceDIToken);
+            await inline.trigger();
+            expect(inline.isOpen()).toBe(true);
+            await tab();
+            expect(text()).toBe("for each");
+        });
+
+        it("a language override turns it on for that language only", async () => {
+            await start("for", "off");
+            await setting("[plaintext]", { "editor.tabCompletion": "onlySnippets" });
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("for (i = 0; i < n; i++) {}");
+            });
+        });
+    });
+
+    it("off (the default): `for` + Tab indents", async () => {
+        await start("for", "off");
+        await tab();
+        expect(text()).toBe("for ");
+    });
+
+    describe("on", () => {
+        it("Tab at the end of a word inserts the best suggestion without the popup", async () => {
+            await start("fo", "on");
+            registerServer([{ label: "foobar", insertText: "foobar" }]);
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("foobar");
+            });
+            expect(ctx.completion.isOpen()).toBe(false);
+        });
+
+        it("a snippet is the best suggestion too: `for` + Tab expands it", async () => {
+            await start("for", "on");
+            await tab();
+            await vi.waitFor(() => {
+                expect(drawSelections(pane())).toBe("for ([i] = 0; [i] < n; [i]++) {}");
+            });
+        });
+
+        it("no suggestions: Tab indents", async () => {
+            await start("zq", "on");
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("zq  ");
+            });
+        });
+
+        it("the best suggestion already typed out: Tab indents", async () => {
+            await start("foobar", "on");
+            registerServer([{ label: "foobar", insertText: "foobar" }]);
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("foobar  ");
+            });
+        });
+
+        it("not at the end of a word: Tab indents, nothing is asked", async () => {
+            await start("fo ", "on");
+            const provide = vi.fn(() => Promise.resolve({ items: [], isIncomplete: false }));
+            ctx.harness.container
+                .get(LanguageFeaturesServiceDIToken)
+                .completionProvider.register("*", { triggerCharacters: [], provideCompletionItems: provide });
+            pane().viewState.selections = [createCursorSelection(0, 1)];
+            await tab();
+            expect(text()).toBe("f   o ");
+            expect(provide).not.toHaveBeenCalled();
+        });
+
+        it("Tab of a visible inline suggestion takes it first", async () => {
+            await start("fo", "on");
+            registerServer([{ label: "foobar", insertText: "foobar" }]);
+            ctx.harness.container.get(LanguageFeaturesServiceDIToken).inlineCompletionsProvider.register("*", {
+                provideInlineCompletions: () =>
+                    Promise.resolve([{ insertText: "fo each", range: createRange(0, 0, 0, 2) }]),
+            });
+            const inline = ctx.harness.container.get(InlineCompletionsServiceDIToken);
+            await inline.trigger();
+            expect(inline.isOpen()).toBe(true);
+            await tab();
+            expect(text()).toBe("fo each");
+        });
+    });
+});

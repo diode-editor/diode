@@ -230,6 +230,7 @@ import { SMART_SELECT_ACTIONS } from "./contrib/smartSelect/browser/smartSelectA
 import { SNIPPET_ACTIONS } from "./contrib/snippet/browser/snippetActions.ts";
 import { SnippetServiceDIToken } from "./contrib/snippet/browser/snippetService.ts";
 import { SnippetsServiceDIToken } from "./contrib/snippets/browser/snippetsService.ts";
+import { insertSnippetAction, TabCompletionControllerDIToken } from "./contrib/snippets/browser/tabCompletion.ts";
 import { CompletionServiceDIToken } from "./contrib/suggest/browser/completionService.ts";
 import { SUGGEST_ACTIONS } from "./contrib/suggest/browser/suggestActions.ts";
 import { SuggestComponentDIToken } from "./contrib/suggest/browser/suggestComponent.ts";
@@ -487,6 +488,7 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     ...HOVER_ACTIONS,
     ...LINKED_EDITING_ACTIONS,
     ...SNIPPET_ACTIONS,
+    insertSnippetAction,
     ...LINKS_ACTIONS,
     ...PARAMETER_HINTS_ACTIONS,
     ...FORMAT_ACTIONS,
@@ -603,6 +605,7 @@ export const WORKBENCH_CONTEXT_KEY_CONTRIBUTORS: readonly Token<IContextKeyContr
     QuickOpenServiceDIToken,
     LanguageFeatureContextKeysDIToken,
     SnippetServiceDIToken,
+    TabCompletionControllerDIToken,
     ResourceContextKeysDIToken,
     // Not keys, but the active input field for editing commands — in the same poll.
     InputWidgetServiceDIToken,
