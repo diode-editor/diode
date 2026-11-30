@@ -35,7 +35,9 @@ describe("ExtensionHost — references.preferredLocation of the built-in referen
                 // Only its manifest: the keys of a built-in are registered whether it is activated or not.
                 {
                     id: "vscode.references-view",
-                    manifest: JSON.parse(fs.readFileSync(REFERENCES_VIEW_MANIFEST, "utf8")) as IExtensionRegistration["manifest"],
+                    manifest: JSON.parse(
+                        fs.readFileSync(REFERENCES_VIEW_MANIFEST, "utf8"),
+                    ) as IExtensionRegistration["manifest"],
                     mainPath: fixture.mainPath,
                     activationEvents: [],
                 },

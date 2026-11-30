@@ -5,7 +5,6 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
-
 import { RIPGREP_APP_ROOT_DIR } from "../../search/node/loadRipgrep.ts";
 
 import { loadAppRoot, resolveAppRoot, TYPESCRIPT_APP_ROOT_DIR } from "./loadAppRoot.ts";
