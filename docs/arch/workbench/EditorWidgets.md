@@ -156,7 +156,7 @@
 (язык записи в цепочке `a.b` → `a` или записи без языка), и держит разобранное. `snippetsFile.ts` — формат
 `snippetsFile.ts` эталона (JSONC через `jsonc-parser`, битое — лог и что разобралось; `prefix`/`body` строкой или
 массивом, группы, `scope` через запятую, `include`/`exclude` по имени файла или пути с `/`, без регистра).
-Без `prefix` сниппет хранится (Insert Snippet по имени — следующая задача), в подсказки не идёт. Порядок —
+Без `prefix` сниппет хранится (его находит Insert Snippet), в подсказки не идёт. Порядок —
 источник (displayName расширения), потом имя; `_disambiguateSnippets` эталона не перенесён: он сравнивает объекты
 лейблов и никогда не срабатывает. Нет учёта недавних (`snippets.usageTimestamps`) и выключенных сниппетов —
 их UI нет. Набор расширений окна фиксирован: установка, удаление, отключение — после Reload Window, как у
@@ -170,6 +170,18 @@
 префикс — эта пара. Пункт: `label` = префикс, `labelDescription` = имя, `detail` = описание или имя (его и видно
 в ряду попапа), `kind: Snippet`, `sortText` `z-<prefix>`, `InsertAsSnippet` (сессия — как у пункта-сниппета выше),
 документация (`resolve`) — тело без табстопов. Язык — документа (эталон берёт встроенный язык под кареткой).
+
+**Insert Snippet** (#1295) — `commands/insertSnippet.ts`, `InsertSnippetAction` эталона: одна ядровая команда
+`editor.action.insertSnippet` для палитры («Snippets: Insert Snippet»), `keybindings.json` (`args`) и
+`executeCommand` расширений. Разбор аргументов — `Args.fromUser`: `snippet` (шаблон) > `name` (сниппет этого имени
+языка `langId`, иначе языка файла, с пустым `prefix` тоже, без фильтра `include`/`exclude`; незарегистрированный
+`langId` или имя без совпадения — ничего) > пикер. Вставка — `SnippetController2.insert` в каждую каретку с теми же
+переменными, что у `insertSnippet` (сессия сливается с текущей). Read-only редактор — ничего: `enablement:
+"!editorReadonly"` (палитра читает его, как и `editorLangId`, у активного редактора — команды нет в списке) плюс проверка
+в самой команде: ключ — фокусного редактора, а расширение зовёт её и с фокусом в другом месте.
+`snippetPicker.ts` — `pickSnippet` эталона на `createQuickPick`: группа на источник, пункт — `prefix` (или имя),
+справа имя; поиск по ним и по описанию/телу (`matchOnDetail`); пусто — «No snippet available». Отступления: ряд в
+одну строку, так что строки detail не видно; кнопки «Hide from IntelliSense» нет (нет `snippets.ignoredSnippets`).
 
 `CompletionService.setSnippetSuggestSupport` — `setSnippetSuggestSupport` эталона: провайдер сниппетов
 спрашивается вместе с зарегистрированными, но **вне их групп** — его пункты не заменяют слова буфера (слова

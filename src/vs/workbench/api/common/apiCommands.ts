@@ -3,7 +3,7 @@ import type * as vscode from "vscode";
 import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
 
 import { toVscodeRange } from "./extHostTypeConverters.ts";
-import { DocumentLink, Location, Position, Range, SnippetString, SymbolInformation, Uri } from "./vscodeTypes.ts";
+import { DocumentLink, Location, Position, Range, SymbolInformation, Uri } from "./vscodeTypes.ts";
 import type { IWireExecutedDocumentLink } from "./wireTypes.ts";
 import type { IDocumentReference } from "./workspaceNamespace.ts";
 
@@ -28,7 +28,6 @@ export interface IApiCommandsDeps {
     ): Promise<(vscode.CodeAction | vscode.Command)[]>;
     executeHoverProvider(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.Hover[]>;
     executeDocumentSymbolProvider(document: vscode.TextDocument): Promise<ICoreDocumentSymbol[]>;
-    getActiveTextEditor(): vscode.TextEditor | undefined;
     /** The core's own command, bypassing the API commands. */
     executeHostCommand(id: string, args: readonly unknown[]): Thenable<unknown>;
 }
@@ -46,19 +45,7 @@ export function createApiCommands(deps: IApiCommandsDeps): ReadonlyMap<string, A
             (id): [string, ApiCommandHandler] => [id, (...args) => executeHoverProvider(deps, id, args)],
         ),
         ["vscode.executeDocumentSymbolProvider", (...args) => executeDocumentSymbolProvider(deps, args)],
-        ["editor.action.insertSnippet", (...args) => insertSnippet(deps, args)],
     ]);
-}
-
-/**
- * Upstream's `InsertSnippetAction` with an inline `snippet`, on top of `TextEditor.insertSnippet`.
- * Deviation: `langId` + `name` look up contributed snippets upstream, and we have none: nothing happens.
- */
-async function insertSnippet(deps: IApiCommandsDeps, args: readonly unknown[]): Promise<void> {
-    const snippet = (args[0] as { readonly snippet?: unknown } | null | undefined)?.snippet;
-    const editor = deps.getActiveTextEditor();
-    if (typeof snippet !== "string" || editor === undefined) return;
-    await editor.insertSnippet(new SnippetString(snippet));
 }
 
 /**

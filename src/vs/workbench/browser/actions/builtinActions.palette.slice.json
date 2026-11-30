@@ -179,6 +179,7 @@
     "jumpToPrevSnippetPlaceholder",
     "leaveSnippet",
     "acceptSnippet",
+    "editor.action.insertSnippet",
     "editor.action.openLink",
     "editor.action.triggerParameterHints",
     "closeParameterHints",
