@@ -19,8 +19,8 @@ import { UserKeybindingsDIToken } from "../../../../../platform/keybinding/commo
 import type { TextEditorPane } from "../../../../browser/parts/editor/textEditorPane.ts";
 import { EditorServiceDIToken } from "../../../../services/editor/common/editorService.ts";
 import { LanguageRegistry } from "../../../../services/language/common/languageRegistry.ts";
-import { IUserDataProfileServiceDIToken } from "../../../../services/userDataProfile/common/userDataProfile.ts";
 import type { TextFileModel } from "../../../../services/textfile/common/textFileModel.ts";
+import { IUserDataProfileServiceDIToken } from "../../../../services/userDataProfile/common/userDataProfile.ts";
 import { SnippetsServiceDIToken } from "../snippetsService.ts";
 
 const PLAIN = JSON.stringify({

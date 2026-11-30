@@ -119,7 +119,11 @@ export class SnippetsService extends Disposable {
             completion.setSnippetSuggestSupport(new SnippetCompletionProvider(this, editors, languageConfigurations)),
         );
         this.initUserSnippets(profile.currentProfile.snippetsHome);
-        this.register(workspace.onDidChangeWorkspaceFolders(() => this.initWorkspaceSnippets()));
+        this.register(
+            workspace.onDidChangeWorkspaceFolders(() => {
+                this.initWorkspaceSnippets();
+            }),
+        );
         this.initWorkspaceSnippets();
     }
 
@@ -185,7 +189,11 @@ export class SnippetsService extends Disposable {
                 if (affects(e.resource) || affects(e.target)) void rescan();
             }),
         );
-        bucket.add(this.watchFolder(folder, rescan));
+        bucket.add(
+            this.watchFolder(folder, () => {
+                void rescan();
+            }),
+        );
         bucket.add(
             toDisposable(() => {
                 disposed = true;
