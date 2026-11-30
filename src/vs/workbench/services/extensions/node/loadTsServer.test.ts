@@ -92,6 +92,7 @@ describe("bundledTsServerTarget", () => {
         expect(target?.htmlServerPath).toBe(
             path.join(repoRoot, "extensions/html-language-features/server/out/node/htmlServerMain.mjs"),
         );
-        expect(target?.typescriptDir).toBe(path.join(repoRoot, "node_modules", "typescript"));
+        // The package that holds tsserver; under Stryker's sandbox node_modules is not beside the repo root.
+        expect(target?.tsserverPath).toBe(path.join(target?.typescriptDir ?? "", "lib", "tsserver.js"));
     });
 });
