@@ -183,6 +183,27 @@
 справа имя; поиск по ним и по описанию/телу (`matchOnDetail`); пусто — «No snippet available». Отступления: ряд в
 одну строку, так что строки detail не видно; кнопки «Hide from IntelliSense» нет (нет `snippets.ignoredSnippets`).
 
+**Surround with Snippet и Fill File with Snippet** (#1298). `commands/surroundWithSnippet.ts` —
+`editor.action.surroundWithSnippet` («Snippets: Surround with Snippet...», `enablement: "!editorReadonly &&
+editorHasSelection"`): сниппеты языка файла, чьё тело берёт выделение (`Snippet.usesSelection` —
+`$TM_SELECTED_TEXT`/`$SELECTION` по разбору тела), без file templates; выбранный — `insertAtSelections`, тот же путь,
+что у Insert Snippet (каждое выделение — свой `TM_SELECTED_TEXT`). `commands/fileTemplateSnippets.ts` —
+`workbench.action.populateFileFromSnippet` («Snippets: Fill File with Snippet»): `getSnippets(undefined, …,
+{ fileTemplateSnippets: true })` — шаблоны всех языков, ряд на пару шаблон × язык, группа на язык (по id, шаблон без
+языка — первой группой); выбор сперва ставит файлу язык шаблона (переменные комментариев — уже его), потом
+`SnippetController2.apply` на весь текст. Отступления: нет подходящих — пикер всё равно открывается с «No snippet
+available» (эталон молчит); шаблон без языка оставляет язык файла (эталон ставит plain text); Surround не берёт file
+templates (эталон берёт, если тело использует выделение).
+
+`snippetCodeActions.ts` — `SnippetCodeActions` эталона: при `editor.snippets.codeActions.enabled` (по умолчанию
+`true`, смена — перерегистрация) два ядровых `CodeActionProvider` на `*`, kind `refactor.surround`. Непустой
+диапазон запроса — до четырёх «Surround With: <имя>» и «More...» (команда Surround); пустой файл — до четырёх
+«Start with: <имя>» (шаблоны его языка) и «Start with Snippet» (команда Fill File). Наш `CodeActionProvider`
+применяет действие по id: провайдер держит последний ответ, действие применяется только к активному редактору того же
+файла и той же `versionId` (эталон кладёт её в workspace edit), — `SnippetController2.apply` на диапазон запроса.
+Отступление: заголовок «Surround With: <имя>» вместо голого имени под заголовком группы — групп в нашем меню нет.
+Провайдер на `*` делает `editorHasCodeActionsProvider` истинным везде — так и в эталоне.
+
 `CompletionService.setSnippetSuggestSupport` — `setSnippetSuggestSupport` эталона: провайдер сниппетов
 спрашивается вместе с зарегистрированными, но **вне их групп** — его пункты не заменяют слова буфера (слова
 приходят, когда нет пунктов других провайдеров) и не прячут их. Триггер-символом не спрашивается (символов не

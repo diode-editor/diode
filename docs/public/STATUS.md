@@ -20,7 +20,8 @@ differently is on [Differences from VS Code](DIFFERENCES.md).
   which are not planned.
 - **Snippets** from extensions, your own (**Snippets: Configure Snippets**, kept per profile) and the
   workspace's (`.diode/*.code-snippets`) are suggested while typing, listed by **Insert Snippet** and expand on Tab
-  with `editor.tabCompletion`; Surround With is not there yet. **File icon themes** are not applied.
+  with `editor.tabCompletion`; **Surround with Snippet** wraps the selection and **Fill File with Snippet** starts a
+  file from a template, both also in the Quick Fix menu (`Ctrl+.`). **File icon themes** are not applied.
 - **Source control extensions.** Built-in git works (diffs, commit graph, staging); an extension
   that brings another version control system has no API to plug into yet.
 - **Notebooks, chat and language model APIs** are not exposed to extensions.

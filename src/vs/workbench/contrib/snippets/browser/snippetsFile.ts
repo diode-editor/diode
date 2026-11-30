@@ -2,6 +2,7 @@ import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc
 
 import { matchGlob } from "../../../../base/common/glob.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
+import { SnippetParser, Variable } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
 /** Reads a snippets file: an extension's by its virtual asset path, a user or workspace one by its path. */
@@ -28,6 +29,7 @@ export function snippetPathOf(uri: Uri): string {
 /** Upstream `Snippet` (`snippetsFile.ts`). */
 export class Snippet {
     public readonly prefixLow: string;
+    private usesSelectionValue: boolean | undefined;
 
     public constructor(
         public readonly isFileTemplate: boolean,
@@ -47,6 +49,12 @@ export class Snippet {
         this.prefixLow = prefix.toLowerCase();
     }
 
+    /** Upstream `usesSelection`: the body has `$TM_SELECTED_TEXT` or `$SELECTION` (Surround with Snippet offers it). */
+    public get usesSelection(): boolean {
+        this.usesSelectionValue ??= usesSelectionVariable(this.body);
+        return this.usesSelectionValue;
+    }
+
     /**
      * Upstream `isFileIncluded`: a pattern with `/` matches the whole path, otherwise the file name; case is
      * ignored. Exclusion wins; with `include`, only a match is in.
@@ -59,6 +67,16 @@ export class Snippet {
         if (this.exclude?.some(matches) === true) return false;
         return this.include?.some(matches) ?? true;
     }
+}
+
+/** Upstream `SnippetBodyInsights.usesSelectionVariable`. */
+function usesSelectionVariable(body: string): boolean {
+    let found = false;
+    new SnippetParser().parse(body).walk((marker) => {
+        found ||= marker instanceof Variable && (marker.name === "SELECTION" || marker.name === "TM_SELECTED_TEXT");
+        return !found;
+    });
+    return found;
 }
 
 interface IJsonSnippet {

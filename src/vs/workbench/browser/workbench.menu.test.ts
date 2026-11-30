@@ -522,9 +522,19 @@ describe("Workbench — editor context menu", () => {
         const labels = getEditorEntries(testApp)
             .filter((e): e is MenuItemEntry => e.type !== "separator")
             .map((e) => e.label);
-        // Language feature items are gated by `editorHas*Provider`, and there are no providers here
-        // (their visibility is covered in `workbench.contextMenu.test.ts`).
-        expect(labels).toEqual(["Change All Occurrences", "Cut", "Copy", "Paste", "Command Palette..."]);
+        // Language feature items are gated by `editorHas*Provider` (their visibility is covered in
+        // `workbench.contextMenu.test.ts`); the only providers here are the snippet code actions, on every file,
+        // as upstream.
+        expect(labels).toEqual([
+            "Change All Occurrences",
+            "Refactor...",
+            "Source Action...",
+            "Quick Fix",
+            "Cut",
+            "Copy",
+            "Paste",
+            "Command Palette...",
+        ]);
     });
 
     it("editor context menu Copy entry runs the copy command", () => {
