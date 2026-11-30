@@ -2,23 +2,22 @@ import { resolve } from "node:path";
 
 import { StyleFlags } from "@tuidom/core/common/styleFlags";
 
-import { bashToolsMissing, BASH_IDE_ID } from "../helpers/bashIdeFixture.ts";
+import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 
-import { defineScenario, repoRoot } from "./framework.ts";
+import { defineScenario } from "./framework.ts";
 
 // Bash from the marketplace: the REAL stock mads-hartmann.bash-ide-vscode (a universal vsix, bash-language-server is a
 // node script inside it) is installed by id. Diagnostics come from the machine's shellcheck, formatting from its
 // shfmt. The demo covers the spec: the SC2086 squiggle, the hover on a function from a sourced file, F12 into that
 // file, completion of an own function and Format Document.
 
-const sampleDir = resolve(repoRoot, "e2e", "fixtures", "bashIdeSample");
-const mainFile = resolve(sampleDir, "main.sh");
+const mainFile = resolve(BASH_IDE_SAMPLE_DIR, "main.sh");
 
 export default defineScenario({
     name: "bash-ide",
     title: "Bash from the marketplace: Bash IDE — shellcheck squiggle, hover, go to definition, completion, shfmt",
-    open: [sampleDir, mainFile],
+    open: [BASH_IDE_SAMPLE_DIR, mainFile],
     installVsix: [BASH_IDE_ID],
     network: true,
     requires: bashToolsMissing,

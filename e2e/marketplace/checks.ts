@@ -24,7 +24,7 @@ import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixtur
 import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
-import { BASH_IDE_ID, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
+import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
@@ -230,14 +230,14 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
     },
     {
         // kind: "proxy-openvsx", universal vsix: bash-language-server is a node script inside it. Its diagnostics are
-        // the machine's `shellcheck` (CI installs it with apt), the hover and F12 are its own tree-sitter analysis.
+        // the machine's `shellcheck` (CI installs it with apt), the hover is its own tree-sitter analysis.
         id: BASH_IDE_ID,
         expectFiles: ["package.json", "out/extension.js", "out/server.js"],
         timeoutMs: 300_000,
         requires: bashToolsMissing,
         run: async (ctx) => {
             const project = join(ctx.root, "bash-project");
-            cpSync(join(FIXTURES, "bashIdeSample"), project, { recursive: true });
+            cpSync(BASH_IDE_SAMPLE_DIR, project, { recursive: true });
             const app = await startHeadlessApp({
                 root: ctx.root,
                 keepRoot: true,
