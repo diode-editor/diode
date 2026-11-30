@@ -67,7 +67,8 @@
   (`server/lemminx-*`, GraalVM native image), как у ruff; Java не нужна. Universal-сборка — только Java-сервер,
   в реестр не взята; `0.30.2026112808` из issue — pre-release. При Java на PATH расширение само выбирает
   Java-сервер из того же vsix (`xml.server.preferBinary: false`, как в VS Code). Тост о телеметрии Red Hat
-  смоук и демо гасят `redhat.telemetry.enabled: false`, как у YAML. Грабли:
+  смоук и демо гасят `redhat.telemetry.enabled: false`, как у YAML. Воркспейс с XSD/DTD расширение на старте
+  спрашивает тостом про Workspace Index (как в VS Code); демо его закрывает. Грабли:
   - **Авто-закрытие рисовалось дважды.** На `>` расширение зовёт `insertSnippet("$0</extra>")` после
     каретки, а сервер ещё и отвечает inline-подсказкой `</extra>`: призрак оставался рядом со вставленным
     тегом, Tab вставил бы его второй раз. Теперь правка, вписавшая в диапазон подсказки ровно её текст,

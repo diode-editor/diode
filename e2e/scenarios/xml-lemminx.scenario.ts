@@ -23,6 +23,8 @@ export default defineScenario({
     rows: 26,
     // Extension host scenarios run a subprocess: Linux only.
     skipOn: ["win32", "darwin"],
+    // The workspace has note.xsd: the extension offers its Workspace Index with a toast over the bottom of the frame.
+    userKeybindings: [{ key: "ctrl+alt+n", command: "notifications.clearAll" }],
     async run(editor) {
         const undercurl = (describe: string): Promise<unknown> =>
             waitUntil(
@@ -41,6 +43,8 @@ export default defineScenario({
         // The unclosed `<item>`: the squiggle and its message in the hover (Ctrl+K Ctrl+U) on line 3.
         await editor.waitForText((t) => t.includes("<item>two"));
         await undercurl("undercurl under the unclosed tag");
+        await editor.waitForText((t) => t.includes("Enable the Workspace Index"), { timeoutMs: 30_000 });
+        await editor.sendKey("Ctrl+Alt+n");
         for (let i = 0; i < 2; i++) await editor.sendKey("ArrowDown");
         for (let i = 0; i < 4; i++) await editor.sendKey("ArrowRight");
         await editor.sendKey("Ctrl+K");
@@ -56,16 +60,18 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("<subject>Reminder</subject>"));
         await undercurl("undercurl under the element the schema does not allow");
 
-        // A new line after `<from>` (line 4), `<` typed: the schema's `body` in the popup.
+        // A new line after `<from>` (line 4), `<b` typed: the schema's `body` in the popup.
         await editor.sendKey("Ctrl+Home");
         for (let i = 0; i < 3; i++) await editor.sendKey("ArrowDown");
         await editor.sendKey("End");
         await editor.sendKey("Enter");
         await editor.sendKey("<");
+        await editor.sendKey("b");
         await editor.waitForNode("#suggestWidget", { timeoutMs: 30_000 });
         await editor.waitForText((t) => t.includes("body"), { timeoutMs: 30_000 });
         await editor.capture("schema-completion");
         await editor.sendKey("Escape");
+        await editor.sendKey("Backspace");
         await editor.sendKey("Backspace");
 
         // `<extra>` typed key by key at the end: the server closes the tag after the caret, once.
