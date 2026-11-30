@@ -38,6 +38,7 @@ import {
     TAILWIND_P4_COLUMN,
     writeTailwindProject,
 } from "../helpers/tailwindFixture.ts";
+import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
@@ -257,6 +258,48 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 for (let i = 0; i < 6; i++) await session.key("ArrowDown");
                 await session.executeCommand("editor.action.showHover");
                 await session.waitForText((t) => t.includes("Prints a greeting for the given name."), {
+                    timeoutMs: 30_000,
+                });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the language server runs on Node.js inside the vsix. The language and the
+        // grammar come from `extensionDependencies` (GraphQL.vscode-graphql-syntax), installed from the registry too.
+        id: GRAPHQL_ID,
+        expectFiles: ["package.json", "out/extension.js"],
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "graphql-project");
+            cpSync(GRAPHQL_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "query.graphql")],
+            });
+            const { session } = app;
+            try {
+                // `pages` is not a field of `Book` in the schema from `.graphqlrc.yml` → undercurl.
+                const frame = await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => f.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from the GraphQL server", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // The dependency's grammar is there: the keyword `query` is not drawn like the brace after the name.
+                const at = findTextCell(frame, "query Shelf {");
+                if (at === null) throw new Error("query.graphql is not on the frame");
+                const fg = (dx: number): number => frame.cells[at.y * frame.cols + at.x + dx].fg;
+                if (fg(0) === fg("query Shelf ".length)) throw new Error("`query` is not highlighted");
+
+                // Hover on `title` (line 3): the type and the description from the schema.
+                await session.key("Ctrl+Home");
+                for (let i = 0; i < 2; i++) await session.key("ArrowDown");
+                await session.key("End");
+                await session.key("ArrowLeft");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("Book.title: String!") && t.includes("The book's title."), {
                     timeoutMs: 30_000,
                 });
             } finally {
