@@ -4,11 +4,6 @@ import { matchGlob } from "../../../../base/common/glob.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
-/** The path a snippet's `include`/`exclude` is matched against. */
-export function snippetPath(uri: Uri): string {
-    return uri.scheme === "file" ? uri.fsPath : uri.path;
-}
-
 /** Reads an extension file by its virtual asset path. */
 export type ExtensionFileReader = (location: string) => Promise<string>;
 
@@ -16,6 +11,11 @@ export type ExtensionFileReader = (location: string) => Promise<string>;
 export function selectorChain(languageId: string): string[] {
     const parts = languageId.split(".");
     return parts.map((_, i) => parts.slice(0, parts.length - i).join("."));
+}
+
+/** What {@link Snippet.isFileIncluded} matches of a document: the file system path, or the path of another scheme. */
+export function snippetPathOf(uri: Uri): string {
+    return uri.scheme === "file" ? uri.fsPath : uri.path;
 }
 
 /** Upstream `Snippet` (`snippetsFile.ts`) of an extension file. */

@@ -126,12 +126,17 @@ export class SnippetsService extends Disposable {
 
     /**
      * Upstream `getSnippets` + `_filterAndSortSnippets` without the usage recency and the disabled snippets (no UI for
-     * either yet): the snippets with a prefix for `languageId` that the file at `path` includes, by source, then name.
+     * either yet): the snippets for `languageId` that the file at `path` includes (any file without one), by source,
+     * then name; those without a prefix only with `includeNoPrefixSnippets`.
      */
-    public async getSnippets(languageId: string, path: string): Promise<Snippet[]> {
+    public async getSnippets(
+        languageId: string,
+        path: string | undefined,
+        options: { readonly includeNoPrefixSnippets?: boolean } = {},
+    ): Promise<Snippet[]> {
         const files = this.filesFor(languageId);
         await Promise.all(files.map((file) => file.load()));
-        return selectSnippets(files, languageId, path);
+        return selectSnippets(files, languageId, path, options.includeNoPrefixSnippets === true);
     }
 
     /**
@@ -141,7 +146,7 @@ export class SnippetsService extends Disposable {
     public getSnippetsSync(languageId: string, path: string): Snippet[] {
         const files = this.filesFor(languageId);
         for (const file of files) void file.load();
-        return selectSnippets(files, languageId, path);
+        return selectSnippets(files, languageId, path, false);
     }
 
     private filesFor(languageId: string): SnippetFile[] {
@@ -152,11 +157,20 @@ export class SnippetsService extends Disposable {
     }
 }
 
-function selectSnippets(files: readonly SnippetFile[], languageId: string, path: string): Snippet[] {
+function selectSnippets(
+    files: readonly SnippetFile[],
+    languageId: string,
+    path: string | undefined,
+    includeNoPrefixSnippets: boolean,
+): Snippet[] {
     const result: Snippet[] = [];
     for (const file of files) file.select(languageId, result);
     return result
-        .filter((snippet) => snippet.prefix !== "" && snippet.isFileIncluded(path))
+        .filter(
+            (snippet) =>
+                (includeNoPrefixSnippets || snippet.prefix !== "") &&
+                (path === undefined || snippet.isFileIncluded(path)),
+        )
         .sort((a, b) => compare(a.source, b.source) || compare(a.name, b.name));
 }
 

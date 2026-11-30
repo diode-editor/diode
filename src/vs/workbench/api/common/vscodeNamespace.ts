@@ -264,7 +264,6 @@ export function buildVscodeNamespace(
         executeCodeActionProvider: (...args) => executeProviders.codeActions(...args),
         executeHoverProvider: (...args) => executeProviders.hovers(...args),
         executeDocumentSymbolProvider: (document) => executeProviders.documentSymbols(document),
-        getActiveTextEditor: () => window.activeTextEditor,
         executeHostCommand: (id, args) => rpc.request("commands.executeCommand", { id, args }),
     });
     const testing = createExtHostTesting(rpc);

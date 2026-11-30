@@ -6,34 +6,17 @@ import { makeStubRpc } from "./testStubRpc.ts";
 import { buildVscodeNamespace } from "./vscodeNamespace.ts";
 import { Uri } from "./vscodeTypes.ts";
 
-describe("vscode.commands: built-in editor.action.insertSnippet", () => {
-    it("[api:commands.executeCommand] sends the snippet for the active editor's selection to the core", async () => {
+describe("vscode.commands: editor.action.insertSnippet", () => {
+    it("[api:commands.executeCommand] is the core's command: the arguments go to it as they are", async () => {
         const stub = makeStubRpc();
-        stub.responder = () => true;
         const { namespace } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
-        const uri = Uri.file("/ws/doc.md").toString();
-        stub.fire("editor.activeEditorChanged", {
-            uri,
-            languageId: "markdown",
-            isDirty: false,
-            selection: { anchorLine: 0, anchorCharacter: 0, activeLine: 0, activeCharacter: 4 },
-        });
-        const document = namespace.window.activeTextEditor?.document as unknown as {
-            applyFull(snapshot: unknown): void;
-        };
-        document.applyFull({ uri, text: "word", version: 3 });
+        const args = { langId: "typescript", name: "For Loop" };
 
-        await namespace.commands.executeCommand("editor.action.insertSnippet", {
-            snippet: "[$TM_SELECTED_TEXT$0](url)",
-        });
+        await namespace.commands.executeCommand("editor.action.insertSnippet", args);
 
-        const insert = stub.requests.find((request) => request.method === "editor.insertSnippet");
-        expect(insert?.params).toMatchObject({
-            uri,
-            version: 3,
-            template: "[$TM_SELECTED_TEXT$0](url)",
-            ranges: [{ start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }],
-        });
+        expect(stub.requests).toEqual([
+            { method: "commands.executeCommand", params: { id: "editor.action.insertSnippet", args: [args] } },
+        ]);
     });
 });
 

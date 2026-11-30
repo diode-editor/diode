@@ -20,7 +20,7 @@ import { EditorServiceDIToken, type IEditorService } from "../../../services/edi
 import { type CompletionService, CompletionServiceDIToken } from "../../suggest/browser/completionService.ts";
 
 import { resolveSnippetCompletion, snippetCompletion } from "./snippetCompletionProvider.ts";
-import { type Snippet, snippetPath } from "./snippetsFile.ts";
+import { type Snippet, snippetPathOf } from "./snippetsFile.ts";
 import { type SnippetsService, SnippetsServiceDIToken } from "./snippetsService.ts";
 
 export const TabCompletionControllerDIToken = token<TabCompletionController>("TabCompletionController");
@@ -89,7 +89,7 @@ export class TabCompletionController implements IContextKeyContributor {
 
         const { viewState } = editor;
         const selection = viewState.selections[0];
-        const all = (): Snippet[] => this.snippets.getSnippetsSync(editor.languageId, snippetPath(editor.uri));
+        const all = (): Snippet[] => this.snippets.getSnippetsSync(editor.languageId, snippetPathOf(editor.uri));
         if (isSelectionCollapsed(selection)) {
             const { line, character } = selection.active;
             const prefix = nonWhitespacePrefix(viewState.document.getLineContent(line), character);
