@@ -41,6 +41,7 @@ import {
 import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
+import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
 
@@ -258,6 +259,43 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText((t) => t.includes("Prints a greeting for the given name."), {
                     timeoutMs: 30_000,
                 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", PLATFORM-SPECIFIC vsix with the native LemMinX binary (`server/lemminx-*`): no Java.
+        // Auto-closing on `>` comes twice from the server, as an `insertSnippet` and as an inline completion: the
+        // inserted tag must not keep the stale ghost text of the same tag next to it.
+        id: XML_ID,
+        expectFiles: ["package.json", "dist/extension.js"],
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "xml-project");
+            cpSync(XML_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "broken.xml")],
+                settings: XML_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                // The unclosed `<item>` → ETagRequired → undercurl.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from LemMinX", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                await session.key("Ctrl+End");
+                // Key by key, as the user types: a paste asks for no inline completion.
+                for (const char of "<extra>") await session.key(char);
+                await session.waitForText((t) => t.includes("<extra></extra>"), { timeoutMs: 30_000 });
+                await session.waitForIdle();
+                if (frameToText(await session.captureFrame()).includes("</extra></extra>")) {
+                    throw new Error("the auto-closed tag is drawn twice");
+                }
             } finally {
                 await app.dispose();
             }

@@ -48,6 +48,11 @@ interface IInlineSession {
     readonly insertText: string;
     /** Upstream `snippetInfo`: accept inserts this template as a snippet. */
     readonly snippet?: string;
+    /**
+     * Length of the line right of the replaced range when the suggestion came. Edits touch the range, not the text
+     * after it, so the range ends this far from the end of the line (upstream `withEdit` grows the range likewise).
+     */
+    readonly tailLength: number;
 }
 
 /**
@@ -359,7 +364,13 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         if (!(item.filterText ?? insertText).startsWith(typed)) return null;
         if (!insertText.startsWith(typed)) return null;
         if (insertText.length === typed.length) return null;
-        return { editor, line: caret.line, startCharacter, ...text };
+        return {
+            editor,
+            line: caret.line,
+            startCharacter,
+            ...text,
+            tailLength: lineContent.length - (item.range?.end.character ?? caret.character),
+        };
     }
 
     /** `null` means the session is broken. The rest of the line RIGHT of the cursor does not count: it shifts right past the ghost. */
@@ -373,6 +384,10 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const typed = lineContent.slice(session.startCharacter, caret.character);
         if (!session.insertText.startsWith(typed)) return null;
         if (session.insertText.length === typed.length) return null;
+        // Upstream `inlineCompletionIsVisible`: an edit put the suggestion's whole text into its range (the XML
+        // extension inserts the closing tag after the caret while its inline completion offers the same tag).
+        if (lineContent.slice(session.startCharacter, lineContent.length - session.tailLength) === session.insertText)
+            return null;
         return caret;
     }
 
