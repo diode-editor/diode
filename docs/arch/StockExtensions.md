@@ -55,6 +55,14 @@
     сам сервер, правки применяются верно.
 
   Смоук — undercurl `Undefined function` (P1010); демо — `intelephense-lsp`.
+- **`mads-hartmann.bash-ide-vscode`** (#1304, сайт#69) — Bash IDE 1.43.2, universal: bash-language-server
+  — node-скрипт `out/server.js` (tree-sitter на WASM), форк через `TransportKind.ipc`, как у Intelephense;
+  работает и на выпущенном 0.21.0, гейта нет. Диагностики — машинный `shellcheck`, Format Document —
+  машинный `shfmt`; без них сервер пишет предупреждение в Output → Bash IDE, остальное живёт. CI ставит
+  оба apt'ом в job `e2e`, локально без них смоук и демо пропускаются (`bashToolsMissing`). Статический
+  разрыв `SnippetTextEdit` — шум `vscode-languageclient`, в матрице он уже `ok`. Рядом с
+  `timonwong.shellcheck` каждая диагностика ShellCheck двоится — так и в VS Code, сказано в readme
+  записи. Смоук — undercurl SC2086 и hover на функции из `source`-файла; демо — `bash-ide`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
