@@ -11,11 +11,16 @@ import type { IExtension } from "../platform/extensions/common/iExtension.ts";
 import type { ServiceAccessor } from "../platform/instantiation/common/diContainer.ts";
 import { KeybindingRegistryDIToken } from "../platform/keybinding/common/keybindingRegistry.ts";
 import type { ILogger } from "../platform/log/common/iLogger.ts";
+import { NULL_LOGGER } from "../platform/log/common/nullLogService.ts";
 import { ExtensionViewWelcomesDIToken } from "../workbench/api/browser/extensionViewWelcomes.ts";
 import { registerExtensionViews } from "../workbench/api/browser/viewsExtensionPoint.ts";
 import { readViewsWelcome } from "../workbench/api/browser/viewsWelcomeExtensionPoint.ts";
 import { ViewsServiceDIToken } from "../workbench/browser/parts/views/viewsService.ts";
 import { WorkbenchComponentDIToken } from "../workbench/browser/workbenchComponent.ts";
+import {
+    type ExtensionFileReader,
+    SnippetsServiceDIToken,
+} from "../workbench/contrib/snippets/browser/snippetsService.ts";
 import { EditorServiceDIToken } from "../workbench/services/editor/common/editorService.ts";
 import { registerExtensionKeybindings } from "../workbench/services/extensions/common/extensionKeybindingContributor.ts";
 import { registerExtensionMenus } from "../workbench/services/extensions/common/extensionMenuContributor.ts";
@@ -39,6 +44,8 @@ export interface IWorkbenchStartupOptions {
     /** Then `targets.folder` is its folder. */
     readonly workspace?: IStartupWorkspace;
     readonly extensions: readonly IExtension[];
+    /** Reads a file of {@link extensions} by its virtual path. */
+    readonly readExtensionFile: ExtensionFileReader;
     readonly extensionsLogger?: ILogger;
 }
 
@@ -82,6 +89,13 @@ export async function startWorkbench(
     accessor
         .get(ExtensionViewWelcomesDIToken)
         .registerContents(readViewsWelcome(options.extensions, options.extensionsLogger));
+    accessor
+        .get(SnippetsServiceDIToken)
+        .registerExtensionSnippets(
+            options.extensions,
+            options.readExtensionFile,
+            options.extensionsLogger ?? NULL_LOGGER,
+        );
 
     // Without an explicit folder the window is empty — no scan of the current directory.
     if (options.workspace !== undefined) {

@@ -145,6 +145,41 @@
 - Не сделано: режим `inline` (попап просто не открывает), провайдерский `suppressSuggestions`,
   retrigger при переходе к новому слову (`_onNewContext`).
 
+### Сниппеты расширений (`contributes.snippets`)
+
+`workbench/contrib/snippets/browser/` — порт `contrib/snippets` эталона (имя эталона; `contrib/snippet` — сессия,
+это другое). `snippetsService.ts`: `registerExtensionSnippets` зовёт `startWorkbench` с набором расширений окна и
+читателем ассетов (`readExtensionFile` из `main.ts`), как `viewsWelcome`; проверки записи — `toValidSnippet` эталона
+(нет `path`; без `language` не `.code-snippets`; неизвестный язык; путь с `..`) — `warn` в лог расширений. Файл,
+названный двумя записями (`javascript` + `javascriptreact`), — один файл двух языков. **Ничего не читается на
+старте**: `getSnippets(language, path)` грузит при первом запросе только файлы, которые могут служить языку
+(язык записи в цепочке `a.b` → `a` или записи без языка), и держит разобранное. `snippetsFile.ts` — формат
+`snippetsFile.ts` эталона (JSONC через `jsonc-parser`, битое — лог и что разобралось; `prefix`/`body` строкой или
+массивом, группы, `scope` через запятую, `include`/`exclude` по имени файла или пути с `/`, без регистра).
+Без `prefix` сниппет хранится (Insert Snippet по имени — следующая задача), в подсказки не идёт. Порядок —
+источник (displayName расширения), потом имя; `_disambiguateSnippets` эталона не перенесён: он сравнивает объекты
+лейблов и никогда не срабатывает. Нет учёта недавних (`snippets.usageTimestamps`) и выключенных сниппетов —
+их UI нет. Набор расширений окна фиксирован: установка, удаление, отключение — после Reload Window, как у
+остальных вкладов.
+
+`snippetCompletionProvider.ts` — `SnippetCompletionProvider` эталона в 0-based: якоря — каждый столбец до слова
+под кареткой (слова целиком пропускаются, символ сразу за словом — якорь) и начало слова; слово — по `wordPattern`
+языка. Сниппет подходит, если текст от якоря до конца слова — подпоследовательность префикса (`isPatternInWord`),
+так `#reg` находит `#region`, а `markdownlint-dis` — `markdownlint-disable`; пробельный якорь — только для префикса
+с пробела. После пробела и на пустой строке — все сниппеты в каретку. Автозакрытый символ справа съедается, если
+префикс — эта пара. Пункт: `label` = префикс, `labelDescription` = имя, `detail` = описание или имя (его и видно
+в ряду попапа), `kind: Snippet`, `sortText` `z-<prefix>`, `InsertAsSnippet` (сессия — как у пункта-сниппета выше),
+документация (`resolve`) — тело без табстопов. Язык — документа (эталон берёт встроенный язык под кареткой).
+
+`CompletionService.setSnippetSuggestSupport` — `setSnippetSuggestSupport` эталона: провайдер сниппетов
+спрашивается вместе с зарегистрированными, но **вне их групп** — его пункты не заменяют слова буфера (слова
+приходят, когда нет пунктов других провайдеров) и не прячут их. Триггер-символом не спрашивается (символов не
+объявляет, `providerFilter`). Настройки дословно эталона: `editor.snippetSuggestions` (`none` и
+`editor.suggest.showSnippets: false` — `kindFilter`: из попапа уходят все пункты `kind: Snippet`, в том числе
+от language server'а, провайдер сниппетов не спрашивается); `top`/`bottom` — `sortGroup` пункта списка
+(tuidom ≥ 0.44), он сравнивается раньше ранга совпадения, как `snippetUpComparator` эталона ставит вид раньше
+счёта.
+
 ### Choice сниппета: эксклюзивный провайдер
 
 `CompletionService.showSimpleSuggestions(provider)` — аналог `showSimpleSuggestions` эталона: попап только с
