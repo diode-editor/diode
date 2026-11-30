@@ -315,10 +315,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const showsSnippets =
             snippetSuggestions !== "none" &&
             this.configuration.get("editor.suggest.showSnippets", { overrideIdentifier: editor.languageId });
-        const snippets =
-            onlyFrom === undefined && triggerCharacter === undefined && showsSnippets
-                ? this.snippetSuggestSupport
-                : undefined;
+        const snippets = triggerCharacter === undefined && showsSnippets ? this.snippetSuggestSupport : undefined;
         const providers =
             onlyFrom !== undefined
                 ? [onlyFrom]

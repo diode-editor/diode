@@ -296,7 +296,7 @@
             "platforms": [
                 "linux"
             ],
-            "note": "waitUntil(closed main.ts reference in the REFERENCES panel) timed out after 120000ms in both e2e passes on ubuntu: main run 45801161074, run 45789149960 (PR #1269, a @tuidom/* bump), run 45725801182 (PR #1270, scrollbar mouse); the scenario waits on tsserver, none of these diffs touch it; other PRs green"
+            "note": "waitUntil(closed main.ts reference in the REFERENCES panel) timed out after 120000ms in both e2e passes on ubuntu: main run 45801161074, run 45789149960 (PR #1269, a @tuidom/* bump), run 45725801182 (PR #1270, scrollbar mouse), run 46333553869 (PR #1331, snippets; e2e green on its two earlier runs); the scenario waits on tsserver, none of these diffs touch it; other PRs green"
         },
         {
             "file": "e2e/scenarios/terminalWordSelection.scenario.ts",
