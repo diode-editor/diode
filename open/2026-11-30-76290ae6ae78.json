@@ -1,0 +1,4797 @@
+{
+  "generatedAt": "2026-11-30T14:52:54.304Z",
+  "commit": "76290ae6ae78",
+  "binaryVersion": "nightly-76290ae",
+  "env": {
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "cores": 4,
+    "memGb": 15,
+    "platform": "linux 7.0.0-1018-aws",
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "ci": true
+  },
+  "floors": {
+    "binary": {
+      "command": "/home/runner/work/diode/diode/dist/diode --version",
+      "medianMs": 57.46797700000002,
+      "samplesMs": [
+        56.27115999999995,
+        56.48415299999999,
+        59.19871699999999,
+        57.46797700000002,
+        66.01302999999996,
+        56.67408499999999,
+        57.596213000000034
+      ]
+    },
+    "node": {
+      "command": "/opt/hostedtoolcache/node/26.12.0/x64/bin/node -e ",
+      "medianMs": 19.834285999999906,
+      "samplesMs": [
+        19.834285999999906,
+        18.061760999999933,
+        21.9670450000001,
+        19.341931000000045,
+        20.723220999999967,
+        22.314184999999952,
+        18.828846
+      ]
+    },
+    "nodeVersion": {
+      "command": "/opt/hostedtoolcache/node/26.12.0/x64/bin/node --version",
+      "medianMs": 2.7850779999999986,
+      "samplesMs": [
+        3.4056130000000167,
+        3.117569000000003,
+        2.9498859999999922,
+        2.7850779999999986,
+        2.71106599999996,
+        2.695667999999955,
+        2.663175000000024
+      ]
+    }
+  },
+  "sizes": [
+    {
+      "key": "small",
+      "kind": "ts",
+      "fixtureBytes": 6159,
+      "fixtureLines": 100,
+      "runs": [
+        {
+          "outcome": "ok",
+          "contentMs": 141.94694100000015,
+          "quietMs": null,
+          "highlightMs": 233.452409,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 316911616,
+          "ladder": {
+            "processStart": 3.53759765625,
+            "nodeBootstrap": 54.746022656254354,
+            "mainStart": 54.79887965625,
+            "configLoaded": 74.14462865625,
+            "keybindingsLoaded": 74.29450265625,
+            "stateLoaded": 74.37016765625,
+            "extensionsScanned": 67.09509165624999,
+            "themesReady": 77.47189865625,
+            "containerCreated": 80.24000965625,
+            "workbenchMounted": 110.07678065625,
+            "firstFrame": 110.05026465625,
+            "workbenchActivated": 115.78820265625,
+            "grammarsPreloaded": 119.61953065625,
+            "fileRead": 121.53246165625,
+            "fileDecoded": 121.56103365625,
+            "documentBuilt": 121.76714065625,
+            "tokenizerReady": 140.27609265625,
+            "filesOpened": 124.86257065625,
+            "frameWithText": 139.64687665625,
+            "frameWithHighlight": 230.22283965625,
+            "extensionsRegistered": 255.08109665625,
+            "extHostActivated": 451.12745165625,
+            "startupComplete": 245.58427465625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 30.861615000000256,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 11.875621000000137,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 6.262488999999732,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 10.32432400000016,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 3.7319949999996425,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.199738000000252,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": true
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 147.46915900000022,
+          "quietMs": null,
+          "highlightMs": 232.02233300000034,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 315596800,
+          "ladder": {
+            "processStart": 4.64111328125,
+            "nodeBootstrap": 60.74084128125105,
+            "mainStart": 60.76453528125,
+            "configLoaded": 80.09932528125,
+            "keybindingsLoaded": 82.82296728125,
+            "stateLoaded": 82.91640928125,
+            "extensionsScanned": 75.87454728125,
+            "themesReady": 86.15515428125,
+            "containerCreated": 88.64253628125,
+            "workbenchMounted": 119.99815928125,
+            "firstFrame": 119.96608428125,
+            "workbenchActivated": 125.52235928125,
+            "grammarsPreloaded": 129.95669228125,
+            "fileRead": 132.06587628124998,
+            "fileDecoded": 132.09442528124998,
+            "documentBuilt": 132.30289528125002,
+            "tokenizerReady": 146.92487128125,
+            "filesOpened": 135.36673728125,
+            "frameWithText": 146.31252728125,
+            "frameWithHighlight": 231.91986428125,
+            "extensionsRegistered": 259.94445428125,
+            "extHostActivated": 443.67017928125,
+            "startupComplete": 249.73976128125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 13.098840999999993,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 7.453377000000273,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 4.65706100000034,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 7.289986000000681,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 8.74081599999954,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.0632120000000214,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 150.77975200000037,
+          "quietMs": null,
+          "highlightMs": 236.01888599999984,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 315596800,
+          "ladder": {
+            "processStart": 8.46923828125,
+            "nodeBootstrap": 60.41771628125571,
+            "mainStart": 60.44113328125,
+            "configLoaded": 74.10110928125,
+            "keybindingsLoaded": 74.20816528125,
+            "stateLoaded": 74.27313028125,
+            "extensionsScanned": 69.03523328125,
+            "themesReady": 78.88504928125,
+            "containerCreated": 81.92320828125,
+            "workbenchMounted": 117.75924128125,
+            "firstFrame": 117.73059628125,
+            "workbenchActivated": 129.82990628125,
+            "grammarsPreloaded": 134.56669728125001,
+            "fileRead": 136.29664828125,
+            "fileDecoded": 136.33101628125002,
+            "documentBuilt": 136.51896828125,
+            "tokenizerReady": 151.12445428125,
+            "filesOpened": 139.37267028125,
+            "frameWithText": 150.57856928125,
+            "frameWithHighlight": 235.76266528125,
+            "extensionsRegistered": 262.61688728125,
+            "extHostActivated": 441.75232828125,
+            "startupComplete": 251.27172728125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 27.31847900000048,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 29.253888000000188,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 12.163373999999749,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 6.8648620000003575,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.777103999999781,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.0086449999998877,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 145.60844400000042,
+          "quietMs": null,
+          "highlightMs": 235.5081739999996,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 314974208,
+          "ladder": {
+            "processStart": 4.516845703125,
+            "nodeBootstrap": 60.21397670314764,
+            "mainStart": 60.236665703125,
+            "configLoaded": 81.490559703125,
+            "keybindingsLoaded": 81.739146703125,
+            "stateLoaded": 81.822550703125,
+            "extensionsScanned": 74.796717703125,
+            "themesReady": 84.758112703125,
+            "containerCreated": 87.541492703125,
+            "workbenchMounted": 117.899959703125,
+            "firstFrame": 117.871444703125,
+            "workbenchActivated": 124.285355703125,
+            "grammarsPreloaded": 127.752516703125,
+            "fileRead": 129.627679703125,
+            "fileDecoded": 129.651886703125,
+            "documentBuilt": 129.816737703125,
+            "tokenizerReady": 144.641940703125,
+            "filesOpened": 132.993070703125,
+            "frameWithText": 144.098351703125,
+            "frameWithHighlight": 234.843666703125,
+            "extensionsRegistered": 262.058009703125,
+            "extHostActivated": 450.547769703125,
+            "startupComplete": 251.136957703125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 26.6726749999998,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 13.324129999999059,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 10.342298999999912,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 12.590530999999828,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 7.991480999999112,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.0722569999998086,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 152.80173500000092,
+          "quietMs": null,
+          "highlightMs": 236.87126500000159,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 314273792,
+          "ladder": {
+            "processStart": 4.968994140625,
+            "nodeBootstrap": 59.302247140643885,
+            "mainStart": 59.326281140625,
+            "configLoaded": 73.356650140625,
+            "keybindingsLoaded": 73.476099140625,
+            "stateLoaded": 73.550719140625,
+            "extensionsScanned": 68.297699140625,
+            "themesReady": 78.255111140625,
+            "containerCreated": 81.365190140625,
+            "workbenchMounted": 117.682509140625,
+            "firstFrame": 117.647001140625,
+            "workbenchActivated": 130.366086140625,
+            "grammarsPreloaded": 134.725546140625,
+            "fileRead": 136.606540140625,
+            "fileDecoded": 136.630490140625,
+            "documentBuilt": 136.790596140625,
+            "tokenizerReady": 152.212132140625,
+            "filesOpened": 140.522859140625,
+            "frameWithText": 151.591279140625,
+            "frameWithHighlight": 235.680441140625,
+            "extensionsRegistered": 260.18381314062503,
+            "extHostActivated": 458.316213140625,
+            "startupComplete": 249.782667140625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 16.143465000001015,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 8.662296000000424,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 8.551681999999346,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 12.054017000000385,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 12.02937700000075,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.224226000000272,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 151.5733939999991,
+          "quietMs": null,
+          "highlightMs": 239.8162659999998,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 317960192,
+          "ladder": {
+            "processStart": 5.4560546875,
+            "nodeBootstrap": 65.84419868749683,
+            "mainStart": 65.8679806875,
+            "configLoaded": 84.6844696875,
+            "keybindingsLoaded": 87.4098406875,
+            "stateLoaded": 87.5276036875,
+            "extensionsScanned": 80.8692256875,
+            "themesReady": 90.8221226875,
+            "containerCreated": 93.3427006875,
+            "workbenchMounted": 124.0677746875,
+            "firstFrame": 124.0394626875,
+            "workbenchActivated": 129.18253368749998,
+            "grammarsPreloaded": 133.43404368749998,
+            "fileRead": 135.3606856875,
+            "fileDecoded": 135.3835276875,
+            "documentBuilt": 135.5917716875,
+            "tokenizerReady": 150.8081626875,
+            "filesOpened": 138.5848466875,
+            "frameWithText": 150.2402746875,
+            "frameWithHighlight": 239.7397306875,
+            "extensionsRegistered": 266.6301916875,
+            "extHostActivated": 444.2551826875,
+            "startupComplete": 254.6365646875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 17.367960999999923,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 10.735378999999739,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 6.155404000000999,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 13.907154999998966,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 5.1554809999997815,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 2.8206650000010995,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 147.57655300000079,
+          "quietMs": null,
+          "highlightMs": 231.5123990000011,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 315625472,
+          "ladder": {
+            "processStart": 6.245361328125,
+            "nodeBootstrap": 59.68110132814036,
+            "mainStart": 59.704787328125,
+            "configLoaded": 78.142544328125,
+            "keybindingsLoaded": 80.983206328125,
+            "stateLoaded": 81.088408328125,
+            "extensionsScanned": 74.504562328125,
+            "themesReady": 84.602621328125,
+            "containerCreated": 87.090248328125,
+            "workbenchMounted": 118.608584328125,
+            "firstFrame": 118.578653328125,
+            "workbenchActivated": 124.214321328125,
+            "grammarsPreloaded": 128.566794328125,
+            "fileRead": 130.534832328125,
+            "fileDecoded": 130.560281328125,
+            "documentBuilt": 130.75460032812498,
+            "tokenizerReady": 145.796951328125,
+            "filesOpened": 133.79850332812498,
+            "frameWithText": 145.172948328125,
+            "frameWithHighlight": 231.461771328125,
+            "extensionsRegistered": 254.853979328125,
+            "extHostActivated": 448.878153328125,
+            "startupComplete": 245.429393328125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 19.84414300000026,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 7.553012999998828,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 10.490764000000127,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 11.773440000000846,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.707242999998925,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.05475800000022,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 152.1738379999988,
+          "quietMs": null,
+          "highlightMs": 230.5929419999993,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 317534208,
+          "ladder": {
+            "processStart": 5.23828125,
+            "nodeBootstrap": 61.066433250001865,
+            "mainStart": 61.08958925,
+            "configLoaded": 86.23330925,
+            "keybindingsLoaded": 86.39391325,
+            "stateLoaded": 86.47400025,
+            "extensionsScanned": 78.70900825,
+            "themesReady": 89.62821025,
+            "containerCreated": 92.49102825,
+            "workbenchMounted": 123.20132625,
+            "firstFrame": 123.17417225,
+            "workbenchActivated": 128.33231425,
+            "grammarsPreloaded": 132.01730625,
+            "fileRead": 133.76856225,
+            "fileDecoded": 133.79659425,
+            "documentBuilt": 134.00485125,
+            "tokenizerReady": 151.37795325,
+            "filesOpened": 137.84607325,
+            "frameWithText": 150.77580625,
+            "frameWithHighlight": 229.58570225,
+            "extensionsRegistered": 253.51458625,
+            "extHostActivated": 459.39673325,
+            "startupComplete": 244.03717425
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 24.851188000000548,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 12.957297000000835,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 6.976705999999467,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 14.36173400000007,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 3.663311000000249,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.0273359999991953,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 161.73859600000105,
+          "quietMs": null,
+          "highlightMs": 266.81991000000016,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 318054400,
+          "ladder": {
+            "processStart": 8.794921875,
+            "nodeBootstrap": 64.7221268749854,
+            "mainStart": 64.749739875,
+            "configLoaded": 90.667673875,
+            "keybindingsLoaded": 90.773803875,
+            "stateLoaded": 90.835717875,
+            "extensionsScanned": 83.481187875,
+            "themesReady": 94.596673875,
+            "containerCreated": 97.579128875,
+            "workbenchMounted": 128.908631875,
+            "firstFrame": 128.880426875,
+            "workbenchActivated": 136.291286875,
+            "grammarsPreloaded": 139.807471875,
+            "fileRead": 141.527885875,
+            "fileDecoded": 141.582817875,
+            "documentBuilt": 141.748694875,
+            "tokenizerReady": 160.963494875,
+            "filesOpened": 144.919479875,
+            "frameWithText": 159.491106875,
+            "frameWithHighlight": 265.380454875,
+            "extensionsRegistered": 292.626829875,
+            "extHostActivated": 524.409795875,
+            "startupComplete": 280.972678875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 32.50943499999994,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 12.268071000002237,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 11.567728999998508,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 23.582425000000512,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 7.00094800000079,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.4064130000006116,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 148.19256999999925,
+          "quietMs": null,
+          "highlightMs": 252.19868999999744,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 319049728,
+          "ladder": {
+            "processStart": 3.91015625,
+            "nodeBootstrap": 56.92130625000573,
+            "mainStart": 56.94881125,
+            "configLoaded": 78.26140025,
+            "keybindingsLoaded": 78.46898425,
+            "stateLoaded": 78.54474925,
+            "extensionsScanned": 71.31359925,
+            "themesReady": 81.65623725,
+            "containerCreated": 84.44087325,
+            "workbenchMounted": 115.86091225,
+            "firstFrame": 115.83393425,
+            "workbenchActivated": 121.44896325,
+            "grammarsPreloaded": 126.05137225,
+            "fileRead": 127.76790725,
+            "fileDecoded": 127.79660825,
+            "documentBuilt": 127.97450725,
+            "tokenizerReady": 145.66492925,
+            "filesOpened": 131.29549325,
+            "frameWithText": 145.03636625,
+            "frameWithHighlight": 251.81040825,
+            "extensionsRegistered": 277.54174725,
+            "extHostActivated": 497.00189125,
+            "startupComplete": 265.84062325
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 27.09695599999759,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 21.736659999998665,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 16.6592270000001,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 13.335377999999764,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.430366000000504,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.8911600000028557,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 153.3883530000021,
+          "quietMs": null,
+          "highlightMs": 252.84699499999988,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 315965440,
+          "ladder": {
+            "processStart": 4.984619140625,
+            "nodeBootstrap": 61.033441140607465,
+            "mainStart": 61.054211140625,
+            "configLoaded": 86.159347140625,
+            "keybindingsLoaded": 86.287920140625,
+            "stateLoaded": 86.352733140625,
+            "extensionsScanned": 79.497850140625,
+            "themesReady": 89.216928140625,
+            "containerCreated": 91.951565140625,
+            "workbenchMounted": 123.917412140625,
+            "firstFrame": 123.888247140625,
+            "workbenchActivated": 129.461374140625,
+            "grammarsPreloaded": 133.970116140625,
+            "fileRead": 135.613287140625,
+            "fileDecoded": 135.637274140625,
+            "documentBuilt": 135.823955140625,
+            "tokenizerReady": 153.127333140625,
+            "filesOpened": 139.438522140625,
+            "frameWithText": 152.500751140625,
+            "frameWithHighlight": 252.580566140625,
+            "extensionsRegistered": 276.430221140625,
+            "extHostActivated": 500.234140140625,
+            "startupComplete": 266.222156140625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 29.351754999999685,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 10.77087400000164,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 13.291545000000042,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 12.56591599999956,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 15.936226999998325,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.2018520000019635,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 167.7668479999993,
+          "quietMs": null,
+          "highlightMs": 257.10456500000146,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 306147328,
+          "ladder": {
+            "processStart": 5.3876953125,
+            "nodeBootstrap": 63.06883031249163,
+            "mainStart": 63.0903973125,
+            "configLoaded": 81.3693733125,
+            "keybindingsLoaded": 82.5631083125,
+            "stateLoaded": 82.6559703125,
+            "extensionsScanned": 76.5432493125,
+            "themesReady": 87.0825093125,
+            "containerCreated": 90.2614443125,
+            "workbenchMounted": 126.8168603125,
+            "firstFrame": 126.7867423125,
+            "workbenchActivated": 140.8500013125,
+            "grammarsPreloaded": 145.9376223125,
+            "fileRead": 147.8236363125,
+            "fileDecoded": 147.8507183125,
+            "documentBuilt": 148.0243543125,
+            "tokenizerReady": 166.2045903125,
+            "filesOpened": 153.1482633125,
+            "frameWithText": 165.5272813125,
+            "frameWithHighlight": 257.01317731250003,
+            "extensionsRegistered": 284.8545533125,
+            "extHostActivated": 489.8902593125,
+            "startupComplete": 271.9357913125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 20.901074999997945,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 9.095054000001255,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 7.230524000002333,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 7.738999999997759,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 7.470083000000159,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 2.8453190000000177,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        }
+      ],
+      "content": {
+        "median": 151.5733939999991,
+        "q1": 147.88456150000002,
+        "q3": 153.0950440000015,
+        "iqr": 5.21048250000149,
+        "min": 145.60844400000042,
+        "max": 167.7668479999993,
+        "count": 11,
+        "noisy": false
+      },
+      "highlight": {
+        "median": 236.87126500000159,
+        "q1": 233.76525349999997,
+        "q3": 252.52284249999866,
+        "iqr": 18.75758899999869,
+        "min": 230.5929419999993,
+        "max": 266.81991000000016,
+        "count": 11,
+        "noisy": false
+      },
+      "ours": {
+        "median": 131.7391079999992,
+        "q1": 128.0502755000001,
+        "q3": 133.2607580000016,
+        "iqr": 5.21048250000149,
+        "min": 125.77415800000051,
+        "max": 147.9325619999994,
+        "count": 11,
+        "noisy": false
+      },
+      "overBinary": {
+        "median": 94.10541699999908,
+        "q1": 90.4165845,
+        "q3": 95.62706700000149,
+        "iqr": 5.21048250000149,
+        "min": 88.1404670000004,
+        "max": 110.29887099999928,
+        "count": 11,
+        "noisy": false
+      },
+      "peakRss": {
+        "median": 315625472,
+        "q1": 315285504,
+        "q3": 317747200,
+        "iqr": 2461696,
+        "min": 306147328,
+        "max": 319049728,
+        "count": 11,
+        "noisy": false
+      },
+      "ladder": {
+        "processStart": {
+          "median": 5.23828125,
+          "q1": 4.8050537109375,
+          "q3": 5.8507080078125,
+          "iqr": 1.045654296875,
+          "min": 3.91015625,
+          "max": 8.794921875,
+          "count": 11,
+          "noisy": false
+        },
+        "nodeBootstrap": {
+          "median": 60.74084128125105,
+          "q1": 59.947539015644,
+          "q3": 62.067631781246746,
+          "iqr": 2.120092765602749,
+          "min": 56.92130625000573,
+          "max": 65.84419868749683,
+          "count": 11,
+          "noisy": false
+        },
+        "mainStart": {
+          "median": 60.76453528125,
+          "q1": 59.970726515625,
+          "q3": 62.08999328125,
+          "iqr": 2.1192667656249995,
+          "min": 56.94881125,
+          "max": 65.8679806875,
+          "count": 11,
+          "noisy": false
+        },
+        "configLoaded": {
+          "median": 81.3693733125,
+          "q1": 78.2019722890625,
+          "q3": 85.4219084140625,
+          "iqr": 7.219936125000004,
+          "min": 73.356650140625,
+          "max": 90.667673875,
+          "count": 11,
+          "noisy": false
+        },
+        "keybindingsLoaded": {
+          "median": 82.5631083125,
+          "q1": 79.7260952890625,
+          "q3": 86.3409166953125,
+          "iqr": 6.614821406250002,
+          "min": 73.476099140625,
+          "max": 90.773803875,
+          "count": 11,
+          "noisy": false
+        },
+        "stateLoaded": {
+          "median": 82.6559703125,
+          "q1": 79.8165787890625,
+          "q3": 86.4133666953125,
+          "iqr": 6.59678790625,
+          "min": 73.550719140625,
+          "max": 90.835717875,
+          "count": 11,
+          "noisy": false
+        },
+        "extensionsScanned": {
+          "median": 75.87454728125,
+          "q1": 72.9090807890625,
+          "q3": 79.1034291953125,
+          "iqr": 6.1943484062500005,
+          "min": 68.297699140625,
+          "max": 83.481187875,
+          "count": 11,
+          "noisy": false
+        },
+        "themesReady": {
+          "median": 86.15515428125,
+          "q1": 83.1294292890625,
+          "q3": 89.42256919531249,
+          "iqr": 6.293139906249991,
+          "min": 78.255111140625,
+          "max": 94.596673875,
+          "count": 11,
+          "noisy": false
+        },
+        "containerCreated": {
+          "median": 88.64253628125,
+          "q1": 85.7655607890625,
+          "q3": 92.2212966953125,
+          "iqr": 6.455735906249998,
+          "min": 81.365190140625,
+          "max": 97.579128875,
+          "count": 11,
+          "noisy": false
+        },
+        "workbenchMounted": {
+          "median": 119.99815928125,
+          "q1": 117.8296004921875,
+          "q3": 123.9925934140625,
+          "iqr": 6.162992921875002,
+          "min": 115.86091225,
+          "max": 128.908631875,
+          "count": 11,
+          "noisy": false
+        },
+        "firstFrame": {
+          "median": 119.96608428125,
+          "q1": 117.80102049218749,
+          "q3": 123.9638549140625,
+          "iqr": 6.162834421875004,
+          "min": 115.83393425,
+          "max": 128.880426875,
+          "count": 11,
+          "noisy": false
+        },
+        "workbenchActivated": {
+          "median": 129.18253368749998,
+          "q1": 124.90385749218751,
+          "q3": 130.09799621093748,
+          "iqr": 5.194138718749969,
+          "min": 121.44896325,
+          "max": 140.8500013125,
+          "count": 11,
+          "noisy": false
+        },
+        "grammarsPreloaded": {
+          "median": 133.43404368749998,
+          "q1": 129.2617433046875,
+          "q3": 134.6461217109375,
+          "iqr": 5.3843784062499935,
+          "min": 126.05137225,
+          "max": 145.9376223125,
+          "count": 11,
+          "noisy": false
+        },
+        "fileRead": {
+          "median": 135.3606856875,
+          "q1": 131.3003543046875,
+          "q3": 136.4515942109375,
+          "iqr": 5.151239906249998,
+          "min": 127.76790725,
+          "max": 147.8236363125,
+          "count": 11,
+          "noisy": false
+        },
+        "fileDecoded": {
+          "median": 135.3835276875,
+          "q1": 131.3273533046875,
+          "q3": 136.4807532109375,
+          "iqr": 5.1533999062500015,
+          "min": 127.79660825,
+          "max": 147.8507183125,
+          "count": 11,
+          "noisy": false
+        },
+        "documentBuilt": {
+          "median": 135.5917716875,
+          "q1": 131.5287478046875,
+          "q3": 136.65478221093753,
+          "iqr": 5.126034406250028,
+          "min": 127.97450725,
+          "max": 148.0243543125,
+          "count": 11,
+          "noisy": false
+        },
+        "tokenizerReady": {
+          "median": 151.12445428125,
+          "q1": 146.3609113046875,
+          "q3": 152.669732640625,
+          "iqr": 6.308821335937495,
+          "min": 144.641940703125,
+          "max": 166.2045903125,
+          "count": 11,
+          "noisy": false
+        },
+        "filesOpened": {
+          "median": 138.5848466875,
+          "q1": 134.5826203046875,
+          "q3": 139.980690640625,
+          "iqr": 5.39807033593749,
+          "min": 131.29549325,
+          "max": 153.1482633125,
+          "count": 11,
+          "noisy": false
+        },
+        "extensionsRegistered": {
+          "median": 262.61688728125,
+          "q1": 260.06413371093754,
+          "q3": 276.98598419531254,
+          "iqr": 16.921850484375,
+          "min": 253.51458625,
+          "max": 292.626829875,
+          "count": 11,
+          "noisy": false
+        },
+        "frameWithText": {
+          "median": 150.57856928125,
+          "q1": 145.7427378046875,
+          "q3": 152.046015140625,
+          "iqr": 6.3032773359375085,
+          "min": 144.098351703125,
+          "max": 165.5272813125,
+          "count": 11,
+          "noisy": false
+        },
+        "frameWithHighlight": {
+          "median": 235.76266528125,
+          "q1": 233.3817654921875,
+          "q3": 252.1954871953125,
+          "iqr": 18.813721703124997,
+          "min": 229.58570225,
+          "max": 265.380454875,
+          "count": 11,
+          "noisy": false
+        },
+        "extHostActivated": {
+          "median": 458.316213140625,
+          "q1": 446.5666680078125,
+          "q3": 493.44607528125005,
+          "iqr": 46.87940727343755,
+          "min": 441.75232828125,
+          "max": 524.409795875,
+          "count": 11,
+          "noisy": false
+        },
+        "startupComplete": {
+          "median": 251.27172728125,
+          "q1": 249.7612142109375,
+          "q3": 266.0313896953125,
+          "iqr": 16.270175484374988,
+          "min": 244.03717425,
+          "max": 280.972678875,
+          "count": 11,
+          "noisy": false
+        }
+      },
+      "boxGap": {
+        "median": 1.3980317499988075,
+        "q1": 1.1835437890630658,
+        "q3": 2.243527906250165,
+        "iqr": 1.0599841171870992,
+        "min": 0.20118271875037408,
+        "max": 3.156203749999264,
+        "count": 11,
+        "noisy": true
+      },
+      "workload": {
+        "insert": {
+          "median": 24.851188000000548,
+          "q1": 18.60605200000009,
+          "q3": 27.207717499999035,
+          "iqr": 8.601665499998944,
+          "min": 13.098840999999993,
+          "max": 32.50943499999994,
+          "count": 11,
+          "noisy": true
+        },
+        "enter": {
+          "median": 10.77087400000164,
+          "q1": 8.87867500000084,
+          "q3": 13.140713499999947,
+          "iqr": 4.262038499999107,
+          "min": 7.453377000000273,
+          "max": 29.253888000000188,
+          "count": 11,
+          "noisy": true
+        },
+        "undoEnter": {
+          "median": 10.342298999999912,
+          "q1": 7.1036150000009,
+          "q3": 11.865551499999128,
+          "iqr": 4.761936499998228,
+          "min": 4.65706100000034,
+          "max": 16.6592270000001,
+          "count": 11,
+          "noisy": true
+        },
+        "undoInsert": {
+          "median": 12.56591599999956,
+          "q1": 9.756219999999303,
+          "q3": 13.621266499999365,
+          "iqr": 3.8650465000000622,
+          "min": 6.8648620000003575,
+          "max": 23.582425000000512,
+          "count": 11,
+          "noisy": true
+        },
+        "save": null,
+        "ctrlEnd": {
+          "median": 7.00094800000079,
+          "q1": 4.742173499999353,
+          "q3": 8.366148499999326,
+          "iqr": 3.623974999999973,
+          "min": 3.663311000000249,
+          "max": 15.936226999998325,
+          "count": 11,
+          "noisy": true
+        },
+        "search": {
+          "median": 3.0632120000000214,
+          "q1": 3.0179904999995415,
+          "q3": 3.3041325000012876,
+          "iqr": 0.28614200000174606,
+          "min": 2.8206650000010995,
+          "max": 4.224226000000272,
+          "count": 11,
+          "noisy": false
+        }
+      },
+      "workloadFailures": [
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed"
+      ]
+    },
+    {
+      "key": "medium",
+      "kind": "ts",
+      "fixtureBytes": 129759,
+      "fixtureLines": 2000,
+      "runs": [
+        {
+          "outcome": "ok",
+          "contentMs": 147.40812599999845,
+          "quietMs": null,
+          "highlightMs": 239.44066300000122,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 323956736,
+          "ladder": {
+            "processStart": 3.928466796875,
+            "nodeBootstrap": 58.48027179687051,
+            "mainStart": 58.500607796875,
+            "configLoaded": 77.647951796875,
+            "keybindingsLoaded": 80.261432796875,
+            "stateLoaded": 80.373547796875,
+            "extensionsScanned": 73.657419796875,
+            "themesReady": 83.586521796875,
+            "containerCreated": 86.050160796875,
+            "workbenchMounted": 116.505114796875,
+            "firstFrame": 116.480690796875,
+            "workbenchActivated": 121.836483796875,
+            "grammarsPreloaded": 126.001543796875,
+            "fileRead": 128.701839796875,
+            "fileDecoded": 128.72780179687499,
+            "documentBuilt": 128.894330796875,
+            "tokenizerReady": 146.315806796875,
+            "filesOpened": 133.394186796875,
+            "frameWithText": 144.672333796875,
+            "frameWithHighlight": 238.197981796875,
+            "extensionsRegistered": 260.225504796875,
+            "extHostActivated": 482.477105796875,
+            "startupComplete": 250.698986796875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 28.289182000000437,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 14.219645000001037,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 7.262599000001501,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 7.824380999998539,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.796091999996861,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.391775000000052,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": true
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 155.16449999999895,
+          "quietMs": null,
+          "highlightMs": 241.57441899999685,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 322891776,
+          "ladder": {
+            "processStart": 3.994140625,
+            "nodeBootstrap": 57.811325624992605,
+            "mainStart": 57.858824625,
+            "configLoaded": 74.781418625,
+            "keybindingsLoaded": 74.993470625,
+            "stateLoaded": 75.083540625,
+            "extensionsScanned": 70.149051625,
+            "themesReady": 79.560553625,
+            "containerCreated": 82.735360625,
+            "workbenchMounted": 118.409281625,
+            "firstFrame": 118.375892625,
+            "workbenchActivated": 125.337072625,
+            "grammarsPreloaded": 134.976696625,
+            "fileRead": 137.866054625,
+            "fileDecoded": 137.897297625,
+            "documentBuilt": 138.089954625,
+            "tokenizerReady": 155.871981625,
+            "filesOpened": 143.592619625,
+            "frameWithText": 154.080998625,
+            "frameWithHighlight": 240.579558625,
+            "extensionsRegistered": 264.008688625,
+            "extHostActivated": 484.073121625,
+            "startupComplete": 254.428670625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 23.70108800000162,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 14.531091000000742,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 14.779235999998491,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 7.104690000000119,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.630760000000009,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.450462999997399,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 150.802929999998,
+          "quietMs": null,
+          "highlightMs": 235.7862959999984,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 323928064,
+          "ladder": {
+            "processStart": 5.1201171875,
+            "nodeBootstrap": 58.113370187493274,
+            "mainStart": 58.1351121875,
+            "configLoaded": 73.2648971875,
+            "keybindingsLoaded": 74.1588371875,
+            "stateLoaded": 74.2584201875,
+            "extensionsScanned": 69.1886341875,
+            "themesReady": 78.2204461875,
+            "containerCreated": 81.2677501875,
+            "workbenchMounted": 116.1385131875,
+            "firstFrame": 116.1162021875,
+            "workbenchActivated": 122.4165201875,
+            "grammarsPreloaded": 132.0761961875,
+            "fileRead": 135.1180511875,
+            "fileDecoded": 135.1434151875,
+            "documentBuilt": 135.2776641875,
+            "tokenizerReady": 151.9010891875,
+            "filesOpened": 139.4311871875,
+            "frameWithText": 150.5258271875,
+            "frameWithHighlight": 235.6793251875,
+            "extensionsRegistered": 260.10279318749997,
+            "extHostActivated": 456.1401891875,
+            "startupComplete": 249.3478701875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 22.600071000000753,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 8.259025999999722,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 7.181792999999743,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 11.661712000000989,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.332532000000356,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.748987999999372,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 157.24287800000093,
+          "quietMs": null,
+          "highlightMs": 245.06395799999882,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 322830336,
+          "ladder": {
+            "processStart": 4.729736328125,
+            "nodeBootstrap": 61.0466243281262,
+            "mainStart": 61.077353328125,
+            "configLoaded": 77.245157328125,
+            "keybindingsLoaded": 77.358511328125,
+            "stateLoaded": 77.429144328125,
+            "extensionsScanned": 73.085555328125,
+            "themesReady": 82.243711328125,
+            "containerCreated": 85.308404328125,
+            "workbenchMounted": 120.339523328125,
+            "firstFrame": 120.313038328125,
+            "workbenchActivated": 127.016863328125,
+            "grammarsPreloaded": 136.240860328125,
+            "fileRead": 138.988705328125,
+            "fileDecoded": 139.017882328125,
+            "documentBuilt": 139.204198328125,
+            "tokenizerReady": 156.799828328125,
+            "filesOpened": 144.893150328125,
+            "frameWithText": 155.338941328125,
+            "frameWithHighlight": 243.164435328125,
+            "extensionsRegistered": 267.973946328125,
+            "extHostActivated": 491.092790328125,
+            "startupComplete": 255.822404328125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 23.414106000000174,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 14.404495999999199,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 5.100807999999233,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 14.337879000002431,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.041702999998961,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.621798999996827,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 146.8307840000016,
+          "quietMs": null,
+          "highlightMs": 236.43124800000078,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 321019904,
+          "ladder": {
+            "processStart": 4.446044921875,
+            "nodeBootstrap": 60.1456639218668,
+            "mainStart": 60.168246921875,
+            "configLoaded": 75.460887921875,
+            "keybindingsLoaded": 78.839332921875,
+            "stateLoaded": 78.933550921875,
+            "extensionsScanned": 72.241503921875,
+            "themesReady": 82.513208921875,
+            "containerCreated": 85.040367921875,
+            "workbenchMounted": 115.937464921875,
+            "firstFrame": 115.910794921875,
+            "workbenchActivated": 120.823950921875,
+            "grammarsPreloaded": 124.915660921875,
+            "fileRead": 127.540105921875,
+            "fileDecoded": 127.571070921875,
+            "documentBuilt": 127.788751921875,
+            "tokenizerReady": 146.415886921875,
+            "filesOpened": 132.919620921875,
+            "frameWithText": 144.347507921875,
+            "frameWithHighlight": 235.589183921875,
+            "extensionsRegistered": 261.274885921875,
+            "extHostActivated": 466.383305921875,
+            "startupComplete": 251.481518921875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 17.14068699999916,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 14.020586999999068,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 5.575118000000657,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 4.553335999997216,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.2248209999997925,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.385171000001719,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 145.7128960000009,
+          "quietMs": null,
+          "highlightMs": 241.57813800000076,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 321634304,
+          "ladder": {
+            "processStart": 4.968017578125,
+            "nodeBootstrap": 59.753651578124845,
+            "mainStart": 59.775685578125,
+            "configLoaded": 78.246103578125,
+            "keybindingsLoaded": 80.817873578125,
+            "stateLoaded": 80.911146578125,
+            "extensionsScanned": 74.868909578125,
+            "themesReady": 84.670974578125,
+            "containerCreated": 87.054037578125,
+            "workbenchMounted": 117.913276578125,
+            "firstFrame": 117.887567578125,
+            "workbenchActivated": 123.050511578125,
+            "grammarsPreloaded": 127.398805578125,
+            "fileRead": 130.28979957812498,
+            "fileDecoded": 130.336478578125,
+            "documentBuilt": 130.542247578125,
+            "tokenizerReady": 147.555969578125,
+            "filesOpened": 134.881951578125,
+            "frameWithText": 145.532832578125,
+            "frameWithHighlight": 241.436710578125,
+            "extensionsRegistered": 266.778747578125,
+            "extHostActivated": 468.559619578125,
+            "startupComplete": 256.660055578125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 25.553889999999228,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 13.427863000000798,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 10.908737000001565,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 8.22049700000207,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 6.562567000000854,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 5.3680810000005295,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 149.8078250000035,
+          "quietMs": null,
+          "highlightMs": 239.78545999999915,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 323596288,
+          "ladder": {
+            "processStart": 4.2470703125,
+            "nodeBootstrap": 56.46054731251206,
+            "mainStart": 56.4907793125,
+            "configLoaded": 68.6892133125,
+            "keybindingsLoaded": 68.8571963125,
+            "stateLoaded": 68.9288783125,
+            "extensionsScanned": 65.3482853125,
+            "themesReady": 73.7527713125,
+            "containerCreated": 76.7299993125,
+            "workbenchMounted": 111.9480213125,
+            "firstFrame": 111.9241523125,
+            "workbenchActivated": 118.6837503125,
+            "grammarsPreloaded": 128.41962731249998,
+            "fileRead": 131.4046163125,
+            "fileDecoded": 131.4356383125,
+            "documentBuilt": 131.6596153125,
+            "tokenizerReady": 150.5456673125,
+            "filesOpened": 137.2631243125,
+            "frameWithText": 148.3676073125,
+            "frameWithHighlight": 239.7288543125,
+            "extensionsRegistered": 262.9709053125,
+            "extHostActivated": 466.9842593125,
+            "startupComplete": 253.2140263125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 16.742033000002266,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 9.927176000004692,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 5.64630799999577,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 10.391657000000123,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 6.934293999998772,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 5.4351539999988745,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 138.30635500000062,
+          "quietMs": null,
+          "highlightMs": 230.54203500000585,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 323493888,
+          "ladder": {
+            "processStart": 4.498046875,
+            "nodeBootstrap": 54.854983874975005,
+            "mainStart": 54.874886875,
+            "configLoaded": 73.455609875,
+            "keybindingsLoaded": 73.589684875,
+            "stateLoaded": 73.659136875,
+            "extensionsScanned": 67.46691287499999,
+            "themesReady": 76.432539875,
+            "containerCreated": 79.191681875,
+            "workbenchMounted": 109.423954875,
+            "firstFrame": 109.399855875,
+            "workbenchActivated": 115.373795875,
+            "grammarsPreloaded": 118.807487875,
+            "fileRead": 121.539448875,
+            "fileDecoded": 121.565851875,
+            "documentBuilt": 121.715332875,
+            "tokenizerReady": 139.274266875,
+            "filesOpened": 126.439827875,
+            "frameWithText": 137.246994875,
+            "frameWithHighlight": 229.911291875,
+            "extensionsRegistered": 251.787693875,
+            "extHostActivated": 468.528488875,
+            "startupComplete": 242.917078875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 37.13156500000332,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 16.03583499999513,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 7.481515999999829,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 4.779629000004206,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 3.8102530000032857,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.139947000003303,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 154.10079699999915,
+          "quietMs": null,
+          "highlightMs": 250.08044399999926,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 322514944,
+          "ladder": {
+            "processStart": 4.323974609375,
+            "nodeBootstrap": 57.66089660936268,
+            "mainStart": 57.679692609375,
+            "configLoaded": 74.125240609375,
+            "keybindingsLoaded": 74.288500609375,
+            "stateLoaded": 74.396295609375,
+            "extensionsScanned": 69.727117609375,
+            "themesReady": 79.165436609375,
+            "containerCreated": 82.149248609375,
+            "workbenchMounted": 117.200457609375,
+            "firstFrame": 117.168014609375,
+            "workbenchActivated": 124.134671609375,
+            "grammarsPreloaded": 133.610822609375,
+            "fileRead": 136.160063609375,
+            "fileDecoded": 136.184361609375,
+            "documentBuilt": 136.342368609375,
+            "tokenizerReady": 154.635446609375,
+            "filesOpened": 141.554913609375,
+            "frameWithText": 152.249598609375,
+            "frameWithHighlight": 249.797581609375,
+            "extensionsRegistered": 272.365974609375,
+            "extHostActivated": 470.475508609375,
+            "startupComplete": 262.542425609375
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 26.926799000000756,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 9.327390999998897,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 9.52357199999824,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 9.25438099999883,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 6.704231000003347,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 4.994414000000688,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 150.83811000000424,
+          "quietMs": null,
+          "highlightMs": 248.36623800000234,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 328339456,
+          "ladder": {
+            "processStart": 4.117431640625,
+            "nodeBootstrap": 55.30898264062125,
+            "mainStart": 55.328081640625,
+            "configLoaded": 71.755533640625,
+            "keybindingsLoaded": 71.936356640625,
+            "stateLoaded": 72.022485640625,
+            "extensionsScanned": 67.31516864062499,
+            "themesReady": 76.832335640625,
+            "containerCreated": 79.920669640625,
+            "workbenchMounted": 114.785508640625,
+            "firstFrame": 114.756895640625,
+            "workbenchActivated": 121.772226640625,
+            "grammarsPreloaded": 131.088232640625,
+            "fileRead": 133.793415640625,
+            "fileDecoded": 133.822045640625,
+            "documentBuilt": 134.004564640625,
+            "tokenizerReady": 151.126082640625,
+            "filesOpened": 138.927637640625,
+            "frameWithText": 149.243352640625,
+            "frameWithHighlight": 247.474480640625,
+            "extensionsRegistered": 269.573709640625,
+            "extHostActivated": 468.294302640625,
+            "startupComplete": 260.509866640625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 19.505989999997837,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 16.334671999997227,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 18.083120000002964,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 6.042869999997492,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 4.453215000001364,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 6.155716000001121,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 144.41308999999455,
+          "quietMs": null,
+          "highlightMs": 228.23830199999793,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 324521984,
+          "ladder": {
+            "processStart": 3.951904296875,
+            "nodeBootstrap": 56.52226329687983,
+            "mainStart": 56.549160296875,
+            "configLoaded": 79.133337296875,
+            "keybindingsLoaded": 79.238386296875,
+            "stateLoaded": 79.295612296875,
+            "extensionsScanned": 72.288878296875,
+            "themesReady": 82.147764296875,
+            "containerCreated": 84.788915296875,
+            "workbenchMounted": 114.767884296875,
+            "firstFrame": 114.743163296875,
+            "workbenchActivated": 120.369764296875,
+            "grammarsPreloaded": 123.779684296875,
+            "fileRead": 126.295056296875,
+            "fileDecoded": 126.315992296875,
+            "documentBuilt": 126.446645296875,
+            "tokenizerReady": 144.036126296875,
+            "filesOpened": 131.403689296875,
+            "frameWithText": 142.579477296875,
+            "frameWithHighlight": 227.719780296875,
+            "extensionsRegistered": 252.133487296875,
+            "extHostActivated": 446.278991296875,
+            "startupComplete": 242.505278296875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 31.396059999999125,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 21.785798000004434,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 7.930455999994592,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 9.211574000000837,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 15.002722000004724,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 3.896906999994826,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 158.0025719999976,
+          "quietMs": null,
+          "highlightMs": 247.26836600000388,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 321671168,
+          "ladder": {
+            "processStart": 5.647705078125,
+            "nodeBootstrap": 60.32828907811199,
+            "mainStart": 60.350588078125,
+            "configLoaded": 78.480077078125,
+            "keybindingsLoaded": 78.690701078125,
+            "stateLoaded": 78.777108078125,
+            "extensionsScanned": 72.124420078125,
+            "themesReady": 83.027696078125,
+            "containerCreated": 86.320052078125,
+            "workbenchMounted": 123.489475078125,
+            "firstFrame": 123.454203078125,
+            "workbenchActivated": 136.008779078125,
+            "grammarsPreloaded": 139.474751078125,
+            "fileRead": 142.334525078125,
+            "fileDecoded": 142.359460078125,
+            "documentBuilt": 142.522245078125,
+            "tokenizerReady": 159.948461078125,
+            "filesOpened": 147.667476078125,
+            "frameWithText": 157.818581078125,
+            "frameWithHighlight": 247.128033078125,
+            "extensionsRegistered": 271.773772078125,
+            "extHostActivated": 470.931262078125,
+            "startupComplete": 261.493611078125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 21.72815499999706,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 14.716826999996556,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 10.4538309999989,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 7.535580000003392,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 3.018138999999792,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 5.245486000007077,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        }
+      ],
+      "content": {
+        "median": 150.802929999998,
+        "q1": 146.27184000000125,
+        "q3": 154.63264849999905,
+        "iqr": 8.360808499997802,
+        "min": 138.30635500000062,
+        "max": 158.0025719999976,
+        "count": 11,
+        "noisy": false
+      },
+      "highlight": {
+        "median": 241.57441899999685,
+        "q1": 236.1087719999996,
+        "q3": 246.16616200000135,
+        "iqr": 10.05739000000176,
+        "min": 228.23830199999793,
+        "max": 250.08044399999926,
+        "count": 11,
+        "noisy": false
+      },
+      "ours": {
+        "median": 130.9686439999981,
+        "q1": 126.43755400000134,
+        "q3": 134.79836249999914,
+        "iqr": 8.360808499997802,
+        "min": 118.47206900000072,
+        "max": 138.1682859999977,
+        "count": 11,
+        "noisy": false
+      },
+      "overBinary": {
+        "median": 93.334952999998,
+        "q1": 88.80386300000123,
+        "q3": 97.16467149999903,
+        "iqr": 8.360808499997802,
+        "min": 80.8383780000006,
+        "max": 100.53459499999758,
+        "count": 11,
+        "noisy": false
+      },
+      "peakRss": {
+        "median": 322891776,
+        "q1": 322093056,
+        "q3": 323762176,
+        "iqr": 1669120,
+        "min": 321019904,
+        "max": 328339456,
+        "count": 11,
+        "noisy": false
+      },
+      "ladder": {
+        "processStart": {
+          "median": 4.446044921875,
+          "q1": 4.1822509765625,
+          "q3": 4.848876953125,
+          "iqr": 0.6666259765625,
+          "min": 3.951904296875,
+          "max": 5.647705078125,
+          "count": 11,
+          "noisy": false
+        },
+        "nodeBootstrap": {
+          "median": 57.811325624992605,
+          "q1": 56.491405304695945,
+          "q3": 59.94965774999582,
+          "iqr": 3.458252445299877,
+          "min": 54.854983874975005,
+          "max": 61.0466243281262,
+          "count": 11,
+          "noisy": false
+        },
+        "mainStart": {
+          "median": 57.858824625,
+          "q1": 56.519969804687506,
+          "q3": 59.97196625,
+          "iqr": 3.4519964453124956,
+          "min": 54.874886875,
+          "max": 61.077353328125,
+          "count": 11,
+          "noisy": false
+        },
+        "configLoaded": {
+          "median": 74.781418625,
+          "q1": 73.36025353125,
+          "q3": 77.745630453125,
+          "iqr": 4.385376921875007,
+          "min": 68.6892133125,
+          "max": 79.133337296875,
+          "count": 11,
+          "noisy": false
+        },
+        "keybindingsLoaded": {
+          "median": 74.993470625,
+          "q1": 73.87426103125,
+          "q3": 78.765017,
+          "iqr": 4.89075596875,
+          "min": 68.8571963125,
+          "max": 80.817873578125,
+          "count": 11,
+          "noisy": false
+        },
+        "stateLoaded": {
+          "median": 75.083540625,
+          "q1": 73.95877853125,
+          "q3": 78.8553295,
+          "iqr": 4.896550968749992,
+          "min": 68.9288783125,
+          "max": 80.911146578125,
+          "count": 11,
+          "noisy": false
+        },
+        "extensionsScanned": {
+          "median": 70.149051625,
+          "q1": 68.32777353124999,
+          "q3": 72.265191109375,
+          "iqr": 3.9374175781250074,
+          "min": 65.3482853125,
+          "max": 74.868909578125,
+          "count": 11,
+          "noisy": false
+        },
+        "themesReady": {
+          "median": 79.560553625,
+          "q1": 77.5263909140625,
+          "q3": 82.378460125,
+          "iqr": 4.8520692109375005,
+          "min": 73.7527713125,
+          "max": 84.670974578125,
+          "count": 11,
+          "noisy": false
+        },
+        "containerCreated": {
+          "median": 82.735360625,
+          "q1": 80.5942099140625,
+          "q3": 85.174386125,
+          "iqr": 4.580176210937495,
+          "min": 76.7299993125,
+          "max": 87.054037578125,
+          "count": 11,
+          "noisy": false
+        },
+        "workbenchMounted": {
+          "median": 116.1385131875,
+          "q1": 114.77669646875,
+          "q3": 118.1612791015625,
+          "iqr": 3.3845826328124957,
+          "min": 109.423954875,
+          "max": 123.489475078125,
+          "count": 11,
+          "noisy": false
+        },
+        "firstFrame": {
+          "median": 116.1162021875,
+          "q1": 114.75002946875,
+          "q3": 118.13173010156251,
+          "iqr": 3.3817006328125103,
+          "min": 109.399855875,
+          "max": 123.454203078125,
+          "count": 11,
+          "noisy": false
+        },
+        "workbenchActivated": {
+          "median": 122.4165201875,
+          "q1": 120.59685760937501,
+          "q3": 124.73587211718751,
+          "iqr": 4.1390145078125045,
+          "min": 115.373795875,
+          "max": 136.008779078125,
+          "count": 11,
+          "noisy": false
+        },
+        "grammarsPreloaded": {
+          "median": 131.088232640625,
+          "q1": 126.15723325,
+          "q3": 134.2937596171875,
+          "iqr": 8.1365263671875,
+          "min": 118.807487875,
+          "max": 139.474751078125,
+          "count": 11,
+          "noisy": false
+        },
+        "fileRead": {
+          "median": 133.793415640625,
+          "q1": 128.91495275,
+          "q3": 137.01305911718748,
+          "iqr": 8.098106367187484,
+          "min": 121.539448875,
+          "max": 142.334525078125,
+          "count": 11,
+          "noisy": false
+        },
+        "fileDecoded": {
+          "median": 133.822045640625,
+          "q1": 128.95377475,
+          "q3": 137.0408296171875,
+          "iqr": 8.087054867187504,
+          "min": 121.565851875,
+          "max": 142.359460078125,
+          "count": 11,
+          "noisy": false
+        },
+        "documentBuilt": {
+          "median": 134.004564640625,
+          "q1": 129.16549975,
+          "q3": 137.21616161718748,
+          "iqr": 8.050661867187472,
+          "min": 121.715332875,
+          "max": 142.522245078125,
+          "count": 11,
+          "noisy": false
+        },
+        "tokenizerReady": {
+          "median": 151.126082640625,
+          "q1": 146.98592825,
+          "q3": 155.25371411718749,
+          "iqr": 8.267785867187484,
+          "min": 139.274266875,
+          "max": 159.948461078125,
+          "count": 11,
+          "noisy": false
+        },
+        "filesOpened": {
+          "median": 138.927637640625,
+          "q1": 133.90078625,
+          "q3": 142.57376661718752,
+          "iqr": 8.672980367187506,
+          "min": 126.439827875,
+          "max": 147.667476078125,
+          "count": 11,
+          "noisy": false
+        },
+        "extensionsRegistered": {
+          "median": 264.008688625,
+          "q1": 260.6888395546875,
+          "q3": 268.773827984375,
+          "iqr": 8.084988429687485,
+          "min": 251.787693875,
+          "max": 272.365974609375,
+          "count": 11,
+          "noisy": false
+        },
+        "frameWithText": {
+          "median": 149.243352640625,
+          "q1": 144.94017025,
+          "q3": 153.1652986171875,
+          "iqr": 8.225128367187494,
+          "min": 137.246994875,
+          "max": 157.818581078125,
+          "count": 11,
+          "noisy": false
+        },
+        "frameWithHighlight": {
+          "median": 240.579558625,
+          "q1": 235.63425455468752,
+          "q3": 245.146234203125,
+          "iqr": 9.511979648437489,
+          "min": 227.719780296875,
+          "max": 249.797581609375,
+          "count": 11,
+          "noisy": false
+        },
+        "extHostActivated": {
+          "median": 468.528488875,
+          "q1": 466.6837826171875,
+          "q3": 470.70338534375,
+          "iqr": 4.019602726562539,
+          "min": 446.278991296875,
+          "max": 491.092790328125,
+          "count": 11,
+          "noisy": false
+        },
+        "startupComplete": {
+          "median": 254.428670625,
+          "q1": 250.41469455468751,
+          "q3": 258.584961109375,
+          "iqr": 8.170266554687487,
+          "min": 242.505278296875,
+          "max": 262.542425609375,
+          "count": 11,
+          "noisy": false
+        }
+      },
+      "boxGap": {
+        "median": 1.440217687503491,
+        "q1": 0.6682314687493118,
+        "q3": 1.842405546871845,
+        "iqr": 1.1741740781225332,
+        "min": 0.18006342187590008,
+        "max": 2.483276078126579,
+        "count": 11,
+        "noisy": true
+      },
+      "workload": {
+        "insert": {
+          "median": 23.414106000000174,
+          "q1": 20.617072499997448,
+          "q3": 26.240344499999992,
+          "iqr": 5.623272000002544,
+          "min": 16.742033000002266,
+          "max": 37.13156500000332,
+          "count": 11,
+          "noisy": true
+        },
+        "enter": {
+          "median": 14.404495999999199,
+          "q1": 11.677519500002745,
+          "q3": 15.376330999995844,
+          "iqr": 3.6988114999930986,
+          "min": 8.259025999999722,
+          "max": 21.785798000004434,
+          "count": 11,
+          "noisy": true
+        },
+        "undoEnter": {
+          "median": 7.930455999994592,
+          "q1": 6.414050499997757,
+          "q3": 10.681284000000232,
+          "iqr": 4.267233500002476,
+          "min": 5.100807999999233,
+          "max": 18.083120000002964,
+          "count": 11,
+          "noisy": true
+        },
+        "undoInsert": {
+          "median": 8.22049700000207,
+          "q1": 6.573779999998806,
+          "q3": 9.823018999999476,
+          "iqr": 3.249239000000671,
+          "min": 4.553335999997216,
+          "max": 14.337879000002431,
+          "count": 11,
+          "noisy": true
+        },
+        "save": null,
+        "ctrlEnd": {
+          "median": 4.453215000001364,
+          "q1": 4.133261999999377,
+          "q3": 6.6333990000021,
+          "iqr": 2.5001370000027237,
+          "min": 3.018138999999792,
+          "max": 15.002722000004724,
+          "count": 11,
+          "noisy": true
+        },
+        "search": {
+          "median": 4.748987999999372,
+          "q1": 4.417816999999559,
+          "q3": 5.306783500003803,
+          "iqr": 0.8889665000042442,
+          "min": 3.896906999994826,
+          "max": 6.155716000001121,
+          "count": 11,
+          "noisy": false
+        }
+      },
+      "workloadFailures": [
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed"
+      ]
+    },
+    {
+      "key": "large",
+      "kind": "ts",
+      "fixtureBytes": 1337759,
+      "fixtureLines": 20000,
+      "runs": [
+        {
+          "outcome": "ok",
+          "contentMs": 162.57241400000203,
+          "quietMs": null,
+          "highlightMs": 247.56824300000153,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 333770752,
+          "ladder": {
+            "processStart": 4.72216796875,
+            "nodeBootstrap": 56.55210196875851,
+            "mainStart": 56.58336796875,
+            "configLoaded": 73.51372096875,
+            "keybindingsLoaded": 73.68242596875,
+            "stateLoaded": 73.77714696875,
+            "extensionsScanned": 68.43860696875001,
+            "themesReady": 78.39060196875,
+            "containerCreated": 81.56212196875,
+            "workbenchMounted": 117.26867996875,
+            "firstFrame": 117.24001396875,
+            "workbenchActivated": 130.01638396875,
+            "grammarsPreloaded": 133.73003696875,
+            "fileRead": 142.59193096875,
+            "fileDecoded": 142.61646296875,
+            "documentBuilt": 142.77855696875,
+            "tokenizerReady": 162.54082196875,
+            "filesOpened": 149.60254596875,
+            "frameWithText": 161.00328796875,
+            "frameWithHighlight": 246.70567296875,
+            "extensionsRegistered": 269.86067896875,
+            "extHostActivated": 526.58558896875,
+            "startupComplete": 259.75643196875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 42.89694099999906,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 23.71381300000212,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 18.749543999998423,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 11.540912000004028,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 10.964329999995243,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 17.63409700000193,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": true
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 165.61067000000185,
+          "quietMs": null,
+          "highlightMs": 249.16213500000595,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 340897792,
+          "ladder": {
+            "processStart": 5.462646484375,
+            "nodeBootstrap": 57.15831048437394,
+            "mainStart": 57.184499484375,
+            "configLoaded": 74.745238484375,
+            "keybindingsLoaded": 74.856056484375,
+            "stateLoaded": 74.924536484375,
+            "extensionsScanned": 71.348821484375,
+            "themesReady": 78.996748484375,
+            "containerCreated": 82.005066484375,
+            "workbenchMounted": 117.128958484375,
+            "firstFrame": 117.074463484375,
+            "workbenchActivated": 123.918546484375,
+            "grammarsPreloaded": 133.315672484375,
+            "fileRead": 145.209438484375,
+            "fileDecoded": 145.240037484375,
+            "documentBuilt": 145.404235484375,
+            "tokenizerReady": 165.151277484375,
+            "filesOpened": 151.653387484375,
+            "frameWithText": 163.391063484375,
+            "frameWithHighlight": 248.863036484375,
+            "extensionsRegistered": 271.220547484375,
+            "extHostActivated": 532.645357484375,
+            "startupComplete": 261.633564484375
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 25.13947100000223,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 17.9778409999999,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 13.735149000000092,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 24.498970000000554,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 14.400211000000127,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 20.894082999999227,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 156.89960900000005,
+          "quietMs": null,
+          "highlightMs": 243.3268090000056,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 336826368,
+          "ladder": {
+            "processStart": 5.33349609375,
+            "nodeBootstrap": 61.85592109375284,
+            "mainStart": 61.87934909375,
+            "configLoaded": 77.04868609375,
+            "keybindingsLoaded": 80.55527909375,
+            "stateLoaded": 80.64929109375,
+            "extensionsScanned": 73.70901509375,
+            "themesReady": 84.24714309375,
+            "containerCreated": 86.73233509375,
+            "workbenchMounted": 117.81607809375,
+            "firstFrame": 117.78831309375,
+            "workbenchActivated": 122.75145109375,
+            "grammarsPreloaded": 127.15040109375,
+            "fileRead": 136.08366309375,
+            "fileDecoded": 136.10952609375,
+            "documentBuilt": 136.26956109375,
+            "tokenizerReady": 155.00345709375,
+            "filesOpened": 142.30157709375,
+            "frameWithText": 153.42819009375,
+            "frameWithHighlight": 242.69775209375,
+            "extensionsRegistered": 265.92277909375,
+            "extHostActivated": 495.31293209375,
+            "startupComplete": 256.23918709375
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 40.17109500000515,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 23.427480999998807,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 23.777435000003607,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 12.67088700000022,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 11.826950000002398,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 18.249293000000762,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 164.7815949999931,
+          "quietMs": null,
+          "highlightMs": 256.6801039999991,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 337944576,
+          "ladder": {
+            "processStart": 8.871337890625,
+            "nodeBootstrap": 61.687791890639346,
+            "mainStart": 61.717998890625,
+            "configLoaded": 73.903014890625,
+            "keybindingsLoaded": 74.496417890625,
+            "stateLoaded": 74.595184890625,
+            "extensionsScanned": 70.292997890625,
+            "themesReady": 79.621368890625,
+            "containerCreated": 82.693229890625,
+            "workbenchMounted": 118.084532890625,
+            "firstFrame": 118.050609890625,
+            "workbenchActivated": 130.673365890625,
+            "grammarsPreloaded": 134.67775089062502,
+            "fileRead": 143.538579890625,
+            "fileDecoded": 143.562618890625,
+            "documentBuilt": 143.707008890625,
+            "tokenizerReady": 164.538322890625,
+            "filesOpened": 150.187441890625,
+            "frameWithText": 162.204910890625,
+            "frameWithHighlight": 255.658581890625,
+            "extensionsRegistered": 278.405550890625,
+            "extHostActivated": 498.342589890625,
+            "startupComplete": 268.498595890625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 30.55570699999953,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 40.61066800000117,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 20.115382999996655,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 31.46209600000293,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 12.274284999999509,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 16.679431999997178,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 153.24823800000013,
+          "quietMs": null,
+          "highlightMs": 240.1427160000021,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 336240640,
+          "ladder": {
+            "processStart": 4.608154296875,
+            "nodeBootstrap": 61.09675129689276,
+            "mainStart": 61.117990296875,
+            "configLoaded": 79.745486296875,
+            "keybindingsLoaded": 79.905430296875,
+            "stateLoaded": 79.976703296875,
+            "extensionsScanned": 72.499726296875,
+            "themesReady": 82.822629296875,
+            "containerCreated": 85.443458296875,
+            "workbenchMounted": 114.514660296875,
+            "firstFrame": 114.489564296875,
+            "workbenchActivated": 119.808149296875,
+            "grammarsPreloaded": 123.931615296875,
+            "fileRead": 132.774228296875,
+            "fileDecoded": 132.797138296875,
+            "documentBuilt": 132.946328296875,
+            "tokenizerReady": 152.244250296875,
+            "filesOpened": 138.940590296875,
+            "frameWithText": 150.092333296875,
+            "frameWithHighlight": 240.082296296875,
+            "extensionsRegistered": 262.307357296875,
+            "extHostActivated": 519.211716296875,
+            "startupComplete": 253.026378296875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 32.457327000003716,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 24.188523999997415,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 14.835103999997955,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 14.11886300000333,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 13.176879999999073,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 12.89513199999783,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 168.75157300000137,
+          "quietMs": null,
+          "highlightMs": 261.2485910000032,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 345882624,
+          "ladder": {
+            "processStart": 5.858642578125,
+            "nodeBootstrap": 63.43156557812472,
+            "mainStart": 63.451305578125,
+            "configLoaded": 81.181791578125,
+            "keybindingsLoaded": 81.338712578125,
+            "stateLoaded": 81.420064578125,
+            "extensionsScanned": 77.915356578125,
+            "themesReady": 85.606060578125,
+            "containerCreated": 88.791794578125,
+            "workbenchMounted": 123.272353578125,
+            "firstFrame": 123.234990578125,
+            "workbenchActivated": 130.16121957812499,
+            "grammarsPreloaded": 139.906723578125,
+            "fileRead": 148.813421578125,
+            "fileDecoded": 148.840004578125,
+            "documentBuilt": 149.003509578125,
+            "tokenizerReady": 167.724241578125,
+            "filesOpened": 154.945426578125,
+            "frameWithText": 165.607760578125,
+            "frameWithHighlight": 261.216216578125,
+            "extensionsRegistered": 283.310061578125,
+            "extHostActivated": 517.724778578125,
+            "startupComplete": 273.643198578125
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 47.43702100000519,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 19.743483000005654,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 28.37570499999856,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 13.533691999997245,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 15.603758999997808,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 34.12324400000216,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 159.77347100000043,
+          "quietMs": null,
+          "highlightMs": 249.14199300000473,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 337031168,
+          "ladder": {
+            "processStart": 5.0732421875,
+            "nodeBootstrap": 60.70862218752154,
+            "mainStart": 60.7277721875,
+            "configLoaded": 71.6053211875,
+            "keybindingsLoaded": 71.7088111875,
+            "stateLoaded": 72.7919701875,
+            "extensionsScanned": 68.8151711875,
+            "themesReady": 77.9932871875,
+            "containerCreated": 80.9300421875,
+            "workbenchMounted": 115.1790651875,
+            "firstFrame": 115.1510921875,
+            "workbenchActivated": 121.8433781875,
+            "grammarsPreloaded": 130.9316531875,
+            "fileRead": 140.1284471875,
+            "fileDecoded": 140.1532861875,
+            "documentBuilt": 140.2888511875,
+            "tokenizerReady": 159.1652761875,
+            "filesOpened": 146.4115421875,
+            "frameWithText": 157.2726461875,
+            "frameWithHighlight": 248.7321391875,
+            "extensionsRegistered": 270.5259111875,
+            "extHostActivated": 494.9433571875,
+            "startupComplete": 261.5705051875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 20.568364999999176,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 20.460036000004038,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 13.671495000002324,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 11.991559000001871,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 20.153659000003245,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 11.036355999996886,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 151.25101399999403,
+          "quietMs": null,
+          "highlightMs": 244.31237699999474,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 337711104,
+          "ladder": {
+            "processStart": 4.648193359375,
+            "nodeBootstrap": 59.84038435938419,
+            "mainStart": 59.861261359375,
+            "configLoaded": 75.678093359375,
+            "keybindingsLoaded": 78.160209359375,
+            "stateLoaded": 78.262674359375,
+            "extensionsScanned": 71.796186359375,
+            "themesReady": 81.467074359375,
+            "containerCreated": 83.907989359375,
+            "workbenchMounted": 113.348739359375,
+            "firstFrame": 113.322619359375,
+            "workbenchActivated": 118.558164359375,
+            "grammarsPreloaded": 123.054385359375,
+            "fileRead": 131.93387035937502,
+            "fileDecoded": 131.959682359375,
+            "documentBuilt": 132.12008935937502,
+            "tokenizerReady": 151.703873359375,
+            "filesOpened": 138.071152359375,
+            "frameWithText": 149.280999359375,
+            "frameWithHighlight": 243.866326359375,
+            "extensionsRegistered": 265.647130359375,
+            "extHostActivated": 549.620201359375,
+            "startupComplete": 256.166620359375
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 41.238680000002205,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 17.65297900000587,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 15.9643600000054,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 20.07329000000027,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 16.968177999995532,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 11.9289740000022,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        }
+      ],
+      "content": {
+        "median": 159.77347100000043,
+        "q1": 155.0739235000001,
+        "q3": 165.19613249999747,
+        "iqr": 10.122208999997383,
+        "min": 151.25101399999403,
+        "max": 168.75157300000137,
+        "count": 7,
+        "noisy": false
+      },
+      "highlight": {
+        "median": 249.14199300000473,
+        "q1": 243.81959300000017,
+        "q3": 252.92111950000253,
+        "iqr": 9.101526500002365,
+        "min": 240.1427160000021,
+        "max": 261.2485910000032,
+        "count": 7,
+        "noisy": false
+      },
+      "ours": {
+        "median": 139.93918500000052,
+        "q1": 135.23963750000019,
+        "q3": 145.36184649999757,
+        "iqr": 10.122208999997383,
+        "min": 131.41672799999412,
+        "max": 148.91728700000147,
+        "count": 7,
+        "noisy": false
+      },
+      "overBinary": {
+        "median": 102.30549400000041,
+        "q1": 97.60594650000007,
+        "q3": 107.72815549999746,
+        "iqr": 10.122208999997383,
+        "min": 93.78303699999401,
+        "max": 111.28359600000135,
+        "count": 7,
+        "noisy": false
+      },
+      "peakRss": {
+        "median": 337711104,
+        "q1": 336928768,
+        "q3": 339421184,
+        "iqr": 2492416,
+        "min": 336240640,
+        "max": 345882624,
+        "count": 7,
+        "noisy": false
+      },
+      "ladder": {
+        "processStart": {
+          "median": 5.33349609375,
+          "q1": 4.8607177734375,
+          "q3": 5.66064453125,
+          "iqr": 0.7999267578125,
+          "min": 4.608154296875,
+          "max": 8.871337890625,
+          "count": 7,
+          "noisy": false
+        },
+        "nodeBootstrap": {
+          "median": 61.09675129689276,
+          "q1": 60.274503273452865,
+          "q3": 61.77185649219609,
+          "iqr": 1.4973532187432284,
+          "min": 57.15831048437394,
+          "max": 63.43156557812472,
+          "count": 7,
+          "noisy": false
+        },
+        "mainStart": {
+          "median": 61.117990296875,
+          "q1": 60.2945167734375,
+          "q3": 61.7986739921875,
+          "iqr": 1.5041572187500023,
+          "min": 57.184499484375,
+          "max": 63.451305578125,
+          "count": 7,
+          "noisy": false
+        },
+        "configLoaded": {
+          "median": 75.678093359375,
+          "q1": 74.3241266875,
+          "q3": 78.39708619531251,
+          "iqr": 4.072959507812513,
+          "min": 71.6053211875,
+          "max": 81.181791578125,
+          "count": 7,
+          "noisy": false
+        },
+        "keybindingsLoaded": {
+          "median": 78.160209359375,
+          "q1": 74.67623718749999,
+          "q3": 80.2303546953125,
+          "iqr": 5.5541175078125065,
+          "min": 71.7088111875,
+          "max": 81.338712578125,
+          "count": 7,
+          "noisy": false
+        },
+        "stateLoaded": {
+          "median": 78.262674359375,
+          "q1": 74.75986068750001,
+          "q3": 80.3129971953125,
+          "iqr": 5.553136507812496,
+          "min": 72.7919701875,
+          "max": 81.420064578125,
+          "count": 7,
+          "noisy": false
+        },
+        "extensionsScanned": {
+          "median": 71.796186359375,
+          "q1": 70.8209096875,
+          "q3": 73.1043706953125,
+          "iqr": 2.283461007812491,
+          "min": 68.8151711875,
+          "max": 77.915356578125,
+          "count": 7,
+          "noisy": false
+        },
+        "themesReady": {
+          "median": 81.467074359375,
+          "q1": 79.3090586875,
+          "q3": 83.5348861953125,
+          "iqr": 4.225827507812497,
+          "min": 77.9932871875,
+          "max": 85.606060578125,
+          "count": 7,
+          "noisy": false
+        },
+        "containerCreated": {
+          "median": 83.907989359375,
+          "q1": 82.3491481875,
+          "q3": 86.0878966953125,
+          "iqr": 3.7387485078124882,
+          "min": 80.9300421875,
+          "max": 88.791794578125,
+          "count": 7,
+          "noisy": false
+        },
+        "workbenchMounted": {
+          "median": 117.128958484375,
+          "q1": 114.8468627421875,
+          "q3": 117.9503054921875,
+          "iqr": 3.1034427499999993,
+          "min": 113.348739359375,
+          "max": 123.272353578125,
+          "count": 7,
+          "noisy": false
+        },
+        "firstFrame": {
+          "median": 117.074463484375,
+          "q1": 114.8203282421875,
+          "q3": 117.91946149218751,
+          "iqr": 3.0991332500000084,
+          "min": 113.322619359375,
+          "max": 123.234990578125,
+          "count": 7,
+          "noisy": false
+        },
+        "workbenchActivated": {
+          "median": 122.75145109375,
+          "q1": 120.82576374218749,
+          "q3": 127.03988303124999,
+          "iqr": 6.214119289062495,
+          "min": 118.558164359375,
+          "max": 130.673365890625,
+          "count": 7,
+          "noisy": false
+        },
+        "grammarsPreloaded": {
+          "median": 130.9316531875,
+          "q1": 125.5410081953125,
+          "q3": 133.9967116875,
+          "iqr": 8.45570349218751,
+          "min": 123.054385359375,
+          "max": 139.906723578125,
+          "count": 7,
+          "noisy": false
+        },
+        "fileRead": {
+          "median": 140.1284471875,
+          "q1": 134.4289456953125,
+          "q3": 144.3740091875,
+          "iqr": 9.9450634921875,
+          "min": 131.93387035937502,
+          "max": 148.813421578125,
+          "count": 7,
+          "noisy": false
+        },
+        "fileDecoded": {
+          "median": 140.1532861875,
+          "q1": 134.4533321953125,
+          "q3": 144.40132818749998,
+          "iqr": 9.947995992187487,
+          "min": 131.959682359375,
+          "max": 148.840004578125,
+          "count": 7,
+          "noisy": false
+        },
+        "documentBuilt": {
+          "median": 140.2888511875,
+          "q1": 134.6079446953125,
+          "q3": 144.55562218749998,
+          "iqr": 9.947677492187466,
+          "min": 132.12008935937502,
+          "max": 149.003509578125,
+          "count": 7,
+          "noisy": false
+        },
+        "tokenizerReady": {
+          "median": 159.1652761875,
+          "q1": 153.6238536953125,
+          "q3": 164.8448001875,
+          "iqr": 11.220946492187494,
+          "min": 151.703873359375,
+          "max": 167.724241578125,
+          "count": 7,
+          "noisy": false
+        },
+        "filesOpened": {
+          "median": 146.4115421875,
+          "q1": 140.6210836953125,
+          "q3": 150.9204146875,
+          "iqr": 10.299330992187492,
+          "min": 138.071152359375,
+          "max": 154.945426578125,
+          "count": 7,
+          "noisy": false
+        },
+        "extensionsRegistered": {
+          "median": 270.5259111875,
+          "q1": 265.78495472656255,
+          "q3": 274.81304918750004,
+          "iqr": 9.028094460937496,
+          "min": 262.307357296875,
+          "max": 283.310061578125,
+          "count": 7,
+          "noisy": false
+        },
+        "frameWithText": {
+          "median": 157.2726461875,
+          "q1": 151.76026169531252,
+          "q3": 162.79798718749998,
+          "iqr": 11.037725492187462,
+          "min": 149.280999359375,
+          "max": 165.607760578125,
+          "count": 7,
+          "noisy": false
+        },
+        "frameWithHighlight": {
+          "median": 248.7321391875,
+          "q1": 243.28203922656252,
+          "q3": 252.2608091875,
+          "iqr": 8.978769960937484,
+          "min": 240.082296296875,
+          "max": 261.216216578125,
+          "count": 7,
+          "noisy": false
+        },
+        "extHostActivated": {
+          "median": 517.724778578125,
+          "q1": 496.8277609921875,
+          "q3": 525.9285368906251,
+          "iqr": 29.100775898437576,
+          "min": 494.9433571875,
+          "max": 549.620201359375,
+          "count": 7,
+          "noisy": false
+        },
+        "startupComplete": {
+          "median": 261.5705051875,
+          "q1": 256.20290372656245,
+          "q3": 265.0660801875,
+          "iqr": 8.863176460937552,
+          "min": 253.026378296875,
+          "max": 273.643198578125,
+          "count": 7,
+          "noisy": false
+        }
+      },
+      "boxGap": {
+        "median": 2.5766841093681023,
+        "q1": 2.360215664063645,
+        "q3": 3.1498585625007394,
+        "iqr": 0.7896428984370942,
+        "min": 1.9700146406190413,
+        "max": 3.471418906250051,
+        "count": 7,
+        "noisy": true
+      },
+      "workload": {
+        "insert": {
+          "median": 32.457327000003716,
+          "q1": 27.84758900000088,
+          "q3": 40.70488750000368,
+          "iqr": 12.857298500002798,
+          "min": 20.568364999999176,
+          "max": 47.43702100000519,
+          "count": 7,
+          "noisy": true
+        },
+        "enter": {
+          "median": 20.460036000004038,
+          "q1": 18.860662000002776,
+          "q3": 23.80800249999811,
+          "iqr": 4.9473404999953345,
+          "min": 17.65297900000587,
+          "max": 40.61066800000117,
+          "count": 7,
+          "noisy": true
+        },
+        "undoEnter": {
+          "median": 15.9643600000054,
+          "q1": 14.285126499999024,
+          "q3": 21.94640900000013,
+          "iqr": 7.661282500001107,
+          "min": 13.671495000002324,
+          "max": 28.37570499999856,
+          "count": 7,
+          "noisy": true
+        },
+        "undoInsert": {
+          "median": 14.11886300000333,
+          "q1": 13.102289499998733,
+          "q3": 22.286130000000412,
+          "iqr": 9.18384050000168,
+          "min": 11.991559000001871,
+          "max": 31.46209600000293,
+          "count": 7,
+          "noisy": true
+        },
+        "save": null,
+        "ctrlEnd": {
+          "median": 14.400211000000127,
+          "q1": 12.725582499999291,
+          "q3": 16.28596849999667,
+          "iqr": 3.5603859999973793,
+          "min": 11.826950000002398,
+          "max": 20.153659000003245,
+          "count": 7,
+          "noisy": true
+        },
+        "search": {
+          "median": 16.679431999997178,
+          "q1": 12.412053000000014,
+          "q3": 19.571687999999995,
+          "iqr": 7.15963499999998,
+          "min": 11.036355999996886,
+          "max": 34.12324400000216,
+          "count": 7,
+          "noisy": true
+        }
+      },
+      "workloadFailures": [
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed"
+      ]
+    },
+    {
+      "key": "xlarge",
+      "kind": "ts",
+      "fixtureBytes": 13777759,
+      "fixtureLines": 200000,
+      "runs": [
+        {
+          "outcome": "ok",
+          "contentMs": 220.04294300000038,
+          "quietMs": null,
+          "highlightMs": 287.69773200000054,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 390918144,
+          "ladder": {
+            "processStart": 3.91162109375,
+            "nodeBootstrap": 55.985425093764206,
+            "mainStart": 56.00725009375,
+            "configLoaded": 69.11068809375,
+            "keybindingsLoaded": 69.25737909375,
+            "stateLoaded": 69.33701309375,
+            "extensionsScanned": 64.92686609375,
+            "themesReady": 73.96963909375,
+            "containerCreated": 77.01011309375,
+            "workbenchMounted": 115.69465909375,
+            "firstFrame": 115.65875809375,
+            "workbenchActivated": 127.24088409375,
+            "grammarsPreloaded": 131.15882509375,
+            "fileRead": 199.58118009375,
+            "fileDecoded": 199.62014709375,
+            "documentBuilt": 199.82634309375,
+            "tokenizerReady": 219.52817009375,
+            "filesOpened": 207.09887809375,
+            "frameWithText": 217.91236909375,
+            "frameWithHighlight": 287.66383809375,
+            "extensionsRegistered": 309.82174309375,
+            "extHostActivated": 877.55559109375,
+            "startupComplete": 299.27536509375
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 35.77268599999661,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 30.134666999998444,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 27.12349600000016,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 48.74262499999895,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 10.08340699999826,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 71.20417199999793,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": true
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 232.57111599999917,
+          "quietMs": null,
+          "highlightMs": 310.73498400000244,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 382152704,
+          "ladder": {
+            "processStart": 5.315185546875,
+            "nodeBootstrap": 63.94070654688403,
+            "mainStart": 63.970238546875,
+            "configLoaded": 82.128692546875,
+            "keybindingsLoaded": 82.262439546875,
+            "stateLoaded": 82.334462546875,
+            "extensionsScanned": 75.672313546875,
+            "themesReady": 86.192951546875,
+            "containerCreated": 89.301236546875,
+            "workbenchMounted": 124.140758546875,
+            "firstFrame": 124.108504546875,
+            "workbenchActivated": 131.10567254687498,
+            "grammarsPreloaded": 140.720370546875,
+            "fileRead": 209.297617546875,
+            "fileDecoded": 209.344617546875,
+            "documentBuilt": 209.617110546875,
+            "tokenizerReady": 231.494788546875,
+            "filesOpened": 217.644092546875,
+            "frameWithText": 229.607421546875,
+            "frameWithHighlight": 310.442092546875,
+            "extensionsRegistered": 332.817875546875,
+            "extHostActivated": 895.245308546875,
+            "startupComplete": 321.991202546875
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 23.91066999999748,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 33.91139099999418,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 11.656387000002724,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 10.770398000000569,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 18.000145999998495,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 74.68514700000378,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 237.71367099999043,
+          "quietMs": null,
+          "highlightMs": 315.51214900000195,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 384663552,
+          "ladder": {
+            "processStart": 7.1728515625,
+            "nodeBootstrap": 71.85665556250024,
+            "mainStart": 71.8779825625,
+            "configLoaded": 88.9419095625,
+            "keybindingsLoaded": 89.0834215625,
+            "stateLoaded": 89.1640785625,
+            "extensionsScanned": 83.8275915625,
+            "themesReady": 93.6578185625,
+            "containerCreated": 96.7015215625,
+            "workbenchMounted": 131.7705885625,
+            "firstFrame": 131.7411585625,
+            "workbenchActivated": 138.8446085625,
+            "grammarsPreloaded": 148.0535405625,
+            "fileRead": 216.3168295625,
+            "fileDecoded": 216.3779195625,
+            "documentBuilt": 216.7141865625,
+            "tokenizerReady": 238.5699875625,
+            "filesOpened": 224.9377315625,
+            "frameWithText": 236.9253785625,
+            "frameWithHighlight": 315.4585655625,
+            "extensionsRegistered": 337.3178505625,
+            "extHostActivated": 932.6806715625,
+            "startupComplete": 327.0621375625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 34.31956800000626,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 35.429252000001725,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 36.98733899999934,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 33.10818100000324,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 13.897074000007706,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 53.82229799999914,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 228.55510399999912,
+          "quietMs": null,
+          "highlightMs": 302.7585909999907,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 389050368,
+          "ladder": {
+            "processStart": 4.7275390625,
+            "nodeBootstrap": 68.31559906248003,
+            "mainStart": 68.34334606249999,
+            "configLoaded": 80.1315740625,
+            "keybindingsLoaded": 80.4727080625,
+            "stateLoaded": 80.5629510625,
+            "extensionsScanned": 77.0676110625,
+            "themesReady": 85.4969450625,
+            "containerCreated": 88.4653170625,
+            "workbenchMounted": 123.3237050625,
+            "firstFrame": 123.2946100625,
+            "workbenchActivated": 129.5715040625,
+            "grammarsPreloaded": 138.9500350625,
+            "fileRead": 207.4895560625,
+            "fileDecoded": 207.5454380625,
+            "documentBuilt": 207.8423070625,
+            "tokenizerReady": 230.4937720625,
+            "filesOpened": 216.1333640625,
+            "frameWithText": 228.4001780625,
+            "frameWithHighlight": 302.7030430625,
+            "extensionsRegistered": 324.6340210625,
+            "extHostActivated": 869.1144830625,
+            "startupComplete": 314.4980170625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 25.622246999992058,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 33.432482999996864,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 19.11146899999585,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 21.026769000003696,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 9.659564999994473,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 69.81997600001341,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 219.93793699999515,
+          "quietMs": null,
+          "highlightMs": 294.5207559999981,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 389337088,
+          "ladder": {
+            "processStart": 5.53515625,
+            "nodeBootstrap": 67.67004024999915,
+            "mainStart": 67.68940325,
+            "configLoaded": 90.22994125,
+            "keybindingsLoaded": 90.33013525,
+            "stateLoaded": 90.38378525,
+            "extensionsScanned": 84.23296925,
+            "themesReady": 93.11369725,
+            "containerCreated": 95.78530425,
+            "workbenchMounted": 125.24733125,
+            "firstFrame": 125.22064325,
+            "workbenchActivated": 130.60463325,
+            "grammarsPreloaded": 134.69106325,
+            "fileRead": 195.24078825,
+            "fileDecoded": 195.29049825,
+            "documentBuilt": 195.55288825,
+            "tokenizerReady": 219.00015925,
+            "filesOpened": 203.50174225,
+            "frameWithText": 217.47856225,
+            "frameWithHighlight": 294.15879425,
+            "extensionsRegistered": 315.51379225,
+            "extHostActivated": 889.76764225,
+            "startupComplete": 305.72250925
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 34.02068800000416,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 20.680022999993525,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 9.250510000012582,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 13.732992000004742,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 13.270011000000522,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 85.73185099998955,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 240.28890800000227,
+          "quietMs": null,
+          "highlightMs": 313.38367900000594,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 389935104,
+          "ladder": {
+            "processStart": 8.593994140625,
+            "nodeBootstrap": 75.68645714060403,
+            "mainStart": 75.705113140625,
+            "configLoaded": 89.550626140625,
+            "keybindingsLoaded": 89.658924140625,
+            "stateLoaded": 89.725516140625,
+            "extensionsScanned": 86.441118140625,
+            "themesReady": 94.304264140625,
+            "containerCreated": 97.178001140625,
+            "workbenchMounted": 131.96312514062498,
+            "firstFrame": 131.932155140625,
+            "workbenchActivated": 138.631725140625,
+            "grammarsPreloaded": 147.634000140625,
+            "fileRead": 216.882774140625,
+            "fileDecoded": 216.924015140625,
+            "documentBuilt": 217.133259140625,
+            "tokenizerReady": 238.165728140625,
+            "filesOpened": 224.275772140625,
+            "frameWithText": 236.582300140625,
+            "frameWithHighlight": 313.331002140625,
+            "extensionsRegistered": 334.169055140625,
+            "extHostActivated": 907.031178140625,
+            "startupComplete": 325.036014140625
+          },
+          "workload": [
+            {
+              "key": "insert",
+              "latencyMs": 21.69181400000525,
+              "outcome": "ok"
+            },
+            {
+              "key": "enter",
+              "latencyMs": 22.554260000004433,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoEnter",
+              "latencyMs": 14.779951999997138,
+              "outcome": "ok"
+            },
+            {
+              "key": "undoInsert",
+              "latencyMs": 16.155828000002657,
+              "outcome": "ok"
+            },
+            {
+              "key": "save",
+              "latencyMs": null,
+              "outcome": "skipped"
+            },
+            {
+              "key": "ctrlEnd",
+              "latencyMs": 21.528585000007297,
+              "outcome": "ok"
+            },
+            {
+              "key": "search",
+              "latencyMs": 69.85131299999193,
+              "outcome": "ok"
+            }
+          ],
+          "workloadOutcome": "failed",
+          "workloadError": null,
+          "warmup": false
+        }
+      ],
+      "content": {
+        "median": 232.57111599999917,
+        "q1": 228.55510399999912,
+        "q3": 237.71367099999043,
+        "iqr": 9.158566999991308,
+        "min": 219.93793699999515,
+        "max": 240.28890800000227,
+        "count": 5,
+        "noisy": false
+      },
+      "highlight": {
+        "median": 310.73498400000244,
+        "q1": 302.7585909999907,
+        "q3": 313.38367900000594,
+        "iqr": 10.62508800001524,
+        "min": 294.5207559999981,
+        "max": 315.51214900000195,
+        "count": 5,
+        "noisy": false
+      },
+      "ours": {
+        "median": 212.73682999999926,
+        "q1": 208.7208179999992,
+        "q3": 217.87938499999052,
+        "iqr": 9.158566999991308,
+        "min": 200.10365099999524,
+        "max": 220.45462200000236,
+        "count": 5,
+        "noisy": false
+      },
+      "overBinary": {
+        "median": 175.10313899999915,
+        "q1": 171.0871269999991,
+        "q3": 180.2456939999904,
+        "iqr": 9.158566999991308,
+        "min": 162.46995999999513,
+        "max": 182.82093100000225,
+        "count": 5,
+        "noisy": false
+      },
+      "peakRss": {
+        "median": 389050368,
+        "q1": 384663552,
+        "q3": 389337088,
+        "iqr": 4673536,
+        "min": 382152704,
+        "max": 389935104,
+        "count": 5,
+        "noisy": false
+      },
+      "ladder": {
+        "processStart": {
+          "median": 5.53515625,
+          "q1": 5.315185546875,
+          "q3": 7.1728515625,
+          "iqr": 1.857666015625,
+          "min": 4.7275390625,
+          "max": 8.593994140625,
+          "count": 5,
+          "noisy": true
+        },
+        "nodeBootstrap": {
+          "median": 68.31559906248003,
+          "q1": 67.67004024999915,
+          "q3": 71.85665556250024,
+          "iqr": 4.18661531250109,
+          "min": 63.94070654688403,
+          "max": 75.68645714060403,
+          "count": 5,
+          "noisy": false
+        },
+        "mainStart": {
+          "median": 68.34334606249999,
+          "q1": 67.68940325,
+          "q3": 71.8779825625,
+          "iqr": 4.188579312499996,
+          "min": 63.970238546875,
+          "max": 75.705113140625,
+          "count": 5,
+          "noisy": false
+        },
+        "configLoaded": {
+          "median": 88.9419095625,
+          "q1": 82.128692546875,
+          "q3": 89.550626140625,
+          "iqr": 7.421933593749998,
+          "min": 80.1315740625,
+          "max": 90.22994125,
+          "count": 5,
+          "noisy": false
+        },
+        "keybindingsLoaded": {
+          "median": 89.0834215625,
+          "q1": 82.262439546875,
+          "q3": 89.658924140625,
+          "iqr": 7.396484593750003,
+          "min": 80.4727080625,
+          "max": 90.33013525,
+          "count": 5,
+          "noisy": false
+        },
+        "stateLoaded": {
+          "median": 89.1640785625,
+          "q1": 82.334462546875,
+          "q3": 89.725516140625,
+          "iqr": 7.3910535937500015,
+          "min": 80.5629510625,
+          "max": 90.38378525,
+          "count": 5,
+          "noisy": false
+        },
+        "extensionsScanned": {
+          "median": 83.8275915625,
+          "q1": 77.0676110625,
+          "q3": 84.23296925,
+          "iqr": 7.16535818749999,
+          "min": 75.672313546875,
+          "max": 86.441118140625,
+          "count": 5,
+          "noisy": false
+        },
+        "themesReady": {
+          "median": 93.11369725,
+          "q1": 86.192951546875,
+          "q3": 93.6578185625,
+          "iqr": 7.464867015625003,
+          "min": 85.4969450625,
+          "max": 94.304264140625,
+          "count": 5,
+          "noisy": false
+        },
+        "containerCreated": {
+          "median": 95.78530425,
+          "q1": 89.301236546875,
+          "q3": 96.7015215625,
+          "iqr": 7.400285015625002,
+          "min": 88.4653170625,
+          "max": 97.178001140625,
+          "count": 5,
+          "noisy": false
+        },
+        "workbenchMounted": {
+          "median": 125.24733125,
+          "q1": 124.140758546875,
+          "q3": 131.7705885625,
+          "iqr": 7.629830015624989,
+          "min": 123.3237050625,
+          "max": 131.96312514062498,
+          "count": 5,
+          "noisy": false
+        },
+        "firstFrame": {
+          "median": 125.22064325,
+          "q1": 124.108504546875,
+          "q3": 131.7411585625,
+          "iqr": 7.632654015625008,
+          "min": 123.2946100625,
+          "max": 131.932155140625,
+          "count": 5,
+          "noisy": false
+        },
+        "workbenchActivated": {
+          "median": 131.10567254687498,
+          "q1": 130.60463325,
+          "q3": 138.631725140625,
+          "iqr": 8.027091890625002,
+          "min": 129.5715040625,
+          "max": 138.8446085625,
+          "count": 5,
+          "noisy": false
+        },
+        "grammarsPreloaded": {
+          "median": 140.720370546875,
+          "q1": 138.9500350625,
+          "q3": 147.634000140625,
+          "iqr": 8.683965078124999,
+          "min": 134.69106325,
+          "max": 148.0535405625,
+          "count": 5,
+          "noisy": false
+        },
+        "fileRead": {
+          "median": 209.297617546875,
+          "q1": 207.4895560625,
+          "q3": 216.3168295625,
+          "iqr": 8.827273500000018,
+          "min": 195.24078825,
+          "max": 216.882774140625,
+          "count": 5,
+          "noisy": false
+        },
+        "fileDecoded": {
+          "median": 209.344617546875,
+          "q1": 207.5454380625,
+          "q3": 216.3779195625,
+          "iqr": 8.8324815,
+          "min": 195.29049825,
+          "max": 216.924015140625,
+          "count": 5,
+          "noisy": false
+        },
+        "documentBuilt": {
+          "median": 209.617110546875,
+          "q1": 207.8423070625,
+          "q3": 216.7141865625,
+          "iqr": 8.871879500000006,
+          "min": 195.55288825,
+          "max": 217.133259140625,
+          "count": 5,
+          "noisy": false
+        },
+        "tokenizerReady": {
+          "median": 231.494788546875,
+          "q1": 230.4937720625,
+          "q3": 238.165728140625,
+          "iqr": 7.6719560781249925,
+          "min": 219.00015925,
+          "max": 238.5699875625,
+          "count": 5,
+          "noisy": false
+        },
+        "filesOpened": {
+          "median": 217.644092546875,
+          "q1": 216.1333640625,
+          "q3": 224.275772140625,
+          "iqr": 8.142408078125015,
+          "min": 203.50174225,
+          "max": 224.9377315625,
+          "count": 5,
+          "noisy": false
+        },
+        "extensionsRegistered": {
+          "median": 332.817875546875,
+          "q1": 324.6340210625,
+          "q3": 334.169055140625,
+          "iqr": 9.535034078125022,
+          "min": 315.51379225,
+          "max": 337.3178505625,
+          "count": 5,
+          "noisy": false
+        },
+        "frameWithText": {
+          "median": 229.607421546875,
+          "q1": 228.4001780625,
+          "q3": 236.582300140625,
+          "iqr": 8.18212207812499,
+          "min": 217.47856225,
+          "max": 236.9253785625,
+          "count": 5,
+          "noisy": false
+        },
+        "frameWithHighlight": {
+          "median": 310.442092546875,
+          "q1": 302.7030430625,
+          "q3": 313.331002140625,
+          "iqr": 10.627959078125002,
+          "min": 294.15879425,
+          "max": 315.4585655625,
+          "count": 5,
+          "noisy": false
+        },
+        "extHostActivated": {
+          "median": 895.245308546875,
+          "q1": 889.76764225,
+          "q3": 907.031178140625,
+          "iqr": 17.263535890625008,
+          "min": 869.1144830625,
+          "max": 932.6806715625,
+          "count": 5,
+          "noisy": false
+        },
+        "startupComplete": {
+          "median": 321.991202546875,
+          "q1": 314.4980170625,
+          "q3": 325.036014140625,
+          "iqr": 10.537997078124988,
+          "min": 305.72250925,
+          "max": 327.0621375625,
+          "count": 5,
+          "noisy": false
+        }
+      },
+      "boxGap": {
+        "median": 2.459374749995135,
+        "q1": 0.7882924374904405,
+        "q3": 2.9636944531241625,
+        "iqr": 2.175402015633722,
+        "min": 0.1549259374991152,
+        "max": 3.7066078593772716,
+        "count": 5,
+        "noisy": true
+      },
+      "workload": {
+        "insert": {
+          "median": 25.622246999992058,
+          "q1": 23.91066999999748,
+          "q3": 34.02068800000416,
+          "iqr": 10.110018000006676,
+          "min": 21.69181400000525,
+          "max": 34.31956800000626,
+          "count": 5,
+          "noisy": true
+        },
+        "enter": {
+          "median": 33.432482999996864,
+          "q1": 22.554260000004433,
+          "q3": 33.91139099999418,
+          "iqr": 11.35713099998975,
+          "min": 20.680022999993525,
+          "max": 35.429252000001725,
+          "count": 5,
+          "noisy": true
+        },
+        "undoEnter": {
+          "median": 14.779951999997138,
+          "q1": 11.656387000002724,
+          "q3": 19.11146899999585,
+          "iqr": 7.455081999993126,
+          "min": 9.250510000012582,
+          "max": 36.98733899999934,
+          "count": 5,
+          "noisy": true
+        },
+        "undoInsert": {
+          "median": 16.155828000002657,
+          "q1": 13.732992000004742,
+          "q3": 21.026769000003696,
+          "iqr": 7.293776999998954,
+          "min": 10.770398000000569,
+          "max": 33.10818100000324,
+          "count": 5,
+          "noisy": true
+        },
+        "save": null,
+        "ctrlEnd": {
+          "median": 13.897074000007706,
+          "q1": 13.270011000000522,
+          "q3": 18.000145999998495,
+          "iqr": 4.730134999997972,
+          "min": 9.659564999994473,
+          "max": 21.528585000007297,
+          "count": 5,
+          "noisy": true
+        },
+        "search": {
+          "median": 69.85131299999193,
+          "q1": 69.81997600001341,
+          "q3": 74.68514700000378,
+          "iqr": 4.865170999990369,
+          "min": 53.82229799999914,
+          "max": 85.73185099998955,
+          "count": 5,
+          "noisy": false
+        }
+      },
+      "workloadFailures": [
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "failed"
+      ]
+    },
+    {
+      "key": "log500m",
+      "kind": "log",
+      "fixtureBytes": 521477377,
+      "fixtureLines": 5295839,
+      "runs": [
+        {
+          "outcome": "ok",
+          "contentMs": 159.5815020000009,
+          "quietMs": 816.0117930000124,
+          "highlightMs": null,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 340164608,
+          "ladder": {
+            "processStart": 4.313232421875,
+            "nodeBootstrap": 58.342719421867514,
+            "mainStart": 58.362979421875,
+            "configLoaded": 74.686132421875,
+            "keybindingsLoaded": 75.670294421875,
+            "stateLoaded": 75.767657421875,
+            "extensionsScanned": 69.798429421875,
+            "themesReady": 79.693395421875,
+            "containerCreated": 82.778688421875,
+            "workbenchMounted": 117.281734421875,
+            "firstFrame": 117.256377421875,
+            "workbenchActivated": 123.407338421875,
+            "grammarsPreloaded": 130.46611142187498,
+            "fileRead": 137.922120421875,
+            "fileDecoded": 137.943987421875,
+            "documentBuilt": 138.020350421875,
+            "tokenizerReady": null,
+            "filesOpened": 149.198579421875,
+            "frameWithText": 159.686024421875,
+            "frameWithHighlight": null,
+            "extensionsRegistered": 196.612992421875,
+            "extHostActivated": 336.478951421875,
+            "startupComplete": 185.368291421875
+          },
+          "workload": [],
+          "workloadOutcome": "skipped",
+          "workloadError": null,
+          "warmup": true
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 154.13473199999135,
+          "quietMs": 846.9458849999937,
+          "highlightMs": null,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 365367296,
+          "ladder": {
+            "processStart": 3.935302734375,
+            "nodeBootstrap": 59.75852573438897,
+            "mainStart": 59.784996734375,
+            "configLoaded": 74.512565734375,
+            "keybindingsLoaded": 77.325189734375,
+            "stateLoaded": 77.425906734375,
+            "extensionsScanned": 71.278299734375,
+            "themesReady": 80.875927734375,
+            "containerCreated": 83.288127734375,
+            "workbenchMounted": 112.833804734375,
+            "firstFrame": 112.808839734375,
+            "workbenchActivated": 117.865919734375,
+            "grammarsPreloaded": 119.957776734375,
+            "fileRead": 127.031123734375,
+            "fileDecoded": 127.074570734375,
+            "documentBuilt": 127.156945734375,
+            "tokenizerReady": null,
+            "filesOpened": 140.159597734375,
+            "frameWithText": 150.309560734375,
+            "frameWithHighlight": null,
+            "extensionsRegistered": 187.822990734375,
+            "extHostActivated": 337.035841734375,
+            "startupComplete": 176.282098734375
+          },
+          "workload": [],
+          "workloadOutcome": "skipped",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 152.96396300000197,
+          "quietMs": 848.9422369999957,
+          "highlightMs": null,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 380252160,
+          "ladder": {
+            "processStart": 4.048095703125,
+            "nodeBootstrap": 58.98426670313347,
+            "mainStart": 59.007466703125,
+            "configLoaded": 76.980838703125,
+            "keybindingsLoaded": 79.616824703125,
+            "stateLoaded": 79.705912703125,
+            "extensionsScanned": 70.392379703125,
+            "themesReady": 82.797771703125,
+            "containerCreated": 85.101606703125,
+            "workbenchMounted": 115.482923703125,
+            "firstFrame": 115.460583703125,
+            "workbenchActivated": 120.223445703125,
+            "grammarsPreloaded": 122.350686703125,
+            "fileRead": 129.305759703125,
+            "fileDecoded": 129.32484870312499,
+            "documentBuilt": 129.410950703125,
+            "tokenizerReady": null,
+            "filesOpened": 141.963515703125,
+            "frameWithText": 152.701894703125,
+            "frameWithHighlight": null,
+            "extensionsRegistered": 185.238315703125,
+            "extHostActivated": 328.322975703125,
+            "startupComplete": 175.798484703125
+          },
+          "workload": [],
+          "workloadOutcome": "skipped",
+          "workloadError": null,
+          "warmup": false
+        },
+        {
+          "outcome": "ok",
+          "contentMs": 147.77894299999753,
+          "quietMs": 841.6680930000002,
+          "highlightMs": null,
+          "exitCode": null,
+          "signal": null,
+          "peakRssBytes": 372391936,
+          "ladder": {
+            "processStart": 3.83203125,
+            "nodeBootstrap": 54.28808925001067,
+            "mainStart": 54.30801825,
+            "configLoaded": 69.92542625,
+            "keybindingsLoaded": 72.77445925,
+            "stateLoaded": 72.86794325,
+            "extensionsScanned": 65.90174525,
+            "themesReady": 76.21992525,
+            "containerCreated": 78.53073525,
+            "workbenchMounted": 108.09256525,
+            "firstFrame": 108.06947525,
+            "workbenchActivated": 112.91651625,
+            "grammarsPreloaded": 115.04663525,
+            "fileRead": 122.32702825,
+            "fileDecoded": 122.35224725,
+            "documentBuilt": 122.44539125,
+            "tokenizerReady": null,
+            "filesOpened": 135.05975225,
+            "frameWithText": 145.32270625,
+            "frameWithHighlight": null,
+            "extensionsRegistered": 179.15117725,
+            "extHostActivated": 335.08591625,
+            "startupComplete": 169.06002325
+          },
+          "workload": [],
+          "workloadOutcome": "skipped",
+          "workloadError": null,
+          "warmup": false
+        }
+      ],
+      "content": {
+        "median": 152.96396300000197,
+        "q1": 150.37145299999975,
+        "q3": 153.54934749999666,
+        "iqr": 3.17789449999691,
+        "min": 147.77894299999753,
+        "max": 154.13473199999135,
+        "count": 3,
+        "noisy": false
+      },
+      "highlight": null,
+      "ours": {
+        "median": 133.12967700000206,
+        "q1": 130.53716699999984,
+        "q3": 133.71506149999675,
+        "iqr": 3.17789449999691,
+        "min": 127.94465699999762,
+        "max": 134.30044599999144,
+        "count": 3,
+        "noisy": false
+      },
+      "overBinary": {
+        "median": 95.49598600000195,
+        "q1": 92.90347599999973,
+        "q3": 96.08137049999664,
+        "iqr": 3.17789449999691,
+        "min": 90.3109659999975,
+        "max": 96.66675499999133,
+        "count": 3,
+        "noisy": false
+      },
+      "peakRss": {
+        "median": 372391936,
+        "q1": 368879616,
+        "q3": 376322048,
+        "iqr": 7442432,
+        "min": 365367296,
+        "max": 380252160,
+        "count": 3,
+        "noisy": false
+      },
+      "ladder": {
+        "processStart": {
+          "median": 3.935302734375,
+          "q1": 3.8836669921875,
+          "q3": 3.99169921875,
+          "iqr": 0.1080322265625,
+          "min": 3.83203125,
+          "max": 4.048095703125,
+          "count": 3,
+          "noisy": false
+        },
+        "nodeBootstrap": {
+          "median": 58.98426670313347,
+          "q1": 56.63617797657207,
+          "q3": 59.37139621876122,
+          "iqr": 2.7352182421891484,
+          "min": 54.28808925001067,
+          "max": 59.75852573438897,
+          "count": 3,
+          "noisy": false
+        },
+        "mainStart": {
+          "median": 59.007466703125,
+          "q1": 56.657742476562504,
+          "q3": 59.39623171875,
+          "iqr": 2.738489242187498,
+          "min": 54.30801825,
+          "max": 59.784996734375,
+          "count": 3,
+          "noisy": false
+        },
+        "configLoaded": {
+          "median": 74.512565734375,
+          "q1": 72.2189959921875,
+          "q3": 75.74670221875,
+          "iqr": 3.5277062265625005,
+          "min": 69.92542625,
+          "max": 76.980838703125,
+          "count": 3,
+          "noisy": false
+        },
+        "keybindingsLoaded": {
+          "median": 77.325189734375,
+          "q1": 75.0498244921875,
+          "q3": 78.47100721875,
+          "iqr": 3.421182726562506,
+          "min": 72.77445925,
+          "max": 79.616824703125,
+          "count": 3,
+          "noisy": false
+        },
+        "stateLoaded": {
+          "median": 77.425906734375,
+          "q1": 75.14692499218751,
+          "q3": 78.56590971874999,
+          "iqr": 3.418984726562485,
+          "min": 72.86794325,
+          "max": 79.705912703125,
+          "count": 3,
+          "noisy": false
+        },
+        "extensionsScanned": {
+          "median": 70.392379703125,
+          "q1": 68.1470624765625,
+          "q3": 70.83533971874999,
+          "iqr": 2.688277242187496,
+          "min": 65.90174525,
+          "max": 71.278299734375,
+          "count": 3,
+          "noisy": false
+        },
+        "themesReady": {
+          "median": 80.875927734375,
+          "q1": 78.5479264921875,
+          "q3": 81.83684971874999,
+          "iqr": 3.2889232265624884,
+          "min": 76.21992525,
+          "max": 82.797771703125,
+          "count": 3,
+          "noisy": false
+        },
+        "containerCreated": {
+          "median": 83.288127734375,
+          "q1": 80.90943149218751,
+          "q3": 84.19486721875,
+          "iqr": 3.285435726562497,
+          "min": 78.53073525,
+          "max": 85.101606703125,
+          "count": 3,
+          "noisy": false
+        },
+        "workbenchMounted": {
+          "median": 112.833804734375,
+          "q1": 110.46318499218751,
+          "q3": 114.15836421875,
+          "iqr": 3.6951792265624874,
+          "min": 108.09256525,
+          "max": 115.482923703125,
+          "count": 3,
+          "noisy": false
+        },
+        "firstFrame": {
+          "median": 112.808839734375,
+          "q1": 110.43915749218749,
+          "q3": 114.13471171875,
+          "iqr": 3.695554226562507,
+          "min": 108.06947525,
+          "max": 115.460583703125,
+          "count": 3,
+          "noisy": false
+        },
+        "workbenchActivated": {
+          "median": 117.865919734375,
+          "q1": 115.3912179921875,
+          "q3": 119.04468271875,
+          "iqr": 3.6534647265624898,
+          "min": 112.91651625,
+          "max": 120.223445703125,
+          "count": 3,
+          "noisy": false
+        },
+        "grammarsPreloaded": {
+          "median": 119.957776734375,
+          "q1": 117.5022059921875,
+          "q3": 121.15423171875,
+          "iqr": 3.652025726562499,
+          "min": 115.04663525,
+          "max": 122.350686703125,
+          "count": 3,
+          "noisy": false
+        },
+        "fileRead": {
+          "median": 127.031123734375,
+          "q1": 124.6790759921875,
+          "q3": 128.16844171875,
+          "iqr": 3.4893657265624825,
+          "min": 122.32702825,
+          "max": 129.305759703125,
+          "count": 3,
+          "noisy": false
+        },
+        "fileDecoded": {
+          "median": 127.074570734375,
+          "q1": 124.71340899218751,
+          "q3": 128.19970971875,
+          "iqr": 3.48630072656249,
+          "min": 122.35224725,
+          "max": 129.32484870312499,
+          "count": 3,
+          "noisy": false
+        },
+        "documentBuilt": {
+          "median": 127.156945734375,
+          "q1": 124.8011684921875,
+          "q3": 128.28394821875,
+          "iqr": 3.482779726562498,
+          "min": 122.44539125,
+          "max": 129.410950703125,
+          "count": 3,
+          "noisy": false
+        },
+        "tokenizerReady": null,
+        "filesOpened": {
+          "median": 140.159597734375,
+          "q1": 137.6096749921875,
+          "q3": 141.06155671875,
+          "iqr": 3.4518817265625046,
+          "min": 135.05975225,
+          "max": 141.963515703125,
+          "count": 3,
+          "noisy": false
+        },
+        "extensionsRegistered": {
+          "median": 185.238315703125,
+          "q1": 182.1947464765625,
+          "q3": 186.53065321875,
+          "iqr": 4.33590674218749,
+          "min": 179.15117725,
+          "max": 187.822990734375,
+          "count": 3,
+          "noisy": false
+        },
+        "frameWithText": {
+          "median": 150.309560734375,
+          "q1": 147.8161334921875,
+          "q3": 151.50572771875,
+          "iqr": 3.689594226562491,
+          "min": 145.32270625,
+          "max": 152.701894703125,
+          "count": 3,
+          "noisy": false
+        },
+        "frameWithHighlight": null,
+        "extHostActivated": {
+          "median": 335.08591625,
+          "q1": 331.7044459765625,
+          "q3": 336.06087899218755,
+          "iqr": 4.3564330156250435,
+          "min": 328.322975703125,
+          "max": 337.035841734375,
+          "count": 3,
+          "noisy": false
+        },
+        "startupComplete": {
+          "median": 175.798484703125,
+          "q1": 172.4292539765625,
+          "q3": 176.04029171875,
+          "iqr": 3.6110377421875057,
+          "min": 169.06002325,
+          "max": 176.282098734375,
+          "count": 3,
+          "noisy": false
+        }
+      },
+      "boxGap": {
+        "median": 2.4562367499975153,
+        "q1": 1.3591525234372455,
+        "q3": 3.1407040078069315,
+        "iqr": 1.781551484369686,
+        "min": 0.26206829687697564,
+        "max": 3.8251712656163477,
+        "count": 3,
+        "noisy": true
+      },
+      "workload": {
+        "insert": null,
+        "enter": null,
+        "undoEnter": null,
+        "undoInsert": null,
+        "save": null,
+        "ctrlEnd": null,
+        "search": null
+      },
+      "workloadFailures": []
+    }
+  ]
+}
