@@ -1,7 +1,9 @@
 import type * as vscode from "vscode";
 
+import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
+
 import { toVscodeRange } from "./extHostTypeConverters.ts";
-import { DocumentLink, Position, Range, SnippetString, Uri } from "./vscodeTypes.ts";
+import { DocumentLink, Location, Position, Range, SnippetString, SymbolInformation, Uri } from "./vscodeTypes.ts";
 import type { IWireExecutedDocumentLink } from "./wireTypes.ts";
 import type { IDocumentReference } from "./workspaceNamespace.ts";
 
@@ -25,6 +27,7 @@ export interface IApiCommandsDeps {
         itemResolveCount: number | undefined,
     ): Promise<(vscode.CodeAction | vscode.Command)[]>;
     executeHoverProvider(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.Hover[]>;
+    executeDocumentSymbolProvider(document: vscode.TextDocument): Promise<ICoreDocumentSymbol[]>;
     getActiveTextEditor(): vscode.TextEditor | undefined;
     /** The core's own command, bypassing the API commands. */
     executeHostCommand(id: string, args: readonly unknown[]): Thenable<unknown>;
@@ -42,6 +45,7 @@ export function createApiCommands(deps: IApiCommandsDeps): ReadonlyMap<string, A
         ...["vscode.executeHoverProvider", "vscode.experimental.executeHoverProvider_recursive"].map(
             (id): [string, ApiCommandHandler] => [id, (...args) => executeHoverProvider(deps, id, args)],
         ),
+        ["vscode.executeDocumentSymbolProvider", (...args) => executeDocumentSymbolProvider(deps, args)],
         ["editor.action.insertSnippet", (...args) => insertSnippet(deps, args)],
     ]);
 }
@@ -197,6 +201,40 @@ async function executeHoverProvider(
     validate("uri", uri, Uri.isUri(uri));
     validate("position", position, position instanceof Position);
     return withDocument(deps, uri, (document) => deps.executeHoverProvider(document, position as vscode.Position));
+}
+
+/** Upstream: no symbols is `undefined`, not an empty list. */
+async function executeDocumentSymbolProvider(
+    deps: IApiCommandsDeps,
+    args: readonly unknown[],
+): Promise<vscode.SymbolInformation[] | undefined> {
+    const [uri] = args;
+    validatorOf("vscode.executeDocumentSymbolProvider")("uri", uri, Uri.isUri(uri));
+    const symbols = await withDocument(deps, uri, (document) => deps.executeDocumentSymbolProvider(document));
+    if (symbols.length === 0) return undefined;
+    return symbols.map((symbol) => MergedInfo.to(symbol, uri as vscode.Uri));
+}
+
+/** Upstream's `MergedInfo`: a `SymbolInformation` that is also a `DocumentSymbol`, so either reading works. */
+class MergedInfo extends SymbolInformation implements vscode.DocumentSymbol {
+    public static to(symbol: ICoreDocumentSymbol, uri: vscode.Uri): MergedInfo {
+        const info = new MergedInfo(
+            symbol.name,
+            symbol.kind,
+            symbol.containerName ?? "",
+            new Location(uri, toVscodeRange(symbol.range)),
+        );
+        info.detail = symbol.detail;
+        info.range = info.location.range;
+        info.selectionRange = toVscodeRange(symbol.selectionRange);
+        info.children = symbol.children.map((child) => MergedInfo.to(child, uri));
+        return info;
+    }
+
+    public detail = "";
+    public range!: vscode.Range;
+    public selectionRange!: vscode.Range;
+    public children: vscode.DocumentSymbol[] = [];
 }
 
 /** Upstream's `ApiCommandArgument.optional()`: `null` passes too. */

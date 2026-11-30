@@ -4,6 +4,7 @@ import { CancellationTokenNone, type ICancellationToken } from "../../../base/co
 import { describeRejection } from "../../../base/common/describeRejection.ts";
 import { CancellationError, isCancellationError } from "../../../base/common/errorSerialization.ts";
 import { LRUCache } from "../../../base/common/map.ts";
+import { comparePositions } from "../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../editor/common/core/iRange.ts";
 import type {
     ICallHierarchyIncomingCall,
@@ -17,6 +18,7 @@ import type {
     ICoreResolvedCompletion,
 } from "../../../editor/common/languages/iCompletionSource.ts";
 import type { ICoreDefinitionLocation } from "../../../editor/common/languages/iDefinitionSource.ts";
+import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
 import type { ICoreHover } from "../../../editor/common/languages/iHoverSource.ts";
 import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
@@ -451,6 +453,8 @@ export interface ILanguageProviderExecutors {
         itemResolveCount: number | undefined,
     ): Promise<(vscode.CodeAction | vscode.Command)[]>;
     hovers(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.Hover[]>;
+    /** Upstream `OutlineModel.getTopLevelSymbols`: the roots of every provider, by range start. */
+    documentSymbols(document: vscode.TextDocument): Promise<ICoreDocumentSymbol[]>;
 }
 
 /** What is not an edit is dropped; anything but an array is no edits. */
@@ -2220,6 +2224,28 @@ export function createLanguagesNamespace(
                 }),
             );
             return hovers.filter((hover) => hover !== null);
+        },
+        documentSymbols: async (document) => {
+            const answers = await Promise.all(
+                matching(documentSymbolProviders, document).map(async (registration) => {
+                    try {
+                        const result = await callWithVscodeToken(CancellationTokenNone, (token) =>
+                            registration.provider.provideDocumentSymbols(document, token),
+                        );
+                        return serializeDocumentSymbols(result);
+                    } catch (err) {
+                        reportProviderFailure("provideDocumentSymbols", err, registration.owner);
+                        return [];
+                    }
+                }),
+            );
+            // Upstream `Range.compareRangesUsingStarts`.
+            return answers
+                .flat()
+                .sort(
+                    (a, b) =>
+                        comparePositions(a.range.start, b.range.start) || comparePositions(a.range.end, b.range.end),
+                );
         },
     };
 

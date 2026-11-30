@@ -23,6 +23,23 @@
   `bundled/libs/bin/ruff`, его исполняемость восстанавливает `installVsix` (exec-бит из
   zip-атрибутов). Курируемый дефолт `ruff.importStrategy: "useBundled"` — детерминированный
   нативный сервер без Python. Смоук — undercurl F401.
+- **`meta.pyrefly`** (#1302, сайт#66) — 1.5.0, шесть платформенных записей с нативным `bin/pyrefly`,
+  как у ruff; 1.5.9001 на Open VSX — pre-release. Гейт `engines.diode: ">=0.21.1"`. Курируемых дефолтов
+  нет: `pyrefly.pyreflyExecutable: "from-environment"` без `ms-python.python` сам падает на вшитый
+  бинарь. Грабли:
+  - **Без `pyrefly.toml` ошибок типов нет**, и это не поломка. Пресет `basic` не включает
+    `bad-assignment`, поэтому `x: int = "a"` чист — в VS Code так же. Смоук и сценарий кладут пустой
+    `pyrefly.toml`.
+  - **Префикс автодополнения.** Пункты Pyrefly без `range`, а префикс считался по `WORD_CHAR` с точкой:
+    `os.pa` фильтровалось по `os.pa`, и попап на наборе не открывался. Теперь префикс — слово языка у
+    каретки (`wordPattern`, иначе `DEFAULT_WORD_REGEXP`), как `getWordUntilPosition` эталона.
+  - **Code lens «Overrides / Implemented by»** зовёт `vscode.executeDocumentSymbolProvider`. Команда
+    появилась здесь: верхние символы всех провайдеров по началу диапазона, каждый — `MergedInfo`
+    эталона.
+
+  Рядом с basedpyright ошибки двоятся: `configurationDefaults` Pyrefly гасит его language services,
+  но не диагностики. Порядок пунктов в попапе — подстрочный фильтр tuidom без `fuzzyScore`, поэтому
+  `PathLike` стоит раньше `path` (#1215). Смоук — undercurl `bad-assignment`; демо — `pyrefly-lsp`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

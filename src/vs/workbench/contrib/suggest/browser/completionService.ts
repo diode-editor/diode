@@ -335,15 +335,14 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const caretLine = editor.viewState.document.getLineContent(caret.line);
 
         const extensionItems = result.items;
-        // The provider sets the prefix boundary: after `d.` its `range` starts past the dot, while our
-        // wordStart (WORD_CHAR includes `.` and `-` for settings.json) would give the prefix `d.`.
-        // A retrigger keeps the original boundary: upstream filters every item from its own `editStart`,
+        // The provider sets the prefix boundary with its `range`; without one it is the language's word up to the
+        // cursor (upstream `getWordUntilPosition`): `os.pa` filters by `pa`. A retrigger keeps the original boundary: upstream filters every item from its own `editStart`,
         // our widget has one filter per list, and the reused items were anchored there. The popup survived the
         // wait (the ticket is fresh), so its boundary is still set.
         const prefixStart =
             reused !== null
                 ? assertReturnsDefined(this.prefixRange).start.character
-                : (commonPrefixStart(extensionItems, active) ?? wordStart(caretLine, caret.character));
+                : (commonPrefixStart(extensionItems, active) ?? this.wordStart(editor, caretLine, caret.character));
         const prefix = caretLine.slice(prefixStart, caret.character);
 
         // Upstream's word provider is registered for `*`, in the last group of `orderedGroups`, and
@@ -395,6 +394,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const wasOpen = this.isOpen();
         this.component.openAt(anchor);
         if (!wasOpen) this.onDidShowEmitter.fire();
+    }
+
+    /** Upstream `getWordUntilPosition`: the start of the language's word at the cursor, or the cursor itself. */
+    private wordStart(editor: TextEditorPane, line: string, character: number): number {
+        const wordPattern =
+            this.snippetVariables.languageConfigurations.get(editor.languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
+        return getWordAtText(character, wordPattern, line)?.start ?? character;
     }
 
     public close(): void {
@@ -1117,12 +1123,6 @@ function isWordRun(text: string): boolean {
         if (!WORD_CHAR.test(char)) return false;
     }
     return true;
-}
-
-function wordStart(line: string, character: number): number {
-    let start = Math.min(character, line.length);
-    while (start > 0 && WORD_CHAR.test(line[start - 1])) start--;
-    return start;
 }
 
 /**

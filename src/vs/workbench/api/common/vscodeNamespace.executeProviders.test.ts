@@ -9,7 +9,19 @@ import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
 import { makeStubRpc } from "./testStubRpc.ts";
 import { buildVscodeNamespace } from "./vscodeNamespace.ts";
-import { CodeAction, CompletionItem, Hover, MarkdownString, Position, Range, Uri } from "./vscodeTypes.ts";
+import {
+    CodeAction,
+    CompletionItem,
+    DocumentSymbol,
+    Hover,
+    Location,
+    MarkdownString,
+    Position,
+    Range,
+    SymbolInformation,
+    SymbolKind,
+    Uri,
+} from "./vscodeTypes.ts";
 
 describe("API commands and documents in the composed vscode namespace", () => {
     let dir: string;
@@ -97,6 +109,58 @@ describe("API commands and documents in the composed vscode namespace", () => {
 
         expect(seen).toEqual(["title"]);
         expect(hovers.map((hover) => hover.contents)).toEqual([[new MarkdownString("from html")]]);
+    });
+
+    // Pyrefly's override code lens reads `range` and `children` of the result.
+    it("[api:languages.registerDocumentSymbolProvider] vscode.executeDocumentSymbolProvider merges the providers by range start, each symbol both a SymbolInformation and a DocumentSymbol", async () => {
+        const { vscode: api } = setup();
+        const method = new DocumentSymbol(
+            "greet",
+            "(name)",
+            SymbolKind.Method,
+            new Range(1, 2, 2, 0),
+            new Range(1, 6, 1, 11),
+        );
+        const cls = new DocumentSymbol("Greeter", "", SymbolKind.Class, new Range(0, 0, 2, 0), new Range(0, 6, 0, 13));
+        cls.children = [method];
+        api.languages.registerDocumentSymbolProvider({ language: "json" }, { provideDocumentSymbols: () => [cls] });
+        api.languages.registerDocumentSymbolProvider("*", {
+            provideDocumentSymbols: () => [
+                new SymbolInformation("late", SymbolKind.Variable, "", new Location(file, new Range(5, 0, 5, 4))),
+                new SymbolInformation("first", SymbolKind.Variable, "", new Location(file, new Range(0, 0, 0, 1))),
+            ],
+        });
+
+        const symbols = await api.commands.executeCommand<(vscode.SymbolInformation & vscode.DocumentSymbol)[]>(
+            "vscode.executeDocumentSymbolProvider",
+            file,
+        );
+
+        expect(symbols.map((symbol) => symbol.name)).toEqual(["first", "Greeter", "late"]);
+        const [, greeter] = symbols;
+        expect(greeter).toBeInstanceOf(SymbolInformation);
+        expect(greeter.location.uri).toBe(file);
+        expect(greeter.range).toEqual(new Range(0, 0, 2, 0));
+        expect(greeter.selectionRange).toEqual(new Range(0, 6, 0, 13));
+        expect(greeter.containerName).toBe("");
+        const [child] = greeter.children as (vscode.SymbolInformation & vscode.DocumentSymbol)[];
+        expect({ name: child.name, detail: child.detail, kind: child.kind, range: child.range }).toEqual({
+            name: "greet",
+            detail: "(name)",
+            kind: SymbolKind.Method,
+            range: new Range(1, 2, 2, 0),
+        });
+        expect(child.location.range).toEqual(new Range(1, 2, 2, 0));
+        expect(child.selectionRange).toEqual(new Range(1, 6, 1, 11));
+    });
+
+    it("vscode.executeDocumentSymbolProvider with no symbols is undefined, as upstream", async () => {
+        const { vscode: api } = setup();
+        api.languages.registerDocumentSymbolProvider({ language: "json" }, { provideDocumentSymbols: () => [] });
+
+        await expect(
+            api.commands.executeCommand("vscode.executeDocumentSymbolProvider", file),
+        ).resolves.toBeUndefined();
     });
 
     it("vscode.open goes on working next to them", async () => {
