@@ -40,6 +40,21 @@
   Рядом с basedpyright ошибки двоятся: `configurationDefaults` Pyrefly гасит его language services,
   но не диагностики. Порядок пунктов в попапе — подстрочный фильтр tuidom без `fuzzyScore`, поэтому
   `PathLike` стоит раньше `path` (#1215). Смоук — undercurl `bad-assignment`; демо — `pyrefly-lsp`.
+- **`bmewburn.vscode-intelephense-client`** (#1303, сайт#67) — PHP Intelephense 1.18.5, universal:
+  сервер — node-скрипт `node_modules/intelephense` внутри vsix, его форкает `vscode-languageclient`
+  (`TransportKind.ipc`), то есть на бинаре он идёт в run-as-node. PHP не нужен, стабы стандартной
+  библиотеки — в vsix. Лицензия проприетарная (freemium): rename, code actions, folding и прочее
+  помеченное PREMIUM включает только ключ (**Intelephense: Enter licence key**) — это не пробел Diode.
+  Грабли:
+  - **`console.Console` в снапшоте.** Сервер падал при старте на бинаре (`e.Console is not a
+    constructor`), а из исходников работал: node теряет `console.Console` в userland-снапшоте, вход
+    снапшота возвращает его ([Common.md](Common.md#верхний-уровень-модулей-и-v8-снапшот)). Гейт
+    `engines.diode` в запись не поставить — опубликованная версия неизменна, поэтому «нужен Diode
+    0.21.1+» записан в `limits` и readme записи.
+  - **Форматтер не трогает пробелы после `function`** (`function   ugly(…)` остаётся) — так отвечает
+    сам сервер, правки применяются верно.
+
+  Смоук — undercurl `Undefined function` (P1010); демо — `intelephense-lsp`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
