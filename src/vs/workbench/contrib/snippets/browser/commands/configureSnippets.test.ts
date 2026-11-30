@@ -13,6 +13,65 @@ import { LanguageRegistry } from "../../../../services/language/common/languageR
 import { IUserDataProfileServiceDIToken } from "../../../../services/userDataProfile/common/userDataProfile.ts";
 import { SnippetsServiceDIToken } from "../snippetsService.ts";
 
+// Upstream's templates, verbatim: a changed line is a changed file for the user.
+const MARKDOWN_TEMPLATE = [
+    "{",
+    "\t// Place your snippets for markdown here. Each snippet is defined under a snippet name and has a prefix, body and ",
+    "\t// description. The prefix is what is used to trigger the snippet and the body will be expanded and inserted. Possible variables are:",
+    "\t// $1, $2 for tab stops, $0 for the final cursor position, and ${1:label}, ${2:another} for placeholders. Placeholders with the ",
+    "\t// same ids are connected.",
+    "\t// Example:",
+    '\t// "Print to console": {',
+    '\t// \t"prefix": "log",',
+    '\t// \t"body": [',
+    "\t// \t\t\"console.log('$1');\",",
+    '\t// \t\t"$2"',
+    "\t// \t],",
+    '\t// \t"description": "Log output to console"',
+    "\t// }",
+    "\t//",
+    "\t// You can also restrict snippets to specific files using include/exclude patterns:",
+    '\t// "Test snippet": {',
+    '\t// \t"prefix": "test",',
+    '\t// \t"body": "test(\'$1\', () => {\\n\\t$0\\n});",',
+    '\t// \t"include": ["**/*.test.ts", "*.spec.ts"],',
+    '\t// \t"exclude": ["**/temp/*.ts"],',
+    '\t// \t"description": "Insert test block"',
+    "\t// }",
+    "}",
+].join("\n");
+
+const GLOBAL_TEMPLATE = [
+    "{",
+    "\t// Place your global snippets here. Each snippet is defined under a snippet name and has a scope, prefix, body and ",
+    "\t// description. Add comma separated ids of the languages where the snippet is applicable in the scope field. If scope ",
+    "\t// is left empty or omitted, the snippet gets applied to all languages. The prefix is what is ",
+    "\t// used to trigger the snippet and the body will be expanded and inserted. Possible variables are: ",
+    "\t// $1, $2 for tab stops, $0 for the final cursor position, and ${1:label}, ${2:another} for placeholders. ",
+    "\t// Placeholders with the same ids are connected.",
+    "\t// Example:",
+    '\t// "Print to console": {',
+    '\t// \t"scope": "javascript,typescript",',
+    '\t// \t"prefix": "log",',
+    '\t// \t"body": [',
+    "\t// \t\t\"console.log('$1');\",",
+    '\t// \t\t"$2"',
+    "\t// \t],",
+    '\t// \t"description": "Log output to console"',
+    "\t// }",
+    "\t//",
+    "\t// You can also restrict snippets to specific files using include/exclude patterns:",
+    '\t// "Test snippet": {',
+    '\t// \t"scope": "javascript,typescript",',
+    '\t// \t"prefix": "test",',
+    '\t// \t"body": "test(\'$1\', () => {\\n\\t$0\\n});",',
+    '\t// \t"include": ["**/*.test.ts", "*.spec.ts"],',
+    '\t// \t"exclude": ["**/temp/*.ts"],',
+    '\t// \t"description": "Insert test block"',
+    "\t// }",
+    "}",
+].join("\n");
+
 const LANGUAGES: IExtension = {
     id: "test.languages",
     location: "languages/",
@@ -128,7 +187,8 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
                 "markdown.json": "{}",
                 // A language not registered: named by its id.
                 "zzz.json": "{}",
-                "b.code-snippets": JSON.stringify({
+                // After `markdown.json` by name, before it as a `.code-snippets`.
+                "n.code-snippets": JSON.stringify({
                     One: { prefix: "1", body: "1", scope: "markdown,json,unknown" },
                     Two: { prefix: "2", body: "2", scope: "typescript,go,rust" },
                 }),
@@ -139,7 +199,7 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         const frame = rows();
         const a = frame.findIndex((row) => /a\.code-snippets\s+\(global\)\s+Existing Snippets/.test(row));
         const b = frame.findIndex((row) =>
-            /b\.code-snippets\s+\(Markdown, JSON, TypeScript, Go, Rust\.\.\.\)/.test(row),
+            /n\.code-snippets\s+\(Markdown, JSON, TypeScript, Go, Rust\.\.\.\)/.test(row),
         );
         const markdown = frame.findIndex((row) => /markdown\.json\s+\(Markdown\)/.test(row));
         const zzz = frame.findIndex((row) => /zzz\.json\s+\(zzz\)/.test(row));
@@ -165,13 +225,7 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
         await pick("markdown", /markdown\s+\(Markdown\)/);
         const file = path.join(snippetsHome, "markdown.json");
         expect(await activeFile()).toBe(file);
-        const content = fs.readFileSync(file, "utf8");
-        expect(content.split("\n").slice(0, 2)).toEqual([
-            "{",
-            "\t// Place your snippets for markdown here. Each snippet is defined under a snippet name and has a prefix, body and ",
-        ]);
-        expect(content).toContain('\t// \t"body": "test(\'$1\', () => {\\n\\t$0\\n});",');
-        expect(content.endsWith("\t// }\n}")).toBe(true);
+        expect(fs.readFileSync(file, "utf8")).toBe(MARKDOWN_TEMPLATE);
 
         harness.testApp.sendKey("Ctrl+A");
         typeText(harness.testApp, '{ "Bold": { "prefix": "bold", "body": "**$1**" } }');
@@ -223,11 +277,7 @@ describe("workbench.action.openSnippets — Snippets: Configure Snippets", () =>
 
         const file = path.join(snippetsHome, "mine.code-snippets");
         expect(await activeFile()).toBe(file);
-        const content = fs.readFileSync(file, "utf8");
-        expect(content).toMatch(
-            /^\{\n\t\/\/ Place your global snippets here\. Each snippet is defined under a snippet name and has a scope, prefix, body and \n/,
-        );
-        expect(content).toContain('\t// \t"scope": "javascript,typescript",');
+        expect(fs.readFileSync(file, "utf8")).toBe(GLOBAL_TEMPLATE);
     });
 
     it("a name of spaces only is refused, as upstream's `isValidBasename`: no ` .code-snippets` file", async () => {
