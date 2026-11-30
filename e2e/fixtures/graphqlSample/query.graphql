@@ -1,0 +1,6 @@
+query Shelf {
+  books {
+    title
+    pages
+  }
+}
