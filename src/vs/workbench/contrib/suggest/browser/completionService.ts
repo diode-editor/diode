@@ -1026,7 +1026,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             tracked = ids.map((id) => assertReturnsDefined(document.getDecorationRange(id)));
             document.deltaDecorations(ids, []);
         }
-        SnippetController2.get(editor).apply(
+        SnippetController2.get(editor).insert(
             ranges.map((_, i) => ({
                 range: tracked[i],
                 template: core.insertText,

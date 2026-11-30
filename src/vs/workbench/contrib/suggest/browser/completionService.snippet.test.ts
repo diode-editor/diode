@@ -216,6 +216,36 @@ describe("CompletionService — a snippet item", () => {
         expect(drawSelections(pane())).toBe("import x;\n2|");
     });
 
+    it("a snippet item accepted in a tab stop nests in the session: Tab walks it, then the outer tab stops", async () => {
+        start("fo");
+        await acceptFirst([snippetItem("for", "for (${1:i}; ${2:n}) {\n\t$0\n}")]);
+        typeText(ctx.testApp, "ar");
+        await acceptFirst([snippetItem("arr", "${1:a}[${2:0}]")]);
+        expect(drawSelections(pane())).toBe("for ([a][0]; n) {\n    \n}");
+        typeText(ctx.testApp, "xs");
+        expect(screen()).toContain("for (xs[0]; n) {");
+        ctx.testApp.sendKey("Tab");
+        expect(drawSelections(pane())).toBe("for (xs[[0]]; n) {\n    \n}");
+        ctx.testApp.sendKey("Tab");
+        expect(drawSelections(pane())).toBe("for (xs[0]|; n) {\n    \n}");
+        ctx.testApp.sendKey("Tab");
+        expect(drawSelections(pane())).toBe("for (xs[0]; [n]) {\n    \n}");
+        ctx.testApp.sendKey("Shift+Tab");
+        expect(drawSelections(pane())).toBe("for (xs[0]|; n) {\n    \n}");
+    });
+
+    it("Ctrl+Z takes back the nested snippet: the outer session is on its tab stop again", async () => {
+        start("fo");
+        await acceptFirst([snippetItem("for", "for (${1:i}; ${2:n}) {\n\t$0\n}")]);
+        typeText(ctx.testApp, "ar");
+        await acceptFirst([snippetItem("arr", "${1:a}[${2:0}]")]);
+        ctx.testApp.sendKey("Ctrl+Z");
+        expect(drawSelections(pane())).toBe("for (ar|; n) {\n    \n}");
+        expect(SnippetController2.get(pane()).isInSnippet).toBe(true);
+        ctx.testApp.sendKey("Tab");
+        expect(drawSelections(pane())).toBe("for (ar; [n]) {\n    \n}");
+    });
+
     it("a choice opens its own list once the completion list has closed", async () => {
         start("fo");
         await acceptFirst([snippetItem("for", "${1|let,const|} x")]);
