@@ -102,7 +102,8 @@ function keepsWhitespace(core: ICoreCompletionItem): boolean {
 
 /**
  * Letters of any script, like upstream `DEFAULT_WORD_REGEXP`: with ASCII `\w`, quick suggest flickered
- * on Cyrillic — it opened with an empty prefix and closed on the very next letter.
+ * on Cyrillic — it opened with an empty prefix and closed on the very next letter. Only for keeping a
+ * pending request alive while the caret continues its run: `.` and `-` keep it across `os.` and `a-b`.
  */
 const WORD_CHAR = /[\p{L}\p{M}\p{N}_.-]/u;
 
@@ -370,15 +371,15 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         // Upstream `kindFilter`: hidden snippets go whoever sent them, a language server included.
         const extensionItems = showsSnippets ? result.items : result.items.filter((item) => item.kind !== KIND_SNIPPET);
-        // The provider sets the prefix boundary: after `d.` its `range` starts past the dot, while our
-        // wordStart (WORD_CHAR includes `.` and `-` for settings.json) would give the prefix `d.`.
-        // A retrigger keeps the original boundary: upstream filters every item from its own `editStart`,
-        // our widget has one filter per list, and the reused items were anchored there. The popup survived the
-        // wait (the ticket is fresh), so its boundary is still set.
+        // The provider sets the prefix boundary with its `range`; without one it is the language's word up to
+        // the cursor (upstream `getWordUntilPosition`): `os.pa` filters by `pa`. A retrigger keeps the original
+        // boundary: upstream filters every item from its own `editStart`, our widget has one filter per list,
+        // and the reused items were anchored there. The popup survived the wait (the ticket is fresh), so its
+        // boundary is still set.
         const prefixStart =
             reused !== null
                 ? assertReturnsDefined(this.prefixRange).start.character
-                : (commonPrefixStart(extensionItems, active) ?? wordStart(caretLine, caret.character));
+                : (commonPrefixStart(extensionItems, active) ?? this.wordStart(editor, caretLine, caret.character));
         const prefix = caretLine.slice(prefixStart, caret.character);
 
         // Upstream's word provider is registered for `*`, in the last group of `orderedGroups`, and
@@ -433,6 +434,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const wasOpen = this.isOpen();
         this.component.openAt(anchor);
         if (!wasOpen) this.onDidShowEmitter.fire();
+    }
+
+    /** Upstream `getWordUntilPosition`: the start of the language's word at the cursor, or the cursor itself. */
+    private wordStart(editor: TextEditorPane, line: string, character: number): number {
+        const wordPattern =
+            this.snippetVariables.languageConfigurations.get(editor.languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
+        return getWordAtText(character, wordPattern, line)?.start ?? character;
     }
 
     public close(): void {
@@ -1155,12 +1163,6 @@ function isWordRun(text: string): boolean {
         if (!WORD_CHAR.test(char)) return false;
     }
     return true;
-}
-
-function wordStart(line: string, character: number): number {
-    let start = Math.min(character, line.length);
-    while (start > 0 && WORD_CHAR.test(line[start - 1])) start--;
-    return start;
 }
 
 /**

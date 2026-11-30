@@ -182,6 +182,30 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
         },
     },
     {
+        // kind: "proxy-openvsx", PLATFORM-SPECIFIC vsix with the native `bin/pyrefly` language server: no
+        // Python or ms-python.python needed (`from-environment` falls back to the bundled binary).
+        id: "meta.pyrefly",
+        expectFiles: ["package.json", "dist/extension.js", "bin/pyrefly"],
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            // Without a `pyrefly.toml` Pyrefly runs the `basic` preset, which has no `bad-assignment`: the
+            // config file is what turns the type error into an undercurl, in VS Code too.
+            writeFileSync(join(ctx.root, "pyrefly.toml"), "");
+            const file = join(ctx.root, "typed.py");
+            writeFileSync(file, 'reply: int = "hi"\nprint(reply)\n');
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            try {
+                await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from pyrefly", timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
         // kind: "proxy-openvsx", platform-specific vsix with a bundled `terraform-ls`. Full activation
         // (TreeItem, context.extension, createTelemetryLogger, authentication: without any of them the
         // server didn't start) up to diagnostics in the frame. Provider schemas are bundled: no terraform
