@@ -230,7 +230,7 @@ describe("editor.action.insertSnippet", () => {
         });
     });
 
-    it("Enter with no row left inserts nothing", async () => {
+    it("Enter with no row left closes the picker and inserts nothing", async () => {
         start("x");
         const call = run();
         await vi.waitFor(() => {
@@ -241,8 +241,8 @@ describe("editor.action.insertSnippet", () => {
             expect(screen()).not.toContain("shrug");
         });
         harness.testApp.sendKey("Enter");
-        harness.testApp.sendKey("Escape");
         await expect(call).resolves.toBeUndefined();
+        expect(screen()).not.toContain("zzzz");
         expect(pane().getText()).toBe("x");
     });
 
@@ -311,6 +311,22 @@ describe("editor.action.insertSnippet", () => {
         void run({ snippet: 1, name: 2, langId: 3 });
         await vi.waitFor(() => {
             expect(screen()).toContain("Select a snippet");
+        });
+    });
+
+    it("null is no argument: the picker opens", async () => {
+        start("");
+        void run(null);
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Select a snippet");
+        });
+    });
+
+    it("an empty snippet or langId is none, as upstream's truthiness: the snippet of the name goes in", async () => {
+        start("");
+        await run({ snippet: "", langId: "", name: "No Prefix" });
+        await vi.waitFor(() => {
+            expect(pane().getText()).toBe("no prefix ");
         });
     });
 
