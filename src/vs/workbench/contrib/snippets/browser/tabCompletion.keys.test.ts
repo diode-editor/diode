@@ -18,6 +18,7 @@ import {
     disposeSuggestApp,
     type SuggestContext,
 } from "../../../browser/workbench.suggest.testUtils.ts";
+import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import type { TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
 import { InlineCompletionsServiceDIToken } from "../../inlineCompletions/browser/inlineCompletionsService.ts";
 
@@ -28,6 +29,9 @@ const SNIPPETS = JSON.stringify({
     "For Of": { prefix: "forof", body: "for (const ${1:x} of ${2:xs}) {}" },
     "For Of Again": { prefix: "forof", body: "for (const ${1:y} of ${2:ys}) {}" },
     "Region Start": { prefix: "#region", body: "#region $0" },
+    "Two Lines": { prefix: "k\nk", body: "two lines" },
+    Hundred: { prefix: "v".repeat(100), body: "hundred" },
+    "Hundred And One": { prefix: "w".repeat(101), body: "too long" },
 });
 
 const EXTENSION: IExtension = {
@@ -130,6 +134,10 @@ describe("Tab completion — the keyboard", () => {
                 expect(ctx.completion.isOpen()).toBe(true);
             });
             expect(ctx.completion.view.items.map((item) => item.detail)).toEqual(["For Of", "For Of Again"]);
+            ctx.testApp.sendKey("Ctrl+Space");
+            await vi.waitFor(() => {
+                expect(ctx.component.details.linesFor(60).join(" ")).toContain("for (const x of xs) {}");
+            });
             ctx.testApp.sendKey("Enter");
             await vi.waitFor(() => {
                 expect(drawSelections(pane())).toBe("format\nfor (const [x] of xs) {}");
@@ -167,11 +175,31 @@ describe("Tab completion — the keyboard", () => {
             });
         });
 
-        it("a selection over two lines, or longer than 100 characters, is not a prefix: Tab indents", async () => {
-            await start("for\nfor", "onlySnippets");
-            pane().viewState.selections = [createSelection(0, 0, 1, 3)];
+        it("a selection over two lines is not a prefix, even one that equals it: Tab indents", async () => {
+            await start("k\nk", "onlySnippets");
+            pane().viewState.selections = [createSelection(0, 0, 1, 1)];
             await tab();
-            expect(text()).toBe("    for\n    for");
+            expect(text()).toBe("    k\n    k");
+        });
+
+        it("a selection of 100 characters is a prefix, one of 101 is not", async () => {
+            await start(`x ${"v".repeat(100)}\ny ${"w".repeat(101)}`, "onlySnippets");
+            // Tab replaces a part of a line with the indent.
+            pane().viewState.selections = [createSelection(1, 2, 1, 103)];
+            await tab();
+            expect(text()).toBe(`x ${"v".repeat(100)}\ny   `);
+            // The caret at 102 is out of view: inserting the one snippet needs no popup anchor.
+            pane().viewState.selections = [createSelection(0, 2, 0, 102)];
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("x hundred\ny   ");
+            });
+        });
+
+        it("after whitespace Tab indents", async () => {
+            await start("for ", "onlySnippets");
+            await tab();
+            expect(text()).toBe("for     ");
         });
 
         it("before the snippet files are read Tab indents; the read starts, and the next Tab expands", async () => {
@@ -230,6 +258,11 @@ describe("Tab completion — the keyboard", () => {
         const keys = ctx.harness.container.get(ContextKeyServiceDIToken);
         ctx.testApp.sendKey("End");
         expect(keys.get(key)).toBe(true);
+        const editors = ctx.harness.container.get(EditorServiceDIToken);
+        const noEditor = vi.spyOn(editors, "getActiveEditor").mockReturnValue(null);
+        ctx.testApp.sendKey("End");
+        expect(keys.get(key)).toBe(false);
+        noEditor.mockRestore();
         await ctx.harness.commands.execute("workbench.view.explorer");
         ctx.testApp.sendKey("ArrowDown");
         expect(keys.get(key)).toBe(false);
@@ -276,6 +309,35 @@ describe("Tab completion — the keyboard", () => {
             await vi.waitFor(() => {
                 expect(text()).toBe("zq  ");
             });
+        });
+
+        it("suggestions, but none for the word: Tab indents", async () => {
+            await start("abc", "on");
+            registerServer([{ label: "zzz", insertText: "zzz" }]);
+            await tab();
+            await vi.waitFor(() => {
+                expect(text()).toBe("abc ");
+            });
+            expect(ctx.completion.isOpen()).toBe(false);
+        });
+
+        it("the caret moved while the providers were asked: no indent", async () => {
+            await start("abc", "on");
+            let answer: (items: ICoreCompletionItem[]) => void = () => undefined;
+            ctx.harness.container.get(LanguageFeaturesServiceDIToken).completionProvider.register("*", {
+                triggerCharacters: [],
+                provideCompletionItems: () =>
+                    new Promise((resolve) => {
+                        answer = (items) => {
+                            resolve({ items, isIncomplete: false });
+                        };
+                    }),
+            });
+            ctx.testApp.sendKey("Tab");
+            ctx.testApp.sendKey("ArrowLeft");
+            answer([]);
+            await settle(0);
+            expect(text()).toBe("abc");
         });
 
         it("the best suggestion already typed out: Tab indents", async () => {

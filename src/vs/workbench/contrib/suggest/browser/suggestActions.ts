@@ -1,3 +1,4 @@
+import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { positionsEqual } from "../../../../editor/common/core/iPosition.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
@@ -132,11 +133,12 @@ export const insertBestCompletionAction: CommandAction = {
     enablement: "textInputFocus && atEndOfWord && !suggestWidgetVisible && !inSnippetMode",
     menus: [{ menuId: MenuId.CommandPalette, when: "false" }],
     async run(accessor) {
-        const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
-        const before = editor?.viewState.selections[0].active;
+        // `atEndOfWord` holds only while an editor has focus.
+        const editor = assertReturnsDefined(accessor.get(EditorServiceDIToken).getActiveEditor());
+        const before = editor.viewState.selections[0].active;
         if (await accessor.get(CompletionServiceDIToken).acceptBest()) return;
-        const after = editor?.viewState.selections[0].active;
-        if (before !== undefined && after !== undefined && positionsEqual(before, after)) {
+        // Upstream's fallback: only if the caret has not moved while the providers were asked.
+        if (positionsEqual(before, editor.viewState.selections[0].active)) {
             accessor.get(CommandRegistryDIToken).execute("tab");
         }
     },

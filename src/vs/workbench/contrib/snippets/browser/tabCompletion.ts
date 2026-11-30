@@ -72,12 +72,13 @@ export class TabCompletionController implements IContextKeyContributor {
             return item;
         });
         const provider: CompletionItemProvider = {
+            // Stryker disable next-line ArrayDeclaration: only this request asks the provider, never a typed character
             triggerCharacters: [],
             provideCompletionItems: () => Promise.resolve({ items, isIncomplete: false }),
             resolveCompletionItem: (id) => resolveSnippetCompletion(byId.get(id)),
         };
         if (items.length === 1) await this.completion.acceptBest(provider);
-        else if (items.length > 1) await this.completion.showSimpleSuggestions(provider);
+        else await this.completion.showSimpleSuggestions(provider);
     }
 
     /** Each snippet with the range it replaces. A snippet's prefix is never empty: `getSnippetsSync` drops those. */
@@ -94,6 +95,7 @@ export class TabCompletionController implements IContextKeyContributor {
             const { line, character } = selection.active;
             const prefix = nonWhitespacePrefix(viewState.document.getLineContent(line), character);
             // Asked on every key: after whitespace no snippet is looked at.
+            // Stryker disable next-line ConditionalExpression,StringLiteral: performance only — an empty prefix ends with no snippet's prefix
             if (prefix === "") return [];
             return all()
                 .filter((snippet) => prefix.endsWith(snippet.prefix))

@@ -415,8 +415,9 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             return false;
         }
 
+        // Only the popup needs the caret on screen: the best item is accepted with the caret scrolled away too.
         const anchor = editor.getCaretAnchor();
-        if (anchor === null) return false;
+        if (anchor === null && !acceptBest) return false;
 
         this.activeEditor = editor;
         this.prefixRange = createRange(caret.line, prefixStart, caret.line, caret.character);
@@ -449,7 +450,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         // The popup does not take focus — like VS Code.
         const wasOpen = this.isOpen();
-        this.component.openAt(anchor);
+        this.component.openAt(assertReturnsDefined(anchor));
         if (!wasOpen) this.onDidShowEmitter.fire();
         return false;
     }
