@@ -8,10 +8,12 @@ import type { EditorViewState } from "../../../common/viewModel/editorViewState.
 import type { ICursorStateComputer } from "../../../common/viewModel/trackedSelections.ts";
 
 import {
+    createNestedSnippetInsert,
     createSnippetInsert,
     type ISnippetActiveChoice,
     type ISnippetEdit,
     type ISnippetSessionDocument,
+    isTrivialSnippet,
     SnippetSession,
 } from "./snippetSession.ts";
 import { type ISnippetDocument, type ISnippetVariableSources, leadingWhitespaceBefore } from "./snippetVariables.ts";
@@ -54,8 +56,8 @@ const controllers = new WeakMap<object, SnippetController2>();
 /**
  * Port of upstream `SnippetController2` for one editor: inserts a snippet and keeps its session while the selections
  * stay in its placeholders. The `inSnippetMode`, `hasNextTabstop`, `hasPrevTabstop` keys and the commands are the
- * workbench's (`workbench/contrib/snippet`). Deviation: a snippet inserted during a session ends it and starts its
- * own, upstream merges a nested one (#1035).
+ * workbench's (`workbench/contrib/snippet`). As upstream, {@link insert} merges a snippet into a session and
+ * {@link apply} ends it and starts its own.
  */
 export class SnippetController2 {
     public static get(editor: ISnippetEditor): SnippetController2 {
@@ -142,13 +144,67 @@ export class SnippetController2 {
         viewState.revealRangeByType({ start: primary.active, end: primary.active }, "default");
         this.updateState();
         const { session } = this;
-        if (session === null) return true;
+        if (session !== null) this.listen(session);
+        return true;
+    }
+
+    /**
+     * Upstream `SnippetController2.insert`: the same template at every caret. In a session it is merged into the
+     * current tab stop (`SnippetSession.merge`); one that is only text, or with fewer carets than the tab stop has
+     * placeholders, goes in as text, and the session stays. Without a session, {@link apply}.
+     */
+    public insert(snippetEdits: readonly ISnippetEdit[], options: ISnippetApplyOptions): boolean {
+        const { session, editor } = this;
+        if (session === null) return this.apply(snippetEdits, options);
+        const { viewState } = editor;
+        const document = editor.model.document;
+        const { edits, snippets } = createNestedSnippetInsert(document, snippetEdits, {
+            adjustWhitespace: options.keepWhitespace !== true,
+            tabSize: viewState.tabSize,
+            insertSpaces: viewState.insertSpaces,
+            variables: options.variables,
+        });
+        if (hasOverlappingEdits(edits)) return false;
+        // Upstream: no listening while the snippet goes in, its state in between would end the session.
+        this.sessionStore.clear();
+        editor.focusEditor();
+        const versionBefore = document.alternativeVersionId;
+        const merge = !isTrivialSnippet(snippets[0]) && snippets.length === session.activePlaceholderCount;
+        editor.applyExternalEdits(
+            edits,
+            // Stryker disable next-line StringLiteral: the label of an undo step is shown nowhere
+            "snippet",
+            (inverseEdits) => {
+                if (!merge) {
+                    return inverseEdits.map(({ range: { end } }) => createCursorSelection(end.line, end.character));
+                }
+                session.merge(
+                    snippets.map((snippet, i) => ({ snippet, start: inverseEdits[i].range.start })),
+                    versionBefore,
+                );
+                return session.move(undefined);
+            },
+            options,
+        );
+        // The callers' edits go through the view, which reveals the caret.
+        this.listen(session);
+        this.updateState();
+        return true;
+    }
+
+    private listen(session: SnippetSession): void {
+        const { viewState } = this.editor;
+        const document = this.editor.model.document;
         this.sessionStore.add(
             document.onDidChangeModelContent((event) => {
+                const version = document.alternativeVersionId;
                 // Deviation: an undo of a workspace edit's step has no acting view, and the line-based remap may
                 // leave the selections where they were — upstream's undo restores them, and `_updateState` sees it.
-                if (event.isFlush || this.versionBeforeInsert === document.alternativeVersionId) this.cancel();
-                else this.publishTabstops(session);
+                if (event.isFlush || this.versionBeforeInsert === version) {
+                    this.cancel();
+                    return;
+                }
+                this.publishTabstops(session);
             }),
         );
         this.sessionStore.add(
@@ -156,18 +212,16 @@ export class SnippetController2 {
                 this.updateState();
             }),
         );
-        return true;
     }
 
     /** Upstream `_updateState`: after the insert and every selection change. */
     private updateState(): void {
         const { session } = this;
         if (session === null) return;
-        if (this.versionBeforeInsert === this.editor.model.document.alternativeVersionId) {
-            // Undone back to before the insert.
-            this.cancel();
-            return;
-        }
+        // Deviation: upstream keeps the merged snippet when its insert is undone. The undo first clamps the carets into
+        // the shorter text, then restores them: the merge is undone on the first move, the selections are judged on the
+        // restored ones. An undo back to before the insert is the content listener's.
+        if (session.undoMerge(this.editor.model.document.alternativeVersionId)) return;
         if (session.isAtLastPlaceholder || !session.isSelectionWithinPlaceholders(this.editor.viewState.selections)) {
             this.cancel();
             return;

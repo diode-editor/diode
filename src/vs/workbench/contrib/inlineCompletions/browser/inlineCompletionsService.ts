@@ -312,7 +312,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         // Upstream `accept` with `snippetInfo`: the range replaced by the snippet at its start, one undo step.
         withSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, snippet, (variables) => {
             this.suppressAutoTriggerOnce = true;
-            SnippetController2.get(editor).apply([{ range, template: snippet }], { variables });
+            SnippetController2.get(editor).insert([{ range, template: snippet }], { variables });
         });
     }
 
