@@ -264,6 +264,15 @@
   Триггер format on type у сервера — `}`, а не `;` и не Enter. Inlay hints, линзы, навигацию и символы сервер не даёт, смоук
   проверяет это по журналу. У команд форматирования лимита времени нет, как в эталоне; format on save обрывается на
   дедлайне участника сохранения (5 с), и большой файл сохраняется без форматирования. Смоук ставит пакет в каталог проекта через `npm` и без него пропускается.
+- **`oxc.oxc-vscode`** (#1316, сайт#82) — 1.64.1, universal. Ни oxlint, ни oxfmt в расширении нет, как у Biome: оба
+  сервера — `oxlint --lsp`/`oxfmt --lsp` из `node_modules` проекта, запускаются `node` с PATH; смоук и демо ставят
+  `oxlint` и `oxfmt` в проект (`writeNpmProject`, без `npm` кейс пропускается). Гейта нет. Грабли: `oxc.applyAllFixesFile`
+  применяет только safe-фиксы, как `oxlint --fix`, — у `no-debugger` фикс лишь suggestion, поэтому фикстура включает
+  `prefer-const`; `oxc.fixKind: "safe_fix_or_suggestion"` Fix all не расширяет, `debugger` убирает только quick fix.
+  Сообщения oxlint двухстрочные (`help:` второй строкой) — строка Problems соединяет строки сообщения двумя пробелами
+  (в VS Code — несколько строк в узле дерева, у нас строка дерева одна). Логи сервера в Output (`Oxc (Lint)`,
+  `Oxc (Fmt)`) идут уровнем `[error]`: languageclient пишет так stderr сервера, куда oxc шлёт и INFO. Смоук — undercurl,
+  `no-debugger` с `help:` в Problems, Fix all, Format Document, Toggle oxlint; демо — `oxc`.
 - **`bradlc.vscode-tailwindcss`** (#974) — прокси на сток Open VSX 0.16.0. Сервер — отдельный процесс, `tailwindcss` берётся
   из проекта (v3 и v4), а стартует сервер, только если в воркспейсе есть конфиг v3 или CSS с импортом Tailwind: в проекте без
   него расширение молчит, как в VS Code. Гейт `engines.diode: ">=0.12.8"`: правки ядра после тега 0.12.7. Первый запрос

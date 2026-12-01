@@ -111,6 +111,17 @@ describe("ProblemsComponent", () => {
         expect(screen).toContain("[Ln 2, Col 1]");
     });
 
+    it("a multi-line message keeps its lines apart in the one-line row (oxlint's `help:` line)", async () => {
+        markerService.changeOne("oxc", RESOURCE, [
+            warning("`debugger` statement is not allowed\nhelp: Remove the debugger statement", 1),
+        ]);
+        await settleMarkers();
+        testApp.render();
+        expect(testApp.backend.screenToString()).toContain(
+            "`debugger` statement is not allowed  help: Remove the debugger",
+        );
+    });
+
     it("diode.icons.nerdFont: severity icons redraw live, both ways", async () => {
         // Before any marker the tree is detached: a switch there is harmless.
         await switchIcons(false);

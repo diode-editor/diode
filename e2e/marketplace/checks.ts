@@ -46,6 +46,7 @@ import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
+import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
 import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
@@ -1353,6 +1354,54 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 // `maven.goal.custom` with a pom path and a goal: what the Custom... input box ends up calling.
                 await app.session.executeCommand("maven.goal.custom", pom, "validate");
                 await app.session.waitForText((t) => t.includes("BUILD SUCCESS"), { timeoutMs: 180_000 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx": the stock Oxc. It bundles neither tool, `oxlint` and `oxfmt` come from the project's
+        // `node_modules`. The default `no-debugger` in Problems with its `help:` line, Fix all (file), Format Document
+        // through oxfmt, and Toggle whether oxlint is enabled clearing the diagnostics.
+        id: OXC_ID,
+        expectFiles: ["package.json", "out/main.js"],
+        requires: npmMissing,
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const projectRoot = join(ctx.root, "project");
+            const file = writeOxcProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: OXC_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from oxlint", timeoutMs: 120_000, intervalMs: 500 },
+                );
+                await session.executeCommand("workbench.actions.view.problems");
+                await session.waitForText(
+                    (t) => t.includes("statement is not allowed  help: Remove the debugger") && t.includes("no-debugger"),
+                    { timeoutMs: 30_000 },
+                );
+
+                await session.executeCommand("oxc.applyAllFixesFile");
+                await session.waitForText((t) => t.includes('const greeting = "hi";'), { timeoutMs: 30_000 });
+                await session.executeCommand("editor.action.formatDocument");
+                await session.waitForText((t) => t.includes("return greeting;"), { timeoutMs: 30_000 });
+                await session.key("Ctrl+s");
+                await waitUntil(
+                    () => Promise.resolve(readFileSync(file, "utf8")),
+                    (text) => text === OXC_FIXED_AND_FORMATTED,
+                    { describe: "app.js saved fixed and formatted", timeoutMs: 30_000 },
+                );
+
+                await session.executeCommand("oxc.toggleEnable");
+                await session.waitForText((t) => t.includes("No problems have been detected"), { timeoutMs: 30_000 });
             } finally {
                 await app.dispose();
             }
