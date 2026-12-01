@@ -55,8 +55,8 @@
       "class": "ok"
     },
     "languages.registerDocumentPasteEditProvider": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "C",
+      "note": "a paste goes in as plain text: accepted at runtime as a no-op"
     },
     "languages.registerDocumentRangeFormattingEditProvider": {
       "class": "ok"

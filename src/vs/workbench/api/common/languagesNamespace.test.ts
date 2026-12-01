@@ -41,17 +41,30 @@ function makeCtx(stub: IStubRpc = makeStubRpc()): { ctx: IVscodeHostContext; stu
 }
 
 describe("LanguagesNamespace", () => {
-    it("[api:languages.registerDocumentDropEditProvider] the drop provider is accepted, never asked, and nothing goes to the core", () => {
+    // Not declared in vscode.d.ts: called the way an extension built against upstream does (MDX, Tinymist).
+    function expectNoOpRegistration(name: string, provider: Record<string, () => void>, metadata: object): void {
         const { ctx, stub } = makeCtx();
         const { languages } = createLanguagesNamespace(ctx);
-        const provideDocumentDropEdits = vi.fn();
-        // Not declared in vscode.d.ts: called the way an extension built against upstream does.
-        const register = (languages as unknown as Record<string, (...args: unknown[]) => { dispose(): unknown }>)
-            .registerDocumentDropEditProvider;
-        const disposable = register({ language: "mdx" }, { provideDocumentDropEdits }, { dropMimeTypes: ["*/*"] });
-        disposable.dispose();
-        expect(provideDocumentDropEdits).not.toHaveBeenCalled();
+        const register = (languages as unknown as Record<string, (...args: unknown[]) => { dispose(): unknown }>)[name];
+        register({ language: "typst" }, provider, metadata).dispose();
+        for (const provide of Object.values(provider)) expect(provide).not.toHaveBeenCalled();
         expect(stub.notifies).toEqual([]);
+    }
+
+    it("[api:languages.registerDocumentDropEditProvider] the drop provider is accepted, never asked, and nothing goes to the core", () => {
+        expectNoOpRegistration(
+            "registerDocumentDropEditProvider",
+            { provideDocumentDropEdits: vi.fn() },
+            { dropMimeTypes: ["*/*"] },
+        );
+    });
+
+    it("[api:languages.registerDocumentPasteEditProvider] the paste provider is accepted, never asked, and nothing goes to the core", () => {
+        expectNoOpRegistration(
+            "registerDocumentPasteEditProvider",
+            { prepareDocumentPaste: vi.fn(), provideDocumentPasteEdits: vi.fn() },
+            { pasteMimeTypes: ["image/*"], providedPasteEditKinds: [] },
+        );
     });
 
     it("registerCompletionItemProvider announces the provider to the core with triggers, dispose removes it once", () => {
