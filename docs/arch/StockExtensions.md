@@ -175,6 +175,14 @@
   Грабли демо: после Restart Server трассировка LSP новых диагностик (уровень `info` даёт `Trace.Messages`, как в
   VS Code) за секунду уносит строку перезапуска из видимой части Output — демо возвращается к ней поиском (Ctrl+F)
   в логе, а не ловит её по времени.
+- **`ms-python.flake8`** (#1314, сайт#80) — 2026.8.0, universal: flake8 7.3.0 и LSP-сервер — чистый Python внутри
+  vsix, в отличие от mypy пакет `vscode_common_python_lsp` в сборке есть. Интерпретатор — машинный `python3` через
+  `ms-python.python`, гейта нет, правок Diode не понадобилось; CI ничего не ставит, локально без `python3` смоук и
+  демо пропускаются (`pythonMissing`). Сервер сам перезапускается на смене `flake8.*` в
+  `.diode/settings.json` и линтит только на открытии и сохранении: новый `.flake8` действует после сохранения или
+  `Flake8: Restart Server`. Quick fix `Flake8: Run document formatting` (только E2xx) зовёт Format Document — без
+  Python-форматтера Diode пишет «No formatter» в статус-баре, как эталон; сказано в readme записи. `limits` — только
+  notebook. Смоук — undercurl F401 и `Flake8(F401)` в Problems; демо — `flake8`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
