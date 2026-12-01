@@ -34,6 +34,7 @@ export function summary(items: readonly ICartItem[], discountPercent: number): s
 
 export const TAX_RATE = 0.2;
 
+/** Rounds to cents so floating-point tails don't show up. */
 export function withTax(total: number): number {
-    return total * (1 + TAX_RATE);
+    return Math.round(total * (1 + TAX_RATE) * 100) / 100;
 }
