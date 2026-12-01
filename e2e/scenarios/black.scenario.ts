@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { BLACK_ID, BLACK_SETTINGS, pythonMissing, writeBlackProject } from "../helpers/blackFixture.ts";
 
-import { defineScenario, type ScenarioDriver } from "./framework.ts";
+import { defineScenario, palette } from "./framework.ts";
 
 // Black Formatter from the marketplace: the REAL stock ms-python.black-formatter (a universal vsix with black inside)
 // is installed by id with ms-python.python, which picks the machine's python3. The demo covers the spec: Format
@@ -13,14 +13,6 @@ import { defineScenario, type ScenarioDriver } from "./framework.ts";
 
 const projectRoot = join(tmpdir(), "diode-scenario-black");
 const messy = join(projectRoot, "messy.py");
-
-async function palette(editor: ScenarioDriver, command: string): Promise<void> {
-    await editor.sendKey("F1");
-    await editor.waitForNode("#quickInput");
-    await editor.sendText(command);
-    await editor.waitForText((t) => t.includes(command));
-    await editor.sendKey("Enter");
-}
 
 export default defineScenario({
     name: "black",

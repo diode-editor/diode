@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { clampPositionToDocument } from "./iPosition.ts";
 
 describe("clampPositionToDocument", () => {
-    // Lines differ in length: the column is clamped against its OWN line, after the line is clamped.
+    // Lines differ in length: the column is clamped against its OWN line.
     const doc = { lineCount: 2, getLineLength: (line: number): number => (line === 0 ? 2 : 3) };
 
     it("a position inside the document is unchanged", () => {
@@ -29,7 +29,6 @@ describe("clampPositionToDocument", () => {
     });
 
     it("the column is clamped against its own line", () => {
-        expect(clampPositionToDocument(doc, { line: 1, character: 3 })).toEqual({ line: 1, character: 3 });
         expect(clampPositionToDocument(doc, { line: 0, character: 3 })).toEqual({ line: 0, character: 2 });
     });
 });

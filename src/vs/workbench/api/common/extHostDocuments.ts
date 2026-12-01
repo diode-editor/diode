@@ -1,5 +1,6 @@
 import type * as vscode from "vscode";
 
+import { clampPositionToDocument } from "../../../editor/common/core/iPosition.ts";
 import {
     DEFAULT_WORD_REGEXP,
     getWordAtText,
@@ -205,11 +206,11 @@ export class ExtHostTextDocument implements vscode.TextDocument {
      */
     public validatePosition(position: Position): Position {
         const lines = this.lines();
-        // As in vscode: before the document — its start, after it — its end (not the column on the last line).
-        if (position.line < 0) return new Position(0, 0);
-        const lastLine = lines.length - 1;
-        if (position.line > lastLine) return new Position(lastLine, lines[lastLine].length);
-        return new Position(position.line, Math.min(Math.max(0, position.character), lines[position.line].length));
+        const { line, character } = clampPositionToDocument(
+            { lineCount: lines.length, getLineLength: (l) => lines[l].length },
+            position,
+        );
+        return new Position(line, character);
     }
 
     public validateRange(range: Range): Range {
