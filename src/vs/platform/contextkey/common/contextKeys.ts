@@ -132,6 +132,10 @@ export interface ContextKeyTypes {
     terminalTextSelectedInFocused: boolean;
 
     taskRunning: boolean;
+    /** Upstream `ShellExecutionSupportedContext` and its siblings: always `true`, tasks run locally. */
+    shellExecutionSupported: boolean;
+    processExecutionSupported: boolean;
+    customExecutionSupported: boolean;
 
     /** Upstream `TestingContextKeys`: test controllers registered by extensions. */
     "testing.providerCount": number;

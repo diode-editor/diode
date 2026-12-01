@@ -42,6 +42,7 @@ import {
 import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
 import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
+import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
@@ -500,6 +501,66 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 for (let i = 0; i < "word".length; i++) await session.key("Shift+ArrowRight");
                 await session.executeCommand("mdx.toggleStrong");
                 await session.waitForText((t) => t.includes("a **word** here"), { timeoutMs: 30_000 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the language server runs on Node.js inside the vsix, solc is downloaded by
+        // the project's Hardhat (npm, cached). Its `taskDefinitions` are gated on `shellExecutionSupported`: before the
+        // key was set, Run Task did not list the `hardhat` type.
+        id: HARDHAT_SOLIDITY_ID,
+        expectFiles: ["package.json", "out/extension.js", "server/out/index.js"],
+        requires: npmMissing,
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "hardhat-project");
+            writeHardhatProject(project);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "contracts", "Token.sol")],
+            });
+            const { session } = app;
+            try {
+                // `uint256 count = "many"` → solc's undercurl.
+                const frame = await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => f.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl from solc", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // The extension's grammar: the keyword `contract` is not drawn like the name after it.
+                if (fgAfterText(frame, "contract Token") === fgAfterText(frame, "contract Token", "contract ".length)) {
+                    throw new Error("`contract` is not highlighted");
+                }
+
+                // Hover on the state variable (line 10, `balances[to]`).
+                await session.executeCommand("workbench.action.gotoLine");
+                await session.text("10:10");
+                await session.key("Enter");
+                await session.executeCommand("editor.action.showHover");
+                // The declaration is on screen anyway (line 7): the text counts only inside the hover widget.
+                const hover = await session.waitForNode("#hoverWidget", { timeoutMs: 30_000 });
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => textInBox(f, hover.box).includes("mapping(address => uint256) public balances"),
+                    { describe: "hover on balances", timeoutMs: 30_000, intervalMs: 300 },
+                );
+                await session.key("Escape");
+
+                // F12 on the imported base contract (line 6, `is Ownable`).
+                await session.executeCommand("workbench.action.gotoLine");
+                await session.text("6:20");
+                await session.key("Enter");
+                await session.key("F12");
+                await session.waitForText((t) => t.includes("Restricts calls to the deployer."), { timeoutMs: 30_000 });
+
+                await session.executeCommand("workbench.action.tasks.runTask");
+                await session.waitForText((t) => t.includes("contributed"), { timeoutMs: 20_000 });
+                await session.text("hardhat");
+                await session.key("Enter");
+                await session.waitForText((t) => t.includes("hardhat: compile"), { timeoutMs: 30_000 });
             } finally {
                 await app.dispose();
             }

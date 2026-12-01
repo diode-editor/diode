@@ -105,7 +105,10 @@
   запуска (`instancePolicy`: prompt — пикер «Select an instance to terminate», terminateNewest/
   Oldest — перезапуск, warn, silent), Rerun (редакторы сохраняются всегда; нечего — Run Task),
   Restart (задача tasks.json — в нынешнем виде файла), Show Running Tasks, ключ `taskRunning`
-  (сервис выставляет его сам на каждом событии системы задач, а не опросом на нажатии).
+  (сервис выставляет его сам на каждом событии системы задач, а не опросом на нажатии), ключи
+  `shellExecutionSupported`/`processExecutionSupported`/`customExecutionSupported` — всегда `true`
+  (в эталоне их ставит node-хост расширений через `registerSupportedExecutions`; без них тип
+  `hardhat` с `"when": "shellExecutionSupported"` не попадал в Run Task).
   Ошибки разбора tasks.json (не предупреждения) — строкой в лог `Tasks` и тостом эталона «There
   are task errors. See the output for details.» с «Show Output» (панель Output на канале Tasks),
   один раз на текст файла.
