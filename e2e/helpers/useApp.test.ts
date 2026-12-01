@@ -26,6 +26,15 @@ function fakeApp(over: Partial<FinishableApp["session"]> = {}): { app: Finishabl
                 return Promise.resolve({ root: null });
             },
             getStderr: () => "boom on stderr",
+            listOutputChannels: () => {
+                calls.push(disposed ? "listOutputChannels after dispose" : "listOutputChannels");
+                return Promise.resolve([
+                    { id: "redhat.java.Language Support for Java", label: "Language Support for Java" },
+                    { id: "empty", label: "Empty" },
+                ]);
+            },
+            getOutput: (channel) =>
+                Promise.resolve(channel === "empty" ? "" : "[Error] Project import failed: no JDK 21\n"),
             ...over,
         },
         env: { root: "/tmp/diode-e2e-root" },
@@ -44,7 +53,7 @@ describe("finishHeadlessApp", () => {
         const printed: string[] = [];
         await finishHeadlessApp(app, true, (text) => printed.push(text));
 
-        expect(calls).toEqual(["captureFrame", "getDocument", "dispose"]);
+        expect(calls).toEqual(["captureFrame", "getDocument", "listOutputChannels", "dispose"]);
         expect(printed).toHaveLength(1);
         expect(printed[0]).toContain("# e2e failure");
         expect(printed[0]).toContain(" 0|ok");
@@ -68,7 +77,7 @@ describe("finishHeadlessApp", () => {
                 throw new Error("reporter is gone");
             }),
         ).rejects.toThrow("reporter is gone");
-        expect(calls).toEqual(["captureFrame", "getDocument", "dispose"]);
+        expect(calls).toEqual(["captureFrame", "getDocument", "listOutputChannels", "dispose"]);
     });
 });
 
@@ -94,5 +103,43 @@ describe("dumpSession", () => {
         const dump = await dumpSession(app.session);
         expect(dump).toContain("── frame ── <capture failed: inspector socket closed with requests in flight>");
         expect(dump).toContain("── focus ── <none>");
+    });
+
+    it("an output channel's log goes into the report; an empty channel is left out", async () => {
+        const { app } = fakeApp();
+        const dump = await dumpSession(app.session);
+        expect(dump).toContain(
+            "── output Language Support for Java (redhat.java.Language Support for Java) ──\n[Error] Project import failed: no JDK 21",
+        );
+        expect(dump).not.toContain("── output Empty");
+    });
+
+    it("a long channel is cut to its tail, and the cut is named", async () => {
+        const lines = Array.from({ length: 100 }, (_, i) => `line ${String(i)}`);
+        const { app } = fakeApp({
+            listOutputChannels: () => Promise.resolve([{ id: "log", label: "Log" }]),
+            getOutput: () => Promise.resolve(lines.join("\n")),
+        });
+        const dump = await dumpSession(app.session);
+        expect(dump).toContain("── output Log (log) ──\n… 60 earlier lines\nline 60\n");
+        expect(dump).toContain("line 99");
+        expect(dump).not.toContain("line 59\n");
+    });
+
+    it("a silent or failing output request does not hang or crash the report", async () => {
+        const never = new Promise<never>(() => undefined);
+        const silentList = fakeApp({ listOutputChannels: () => never });
+        expect(await dumpSession(silentList.app.session, { probeTimeoutMs: 20 })).toContain(
+            "── output ── <listOutputChannels failed: no reply in 20ms>",
+        );
+
+        const failingChannel = fakeApp({
+            listOutputChannels: () => Promise.resolve([{ id: "log", label: "Log" }]),
+            getOutput: () => Promise.reject(new Error("unknown output channel: log")),
+        });
+        const dump = await dumpSession(failingChannel.app.session);
+        expect(dump).toContain("── output Log (log) ── <getOutput failed: unknown output channel: log>");
+        // The sections after it are still there.
+        expect(dump).toContain("boom on stderr");
     });
 });

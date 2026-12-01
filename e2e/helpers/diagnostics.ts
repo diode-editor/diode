@@ -22,8 +22,18 @@ export function treeSkeleton(root: NodeSnapshot | null, maxDepth = 40): string {
 /** How long the post-mortem waits for the editor to answer each of its requests. */
 const PROBE_TIMEOUT_MS = 10_000;
 
+/**
+ * Lines of each output channel in the post-mortem. An extension's or a language server's own log lives only there:
+ * the stock Java suites failed for weeks with nothing but "Java: Warning" on the status bar, and the session root
+ * holding the server's log is removed with the session.
+ */
+const OUTPUT_TAIL_LINES = 40;
+
 /** Narrowed to what is used — faked in tests. */
-export type DumpableSession = Pick<HeadlessSession, "captureFrame" | "getDocument" | "getStderr">;
+export type DumpableSession = Pick<
+    HeadlessSession,
+    "captureFrame" | "getDocument" | "getStderr" | "listOutputChannels" | "getOutput"
+>;
 
 /**
  * Never throws and never waits longer than `probeTimeoutMs` per request: it is called from a failed test's hook,
@@ -49,6 +59,20 @@ export async function dumpSession(
     } catch (err) {
         parts.push(`── tree ── <getDocument failed: ${errMsg(err)}>`);
     }
+    try {
+        const channels = await within(session.listOutputChannels(), probeTimeoutMs);
+        for (const channel of channels) {
+            const name = `${channel.label} (${channel.id})`;
+            try {
+                const text = (await within(session.getOutput(channel.id), probeTimeoutMs)).trimEnd();
+                if (text.length > 0) parts.push(`── output ${name} ──`, tail(text, OUTPUT_TAIL_LINES));
+            } catch (err) {
+                parts.push(`── output ${name} ── <getOutput failed: ${errMsg(err)}>`);
+            }
+        }
+    } catch (err) {
+        parts.push(`── output ── <listOutputChannels failed: ${errMsg(err)}>`);
+    }
     const stderr = session.getStderr().trim();
     if (stderr.length > 0) parts.push("── stderr ──", stderr);
     if (opts.root !== undefined) parts.push(`── session root ── ${opts.root}`);
@@ -71,6 +95,12 @@ function within<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
             },
         );
     });
+}
+
+function tail(text: string, lines: number): string {
+    const all = text.split("\n");
+    if (all.length <= lines) return text;
+    return [`… ${String(all.length - lines)} earlier lines`, ...all.slice(-lines)].join("\n");
 }
 
 function errMsg(err: unknown): string {
