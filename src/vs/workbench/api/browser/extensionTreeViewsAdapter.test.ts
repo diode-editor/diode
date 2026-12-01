@@ -155,6 +155,21 @@ describe("ExtensionTreeViewsAdapter", () => {
         expect(tree.visibility).toEqual([]);
     });
 
+    it("a tree in a hidden panel loads when openView brings the panel up", async () => {
+        const { h, adapter } = setup();
+        h.service.registerContainer({ id: "spell", title: "SPELL", location: "panel", order: 0 });
+        h.service.registerView(testView("spell.issues", "spell", 0, { body: null }));
+        h.service.attachRegisteredContainers();
+        const tree = source();
+        adapter.register({ viewId: "spell.issues", showCollapseAll: false, canSelectMany: false }, tree);
+        await flushMicrotasks(10);
+        expect(tree.requests).toEqual([]);
+        h.service.openView("spell.issues");
+        await flushMicrotasks(10);
+        expect(tree.visibility).toEqual([true]);
+        expect(tree.requests).toEqual([undefined]);
+    });
+
     it("a tree for a view nobody contributed is an Output line naming the extension", () => {
         const { adapter, warnings } = setup();
         adapter.register(

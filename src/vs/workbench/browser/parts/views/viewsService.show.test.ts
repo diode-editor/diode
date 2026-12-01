@@ -153,6 +153,23 @@ describe("ViewsService — view show and activation events", () => {
         expect(activated).toEqual(["terminal"]);
     });
 
+    it("showing a hidden part is 'shown' for its active tab, hiding it is not", () => {
+        const { h, shown } = scene();
+        h.service.moveViewToLocation("terminal", "auxiliarybar");
+        shown.length = 0;
+        h.panelService.setVisible(true);
+        h.panelService.setVisible(false);
+        h.auxiliaryBarService.setVisible(true);
+        expect(shown).toEqual(["problems", "terminal"]);
+    });
+
+    it("showing a part with no tab is no event", () => {
+        const { h, shown } = scene();
+        shown.length = 0;
+        h.auxiliaryBarService.setVisible(true);
+        expect(shown).toEqual([]);
+    });
+
     it("showing a sidebar viewlet is 'shown'", () => {
         const { h, shown } = scene();
         shown.length = 0;

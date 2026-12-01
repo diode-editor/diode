@@ -339,6 +339,12 @@ export class ViewsService implements IContextKeyContributor {
             part.onDidActivateView((id) => {
                 this.fireContainerEvent(id, this.onDidActivateViewEmitter);
             });
+            // Upstream `onDidChangeViewVisibility`: the part coming up shows its active tab. `openView` activates the
+            // tab while the part is still hidden, so a tree in it would otherwise never learn it is on screen.
+            part.onDidChangeVisibility((visible) => {
+                const active = part.getActiveViewId();
+                if (visible && active !== null) this.fireContainerEvent(active, this.onDidShowViewEmitter);
+            });
         }
         panelService.onDidRequestTabContextMenu((request) => {
             this.showTabContextMenu(request);

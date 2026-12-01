@@ -1023,6 +1023,14 @@ export function createWindowNamespace(
         onDidChangeVisibleTextEditors: makeListenerEvent(visibleEditorsListeners),
         onDidChangeTextEditorViewColumn: makeListenerEvent(viewColumnListeners),
 
+        // No notebook editors, as `workspace` has no notebook documents: Code Spell Checker subscribes at activation.
+        activeNotebookEditor: undefined,
+        visibleNotebookEditors: [],
+        onDidChangeActiveNotebookEditor: new EventEmitter<never>().event,
+        onDidChangeVisibleNotebookEditors: new EventEmitter<never>().event,
+        onDidChangeNotebookEditorSelection: new EventEmitter<never>().event,
+        onDidChangeNotebookEditorVisibleRanges: new EventEmitter<never>().event,
+
         // Tab object identity across snapshots is not guaranteed; extensions
         // compare by `input.uri` (deliberate deviation).
         tabGroups: {
