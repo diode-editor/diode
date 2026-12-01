@@ -57,9 +57,8 @@ export default defineScenario({
         await goTo("10:10");
         await editor.sendKey("Ctrl+K");
         await editor.sendKey("Ctrl+U");
-        await editor.waitForText((t) => t.includes("mapping(address => uint256) public balances"), {
-            timeoutMs: 30_000,
-        });
+        // The declaration is on screen anyway (line 7): the hover widget is what is waited for.
+        await editor.waitForNode("#hoverWidget", { timeoutMs: 30_000 });
         await editor.capture("hover");
         await editor.sendKey("Escape");
         await goTo("6:20");

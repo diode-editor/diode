@@ -498,9 +498,13 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.text("10:10");
                 await session.key("Enter");
                 await session.executeCommand("editor.action.showHover");
-                await session.waitForText((t) => t.includes("mapping(address => uint256) public balances"), {
-                    timeoutMs: 30_000,
-                });
+                // The declaration is on screen anyway (line 7): the text counts only inside the hover widget.
+                const hover = await session.waitForNode("#hoverWidget", { timeoutMs: 30_000 });
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => textInBox(f, hover.box).includes("mapping(address => uint256) public balances"),
+                    { describe: "hover on balances", timeoutMs: 30_000, intervalMs: 300 },
+                );
                 await session.key("Escape");
 
                 // F12 on the imported base contract (line 6, `is Ownable`).
