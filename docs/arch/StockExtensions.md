@@ -150,6 +150,15 @@
   `ms-python.python` может показать тост «An Invalid Python interpreter is selected» — гонка его поиска окружений,
   на следующем старте нет; сказано в readme записи. Смоук — язык `ansible`, undercurl ansible-lint и hover модуля
   из `ansible-doc`; демо — `ansible`.
+- **`ms-python.mypy-type-checker`** (#1313, сайт#79) — **запинен 2026.4.0**, а не последний 2026.8.0: сборки Open VSX
+  2026.6.0 и 2026.8.0 битые — `bundled/tool/lsp_server.py` импортирует `vscode_common_python_lsp`, а пакета в vsix
+  нет, сервер падает на старте с `ModuleNotFoundError` в любом редакторе. Новую версию в реестр — только после
+  живой проверки, что пакет вернулся (`bundled/libs/vscode_common_python_lsp`). Universal: mypy 1.15.0 и LSP-сервер —
+  чистый Python внутри vsix, зависимость `ms-python.python` отдаёт машинный `python3` (нужен ≥ 3.10 — проверка
+  самого расширения). Работает на выпущенном 0.21.0, гейта нет, правок Diode не понадобилось; CI ничего не ставит,
+  локально без `python3` смоук и демо пропускаются (`pythonMissing`). Notebook-ячейки mypy-сервер пропускает сам,
+  поэтому `limits` — только пин версии. Команда в палитре — `Mypy: Restart Server` (категория `Mypy`). Смоук —
+  undercurl в открытом файле и ошибка неоткрытого файла в Problems (`reportingScope: workspace`); демо — `mypy`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

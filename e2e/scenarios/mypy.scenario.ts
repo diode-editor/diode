@@ -1,0 +1,86 @@
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+    MYPY_ASSIGNMENT_ERROR,
+    MYPY_ID,
+    MYPY_SETTINGS,
+    pythonMissing,
+    writeMypyProject,
+} from "../helpers/mypyFixture.ts";
+
+import { defineScenario, type ScenarioDriver } from "./framework.ts";
+
+// Mypy Type Checker from the marketplace: the REAL stock ms-python.mypy-type-checker (a universal vsix with mypy
+// inside) is installed by id with ms-python.python, which picks the machine's python3. The demo covers the spec: the
+// assignment error as an undercurl with mypy's message on hover, `reportingScope: workspace` (a file that was never
+// opened in Problems), `mypy-type-checker.args: ["--strict"]` (an untyped def is an error), and Mypy: Restart Server
+// (its log in Output).
+
+const projectRoot = join(tmpdir(), "diode-scenario-mypy");
+const typed = join(projectRoot, "typed.py");
+
+async function palette(editor: ScenarioDriver, command: string): Promise<void> {
+    await editor.sendKey("F1");
+    await editor.waitForNode("#quickInput");
+    await editor.sendText(command);
+    await editor.waitForText((t) => t.includes(command));
+    await editor.sendKey("Enter");
+}
+
+export default defineScenario({
+    name: "mypy",
+    title: "Mypy Type Checker from the marketplace: undercurl and hover, workspace scope, --strict, Restart Server",
+    open: [projectRoot, typed],
+    installVsix: [MYPY_ID],
+    network: true,
+    requires: pythonMissing,
+    settings: { ...MYPY_SETTINGS, "mypy-type-checker.args": ["--strict"] },
+    cols: 130,
+    rows: 30,
+    // Extension host scenarios run a subprocess: Linux only.
+    skipOn: ["win32", "darwin"],
+    prepare() {
+        rmSync(projectRoot, { recursive: true, force: true });
+        writeMypyProject(projectRoot);
+        // Fine without flags; `--strict` (disallow_untyped_defs) makes it an error.
+        writeFileSync(join(projectRoot, "untyped.py"), "def double(n):\n    return n * 2\n");
+        return Promise.resolve();
+    },
+    async run(editor) {
+        await editor.waitForText((t) => t.includes('reply: int = "hi"'));
+
+        // The cursor on "hi", Show Hover: mypy's message for the squiggle.
+        for (let i = 0; i < 14; i++) await editor.sendKey("ArrowRight");
+        let shown = false;
+        for (let attempt = 0; attempt < 90 && !shown; attempt++) {
+            await editor.sendKey("Ctrl+k");
+            await editor.sendKey("Ctrl+u");
+            shown = await editor
+                .waitForText((t) => t.includes(MYPY_ASSIGNMENT_ERROR), { timeoutMs: 2_000 })
+                .then(() => true)
+                .catch(() => false);
+        }
+        await editor.waitForText((t) => t.includes(MYPY_ASSIGNMENT_ERROR));
+        await editor.capture("hover");
+        await editor.sendKey("Escape");
+
+        // Problems: the open file, the never opened one (workspace scope) and the untyped def (--strict).
+        await palette(editor, "View: Toggle Problems");
+        await editor.waitForText(
+            (t) =>
+                t.includes("unopened.py") &&
+                t.includes("untyped.py") &&
+                t.includes("Function is missing a type annotation"),
+            { timeoutMs: 60_000 },
+        );
+        await editor.capture("problems");
+
+        // Mypy: Restart Server; Output → Mypy Type Checker shows the restart.
+        await palette(editor, "Mypy: Restart Server");
+        await palette(editor, "Output: Show Mypy Type Checker");
+        await editor.waitForText((t) => t.includes("Server: Stop requested"), { timeoutMs: 30_000 });
+        await editor.capture("restart-server");
+    },
+});
