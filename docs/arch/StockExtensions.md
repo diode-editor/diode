@@ -175,6 +175,16 @@
   Грабли демо: после Restart Server трассировка LSP новых диагностик (уровень `info` даёт `Trace.Messages`, как в
   VS Code) за секунду уносит строку перезапуска из видимой части Output — демо возвращается к ней поиском (Ctrl+F)
   в логе, а не ловит её по времени.
+- **`stylelint.vscode-stylelint`** (#1315, сайт#81) — 3.0.0, universal. Линтер расширение не бандлит, как ESLint:
+  сервер грузит `stylelint` из `node_modules` проекта (иначе глобальный, иначе молчит), поэтому смоук и демо ставят
+  `stylelint` и `stylelint-config-standard` в проект (`writeNpmProject`, `npm` на раннере есть — отдельного action
+  не нужно, без `npm` кейс пропускается). Проверено со Stylelint 18. Работает на выпущенном 0.21.0, гейта нет,
+  правок Diode не понадобилось; статический разрыв `SnippetTextEdit` — общий код `vscode-languageclient`, сервер
+  Stylelint таких правок не шлёт. Lint All Files читает файлы с диска, несохранённые правки открытого файла в его
+  результат не попадают — в VS Code так же. Пункты дополнения `stylelint-disable*` приходят без `range` и с `/* `
+  внутри `insertText`: набранное `/* stylelint-dis` превращается в `/* /* stylelint-disable-line rule */`, потому что
+  заменяется только слово под кареткой — как в VS Code; набирать надо без `/*`. Смоук — undercurl, `Stylelint(<rule>)`
+  в Problems, Lint All Files с неоткрытым файлом и `source.fixAll.stylelint` при сохранении; демо — `stylelint`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

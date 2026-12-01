@@ -51,6 +51,7 @@ import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProjec
 import { waitUntil } from "../helpers/waitFor.ts";
 import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
 import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
+import { STYLELINT_FIXED, STYLELINT_ID, STYLELINT_RULE, writeStylelintProject } from "../helpers/stylelintFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
 
@@ -1419,6 +1420,47 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 "languages.registerReferenceProvider",
                 "languages.registerDocumentSymbolProvider",
             ]);
+        },
+    },
+    {
+        // kind: "proxy-openvsx": the stock Stylelint. It does not bundle the linter, the server loads `stylelint` and
+        // `stylelint-config-standard` from the project. Undercurl with the rule id, Lint All Files for a file that
+        // was never opened, and `source.fixAll.stylelint` on save.
+        id: STYLELINT_ID,
+        expectFiles: ["package.json", "dist/index.js", "dist/start-server.js"],
+        requires: npmMissing,
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const projectRoot = join(ctx.root, "project");
+            const file = writeStylelintProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: { "editor.codeActionsOnSave": { "source.fixAll.stylelint": "explicit" } },
+            });
+            const { session } = app;
+            try {
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from Stylelint", timeoutMs: 120_000, intervalMs: 500 },
+                );
+                await session.executeCommand("workbench.actions.view.problems");
+                await session.waitForText((t) => t.includes(`Stylelint(${STYLELINT_RULE})`), { timeoutMs: 20_000 });
+
+                await session.executeCommand("stylelint.lintAllFiles");
+                await session.waitForText((t) => t.includes("unopened.css"), { timeoutMs: 60_000 });
+
+                await session.key("Ctrl+s");
+                await waitUntil(
+                    () => Promise.resolve(readFileSync(file, "utf8")),
+                    (text) => text === STYLELINT_FIXED,
+                    { describe: "styles.css saved with Stylelint's fix", timeoutMs: 30_000 },
+                );
+            } finally {
+                await app.dispose();
+            }
         },
     },
     {
