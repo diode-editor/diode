@@ -3,8 +3,7 @@ import { join, resolve } from "node:path";
 
 import { StyleFlags } from "@tuidom/core/common/styleFlags";
 
-import { findTextCell } from "../helpers/frame.ts";
-import { TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
+import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 
 import { defineScenario } from "./framework.ts";
@@ -34,14 +33,11 @@ export default defineScenario({
         };
 
         // `*Strong*` and `_emphasis_` are bold and italic through the server's semantic tokens.
-        await waitUntil(
-            () => editor.captureFrame(),
-            (frame) => {
-                const at = findTextCell(frame, "*Strong*");
-                return at !== null && (frame.cells[at.y * frame.cols + at.x].style & StyleFlags.Bold) !== 0;
-            },
-            { describe: "*Strong* drawn bold by Tinymist", timeoutMs: 180_000, intervalMs: 500 },
-        );
+        await waitUntil(() => editor.captureFrame(), strongIsBold, {
+            describe: "*Strong* drawn bold by Tinymist",
+            timeoutMs: 180_000,
+            intervalMs: 500,
+        });
         await editor.capture("semantic-highlighting");
 
         // Key by key, as a user types: `#tab` offers `table`, then its signature in the hover.

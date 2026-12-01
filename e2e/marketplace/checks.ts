@@ -44,7 +44,7 @@ import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
-import { TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
+import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
 
@@ -225,14 +225,11 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             const { session } = app;
             try {
                 // `*Strong*` is bold only through the server's semantic tokens: the grammar leaves it plain.
-                await waitUntil(
-                    () => session.captureFrame(),
-                    (frame) => {
-                        const at = findTextCell(frame, "*Strong*");
-                        return at !== null && (frame.cells[at.y * frame.cols + at.x].style & StyleFlags.Bold) !== 0;
-                    },
-                    { describe: "*Strong* drawn bold by Tinymist", timeoutMs: 180_000, intervalMs: 500 },
-                );
+                await waitUntil(() => session.captureFrame(), strongIsBold, {
+                    describe: "*Strong* drawn bold by Tinymist",
+                    timeoutMs: 180_000,
+                    intervalMs: 500,
+                });
 
                 await session.executeCommand("tinymist.exportCurrentPdf");
                 await waitUntil(
