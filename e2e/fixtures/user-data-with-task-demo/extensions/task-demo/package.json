@@ -15,6 +15,7 @@
         "taskDefinitions": [
             {
                 "type": "demo",
+                "when": "shellExecutionSupported",
                 "required": ["target"],
                 "properties": {
                     "target": {

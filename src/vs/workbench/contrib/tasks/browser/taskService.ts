@@ -195,6 +195,11 @@ export class TaskService extends Disposable {
                 resolveMatcher: (name) => this.problemMatchers.resolve(name),
             }),
         );
+        // Upstream's node extension host calls `registerSupportedExecutions(true, true, true)` at startup; extensions
+        // gate their `taskDefinitions` on these keys (`"when": "shellExecutionSupported"` of hardhat-solidity).
+        this.contextKeys.set("shellExecutionSupported", true);
+        this.contextKeys.set("processExecutionSupported", true);
+        this.contextKeys.set("customExecutionSupported", true);
         this.onDidStateChange = this.system.onDidStateChange;
         this.register(
             this.onDidStateChange((event) => {

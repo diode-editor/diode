@@ -170,6 +170,17 @@ describe("TaskService — providers and types", () => {
         h.dispose();
     });
 
+    it("shell, process and custom executions are supported: types gated on them are listed (hardhat)", () => {
+        const h = buildTaskServiceHarness();
+        h.service.registerTaskDefinitions([
+            definition("hardhat", "shellExecutionSupported"),
+            definition("proc", "processExecutionSupported"),
+            definition("custom", "customExecutionSupported"),
+        ]);
+        expect(h.service.taskTypes()).toStrictEqual(["hardhat", "proc", "custom"]);
+        h.dispose();
+    });
+
     it("a repeated type in definitions — the last one wins; onDidChangeDefinitions", () => {
         const h = buildTaskServiceHarness();
         const changed = vi.fn();
