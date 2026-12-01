@@ -88,6 +88,12 @@ describe("ExtHostTextDocument — validatePosition/validateRange", () => {
         expect(doc.validatePosition(new Position(1, 99))).toEqual(new Position(1, 2));
     });
 
+    it("a line past the end is the document end and a negative line its start, whatever the column (as in vscode)", () => {
+        const doc = docWith(TEXT);
+        expect(doc.validatePosition(new Position(4, 0))).toEqual(new Position(3, 4));
+        expect(doc.validatePosition({ line: -1, character: 1 } as Position)).toEqual(new Position(0, 0));
+    });
+
     it("validateRange clamps both ends", () => {
         const doc = docWith(TEXT);
         expect(doc.validateRange(new Range(0, 0, 99, 99))).toEqual(new Range(0, 0, 3, 4));
