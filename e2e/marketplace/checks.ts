@@ -23,6 +23,7 @@ import { APP_JAVA, APP_JAVA_PATH, POM_XML } from "../../src/TestUtils/javaFixtur
 import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixture.ts";
 import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
+import { ANSIBLE_ID, ANSIBLE_SAMPLE_DIR, ANSIBLE_SETTINGS, ansibleToolsMissing } from "../helpers/ansibleFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
@@ -312,6 +313,47 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText((t) => t.includes("Prints a greeting for the given name."), {
                     timeoutMs: 30_000,
                 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: ansible-language-server is a node script inside the vsix; the dependencies
+        // (ms-python.python, ms-python.vscode-python-envs, redhat.vscode-yaml) come from the registry too. The hover is
+        // the machine's `ansible-doc`, the diagnostics its `ansible-lint` (CI installs both with pipx).
+        id: ANSIBLE_ID,
+        expectFiles: ["package.json", "dist/extension/extension.js"],
+        timeoutMs: 420_000,
+        requires: ansibleToolsMissing,
+        run: async (ctx) => {
+            const project = join(ctx.root, "ansible-project");
+            cpSync(ANSIBLE_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "playbook.yml")],
+                settings: ANSIBLE_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                // `playbook.yml` is the extension's `ansible` language, not YAML.
+                await session.waitForDocument(
+                    (root) => findNode(root, (n) => n.type === "EditorElement")?.state?.languageId === "ansible",
+                    { timeoutMs: 180_000 },
+                );
+                // The `ansible.builtin.shell` task → command-instead-of-shell from ansible-lint → undercurl.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from ansible-lint", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // `ansible.builtin.copy` on line 5: the module documentation from ansible-doc.
+                await session.key("Ctrl+Home");
+                for (let i = 0; i < 4; i++) await session.key("ArrowDown");
+                for (let i = 0; i < 12; i++) await session.key("ArrowRight");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("Copy files to remote locations"), { timeoutMs: 60_000 });
             } finally {
                 await app.dispose();
             }
