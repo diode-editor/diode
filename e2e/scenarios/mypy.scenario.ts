@@ -21,6 +21,8 @@ import { defineScenario, type ScenarioDriver } from "./framework.ts";
 
 const projectRoot = join(tmpdir(), "diode-scenario-mypy");
 const typed = join(projectRoot, "typed.py");
+/** The extension's log line when Mypy: Restart Server stops the running server. */
+const RESTART_LINE = "Server: Stop requested";
 
 async function palette(editor: ScenarioDriver, command: string): Promise<void> {
     await editor.sendKey("F1");
@@ -78,16 +80,29 @@ export default defineScenario({
         );
         await editor.capture("problems");
 
-        // Output → Mypy Type Checker, then Mypy: Restart Server. The OUTPUT tab of the open panel is clicked, so the
-        // channel picked by Output: Show is on screen whether or not that command reveals the panel. The restart's
-        // lines are caught while the server boots: the trace of its new diagnostics scrolls them away after that.
+        // Mypy: Restart Server, then Output → Mypy Type Checker. The OUTPUT tab of the open panel is clicked, so the
+        // channel picked by Output: Show is on screen whether or not that command reveals the panel. The trace of
+        // the restarted server's diagnostics scrolls the restart out of view (as in VS Code): Find in the log goes
+        // back to it, repeated until the line is written.
+        await palette(editor, "Mypy: Restart Server");
         await palette(editor, "Output: Show Mypy Type Checker");
         const tab = findTextCell(await editor.captureFrame(), "OUTPUT");
         if (tab === null) throw new Error("no OUTPUT tab in the panel");
         await editor.click(tab.x + 1, tab.y);
         await editor.waitForText((t) => t.includes("[info]"));
-        await palette(editor, "Mypy: Restart Server");
-        await editor.waitForText((t) => t.includes("Server: Start requested"), { timeoutMs: 30_000, intervalMs: 50 });
+        let found = false;
+        for (let attempt = 0; attempt < 30 && !found; attempt++) {
+            await editor.click(tab.x + 20, tab.y + 4);
+            await editor.sendKey("Ctrl+f");
+            await editor.sendText(RESTART_LINE);
+            await editor.sendKey("Enter");
+            await editor.sendKey("Escape");
+            found = await editor
+                .waitForText((t) => t.includes(RESTART_LINE), { timeoutMs: 1_000 })
+                .then(() => true)
+                .catch(() => false);
+        }
+        await editor.waitForText((t) => t.includes(RESTART_LINE) && t.includes("Server State: Stopped"));
         await editor.capture("restart-server");
     },
 });
