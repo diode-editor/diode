@@ -1,8 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findShell } from "../../src/TestUtils/findShell.ts";
-
 // ms-python.black-formatter from the registry: black and its LSP server are pure Python inside the universal vsix
 // (`bundled/libs`), run by the interpreter ms-python.python finds — the machine's `python3`, no setting needed.
 
@@ -39,9 +37,3 @@ export function writeBlackProject(dir: string): string {
 export const BLACK_SETTINGS = {
     "[python]": { "editor.defaultFormatter": BLACK_ID, "editor.formatOnSave": true },
 };
-
-export function pythonMissing(): string | undefined {
-    return findShell("python3") === undefined
-        ? "python3 not found in PATH — Black Formatter suites skipped (black runs on the machine's Python ≥ 3.9)"
-        : undefined;
-}

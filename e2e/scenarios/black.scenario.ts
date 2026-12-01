@@ -2,7 +2,8 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { BLACK_ID, BLACK_SETTINGS, pythonMissing, writeBlackProject } from "../helpers/blackFixture.ts";
+import { BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
+import { pythonMissing } from "../helpers/pythonMissing.ts";
 
 import { defineScenario, palette } from "./framework.ts";
 
