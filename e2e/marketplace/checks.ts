@@ -26,6 +26,13 @@ import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
 import { ANSIBLE_ID, ANSIBLE_SAMPLE_DIR, ANSIBLE_SETTINGS, ansibleToolsMissing } from "../helpers/ansibleFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
+import {
+    BLACK_FORMATTED,
+    BLACK_ID,
+    BLACK_SETTINGS,
+    pythonMissing,
+    writeBlackProject,
+} from "../helpers/blackFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
@@ -207,6 +214,44 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     () => app.session.captureFrame(),
                     (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
                     { describe: "undercurl squiggle from pyrefly", timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: black and its LSP server are pure Python inside the vsix, run by the
+        // interpreter ms-python.python (a dependency from the registry) finds — the machine's python3, no setting.
+        id: BLACK_ID,
+        expectFiles: ["package.json", "dist/extension.js", "bundled/tool/lsp_server.py", "bundled/libs/black"],
+        timeoutMs: 420_000,
+        requires: pythonMissing,
+        run: async (ctx) => {
+            const file = writeBlackProject(join(ctx.root, "black-project"));
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [dirname(file), file],
+                settings: BLACK_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                // Format Document is a no-op until the server registers the formatter: repeat until black's output.
+                await waitUntil(
+                    async () => {
+                        await session.executeCommand("editor.action.formatDocument");
+                        return session.captureFrame();
+                    },
+                    (frame) => frameToText(frame).includes('values = {"alpha": 1, "beta": 2, "gamma": 3}'),
+                    { describe: "messy.py formatted by black", timeoutMs: 180_000, intervalMs: 1_000 },
+                );
+                // Saved (black again on save): black's exact output, with the final newline it appended.
+                await session.executeCommand("workbench.action.files.save");
+                await waitUntil(
+                    () => readFileSync(file, "utf8"),
+                    (text) => text === BLACK_FORMATTED,
+                    { describe: "messy.py on disk is black's output", timeoutMs: 30_000, intervalMs: 250 },
                 );
             } finally {
                 await app.dispose();

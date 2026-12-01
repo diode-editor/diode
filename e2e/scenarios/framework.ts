@@ -89,6 +89,15 @@ export interface CapturedShot {
     path: string;
 }
 
+/** Runs a command by its palette title (F1, the title, Enter). */
+export async function palette(editor: ScenarioDriver, title: string): Promise<void> {
+    await editor.sendKey("F1");
+    await editor.waitForNode("#quickInput");
+    await editor.sendText(title);
+    await editor.waitForText((t) => t.includes(title), { timeoutMs: 20_000 });
+    await editor.sendKey("Enter");
+}
+
 export function defineScenario(spec: ScenarioSpec): ScenarioSpec {
     return spec;
 }

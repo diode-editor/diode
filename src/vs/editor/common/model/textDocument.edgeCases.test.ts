@@ -44,3 +44,13 @@ describe("TextDocument.applyEdits — same-start tie-breaking", () => {
         expect(replay.getText()).toBe("0123456789");
     });
 });
+
+describe("TextDocument.applyEdits — a position past the last line", () => {
+    // black-formatter's difflib edits: the final newline of a document without one is inserted at
+    // (lineCount, 0). As in vscode's validatePosition it lands at the document end, not before the last line.
+    it("an insert at (lineCount, 0) appends after the last character", () => {
+        const doc = new TextDocument("x\ny = [1]");
+        doc.applyEdits([createTextEdit(createRange(1, 6, 1, 6), ","), createTextEdit(createRange(2, 0, 2, 0), "\n")]);
+        expect(doc.getText()).toBe("x\ny = [1,]\n");
+    });
+});

@@ -2,20 +2,12 @@ import { resolve } from "node:path";
 
 import { findTextCell } from "../helpers/frame.ts";
 
-import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
+import { defineScenario, palette, repoRoot } from "./framework.ts";
 
 // The built-in Merge Conflict (upstream code, ships with the binary): lenses above each conflict, a jump to the next one, Compare in a diff
 // tab, a click on Accept Incoming resolves one conflict and a single undo brings it back.
 
 const conflictFile = resolve(repoRoot, "e2e", "fixtures", "mergeConflictSample", "conflict.txt");
-
-async function palette(editor: ScenarioDriver, title: string): Promise<void> {
-    await editor.sendKey("F1");
-    await editor.waitForNode("#quickInput");
-    await editor.sendText(title);
-    await editor.waitForText((t) => t.includes(title), { timeoutMs: 20_000 });
-    await editor.sendKey("Enter");
-}
 
 export default defineScenario({
     name: "merge-conflict",

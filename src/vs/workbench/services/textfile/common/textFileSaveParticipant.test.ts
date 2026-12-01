@@ -169,6 +169,7 @@ describe("TextFileSaveParticipant — save participant composition", () => {
         expect(calls).toBe(2);
         controller.dispose();
     });
+    // `(lineCount, 0)` — black's final newline on save — is the document end, not the start of the last line.
     it("clamps edit ranges to the document bounds", async () => {
         const controller = createEditorPane();
         const fp = ws.writeFile("clamp.txt", "ab\ncd");
@@ -178,7 +179,7 @@ describe("TextFileSaveParticipant — save participant composition", () => {
                 Promise.resolve<ISaveEdit[]>([
                     {
                         kind: "text",
-                        range: { start: { line: 99, character: 99 }, end: { line: 99, character: 99 } },
+                        range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } },
                         text: "A",
                     },
                     {

@@ -150,6 +150,19 @@
   `ms-python.python` может показать тост «An Invalid Python interpreter is selected» — гонка его поиска окружений,
   на следующем старте нет; сказано в readme записи. Смоук — язык `ansible`, undercurl ansible-lint и hover модуля
   из `ansible-doc`; демо — `ansible`.
+- **`ms-python.black-formatter`** (#1312, сайт#78) — 2026.8.0, universal: black 26.5.1 и его LSP-сервер — чистый
+  Python внутри vsix (`bundled/libs`), зависимость `ms-python.python` ставится из реестра следом и отдаёт машинный
+  `python3` — курируемый дефолт интерпретатора не нужен. CI ничего не ставит: `python3` на раннере есть, локально без
+  него смоук и демо пропускаются (`pythonMissing`). Грабли: правки black — дифф difflib, и финальный перевод строки
+  у файла без него приходит вставкой в `(lineCount, 0)`, на строку за документом. `clampPositionToDocument` (и
+  `validatePosition` документа в extension host) прижимали такую позицию к `(lastLine, 0)`: `\n` вставал перед
+  последней строкой, и каждое сохранение с formatOnSave добавляло пустую строку. Теперь строка за документом — его
+  конец, строка до него — начало, как `validatePosition` эталона; своя копия старого прижатия в save participant
+  удалена (модель прижимает сама). Отсюда гейт `engines.diode: ">=0.21.1"`. Попутно: `Output: Show <канал>` только
+  переключал канал и скрытую панель не открывал (а с ним и Show Git Output) — теперь открывает вид Output без фокуса,
+  как `showChannel(id, true)` эталона.
+  `limits` — только notebook. Смоук — Format Document до вывода black на кадре и файл на диске после сохранения,
+  побайтно равный выводу black (с финальным `\n`); демо — `black`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
