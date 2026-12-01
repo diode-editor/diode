@@ -49,9 +49,7 @@ export default defineScenario({
         await goTo("14:9");
         await editor.sendKey("Ctrl+K");
         await editor.sendKey("Ctrl+U");
-        await editor.waitForText((t) => t.includes("is not implicitly convertible to expected type uint256"), {
-            timeoutMs: 30_000,
-        });
+        await editor.waitForText((t) => t.includes("solidity(9574)"), { timeoutMs: 30_000 });
         await editor.capture("diagnostics");
         await editor.sendKey("Escape");
 
