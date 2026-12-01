@@ -61,6 +61,23 @@ describe("WorkspaceNamespace — workspace trust (naive)", () => {
     });
 });
 
+describe("WorkspaceNamespace — ports attributes (proposed)", () => {
+    it("registerPortAttributesProvider is an inert no-op: a disposable, nothing sent", () => {
+        const { stub, workspace } = makeCtx();
+        const register = (
+            workspace as unknown as {
+                registerPortAttributesProvider: (selector: unknown, provider: unknown) => { dispose(): void };
+            }
+        ).registerPortAttributesProvider;
+        const registration = register({ commandPattern: /debugpy/ }, { providePortAttributes: () => undefined });
+        expect(() => {
+            registration.dispose();
+        }).not.toThrow();
+        expect(stub.requests).toEqual([]);
+        expect(stub.notifies).toEqual([]);
+    });
+});
+
 describe("WorkspaceNamespace — configuration", () => {
     it("getConfiguration reads from the pushed workspace.initialize", () => {
         const { stub, workspace } = makeCtx();

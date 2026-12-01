@@ -28,6 +28,7 @@ import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
+import { DEBUGPY_ID, writeDebugpyProject } from "../helpers/debugpyFixture.ts";
 import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, writeFlake8Project } from "../helpers/flake8Fixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
@@ -321,6 +322,34 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                         return text.includes("unopened.py") && text.includes(MYPY_ASSIGNMENT_ERROR);
                     },
                     { describe: "mypy's error of unopened.py in Problems", timeoutMs: 120_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", PLATFORM-SPECIFIC vsix with debugpy as Python inside (`bundled/libs`), run by the
+        // interpreter ms-python.python (a dependency from the registry) finds — the machine's python3, no setting.
+        // activate() registers a port attributes provider (proposed): before it was accepted as a no-op the
+        // activation threw midway.
+        id: DEBUGPY_ID,
+        expectFiles: ["package.json", "dist/extension.js", "bundled/libs/debugpy"],
+        timeoutMs: 420_000,
+        requires: pythonMissing,
+        run: async (ctx) => {
+            const file = writeDebugpyProject(join(ctx.root, "debugpy-project"));
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [dirname(file), file] });
+            const { session } = app;
+            try {
+                await session.waitForText((text) => text.includes("total = a + b"), { timeoutMs: 60_000 });
+                // F9 on line 2, F5 runs the `debugpy` launch configuration: paused in add() with its locals.
+                await session.sendKey("ArrowDown");
+                await session.sendKey("F9");
+                await session.sendKey("F5");
+                await session.waitForText(
+                    (text) => text.includes("add  app.py:2") && text.includes("a: 2") && text.includes("b: 3"),
+                    { timeoutMs: 180_000, intervalMs: 500 },
                 );
             } finally {
                 await app.dispose();
@@ -1419,7 +1448,8 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 );
                 await session.executeCommand("workbench.actions.view.problems");
                 await session.waitForText(
-                    (t) => t.includes("statement is not allowed  help: Remove the debugger") && t.includes("no-debugger"),
+                    (t) =>
+                        t.includes("statement is not allowed  help: Remove the debugger") && t.includes("no-debugger"),
                     { timeoutMs: 30_000 },
                 );
 
