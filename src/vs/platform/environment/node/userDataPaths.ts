@@ -123,9 +123,8 @@ export function resolveWorkspaceStatePath(workspaceStorageDir: string, workspace
 }
 
 function normalizeProfileName(raw: string | undefined): string {
-    if (raw === undefined) return DEFAULT_PROFILE_NAME;
-    const trimmed = raw.trim();
-    if (trimmed.length === 0) return DEFAULT_PROFILE_NAME;
+    const trimmed = (raw ?? "").trim();
+    if (trimmed === "") return DEFAULT_PROFILE_NAME;
     if (!PROFILE_ID_PATTERN.test(trimmed)) {
         throw new Error(`Invalid profile id "${raw}": only letters, digits, ".", "_" and "-" are allowed`);
     }
