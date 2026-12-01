@@ -28,6 +28,7 @@ import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
+import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, writeFlake8Project } from "../helpers/flake8Fixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
 import { fgAfterText, findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
@@ -249,6 +250,38 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     () => readFileSync(file, "utf8"),
                     (text) => text === BLACK_FORMATTED,
                     { describe: "messy.py on disk is black's output", timeoutMs: 30_000, intervalMs: 250 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: flake8 and its LSP server are pure Python inside the vsix, run by the
+        // interpreter ms-python.python (a dependency from the registry) finds — the machine's python3, no setting.
+        id: FLAKE8_ID,
+        expectFiles: ["package.json", "dist/extension.js", "bundled/tool/lsp_server.py", "bundled/libs/flake8"],
+        timeoutMs: 420_000,
+        requires: pythonMissing,
+        run: async (ctx) => {
+            const file = writeFlake8Project(join(ctx.root, "flake8-project"));
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [dirname(file), file] });
+            const { session } = app;
+            try {
+                // The unused `import os` → F401 → undercurl in the open file.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from flake8", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                await session.executeCommand("workbench.actions.view.problems");
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => {
+                        const text = frameToText(frame);
+                        return text.includes(FLAKE8_UNUSED_IMPORT) && text.includes("Flake8(F401)");
+                    },
+                    { describe: "flake8's F401 in Problems", timeoutMs: 60_000, intervalMs: 500 },
                 );
             } finally {
                 await app.dispose();
