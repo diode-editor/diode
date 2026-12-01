@@ -313,19 +313,20 @@ export class SnippetsService extends Disposable {
 
     /**
      * Upstream `getSnippets` + `_filterAndSortSnippets` without the usage recency and the disabled snippets (no UI for
-     * either yet): the snippets for `languageId` that the file at `path` includes (any file without one) — user, then
-     * workspace, then extension ones, each by source, then name; those without a prefix only with
-     * `includeNoPrefixSnippets`.
+     * either yet): the snippets for `languageId` (every file's without one) that the file at `path` includes (any file
+     * without one) — user, then workspace, then extension ones, each by source, then name; those without a prefix only
+     * with `includeNoPrefixSnippets`; with `fileTemplateSnippets`, only the file templates or only the others.
      */
     public async getSnippets(
-        languageId: string,
+        languageId: string | undefined,
         path: string | undefined,
-        options: { readonly includeNoPrefixSnippets?: boolean } = {},
+        options: { readonly includeNoPrefixSnippets?: boolean; readonly fileTemplateSnippets?: boolean } = {},
     ): Promise<Snippet[]> {
         await this.settled();
-        const files = this.filesFor(languageId);
+        const files = languageId === undefined ? [...this.files.values()] : this.filesFor(languageId);
         await Promise.all(files.map((file) => file.load()));
-        return selectSnippets(files, languageId, path, options.includeNoPrefixSnippets === true);
+        const all = languageId === undefined ? files.flatMap((file) => file.data) : selectFrom(files, languageId);
+        return filterAndSort(all, path, options);
     }
 
     /**
@@ -335,7 +336,7 @@ export class SnippetsService extends Disposable {
     public getSnippetsSync(languageId: string, path: string): Snippet[] {
         const files = this.filesFor(languageId);
         for (const file of files) void file.load();
-        return selectSnippets(files, languageId, path, false);
+        return filterAndSort(selectFrom(files, languageId), path, {});
     }
 
     private filesFor(languageId: string): SnippetFile[] {
@@ -346,23 +347,28 @@ export class SnippetsService extends Disposable {
     }
 }
 
-function selectSnippets(
-    files: readonly SnippetFile[],
-    languageId: string,
-    path: string | undefined,
-    includeNoPrefixSnippets: boolean,
-): Snippet[] {
+function selectFrom(files: readonly SnippetFile[], languageId: string): Snippet[] {
     const result: Snippet[] = [];
     for (const file of files) file.select(languageId, result);
-    return result
+    return result;
+}
+
+function filterAndSort(
+    snippets: readonly Snippet[],
+    path: string | undefined,
+    options: { readonly includeNoPrefixSnippets?: boolean; readonly fileTemplateSnippets?: boolean },
+): Snippet[] {
+    const { includeNoPrefixSnippets = false, fileTemplateSnippets } = options;
+    return snippets
         .filter(
             (snippet) =>
                 (includeNoPrefixSnippets || snippet.prefix !== "") &&
+                (fileTemplateSnippets === undefined || fileTemplateSnippets === snippet.isFileTemplate) &&
                 (path === undefined || snippet.isFileIncluded(path)),
         )
         .sort((a, b) => a.snippetSource - b.snippetSource || compare(a.source, b.source) || compare(a.name, b.name));
 }
 
-function compare(a: string, b: string): number {
+export function compare(a: string, b: string): number {
     return a < b ? -1 : a > b ? 1 : 0;
 }

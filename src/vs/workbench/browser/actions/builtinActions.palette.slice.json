@@ -181,6 +181,8 @@
     "leaveSnippet",
     "acceptSnippet",
     "editor.action.insertSnippet",
+    "editor.action.surroundWithSnippet",
+    "workbench.action.populateFileFromSnippet",
     "workbench.action.openSnippets",
     "insertSnippet",
     "editor.action.openLink",
