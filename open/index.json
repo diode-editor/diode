@@ -7465,5 +7465,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-01-ce7697faacc2.json",
+    "generatedAt": "2026-12-01T11:50:29.772Z",
+    "commit": "ce7697faacc2",
+    "binaryVersion": "nightly-ce7697f",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
