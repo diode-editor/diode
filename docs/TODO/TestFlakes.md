@@ -103,7 +103,8 @@
 - [ ] `workbench.encoding.test.ts` (не в `test-flakes.json`: это необработанная ошибка файла, `retry` теста её не
   ловит): после «Escape at any level changes nothing» — `FileOperationError ENOENT` на `lstat` уже удалённого
   `plain.txt` временного каталога, `stat` файлового сервиса пережил тест (run 44099949637, PR #1193, дифф — виды
-  брейкпоинтов отладки); `gh run rerun --failed` зелёный. Лечение — дождаться отложенного `stat` до уборки каталога.
+  брейкпоинтов отладки); `gh run rerun --failed` зелёный. Повтор: run 46557913718, PR #1351 (дифф — ключи
+  `shellExecutionSupported` у задач), тот же тест, re-run зелёный. Лечение — дождаться отложенного `stat` до уборки каталога.
 
 - [x] `extensionHost.onDidChangeWorkspaceFolders.test.ts`, «updateWorkspaceFolders onto one folder»: `expect.poll`
   (1 с) видит только две строки журнала первого субпроцесса — перезапуск не успел под полной локальной нагрузкой,

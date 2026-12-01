@@ -119,6 +119,25 @@
   Astro, из `env.appRoot`, отсюда гейт `engines.diode: ">=0.21.1"`. Ctrl+I (Toggle Emphasis) в терминале без kitty
   keyboard protocol приходит как Tab — в `limits` и readme. Смоук — undercurl в JSX-выражении, подсвеченные
   заголовок и тег, hover на компоненте и Toggle Strong; демо — `mdx`.
+- **`NomicFoundation.hardhat-solidity`** (#1310, сайт#76) — Solidity 0.9.3, universal: language server на Node.js
+  внутри vsix, `prettier-plugin-solidity` для Format Document. **`partial`.** Тулчейн — сам Hardhat: проект Hardhat
+  без `hardhat` в `node_modules` сервер не грузит (`Cannot find module 'hardhat'`) и даёт только подсветку; solc
+  качает Hardhat проекта в `~/.cache/hardhat-nodejs`. Смоук и демо берут `hardhat@2` из npm в кэш
+  (`hardhatFixture.ts`) и линкуют в проект, в CI — сеть. Грабли:
+  - **Тип задач `hardhat` не попадал в Run Task**: `taskDefinitions` с `"when": "shellExecutionSupported"`, а
+    ключ у нас никто не ставил. Теперь `TaskService` выставляет его и соседей (`processExecutionSupported`,
+    `customExecutionSupported`) в `true`, как node-хост эталона ([Tasks.md](workbench/Tasks.md)). Без гейта
+    `engines.diode`: остальное работает и на 0.21.0.
+  - **Hardhat 3 — без solc-диагностики**, это `limits`. Для Hardhat 3 сервер качает solc встроенным Hardhat 2.22
+    (undici 5), а тот берёт глобальный диспетчер undici; после первого `fetch` в процессе (его делает Hardhat 3)
+    там диспетчер встроенного undici node 26, и `request` падает (`HH502: Couldn't download compiler version list`,
+    в статусе языка — Validation blocked). На node 22 (Electron VS Code) работает — несовместимость расширения с
+    Node ≥ 24, не пробел Diode; hover, F12, completion и формат в Hardhat 3 живы. Hardhat 2 не задет: компилятор
+    там из Hardhat проекта в отдельном процессе.
+
+  Foundry (`forge`) вживую не проверялся — на машине его нет. Hover на модификаторе в заголовке функции сервер
+  оставляет пустым, как в VS Code. Смоук — undercurl solc, подсвеченный `contract`, hover на `balances`, F12 в
+  `Ownable.sol` и тип `hardhat` в Run Task; демо — `hardhat-solidity`.
 - **`redhat.ansible`** (#1311, сайт#77) — Ansible 26.11.1, universal: ansible-language-server — node-скрипт внутри vsix,
   зависимости `ms-python.python`, `ms-python.vscode-python-envs`, `redhat.vscode-yaml` ставятся из реестра следом.
   Работает на выпущенном 0.21.0, гейта нет, правок Diode не понадобилось. Тулчейн машинный: hover и опции модулей —
