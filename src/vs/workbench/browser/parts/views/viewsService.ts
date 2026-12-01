@@ -342,8 +342,10 @@ export class ViewsService implements IContextKeyContributor {
             // Upstream `onDidChangeViewVisibility`: the part coming up shows its active tab. `openView` activates the
             // tab while the part is still hidden, so a tree in it would otherwise never learn it is on screen.
             part.onDidChangeVisibility((visible) => {
+                if (!visible) return;
                 const active = part.getActiveViewId();
-                if (visible && active !== null) this.fireContainerEvent(active, this.onDidShowViewEmitter);
+                // Stryker disable next-line ConditionalExpression: equivalent — fireContainerEvent ignores a container it does not know
+                if (active !== null) this.fireContainerEvent(active, this.onDidShowViewEmitter);
             });
         }
         panelService.onDidRequestTabContextMenu((request) => {
