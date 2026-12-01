@@ -64,7 +64,7 @@ interface IRegisteredTree {
  * Upstream `MainThreadTreeViews` + the `TreeViewPane` side: a registered tree becomes the body of its
  * contributed section (through {@link ExtensionViewWelcomes}, which shows `viewsWelcome` instead while
  * the tree is empty), and the section's state goes back to the subprocess.
- * `visible` is "the section is expanded in the shown container", recomputed on every show and
+ * `visible` is "the section is expanded in the shown container", recomputed on every show, hide and
  * expand/collapse.
  *
  * Deviation: a tree for a view nobody contributed is an Output line, not upstream's error.
@@ -138,6 +138,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             this.syncVisibility();
         };
         this.store.add(views.onDidShowView(sync));
+        this.store.add(views.onDidHideView(sync));
         this.store.add(views.onDidChangeViewExpanded(sync));
         this.store.add(views.onDidChangeLocations(sync));
     }

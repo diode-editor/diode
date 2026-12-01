@@ -28,6 +28,7 @@ import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
+import { CSPELL_ID, CSPELL_MD_ISSUE, writeCSpellProject } from "../helpers/cspellFixture.ts";
 import { DEBUGPY_ID, writeDebugpyProject } from "../helpers/debugpyFixture.ts";
 import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, writeFlake8Project } from "../helpers/flake8Fixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
@@ -1417,6 +1418,57 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 // `maven.goal.custom` with a pom path and a goal: what the Custom... input box ends up calling.
                 await app.session.executeCommand("maven.goal.custom", pom, "validate");
                 await app.session.waitForText((t) => t.includes("BUILD SUCCESS"), { timeoutMs: 180_000 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx": the stock Code Spell Checker, the CSpell server and dictionaries are inside the
+        // vsix. The undercurl on a misspelled word, the Spelling Issues tree of its panel (opened while the panel is
+        // hidden) listing it, and Disable Spell Checking For Workspace clearing both.
+        id: CSPELL_ID,
+        expectFiles: ["package.json", "packages/client/dist/extension.cjs", "packages/_server/dist/main.cjs"],
+        timeoutMs: 180_000,
+        run: async (ctx) => {
+            const projectRoot = join(ctx.root, "project");
+            const { markdown } = writeCSpellProject(projectRoot);
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [projectRoot, markdown] });
+            const { session } = app;
+            const hasUndercurl = (frame: { cells: readonly { style: number }[] }): boolean =>
+                frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0);
+            try {
+                await waitUntil(() => session.captureFrame(), hasUndercurl, {
+                    describe: "undercurl squiggle from CSpell",
+                    timeoutMs: 120_000,
+                    intervalMs: 500,
+                });
+                await session.executeCommand("cSpell.openIssuesPanel");
+                await session.waitForText((t) => t.includes(CSPELL_MD_ISSUE), { timeoutMs: 30_000 });
+
+                // A closed panel stays closed while the cursor walks onto the misspelled word: the extension reveals
+                // the word in Words with Issues only while that tree is visible.
+                await session.executeCommand("workbench.action.closePanel");
+                await session.waitForText((t) => !t.includes("WORDS WITH ISSUES"), { timeoutMs: 10_000 });
+                await session.executeCommand("cursorDown");
+                await session.executeCommand("cursorDown");
+                for (let i = 0; i < 12; i++) await session.executeCommand("cursorRight");
+                for (let i = 0; i < 10; i++) {
+                    await new Promise((r) => setTimeout(r, 300));
+                    if (frameToText(await session.captureFrame()).includes("WORDS WITH ISSUES")) {
+                        throw new Error("moving the cursor opened the closed Spell Checker panel again");
+                    }
+                }
+                await session.executeCommand("cSpell.openIssuesPanel");
+                await session.waitForText((t) => t.includes(CSPELL_MD_ISSUE), { timeoutMs: 30_000 });
+
+                await session.executeCommand("cSpell.disableForWorkspace");
+                await session.waitForText((t) => t.includes("No issues found."), { timeoutMs: 30_000 });
+                await waitUntil(() => session.captureFrame(), (frame) => !hasUndercurl(frame), {
+                    describe: "no undercurl with spell checking disabled",
+                    timeoutMs: 30_000,
+                    intervalMs: 500,
+                });
             } finally {
                 await app.dispose();
             }
