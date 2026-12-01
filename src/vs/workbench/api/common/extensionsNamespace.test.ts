@@ -176,21 +176,34 @@ describe("extensionsNamespace", () => {
         expect(extensions.getExtension("pub.one")?.exports).toEqual({ api: 1 });
     });
 
-    it("activate() returns exports for an active one and rejects with an explanation for an inactive one", async () => {
+    it("activate() of an active one returns its exports without asking the host; a dormant one asks the host first", async () => {
         const stub = makeStubRpc();
         const { extensions, exportsById } = createExtensionsNamespace(stub.rpc);
         stub.fire("extensions.catalog", { extensions: [description("pub.one"), description("pub.two")] });
         exportsById.set("pub.one", { api: 1 });
         stub.fire("extensions.activated", { id: "pub.one" });
 
-        const active = extensions.getExtension("pub.one")!;
-        await expect(active.activate()).resolves.toEqual({ api: 1 });
+        await expect(extensions.getExtension("pub.one")!.activate()).resolves.toEqual({ api: 1 });
+        expect(stub.requests).toEqual([]);
 
-        // The whole message: without "activation is up to the host" an extension author would go fix their own code.
-        const sleeping = extensions.getExtension("pub.two")!;
-        await expect(sleeping.activate()).rejects.toThrow(
-            "extension.activate() is not implemented in Diode: activation is driven by the host. " +
-                "Extensions that are already active return their exports.",
+        // The subprocess fills the exports while the host is activating it.
+        stub.responder = (method) => {
+            if (method === "extensions.activate") exportsById.set("pub.two", { api: 2 });
+            return null;
+        };
+        await expect(extensions.getExtension("pub.two")!.activate()).resolves.toEqual({ api: 2 });
+        expect(stub.requests).toEqual([{ method: "extensions.activate", params: { id: "pub.two" } }]);
+    });
+
+    it("activate() of a dormant one passes on the host's rejection", async () => {
+        const stub = makeStubRpc();
+        const { extensions } = createExtensionsNamespace(stub.rpc);
+        stub.fire("extensions.catalog", { extensions: [description("pub.two")] });
+        stub.responder = () => {
+            throw new Error("Extension 'pub.two' failed to activate");
+        };
+        await expect(extensions.getExtension("pub.two")!.activate()).rejects.toThrow(
+            "Extension 'pub.two' failed to activate",
         );
     });
 

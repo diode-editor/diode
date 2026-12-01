@@ -1873,6 +1873,9 @@ export function createLanguagesNamespace(
         // "always 10" fed markdown to the ts server, which crashed its handlers.
         match: (selector: vscode.DocumentSelector, document: vscode.TextDocument): number =>
             scoreDocumentSelector(selector, document),
+        // Not declared yet: no drag and drop into the editor, the provider is never asked. Volar's clients (MDX) call
+        // it unconditionally once the server starts, and a missing function threw away the disposables they built.
+        registerDocumentDropEditProvider: (): vscode.Disposable => new DisposableImpl(() => undefined),
 
         registerCompletionItemProvider: (
             selector: vscode.DocumentSelector,

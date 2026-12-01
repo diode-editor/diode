@@ -42,7 +42,7 @@
     },
     "languages.registerDocumentDropEditProvider": {
       "class": "C",
-      "note": "no drag and drop in the editor"
+      "note": "no drag and drop in the editor: accepted at runtime as a no-op"
     },
     "languages.registerDocumentFormattingEditProvider": {
       "class": "ok"

@@ -2,12 +2,14 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import {
     createExtensionTestHarness,
     EXTENSION_FIXTURES_DIR,
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 
 import type { IExtensionRegistration } from "./iExtensionEntry.ts";
 
@@ -40,14 +42,27 @@ function neighbour(id: string): IExtensionRegistration {
     return extensionFixture(id, "noopExtension.cjs");
 }
 
+/** A dormant neighbour from an in-memory source: nothing but `activate()` of the API wakes it. */
+function dormant(id: string, source: string, manifest: Record<string, unknown> = {}): IExtensionRegistration {
+    return {
+        id,
+        manifest: { name: id, publisher: "test", version: "0.0.1", ...manifest },
+        source,
+        filename: `/builtins/${id}/extension.cjs`,
+        activationEvents: ["onCommand:never.happens"],
+    };
+}
+
 async function withHarness(
     extensions: readonly IExtensionRegistration[],
     run: (harness: IExtensionHarness) => Promise<void>,
     activateEvents?: readonly string[],
+    logger?: ILogger,
 ): Promise<void> {
     const harness = await createExtensionTestHarness({
         extensions,
         ...(activateEvents !== undefined ? { activateEvents } : {}),
+        ...(logger !== undefined ? { logger } : {}),
     });
     try {
         await run(harness);
@@ -130,21 +145,64 @@ describe("ExtensionHost — vscode.extensions catalog", () => {
         });
     });
 
-    it("activate() on an active extension returns its exports, on a dormant one a plain rejection", async () => {
-        const sleeping: IExtensionRegistration = {
-            ...neighbour("test.sleeping"),
-            activationEvents: ["onCommand:never.happens"],
-        };
-        await withHarness([inspector(), sleeping], async (harness) => {
+    it("activate() wakes a dormant neighbour, with its dependency first, and returns its exports", async () => {
+        // MDX wakes the TypeScript extension this way: its tsserver plugin serves `.mdx` while no JS/TS file is open.
+        const dependency = dormant("test.dependency", "exports.activate = function () {};");
+        const sleeping = dormant(
+            "test.sleeping",
+            [
+                "const vscode = require('vscode');",
+                "exports.activate = function () {",
+                "    return { woke: true, dependencyActive: vscode.extensions.getExtension('test.dependency').isActive };",
+                "};",
+            ].join("\n"),
+            { extensionDependencies: ["test.dependency"] },
+        );
+        const logger = makeLogger();
+        await withHarness(
+            [inspector(), dependency, sleeping],
+            async (harness) => {
+                expect(
+                    await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.inspector"),
+                ).toEqual({ ok: true, value: { hello: "from inspector" } });
+                expect(harness.host.hasExtension("test.sleeping")).toBe(false);
+
+                expect(
+                    await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.sleeping"),
+                ).toEqual({
+                    ok: true,
+                    value: { woke: true, dependencyActive: true },
+                });
+                expect(harness.host.hasExtension("test.sleeping")).toBe(true);
+                const report = (await harness.commandRegistry.execute(
+                    "test.extensions.get",
+                    "test.sleeping",
+                )) as IExtensionReport;
+                expect(report.isActive).toBe(true);
+                // The log names why it woke: a person reading it sees the API call, not a missing event.
+                expect(logger.info).toHaveBeenCalledWith('activated extension "test.sleeping" (activate() of the API)');
+            },
+            undefined,
+            logger,
+        );
+    });
+
+    it("activate() of a neighbour whose activate() throws rejects with its id; a declarative one resolves", async () => {
+        const broken = dormant("test.broken", "exports.activate = function () { throw new Error('boom'); };");
+        await withHarness([inspector(), broken], async (harness) => {
+            harness.host.registerDeclarativeExtension({
+                id: "vscode.handlebars",
+                manifest: { name: "handlebars", publisher: "vscode", version: "1.0.0" },
+                extensionPath: "/extensions/handlebars",
+            });
+            await harness.flushRpc(4);
+            expect(await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.broken")).toEqual({
+                ok: false,
+                error: "Extension 'test.broken' failed to activate",
+            });
             expect(
-                await harness.commandRegistry.execute("test.extensions.activateNeighbour", "test.inspector"),
-            ).toEqual({ ok: true, value: { hello: "from inspector" } });
-            const refused = (await harness.commandRegistry.execute(
-                "test.extensions.activateNeighbour",
-                "test.sleeping",
-            )) as { ok: boolean; error: string };
-            expect(refused.ok).toBe(false);
-            expect(refused.error).toContain("not implemented");
+                await harness.commandRegistry.execute("test.extensions.activateNeighbour", "vscode.handlebars"),
+            ).toEqual({ ok: true });
         });
     });
 
