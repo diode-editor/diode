@@ -16,13 +16,13 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 | --- | --- |
 | ok | 1478 |
 | A | 10 |
-| B | 160 |
-| C | 333 |
+| B | 159 |
+| C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 252 |
+| test | 253 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -71,7 +71,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `FileCoverage.fromDetails` | C | 2 | 73,648,337 | coverage is not shown: no coverage view or gutter |
 | `workspace.notebookDocuments` | X | 6 | 73,525,005 | notebook |
 | `NotebookEditorRevealType.InCenter` | X | 2 | 68,302,553 | notebook |
-| `languages.registerDocumentPasteEditProvider` | B | 4 | 56,187,491 | not declared in vscode.d.ts |
+| `languages.registerDocumentPasteEditProvider` | C | 4 | 56,187,491 | a paste goes in as plain text: accepted at runtime as a no-op |
 | `authentication.getSession` | B | 11 | 54,076,837 | null object: there is no sign-in |
 | `chat.createChatParticipant` | C | 6 | 53,176,671 | needs a chat surface and a model backend |
 | `authentication.onDidChangeSessions` | B | 10 | 51,815,411 | null object: there is no sign-in |
@@ -149,7 +149,6 @@ Up to 15 extensions whose whole gap is class A or B, nearest first. **Candidates
 | `mtxr.sqltools-driver-pg` | 553,375 | `authentication.getSession` (B) | 1 A/B gap(s), no C or X; 1 of 2 used members ready |
 | `bufbuild.vscode-buf` | 41,840 | `authentication.getSession` (B) | 1 A/B gap(s), no C or X; 175 of 176 used members ready |
 | `vscjava.vscode-maven` | 28,842,361 | `window.registerFileDecorationProvider` (A), `workspace.updateWorkspaceFolders` (B) | 2 A/B gap(s), no C or X; 136 of 138 used members ready |
-| `jbangdev.jbang-vscode` | 44,339 | `DocumentPasteEdit` (B), `languages.registerDocumentPasteEditProvider` (B) | 2 A/B gap(s), no C or X; 186 of 188 used members ready |
 | `salesforce.salesforcedx-vscode-services` | 585,352 | `FilePermission.Readonly` (B), `workspace.registerFileSystemProvider` (B), `workspace.updateWorkspaceFolders` (B) | 3 A/B gap(s), no C or X; 57 of 60 used members ready |
 
 ## Extension ranking
@@ -290,8 +289,8 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `muhammad-ahmad.xlsx-viewer` | 2.0.9 | 541,420 |  | 41 | 2 | 0 | 0 | 0 | 2 | 0 |
 | `sumneko.lua` | 3.19.2 | 519,363 |  | 182 | 2 | 0 | 0 | 0 | 2 | 8 |
 | `denoland.vscode-deno` | 3.53.1 | 496,880 |  | 205 | 2 | 0 | 0 | 1 | 1 | 9 |
-| `jbangdev.jbang-vscode` | 0.12.2026111659 | 44,339 | yes | 188 | 2 | 0 | 2 | 0 | 0 | 8 |
-| `redhat.java` | 1.59.2026111808 | 48,456,343 | yes | 226 | 3 | 0 | 1 | 0 | 2 | 9 |
+| `jbangdev.jbang-vscode` | 0.12.2026111659 | 44,339 | yes | 188 | 2 | 0 | 1 | 1 | 0 | 8 |
+| `redhat.java` | 1.59.2026111808 | 48,456,343 | yes | 226 | 3 | 0 | 0 | 1 | 2 | 9 |
 | `ms-python.vscode-python-envs` | 1.44.0 | 47,304,307 |  | 109 | 3 | 1 | 1 | 0 | 1 | 0 |
 | `vscjava.vscode-java-pack` | 0.31.2 | 24,592,110 |  | 60 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `Vue.volar` | 3.3.14 | 11,432,586 |  | 185 | 3 | 0 | 0 | 2 | 1 | 8 |
@@ -334,7 +333,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `vitest.explorer` | 1.52.2 | 888,838 | yes | 79 | 7 | 0 | 0 | 6 | 1 | 0 |
 | `nrwl.angular-console` | 18.104.0 | 727,862 |  | 208 | 7 | 1 | 2 | 2 | 2 | 7 |
 | `ms-toolsai.vscode-jupyter-cell-tags` | 0.1.9 | 9,360,257 |  | 22 | 8 | 0 | 0 | 0 | 8 | 0 |
-| `Alibaba-Cloud.tongyi-lingma` | 2.6.11 | 925,710 |  | 135 | 8 | 0 | 1 | 4 | 3 | 0 |
+| `Alibaba-Cloud.tongyi-lingma` | 2.6.11 | 925,710 |  | 135 | 8 | 0 | 0 | 5 | 3 | 0 |
 | `redhat.ansible` | 26.11.0 | 734,108 |  | 229 | 8 | 0 | 4 | 2 | 2 | 9 |
 | `ms-vscode.cmake-tools` | 1.25.10 | 2,453,343 |  | 123 | 9 | 0 | 2 | 6 | 1 | 0 |
 | `RooVeterinaryInc.roo-cline` | 3.54.0 | 2,059,733 |  | 81 | 9 | 0 | 0 | 7 | 2 | 0 |
@@ -360,7 +359,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `amazonwebservices.aws-toolkit-vscode` | 4.19.0 | 3,996,764 |  | 286 | 27 | 1 | 4 | 0 | 22 | 8 |
 | `REditorSupport.r` | 3.5.20261116 | 2,352,863 |  | 265 | 27 | 0 | 1 | 0 | 26 | 9 |
 | `ms-toolsai.jupyter` | 2025.9.1 | 11,619,036 |  | 268 | 30 | 0 | 0 | 4 | 26 | 8 |
-| `GitHub.vscode-pull-request-github` | 0.174.0 | 6,761,099 |  | 147 | 30 | 1 | 10 | 12 | 7 | 0 |
+| `GitHub.vscode-pull-request-github` | 0.174.0 | 6,761,099 |  | 147 | 30 | 1 | 9 | 13 | 7 | 0 |
 | `eamodio.gitlens` | 2026.11.180409 | 19,530,838 |  | 217 | 33 | 1 | 7 | 17 | 8 | 0 |
 
 ## Bundles without a visible API
@@ -1363,7 +1362,7 @@ Proposed API or a false hit: class X when real.
 | `languages.registerDocumentFormattingEditProvider` | ok | yes | 83 | 645,983,524 | biomejs.biome, tamasfe.even-better-toml, yzhang.markdown-all-in-one |
 | `languages.registerDocumentHighlightProvider` | ok |  | 76 | 567,104,682 |  |
 | `languages.registerDocumentLinkProvider` | ok |  | 81 | 603,774,647 | bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, tamasfe.even-better-toml, timonwong.shellcheck |
-| `languages.registerDocumentPasteEditProvider` | B |  | 4 | 56,187,491 |  |
+| `languages.registerDocumentPasteEditProvider` | C | yes | 4 | 56,187,491 |  |
 | `languages.registerDocumentRangeFormattingEditProvider` | ok | yes | 82 | 583,756,526 |  |
 | `languages.registerDocumentRangeSemanticTokensProvider` | ok |  | 76 | 569,313,167 | svelte.svelte-vscode |
 | `languages.registerDocumentSemanticTokensProvider` | ok |  | 75 | 565,816,142 | llvm-vs-code-extensions.vscode-clangd, svelte.svelte-vscode, tamasfe.even-better-toml |

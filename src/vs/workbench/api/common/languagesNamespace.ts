@@ -1876,6 +1876,9 @@ export function createLanguagesNamespace(
         // Not declared yet: no drag and drop into the editor, the provider is never asked. Volar's clients (MDX) call
         // it unconditionally once the server starts, and a missing function threw away the disposables they built.
         registerDocumentDropEditProvider: (): vscode.Disposable => new DisposableImpl(() => undefined),
+        // Not declared yet: a paste goes in as plain text, the provider is never asked. Tinymist registers it in
+        // activate() without checking: a missing function failed the activation.
+        registerDocumentPasteEditProvider: (): vscode.Disposable => new DisposableImpl(() => undefined),
 
         registerCompletionItemProvider: (
             selector: vscode.DocumentSelector,
