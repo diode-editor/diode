@@ -9,6 +9,7 @@ import {
     pythonMissing,
     writeMypyProject,
 } from "../helpers/mypyFixture.ts";
+import { findTextCell } from "../helpers/frame.ts";
 
 import { defineScenario, type ScenarioDriver } from "./framework.ts";
 
@@ -77,10 +78,16 @@ export default defineScenario({
         );
         await editor.capture("problems");
 
-        // Mypy: Restart Server; Output → Mypy Type Checker shows the restart.
-        await palette(editor, "Mypy: Restart Server");
+        // Output → Mypy Type Checker, then Mypy: Restart Server. The OUTPUT tab of the open panel is clicked, so the
+        // channel picked by Output: Show is on screen whether or not that command reveals the panel. The restart's
+        // lines are caught while the server boots: the trace of its new diagnostics scrolls them away after that.
         await palette(editor, "Output: Show Mypy Type Checker");
-        await editor.waitForText((t) => t.includes("Server: Stop requested"), { timeoutMs: 30_000 });
+        const tab = findTextCell(await editor.captureFrame(), "OUTPUT");
+        if (tab === null) throw new Error("no OUTPUT tab in the panel");
+        await editor.click(tab.x + 1, tab.y);
+        await editor.waitForText((t) => t.includes("[info]"));
+        await palette(editor, "Mypy: Restart Server");
+        await editor.waitForText((t) => t.includes("Server: Start requested"), { timeoutMs: 30_000, intervalMs: 50 });
         await editor.capture("restart-server");
     },
 });
