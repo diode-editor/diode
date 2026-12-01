@@ -291,6 +291,18 @@
   (в VS Code — несколько строк в узле дерева, у нас строка дерева одна). Логи сервера в Output (`Oxc (Lint)`,
   `Oxc (Fmt)`) идут уровнем `[error]`: languageclient пишет так stderr сервера, куда oxc шлёт и INFO. Смоук — undercurl,
   `no-debugger` с `help:` в Problems, Fix all, Format Document, Toggle oxlint; демо — `oxc`.
+- **`streetsidesoftware.code-spell-checker`** (#1317, сайт#83) — 4.10.0, universal, `support: partial`: сервер CSpell и
+  словари внутри vsix, тулчейна нет. Две правки Diode, отсюда гейт `engines.diode: ">=0.21.1"`. Активация падала на
+  `window.onDidChangeActiveNotebookEditor` — у `window` теперь есть notebook-члены редакторов, как у `workspace` члены
+  документов: редакторов нет, события не стреляют. Деревья Spelling Issues и Words with Issues живут в контейнере
+  панели: `openView` активировал вкладку, пока панель скрыта, а показ панели событий видов не давал — дерево так и не
+  узнавало, что оно на экране, и стояло с начальным `message` «No open documents.». Теперь показ панели и
+  вспомогательной панели даёт `onDidShowView` их активной вкладке, как `onDidChangeViewVisibility` эталона. Поведение
+  расширения, а не наше: Add Word to Workspace Dictionary пишет в кастомный словарь воркспейса, без него — в
+  `cSpell.words` настроек воркспейса, а не в `cspell.json` (туда — quick fix «to config» или Add Word to CSpell
+  Configuration); дерево Spelling Issues показывает только видимые в редакторах файлы. `limits` — webview (Info view,
+  Configuration Info, страница настроек) и notebook. Смоук — undercurl на `.md`, строка находки в дереве панели,
+  открытой из скрытого состояния, и Disable Spell Checking For Workspace; демо — `code-spell-checker`.
 - **`bradlc.vscode-tailwindcss`** (#974) — прокси на сток Open VSX 0.16.0. Сервер — отдельный процесс, `tailwindcss` берётся
   из проекта (v3 и v4), а стартует сервер, только если в воркспейсе есть конфиг v3 или CSS с импортом Tailwind: в проекте без
   него расширение молчит, как в VS Code. Гейт `engines.diode: ">=0.12.8"`: правки ядра после тега 0.12.7. Первый запрос
