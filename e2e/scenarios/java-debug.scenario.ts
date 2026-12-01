@@ -66,7 +66,13 @@ export default defineScenario({
         await editor.waitForText((t) => !paused(t), { timeoutMs: 30_000 });
 
         // The plain breakpoint off, a conditional one on the same line: add() stops only for b == 3.
+        // The caret followed Step Over to line 6: back to line 5 first.
         await palette(editor, "View: Focus Active Editor Group");
+        await editor.sendKey("Ctrl+g");
+        await editor.waitForNode("#quickInput");
+        await editor.sendText("5");
+        await editor.sendKey("Enter");
+        await editor.waitForText((t) => t.includes("Ln 5, Col 1"));
         await editor.sendKey("F9");
         await palette(editor, "Debug: Add Conditional Breakpoint...");
         await editor.waitForText((t) => t.includes("Break when expression evaluates to true"));
@@ -86,7 +92,11 @@ export default defineScenario({
         const runItem = findTextCell(await editor.captureFrame(), "Run Java");
         if (runItem === null) throw new Error("Run Java is not in the Run button menu");
         await editor.click(runItem.x, runItem.y);
-        await editor.waitForText((t) => t.includes("sum = 10"), { timeoutMs: 120_000 });
+        // The run session's toolbar and the "Resolving launch configuration..." progress toast go away once it ends.
+        await editor.waitForText(
+            (t) => t.includes("sum = 10") && !t.includes("Restart") && !t.includes("Resolving launch configuration"),
+            { timeoutMs: 120_000 },
+        );
         await editor.capture("run-java");
     },
 });
