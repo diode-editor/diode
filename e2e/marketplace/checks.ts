@@ -48,6 +48,7 @@ import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
+import { JAVA_DEBUG_ID, jdkMissing, writeJavaDebugProject } from "../helpers/javaDebugFixture.ts";
 import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
 import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
@@ -57,6 +58,7 @@ import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFix
 import { STYLELINT_FIXED, STYLELINT_ID, STYLELINT_RULE, writeStylelintProject } from "../helpers/stylelintFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
+import { installFromRegistry } from "./harness.ts";
 
 /**
  * A check exercises the extension's real functionality and inspects editor state, not the mere fact
@@ -350,6 +352,42 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText(
                     (text) => text.includes("add  app.py:2") && text.includes("a: 2") && text.includes("b: 3"),
                     { timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal. The debug server is a jdt.ls bundle: redhat.java (not in the manifest) comes
+        // from the registry too, the program runs on the machine's JDK. The Run | Debug code lens waits for the
+        // redhat.java API through Extension.activate(), which rejected a dormant extension before 0.21.1.
+        id: JAVA_DEBUG_ID,
+        expectFiles: ["package.json", "dist/extension.js", "server/com.microsoft.java.debug.plugin-0.53.2.jar"],
+        // Installing the 139 MB redhat.java, importing the Maven project, two JVMs and the debuggee.
+        timeoutMs: 600_000,
+        requires: jdkMissing,
+        run: async (ctx) => {
+            await installFromRegistry(ctx.root, "redhat.java");
+            // The project lives in a subdirectory: the root holds `user-data-dir/` with jdt.ls's eclipse state.
+            const projectRoot = join(ctx.root, "javaproj");
+            const file = writeJavaDebugProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: { "redhat.telemetry.enabled": false },
+            });
+            const { session } = app;
+            try {
+                await session.waitForText((text) => text.includes("Run | Debug"), { timeoutMs: 420_000 });
+                // F9 on `int total = a + b;` (line 5), F5 with no launch.json debugs the main class: paused in add().
+                for (let i = 0; i < 4; i++) await session.sendKey("ArrowDown");
+                await session.sendKey("F9");
+                await session.sendKey("F5");
+                await session.waitForText(
+                    (text) => text.includes("App.add(int,int)") && text.includes("a: 0") && text.includes("b: 0"),
+                    { timeoutMs: 120_000, intervalMs: 500 },
                 );
             } finally {
                 await app.dispose();

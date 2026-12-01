@@ -9,6 +9,7 @@ import {
     type IRegistryIndex,
 } from "../../src/vs/platform/extensionManagement/common/registryFormat.ts";
 import { DEFAULT_REGISTRY_URL } from "../../src/vs/platform/extensionManagement/node/createRegistrySource.ts";
+import { getBinaryPath } from "../helpers/buildOnce.ts";
 
 /**
  * The URL comes from the client's `DEFAULT_REGISTRY_URL`, not a copy of the string: the suite must
@@ -52,4 +53,21 @@ export async function fetchPublishedIndex(): Promise<{ index: IRegistryIndex; pr
 export function createMarketplaceRoot(): { root: string; userDataDir: string } {
     const root = mkdtempSync(join(tmpdir(), "diode-marketplace-e2e-"));
     return { root, userDataDir: join(root, "user-data-dir") };
+}
+
+/**
+ * An extension the checked one needs but does not declare (vscode-java-debug runs inside redhat.java's server), from
+ * the published registry into the same `user-data-dir`, the way a user installs it next to the checked one.
+ */
+export async function installFromRegistry(root: string, id: string): Promise<void> {
+    const binary = await getBinaryPath();
+    const install = await runCli(binary, [
+        "--user-data-dir",
+        join(root, "user-data-dir"),
+        "--registry",
+        PUBLISHED_REGISTRY_URL,
+        "--install-extension",
+        id,
+    ]);
+    if (install.code !== 0) throw new Error(`installing ${id} failed (${String(install.code)}): ${install.stderr}`);
 }

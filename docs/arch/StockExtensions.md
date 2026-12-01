@@ -208,6 +208,19 @@
   (после Step Out — `main` дважды и «Load 1 More Stack Frames»), пока не догрузится остаток, — это эталонный
   `callStackView` против мигания, а не пробел; демо ждёт стек целиком. Смоук — F9, F5 по `debugpy`-конфигурации и
   остановка в `add()` с `a`, `b` в VARIABLES; демо — `debugpy`.
+- **`vscjava.vscode-java-debug`** (#1319, сайт#85) — Debugger for Java 0.60.0, universal. Отладочный сервер — бандл
+  jdt.ls внутри `redhat.java`, но в манифесте зависимости нет (в VS Code её тянет Extension Pack for Java): readme
+  записи велит ставить `redhat.java` рядом, смоук ставит её сам (`installFromRegistry` в `e2e/marketplace/harness.ts`),
+  демо — через `installVsix`. Нужен JDK (без него не стартует `redhat.java`), локально без JDK смоук и демо
+  пропускаются (`jdkMissing`); в CI JDK есть на раннере, отдельного action не нужно. Фикстура собирается под
+  `maven.compiler.release` 17: на раннере `JAVA_HOME` — 17, программа запускается на JDK проекта, а цель 21
+  потребовала бы 21. Грабли: на выпущенном 0.21.0 code lens `Run | Debug` не появляется — расширение активируется
+  раньше `redhat.java` и берёт её API через `Extension.activate()`, которое до #1349 отказывало неактивному
+  расширению; отсюда гейт `engines.diode: ">=0.21.1"`, правок Diode не понадобилось. `Run Java`/`Debug Java` в
+  эталоне скрыты из палитры (`commandPalette` `when: false`) — они в меню ▾ кнопки Run в заголовке редактора и в
+  контекстном меню; «Run Java из палитры» спеки проверяется через ▾. `registerTerminalLinkProvider` — no-op с прошлых
+  задач, LM-инструменты игнорируются (единственный пункт `limits`). Смоук — code lens, F9 и F5 без `launch.json`,
+  остановка в `App.add(int,int)` с `a`, `b` в VARIABLES; демо — `java-debug`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
