@@ -19,7 +19,7 @@ import {
 } from "../../src/TestUtils/eslintFixture.ts";
 import { CLANGD_ID, clangdMissing, CPP_SAMPLE_DIR } from "../../src/TestUtils/clangdFixture.ts";
 import { ensureGopls, GO_SAMPLE_DIR, GO_SESSION_ENV, goToolchainMissing } from "../../src/TestUtils/goFixture.ts";
-import { APP_JAVA, APP_JAVA_PATH, POM_XML } from "../../src/TestUtils/javaFixture.ts";
+import { APP_JAVA, APP_JAVA_PATH, JAVA_ID, POM_XML } from "../../src/TestUtils/javaFixture.ts";
 import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixture.ts";
 import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
@@ -49,6 +49,7 @@ import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
+import { JAVA_DEBUG_ID, jdkMissing, writeJavaDebugProject } from "../helpers/javaDebugFixture.ts";
 import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
 import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
@@ -351,6 +352,42 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText(
                     (text) => text.includes("add  app.py:2") && text.includes("a: 2") && text.includes("b: 3"),
                     { timeoutMs: 180_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal. The debug server is a jdt.ls bundle: redhat.java (not in the manifest) comes
+        // from the registry too (`installVsix`), the program runs on the machine's JDK. The Run | Debug code lens waits for the
+        // redhat.java API through Extension.activate(), which rejected a dormant extension before 0.21.1.
+        id: JAVA_DEBUG_ID,
+        expectFiles: ["package.json", "dist/extension.js", "server/com.microsoft.java.debug.plugin-0.53.2.jar"],
+        // Installing the 139 MB redhat.java, importing the Maven project, two JVMs and the debuggee.
+        timeoutMs: 600_000,
+        requires: jdkMissing,
+        run: async (ctx) => {
+            // The project lives in a subdirectory: the root holds `user-data-dir/` with jdt.ls's eclipse state.
+            const projectRoot = join(ctx.root, "javaproj");
+            const file = writeJavaDebugProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                installVsix: [JAVA_ID],
+                settings: { "redhat.telemetry.enabled": false },
+            });
+            const { session } = app;
+            try {
+                await session.waitForText((text) => text.includes("Run | Debug"), { timeoutMs: 420_000 });
+                // F9 on `int total = a + b;` (line 5), F5 with no launch.json debugs the main class: paused in add().
+                for (let i = 0; i < 4; i++) await session.sendKey("ArrowDown");
+                await session.sendKey("F9");
+                await session.sendKey("F5");
+                await session.waitForText(
+                    (text) => text.includes("App.add(int,int)") && text.includes("a: 0") && text.includes("b: 0"),
+                    { timeoutMs: 120_000, intervalMs: 500 },
                 );
             } finally {
                 await app.dispose();
