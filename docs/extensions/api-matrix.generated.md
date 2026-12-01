@@ -14,8 +14,8 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1477 |
-| A | 11 |
+| ok | 1478 |
+| A | 10 |
 | B | 159 |
 | C | 334 |
 | X | 234 |
@@ -1025,7 +1025,7 @@ Proposed API or a false hit: class X when real.
 | `EventEmitter.dispose` | ok |  | 0 | 0 |  |
 | `EventEmitter.event` | ok |  | 0 | 0 |  |
 | `EventEmitter.fire` | ok |  | 0 | 0 |  |
-| `Extension.activate` | A |  | 0 | 0 |  |
+| `Extension.activate` | ok |  | 0 | 0 |  |
 | `Extension.exports` | ok |  | 0 | 0 |  |
 | `Extension.extensionKind` | ok |  | 0 | 0 |  |
 | `Extension.extensionPath` | ok |  | 0 | 0 |  |

@@ -40,3 +40,10 @@ export function findTextCell(frame: GridSnapshot, needle: string): { x: number; 
     }
     return null;
 }
+
+/** Foreground of the cell `dx` columns after the first occurrence of `needle`; throws when `needle` is not on the frame. */
+export function fgAfterText(frame: GridSnapshot, needle: string, dx = 0): number {
+    const at = findTextCell(frame, needle);
+    if (at === null) throw new Error(`${JSON.stringify(needle)} is not on the frame`);
+    return frame.cells[at.y * frame.cols + at.x + dx].fg;
+}

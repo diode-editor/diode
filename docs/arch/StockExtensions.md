@@ -109,6 +109,16 @@
   (`astro-ts-plugin-bundle`) работает во встроенном TypeScript: `.ts` видит тип импортированного `.astro`.
   Drag and drop файла в редактор (`DocumentDropEdit`) — в `limits`. Смоук — undercurl во frontmatter,
   подсвеченный `const`, hover на компоненте и Find File References; демо — `astro`.
+- **`unifiedjs.vscode-mdx`** (#1308, сайт#73) — MDX 1.8.18, universal: language server и tsserver-плагин
+  `@mdx-js/typescript-plugin` внутри vsix, тулчейна нет. Грабли: TypeScript-часть `.mdx` (диагностика JSX, hover)
+  идёт не от своего сервера, а от встроенного TypeScript через плагин с `languages: ["mdx"]`; будит его расширение
+  вызовом `extensions.getExtension('vscode.typescript-language-features').activate()`, а наш `activate()` отказывал
+  неактивному — в сессии только с `.mdx` оставалась одна подсветка. Теперь `Extension.activate()` просит хост
+  (`extensions.activate`, зависимости первыми). Клиент Volar зовёт `languages.registerDocumentDropEditProvider` без
+  проверки — без функции падал после старта сервера и терял свои disposables; теперь это no-op. `tsdk` — как у
+  Astro, из `env.appRoot`, отсюда гейт `engines.diode: ">=0.21.1"`. Ctrl+I (Toggle Emphasis) в терминале без kitty
+  keyboard protocol приходит как Tab — в `limits` и readme. Смоук — undercurl в JSX-выражении, подсвеченные
+  заголовок и тег, hover на компоненте и Toggle Strong; демо — `mdx`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

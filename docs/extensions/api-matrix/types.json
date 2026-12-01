@@ -1924,8 +1924,7 @@
       "class": "ok"
     },
     "Extension.activate": {
-      "class": "A",
-      "note": "rejects for an extension that is not active yet: only the host activates extensions"
+      "class": "ok"
     },
     "Extension.exports": {
       "class": "ok"

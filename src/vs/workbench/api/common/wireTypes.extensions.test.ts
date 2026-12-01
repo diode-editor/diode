@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseWireExtensionActivated, parseWireExtensionCatalog } from "./wireTypes.ts";
+import { parseWireExtensionCatalog, parseWireExtensionId } from "./wireTypes.ts";
 
 describe("parseWireExtensionCatalog", () => {
     it("parses a full catalog", () => {
@@ -84,9 +84,9 @@ describe("parseWireExtensionCatalog", () => {
     });
 });
 
-describe("parseWireExtensionActivated", () => {
+describe("parseWireExtensionId", () => {
     it("returns the id", () => {
-        expect(parseWireExtensionActivated({ id: "pub.one" })).toBe("pub.one");
+        expect(parseWireExtensionId({ id: "pub.one" })).toBe("pub.one");
     });
 
     it.each([
@@ -95,6 +95,6 @@ describe("parseWireExtensionActivated", () => {
         ["empty id", { id: "" }],
         ["non-string id", { id: 42 }],
     ])("rejects: %s", (_name, raw) => {
-        expect(parseWireExtensionActivated(raw)).toBeNull();
+        expect(parseWireExtensionId(raw)).toBeNull();
     });
 });

@@ -28,7 +28,7 @@ import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/b
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
-import { findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
+import { fgAfterText, findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
 import { npmMissing } from "../helpers/npmProject.ts";
 import {
     TAILWIND_CLASSES,
@@ -40,6 +40,7 @@ import {
 } from "../helpers/tailwindFixture.ts";
 import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
 import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
+import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
@@ -339,10 +340,11 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     { describe: "undercurl squiggle from the GraphQL server", timeoutMs: 180_000, intervalMs: 500 },
                 );
                 // The dependency's grammar is there: the keyword `query` is not drawn like the brace after the name.
-                const at = findTextCell(frame, "query Shelf {");
-                if (at === null) throw new Error("query.graphql is not on the frame");
-                const fg = (dx: number): number => frame.cells[at.y * frame.cols + at.x + dx].fg;
-                if (fg(0) === fg("query Shelf ".length)) throw new Error("`query` is not highlighted");
+                if (
+                    fgAfterText(frame, "query Shelf {") === fgAfterText(frame, "query Shelf {", "query Shelf ".length)
+                ) {
+                    throw new Error("`query` is not highlighted");
+                }
 
                 // Hover on `title` (line 3): the type and the description from the schema.
                 await session.key("Ctrl+Home");
@@ -382,10 +384,9 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     { describe: "undercurl from the Astro server", timeoutMs: 180_000, intervalMs: 500 },
                 );
                 // The extension's grammar: the keyword `const` is not drawn like the name after it.
-                const at = findTextCell(frame, "const count");
-                if (at === null) throw new Error("index.astro is not on the frame");
-                const fg = (dx: number): number => frame.cells[at.y * frame.cols + at.x + dx].fg;
-                if (fg(0) === fg("const ".length)) throw new Error("`const` is not highlighted");
+                if (fgAfterText(frame, "const count") === fgAfterText(frame, "const count", "const ".length)) {
+                    throw new Error("`const` is not highlighted");
+                }
 
                 // Hover on the imported component (line 6, `<Card`).
                 await session.executeCommand("workbench.action.gotoLine");
@@ -404,6 +405,59 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText((t) => t.includes("2 results in 2 files") && t.includes("src/util.ts"), {
                     timeoutMs: 60_000,
                 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal. The TypeScript features of `.mdx` come from the extension's tsserver plugin
+        // in the built-in TypeScript, which the extension wakes with `extensions.getExtension(...).activate()`: before
+        // that API activated anything, an `.mdx`-only session had highlighting and nothing else.
+        id: MDX_ID,
+        expectFiles: [
+            "package.json",
+            "out/extension.js",
+            "out/language-server.js",
+            "node_modules/@mdx-js/typescript-plugin.js",
+        ],
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "mdx-project");
+            cpSync(MDX_SAMPLE_DIR, project, { recursive: true });
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [project, join(project, "doc.mdx")],
+            });
+            const { session } = app;
+            try {
+                // `{missingName.length}` → TypeScript's undercurl through the plugin.
+                const frame = await waitUntil(
+                    () => session.captureFrame(),
+                    (f) => f.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl from the MDX TypeScript plugin", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // The extension's grammar: the heading and the JSX tag name are not drawn like plain text.
+                const plain = fgAfterText(frame, "Some");
+                if (fgAfterText(frame, "# Hello") === plain) throw new Error("the heading is not highlighted");
+                if (fgAfterText(frame, "<Button", 1) === plain) throw new Error("the JSX tag is not highlighted");
+
+                // Hover on the imported component (line 7, `<Button`).
+                await session.executeCommand("workbench.action.gotoLine");
+                await session.text("7:3");
+                await session.key("Enter");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("function Button(props"), { timeoutMs: 30_000 });
+                await session.key("Escape");
+
+                // MDX: Toggle Strong on `word` (line 5): the server answers with a workspace edit.
+                await session.executeCommand("workbench.action.gotoLine");
+                await session.text("5:26");
+                await session.key("Enter");
+                for (let i = 0; i < "word".length; i++) await session.key("Shift+ArrowRight");
+                await session.executeCommand("mdx.toggleStrong");
+                await session.waitForText((t) => t.includes("a **word** here"), { timeoutMs: 30_000 });
             } finally {
                 await app.dispose();
             }

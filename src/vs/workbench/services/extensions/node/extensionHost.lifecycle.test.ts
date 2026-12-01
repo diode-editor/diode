@@ -2300,3 +2300,19 @@ describe("ExtensionHost — memento.update on the wire", () => {
         host.dispose();
     });
 });
+
+describe("ExtensionHost — extensions.activate on the wire", () => {
+    it("a request without an id gets an error response, not an activation", async () => {
+        const child = new FakeChild();
+        const host = spawnReadyHost(child, new FakeEditorOptions());
+        await registerAndActivate(host, makeReg("ext.a", "/a.js"));
+
+        child.receiveFromHostPeer({ kind: "req", id: 301, method: "extensions.activate", params: {} });
+
+        await waitUntil(() => child.sent.some((m) => m.kind === "res" && m.id === 301));
+        expect(child.sent.find((m) => m.kind === "res" && m.id === 301)).toMatchObject({
+            error: { $isError: true, name: "Error", message: "extensions.activate: malformed params" },
+        });
+        host.dispose();
+    });
+});

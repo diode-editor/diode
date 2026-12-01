@@ -3,7 +3,7 @@ import type * as vscode from "vscode";
 import { implementsApi } from "./apiSurface.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { EventEmitter, ExtensionKind, Uri } from "./vscodeTypes.ts";
-import { type IWireExtensionDescription, parseWireExtensionActivated, parseWireExtensionCatalog } from "./wireTypes.ts";
+import { type IWireExtensionDescription, parseWireExtensionCatalog, parseWireExtensionId } from "./wireTypes.ts";
 
 /**
  * Only the host knows the catalog: it arrives via the `extensions.catalog` notification
@@ -18,14 +18,6 @@ export interface IExtensionsNamespace {
     /** Every catalog, not only composition changes: extension roots are indexed from it before activation. */
     readonly onDidReceiveCatalog: vscode.Event<readonly IWireExtensionDescription[]>;
 }
-
-/**
- * Intentional: activation is up to the host. An already active extension answers
- * with its `exports`, as upstream — there is nothing to activate.
- */
-const ACTIVATE_NOT_IMPLEMENTED =
-    "extension.activate() is not implemented in Diode: activation is driven by the host. " +
-    "Extensions that are already active return their exports.";
 
 /**
  * Upstream ids served by the diode extension that takes their place: extensions look up the upstream one by id
@@ -63,10 +55,12 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
         get exports(): unknown {
             return exportsById.get(description.id);
         },
-        activate: (): Thenable<unknown> =>
-            activeIds.has(description.id)
-                ? Promise.resolve(exportsById.get(description.id))
-                : Promise.reject(new Error(ACTIVATE_NOT_IMPLEMENTED)),
+        // The host activates it the same way as by an event (dependencies first); the exports are filled here before
+        // the host hears about the activation, so they are in place when the request answers.
+        activate: async (): Promise<unknown> => {
+            if (!activeIds.has(description.id)) await rpc.request("extensions.activate", { id: description.id });
+            return exportsById.get(description.id);
+        },
     });
 
     rpc.handleNotification("extensions.catalog", (params) => {
@@ -90,7 +84,7 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
     });
 
     rpc.handleNotification("extensions.activated", (params) => {
-        const id = parseWireExtensionActivated(params);
+        const id = parseWireExtensionId(params);
         // Stryker disable next-line ConditionalExpression: without the guard `null` itself lands in `activeIds`, and `activeIds.has(<any id>)` doesn't change — the mutant is equivalent, nothing to observe
         if (id === null) return;
         activeIds.add(id);
