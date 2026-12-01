@@ -928,6 +928,9 @@ export function createWorkspace(
         // Proposed `workspaceTrust`, not declared: js-debug asks before attaching to every process of its JavaScript
         // Debug Terminal, and without the member the terminal's `node app.js` hung unattached.
         requestWorkspaceTrust: (): Promise<boolean> => Promise.resolve(true),
+        // Proposed `portsAttributes`, not declared: Diode forwards no ports, so the provider is never asked. debugpy
+        // registers one in `activate()`, and without the member its activation threw.
+        registerPortAttributesProvider: (): vscode.Disposable => new DisposableImpl(() => undefined),
 
         onWillSaveTextDocument: (
             listener: (e: vscode.TextDocumentWillSaveEvent) => unknown,

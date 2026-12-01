@@ -193,6 +193,21 @@
   `Flake8: Restart Server`. Quick fix `Flake8: Run document formatting` (только E2xx) зовёт Format Document — без
   Python-форматтера Diode пишет «No formatter» в статус-баре, как эталон; сказано в readme записи. `limits` — только
   notebook. Смоук — undercurl F401 и `Flake8(F401)` в Problems; демо — `flake8`.
+- **`ms-python.debugpy`** (#1318, сайт#84) — Python Debugger 2026.6.0, платформенные артефакты (набор ruff): внутри
+  vsix — debugpy 1.8.20 (Python, `bundled/libs`), интерпретатор — машинный `python3` через зависимость
+  `ms-python.python` из реестра; CI ничего не ставит, локально без `python3` смоук и демо пропускаются
+  (`pythonMissing`). `ms-python.python` сам не отлаживает (его `extensionPack` у нас не ставится), так что дубля нет —
+  в его записи «отладки нет в магазине» заменено ссылкой на debugpy. Грабли: `activate()` после регистрации
+  отладчика зовёт предложенный `workspace.registerPortAttributesProvider` (`portsAttributes`), которого не было, —
+  активация падала посреди: F5, шаги и Debug Console жили (зарегистрированы раньше), а no-config-отладка
+  (`debugpy app.py` в новом терминале — коллекция окружения с `PATH` к `bundled/scripts`) и API расширения
+  терялись. Теперь это no-op (портов Diode не пробрасывает), отсюда гейт `engines.diode: ">=0.21.1"`. Визуализаторы
+  (`registerDebugVisualization*`) — no-op с прошлых задач, это единственный пункт `limits`. В палитре команда
+  называется `Python Debugger: Python Debugger: Debug Python File` — заголовок расширения уже несёт категорию, в VS
+  Code так же. Сразу после шага CALL STACK ~420 мс показывает под новым верхним кадром кадры прошлой остановки
+  (после Step Out — `main` дважды и «Load 1 More Stack Frames»), пока не догрузится остаток, — это эталонный
+  `callStackView` против мигания, а не пробел; демо ждёт стек целиком. Смоук — F9, F5 по `debugpy`-конфигурации и
+  остановка в `add()` с `a`, `b` в VARIABLES; демо — `debugpy`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
