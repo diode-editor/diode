@@ -163,6 +163,16 @@ describe("ViewsService — view show and activation events", () => {
         expect(shown).toEqual(["problems", "terminal"]);
     });
 
+    it("hiding a part is 'hidden' for its active tab", () => {
+        const { h } = scene();
+        const hidden: string[] = [];
+        h.service.onDidHideView((id) => hidden.push(id));
+        h.panelService.setVisible(true);
+        h.panelService.setActiveView(TERMINAL);
+        h.panelService.setVisible(false);
+        expect(hidden).toEqual(["terminal"]);
+    });
+
     it("showing a part with no tab is no event", () => {
         const { h, shown } = scene();
         shown.length = 0;

@@ -312,7 +312,10 @@
   документов: редакторов нет, события не стреляют. Деревья Spelling Issues и Words with Issues живут в контейнере
   панели: `openView` активировал вкладку, пока панель скрыта, а показ панели событий видов не давал — дерево так и не
   узнавало, что оно на экране, и стояло с начальным `message` «No open documents.». Теперь показ панели и
-  вспомогательной панели даёт `onDidShowView` их активной вкладке, как `onDidChangeViewVisibility` эталона. Поведение
+  вспомогательной панели даёт `onDidShowView` их активной вкладке, а скрытие — `onDidHideView`, как
+  `onDidChangeViewVisibility` эталона. Без второго закрытая панель открывалась заново на каждом движении курсора:
+  расширение раскрывает слово в Words with Issues, только пока `treeView.visible`, а оно оставалось `true`. Скрытие
+  сайдбара `visible` всё ещё не гасит — у сайдбара нет события видимости. Поведение
   расширения, а не наше: Add Word to Workspace Dictionary пишет в кастомный словарь воркспейса, без него — в
   `cSpell.words` настроек воркспейса, а не в `cspell.json` (туда — quick fix «to config» или Add Word to CSpell
   Configuration); дерево Spelling Issues показывает только видимые в редакторах файлы. `limits` — webview (Info view,
