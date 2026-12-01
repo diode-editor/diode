@@ -170,6 +170,30 @@ describe("ExtensionTreeViewsAdapter", () => {
         expect(tree.requests).toEqual([undefined]);
     });
 
+    // Code Spell Checker reveals the word under the cursor only while `treeView.visible`: a tree that stays "visible"
+    // after its part is closed makes every cursor move open the panel again (VS Code: visible turns false).
+    it.each(["panel", "auxiliarybar"] as const)(
+        "closing the %s hides its tree, so the extension sees TreeView.visible = false",
+        async (location) => {
+            const { h, adapter } = setup();
+            h.service.registerContainer({ id: "spell", title: "SPELL", location, order: 0 });
+            h.service.registerView(testView("spell.issues", "spell", 0, { body: null }));
+            h.service.attachRegisteredContainers();
+            const tree = source();
+            adapter.register({ viewId: "spell.issues", showCollapseAll: false, canSelectMany: false }, tree);
+            h.service.openView("spell.issues");
+            await flushMicrotasks(10);
+            expect(tree.visibility).toEqual([true]);
+            const part = location === "panel" ? h.panelService : h.auxiliaryBarService;
+            part.setVisible(false);
+            await flushMicrotasks(10);
+            expect(tree.visibility).toEqual([true, false]);
+            part.setVisible(true);
+            await flushMicrotasks(10);
+            expect(tree.visibility).toEqual([true, false, true]);
+        },
+    );
+
     it("a tree for a view nobody contributed is an Output line naming the extension", () => {
         const { adapter, warnings } = setup();
         adapter.register(
