@@ -4,6 +4,7 @@ import type { StyleColor } from "@tuidom/core/dom/styles/tuiStyle";
 import type { ITreeDataProvider, ITreeItem } from "@tuidom/elements/tree/iTreeDataProvider";
 
 import { codicon, type IProductIcon } from "../../../../base/common/codicons.ts";
+import { splitLines } from "../../../../base/common/strings.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IMarker } from "../../../../platform/markers/common/iMarker.ts";
 import { markerOriginLabel, MarkerSeverity } from "../../../../platform/markers/common/iMarker.ts";
@@ -75,7 +76,8 @@ export class ProblemsTreeDataProvider implements ITreeDataProvider<ProblemNode> 
         const start = element.marker.range.start;
         return {
             label: [
-                element.marker.message,
+                // A tree row is one line: VS Code's multi-line message (oxlint's `help:` line) reads as its lines in a row.
+                splitLines(element.marker.message).join("  "),
                 markerOriginLabel(element.marker),
                 `[Ln ${start.line + 1}, Col ${start.character + 1}]`,
             ]
