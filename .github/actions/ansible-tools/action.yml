@@ -1,0 +1,30 @@
+name: Ansible toolchain for the redhat.ansible stock extension
+description: >-
+  Installs ansible-core (ansible-doc: the module hover) and ansible-lint (the diagnostics)
+  with pipx, from a cached pip download directory. Without them the redhat.ansible marketplace
+  check and the ansible scenario are skipped explicitly (`ansibleToolsMissing`).
+
+runs:
+  using: composite
+  steps:
+    # The key carries the month, like go-tools: the latest releases are installed, and the cache
+    # only saves the downloads, so a stale one costs a re-download, never an old version.
+    - name: Ansible tools cache key
+      id: key
+      shell: bash
+      run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/pip
+        key: ansible-pip-${{ runner.os }}-${{ steps.key.outputs.month }}
+        restore-keys: |
+          ansible-pip-${{ runner.os }}-
+
+    # One venv: `--include-deps` puts ansible-core's ansible-doc and ansible-playbook on PATH next
+    # to ansible-lint, so the extension finds both without a Python interpreter setting.
+    - name: Install ansible-core and ansible-lint
+      shell: bash
+      run: |
+        pipx install --include-deps ansible-lint
+        command -v ansible-doc ansible-lint

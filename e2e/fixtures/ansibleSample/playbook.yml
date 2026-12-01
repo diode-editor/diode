@@ -1,0 +1,11 @@
+- name: Demo
+  hosts: localhost
+  tasks:
+    - name: Copy a file
+      ansible.builtin.copy:
+        src: a.txt
+        dest: /tmp/a.txt
+        mode: "0644"
+
+    - name: Say hi
+      ansible.builtin.shell: echo hi

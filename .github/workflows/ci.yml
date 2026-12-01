@@ -404,6 +404,10 @@ jobs:
       - if: runner.os == 'Linux'
         uses: ./.github/actions/go-tools
 
+      # ansible-core and ansible-lint for the redhat.ansible marketplace check and scenario (skipped without them).
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/ansible-tools
+
       # Stock .vsix for sea-install between runs (the cache key carries the OS).
       - uses: ./.github/actions/stock-vsix-cache
 
