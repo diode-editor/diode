@@ -163,10 +163,22 @@
   как `showChannel(id, true)` эталона.
   `limits` — только notebook. Смоук — Format Document до вывода black на кадре и файл на диске после сохранения,
   побайтно равный выводу black (с финальным `\n`); демо — `black`.
+- **`ms-python.mypy-type-checker`** (#1313, сайт#79) — **запинен 2026.4.0**, а не последний 2026.8.0: сборки Open VSX
+  2026.6.0 и 2026.8.0 битые — `bundled/tool/lsp_server.py` импортирует `vscode_common_python_lsp`, а пакета в vsix
+  нет, сервер падает на старте с `ModuleNotFoundError` в любом редакторе. Новую версию в реестр — только после
+  живой проверки, что пакет вернулся (`bundled/libs/vscode_common_python_lsp`). Universal: mypy 1.15.0 и LSP-сервер —
+  чистый Python внутри vsix, зависимость `ms-python.python` отдаёт машинный `python3` (нужен ≥ 3.10 — проверка
+  самого расширения). Работает на выпущенном 0.21.0, гейта нет, правок Diode не понадобилось; CI ничего не ставит,
+  локально без `python3` смоук и демо пропускаются (`pythonMissing`). Notebook-ячейки mypy-сервер пропускает сам,
+  поэтому `limits` — только пин версии. Команда в палитре — `Mypy: Restart Server` (категория `Mypy`). Смоук —
+  undercurl в открытом файле и ошибка неоткрытого файла в Problems (`reportingScope: workspace`); демо — `mypy`.
+  Грабли демо: после Restart Server трассировка LSP новых диагностик (уровень `info` даёт `Trace.Messages`, как в
+  VS Code) за секунду уносит строку перезапуска из видимой части Output — демо возвращается к ней поиском (Ctrl+F)
+  в логе, а не ловит её по времени.
 - **`ms-python.flake8`** (#1314, сайт#80) — 2026.8.0, universal: flake8 7.3.0 и LSP-сервер — чистый Python внутри
   vsix, в отличие от mypy пакет `vscode_common_python_lsp` в сборке есть. Интерпретатор — машинный `python3` через
   `ms-python.python`, гейта нет, правок Diode не понадобилось; CI ничего не ставит, локально без `python3` смоук и
-  демо пропускаются (`flake8PythonMissing`). Сервер сам перезапускается на смене `flake8.*` в
+  демо пропускаются (`pythonMissing`). Сервер сам перезапускается на смене `flake8.*` в
   `.diode/settings.json` и линтит только на открытии и сохранении: новый `.flake8` действует после сохранения или
   `Flake8: Restart Server`. Quick fix `Flake8: Run document formatting` (только E2xx) зовёт Format Document — без
   Python-форматтера Diode пишет «No formatter» в статус-баре, как эталон; сказано в readme записи. `limits` — только

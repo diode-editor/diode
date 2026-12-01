@@ -2,7 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, flake8PythonMissing, writeFlake8Project } from "../helpers/flake8Fixture.ts";
+import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, writeFlake8Project } from "../helpers/flake8Fixture.ts";
+import { pythonMissing } from "../helpers/pythonMissing.ts";
 
 import { defineScenario, palette } from "./framework.ts";
 
@@ -20,7 +21,7 @@ export default defineScenario({
     open: [projectRoot, app],
     installVsix: [FLAKE8_ID],
     network: true,
-    requires: flake8PythonMissing,
+    requires: pythonMissing,
     cols: 130,
     rows: 30,
     // Extension host scenarios run a subprocess: Linux only.

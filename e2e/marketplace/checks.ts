@@ -26,19 +26,14 @@ import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
 import { ANSIBLE_ID, ANSIBLE_SAMPLE_DIR, ANSIBLE_SETTINGS, ansibleToolsMissing } from "../helpers/ansibleFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
-import {
-    BLACK_FORMATTED,
-    BLACK_ID,
-    BLACK_SETTINGS,
-    pythonMissing,
-    writeBlackProject,
-} from "../helpers/blackFixture.ts";
+import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
-import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, flake8PythonMissing, writeFlake8Project } from "../helpers/flake8Fixture.ts";
+import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, writeFlake8Project } from "../helpers/flake8Fixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
 import { fgAfterText, findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
 import { npmMissing } from "../helpers/npmProject.ts";
+import { pythonMissing } from "../helpers/pythonMissing.ts";
 import {
     TAILWIND_CLASSES,
     TAILWIND_CLASSES_COLUMN,
@@ -52,6 +47,7 @@ import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
+import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
@@ -265,7 +261,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
         id: FLAKE8_ID,
         expectFiles: ["package.json", "dist/extension.js", "bundled/tool/lsp_server.py", "bundled/libs/flake8"],
         timeoutMs: 420_000,
-        requires: flake8PythonMissing,
+        requires: pythonMissing,
         run: async (ctx) => {
             const file = writeFlake8Project(join(ctx.root, "flake8-project"));
             const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [dirname(file), file] });
@@ -285,6 +281,44 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                         return text.includes(FLAKE8_UNUSED_IMPORT) && text.includes("Flake8(F401)");
                     },
                     { describe: "flake8's F401 in Problems", timeoutMs: 60_000, intervalMs: 500 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: mypy and its LSP server are pure Python inside the vsix, run by the
+        // interpreter ms-python.python (a dependency from the registry) finds — the machine's python3, no setting.
+        id: MYPY_ID,
+        expectFiles: ["package.json", "dist/extension.js", "bundled/tool/lsp_server.py", "bundled/libs/mypy"],
+        timeoutMs: 420_000,
+        requires: pythonMissing,
+        run: async (ctx) => {
+            const file = writeMypyProject(join(ctx.root, "mypy-project"));
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [dirname(file), file],
+                settings: MYPY_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                // `reply: int = "hi"` → mypy's assignment error → undercurl in the open file.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from mypy", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                // reportingScope: workspace — Problems lists the file that was never opened, with mypy's message.
+                await session.executeCommand("workbench.actions.view.problems");
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => {
+                        const text = frameToText(frame);
+                        return text.includes("unopened.py") && text.includes(MYPY_ASSIGNMENT_ERROR);
+                    },
+                    { describe: "mypy's error of unopened.py in Problems", timeoutMs: 120_000, intervalMs: 500 },
                 );
             } finally {
                 await app.dispose();
