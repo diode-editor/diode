@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { APP_JAVA_PATH, JAVA_ID } from "../../src/TestUtils/javaFixture.ts";
 import { findTextCell, frameLine } from "../helpers/frame.ts";
 import { JAVA_DEBUG_ID, jdkMissing, writeJavaDebugProject } from "../helpers/javaDebugFixture.ts";
 
@@ -14,7 +15,7 @@ import { defineScenario, palette } from "./framework.ts";
 // Java from the editor's Run button menu prints the program's output in the terminal.
 
 const projectRoot = join(tmpdir(), "diode-scenario-java-debug");
-const appFile = join(projectRoot, "src", "main", "java", "demo", "App.java");
+const appFile = join(projectRoot, APP_JAVA_PATH);
 // Row 2 holds the tab labels and the title buttons, the Run button's ▾ among them.
 const TAB_ROW = 2;
 const paused = (t: string): boolean => t.includes("App.add(int,int)");
@@ -24,7 +25,7 @@ export default defineScenario({
     title: "Debugger for Java from the marketplace: Run | Debug lens, breakpoints, Step Over, Debug Console, Run Java",
     // Folder first: redhat.java has only `workspaceContains:` activation events.
     open: [projectRoot, appFile],
-    installVsix: ["redhat.java", JAVA_DEBUG_ID],
+    installVsix: [JAVA_ID, JAVA_DEBUG_ID],
     network: true,
     requires: jdkMissing,
     // Otherwise the telemetry consent toast covers the right side of the editor.

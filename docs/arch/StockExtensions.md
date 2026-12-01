@@ -210,8 +210,8 @@
   остановка в `add()` с `a`, `b` в VARIABLES; демо — `debugpy`.
 - **`vscjava.vscode-java-debug`** (#1319, сайт#85) — Debugger for Java 0.60.0, universal. Отладочный сервер — бандл
   jdt.ls внутри `redhat.java`, но в манифесте зависимости нет (в VS Code её тянет Extension Pack for Java): readme
-  записи велит ставить `redhat.java` рядом, смоук ставит её сам (`installFromRegistry` в `e2e/marketplace/harness.ts`),
-  демо — через `installVsix`. Нужен JDK (без него не стартует `redhat.java`), локально без JDK смоук и демо
+  записи велит ставить `redhat.java` рядом, смоук и демо ставят её сами (`installVsix`).
+  Нужен JDK (без него не стартует `redhat.java`), локально без JDK смоук и демо
   пропускаются (`jdkMissing`); в CI JDK есть на раннере, отдельного action не нужно. Фикстура собирается под
   `maven.compiler.release` 17: на раннере `JAVA_HOME` — 17, программа запускается на JDK проекта, а цель 21
   потребовала бы 21. Грабли: на выпущенном 0.21.0 code lens `Run | Debug` не появляется — расширение активируется

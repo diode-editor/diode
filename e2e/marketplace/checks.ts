@@ -19,7 +19,7 @@ import {
 } from "../../src/TestUtils/eslintFixture.ts";
 import { CLANGD_ID, clangdMissing, CPP_SAMPLE_DIR } from "../../src/TestUtils/clangdFixture.ts";
 import { ensureGopls, GO_SAMPLE_DIR, GO_SESSION_ENV, goToolchainMissing } from "../../src/TestUtils/goFixture.ts";
-import { APP_JAVA, APP_JAVA_PATH, POM_XML } from "../../src/TestUtils/javaFixture.ts";
+import { APP_JAVA, APP_JAVA_PATH, JAVA_ID, POM_XML } from "../../src/TestUtils/javaFixture.ts";
 import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixture.ts";
 import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
@@ -58,7 +58,6 @@ import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFix
 import { STYLELINT_FIXED, STYLELINT_ID, STYLELINT_RULE, writeStylelintProject } from "../helpers/stylelintFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
-import { installFromRegistry } from "./harness.ts";
 
 /**
  * A check exercises the extension's real functionality and inspects editor state, not the mere fact
@@ -360,7 +359,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
     },
     {
         // kind: "proxy-openvsx", universal. The debug server is a jdt.ls bundle: redhat.java (not in the manifest) comes
-        // from the registry too, the program runs on the machine's JDK. The Run | Debug code lens waits for the
+        // from the registry too (`installVsix`), the program runs on the machine's JDK. The Run | Debug code lens waits for the
         // redhat.java API through Extension.activate(), which rejected a dormant extension before 0.21.1.
         id: JAVA_DEBUG_ID,
         expectFiles: ["package.json", "dist/extension.js", "server/com.microsoft.java.debug.plugin-0.53.2.jar"],
@@ -368,7 +367,6 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
         timeoutMs: 600_000,
         requires: jdkMissing,
         run: async (ctx) => {
-            await installFromRegistry(ctx.root, "redhat.java");
             // The project lives in a subdirectory: the root holds `user-data-dir/` with jdt.ls's eclipse state.
             const projectRoot = join(ctx.root, "javaproj");
             const file = writeJavaDebugProject(projectRoot);
@@ -376,6 +374,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 root: ctx.root,
                 keepRoot: true,
                 open: [projectRoot, file],
+                installVsix: [JAVA_ID],
                 settings: { "redhat.telemetry.enabled": false },
             });
             const { session } = app;

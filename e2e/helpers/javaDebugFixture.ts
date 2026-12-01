@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
-import { hasJdk } from "../../src/TestUtils/javaFixture.ts";
+import { APP_JAVA_PATH, hasJdk } from "../../src/TestUtils/javaFixture.ts";
 
 // vscjava.vscode-java-debug from the registry. Its debug server is a jdt.ls bundle, so redhat.java (not declared in the
 // manifest) is installed next to it; the program runs on the machine's JDK.
@@ -26,7 +26,7 @@ const POM = `<?xml version="1.0" encoding="UTF-8"?>
 `;
 
 /** `int total = a + b;` is line 5; add() is called with b = 0..4, so `b == 3` stops once, with a = 0 + 1 + 2. */
-export const JAVA_DEBUG_APP = `package demo;
+const JAVA_DEBUG_APP = `package demo;
 
 public class App {
     static int add(int a, int b) {
@@ -46,8 +46,8 @@ public class App {
 
 /** A Maven project with `main`; returns App.java. */
 export function writeJavaDebugProject(projectRoot: string): string {
-    const file = join(projectRoot, "src", "main", "java", "demo", "App.java");
-    mkdirSync(join(projectRoot, "src", "main", "java", "demo"), { recursive: true });
+    const file = join(projectRoot, APP_JAVA_PATH);
+    mkdirSync(dirname(file), { recursive: true });
     writeFileSync(join(projectRoot, "pom.xml"), POM);
     writeFileSync(file, JAVA_DEBUG_APP);
     return file;
