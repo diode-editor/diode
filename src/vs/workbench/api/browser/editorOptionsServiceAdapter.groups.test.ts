@@ -79,7 +79,8 @@ describe("EditorOptionsServiceAdapter: addressing by group", () => {
         expect(reveal).not.toHaveBeenCalled();
 
         adapter.revealEditorRange(uri, groupId, range, "top");
-        const clamped = { start: { line: 1, character: 4 }, end: { line: 1, character: 0 } };
+        // The end past the last line is the document end (as in vscode), not a reversed (1,4)-(1,0).
+        const clamped = { start: { line: 1, character: 4 }, end: { line: 1, character: 4 } };
         expect(reveal).toHaveBeenCalledWith(clamped, "top");
     });
 

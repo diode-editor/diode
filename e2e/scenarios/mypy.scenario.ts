@@ -2,14 +2,9 @@ import { rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-    MYPY_ASSIGNMENT_ERROR,
-    MYPY_ID,
-    MYPY_SETTINGS,
-    pythonMissing,
-    writeMypyProject,
-} from "../helpers/mypyFixture.ts";
+import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { findTextCell } from "../helpers/frame.ts";
+import { pythonMissing } from "../helpers/pythonMissing.ts";
 
 import { defineScenario, type ScenarioDriver } from "./framework.ts";
 
@@ -80,16 +75,14 @@ export default defineScenario({
         );
         await editor.capture("problems");
 
-        // Mypy: Restart Server, then Output → Mypy Type Checker. The OUTPUT tab of the open panel is clicked, so the
-        // channel picked by Output: Show is on screen whether or not that command reveals the panel. The trace of
-        // the restarted server's diagnostics scrolls the restart out of view (as in VS Code): Find in the log goes
-        // back to it, repeated until the line is written.
+        // Mypy: Restart Server, then Output → Mypy Type Checker. The trace of the restarted server's diagnostics
+        // scrolls the restart out of view (as in VS Code): Find in the log goes back to it, repeated until the line
+        // is written.
         await palette(editor, "Mypy: Restart Server");
         await palette(editor, "Output: Show Mypy Type Checker");
+        await editor.waitForText((t) => t.includes("Mypy Type Checker") && t.includes("[info]"));
         const tab = findTextCell(await editor.captureFrame(), "OUTPUT");
         if (tab === null) throw new Error("no OUTPUT tab in the panel");
-        await editor.click(tab.x + 1, tab.y);
-        await editor.waitForText((t) => t.includes("[info]"));
         let found = false;
         for (let attempt = 0; attempt < 30 && !found; attempt++) {
             await editor.click(tab.x + 20, tab.y + 4);

@@ -1,20 +1,12 @@
 import { resolve } from "node:path";
 
-import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
+import { defineScenario, palette, repoRoot } from "./framework.ts";
 
 // The built-in HTML language features (upstream's html-language-features, ships with the binary): `<di` offers `div`,
 // accepting it and typing `>` closes the tag with the caret between the tags, and the hover on `href` shows its
 // documentation.
 
 const htmlFile = resolve(repoRoot, "e2e", "fixtures", "htmlSample", "index.html");
-
-async function palette(editor: ScenarioDriver, title: string): Promise<void> {
-    await editor.sendKey("F1");
-    await editor.waitForNode("#quickInput");
-    await editor.sendText(title);
-    await editor.waitForText((t) => t.includes(title), { timeoutMs: 20_000 });
-    await editor.sendKey("Enter");
-}
 
 export default defineScenario({
     name: "html-language-features",

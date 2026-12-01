@@ -253,10 +253,11 @@ describe("TrackedDecorations: lifecycle", () => {
         expect(doc.getDecorationRange(id)).toEqual(createRange(1, 10, 2, 10));
     });
 
+    // A line past the new text is its end (as in vscode's validatePosition), whatever the column.
     it("setText keeps decorations at their old coordinates, clamped to the new text", () => {
         const { doc, id } = documentWithDecoration(SECOND);
         doc.setText("short");
-        expect(doc.getDecorationRange(id)).toEqual(createRange(0, 3, 0, 5));
+        expect(doc.getDecorationRange(id)).toEqual(createRange(0, 5, 0, 5));
     });
 
     it("edit below the decoration leaves it alone", () => {

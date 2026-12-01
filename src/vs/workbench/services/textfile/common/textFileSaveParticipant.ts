@@ -1,5 +1,3 @@
-import type { IRange } from "../../../../editor/common/core/iRange.ts";
-import { createRange } from "../../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 
@@ -83,7 +81,7 @@ function applySaveEdits(model: TextFileModel, edits: readonly ISaveEdit[]): void
     const textEdits: ITextEdit[] = [];
     for (const edit of edits) {
         if (edit.kind === "text") {
-            textEdits.push(createTextEdit(clampRange(model, edit.range), edit.text));
+            textEdits.push(createTextEdit(edit.range, edit.text));
         }
     }
     // An empty batch changes neither text nor history (`applyEdits` rejects it); the guard
@@ -95,16 +93,4 @@ function applySaveEdits(model: TextFileModel, edits: readonly ISaveEdit[]): void
     for (const edit of edits) {
         if (edit.kind === "eol") model.setEol(edit.eol);
     }
-}
-
-function clampRange(model: TextFileModel, range: IRange): IRange {
-    const start = clampPosition(model, range.start.line, range.start.character);
-    const end = clampPosition(model, range.end.line, range.end.character);
-    return createRange(start.line, start.character, end.line, end.character);
-}
-
-function clampPosition(model: TextFileModel, line: number, character: number): { line: number; character: number } {
-    const clampedLine = Math.min(Math.max(line, 0), model.document.lineCount - 1);
-    const clampedChar = Math.min(Math.max(character, 0), model.document.getLineLength(clampedLine));
-    return { line: clampedLine, character: clampedChar };
 }

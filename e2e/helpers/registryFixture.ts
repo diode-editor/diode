@@ -31,10 +31,7 @@ export interface IFixtureExtension {
 }
 
 /** Returns the path for `--registry`. Several versions of one id are passed as several entries. */
-export async function createRegistryFixture(
-    dir: string,
-    extensions: readonly IFixtureExtension[],
-): Promise<string> {
+export async function createRegistryFixture(dir: string, extensions: readonly IFixtureExtension[]): Promise<string> {
     mkdirSync(join(dir, "meta"), { recursive: true });
     mkdirSync(join(dir, "artifacts"), { recursive: true });
     mkdirSync(join(dir, "sources"), { recursive: true });

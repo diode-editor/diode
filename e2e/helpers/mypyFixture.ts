@@ -1,8 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findShell } from "../../src/TestUtils/findShell.ts";
-
 // ms-python.mypy-type-checker from the registry: mypy and its LSP server are pure Python inside the universal vsix
 // (`bundled/libs`), run by the interpreter ms-python.python finds — the machine's `python3`, no setting needed.
 
@@ -25,9 +23,3 @@ export function writeMypyProject(dir: string): string {
 
 /** The whole folder is checked, not only the open files. */
 export const MYPY_SETTINGS = { "mypy-type-checker.reportingScope": "workspace" };
-
-export function pythonMissing(): string | undefined {
-    return findShell("python3") === undefined
-        ? "python3 not found in PATH — Mypy Type Checker suites skipped (mypy runs on the machine's Python ≥ 3.10)"
-        : undefined;
-}

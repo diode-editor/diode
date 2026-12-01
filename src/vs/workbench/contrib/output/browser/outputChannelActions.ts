@@ -6,6 +6,7 @@ import type { CommandRegistry } from "../../../../platform/commands/common/comma
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { viewMenuVisible } from "../../../browser/actions/menuContexts.ts";
+import { type ViewsService, ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import type { IWorkbenchContribution } from "../../../common/iWorkbenchContribution.ts";
 import { OUTPUT_VIEW_ID } from "../../../services/output/common/output.ts";
 import type { OutputService } from "../../../services/output/common/outputService.ts";
@@ -22,7 +23,12 @@ const SHOW_CHANNEL_PREFIX = "workbench.action.output.show.";
  * the command palette and can be bound to a key. The header renders a submenu with `isSelection` as a dropdown.
  */
 export class OutputChannelActions extends Disposable implements IWorkbenchContribution {
-    public static dependencies = [OutputServiceDIToken, MenuRegistryDIToken, CommandRegistryDIToken] as const;
+    public static dependencies = [
+        OutputServiceDIToken,
+        MenuRegistryDIToken,
+        CommandRegistryDIToken,
+        ViewsServiceDIToken,
+    ] as const;
 
     private readonly registered = new Map<string, IDisposable[]>();
 
@@ -30,6 +36,7 @@ export class OutputChannelActions extends Disposable implements IWorkbenchContri
         private readonly outputService: OutputService,
         private readonly menuRegistry: MenuRegistry,
         private readonly commands: CommandRegistry,
+        private readonly views: ViewsService,
     ) {
         super();
         this.register(
@@ -67,7 +74,10 @@ export class OutputChannelActions extends Disposable implements IWorkbenchContri
         const disposables = [
             this.commands.register(
                 commandId,
+                // Upstream `showChannel(id, true)`: the Output view opens without taking focus, then the channel
+                // switches — `Output: Show <channel>` and Show Git Output reveal a hidden panel.
                 () => {
+                    this.views.openView(OUTPUT_VIEW_ID);
                     this.outputService.showChannel(id);
                 },
                 `Output: Show ${label}`,

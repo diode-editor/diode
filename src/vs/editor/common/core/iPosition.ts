@@ -27,10 +27,14 @@ export interface IPositionClampTarget {
 /**
  * Like `validatePosition` in vscode: the entry point for positions from external sources.
  * A position past the end of a line crashes the whole editor (occurrence highlighting
- * is called from render).
+ * is called from render). A line before the document is its start, a line after it is its END:
+ * an LSP edit appending the final newline at `(lineCount, 0)` (black, difflib edits) lands
+ * after the last character, not before the last line.
  */
 export function clampPositionToDocument(doc: IPositionClampTarget, position: IPosition): IPosition {
-    const line = Math.min(Math.max(position.line, 0), doc.lineCount - 1);
-    const character = Math.min(Math.max(position.character, 0), doc.getLineLength(line));
-    return { line, character };
+    if (position.line < 0) return { line: 0, character: 0 };
+    const lastLine = doc.lineCount - 1;
+    if (position.line > lastLine) return { line: lastLine, character: doc.getLineLength(lastLine) };
+    const character = Math.min(Math.max(position.character, 0), doc.getLineLength(position.line));
+    return { line: position.line, character };
 }
