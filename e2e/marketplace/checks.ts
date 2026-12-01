@@ -1446,6 +1446,22 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.executeCommand("cSpell.openIssuesPanel");
                 await session.waitForText((t) => t.includes(CSPELL_MD_ISSUE), { timeoutMs: 30_000 });
 
+                // A closed panel stays closed while the cursor walks onto the misspelled word: the extension reveals
+                // the word in Words with Issues only while that tree is visible.
+                await session.executeCommand("workbench.action.closePanel");
+                await session.waitForText((t) => !t.includes("WORDS WITH ISSUES"), { timeoutMs: 10_000 });
+                await session.executeCommand("cursorDown");
+                await session.executeCommand("cursorDown");
+                for (let i = 0; i < 12; i++) await session.executeCommand("cursorRight");
+                for (let i = 0; i < 10; i++) {
+                    await new Promise((r) => setTimeout(r, 300));
+                    if (frameToText(await session.captureFrame()).includes("WORDS WITH ISSUES")) {
+                        throw new Error("moving the cursor opened the closed Spell Checker panel again");
+                    }
+                }
+                await session.executeCommand("cSpell.openIssuesPanel");
+                await session.waitForText((t) => t.includes(CSPELL_MD_ISSUE), { timeoutMs: 30_000 });
+
                 await session.executeCommand("cSpell.disableForWorkspace");
                 await session.waitForText((t) => t.includes("No issues found."), { timeoutMs: 30_000 });
                 await waitUntil(() => session.captureFrame(), (frame) => !hasUndercurl(frame), {
