@@ -260,6 +260,17 @@ describe("Workbench: Output channel selector", () => {
         expect(frame()).toContain("Configuration");
     });
 
+    it("the channel command opens a hidden Output panel, without taking focus", () => {
+        h.commands.execute(TOGGLE_OUTPUT);
+        expect(frame()).not.toContain("empty settings");
+        const focused = h.testApp.focusedElement;
+
+        h.commands.execute("workbench.action.output.show.configuration");
+
+        expect(frame()).toContain("empty settings");
+        expect(h.testApp.focusedElement).toBe(focused);
+    });
+
     it("the active channel is checked in the submenu; the selector caption relies on it", () => {
         const menu = h.container.get(MenuServiceDIToken).createMenu(SwitchOutputMenu);
         const marked = () =>

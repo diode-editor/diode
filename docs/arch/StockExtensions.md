@@ -138,7 +138,10 @@
   у файла без него приходит вставкой в `(lineCount, 0)`, на строку за документом. `clampPositionToDocument` (и
   `validatePosition` документа в extension host) прижимали такую позицию к `(lastLine, 0)`: `\n` вставал перед
   последней строкой, и каждое сохранение с formatOnSave добавляло пустую строку. Теперь строка за документом — его
-  конец, строка до него — начало, как `validatePosition` эталона. Отсюда гейт `engines.diode: ">=0.21.1"`.
+  конец, строка до него — начало, как `validatePosition` эталона; своя копия старого прижатия в save participant
+  удалена (модель прижимает сама). Отсюда гейт `engines.diode: ">=0.21.1"`. Попутно: `Output: Show <канал>` только
+  переключал канал и скрытую панель не открывал (а с ним и Show Git Output) — теперь открывает вид Output без фокуса,
+  как `showChannel(id, true)` эталона.
   `limits` — только notebook. Смоук — Format Document до вывода black на кадре и файл на диске после сохранения,
   побайтно равный выводу black (с финальным `\n`); демо — `black`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
