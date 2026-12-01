@@ -28,6 +28,7 @@ import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
+import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, writeFlake8Project } from "../helpers/flake8Fixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
 import { fgAfterText, findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
@@ -46,11 +47,13 @@ import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
+import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
 import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
 import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
+import { STYLELINT_FIXED, STYLELINT_ID, STYLELINT_RULE, writeStylelintProject } from "../helpers/stylelintFixture.ts";
 
 import { expectNotRegistered } from "./apiJournal.ts";
 
@@ -248,6 +251,38 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     () => readFileSync(file, "utf8"),
                     (text) => text === BLACK_FORMATTED,
                     { describe: "messy.py on disk is black's output", timeoutMs: 30_000, intervalMs: 250 },
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: flake8 and its LSP server are pure Python inside the vsix, run by the
+        // interpreter ms-python.python (a dependency from the registry) finds — the machine's python3, no setting.
+        id: FLAKE8_ID,
+        expectFiles: ["package.json", "dist/extension.js", "bundled/tool/lsp_server.py", "bundled/libs/flake8"],
+        timeoutMs: 420_000,
+        requires: pythonMissing,
+        run: async (ctx) => {
+            const file = writeFlake8Project(join(ctx.root, "flake8-project"));
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [dirname(file), file] });
+            const { session } = app;
+            try {
+                // The unused `import os` → F401 → undercurl in the open file.
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from flake8", timeoutMs: 180_000, intervalMs: 500 },
+                );
+                await session.executeCommand("workbench.actions.view.problems");
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => {
+                        const text = frameToText(frame);
+                        return text.includes(FLAKE8_UNUSED_IMPORT) && text.includes("Flake8(F401)");
+                    },
+                    { describe: "flake8's F401 in Problems", timeoutMs: 60_000, intervalMs: 500 },
                 );
             } finally {
                 await app.dispose();
@@ -1359,6 +1394,54 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
         },
     },
     {
+        // kind: "proxy-openvsx": the stock Oxc. It bundles neither tool, `oxlint` and `oxfmt` come from the project's
+        // `node_modules`. The default `no-debugger` in Problems with its `help:` line, Fix all (file), Format Document
+        // through oxfmt, and Toggle whether oxlint is enabled clearing the diagnostics.
+        id: OXC_ID,
+        expectFiles: ["package.json", "out/main.js"],
+        requires: npmMissing,
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const projectRoot = join(ctx.root, "project");
+            const file = writeOxcProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: OXC_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from oxlint", timeoutMs: 120_000, intervalMs: 500 },
+                );
+                await session.executeCommand("workbench.actions.view.problems");
+                await session.waitForText(
+                    (t) => t.includes("statement is not allowed  help: Remove the debugger") && t.includes("no-debugger"),
+                    { timeoutMs: 30_000 },
+                );
+
+                await session.executeCommand("oxc.applyAllFixesFile");
+                await session.waitForText((t) => t.includes('const greeting = "hi";'), { timeoutMs: 30_000 });
+                await session.executeCommand("editor.action.formatDocument");
+                await session.waitForText((t) => t.includes("return greeting;"), { timeoutMs: 30_000 });
+                await session.key("Ctrl+s");
+                await waitUntil(
+                    () => Promise.resolve(readFileSync(file, "utf8")),
+                    (text) => text === OXC_FIXED_AND_FORMATTED,
+                    { describe: "app.js saved fixed and formatted", timeoutMs: 30_000 },
+                );
+
+                await session.executeCommand("oxc.toggleEnable");
+                await session.waitForText((t) => t.includes("No problems have been detected"), { timeoutMs: 30_000 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
         // kind: "proxy-openvsx": the stock Biome. It has no binary of its own, the server comes from the project's
         // `@biomejs/biome`. The indent of 8 in biome.json tells its formatting from anything else that formats.
         id: "biomejs.biome",
@@ -1419,6 +1502,47 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 "languages.registerReferenceProvider",
                 "languages.registerDocumentSymbolProvider",
             ]);
+        },
+    },
+    {
+        // kind: "proxy-openvsx": the stock Stylelint. It does not bundle the linter, the server loads `stylelint` and
+        // `stylelint-config-standard` from the project. Undercurl with the rule id, Lint All Files for a file that
+        // was never opened, and `source.fixAll.stylelint` on save.
+        id: STYLELINT_ID,
+        expectFiles: ["package.json", "dist/index.js", "dist/start-server.js"],
+        requires: npmMissing,
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const projectRoot = join(ctx.root, "project");
+            const file = writeStylelintProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: { "editor.codeActionsOnSave": { "source.fixAll.stylelint": "explicit" } },
+            });
+            const { session } = app;
+            try {
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl squiggle from Stylelint", timeoutMs: 120_000, intervalMs: 500 },
+                );
+                await session.executeCommand("workbench.actions.view.problems");
+                await session.waitForText((t) => t.includes(`Stylelint(${STYLELINT_RULE})`), { timeoutMs: 20_000 });
+
+                await session.executeCommand("stylelint.lintAllFiles");
+                await session.waitForText((t) => t.includes("unopened.css"), { timeoutMs: 60_000 });
+
+                await session.key("Ctrl+s");
+                await waitUntil(
+                    () => Promise.resolve(readFileSync(file, "utf8")),
+                    (text) => text === STYLELINT_FIXED,
+                    { describe: "styles.css saved with Stylelint's fix", timeoutMs: 30_000 },
+                );
+            } finally {
+                await app.dispose();
+            }
         },
     },
     {

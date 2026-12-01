@@ -175,6 +175,24 @@
   Грабли демо: после Restart Server трассировка LSP новых диагностик (уровень `info` даёт `Trace.Messages`, как в
   VS Code) за секунду уносит строку перезапуска из видимой части Output — демо возвращается к ней поиском (Ctrl+F)
   в логе, а не ловит её по времени.
+- **`stylelint.vscode-stylelint`** (#1315, сайт#81) — 3.0.0, universal. Линтер расширение не бандлит, как ESLint:
+  сервер грузит `stylelint` из `node_modules` проекта (иначе глобальный, иначе молчит), поэтому смоук и демо ставят
+  `stylelint` и `stylelint-config-standard` в проект (`writeNpmProject`, `npm` на раннере есть — отдельного action
+  не нужно, без `npm` кейс пропускается). Проверено со Stylelint 18. Работает на выпущенном 0.21.0, гейта нет,
+  правок Diode не понадобилось; статический разрыв `SnippetTextEdit` — общий код `vscode-languageclient`, сервер
+  Stylelint таких правок не шлёт. Lint All Files читает файлы с диска, несохранённые правки открытого файла в его
+  результат не попадают — в VS Code так же. Пункты дополнения `stylelint-disable*` приходят без `range` и с `/* `
+  внутри `insertText`: набранное `/* stylelint-dis` превращается в `/* /* stylelint-disable-line rule */`, потому что
+  заменяется только слово под кареткой — как в VS Code; набирать надо без `/*`. Смоук — undercurl, `Stylelint(<rule>)`
+  в Problems, Lint All Files с неоткрытым файлом и `source.fixAll.stylelint` при сохранении; демо — `stylelint`.
+- **`ms-python.flake8`** (#1314, сайт#80) — 2026.8.0, universal: flake8 7.3.0 и LSP-сервер — чистый Python внутри
+  vsix, в отличие от mypy пакет `vscode_common_python_lsp` в сборке есть. Интерпретатор — машинный `python3` через
+  `ms-python.python`, гейта нет, правок Diode не понадобилось; CI ничего не ставит, локально без `python3` смоук и
+  демо пропускаются (`pythonMissing`). Сервер сам перезапускается на смене `flake8.*` в
+  `.diode/settings.json` и линтит только на открытии и сохранении: новый `.flake8` действует после сохранения или
+  `Flake8: Restart Server`. Quick fix `Flake8: Run document formatting` (только E2xx) зовёт Format Document — без
+  Python-форматтера Diode пишет «No formatter» в статус-баре, как эталон; сказано в readme записи. `limits` — только
+  notebook. Смоук — undercurl F401 и `Flake8(F401)` в Problems; демо — `flake8`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
@@ -264,6 +282,15 @@
   Триггер format on type у сервера — `}`, а не `;` и не Enter. Inlay hints, линзы, навигацию и символы сервер не даёт, смоук
   проверяет это по журналу. У команд форматирования лимита времени нет, как в эталоне; format on save обрывается на
   дедлайне участника сохранения (5 с), и большой файл сохраняется без форматирования. Смоук ставит пакет в каталог проекта через `npm` и без него пропускается.
+- **`oxc.oxc-vscode`** (#1316, сайт#82) — 1.64.1, universal. Ни oxlint, ни oxfmt в расширении нет, как у Biome: оба
+  сервера — `oxlint --lsp`/`oxfmt --lsp` из `node_modules` проекта, запускаются `node` с PATH; смоук и демо ставят
+  `oxlint` и `oxfmt` в проект (`writeNpmProject`, без `npm` кейс пропускается). Гейта нет. Грабли: `oxc.applyAllFixesFile`
+  применяет только safe-фиксы, как `oxlint --fix`, — у `no-debugger` фикс лишь suggestion, поэтому фикстура включает
+  `prefer-const`; `oxc.fixKind: "safe_fix_or_suggestion"` Fix all не расширяет, `debugger` убирает только quick fix.
+  Сообщения oxlint двухстрочные (`help:` второй строкой) — строка Problems соединяет строки сообщения двумя пробелами
+  (в VS Code — несколько строк в узле дерева, у нас строка дерева одна). Логи сервера в Output (`Oxc (Lint)`,
+  `Oxc (Fmt)`) идут уровнем `[error]`: languageclient пишет так stderr сервера, куда oxc шлёт и INFO. Смоук — undercurl,
+  `no-debugger` с `help:` в Problems, Fix all, Format Document, Toggle oxlint; демо — `oxc`.
 - **`bradlc.vscode-tailwindcss`** (#974) — прокси на сток Open VSX 0.16.0. Сервер — отдельный процесс, `tailwindcss` берётся
   из проекта (v3 и v4), а стартует сервер, только если в воркспейсе есть конфиг v3 или CSS с импортом Tailwind: в проекте без
   него расширение молчит, как в VS Code. Гейт `engines.diode: ">=0.12.8"`: правки ядра после тега 0.12.7. Первый запрос
