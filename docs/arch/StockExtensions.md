@@ -138,6 +138,18 @@
   Foundry (`forge`) вживую не проверялся — на машине его нет. Hover на модификаторе в заголовке функции сервер
   оставляет пустым, как в VS Code. Смоук — undercurl solc, подсвеченный `contract`, hover на `balances`, F12 в
   `Ownable.sol` и тип `hardhat` в Run Task; демо — `hardhat-solidity`.
+- **`redhat.ansible`** (#1311, сайт#77) — Ansible 26.11.1, universal: ansible-language-server — node-скрипт внутри vsix,
+  зависимости `ms-python.python`, `ms-python.vscode-python-envs`, `redhat.vscode-yaml` ставятся из реестра следом.
+  Работает на выпущенном 0.21.0, гейта нет, правок Diode не понадобилось. Тулчейн машинный: hover и опции модулей —
+  `ansible-doc` (ansible-core), диагностики — `ansible-lint`; CI ставит оба pipx'ом (`.github/actions/ansible-tools`),
+  локально без них смоук и демо пропускаются (`ansibleToolsMissing`). Язык `ansible` даёт `filenamePatterns`
+  расширения (`playbook.yml`, `*playbook*.yml`, `tasks/`, `roles/**/main.yml`, …) — прочий YAML остаётся YAML.
+  Диагностика ansible-lint стоит на строке начала задачи (`- name:`), не на модуле. `partial`: Ansible Development
+  Tools и формы Content Creator — webview, Lightspeed — вход Red Hat (`auth-lightspeed`), MCP-сервер — без языковых
+  моделей; всё деградирует с предупреждением в канале Extensions, остальное живёт. На первом старте
+  `ms-python.python` может показать тост «An Invalid Python interpreter is selected» — гонка его поиска окружений,
+  на следующем старте нет; сказано в readme записи. Смоук — язык `ansible`, undercurl ansible-lint и hover модуля
+  из `ansible-doc`; демо — `ansible`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
