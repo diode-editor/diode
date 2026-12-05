@@ -221,6 +221,29 @@
   контекстном меню; «Run Java из палитры» спеки проверяется через ▾. `registerTerminalLinkProvider` — no-op с прошлых
   задач, LM-инструменты игнорируются (единственный пункт `limits`). Смоук — code lens, F9 и F5 без `launch.json`,
   остановка в `App.add(int,int)` с `a`, `b` в VARIABLES; демо — `java-debug`.
+- **`fwcd.kotlin`** (#1321, сайт#87) — Kotlin 0.2.36, universal, **`partial`**, гейта нет, правок Diode не понадобилось.
+  Серверов в vsix нет: на первом старте расширение качает kotlin-language-server и kotlin-debug-adapter с GitHub, и
+  распаковка **виснет навсегда** (статус-бар `Unpacking Kotlin Language Server...`, `activate()` не завершается).
+  Причина — рантайм, а не API: `extract-zip@2` → `yauzl@2` → `fd-slicer` ставит своему ReadStream `destroyed = true`
+  до конца чтения, а `Readable.resume()` в Node 26 выходит сразу для уничтоженного потока (в 22/24 — нет), и хвост
+  первого deflate-entry больше 64 КБ остаётся в буфере. Воспроизводится голым node 26 вне Diode; общий пробел — в
+  #1215. Обход в readme записи и в `limits`: релизы руками и `kotlin.languageServer.path` / `kotlin.debugAdapter.path`.
+  Вторые грабли: первый старт спрашивает «Ok, continue / Disable», и `activate()` ждёт ответа; неотвеченный вопрос
+  Diode закрывает через минуту (`NOTIFICATION_ASK_TIMEOUT_MS`), расширение принимает `undefined` за Disable и пишет
+  `kotlin.languageServer.enabled: false` в пользовательские настройки. Поэтому сессия drive с ним не доходит до
+  `ready`, пока вопрос висит (`--no-wait-ready` и клик), а смоук и демо жмут кнопку (`acceptKotlinFirstRun`).
+  **JDK 25 сервер не переживает**: встроенный компилятор Kotlin 2.1 падает на старте
+  (`IllegalArgumentException: 25.0.5.1` из `JavaVersion.parse`), а `JAVA_HOME` раннера — 25. Action отдаёт JDK 21
+  раннера в `KOTLIN_JAVA_HOME`, фикстура — в `kotlin.java.home` (его расширение передаёт серверу и Gradle как
+  `JAVA_HOME`), остальным Java-сьютам `JAVA_HOME` не трогаем; в readme и `limits` — JDK 11–21 (сайт#88).
+  Classpath сервер берёт у `gradle` из PATH (или `./gradlew`), без него stdlib нет и `println` — unresolved reference;
+  Gradle (8.14.3, с кэшем `~/.gradle`) и распакованные серверы (`node_modules/.cache/diode-kotlin-fixture`) ставит
+  `.github/actions/kotlin-tools`, JDK — раннера; локально без любого из них смоук и демо пропускаются
+  (`kotlinToolsMissing`). Отладчик запускает собранные классы — демо собирает проект `gradle classes` перед
+  `Debug` из code lens. Гонка сервера: правка, пришедшая, пока он переиндексирует символы после Gradle, может
+  остаться без lint (изменение он принял — `Re-parsing`, а `Linting` не идёт) до следующей правки, и в Problems висит
+  старая ошибка; поэтому демо после исправления ждёт сохранённый текст, а не чистые Problems. Смоук — `TYPE_MISMATCH` в Problems без `UNRESOLVED_REFERENCE` (classpath Gradle приехал),
+  undercurl и hover `fun greet(): String`; демо — `kotlin`.
 - **`vscjava.vscode-gradle`** (#1320, сайт#86) — Gradle for Java 3.18.0, universal: Gradle-сервер и языковой сервер —
   jar'ы на JDK машины, Gradle приходит через `gradlew` фикстуры `e2e/fixtures/gradleSample` (настоящий wrapper
   Gradle 9.2.1: вид Gradle Daemons зовёт `gradlew --status`, заглушка оставила бы его пустым; Gradle 8.x на Temurin 25,
