@@ -50,6 +50,14 @@ import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { JAVA_DEBUG_ID, jdkMissing, writeJavaDebugProject } from "../helpers/javaDebugFixture.ts";
+import {
+    acceptKotlinFirstRun,
+    KOTLIN_ID,
+    KOTLIN_SETTINGS,
+    kotlinToolsMissing,
+    TYPE_MISMATCH,
+    writeKotlinProject,
+} from "../helpers/kotlinFixture.ts";
 import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
 import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
@@ -389,6 +397,51 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     (text) => text.includes("App.add(int,int)") && text.includes("a: 0") && text.includes("b: 0"),
                     { timeoutMs: 120_000, intervalMs: 500 },
                 );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: no server inside, the extension downloads kotlin-language-server on first
+        // start, and on Node.js 26 its unpacking hangs. The check gives it the server through `kotlin.languageServer.path`
+        // (the readme's workaround); the server resolves the Gradle classpath with the machine's `gradle` on the JDK.
+        id: KOTLIN_ID,
+        expectFiles: ["package.json", "dist/extension.js", "syntaxes/kotlin.tmLanguage.json"],
+        // Gradle resolves the project (the Kotlin plugin from the network on a cold cache), then the compiler indexes.
+        timeoutMs: 600_000,
+        requires: kotlinToolsMissing,
+        run: async (ctx) => {
+            // The project lives in a subdirectory: the root holds `user-data-dir/`.
+            const projectRoot = join(ctx.root, "ktproj");
+            const file = writeKotlinProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: KOTLIN_SETTINGS,
+            });
+            const { session } = app;
+            try {
+                await acceptKotlinFirstRun(session);
+                // TYPE_MISMATCH alone in Problems: `println` resolved, so the Gradle classpath with the stdlib arrived.
+                await session.executeCommand("workbench.actions.view.problems");
+                await session.waitForText((t) => t.includes(TYPE_MISMATCH) && !t.includes("UNRESOLVED_REFERENCE"), {
+                    timeoutMs: 420_000,
+                    intervalMs: 1000,
+                });
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl from kotlin-language-server", timeoutMs: 30_000, intervalMs: 500 },
+                );
+                // The caret inside `greet` of `greeter.greet()` (line 5) → hover with its signature.
+                await session.executeCommand("workbench.action.focusActiveEditorGroup");
+                for (let i = 0; i < 4; i++) await session.key("ArrowDown");
+                await session.key("End");
+                for (let i = 0; i < 3; i++) await session.key("ArrowLeft");
+                await session.executeCommand("editor.action.showHover");
+                await session.waitForText((t) => t.includes("fun greet(): String"), { timeoutMs: 60_000 });
             } finally {
                 await app.dispose();
             }

@@ -221,6 +221,23 @@
   контекстном меню; «Run Java из палитры» спеки проверяется через ▾. `registerTerminalLinkProvider` — no-op с прошлых
   задач, LM-инструменты игнорируются (единственный пункт `limits`). Смоук — code lens, F9 и F5 без `launch.json`,
   остановка в `App.add(int,int)` с `a`, `b` в VARIABLES; демо — `java-debug`.
+- **`fwcd.kotlin`** (#1321, сайт#87) — Kotlin 0.2.36, universal, **`partial`**, гейта нет, правок Diode не понадобилось.
+  Серверов в vsix нет: на первом старте расширение качает kotlin-language-server и kotlin-debug-adapter с GitHub, и
+  распаковка **виснет навсегда** (статус-бар `Unpacking Kotlin Language Server...`, `activate()` не завершается).
+  Причина — рантайм, а не API: `extract-zip@2` → `yauzl@2` → `fd-slicer` ставит своему ReadStream `destroyed = true`
+  до конца чтения, а `Readable.resume()` в Node 26 выходит сразу для уничтоженного потока (в 22/24 — нет), и хвост
+  первого deflate-entry больше 64 КБ остаётся в буфере. Воспроизводится голым node 26 вне Diode; общий пробел — в
+  #1215. Обход в readme записи и в `limits`: релизы руками и `kotlin.languageServer.path` / `kotlin.debugAdapter.path`.
+  Вторые грабли: первый старт спрашивает «Ok, continue / Disable», и `activate()` ждёт ответа; неотвеченный вопрос
+  Diode закрывает через минуту (`NOTIFICATION_ASK_TIMEOUT_MS`), расширение принимает `undefined` за Disable и пишет
+  `kotlin.languageServer.enabled: false` в пользовательские настройки. Поэтому сессия drive с ним не доходит до
+  `ready`, пока вопрос висит (`--no-wait-ready` и клик), а смоук и демо жмут кнопку (`acceptKotlinFirstRun`).
+  Classpath сервер берёт у `gradle` из PATH (или `./gradlew`), без него stdlib нет и `println` — unresolved reference;
+  Gradle (8.14.3, с кэшем `~/.gradle`) и распакованные серверы (`node_modules/.cache/diode-kotlin-fixture`) ставит
+  `.github/actions/kotlin-tools`, JDK — раннера; локально без любого из них смоук и демо пропускаются
+  (`kotlinToolsMissing`). Отладчик запускает собранные классы — демо собирает проект `gradle classes` перед
+  `Debug` из code lens. Смоук — `TYPE_MISMATCH` в Problems без `UNRESOLVED_REFERENCE` (classpath Gradle приехал),
+  undercurl и hover `fun greet(): String`; демо — `kotlin`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

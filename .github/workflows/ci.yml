@@ -408,6 +408,10 @@ jobs:
       - if: runner.os == 'Linux'
         uses: ./.github/actions/ansible-tools
 
+      # Gradle and the Kotlin servers for the fwcd.kotlin marketplace check and scenario (skipped without them).
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/kotlin-tools
+
       # Stock .vsix for sea-install between runs (the cache key carries the OS).
       - uses: ./.github/actions/stock-vsix-cache
 
