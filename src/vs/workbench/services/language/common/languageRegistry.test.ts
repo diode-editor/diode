@@ -30,12 +30,16 @@ describe("LanguageRegistry", () => {
         expect(lang?.aliases).toEqual(["TypeScript"]);
     });
 
-    it("matches by exact filename", () => {
+    it("matches by filename ignoring case, as in VS Code", () => {
         const registry = new LanguageRegistry();
         registry.register(makeExt("docker", [{ id: "dockerfile", filenames: ["Dockerfile"] }]));
+        // cmake-tools declares `CMakelists.txt` and colors every `CMakeLists.txt`.
+        registry.register(makeExt("cmake", [{ id: "cmake", filenames: ["CMakelists.txt"] }]));
 
         expect(registry.getLanguageIdForResource("/some/path/Dockerfile")).toBe("dockerfile");
-        expect(registry.getLanguageIdForResource("/some/path/dockerfile")).toBeUndefined();
+        expect(registry.getLanguageIdForResource("/some/path/dockerfile")).toBe("dockerfile");
+        expect(registry.getLanguageIdForResource("/some/path/CMakeLists.txt")).toBe("cmake");
+        expect(registry.getLanguageIdForResource("/some/path/Dockerfile.dev")).toBeUndefined();
     });
 
     it("matches by filenamePatterns (glob)", () => {

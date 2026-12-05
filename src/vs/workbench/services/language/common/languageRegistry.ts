@@ -97,14 +97,14 @@ export class LanguageRegistry implements ILanguageService {
         return this.languages.get(languageId)?.extensions[0];
     }
 
-    /** Order as in VS Code: `filenames`, then `filenamePatterns`, then `extensions` (case-insensitive). */
+    /** Order as in VS Code: `filenames`, then `filenamePatterns`, then `extensions`, all case-insensitive. */
     public getLanguageIdForResource(filePath: string): string | undefined {
         const baseName = path.basename(filePath);
         const baseNameLower = baseName.toLowerCase();
 
         for (const entry of this.languages.values()) {
             for (const fn of entry.filenames) {
-                if (fn === baseName) return entry.id;
+                if (fn.toLowerCase() === baseNameLower) return entry.id;
             }
         }
 

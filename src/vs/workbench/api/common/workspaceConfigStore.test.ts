@@ -30,6 +30,13 @@ describe("WorkspaceConfigStore", () => {
         expect(store.get("nope.missing")).toBeUndefined();
     });
 
+    it("a null value is a value: defaultValue answers only for a missing key, as upstream", () => {
+        // cmake-tools' `cmake.cacheInit` has neither `default` nor `type`, so it reads `null`; `undefined` broke Configure.
+        const store = storeWith({ cmake: { cacheInit: null } }, {});
+        expect(store.get("cmake.cacheInit", "fallback")).toBeNull();
+        expect(store.sectionKeys("cmake")).toEqual(["cacheInit"]);
+    });
+
     it("has reflects a key present in any layer", () => {
         const store = storeWith({ editorconfig: { generateAuto: true } }, {});
         expect(store.has("editorconfig.generateAuto")).toBe(true);
