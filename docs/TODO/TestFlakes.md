@@ -54,6 +54,10 @@
   в шаг e2e (права по умолчанию — чтение, репозиторий публичный); `buf` в PATH убрал бы проверяемый путь скачивания.
   Marketplace-проверка не в `test-flakes.json`: имя её `it` строится из списка расширений, и `testFlakes.test.ts` не
   находит его в исходнике; в списке только сценарий.
+- [ ] Marketplace-проверка `streetsidesoftware.code-spell-checker` (только Linux): «moving the cursor opened the
+  closed Spell Checker panel again» — за 3 с после закрытия панели курсор на слове с ошибкой снова открыл WORDS WITH
+  ISSUES. Run 47518733830 (PR #1362, дифф — Gradle for Java), первая попытка e2e, вторая зелёная. Не в
+  `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
 - [x] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
   marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
   44202675206, 44397576364, 44637159897; PR run 44485995350, 44543101165, 45788532446, 45789149960, 46175198716).
