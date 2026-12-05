@@ -101,7 +101,8 @@ export default defineScenario({
         // Completion in build.gradle from the Gradle language server: Project's methods, filtered by the word.
         await palette(editor, "View: Focus Active Editor Group");
         await editor.sendKey("Ctrl+End");
-        await editor.sendText("dep");
+        // Key by key, as a user types: one `sendText` arrives as a single input and opens no popup.
+        for (const key of ["d", "e", "p"]) await editor.sendKey(key);
         await editor.waitForText((t) => t.includes("dependencies(Closure c)"), { timeoutMs: 60_000 });
         await editor.capture("completion");
     },
