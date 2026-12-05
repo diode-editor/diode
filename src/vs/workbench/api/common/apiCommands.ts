@@ -2,6 +2,8 @@ import type * as vscode from "vscode";
 
 import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
 
+import { TestItemImpl } from "./extHostTestItem.ts";
+import { fullTestId } from "./extHostTestRun.ts";
 import { toVscodeRange } from "./extHostTypeConverters.ts";
 import { DocumentLink, Location, Position, Range, SymbolInformation, Uri } from "./vscodeTypes.ts";
 import type { IWireExecutedDocumentLink } from "./wireTypes.ts";
@@ -45,6 +47,7 @@ export function createApiCommands(deps: IApiCommandsDeps): ReadonlyMap<string, A
             (id): [string, ApiCommandHandler] => [id, (...args) => executeHoverProvider(deps, id, args)],
         ),
         ["vscode.executeDocumentSymbolProvider", (...args) => executeDocumentSymbolProvider(deps, args)],
+        ["vscode.revealTestInExplorer", (...args) => revealTestInExplorer(deps, args)],
     ]);
 }
 
@@ -222,6 +225,17 @@ class MergedInfo extends SymbolInformation implements vscode.DocumentSymbol {
     public range!: vscode.Range;
     public selectionRange!: vscode.Range;
     public children!: vscode.DocumentSymbol[];
+}
+
+/**
+ * Upstream's `ApiCommandArgument.TestItem`: the item travels as its full id, and the core's `_revealTestInExplorer`
+ * opens the Testing view on it. cmake-tools' CMake: Reveal Test Explorer reveals its first CTest test this way.
+ */
+async function revealTestInExplorer(deps: IApiCommandsDeps, args: readonly unknown[]): Promise<void> {
+    const [item] = args;
+    validatorOf("vscode.revealTestInExplorer")("testItem", item, item instanceof TestItemImpl);
+    const test = item as TestItemImpl;
+    await deps.executeHostCommand("_revealTestInExplorer", [fullTestId(test, TestItemImpl.apiOf(test).controllerId)]);
 }
 
 /** Upstream's `ApiCommandArgument.optional()`: `null` passes too. */

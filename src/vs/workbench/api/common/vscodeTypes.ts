@@ -869,6 +869,9 @@ export class EventEmitter<T> implements vscode.EventEmitter<T> {
     };
 
     public fire(data: T): void {
+        // Detached from its emitter (cmake-tools hands `emitter.fire` to another object as a callback) there is
+        // nobody to deliver to: a no-op, as `Emitter.fire` in vscode, not a throw that fails activation.
+        if (!(this instanceof EventEmitter)) return;
         for (const listener of [...this.listeners]) {
             try {
                 listener(data);

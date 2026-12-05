@@ -42,7 +42,8 @@ export class WorkspaceConfigStore {
     }
 
     public get(dottedKey: string, defaultValue?: unknown, languageId?: string): unknown {
-        return this.value(dottedKey, languageId) ?? defaultValue;
+        const value = this.value(dottedKey, languageId);
+        return value === undefined ? defaultValue : value;
     }
 
     public has(dottedKey: string, languageId?: string): boolean {

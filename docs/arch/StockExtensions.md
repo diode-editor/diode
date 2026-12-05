@@ -260,7 +260,7 @@
   `build.gradle` (набор по клавише: один `sendText` попап не открывает).
 - **`ms-vscode.makefile-tools`** (#1323, сайт#90) — Makefile Tools 0.12.17, universal, **`partial`**, гейт
   `engines.diode: ">=0.22.1"`. Работает на `make` и компиляторе машины (на раннере CI оба есть, без них кейс
-  пропускается — `makefileToolsMissing`). Грабли — та же, что у CMake Tools: `makefile.configureOnOpen` объявлен с
+  пропускается — `makefileToolsMissing`). Грабли те же, что у CMake Tools (фикс пришёл с #1364): `makefile.configureOnOpen` объявлен с
   `default: null`, и только `null` заставляет расширение спросить «Would you like to configure…» при открытии папки с
   `Makefile`; на 0.22.0 `?? defaultValue` превращал `null` в `undefined`, вопрос не появлялся и проект не
   конфигурировался сам (руками `Makefile: Configure` работал). Заодно уходит необработанное исключение в телеметрии
@@ -270,6 +270,23 @@
   работает). `limits`: отладка запускает `cppdbg` и IntelliSense-провайдер ходит в Microsoft C/C++, которого нет на
   Open VSX; вместо него — `makefile.compileCommandsPath` и clangd. Смоук — вопрос при открытии, цель `hello` из quick
   pick в Project Outline, сборка в терминале; демо `makefile-tools` — ещё конфигурация Debug и запуск бинаря.
+- **`ms-vscode.cmake-tools`** (#1322, сайт#89) — CMake Tools 1.25.10, universal, на `cmake` и компиляторе машины (в
+  образе CI-раннера они есть, action не нужен). Гейт `engines.diode: ">=0.22.1"`: на 0.22.0 расширение не
+  активировалось и не конфигурировало. Грабли — три отличия от эталона, каждое роняло основной сценарий:
+  - **`EventEmitter.fire` без своего эмиттера.** Расширение отдаёт `emitter.fire` колбэком другому объекту, и
+    `fire` зовётся с чужим `this`. `Emitter.fire` эталона там тихо ничего не делает, наш бросал `this.listeners is not
+    iterable` — и активация падала. Теперь `fire` с чужим `this` — no-op.
+  - **`null` — значение настройки.** У `cmake.cacheInit` нет ни `default`, ни `type`, дефолт по `getDefaultValue` —
+    `null`; `WorkspaceConfigStore.get` превращал его в `undefined` через `??`, и Configure падал молча (исключение
+    глотает `catch` расширения, видно только по `Failed to configure project`). Теперь `defaultValue` отвечает только
+    за отсутствующий ключ, как `ExtHostConfiguration.get`.
+  - **`filenames` языка без учёта регистра.** Манифест объявляет `CMakelists.txt`, эталон сравнивает
+    `equals(…, true)`; у нас `CMakeLists.txt` был Plain Text.
+
+  Заодно API-команда `vscode.revealTestInExplorer` (CMake: Reveal Test Explorer): `TestItem` уходит полным id в
+  `_revealTestInExplorer`. Отладка таргета — `limits`: нужен `cppdbg` из Microsoft C/C++, которого нет на Open VSX;
+  Edit CMake Cache (UI) — webview. Смоук — кит в квик-пике, `hello (Executable)` в Project Outline, F7 с
+  `Build finished with exit code 0`; без `cmake`/`g++` пропускается (`cmakeToolsMissing`).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

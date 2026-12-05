@@ -678,6 +678,27 @@ describe("fullTestId", () => {
     });
 });
 
+describe("vscode.revealTestInExplorer", () => {
+    it("[api:commands.executeCommand] asks the core to reveal the item by its full id; anything else rejects as upstream", async () => {
+        // cmake-tools' CMake: Reveal Test Explorer reveals its first CTest test this way.
+        const { vscode, stub } = makeVscode();
+        const controller = vscode.tests.createTestController("cmake-tools.CTest", "CTest");
+        const folder = controller.createTestItem("/ws", "ws");
+        const test = controller.createTestItem("hello_runs", "hello_runs");
+        controller.items.add(folder);
+        folder.children.add(test);
+
+        await expect(vscode.commands.executeCommand("vscode.revealTestInExplorer", test)).resolves.toBeUndefined();
+        await expect(vscode.commands.executeCommand("vscode.revealTestInExplorer", { id: "x" })).rejects.toThrow(
+            "Invalid argument 'testItem' when running 'vscode.revealTestInExplorer'",
+        );
+
+        expect(stub.requests.filter((r) => r.method === "commands.executeCommand").map((r) => r.params)).toEqual([
+            { id: "_revealTestInExplorer", args: [testId("cmake-tools.CTest", "/ws", "hello_runs")] },
+        ]);
+    });
+});
+
 function sentParams(stub: Stub, method: string): unknown[] {
     return stub.notifies.filter((n) => n.method === method).map((n) => n.params);
 }
