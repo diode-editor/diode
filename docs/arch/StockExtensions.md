@@ -258,6 +258,18 @@
   (`gradleJdkMissing`). Смоук — дерево с `gradle-sample` и `Tasks`, `gradle: hello` с `BUILD SUCCESSFUL`; демо —
   `gradle`: дерево, Run Task из контекстного меню, Pin Task, Recent Tasks, Gradle Daemons, автодополнение в
   `build.gradle` (набор по клавише: один `sendText` попап не открывает).
+- **`ms-vscode.makefile-tools`** (#1323, сайт#90) — Makefile Tools 0.12.17, universal, **`partial`**, гейт
+  `engines.diode: ">=0.22.1"`. Работает на `make` и компиляторе машины (на раннере CI оба есть, без них кейс
+  пропускается — `makefileToolsMissing`). Грабли — та же, что у CMake Tools: `makefile.configureOnOpen` объявлен с
+  `default: null`, и только `null` заставляет расширение спросить «Would you like to configure…» при открытии папки с
+  `Makefile`; на 0.22.0 `?? defaultValue` превращал `null` в `undefined`, вопрос не появлялся и проект не
+  конфигурировался сам (руками `Makefile: Configure` работал). Заодно уходит необработанное исключение в телеметрии
+  настроек (`makefile.panel.visibility`, `defaultLaunchConfiguration` — тоже `null`). Кнопок в статус-баре у 0.12 нет
+  и в VS Code (создаются скрытыми): конфигурация и цели — в виде Makefile (Project Outline). Проблем-матчер — только
+  из `problemMatchers` конфигурации (`$gcc` с `fileLocation: autoDetect` и `${command:makefile.makeBaseDirectory}`
+  работает). `limits`: отладка запускает `cppdbg` и IntelliSense-провайдер ходит в Microsoft C/C++, которого нет на
+  Open VSX; вместо него — `makefile.compileCommandsPath` и clangd. Смоук — вопрос при открытии, цель `hello` из quick
+  pick в Project Outline, сборка в терминале; демо `makefile-tools` — ещё конфигурация Debug и запуск бинаря.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
