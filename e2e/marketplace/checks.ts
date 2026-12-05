@@ -66,6 +66,13 @@ import {
     writeGradleProject,
 } from "../helpers/gradleFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
+import {
+    MAKEFILE_CONFIGURE_QUESTION,
+    MAKEFILE_HELLO_RECIPE,
+    MAKEFILE_TOOLS_ID,
+    makefileToolsMissing,
+    writeMakefileProject,
+} from "../helpers/makefileFixture.ts";
 import { JAVA_DEBUG_ID, jdkMissing, writeJavaDebugProject } from "../helpers/javaDebugFixture.ts";
 import {
     acceptKotlinFirstRun,
@@ -2304,6 +2311,50 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 if (lock.ideName !== "Diode" || serverInfo.name !== "Claude Code Diode MCP") {
                     throw new Error(`IDE server is not Diode's: lock ${lock.ideName}, server ${serverInfo.name}`);
                 }
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx": the stock Makefile Tools runs the machine's make and gcc. Configure on open
+        // (`makefile.configureOnOpen` defaults to null, and only null asks), the build target picked in the quick pick
+        // and shown in Project Outline, then Build the current target in the terminal.
+        id: MAKEFILE_TOOLS_ID,
+        expectFiles: ["package.json", "dist/main.js"],
+        requires: makefileToolsMissing,
+        timeoutMs: 180_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "make-project");
+            const makefile = writeMakefileProject(project);
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [project, makefile] });
+            const { session } = app;
+            try {
+                const question = await session.waitForText((t) => t.includes(MAKEFILE_CONFIGURE_QUESTION), {
+                    timeoutMs: 120_000,
+                });
+                const yes = findTextCell(question, "[ Yes ]");
+                if (yes === null) throw new Error("the configure-on-open question has no Yes button");
+                await session.click(yes.x + 2, yes.y);
+                await session.executeCommand("notifications.clearAll");
+                await session.executeCommand("workbench.view.extension.makefile__viewContainer");
+                await session.waitForText((t) => t.includes("Build target: [Unset]"), { timeoutMs: 30_000 });
+
+                // The command resolves once the quick pick is answered.
+                const picked = session.executeCommand("makefile.setBuildTarget");
+                await session.waitForText((t) => t.includes("clean") && t.includes("hello"), { timeoutMs: 30_000 });
+                await session.text("hello");
+                await session.key("Enter");
+                await picked;
+                await session.waitForText((t) => t.includes("Build target: [hello]"), { timeoutMs: 30_000 });
+
+                await session.executeCommand("makefile.buildTarget");
+                await session.waitForText((t) => t.includes(MAKEFILE_HELLO_RECIPE), { timeoutMs: 60_000 });
+                await waitUntil(
+                    () => existsSync(join(project, "hello")),
+                    (built) => built,
+                    { describe: "make built the hello binary", timeoutMs: 30_000, intervalMs: 500 },
+                );
             } finally {
                 await app.dispose();
             }
