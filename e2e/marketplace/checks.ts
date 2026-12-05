@@ -48,6 +48,13 @@ import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
 import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
+import {
+    GRADLE_HELLO_OUTPUT,
+    GRADLE_ID,
+    GRADLE_PROJECT_NAME,
+    gradleJdkMissing,
+    writeGradleProject,
+} from "../helpers/gradleFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import { JAVA_DEBUG_ID, jdkMissing, writeJavaDebugProject } from "../helpers/javaDebugFixture.ts";
 import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
@@ -1455,6 +1462,35 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 // `maven.goal.custom` with a pom path and a goal: what the Custom... input box ends up calling.
                 await app.session.executeCommand("maven.goal.custom", pom, "validate");
                 await app.session.waitForText((t) => t.includes("BUILD SUCCESS"), { timeoutMs: 180_000 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the stock Gradle for Java. Its Gradle server (a jar on the machine's JDK)
+        // configures the fixture through the real wrapper: the Gradle Projects view lists the root project with its
+        // Tasks, and a task the extension provides runs in its own terminal.
+        id: GRADLE_ID,
+        expectFiles: ["package.json", "dist/index.js", "lib/gradle-server.jar", "lib/gradle-language-server.jar"],
+        requires: gradleJdkMissing,
+        // A cold CI runner downloads the Gradle distribution and starts the daemon.
+        timeoutMs: 420_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "gradle-project");
+            const buildFile = writeGradleProject(project);
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [project, buildFile] });
+            const { session } = app;
+            try {
+                await session.waitForReady();
+                await session.executeCommand("workbench.view.extension.gradleContainerView");
+                await session.waitForText((t) => t.includes(GRADLE_PROJECT_NAME) && t.includes("Tasks"), {
+                    timeoutMs: 300_000,
+                });
+                await session.executeCommand("workbench.action.tasks.runTask", "gradle: hello");
+                await session.waitForText((t) => t.includes(GRADLE_HELLO_OUTPUT) && t.includes("BUILD SUCCESSFUL"), {
+                    timeoutMs: 60_000,
+                });
             } finally {
                 await app.dispose();
             }
