@@ -235,6 +235,23 @@
   (`gradleJdkMissing`). Смоук — дерево с `gradle-sample` и `Tasks`, `gradle: hello` с `BUILD SUCCESSFUL`; демо —
   `gradle`: дерево, Run Task из контекстного меню, Pin Task, Recent Tasks, Gradle Daemons, автодополнение в
   `build.gradle` (набор по клавише: один `sendText` попап не открывает).
+- **`ms-vscode.cmake-tools`** (#1322, сайт#89) — CMake Tools 1.25.10, universal, на `cmake` и компиляторе машины (в
+  образе CI-раннера они есть, action не нужен). Гейт `engines.diode: ">=0.22.1"`: на 0.22.0 расширение не
+  активировалось и не конфигурировало. Грабли — три отличия от эталона, каждое роняло основной сценарий:
+  - **`EventEmitter.fire` без своего эмиттера.** Расширение отдаёт `emitter.fire` колбэком другому объекту, и
+    `fire` зовётся с чужим `this`. `Emitter.fire` эталона там тихо ничего не делает, наш бросал `this.listeners is not
+    iterable` — и активация падала. Теперь `fire` с чужим `this` — no-op.
+  - **`null` — значение настройки.** У `cmake.cacheInit` нет ни `default`, ни `type`, дефолт по `getDefaultValue` —
+    `null`; `WorkspaceConfigStore.get` превращал его в `undefined` через `??`, и Configure падал молча (исключение
+    глотает `catch` расширения, видно только по `Failed to configure project`). Теперь `defaultValue` отвечает только
+    за отсутствующий ключ, как `ExtHostConfiguration.get`.
+  - **`filenames` языка без учёта регистра.** Манифест объявляет `CMakelists.txt`, эталон сравнивает
+    `equals(…, true)`; у нас `CMakeLists.txt` был Plain Text.
+
+  Заодно API-команда `vscode.revealTestInExplorer` (CMake: Reveal Test Explorer): `TestItem` уходит полным id в
+  `_revealTestInExplorer`. Отладка таргета — `limits`: нужен `cppdbg` из Microsoft C/C++, которого нет на Open VSX;
+  Edit CMake Cache (UI) — webview. Смоук — кит в квик-пике, `hello (Executable)` в Project Outline, F7 с
+  `Build finished with exit code 0`; без `cmake`/`g++` пропускается (`cmakeToolsMissing`).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
