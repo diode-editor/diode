@@ -1,0 +1,11 @@
+plugins {
+    id 'java'
+}
+
+tasks.register('hello') {
+    group = 'demo'
+    description = 'Prints a greeting.'
+    doLast {
+        println 'Hello from Gradle'
+    }
+}

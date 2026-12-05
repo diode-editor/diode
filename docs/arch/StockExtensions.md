@@ -244,6 +244,20 @@
   остаться без lint (изменение он принял — `Re-parsing`, а `Linting` не идёт) до следующей правки, и в Problems висит
   старая ошибка; поэтому демо после исправления ждёт сохранённый текст, а не чистые Problems. Смоук — `TYPE_MISMATCH` в Problems без `UNRESOLVED_REFERENCE` (classpath Gradle приехал),
   undercurl и hover `fun greet(): String`; демо — `kotlin`.
+- **`vscjava.vscode-gradle`** (#1320, сайт#86) — Gradle for Java 3.18.0, universal: Gradle-сервер и языковой сервер —
+  jar'ы на JDK машины, Gradle приходит через `gradlew` фикстуры `e2e/fixtures/gradleSample` (настоящий wrapper
+  Gradle 9.2.1: вид Gradle Daemons зовёт `gradlew --status`, заглушка оставила бы его пустым; Gradle 8.x на Temurin 25,
+  на котором расширение запускает Gradle на раннере, падает с `Unsupported class file major version 69`). Дистрибутив (~130 МБ) кэширует
+  `.github/actions/gradle-cache`; Java берёт `user.home` из passwd, а не из `$HOME`, поэтому изоляция HOME в e2e
+  `~/.gradle` не переносит. Грабли: `TreeView.reveal` строил цепочку родителей только через `getParent` провайдера,
+  а Gradle на каждый запрос отдаёт свежую строку `Tasks` между проектом и группами, которую его `getParent`
+  пропускает, доходя до папки воркспейса, которой в однокорневом дереве нет, — Find Gradle Task ничего не
+  раскрывал. Теперь, как `_resolveParent` эталона, показанный элемент поднимается по своим строкам, и только
+  неизвестный спрашивает `getParent`. Это не гейт записи: `works` от этого не зависит, кроме Find Gradle Task.
+  Цифра у задачи в Recent Tasks всегда `(0)` и в VS Code (readme записи). Без JDK смоук и демо пропускаются
+  (`gradleJdkMissing`). Смоук — дерево с `gradle-sample` и `Tasks`, `gradle: hello` с `BUILD SUCCESSFUL`; демо —
+  `gradle`: дерево, Run Task из контекстного меню, Pin Task, Recent Tasks, Gradle Daemons, автодополнение в
+  `build.gradle` (набор по клавише: один `sendText` попап не открывает).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

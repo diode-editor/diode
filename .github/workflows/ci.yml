@@ -420,6 +420,10 @@ jobs:
       - if: runner.os == 'Linux'
         uses: ./.github/actions/maven-cache
 
+      # The Gradle distribution the vscjava.vscode-gradle check and scenario download through the fixture's wrapper.
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/gradle-cache
+
       # Sequential run in CI (as before parallelization): determinism on shared
       # runners matters more than speed, since several SEA/PTY processes on a weak
       # machine produce timing flakes. Parallelism is available locally (DIODE_E2E_WORKERS).

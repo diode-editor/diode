@@ -316,12 +316,17 @@ class ExtHostTreeView<T> {
         await this.rpc.request("treeView.reveal", request);
     }
 
-    /** From the root down to the element's parent; `getParent` is the provider's, as upstream asks it. */
+    /**
+     * From the root down to the element's parent. As upstream `_resolveParent`, a shown element climbs its own rows
+     * and only an unknown one asks the provider's `getParent`: Gradle for Java lists a fresh `Tasks` row on every
+     * fetch that its `getParent` skips.
+     */
     private async resolveParentChain(
         element: T,
         getParent: (element: T) => vscode.ProviderResult<T>,
     ): Promise<ITreeNode<T>[]> {
-        const parent = await getParent(element);
+        const known = this.byElement.get(element);
+        const parent = known === undefined ? await getParent(element) : known.parent?.element;
         if (parent === undefined || parent === null) return [];
         const chain = await this.resolveParentChain(parent, getParent);
         chain.push(await this.resolveTreeNode(parent, chain.at(-1)));
