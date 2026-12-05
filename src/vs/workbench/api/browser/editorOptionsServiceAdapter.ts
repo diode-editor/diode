@@ -187,7 +187,6 @@ export class EditorOptionsServiceAdapter implements IEditorOptionsService {
                 editor.viewState.selections = mapped;
             });
         }
-        editor.focusEditor();
     }
 
     public applyActiveEditorEdits(

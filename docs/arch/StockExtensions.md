@@ -287,6 +287,27 @@
   `_revealTestInExplorer`. Отладка таргета — `limits`: нужен `cppdbg` из Microsoft C/C++, которого нет на Open VSX;
   Edit CMake Cache (UI) — webview. Смоук — кит в квик-пике, `hello (Executable)` в Project Outline, F7 с
   `Build finished with exit code 0`; без `cmake`/`g++` пропускается (`cmakeToolsMissing`).
+- **`alefragnani.Bookmarks`** (#1324, сайт#91) — 14.1.1, universal, чистый JS без тулчейна. Гейт
+  `engines.diode: ">=0.22.1"`: на 0.22.0 ломались два сценария. Грабли — три отличия от эталона:
+  - **Неканонический путь в `openTextDocument`.** Uri закладки расширение собирает само:
+    `folder.uri.with({ path: "/ws/" + "/" + relative })` — с двойным слэшем. Эталон открывает документ под
+    `asCanonicalUri` (`normalizePath` для схем с файловым провайдером), и `/ws//a.ts` — тот же `/ws/a.ts`; у нас
+    клик по строке дерева Bookmarks открывал вторую вкладку с отдельной моделью того же файла. Теперь адаптер
+    основной стороны нормализует путь `file:` (`UriUtils.normalizePath`) в `workspace.openTextDocument` и
+    `editor.showTextDocument` (через него же `vscode.open`), а `openTextDocument` отвечает каноническим uri, по
+    которому подпроцесс берёт документ (`ensureDocumentData` эталона).
+  - **`TextEditor.selection` забирал фокус.** Bookmarks: List на каждый активный пункт квик-пика ставит
+    `selection` и зовёт `revealRange`; наш `setActiveEditorSelections` вдобавок фокусировал редактор, и ArrowDown
+    с Enter уходили в текст вместо квик-пика. `$setSelections` эталона фокус не трогает — теперь и наш.
+  - **Клик по строке дерева во время его обновления терялся.** На каждую добавленную или изменённую закладку
+    Bookmarks обновляет корень дерева; подпроцесс сразу забывал handle'ы строк, и клик по ещё нарисованной строке
+    до перечитки корня молча ничего не делал. Эталон держит старые узлы до ответа `$refresh`
+    (`_nodesToClear`) — теперь и мы: их команды работают, пока основная сторона не перечитала корень.
+
+  `limits`: контекстного меню на номерах строк (`editor/lineNumber/context`) в Diode нет вовсе — Add/Remove
+  Bookmark по клику в гаттер только из палитры (Toggle по каретке делает то же); What's New — webview. Смоук —
+  иконка в гаттере на двух строках, Jump to Previous, клик по строке дерева в той же вкладке; демо — `bookmarks`
+  (плюс List, Toggle Labeled и закладки после перезагрузки окна).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

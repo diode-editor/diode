@@ -482,6 +482,8 @@ describe("EditorOptionsServiceAdapter", () => {
         expect(setSel).toEqual([
             { anchor: { line: 0, character: 0 }, active: { line: 2, character: 10 }, idealColumn: undefined },
         ]);
+        // Upstream `MainThreadTextEditor.setSelections` leaves focus alone: a quick pick previewing lines keeps it.
+        expect(editor.focusEditor).not.toHaveBeenCalled();
 
         adapter.applyActiveEditorEdits(uri, [
             { range: { start: { line: -1, character: -1 }, end: { line: 50, character: 50 } }, text: "z" },

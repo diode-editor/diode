@@ -651,8 +651,9 @@ export function createWorkspace(
             });
             return registry.get(Uri.parse(opened)) ?? makeEphemeralDocument(uri, "", "utf8");
         }
-        await rpc.request("workspace.openTextDocument", { uri: uri.toString(), ...withEncoding });
-        const live = registry.get(uri);
+        // The main side answers the canonical uri (upstream `ensureDocumentData`): `/a//b` is the document `/a/b`.
+        const opened = await rpc.request("workspace.openTextDocument", { uri: uri.toString(), ...withEncoding });
+        const live = registry.get(opened ? Uri.parse(opened.uri) : uri);
         if (live !== undefined && !live.isClosed) return live;
 
         // No live document: not a readable file (the read reports why) or above the sync limit.

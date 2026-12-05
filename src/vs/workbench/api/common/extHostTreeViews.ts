@@ -139,6 +139,8 @@ class ExtHostTreeView<T> {
     private roots: ITreeNode<T>[] | undefined = undefined;
     private rootFetchToken: object | undefined = undefined;
     private readonly byHandle = new Map<string, ITreeNode<T>>();
+    /** Upstream `_nodesToClear`: the rows of a root being refreshed, which the host still draws and runs. */
+    private clearing = new Map<string, ITreeNode<T>>();
     private readonly byElement = new Map<T, ITreeNode<T>>();
 
     private visible = false;
@@ -243,7 +245,7 @@ class ExtHostTreeView<T> {
     }
 
     public async executeCommand(handle: string): Promise<void> {
-        const command = this.byHandle.get(handle)?.extensionItem.command;
+        const command = (this.byHandle.get(handle) ?? this.clearing.get(handle))?.extensionItem.command;
         if (command === undefined) return;
         await this.options.executeCommand(command.command, ...((command.arguments ?? []) as unknown[]));
     }
@@ -475,8 +477,10 @@ class ExtHostTreeView<T> {
         // A change queued just before `dispose()` is not sent.
         if (this.disposed) return;
         if (elements.has(undefined)) {
+            this.clearing = new Map(this.byHandle);
             this.clearChildren(undefined);
             await this.rpc.request("treeView.refresh", { viewId: this.viewId });
+            this.clearing = new Map();
             return;
         }
         const items: IWireTreeItem[] = [];
