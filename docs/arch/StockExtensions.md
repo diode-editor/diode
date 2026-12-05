@@ -221,6 +221,19 @@
   контекстном меню; «Run Java из палитры» спеки проверяется через ▾. `registerTerminalLinkProvider` — no-op с прошлых
   задач, LM-инструменты игнорируются (единственный пункт `limits`). Смоук — code lens, F9 и F5 без `launch.json`,
   остановка в `App.add(int,int)` с `a`, `b` в VARIABLES; демо — `java-debug`.
+- **`vscjava.vscode-gradle`** (#1320, сайт#86) — Gradle for Java 3.18.0, universal: Gradle-сервер и языковой сервер —
+  jar'ы на JDK машины, Gradle приходит через `gradlew` фикстуры `e2e/fixtures/gradleSample` (настоящий wrapper:
+  вид Gradle Daemons зовёт `gradlew --status`, заглушка оставила бы его пустым). Дистрибутив (~130 МБ) кэширует
+  `.github/actions/gradle-cache`; Java берёт `user.home` из passwd, а не из `$HOME`, поэтому изоляция HOME в e2e
+  `~/.gradle` не переносит. Грабли: `TreeView.reveal` строил цепочку родителей только через `getParent` провайдера,
+  а Gradle на каждый запрос отдаёт свежую строку `Tasks` между проектом и группами, которую его `getParent`
+  пропускает, доходя до папки воркспейса, которой в однокорневом дереве нет, — Find Gradle Task ничего не
+  раскрывал. Теперь, как `_resolveParent` эталона, показанный элемент поднимается по своим строкам, и только
+  неизвестный спрашивает `getParent`. Это не гейт записи: `works` от этого не зависит, кроме Find Gradle Task.
+  Цифра у задачи в Recent Tasks всегда `(0)` и в VS Code (readme записи). Без JDK смоук и демо пропускаются
+  (`gradleJdkMissing`). Смоук — дерево с `gradle-sample` и `Tasks`, `gradle: hello` с `BUILD SUCCESSFUL`; демо —
+  `gradle`: дерево, Run Task из контекстного меню, Pin Task, Recent Tasks, Gradle Daemons, автодополнение в
+  `build.gradle` (набор по клавише: один `sendText` попап не открывает).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.

@@ -15,7 +15,7 @@ export const GRADLE_ID = "vscjava.vscode-gradle";
  * distribution into `~/.gradle/wrapper/dists` once (CI caches it, `.github/actions/gradle-cache`); Java takes
  * `user.home` from passwd, so the e2e HOME isolation does not move it. `hello` in the `demo` group prints a line.
  */
-export const GRADLE_SAMPLE_DIR = fileURLToPath(new URL("../fixtures/gradleSample", import.meta.url));
+const GRADLE_SAMPLE_DIR = fileURLToPath(new URL("../fixtures/gradleSample", import.meta.url));
 
 /** The `rootProject.name` of the fixture: the root row of the Gradle Projects view. */
 export const GRADLE_PROJECT_NAME = "gradle-sample";
