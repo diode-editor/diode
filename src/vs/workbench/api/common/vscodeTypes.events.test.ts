@@ -73,6 +73,17 @@ describe("VscodeTypes — EventEmitter", () => {
         }).not.toThrow();
     });
 
+    it("fire detached from the emitter is a no-op, as in vscode (cmake-tools passes emitter.fire as a handler)", () => {
+        const em = new EventEmitter<number>();
+        const seen: number[] = [];
+        em.event((n) => seen.push(n));
+        const parser = { changed: em.fire };
+        expect(() => {
+            parser.changed(1);
+        }).not.toThrow();
+        expect(seen).toEqual([]);
+    });
+
     it("emitter.dispose() clears all listeners", () => {
         const em = new EventEmitter<number>();
         const seen: number[] = [];

@@ -32,6 +32,7 @@ import { CSPELL_ID, CSPELL_MD_ISSUE, writeCSpellProject } from "../helpers/cspel
 import { DEBUGPY_ID, writeDebugpyProject } from "../helpers/debugpyFixture.ts";
 import { FLAKE8_ID, FLAKE8_UNUSED_IMPORT, writeFlake8Project } from "../helpers/flake8Fixture.ts";
 import { CLAUDE_CODE_ID, claudeCodeSessionEnv, IdeProbe, waitForIdeLock } from "../helpers/claudeIde.ts";
+import { CMAKE_TOOLS_ID, cmakeToolsMissing, writeCMakeProject } from "../helpers/cmakeFixture.ts";
 import { waitForEslintDiagnostics } from "../helpers/eslintReady.ts";
 import { fgAfterText, findTextCell, frameLine, frameToText, textInBox } from "../helpers/frame.ts";
 import { npmMissing } from "../helpers/npmProject.ts";
@@ -1544,6 +1545,35 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText((t) => t.includes(GRADLE_HELLO_OUTPUT) && t.includes("BUILD SUCCESSFUL"), {
                     timeoutMs: 60_000,
                 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the stock CMake Tools on the machine's cmake and g++. On open it asks for a
+        // kit in a quick pick, the picked kit configures the fixture: the Project Outline lists its target, and F7
+        // builds it with the output in the panel.
+        id: CMAKE_TOOLS_ID,
+        expectFiles: ["package.json", "dist/main.js"],
+        requires: cmakeToolsMissing,
+        timeoutMs: 300_000,
+        run: async (ctx) => {
+            const project = join(ctx.root, "cmake-project");
+            const listFile = writeCMakeProject(project);
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [project, listFile] });
+            const { session } = app;
+            try {
+                await session.waitForText((t) => t.includes("Select a Kit for") && t.includes("[Scan for kits]"), {
+                    timeoutMs: 120_000,
+                });
+                await session.text("GCC");
+                await session.waitForText((t) => t.includes("Using compilers:"), { timeoutMs: 20_000 });
+                await session.key("Enter");
+                await session.executeCommand("workbench.view.extension.cmake-view");
+                await session.waitForText((t) => t.includes("hello (Executable)"), { timeoutMs: 120_000 });
+                await session.key("F7");
+                await session.waitForText((t) => t.includes("Build finished with exit code 0"), { timeoutMs: 120_000 });
             } finally {
                 await app.dispose();
             }
