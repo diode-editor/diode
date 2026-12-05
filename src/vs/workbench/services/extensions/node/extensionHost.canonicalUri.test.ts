@@ -41,6 +41,13 @@ describe("ExtensionHost — openTextDocument of a non-canonical file path (subpr
         expect(harness.group.getEditors().map((editor) => editor.uri.toString())).toEqual([canonical]);
     });
 
+    it("[api:window.showTextDocument] a content provider's uri is not a disk path: its tab keeps the doubled slash", async () => {
+        const opened = await harness.commandRegistry.execute("test.nonCanonicalPath.virtual");
+
+        expect(opened).toBe("nc-virtual:/a//b.txt");
+        expect(harness.group.getEditors().map((editor) => editor.uri.toString())).toContain("nc-virtual:/a//b.txt");
+    });
+
     it("[api:commands.executeCommand] vscode.open of a uri with a doubled slash keeps the one tab", async () => {
         const canonical = Uri.file(`${harness.tmpDir}/a.ts`).toString();
 

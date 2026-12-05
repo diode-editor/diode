@@ -22,6 +22,13 @@ function activate(context) {
             const editor = await vscode.window.showTextDocument(doubled(dir, name));
             return editor.document.uri.toString();
         }),
+        vscode.commands.registerCommand("test.nonCanonicalPath.virtual", async () => {
+            const provider = { provideTextDocumentContent: () => "virtual\n" };
+            context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider("nc-virtual", provider));
+            const document = await vscode.workspace.openTextDocument(vscode.Uri.parse("nc-virtual:/a//b.txt"));
+            await vscode.window.showTextDocument(document);
+            return document.uri.toString();
+        }),
         vscode.commands.registerCommand("test.nonCanonicalPath.open", async (dir, name) => {
             await vscode.commands.executeCommand("vscode.open", doubled(dir, name));
         }),
