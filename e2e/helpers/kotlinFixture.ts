@@ -25,9 +25,17 @@ const KOTLIN_TOOLS_DIR = join(REPO_ROOT, "node_modules", ".cache", "diode-kotlin
 const LANGUAGE_SERVER = join(KOTLIN_TOOLS_DIR, "server", "bin", "kotlin-language-server");
 const DEBUG_ADAPTER = join(KOTLIN_TOOLS_DIR, "adapter", "bin", "kotlin-debug-adapter");
 
+/**
+ * A JDK the server starts on. Its bundled Kotlin 2.1 compiler throws on JDK 25 (`IllegalArgumentException: 25.0.5.1`
+ * from `JavaVersion.parse`), and the GitHub runner's `JAVA_HOME` is 25: CI points this at the runner's JDK 21
+ * (`.github/actions/kotlin-tools`). The extension hands it to the server and to Gradle as `JAVA_HOME`.
+ */
+export const KOTLIN_JAVA_HOME = process.env.KOTLIN_JAVA_HOME ?? process.env.JAVA_HOME;
+
 export const KOTLIN_SETTINGS: Readonly<Record<string, unknown>> = {
     "kotlin.languageServer.path": LANGUAGE_SERVER,
     "kotlin.debugAdapter.path": DEBUG_ADAPTER,
+    ...(KOTLIN_JAVA_HOME !== undefined ? { "kotlin.java.home": KOTLIN_JAVA_HOME } : {}),
 };
 
 export function kotlinToolsMissing(): string | undefined {

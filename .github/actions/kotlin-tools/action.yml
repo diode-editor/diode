@@ -3,8 +3,8 @@ description: >-
   Installs Gradle (gradle/actions/setup-gradle, with its cache of ~/.gradle: the Kotlin Gradle plugin and kotlin-stdlib
   the project resolves) and unpacks kotlin-language-server and kotlin-debug-adapter into
   node_modules/.cache/diode-kotlin-fixture. The extension would download them from GitHub itself, but the unpacking
-  hangs on Node.js 26 (e2e/helpers/kotlinFixture.ts), so the suites point it at these. The JDK is the runner's
-  JAVA_HOME. Without any of them the fwcd.kotlin marketplace check and the kotlin scenario are skipped explicitly
+  hangs on Node.js 26 (e2e/helpers/kotlinFixture.ts), so the suites point it at these. The JDK is the runner's preinstalled 21
+  (KOTLIN_JAVA_HOME; its JAVA_HOME is 25, which the server does not start on). Without any of them the fwcd.kotlin marketplace check and the kotlin scenario are skipped explicitly
   (`kotlinToolsMissing`). Call after `npm install`.
 
 runs:
@@ -14,6 +14,16 @@ runs:
     - uses: gradle/actions/setup-gradle@v4
       with:
         gradle-version: "8.14.3"
+
+    # kotlin-language-server 1.3.13 does not start on JDK 25 (its Kotlin compiler cannot parse `25.0.5.1`), and the
+    # runner's JAVA_HOME is 25: the suites hand the runner's preinstalled JDK 21 to the extension (`kotlin.java.home`)
+    # without moving JAVA_HOME for the other Java suites.
+    - name: JDK 21 for the Kotlin servers
+      shell: bash
+      run: |
+        jdk="${JAVA_HOME_21_X64:-${JAVA_HOME_21_ARM64:-}}"
+        test -x "$jdk/bin/java"
+        echo "KOTLIN_JAVA_HOME=$jdk" >> "$GITHUB_ENV"
 
     # The releases the extension 0.2.36 downloads as `latest`; pinned, so the cache key is the versions.
     - id: servers

@@ -7,6 +7,7 @@ import { findTextCell } from "../helpers/frame.ts";
 import {
     acceptKotlinFirstRun,
     KOTLIN_ID,
+    KOTLIN_JAVA_HOME,
     KOTLIN_SETTINGS,
     kotlinToolsMissing,
     TYPE_MISMATCH,
@@ -108,7 +109,12 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("val message: String") && t.includes("Main.kt ×"), {
             timeoutMs: 30_000,
         });
-        execFileSync("gradle", ["-q", "classes"], { cwd: projectRoot, stdio: "pipe", timeout: 300_000 });
+        execFileSync("gradle", ["-q", "classes"], {
+            cwd: projectRoot,
+            env: { ...process.env, ...(KOTLIN_JAVA_HOME !== undefined ? { JAVA_HOME: KOTLIN_JAVA_HOME } : {}) },
+            stdio: "pipe",
+            timeout: 300_000,
+        });
 
         // A breakpoint on `println(message)`, Debug from the code lens above main().
         await goToLine(editor, 6);

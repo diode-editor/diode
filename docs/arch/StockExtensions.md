@@ -232,6 +232,10 @@
   Diode закрывает через минуту (`NOTIFICATION_ASK_TIMEOUT_MS`), расширение принимает `undefined` за Disable и пишет
   `kotlin.languageServer.enabled: false` в пользовательские настройки. Поэтому сессия drive с ним не доходит до
   `ready`, пока вопрос висит (`--no-wait-ready` и клик), а смоук и демо жмут кнопку (`acceptKotlinFirstRun`).
+  **JDK 25 сервер не переживает**: встроенный компилятор Kotlin 2.1 падает на старте
+  (`IllegalArgumentException: 25.0.5.1` из `JavaVersion.parse`), а `JAVA_HOME` раннера — 25. Action отдаёт JDK 21
+  раннера в `KOTLIN_JAVA_HOME`, фикстура — в `kotlin.java.home` (его расширение передаёт серверу и Gradle как
+  `JAVA_HOME`), остальным Java-сьютам `JAVA_HOME` не трогаем; в readme и `limits` — JDK 11–21 (сайт#88).
   Classpath сервер берёт у `gradle` из PATH (или `./gradlew`), без него stdlib нет и `println` — unresolved reference;
   Gradle (8.14.3, с кэшем `~/.gradle`) и распакованные серверы (`node_modules/.cache/diode-kotlin-fixture`) ставит
   `.github/actions/kotlin-tools`, JDK — раннера; локально без любого из них смоук и демо пропускаются
