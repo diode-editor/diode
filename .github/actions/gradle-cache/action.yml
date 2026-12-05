@@ -1,0 +1,15 @@
+name: Gradle distribution cache for the vscjava.vscode-gradle marketplace check
+description: >-
+  Restores ~/.gradle/wrapper/dists and saves it after a green job. The Gradle for Java check and scenario open
+  e2e/fixtures/gradleSample, whose wrapper downloads the Gradle distribution (about 130 MB from services.gradle.org)
+  on first use; without the cache every run would download it again. The JDK comes with the runner image.
+  Java reads `user.home` from passwd, not `$HOME`, so the e2e HOME isolation does not move this directory.
+
+runs:
+  using: composite
+  steps:
+    # Keyed on the wrapper's properties: the distribution changes only when the fixture's Gradle version does.
+    - uses: actions/cache@v4
+      with:
+        path: ~/.gradle/wrapper/dists
+        key: gradle-dists-${{ runner.os }}-${{ hashFiles('e2e/fixtures/gradleSample/gradle/wrapper/gradle-wrapper.properties') }}

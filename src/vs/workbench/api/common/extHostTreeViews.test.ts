@@ -1039,6 +1039,39 @@ describe("extHostTreeViews — reveal", () => {
         expect(request.parentChain.map((item) => item.label)).toEqual(["top"]);
     });
 
+    it("[api:TreeView.reveal] a shown element climbs its own rows, not getParent (Gradle for Java's task row)", async () => {
+        // Gradle's provider lists a fresh `Tasks` row between a project and its groups on every fetch, while
+        // getParent skips it and ends at the workspace folder the single-root tree never shows.
+        const { members, stub, children } = setup();
+        const task = node("build");
+        const group = node("build", [task]);
+        const project = node("demo");
+        node("workspace", [project]);
+        const view = members.createTreeView("v", {
+            treeDataProvider: {
+                getTreeItem: (element: INode) => element.item,
+                getChildren: (element?: INode) => {
+                    if (element === undefined) return [project];
+                    if (element === project) return [node("Tasks", [group])];
+                    return element.children ?? [];
+                },
+                getParent: (element: INode) => (element === group ? project : element.parent),
+            },
+        });
+        const [demo] = await children();
+        const [tasks] = await children(demo.handle);
+        const [buildGroup] = await children(tasks.handle);
+        await children(buildGroup.handle);
+        await view.reveal(task, { focus: true, expand: true });
+        const [request] = requests(stub, "treeView.reveal") as IWireTreeViewReveal[];
+        expect(request.parentChain.map((item) => item.handle)).toEqual([
+            "0/0:demo",
+            "0/0:demo/0:Tasks",
+            "0/0:demo/0:Tasks/0:build",
+        ]);
+        expect(request.item?.handle).toBe("0/0:demo/0:Tasks/0:build/0:build");
+    });
+
     it("a null element is the view only, too", async () => {
         const { members, stub } = setup();
         const view = members.createTreeView("v", { treeDataProvider: provider(() => [], true) });
