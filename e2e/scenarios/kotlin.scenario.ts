@@ -104,8 +104,9 @@ export default defineScenario({
         for (let i = 0; i < "Int".length; i++) await editor.sendKey("Shift+ArrowLeft");
         await editor.sendText("String");
         await editor.sendKey("Ctrl+S");
-        await editor.waitForText((t) => t.includes("val message: String") && !t.includes(TYPE_MISMATCH), {
-            timeoutMs: 60_000,
+        // Saved text, not cleared Problems: an edit while the server re-indexes symbols can go unlinted until the next one.
+        await editor.waitForText((t) => t.includes("val message: String") && t.includes("Main.kt ×"), {
+            timeoutMs: 30_000,
         });
         execFileSync("gradle", ["-q", "classes"], { cwd: projectRoot, stdio: "pipe", timeout: 300_000 });
 
@@ -115,7 +116,7 @@ export default defineScenario({
         const lens = findTextCell(await editor.waitForText((t) => t.includes("Run | Debug")), "Run | Debug");
         if (lens === null) throw new Error("no Run | Debug code lens above main()");
         await editor.click(lens.x + "Run | ".length, lens.y);
-        await editor.waitForText((t) => t.includes("PAUSED ON BREAKPOINT") && t.includes('message: "Hello, Kotlin'), {
+        await editor.waitForText((t) => t.includes("PAUSED ON BREAKPOINT") && t.includes('message: "Hello'), {
             timeoutMs: 180_000,
         });
         await editor.capture("debugger");

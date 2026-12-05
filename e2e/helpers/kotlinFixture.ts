@@ -21,7 +21,7 @@ export const KOTLIN_ID = "fwcd.kotlin";
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /** Same path as `.github/actions/kotlin-tools`. */
-export const KOTLIN_TOOLS_DIR = join(REPO_ROOT, "node_modules", ".cache", "diode-kotlin-fixture");
+const KOTLIN_TOOLS_DIR = join(REPO_ROOT, "node_modules", ".cache", "diode-kotlin-fixture");
 const LANGUAGE_SERVER = join(KOTLIN_TOOLS_DIR, "server", "bin", "kotlin-language-server");
 const DEBUG_ADAPTER = join(KOTLIN_TOOLS_DIR, "adapter", "bin", "kotlin-debug-adapter");
 
@@ -62,7 +62,7 @@ class Greeter(private val name: String) {
 `;
 
 /** Line 5: `greet()` returns a String, so `message: Int` is TYPE_MISMATCH; `println` resolves only from the stdlib. */
-export const MAIN_KT = `package demo
+const MAIN_KT =`package demo
 
 fun main() {
     val greeter = Greeter("Kotlin")

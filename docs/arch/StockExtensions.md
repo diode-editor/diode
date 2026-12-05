@@ -236,7 +236,9 @@
   Gradle (8.14.3, с кэшем `~/.gradle`) и распакованные серверы (`node_modules/.cache/diode-kotlin-fixture`) ставит
   `.github/actions/kotlin-tools`, JDK — раннера; локально без любого из них смоук и демо пропускаются
   (`kotlinToolsMissing`). Отладчик запускает собранные классы — демо собирает проект `gradle classes` перед
-  `Debug` из code lens. Смоук — `TYPE_MISMATCH` в Problems без `UNRESOLVED_REFERENCE` (classpath Gradle приехал),
+  `Debug` из code lens. Гонка сервера: правка, пришедшая, пока он переиндексирует символы после Gradle, может
+  остаться без lint (изменение он принял — `Re-parsing`, а `Linting` не идёт) до следующей правки, и в Problems висит
+  старая ошибка; поэтому демо после исправления ждёт сохранённый текст, а не чистые Problems. Смоук — `TYPE_MISMATCH` в Problems без `UNRESOLVED_REFERENCE` (classpath Gradle приехал),
   undercurl и hover `fun greet(): String`; демо — `kotlin`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
