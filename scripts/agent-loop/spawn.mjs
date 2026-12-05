@@ -34,7 +34,7 @@ import {
     tmux,
     tmuxHasSession,
     tmuxWindows,
-    transcriptOf,
+    transcriptCwd,
 } from "./lib.mjs";
 
 const flags = parseFlags(process.argv.slice(2));
@@ -53,7 +53,9 @@ if (tmuxWindows(session).some((w) => w.name === role)) fail(`window ${session}:$
 
 const resume = readJson(resumeFile(task), undefined);
 const previous = resume?.sessions?.[role];
-const continued = typeof previous === "string" && transcriptOf(previous) !== undefined;
+// The old session resumes only from the cwd whose claude project holds its transcript (often the role's worktree).
+const resumeCwd = typeof previous === "string" ? transcriptCwd(previous) : undefined;
+const continued = resumeCwd !== undefined;
 const sessionId = continued ? previous : randomUUID();
 recordSession(task, role, sessionId);
 
@@ -79,7 +81,7 @@ const env = { ...CLAUDE_GIT_ENV, AGENT_LOOP_TASK: task, AGENT_LOOP_MODEL: model,
 const envFlags = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
 const sessionFlag = continued ? `--resume ${sessionId}` : `--session-id ${sessionId}`;
 const cmd = `claude --model ${model} --permission-mode bypassPermissions ${sessionFlag} "$(cat ${JSON.stringify(promptFile)})"`;
-const res = tmux(["new-window", "-d", "-t", `=${session}`, "-n", role, "-c", REPO_ROOT, ...envFlags, cmd]);
+const res = tmux(["new-window", "-d", "-t", `=${session}`, "-n", role, "-c", resumeCwd ?? REPO_ROOT, ...envFlags, cmd]);
 if (!res.ok) fail(`tmux new-window failed: ${res.stderr.trim()}`);
 console.log(
     `spawned ${session}:${role} (model ${model}, ${continued ? "resumed session" : "session"} ${sessionId}, prompt ${promptFile})`,
