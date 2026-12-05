@@ -222,8 +222,9 @@
   задач, LM-инструменты игнорируются (единственный пункт `limits`). Смоук — code lens, F9 и F5 без `launch.json`,
   остановка в `App.add(int,int)` с `a`, `b` в VARIABLES; демо — `java-debug`.
 - **`vscjava.vscode-gradle`** (#1320, сайт#86) — Gradle for Java 3.18.0, universal: Gradle-сервер и языковой сервер —
-  jar'ы на JDK машины, Gradle приходит через `gradlew` фикстуры `e2e/fixtures/gradleSample` (настоящий wrapper:
-  вид Gradle Daemons зовёт `gradlew --status`, заглушка оставила бы его пустым). Дистрибутив (~130 МБ) кэширует
+  jar'ы на JDK машины, Gradle приходит через `gradlew` фикстуры `e2e/fixtures/gradleSample` (настоящий wrapper
+  Gradle 9.2.1: вид Gradle Daemons зовёт `gradlew --status`, заглушка оставила бы его пустым; Gradle 8.x на Temurin 25,
+  который расширение выбирает на раннере, падает с `Unsupported class file major version 69`). Дистрибутив (~130 МБ) кэширует
   `.github/actions/gradle-cache`; Java берёт `user.home` из passwd, а не из `$HOME`, поэтому изоляция HOME в e2e
   `~/.gradle` не переносит. Грабли: `TreeView.reveal` строил цепочку родителей только через `getParent` провайдера,
   а Gradle на каждый запрос отдаёт свежую строку `Tasks` между проектом и группами, которую его `getParent`
