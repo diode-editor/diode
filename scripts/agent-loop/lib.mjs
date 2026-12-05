@@ -170,14 +170,30 @@ export function resumeFile(task) {
 
 /**
  * The transcript of a claude session on this machine: `~/.claude/projects/<cwd slug>/<id>.jsonl`.
- * `claude --resume` looks the id up under the project of its cwd, and every loop window starts in
- * the main checkout, so only that slug counts: a transcript elsewhere would not resume.
+ * `claude --resume` looks the id up under the project of its cwd. Loop windows start in the main
+ * checkout, but a role that moved into its worktree (the implementer, the tester) keeps writing
+ * its transcript under the worktree's slug — so both count, and `transcriptCwd` says which cwd
+ * the resumed window must start in.
  */
-export function transcriptOf(id, cwd = REPO_ROOT) {
+export function transcriptOf(id) {
+    const cwd = transcriptCwd(id);
+    return cwd === undefined ? undefined : transcriptFile(id, cwd);
+}
+
+/** The directory whose claude project holds the session's transcript: the main checkout or one of the loop's worktrees. */
+export function transcriptCwd(id) {
     if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return undefined;
-    const slug = cwd.replace(/[^A-Za-z0-9-]/g, "-");
-    const file = path.join(homedir(), ".claude", "projects", slug, `${id}.jsonl`);
-    return existsSync(file) ? file : undefined;
+    let worktreeDirs = [];
+    try {
+        worktreeDirs = readdirSync(WORKTREES_DIR).map((name) => path.join(WORKTREES_DIR, name));
+    } catch {
+        // no worktrees yet
+    }
+    return [REPO_ROOT, ...worktreeDirs].find((cwd) => existsSync(cwd) && existsSync(transcriptFile(id, cwd)));
+}
+
+function transcriptFile(id, cwd) {
+    return path.join(homedir(), ".claude", "projects", cwd.replace(/[^A-Za-z0-9-]/g, "-"), `${id}.jsonl`);
 }
 
 // --- the loop's own issue comments ---------------------------------------------------------
