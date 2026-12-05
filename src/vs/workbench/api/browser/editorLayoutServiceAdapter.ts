@@ -2,7 +2,7 @@ import { equals } from "../../../base/common/arrays.ts";
 import { Emitter } from "../../../base/common/event.ts";
 import type { IDisposable } from "../../../base/common/lifecycle.ts";
 import { combinedDisposable, Disposable, DisposableStore } from "../../../base/common/lifecycle.ts";
-import { Uri } from "../../../base/common/uri.ts";
+import { Uri, UriUtils } from "../../../base/common/uri.ts";
 import { cursorStyleToApi } from "../../../editor/common/config/editorCursorStyle.ts";
 import { clampPositionToDocument } from "../../../editor/common/core/iPosition.ts";
 import { type IRange, rangesEqual } from "../../../editor/common/core/iRange.ts";
@@ -204,7 +204,7 @@ export class EditorLayoutServiceAdapter extends Disposable implements IEditorLay
     }
 
     public async showTextDocument(params: IWireShowTextDocumentParams): Promise<IWireShowTextDocumentResult> {
-        const uri = Uri.parse(params.uri);
+        const uri = canonicalUri(params.uri);
         const focus = params.preserveFocus !== true;
         // Calls in flight have already moved the active group: the one to go back to predates all of them.
         if (this.showsInFlight === 0) this.activeBeforeShows = this.groups.activeGroup;
@@ -331,9 +331,11 @@ export class EditorLayoutServiceAdapter extends Disposable implements IEditorLay
         return { uri: uri.toString() };
     }
 
+    /** Upstream `$tryOpenDocument`: the document opens under its canonical uri, which is answered. */
     public async openTextDocument(params: IWireOpenTextDocumentParams): Promise<IWireUriParams | null> {
-        const opened = await this.editors.openTextDocumentWithoutEditor(Uri.parse(params.uri), params.encoding);
-        return opened ? { uri: params.uri } : null;
+        const uri = canonicalUri(params.uri);
+        const opened = await this.editors.openTextDocumentWithoutEditor(uri, params.encoding);
+        return opened ? { uri: uri.toString() } : null;
     }
 
     /** The same confirm flow as for the user (upstream `MainThreadEditorTabs.$closeTab`); an already closed tab is a success. */
@@ -424,6 +426,12 @@ export class EditorLayoutServiceAdapter extends Disposable implements IEditorLay
 }
 
 /** Upstream `MainThreadTextEditorProperties._readOptionsFromCodeEditor`. */
+/** Upstream `asCanonicalUri` for a disk resource: `/ws//a.ts` and `/ws/./a.ts` are the document and tab of `/ws/a.ts`. */
+function canonicalUri(raw: string): Uri {
+    const uri = Uri.parse(raw);
+    return uri.scheme === "file" ? UriUtils.normalizePath(uri) : uri;
+}
+
 function editorOptionsOf(pane: TextEditorPane): IWireEditorOptions {
     return {
         tabSize: pane.viewState.tabSize,

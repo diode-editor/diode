@@ -27,6 +27,15 @@ import { ANSIBLE_ID, ANSIBLE_SAMPLE_DIR, ANSIBLE_SETTINGS, ansibleToolsMissing }
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
 import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
+import {
+    BOOKMARKS_FIRST_LINE,
+    BOOKMARKS_ID,
+    BOOKMARKS_LAST_LINE,
+    BOOKMARKS_LAST_LINE_NUMBER,
+    clickBookmarksTreeRow,
+    waitForBookmarkIcons,
+    writeBookmarksProject,
+} from "../helpers/bookmarksFixture.ts";
 import { BIOME_SETTINGS, writeBiomeProject } from "../helpers/biomeFixture.ts";
 import { CSPELL_ID, CSPELL_MD_ISSUE, writeCSpellProject } from "../helpers/cspellFixture.ts";
 import { DEBUGPY_ID, writeDebugpyProject } from "../helpers/debugpyFixture.ts";
@@ -1545,6 +1554,40 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.waitForText((t) => t.includes(GRADLE_HELLO_OUTPUT) && t.includes("BUILD SUCCESSFUL"), {
                     timeoutMs: 60_000,
                 });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal, no tool: the stock Bookmarks. Toggle draws its SVG gutter icon on two lines,
+        // Jump to Previous walks back to the first, and a row of the Bookmarks tree jumps to its line in the same tab
+        // (the extension's `/ws//sum.js` is the open document, upstream `asCanonicalUri`).
+        id: BOOKMARKS_ID,
+        expectFiles: ["package.json", "dist/extension-node.js"],
+        timeoutMs: 120_000,
+        run: async (ctx) => {
+            const file = writeBookmarksProject(join(ctx.root, "bookmarks-project"));
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [dirname(file), file],
+                settings: { "bookmarks.sideBar.expanded": true },
+            });
+            const { session } = app;
+            try {
+                await session.waitForText((t) => t.includes(BOOKMARKS_FIRST_LINE), { timeoutMs: 40_000 });
+                await session.executeCommand("bookmarks.toggle");
+                // The file ends with a newline: the last line is one above the bottom.
+                await session.executeCommand("cursorBottom");
+                await session.executeCommand("cursorUp");
+                await session.executeCommand("bookmarks.toggle");
+                await waitForBookmarkIcons(session, [BOOKMARKS_FIRST_LINE, BOOKMARKS_LAST_LINE]);
+                await session.executeCommand("bookmarks.jumpToPrevious");
+                await session.waitForText((t) => t.includes("Ln 1, Col 1"), { timeoutMs: 10_000 });
+
+                await session.executeCommand("workbench.view.extension.bookmarks");
+                await clickBookmarksTreeRow(session, BOOKMARKS_LAST_LINE, BOOKMARKS_LAST_LINE_NUMBER);
             } finally {
                 await app.dispose();
             }

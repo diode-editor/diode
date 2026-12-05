@@ -119,3 +119,15 @@ describe("UriUtils.basenameOrAuthority", () => {
         expect(UriUtils.basenameOrAuthority(Uri.parse("http://www.example.com/"))).toBe("www.example.com");
     });
 });
+
+describe("UriUtils.normalizePath", () => {
+    it("collapses doubled slashes and dot segments, keeps the rest of the uri", () => {
+        expect(UriUtils.normalizePath(Uri.parse("file:///ws//src/./a.ts?q#f")).toString()).toBe(
+            "file:///ws/src/a.ts?q#f",
+        );
+    });
+
+    it("leaves an empty path empty", () => {
+        expect(UriUtils.normalizePath(Uri.from({ scheme: "untitled", path: "" })).path).toBe("");
+    });
+});
