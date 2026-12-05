@@ -75,7 +75,7 @@ import { FocusTrackerDIToken } from "../../../services/focus/browser/focusTracke
 
 import { collectWordCompletions } from "./collectWordCompletions.ts";
 import { completionItemColor } from "./completionItemColor.ts";
-import { type ICompletionsFromProviders, provideCompletions } from "./provideCompletions.ts";
+import { provideCompletionGroups } from "./provideCompletions.ts";
 import {
     type IQuickSuggestionsOptions,
     readQuickSuggestions,
@@ -144,7 +144,14 @@ interface IReusedItems {
     readonly providerOf: Map<ICoreCompletionItem, CompletionItemProvider>;
 }
 
-const EMPTY_RESULT: ICompletionsFromProviders = { items: [], isIncomplete: false, providerOf: new Map() };
+const NOTHING_KEPT: IReusedItems = { items: [], providerOf: new Map() };
+
+function joinKept(first: IReusedItems, second: IReusedItems): IReusedItems {
+    return {
+        items: [...first.items, ...second.items],
+        providerOf: new Map([...first.providerOf, ...second.providerOf]),
+    };
+}
 
 export class CompletionService extends Disposable implements IContextKeyContributor {
     private readonly onDidCloseEmitter = this.register(new Emitter<void>());
@@ -343,47 +350,50 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const showsSnippets =
             snippetSuggestions !== "none" &&
             this.configuration.get("editor.suggest.showSnippets", { overrideIdentifier: editor.languageId });
-        const snippets = triggerCharacter === undefined && showsSnippets ? this.snippetSuggestSupport : undefined;
-        const providers =
-            onlyFrom !== undefined
-                ? [onlyFrom]
-                : [
-                      ...this.languageFeatures.completionProvider
-                          .ordered(editor)
-                          .filter(
-                              (provider) =>
-                                  triggerCharacter === undefined ||
-                                  provider.triggerCharacters.includes(triggerCharacter),
-                          ),
-                      ...(snippets !== undefined ? [snippets] : []),
-                  ];
-        const reused = retrigger ? this.reusableItems(providers, active) : null;
+        // `onlyFrom` asks that provider alone (upstream `CompletionOptions` with a provider filter).
+        const snippets =
+            onlyFrom === undefined && triggerCharacter === undefined && showsSnippets
+                ? this.snippetSuggestSupport
+                : undefined;
+        const groups =
+            onlyFrom !== undefined ? [[onlyFrom]] : this.languageFeatures.completionProvider.orderedGroups(editor);
+        // A retrigger keeps the items of the providers it doesn't ask again.
+        const keptFrom = (providers: readonly CompletionItemProvider[]): IReusedItems =>
+            retrigger ? this.reusableItems(providers, active) : NOTHING_KEPT;
+        const plan = groups.map((group) => {
+            const asked = group.filter(
+                (provider) => triggerCharacter === undefined || provider.triggerCharacters.includes(triggerCharacter),
+            );
+            return { asked, kept: keptFrom(group.filter((provider) => !asked.includes(provider))) };
+        });
+        const snippetsKept = keptFrom(
+            this.snippetSuggestSupport !== undefined && snippets === undefined ? [this.snippetSuggestSupport] : [],
+        );
         const ticket = this.latest.start();
         this.requestCaret = active;
         // No response deadline (like upstream): a language server on a cold start takes seconds, and an
         // open popup won't re-request. The ticket drops a stale response.
-        const result =
-            // Stryker disable next-line ConditionalExpression: provideCompletions([]) gives the same empty result — the branch only avoids a pointless aggregator call
-            providers.length === 0
-                ? EMPTY_RESULT
-                : await provideCompletions(
-                      providers,
-                      {
-                          uri: editor.uri.toString(),
-                          languageId: editor.languageId,
-                          versionId: editor.model.document.versionId,
-                          line: active.line,
-                          character: active.character,
-                          triggerKind:
-                              triggerCharacter !== undefined
-                                  ? CompletionTriggerKind.TriggerCharacter
-                                  : CompletionTriggerKind.Invoke,
-                          // Stryker disable next-line ConditionalExpression: the request goes over RPC as JSON, which drops undefined fields — `{triggerCharacter: undefined}` is indistinguishable from absence for the provider
-                          ...(triggerCharacter !== undefined ? { triggerCharacter } : {}),
-                      },
-                      ticket.token,
-                  );
+        const result = await provideCompletionGroups(
+            plan.map(({ asked, kept }) => ({ asked, holdsItems: kept.items.length > 0 })),
+            snippets !== undefined ? [snippets] : [],
+            {
+                uri: editor.uri.toString(),
+                languageId: editor.languageId,
+                versionId: editor.model.document.versionId,
+                line: active.line,
+                character: active.character,
+                triggerKind:
+                    triggerCharacter !== undefined
+                        ? CompletionTriggerKind.TriggerCharacter
+                        : CompletionTriggerKind.Invoke,
+                // Stryker disable next-line ConditionalExpression: the request goes over RPC as JSON, which drops undefined fields — `{triggerCharacter: undefined}` is indistinguishable from absence for the provider
+                ...(triggerCharacter !== undefined ? { triggerCharacter } : {}),
+            },
+            ticket.token,
+        );
         if (ticket.isStale()) return;
+        // The kept items of a group past the one that answered were never reached.
+        const reused = retrigger ? joinKept(plan[result.group]?.kept ?? NOTHING_KEPT, snippetsKept) : null;
 
         // The word may have grown while we waited: the list narrows to what is typed, not to the request snapshot.
         const caret = editor.viewState.selections[0].active;
@@ -929,16 +939,16 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     }
 
     /**
-     * The items of the providers not in `asked`, with their ranges moved to the new request cursor: after the
+     * The items of `providers`, with their ranges moved to the new request cursor: after the
      * retrigger, accept counts the typed characters from it. Buffer words are not in `providerOf` and are not
      * kept: they never contain the non-word trigger character, so the filter has already hidden them.
      */
-    private reusableItems(asked: readonly CompletionItemProvider[], caret: IPosition): IReusedItems {
+    private reusableItems(providers: readonly CompletionItemProvider[], caret: IPosition): IReusedItems {
         const from = assertReturnsDefined(this.triggerCaret);
         const items: ICoreCompletionItem[] = [];
         const providerOf = new Map<ICoreCompletionItem, CompletionItemProvider>();
         for (const [item, provider] of this.providerOf) {
-            if (asked.includes(provider)) continue;
+            if (!providers.includes(provider)) continue;
             const move = (range: IRange): IRange => followCaret(range, from, caret);
             const range = item.range;
             const moved =

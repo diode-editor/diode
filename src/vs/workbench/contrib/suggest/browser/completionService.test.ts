@@ -1024,6 +1024,70 @@ describe("CompletionService", () => {
         expect(service.isOpen()).toBe(false);
     });
 
+    describe("score groups (upstream `orderedGroups`)", () => {
+        // Path Intellisense registers one source for `javascript` and again for `*`: in VS Code a `.js` file sees
+        // its items once, since the `*` group is asked only when the language group has nothing.
+        function groupsSetup(language: CompletionItemProvider, anyLanguage: CompletionItemProvider) {
+            const fake = makeEditor("d", 1, "d"); // an editorconfig document
+            const languageFeatures = new LanguageFeaturesService();
+            languageFeatures.completionProvider.register("*", anyLanguage);
+            languageFeatures.completionProvider.register("editorconfig", language);
+            const { service, component, body } = createService(
+                makeGroup(fake.editor, undefined),
+                undefined,
+                { "editor.wordBasedSuggestions": "off" },
+                languageFeatures,
+            );
+            TestApp.create(body, new Size(80, 24));
+            const labels = (): string[] => component.view.items.map((item) => item.label);
+            return { service, fake, labels };
+        }
+        const answering = (labels: readonly string[], triggerCharacters: readonly string[] = []) => ({
+            triggerCharacters,
+            provideCompletionItems: vi.fn((request: ICompletionRequest) =>
+                Promise.resolve(
+                    completionResult(
+                        request.triggerCharacter === undefined
+                            ? labels.map((label) => ({ label, insertText: label }))
+                            : [],
+                    ),
+                ),
+            ),
+        });
+
+        it("the language's provider answers: the `*` one is not asked", async () => {
+            const anyLanguage = answering(["data"]);
+            const { service, labels } = groupsSetup(answering(["data", "dir"]), anyLanguage);
+
+            await service.trigger();
+
+            expect(labels()).toEqual(["data", "dir"]);
+            expect(anyLanguage.provideCompletionItems).not.toHaveBeenCalled();
+        });
+
+        it("the language's provider has nothing: the `*` one answers", async () => {
+            const { service, labels } = groupsSetup(answering([]), answering(["data"]));
+
+            await service.trigger();
+
+            expect(labels()).toEqual(["data"]);
+        });
+
+        it("a retrigger keeps the language group's items and does not reach the `*` group", async () => {
+            const anyLanguage = answering(["other"], ["-"]);
+            const { service, fake, labels } = groupsSetup(answering(["d-x"]), anyLanguage);
+            await service.trigger();
+            expect(labels()).toEqual(["d-x"]);
+
+            fake.type("d-", 2);
+            await flushTimers();
+
+            expect(anyLanguage.provideCompletionItems).not.toHaveBeenCalled();
+            expect(service.isOpen()).toBe(true);
+            expect(labels()).toEqual(["d-x"]);
+        });
+    });
+
     it("server filterText/sortText and a shared range reach the widget", async () => {
         // The tsserver response shape after a dot: a common range for all items, the label
         // without the dot, filtering and sorting by their own fields.
