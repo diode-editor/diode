@@ -295,6 +295,8 @@ export function createWindowNamespace(
     // Frozen and replaced on every change: the object an extension holds is a snapshot it cannot write to.
     let windowState: vscode.WindowState = Object.freeze({ focused: true, active: true });
     const windowStateEmitter = new EventEmitter<vscode.WindowState>();
+    /** Never fires: there are no notebook editors. */
+    const noNotebookEditorEvent = new EventEmitter<never>().event;
     function onDidChangeWindowProperty(property: keyof vscode.WindowState, value: boolean | null): void {
         if (value === null || value === windowState[property]) return;
         windowState = Object.freeze({ ...windowState, [property]: value });
@@ -1022,6 +1024,14 @@ export function createWindowNamespace(
 
         onDidChangeVisibleTextEditors: makeListenerEvent(visibleEditorsListeners),
         onDidChangeTextEditorViewColumn: makeListenerEvent(viewColumnListeners),
+
+        // No notebook editors, as `workspace` has no notebook documents: Code Spell Checker subscribes at activation.
+        activeNotebookEditor: undefined,
+        visibleNotebookEditors: [],
+        onDidChangeActiveNotebookEditor: noNotebookEditorEvent,
+        onDidChangeVisibleNotebookEditors: noNotebookEditorEvent,
+        onDidChangeNotebookEditorSelection: noNotebookEditorEvent,
+        onDidChangeNotebookEditorVisibleRanges: noNotebookEditorEvent,
 
         // Tab object identity across snapshots is not guaranteed; extensions
         // compare by `input.uri` (deliberate deviation).

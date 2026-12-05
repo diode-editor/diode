@@ -295,6 +295,11 @@ export class HeadlessSession {
         return (await this.rpc<{ value: unknown }>("Diode.getContextKey", { key })).value ?? undefined;
     }
 
+    /** The output channels that exist right now: what {@link getOutput} accepts. */
+    public async listOutputChannels(): Promise<{ id: string; label: string }[]> {
+        return (await this.rpc<{ channels: { id: string; label: string }[] }>("Diode.listOutputChannels")).channels;
+    }
+
     /** Output channel text (by id or label). */
     public async getOutput(channel: string): Promise<string> {
         return (await this.rpc<{ text: string }>("Diode.getOutput", { channel })).text;

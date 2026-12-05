@@ -208,6 +208,19 @@
   (после Step Out — `main` дважды и «Load 1 More Stack Frames»), пока не догрузится остаток, — это эталонный
   `callStackView` против мигания, а не пробел; демо ждёт стек целиком. Смоук — F9, F5 по `debugpy`-конфигурации и
   остановка в `add()` с `a`, `b` в VARIABLES; демо — `debugpy`.
+- **`vscjava.vscode-java-debug`** (#1319, сайт#85) — Debugger for Java 0.60.0, universal. Отладочный сервер — бандл
+  jdt.ls внутри `redhat.java`, но в манифесте зависимости нет (в VS Code её тянет Extension Pack for Java): readme
+  записи велит ставить `redhat.java` рядом, смоук и демо ставят её сами (`installVsix`).
+  Нужен JDK (без него не стартует `redhat.java`), локально без JDK смоук и демо
+  пропускаются (`jdkMissing`); в CI JDK есть на раннере, отдельного action не нужно. Фикстура собирается под
+  `maven.compiler.release` 17: на раннере `JAVA_HOME` — 17, программа запускается на JDK проекта, а цель 21
+  потребовала бы 21. Грабли: на выпущенном 0.21.0 code lens `Run | Debug` не появляется — расширение активируется
+  раньше `redhat.java` и берёт её API через `Extension.activate()`, которое до #1349 отказывало неактивному
+  расширению; отсюда гейт `engines.diode: ">=0.21.1"`, правок Diode не понадобилось. `Run Java`/`Debug Java` в
+  эталоне скрыты из палитры (`commandPalette` `when: false`) — они в меню ▾ кнопки Run в заголовке редактора и в
+  контекстном меню; «Run Java из палитры» спеки проверяется через ▾. `registerTerminalLinkProvider` — no-op с прошлых
+  задач, LM-инструменты игнорируются (единственный пункт `limits`). Смоук — code lens, F9 и F5 без `launch.json`,
+  остановка в `App.add(int,int)` с `a`, `b` в VARIABLES; демо — `java-debug`.
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
@@ -306,6 +319,21 @@
   (в VS Code — несколько строк в узле дерева, у нас строка дерева одна). Логи сервера в Output (`Oxc (Lint)`,
   `Oxc (Fmt)`) идут уровнем `[error]`: languageclient пишет так stderr сервера, куда oxc шлёт и INFO. Смоук — undercurl,
   `no-debugger` с `help:` в Problems, Fix all, Format Document, Toggle oxlint; демо — `oxc`.
+- **`streetsidesoftware.code-spell-checker`** (#1317, сайт#83) — 4.10.0, universal, `support: partial`: сервер CSpell и
+  словари внутри vsix, тулчейна нет. Две правки Diode, отсюда гейт `engines.diode: ">=0.21.1"`. Активация падала на
+  `window.onDidChangeActiveNotebookEditor` — у `window` теперь есть notebook-члены редакторов, как у `workspace` члены
+  документов: редакторов нет, события не стреляют. Деревья Spelling Issues и Words with Issues живут в контейнере
+  панели: `openView` активировал вкладку, пока панель скрыта, а показ панели событий видов не давал — дерево так и не
+  узнавало, что оно на экране, и стояло с начальным `message` «No open documents.». Теперь показ панели и
+  вспомогательной панели даёт `onDidShowView` их активной вкладке, а скрытие — `onDidHideView`, как
+  `onDidChangeViewVisibility` эталона. Без второго закрытая панель открывалась заново на каждом движении курсора:
+  расширение раскрывает слово в Words with Issues, только пока `treeView.visible`, а оно оставалось `true`. Скрытие
+  сайдбара `visible` всё ещё не гасит — у сайдбара нет события видимости. Поведение
+  расширения, а не наше: Add Word to Workspace Dictionary пишет в кастомный словарь воркспейса, без него — в
+  `cSpell.words` настроек воркспейса, а не в `cspell.json` (туда — quick fix «to config» или Add Word to CSpell
+  Configuration); дерево Spelling Issues показывает только видимые в редакторах файлы. `limits` — webview (Info view,
+  Configuration Info, страница настроек) и notebook. Смоук — undercurl на `.md`, строка находки в дереве панели,
+  открытой из скрытого состояния, и Disable Spell Checking For Workspace; демо — `code-spell-checker`.
 - **`bradlc.vscode-tailwindcss`** (#974) — прокси на сток Open VSX 0.16.0. Сервер — отдельный процесс, `tailwindcss` берётся
   из проекта (v3 и v4), а стартует сервер, только если в воркспейсе есть конфиг v3 или CSS с импортом Tailwind: в проекте без
   него расширение молчит, как в VS Code. Гейт `engines.diode: ">=0.12.8"`: правки ядра после тега 0.12.7. Первый запрос

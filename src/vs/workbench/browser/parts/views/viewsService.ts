@@ -287,6 +287,7 @@ export class ViewsService implements IContextKeyContributor {
     private readonly onDidChangeLocationsEmitter = new Emitter<void>();
     private readonly onDidActivateViewEmitter = new Emitter<string>();
     private readonly onDidShowViewEmitter = new Emitter<string>();
+    private readonly onDidHideViewEmitter = new Emitter<string>();
     /**
      * What the owner gave a view that is not registered right now (an extension view whose `when` is
      * false, or one its tree arrived for first): it returns with the view.
@@ -338,6 +339,15 @@ export class ViewsService implements IContextKeyContributor {
             });
             part.onDidActivateView((id) => {
                 this.fireContainerEvent(id, this.onDidActivateViewEmitter);
+            });
+            // Upstream `onDidChangeViewVisibility`: the part coming up shows its active tab, going away hides it.
+            // `openView` activates the tab while the part is still hidden, so a tree in it would otherwise never learn
+            // it is on screen; nor, once the part closes, that it is not.
+            part.onDidChangeVisibility((visible) => {
+                const active = part.getActiveViewId();
+                // Stryker disable next-line ConditionalExpression: equivalent — fireContainerEvent ignores a container it does not know
+                if (active === null) return;
+                this.fireContainerEvent(active, visible ? this.onDidShowViewEmitter : this.onDidHideViewEmitter);
             });
         }
         panelService.onDidRequestTabContextMenu((request) => {
@@ -947,6 +957,9 @@ export class ViewsService implements IContextKeyContributor {
 
     /** A view became active in its part — by the user or programmatically (restore, move). */
     public readonly onDidShowView = this.onDidShowViewEmitter.event;
+
+    /** The panel or the auxiliary bar went away with this view on its active tab. */
+    public readonly onDidHideView = this.onDidHideViewEmitter.event;
 
     private fireContainerEvent(containerId: string, emitter: Emitter<string>): void {
         const entry = this.containers.get(containerId);

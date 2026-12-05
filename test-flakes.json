@@ -8,7 +8,7 @@
             "platforms": [
                 "linux"
             ],
-            "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes (run 46259453512, PR #1289, whose diff is the rename-symbol scenario); together with the bufbuild.vscode-buf marketplace check, as in runs 46201872433 and 46227498578; main green"
+            "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes (run 46259453512, PR #1289, whose diff is the rename-symbol scenario); together with the bufbuild.vscode-buf marketplace check, as in run 46201872433; main green"
         },
         {
             "file": "e2e/scenarios/quickOpenHistory.scenario.ts",
