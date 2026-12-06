@@ -39,7 +39,8 @@ export default defineScenario({
     async run(editor) {
         await editor.waitForText((t) => t.includes("mac-cmd"));
         await editor.sendKey("F6");
-        await editor.waitForText((t) => t.includes("Message (⌘Enter to commit)") && t.includes("app.ts"));
+        // The field starts after its icon, so the tail of the placeholder is cut at the default sidebar width.
+        await editor.waitForText((t) => t.includes("Message (⌘Enter to") && t.includes("app.ts"));
         await editor.capture("commit-placeholder");
     },
 });

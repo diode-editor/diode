@@ -402,7 +402,15 @@ layout'а находит их.
   (Extensions, Keyboard Shortcuts) по конвенции #291. Search — кандидат, но его
   шапка сложнее (include/exclude, тумблеры, счётчик) и потребует слота под
   доп. элементы; References — не кандидат: шапка без инпута, это потребитель
-  голого `HeaderBodyViewElement`.
+  голого `HeaderBodyViewElement`. Опция `icon` включает вид поля «как в Search»
+  (Extensions её включает, Keyboard Shortcuts — нет).
+- `browser/parts/views/underlineElement.ts` + `fieldIconElement.ts` — вид поля
+  «как в Search» (#1273, #1334): приглушённая codicon слева (`FieldIconElement`
+  следует `diode.icons.nerdFont` на лету), поле без своего фона, под ним линия
+  `─` цвета `panel.border`. Отступление от эталона: в vscode у полей фон
+  `input.background` и рамка; линия читается в любой теме. Сборка одиночного
+  поля — `underlinedField`; потребители — Search (запрос, include/exclude),
+  commit message в Source Control, поиск Extensions.
 
 Списочных контролов два, и это осознанно, а не временно:
 

@@ -1,5 +1,6 @@
 import type { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitives";
 import type { StyleColor } from "@tuidom/core/dom/styles/tuiStyle";
+import { FillerElement } from "@tuidom/elements/layout/fillerElement";
 import { HFlexElement, hflexFill, hflexFixed } from "@tuidom/elements/layout/hFlexElement";
 import { LIST_ROW_ACTIVE_STATE } from "@tuidom/elements/list/listViewElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
@@ -89,7 +90,11 @@ export function buildFileRow(
     root.id = rowId;
     root.addChild(name, { width: hflexFill(), height: 1 });
     root.addChild(openButton, { width: hflexFixed(0), height: 1 });
+    // As in the Explorer: a gap keeps the letter off a long name, a column after it off the edge —
+    // the letter lines up with the group's count.
+    root.addChild(new FillerElement(), { width: hflexFixed(1), height: 1 });
     root.addChild(status, { width: hflexFixed(1), height: 1 });
+    root.addChild(new FillerElement(), { width: hflexFixed(1), height: 1 });
 
     const parts: IScmFileRowParts = { root, name, openButton, status };
     formatFileRow(parts, change, label, styles);

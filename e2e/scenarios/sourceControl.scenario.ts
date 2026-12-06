@@ -99,7 +99,8 @@ export default defineScenario({
         await editor.sendMouse({ action: "move", button: "none", x: rows.box.x, y: buttonRowY });
         await editor.capture("open-file-button");
 
-        const buttonX = rows.box.x + rows.box.width - 1 - OPEN_FILE_BUTTON_WIDTH;
+        // The row ends with a gap, the status letter and a column off the edge; the button sits before them.
+        const buttonX = rows.box.x + rows.box.width - 3 - OPEN_FILE_BUTTON_WIDTH;
         await editor.sendMouse({ action: "press", button: "left", x: buttonX, y: buttonRowY });
         await editor.sendMouse({ action: "release", button: "left", x: buttonX, y: buttonRowY });
         await editor.waitForText((t) => t.includes("export const answer = 42;"));

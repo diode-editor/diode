@@ -1,4 +1,4 @@
-import { BoxConstraints } from "@tuidom/core/common/geometryPromitives";
+import { BoxConstraints, Point } from "@tuidom/core/common/geometryPromitives";
 import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
@@ -8,14 +8,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
+import { ConfigurationRegistry } from "../../../../platform/configuration/common/configurationRegistry.ts";
+import { InMemoryConfigurationService } from "../../../../platform/configuration/common/inMemoryConfigurationService.ts";
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { KeybindingRegistry, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { ProgressService } from "../../../../platform/progress/common/progressService.ts";
 import type { IStateDescriptor, IStateService } from "../../../../platform/state/common/iStateService.ts";
+import { computeThemeVars } from "../../../../platform/theme/browser/themeStyleVars.ts";
+import {
+    type IProductIconService,
+    NERD_FONT_SETTING,
+    ProductIconService,
+} from "../../../../platform/theme/common/productIconService.ts";
+import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import type { WorkspaceId } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { ExtensionViewProgressAdapter } from "../../../api/browser/extensionViewProgressAdapter.ts";
 import { makeViewsHarness, testView } from "../../../browser/parts/views/viewsService.testUtils.ts";
+import { CONFIGURATION_CONTRIBUTIONS } from "../../../common/configuration/configurationContributions.ts";
 import { SCM_INPUT_MESSAGE_STATE } from "../../../common/stateKeys.ts";
+import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
 import { SCM_CHANGES_VIEW_ID } from "../common/scmViews.ts";
 
 import { PUBLISH_CHANGES_COMMAND, ScmChangesService } from "./changesService.ts";
@@ -26,6 +37,8 @@ import {
     ScmCommitInputElement,
     ScmInputComponent,
 } from "./scmInputComponent.ts";
+
+const THEME = WorkbenchTheme.fromThemeFile(darkPlusTheme);
 
 function fakeState(): { service: IStateService; stored: Map<string, unknown> } {
     const stored = new Map<string, unknown>();
@@ -70,7 +83,7 @@ interface IHarness {
     publishRepoState(overrides?: Partial<typeof REPO_STATE>): void;
 }
 
-function make(): IHarness {
+function make(icons?: IProductIconService): IHarness {
     const commands = new CommandRegistry();
     const { service, stored } = fakeState();
     const changes = new ScmChangesService(commands);
@@ -82,7 +95,16 @@ function make(): IHarness {
     keybindings.register(parseKeybinding("alt+enter"), "git.commit", "scmInputFocus");
     keybindings.register(parseKeybinding("mod+enter"), "git.commit", "scmInputFocus && tier != 'legacy'");
     const contextKeys = new ContextKeyService();
-    const component = new ScmInputComponent(service, changes, repoState, commands, progress, keybindings, contextKeys);
+    const component = new ScmInputComponent(
+        service,
+        changes,
+        repoState,
+        commands,
+        progress,
+        keybindings,
+        contextKeys,
+        icons,
+    );
 
     const executed: string[] = [];
     for (const id of ["git.commit", "git.publish", "git.sync"]) {
@@ -231,10 +253,58 @@ describe("ScmInputComponent — field", () => {
         expect(h.component.input.globalPosition.y).toBe(0);
         expect(screen.screenToString().split("\n")[0]).toContain("Message (Ctrl+Enter to commit)");
 
-        // Side paddings are still in place. Without this pair the `y === 0` check alone
-        // is not enough: it also passes when no paddings remain at all.
-        expect(h.component.input.globalPosition.x).toBe(1);
-        expect(h.component.input.layoutSize.width).toBe(40 - 2);
+        // Side paddings and the icon column are still in place. Without this pair the `y === 0` check
+        // alone is not enough: it also passes when no paddings remain at all.
+        expect(h.component.input.globalPosition.x).toBe(3);
+        expect(h.component.input.layoutSize.width).toBe(40 - 4);
+    });
+
+    it("as in Search: a git-commit icon, a line under the field, the button right under the line", () => {
+        const h = make();
+        h.publishRepoState();
+        h.publishChanges(1);
+        const rows = renderElement(h.component.view, 28, SCM_INPUT_HEIGHT, { themeVars: true })
+            .screenToString()
+            .split("\n");
+        expect(rows).toEqual([
+            " \uEAFC Message (Ctrl+Enter to c ",
+            ` ${"\u2500".repeat(26)} `,
+            expect.stringMatching(/^ +Commit +$/u),
+            " ".repeat(28),
+        ]);
+    });
+
+    it("the field, its icon and the line follow the theme: no field fill, dim icon, panel.border line", () => {
+        const h = make();
+        h.publishRepoState();
+        h.component.setMessage("fix");
+        const backend = renderElement(h.component.view, 28, SCM_INPUT_HEIGHT, { styleVars: computeThemeVars(THEME) });
+        expect(backend.getFgAt(new Point(1, 0))).toBe(THEME.getRequiredColor("descriptionForeground"));
+        expect(backend.getFgAt(new Point(3, 0))).toBe(THEME.getRequiredColor("input.foreground"));
+        expect(backend.getBgAt(new Point(3, 0))).toBe(THEME.getRequiredColor("sideBar.background"));
+        expect(backend.getFgAt(new Point(1, 1))).toBe(THEME.getRequiredColor("panel.border"));
+    });
+
+    it("without a repository the button is gone, the field and its line stay", () => {
+        const h = make();
+        const rows = renderElement(h.component.view, 28, SCM_INPUT_HEIGHT, { themeVars: true })
+            .screenToString()
+            .split("\n");
+        expect(h.component.actionButton.hidden).toBe(true);
+        expect(rows[0]).toContain("Message");
+        expect(rows[1]).toBe(` ${"\u2500".repeat(26)} `);
+        expect(rows[2]).toBe(" ".repeat(28));
+    });
+
+    it("the icon follows the Nerd Font setting live", async () => {
+        const config = new InMemoryConfigurationService(new ConfigurationRegistry(CONFIGURATION_CONTRIBUTIONS));
+        await config.updateValue(NERD_FONT_SETTING, "off");
+        const h = make(new ProductIconService(config, "xterm-256color"));
+        const firstRow = (): string =>
+            renderElement(h.component.view, 28, SCM_INPUT_HEIGHT, { themeVars: true }).screenToString().split("\n")[0];
+        expect(firstRow()).toMatch(/^ \u25cf Message/u);
+        await config.updateValue(NERD_FONT_SETTING, "on");
+        expect(firstRow()).toMatch(/^ \uEAFC Message/u);
     });
 
     it("typing writes the draft write-through, setMessage replaces the value and persists", () => {
@@ -361,7 +431,7 @@ describe("ScmInputComponent — action button", () => {
         h.publishRepoState();
         h.publishChanges(1);
         const screen = renderElement(h.component.view, 30, SCM_INPUT_HEIGHT, { themeVars: true }).screenToString();
-        expect(screen).toContain("Message (Ctrl+Enter to comm"); // borderless input, clipped by width
+        expect(screen).toContain("Message (Ctrl+Enter to c"); // borderless input, clipped by width
         const buttonLine = screen.split("\n").find((l) => l.includes("Commit"))!;
         expect(buttonLine.indexOf("Commit")).toBeGreaterThan(3);
 

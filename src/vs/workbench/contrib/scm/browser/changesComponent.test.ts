@@ -233,6 +233,30 @@ describe("ChangesComponent — flat mode (default)", () => {
         expect(screen()).toContain(OPEN_FILE_GLYPH);
     });
 
+    it("the cursor row paints the gaps around the status letter: no holes in the highlight", () => {
+        const h = make();
+        publish(h.commands, [{ rel: "src/aVeryLongFileName.ts" }, { rel: "b.txt" }]);
+        const app = TestApp.createWithContent(h.component.listView, new Size(28, 6));
+        h.component.list.setCursorTo(rowIdOf("src/aVeryLongFileName.ts"));
+        h.component.list.focus();
+        app.render();
+        const lines = app.backend.screenToString().split("\n");
+        const y = lines.findIndex((line) => line.includes("src/aVery"));
+        const letterX = lines[y].lastIndexOf("M");
+        const cursorBg = app.backend.getBgAt(new Point(1, y));
+        const plainBg = app.backend.getBgAt(
+            new Point(
+                1,
+                lines.findIndex((line) => line.includes("b.txt")),
+            ),
+        );
+
+        expect(lines[y].slice(letterX - 1, letterX + 2)).toBe(" M ");
+        expect(cursorBg).not.toBe(plainBg);
+        expect(app.backend.getBgAt(new Point(letterX - 1, y))).toBe(cursorBg);
+        expect(app.backend.getBgAt(new Point(letterX + 1, y))).toBe(cursorBg);
+    });
+
     it("commit controls live in the view body above the list", () => {
         const h = make();
         TestApp.createWithContent(h.component.view, new Size(40, 12));
