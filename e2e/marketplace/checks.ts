@@ -2404,7 +2404,8 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
     },
     {
         // kind: "proxy-openvsx", universal: the stock Rainbow CSV, pure JS. Its grammars color each column in its own
-        // color; CSV Lint paints its status bar item red on a record with a different number of fields.
+        // color; CSV Lint, which it runs on open (`rainbow_csv.enable_auto_csv_lint`), paints its status bar item red
+        // on a record with a different number of fields.
         id: RAINBOW_CSV_ID,
         expectFiles: ["package.json", "extension.js", "syntaxes/csv.tmLanguage.json"],
         timeoutMs: 120_000,
@@ -2421,7 +2422,6 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     timeoutMs: 20_000,
                     intervalMs: 200,
                 });
-                await session.executeCommand("rainbow-csv.CSVLint");
                 await waitUntil(() => session.captureFrame(), (frame) => csvLintColor(frame) === CSV_LINT_ERROR, {
                     describe: "CSVLint in the status bar painted red",
                     timeoutMs: 20_000,

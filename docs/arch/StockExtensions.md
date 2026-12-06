@@ -335,8 +335,10 @@
   - Hover с именем колонки — только по команде (`editor.action.showHover`), как всякий hover в Diode.
 
   `limits`: RBQL и выбор разделителя (Set rainbow separator) — webview; обводка трекинга колонки — border-декорация,
-  клетке её нечем нарисовать. Смоук — три колонки трёх цветов и красный `CSVLint` после CSV Lint; демо —
-  `rainbow-csv` (плюс hover, зелёный CSV Lint после правки, Align / Shrink, TSV и `;`).
+  клетке её нечем нарисовать. CSV Lint расширение гоняет само при открытии файла (`rainbow_csv.enable_auto_csv_lint`),
+  а ручной прогон полсекунды держит серый «processing» — красный до команды ещё не ответ на неё. Смоук — три колонки
+  трёх цветов и красный `CSVLint` после открытия; демо — `rainbow-csv` (плюс hover, зелёный CSV Lint после правки,
+  Align / Shrink, TSV и `;`).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
