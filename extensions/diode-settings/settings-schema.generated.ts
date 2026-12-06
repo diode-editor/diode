@@ -1256,6 +1256,18 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Enable/disable the [references CodeLens](#js/ts.referencesCodeLens.enabled) on all functions in JavaScript and TypeScript files.",
     },
     {
+        key: "javascript.suggest.paths",
+        type: "boolean",
+        default: true,
+        description: "Enable/disable suggestions for paths in import statements and require calls.",
+    },
+    {
+        key: "js/ts.suggest.paths",
+        type: "boolean",
+        default: true,
+        description: "Enable/disable suggestions for paths in import statements and require calls.",
+    },
+    {
         key: "keyboard.platform",
         type: "string",
         default: "auto",
@@ -1686,6 +1698,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         default: false,
         description:
             "Enable/disable the [references CodeLens](#js/ts.referencesCodeLens.enabled) on all functions in JavaScript and TypeScript files.",
+    },
+    {
+        key: "typescript.suggest.paths",
+        type: "boolean",
+        default: true,
+        description: "Enable/disable suggestions for paths in import statements and require calls.",
     },
     {
         key: "window.autoDetectColorScheme",

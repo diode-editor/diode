@@ -1,7 +1,7 @@
 /**
  * A subset of VS Code's `GlobPattern`: `*` and `?` within a segment, `**` any
- * number of segments (`**\/x` also matches plain `x`), `{a,b}`. No `[0-9]`
- * ranges: a bracket matches literally. The path is posix; the caller converts it.
+ * number of segments (`**\/x` also matches plain `x`), `{a,b}`, `[tj]`, `[0-9]`, `[!a]`. The path is posix; the
+ * caller converts it.
  */
 
 const cache = new Map<string, RegExp>();
@@ -28,6 +28,18 @@ export function globToRegExp(glob: string): RegExp {
             }
         } else if (c === "?") {
             re += "[^/]";
+        } else if (c === "[" && glob.includes("]", i + 2)) {
+            // Upstream `parseRegExp`: `]` right after `[` is literal; `!` or `^` first negates; `-` is a range;
+            // a path separator is dropped. An unclosed `[` stays literal.
+            const close = glob.indexOf("]", i + 2);
+            let set = "";
+            for (let k = i + 1; k < close; k++) {
+                const s = glob[k];
+                if ((s === "!" || s === "^") && k === i + 1) set += "^";
+                else if (s !== "/") set += s.replace(/[\\\]^[]/u, "\\$&");
+            }
+            re += `[${set}]`;
+            i = close;
         } else if (c === "{") {
             groupDepth++;
             re += "(?:";

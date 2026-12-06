@@ -88,6 +88,9 @@ export default defineScenario({
         });
         await editor.capture("run-task");
 
+        // BUILD SUCCESSFUL can reach the terminal before the extension turns the row back to idle: until then its
+        // Restart Task and Cancel Task cover the label in the narrow sidebar.
+        await editor.waitForText((t) => sidebarCell(t, "hello") !== null);
         await contextMenu(editor, "hello", "Pin Task");
         await editor.waitForText((t) => t.includes("Pinned Tasks"));
         await clickRow(editor, "RECENT TASKS");

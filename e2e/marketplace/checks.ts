@@ -1368,6 +1368,77 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
         },
     },
     {
+        // kind: "proxy-openvsx": the stock Path Intellisense registers one provider for `javascript` and the same one
+        // for `*`. Like upstream `provideSuggestionItems`, the `*` group is asked only when the language group has
+        // nothing, so each file is offered once; `js/ts.suggest.paths: false` (the extension's readme) drops the
+        // built-in TypeScript's own path items. A mapping is the extension's alone: TypeScript doesn't know it.
+        id: "christian-kohler.path-intellisense",
+        expectFiles: ["package.json", "out/extension.js"],
+        run: async (ctx) => {
+            const projectRoot = join(ctx.root, "project");
+            mkdirSync(join(projectRoot, "src", "lib"), { recursive: true });
+            mkdirSync(join(projectRoot, "shared", "theme"), { recursive: true });
+            writeFileSync(join(projectRoot, "src", "util.js"), "export const a = 1;\n");
+            writeFileSync(join(projectRoot, "src", "lib", "helper.js"), "export const h = 1;\n");
+            writeFileSync(join(projectRoot, "shared", "colors.js"), "export const red = 1;\n");
+            const file = join(projectRoot, "src", "main.js");
+            writeFileSync(file, "");
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: {
+                    "js/ts.suggest.paths": false,
+                    "path-intellisense.mappings": { "@shared": "${workspaceFolder}/shared" },
+                },
+            });
+            const popupAfter = async (describe: string, done: (popup: string) => boolean): Promise<void> => {
+                await waitUntil(
+                    async () => {
+                        const widget = await app.session.node("#suggestWidget");
+                        return widget === null ? "" : textInBox(await app.session.captureFrame(), widget.box);
+                    },
+                    done,
+                    { describe, timeoutMs: 40_000, intervalMs: 500 },
+                );
+            };
+            try {
+                await app.session.waitForReady();
+                // A paste opens no popup; the typed quote and slash are the extension's trigger characters.
+                await app.session.sendText("import x from ");
+                for (const char of '"./') await app.session.key(char);
+                await popupAfter(
+                    "the folders and files next to main.js, each once",
+                    (popup) =>
+                        popup.includes("util.js") && popup.match(/\blib\b/gu)?.length === 1 && !popup.includes("lib/"),
+                );
+                // Folders sort first: Enter takes `lib`, and the slash goes on into it.
+                await app.session.key("Enter");
+                // Accept waits up to 300 ms for the item's resolve: a key typed sooner lands before the insertion.
+                await app.session.waitForText((text) => text.includes('import x from "./lib"'), { timeoutMs: 20_000 });
+                await app.session.key("/");
+                await popupAfter("helper.js inside lib", (popup) => popup.includes("helper.js"));
+                await app.session.key("Enter");
+                await app.session.waitForText((text) => text.includes('import x from "./lib/helper"'), {
+                    timeoutMs: 20_000,
+                });
+
+                await app.session.key("End");
+                await app.session.key("Enter");
+                await app.session.sendText("import y from ");
+                await app.session.key('"');
+                await app.session.sendText("@shared");
+                await app.session.key("/");
+                await popupAfter(
+                    "the mapped folder",
+                    (popup) => popup.includes("theme") && popup.includes("colors.js"),
+                );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
         // kind: "proxy-openvsx": the stock Trailing Spaces edits through `registerTextEditorCommand` and a
         // will-save `waitUntil`. Blanks don't show in a frame, so the status bar column at the line end
         // stands for them: 9 with the spaces, 6 without. The highlight is the cells' background: its default
@@ -1683,11 +1754,15 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
 
                 await session.executeCommand("cSpell.disableForWorkspace");
                 await session.waitForText((t) => t.includes("No issues found."), { timeoutMs: 30_000 });
-                await waitUntil(() => session.captureFrame(), (frame) => !hasUndercurl(frame), {
-                    describe: "no undercurl with spell checking disabled",
-                    timeoutMs: 30_000,
-                    intervalMs: 500,
-                });
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => !hasUndercurl(frame),
+                    {
+                        describe: "no undercurl with spell checking disabled",
+                        timeoutMs: 30_000,
+                        intervalMs: 500,
+                    },
+                );
             } finally {
                 await app.dispose();
             }

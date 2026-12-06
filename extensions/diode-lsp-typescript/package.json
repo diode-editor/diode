@@ -39,6 +39,30 @@
           "default": "",
           "description": "Path to typescript/lib/tsserver.js for workspaces without their own TypeScript installation. Empty lets the language server resolve TypeScript itself."
         },
+        "js/ts.suggest.paths": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.suggest.paths%",
+          "scope": "language-overridable",
+          "keywords": [
+            "JavaScript",
+            "TypeScript"
+          ]
+        },
+        "javascript.suggest.paths": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.suggest.paths%",
+          "markdownDeprecationMessage": "%configuration.suggest.paths.unifiedDeprecationMessage%",
+          "scope": "resource"
+        },
+        "typescript.suggest.paths": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.suggest.paths%",
+          "markdownDeprecationMessage": "%configuration.suggest.paths.unifiedDeprecationMessage%",
+          "scope": "resource"
+        },
         "javascript.referencesCodeLens.enabled": {
           "type": "boolean",
           "default": false,

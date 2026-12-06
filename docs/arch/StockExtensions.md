@@ -258,6 +258,27 @@
   (`gradleJdkMissing`). Смоук — дерево с `gradle-sample` и `Tasks`, `gradle: hello` с `BUILD SUCCESSFUL`; демо —
   `gradle`: дерево, Run Task из контекстного меню, Pin Task, Recent Tasks, Gradle Daemons, автодополнение в
   `build.gradle` (набор по клавише: один `sendText` попап не открывает).
+- **`christian-kohler.path-intellisense`** (#1325, сайт#92) — Path Intellisense 2.8.0, universal, `full`, гейт
+  `engines.diode: ">=0.22.1"`. Грабли — два отличия от эталона:
+  - **Группы по score.** Расширение регистрирует один провайдер на `javascript` и тот же ещё раз на `*`. Мы
+    спрашивали всех разом, и в `.js` каждый файл шёл два раза (три — с путями встроенного TypeScript). Теперь, как
+    `provideSuggestionItems` эталона, провайдеры идут группами равного score (`orderedGroups`), и первая группа с
+    пунктами (или с сохранёнными при ретриггере) заканчивает запрос; сниппеты — рядом, вне групп
+    (`provideCompletionGroups`). В HTML поэтому отвечает встроенный HTML-сервер (`lib/`), а `*`-провайдер
+    расширения не спрашивается — так же в VS Code.
+  - **`[...]` в глобах.** `tsconfig.json` для маппинга `baseUrl` расширение ищет `findFiles("[tj]sconfig.json")`, а
+    наш `globToRegExp` читал скобки буквально. Теперь наборы как в `parseRegExp` эталона: `!`/`^` первым — отрицание,
+    `-` — диапазон, `]` сразу после `[` — член набора, `/` внутри выбрасывается.
+
+  Пути встроенного TypeScript остаются рядом с пунктами расширения, как в VS Code; readme расширения советует
+  `javascript.suggest.paths: false`. Ключи `js/ts.suggest.paths` (и устаревшие `javascript.*`/`typescript.*`) теперь
+  есть у `diode-lsp-typescript`: middleware выбрасывает пункты `File`/`Folder`. `external module name` эталон тоже
+  выбрасывает, но typescript-language-server даёт ему kind `Module`, как и namespace, — имена пакетов остаются.
+  Ключ, добавленный или убранный на ходу со значением по умолчанию (`"js/ts.suggest.paths": true` рядом с
+  `typescript.suggest.paths: false`), не доходил до extension host: изменение считалось по слитой модели, а она не
+  меняется. Теперь `ConfigurationSnapshot.changeFrom` сравнивает каждый слой, как `compareAndUpdate*Configuration`
+  эталона, и `inspect()` в расширении видит ключ сразу.
+  Смоук — `"./` в `.js` при `js/ts.suggest.paths: false`: каждый пункт один раз, вход в `lib/`, маппинг `@shared`.
 - **`ms-vscode.makefile-tools`** (#1323, сайт#90) — Makefile Tools 0.12.17, universal, **`partial`**, гейт
   `engines.diode: ">=0.22.1"`. Работает на `make` и компиляторе машины (на раннере CI оба есть, без них кейс
   пропускается — `makefileToolsMissing`). Грабли те же, что у CMake Tools (фикс пришёл с #1364): `makefile.configureOnOpen` объявлен с

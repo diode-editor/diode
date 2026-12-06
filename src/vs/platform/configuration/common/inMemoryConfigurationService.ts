@@ -60,10 +60,7 @@ export class InMemoryConfigurationService implements IConfigurationService {
     }
 
     private computeSnapshot(): ConfigurationSnapshot {
-        return new ConfigurationSnapshot(
-            ConfigurationModel.merge(this.defaultsLayer, this.userLayer, this.workspaceLayer),
-            this.schemas,
-        );
+        return new ConfigurationSnapshot([this.defaultsLayer, this.userLayer, this.workspaceLayer], this.schemas);
     }
 
     public get<K extends keyof IConfigurationKeys>(key: K, overrides?: IConfigurationOverrides): IConfigurationKeys[K];

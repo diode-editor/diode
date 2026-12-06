@@ -40,8 +40,36 @@ describe("glob", () => {
         expect(matchGlob("a.ts", "axts")).toBe(false);
         expect(matchGlob("a+b.ts", "a+b.ts")).toBe(true);
         expect(matchGlob("(x).ts", "(x).ts")).toBe(true);
-        expect(matchGlob("[0-9].ts", "[0-9].ts")).toBe(true);
-        expect(matchGlob("[0-9].ts", "5.ts")).toBe(false);
+    });
+
+    it("brackets match one character of a set, as upstream's `parseRegExp`", () => {
+        // Path Intellisense finds its config with `[tj]sconfig.json`.
+        expect(matchGlob("[tj]sconfig.json", "tsconfig.json")).toBe(true);
+        expect(matchGlob("[tj]sconfig.json", "jsconfig.json")).toBe(true);
+        expect(matchGlob("[tj]sconfig.json", "xsconfig.json")).toBe(false);
+        // The closing `]` ends the set, it is not a member.
+        expect(matchGlob("[tj]sconfig.json", "]sconfig.json")).toBe(false);
+        expect(matchGlob("[0-9].ts", "5.ts")).toBe(true);
+        expect(matchGlob("[0-9].ts", "a.ts")).toBe(false);
+        // `!` or `^` first negates; elsewhere `^` is literal.
+        expect(matchGlob("[!a].ts", "b.ts")).toBe(true);
+        expect(matchGlob("[!a].ts", "a.ts")).toBe(false);
+        expect(matchGlob("[^a].ts", "a.ts")).toBe(false);
+        expect(matchGlob("[a^].ts", "^.ts")).toBe(true);
+        expect(matchGlob("[a!].ts", "!.ts")).toBe(true);
+        // `]` right after `[` is a member; regexp metacharacters inside are literal.
+        expect(matchGlob("[]a].ts", "].ts")).toBe(true);
+        expect(matchGlob("[\\[].ts", "[.ts")).toBe(true);
+        expect(matchGlob("[\\[].ts", "\\.ts")).toBe(true);
+        // A path separator inside is dropped: the set never spans segments.
+        expect(matchGlob("a[/b]c", "a/c")).toBe(false);
+        expect(matchGlob("a[/b]c", "abc")).toBe(true);
+        expect(matchGlob("**/[Mm]akefile", "src/Makefile")).toBe(true);
+    });
+
+    it("an unclosed `[` matches literally", () => {
+        expect(matchGlob("[a.ts", "[a.ts")).toBe(true);
+        expect(matchGlob("[].ts", "[].ts")).toBe(true);
     });
 
     it("an unpaired `}` matches literally", () => {
