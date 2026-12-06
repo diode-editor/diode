@@ -29,6 +29,7 @@ import { EditorServiceDIToken } from "../../services/editor/common/editorService
 import { darkPlusTheme } from "../../services/themes/common/themes/darkPlus.ts";
 import { ThemeService } from "../../services/themes/common/themeService.ts";
 
+import { cursorLeftAction } from "./editorActions.ts";
 import {
     deleteAllLeftAction,
     deleteLeftAction,
@@ -183,6 +184,16 @@ describe("EditorEditActions — an edit without an undo stop before it (Auto Ren
         extensionEdit(editor);
         editor.undo();
         expect(editor.getText()).toBe(" cd");
+    });
+
+    it("does not join a typed character once the cursor moved: upstream cursor moves push an undo stop", () => {
+        const { editor, exec } = openEditor("ab cd");
+        editor.viewState.selections = [createCursorSelection(0, 2)];
+        editor.typeText("x");
+        exec(cursorLeftAction);
+        extensionEdit(editor);
+        editor.undo();
+        expect(editor.getText()).toBe("abx cd");
     });
 });
 
