@@ -136,6 +136,15 @@ describe("BaseTextEditorModel — undo stops", () => {
         expect(model.getText()).toBe("x");
     });
 
+    it("a joined edit with a stop after it closes the step", () => {
+        const model = setup();
+        insert(model, "1", { undoStopAfter: false });
+        insert(model, "2", { undoStopBefore: false });
+        insert(model, "3", { undoStopBefore: false });
+        model.undo();
+        expect(model.getText()).toBe("21x");
+    });
+
     it("a save closes the step: the edit after it starts its own", () => {
         const model = setup();
         type(model, "1");

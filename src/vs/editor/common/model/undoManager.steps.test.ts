@@ -131,7 +131,15 @@ describe("UndoManager: an open step (upstream edit stack element without a stop 
         expect(manager.canJoinStep()).toBe(false);
         push(manager, doc, "typing", "b", true);
         expect(manager.canJoinStep()).toBe(true);
-        push(manager, doc, "paste", "c");
+        manager.pushUndoElement({
+            label: "paste",
+            versionBefore: doc.versionId,
+            versionAfter: doc.applyEdits([createTextEdit(createRange(0, 0, 0, 0), "c")]).appliedVersion,
+            forwardEdits: [],
+            backwardEdits: [],
+            beforeSelections: [],
+            afterSelections: [],
+        });
         expect(manager.canJoinStep()).toBe(false);
     });
 

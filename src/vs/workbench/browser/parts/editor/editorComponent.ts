@@ -610,7 +610,7 @@ export class EditorComponent extends Component {
     }
 
     /** `typing`: deleting a character, which leaves the step open as typing does. */
-    public pushUndo(element: IUndoElement | undefined, typing = false): void {
+    public pushUndo(element: IUndoElement | undefined, typing: boolean): void {
         if (element) {
             this.editor.undoManager.pushUndoElement(element, typing);
         }
