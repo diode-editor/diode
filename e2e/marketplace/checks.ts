@@ -80,6 +80,7 @@ import {
     writeMakefileProject,
 } from "../helpers/makefileFixture.ts";
 import { JAVA_DEBUG_ID, jdkMissing, writeJavaDebugProject } from "../helpers/javaDebugFixture.ts";
+import { JAVA_TEST_FAILURE, JAVA_TEST_ID, writeJavaTestProject } from "../helpers/javaTestFixture.ts";
 import {
     acceptKotlinFirstRun,
     KOTLIN_ID,
@@ -427,6 +428,45 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     (text) => text.includes("App.add(int,int)") && text.includes("a: 0") && text.includes("b: 0"),
                     { timeoutMs: 120_000, intervalMs: 500 },
                 );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal. The manifest declares redhat.java and vscjava.vscode-java-debug: the install
+        // brings both from the registry. Run All from the Testing view: the failed test's badge after its line.
+        id: JAVA_TEST_ID,
+        expectFiles: ["package.json", "dist/extension.bundle.js", "server/com.microsoft.java.test.plugin-0.43.1.jar"],
+        // redhat.java, the Maven import with JUnit from Maven Central, and the test JVM.
+        timeoutMs: 600_000,
+        requires: jdkMissing,
+        run: async (ctx) => {
+            // The project lives in a subdirectory: the root holds `user-data-dir/` with jdt.ls's eclipse state.
+            const projectRoot = join(ctx.root, "javaproj");
+            const file = writeJavaTestProject(projectRoot);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [projectRoot, file],
+                settings: { "redhat.telemetry.enabled": false },
+            });
+            const { session } = app;
+            try {
+                // The Testing container appears with the first controller; the extension creates it once jdt.ls is
+                // ready and sets this key right after. The view's root is the Maven project.
+                await waitUntil(
+                    () => session.getContextKey("java:testRunnerActivated"),
+                    (value) => value === true,
+                    { describe: "java:testRunnerActivated", timeoutMs: 420_000, intervalMs: 1000 },
+                );
+                await session.executeCommand("workbench.view.extension.test");
+                await session.waitForText((text) => text.includes("java-test"), { timeoutMs: 120_000 });
+                await session.executeCommand("testing.runAll");
+                await session.waitForText((text) => text.includes(JAVA_TEST_FAILURE) && text.includes("1/2"), {
+                    timeoutMs: 120_000,
+                    intervalMs: 500,
+                });
             } finally {
                 await app.dispose();
             }
