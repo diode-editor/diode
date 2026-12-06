@@ -7,7 +7,7 @@ import type {
     ICoreCompletionResult,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
 
-import { provideCompletions } from "./provideCompletions.ts";
+import { provideCompletionGroups, provideCompletions } from "./provideCompletions.ts";
 
 const TOKEN = new CancellationTokenSource().token;
 
@@ -79,5 +79,74 @@ describe("provideCompletions", () => {
         );
         expect(result.items.map((item) => item.label)).toEqual(["ok"]);
         expect(result.isIncomplete).toBe(true);
+    });
+});
+
+describe("provideCompletionGroups", () => {
+    const answers = (...labels: string[]): CompletionItemProvider =>
+        provider(
+            Promise.resolve({ items: labels.map((label) => ({ label, insertText: label })), isIncomplete: false }),
+        );
+    const group = (...asked: CompletionItemProvider[]) => ({ asked, holdsItems: false });
+
+    it("the first group with an item answers, the groups after it are not asked", async () => {
+        const language = answers("lib");
+        const anyLanguage = answers("lib");
+
+        const result = await provideCompletionGroups([group(language), group(anyLanguage)], [], REQUEST, TOKEN);
+
+        expect(result.items.map((item) => item.label)).toEqual(["lib"]);
+        expect(result.providerOf.get(result.items[0])).toBe(language);
+        expect(result.group).toBe(0);
+        expect(anyLanguage.provideCompletionItems).not.toHaveBeenCalled();
+    });
+
+    it("an empty group passes the request on, and its incomplete list still marks the result", async () => {
+        const silent = provider(Promise.resolve({ items: [], isIncomplete: true }));
+
+        const result = await provideCompletionGroups([group(silent), group(answers("b"))], [], REQUEST, TOKEN);
+
+        expect(result.items.map((item) => item.label)).toEqual(["b"]);
+        expect(result.isIncomplete).toBe(true);
+        expect(result.group).toBe(1);
+    });
+
+    it("a group holding kept items answers without new ones", async () => {
+        const next = answers("b");
+
+        const result = await provideCompletionGroups(
+            [{ asked: [], holdsItems: true }, group(next)],
+            [],
+            REQUEST,
+            TOKEN,
+        );
+
+        expect(result.items).toEqual([]);
+        expect(result.group).toBe(0);
+        expect(next.provideCompletionItems).not.toHaveBeenCalled();
+    });
+
+    it("no group answers: the index is past the last one; the providers alongside come after the groups", async () => {
+        const snippets = provider(Promise.resolve({ items: [{ label: "s", insertText: "s" }], isIncomplete: true }));
+
+        const result = await provideCompletionGroups([group(answers())], [snippets], REQUEST, TOKEN);
+
+        expect(result.items.map((item) => item.label)).toEqual(["s"]);
+        expect(result.providerOf.get(result.items[0])).toBe(snippets);
+        expect(result.isIncomplete).toBe(true);
+        expect(result.group).toBe(1);
+
+        const both = await provideCompletionGroups([group(answers("a"))], [answers("s")], REQUEST, TOKEN);
+        expect(both.items.map((item) => item.label)).toEqual(["a", "s"]);
+    });
+
+    it("a cancelled request asks no further group", async () => {
+        const source = new CancellationTokenSource();
+        source.cancel();
+        const next = answers("b");
+
+        await provideCompletionGroups([group(answers()), group(next)], [], REQUEST, source.token);
+
+        expect(next.provideCompletionItems).not.toHaveBeenCalled();
     });
 });

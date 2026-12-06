@@ -11,9 +11,45 @@ export interface ICompletionsFromProviders {
     readonly providerOf: ReadonlyMap<ICoreCompletionItem, CompletionItemProvider>;
 }
 
+/** Providers of one selector score: whom to ask, and whether the group already holds items a retrigger kept. */
+export interface ICompletionGroup {
+    readonly asked: readonly CompletionItemProvider[];
+    readonly holdsItems: boolean;
+}
+
 /**
- * upstream `provideSuggestionItems` without score groups. One request object for all — the host uses it
- * to merge the calls into one RPC; a failing provider yields an empty list.
+ * Upstream `provideSuggestionItems`: the groups go best score first, and the first one that adds an item — or
+ * holds kept ones — ends the request, so a `*` provider is not asked in a document whose language providers
+ * answered. `alongside` (the snippets) is asked in parallel, outside the groups. `group` — the index of the group
+ * that answered, `groups.length` when none did.
+ */
+export async function provideCompletionGroups(
+    groups: readonly ICompletionGroup[],
+    alongside: readonly CompletionItemProvider[],
+    request: ICompletionRequest,
+    token: ICancellationToken,
+): Promise<ICompletionsFromProviders & { readonly group: number }> {
+    const besides = provideCompletions(alongside, request, token);
+    let answer: ICompletionsFromProviders | undefined;
+    let isIncomplete = false;
+    let group = 0;
+    for (; group < groups.length; group++) {
+        answer = await provideCompletions(groups[group].asked, request, token);
+        isIncomplete ||= answer.isIncomplete;
+        if (answer.items.length > 0 || groups[group].holdsItems || token.isCancellationRequested) break;
+    }
+    const snippets = await besides;
+    return {
+        items: [...(answer?.items ?? []), ...snippets.items],
+        isIncomplete: isIncomplete || snippets.isIncomplete,
+        providerOf: new Map([...(answer?.providerOf ?? []), ...snippets.providerOf]),
+        group,
+    };
+}
+
+/**
+ * One batch of providers. One request object for all — the host uses it to merge the calls into one RPC; a
+ * failing provider yields an empty list.
  */
 export async function provideCompletions(
     providers: readonly CompletionItemProvider[],

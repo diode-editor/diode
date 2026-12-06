@@ -192,13 +192,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
 
     private computeSnapshot(): ConfigurationSnapshot {
         return new ConfigurationSnapshot(
-            ConfigurationModel.merge(
-                this.defaultsLayer,
-                this.userLayer,
-                this.profileLayer,
-                this.workspaceLayer,
-                this.folderLayer,
-            ),
+            [this.defaultsLayer, this.userLayer, this.profileLayer, this.workspaceLayer, this.folderLayer],
             this.schemas,
         );
     }

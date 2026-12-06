@@ -263,11 +263,13 @@ extension host'а ставят обработчик рядом с `unhandledReje
 смещениям кусков, а не `while (indexed < size)`; обёртка `fs.read` — `promisify`, а не рукописный
 `new Promise` (мутант тела промиса никогда не резолвится).
 
-**Срок dry run — 15 минут** (`dryRunTimeoutMinutes` в `stryker.config.json`, дефолт Stryker —
+**Срок dry run — 25 минут** (`dryRunTimeoutMinutes` в `stryker.config.json`, дефолт Stryker —
 5). Initial test run гоняет все тесты, связанные с мутируемыми файлами; дифф, задевший
 «корневой» модуль (`base/common/lifecycle.ts` импортирует почти всё), делает его полным
 сьютом — ~9.7k тестов с perTest-покрытием, 3.5–5+ минут на CI-раннере, и с дефолтом прогон
-падал в `Initial test run timed out!` без вердикта. Зависший тест этот срок не прячет — его
+падал в `Initial test run timed out!` без вердикта. С ростом сьюта полный dry run дошёл до 10.5 минут
+(8652 теста, #1325), а дифф в `configurationService.ts` и `inMemoryConfigurationService.ts` — их зовёт почти
+каждый тест — вытолкнул его за 15; отсюда 25. Зависший тест этот срок не прячет — его
 роняет таймаут теста vitest.
 
 **Инкрементальный режим** ([Stryker `--incremental`](https://stryker-mutator.io/docs/stryker-js/incremental/)):

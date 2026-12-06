@@ -15,6 +15,7 @@ import {
 
 import { highlightsFromTsserver } from "./lib/documentHighlights.ts";
 import { needsNoopOrganizeImports } from "./lib/organizeImports.ts";
+import { pathSuggestionsEnabled, withoutPathItems } from "./lib/pathSuggestions.ts";
 import {
     CONFIGURE_PLUGIN_COMMAND,
     type IPluginConfigurationServer,
@@ -147,6 +148,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
                 synchronize: { configurationSection: SYNCHRONIZED_SECTIONS },
                 middleware: {
                     provideCodeActions: withNoopOrganizeImports,
+                    provideCompletionItem: async (document, position, context, token, next) => {
+                        const result = await next(document, position, context, token);
+                        const section = (name: string) => vscode.workspace.getConfiguration(name, document);
+                        return pathSuggestionsEnabled(section, document.languageId) ? result : withoutPathItems(result);
+                    },
                     provideDocumentHighlights: async (document, position, token, next) => {
                         const highlights = await tsserverDocumentHighlights(
                             clientRef.current,
