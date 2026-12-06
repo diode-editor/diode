@@ -4,13 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
+import { createTestContextMenuService } from "../../../../../TestUtils/testContextMenuService.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
-import { MenuRegistry } from "../../../../platform/actions/common/menuRegistry.ts";
-import { MenuService } from "../../../../platform/actions/common/menuService.ts";
-import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
-import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
-import { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
-import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
+import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 import { computeThemeVars } from "../../../../platform/theme/browser/themeStyleVars.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
@@ -22,14 +18,6 @@ import { StatusBarService } from "../../../services/statusbar/common/statusBarSe
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
 
 const THEME_VARS = computeThemeVars(WorkbenchTheme.fromThemeFile(darkPlusTheme));
-
-/** The bar's menu takes no registry items. */
-function makeContextMenuService(): ContextMenuService {
-    const commands = new CommandRegistry();
-    return new ContextMenuService(
-        new MenuService(new MenuRegistry(commands, new KeybindingRegistry(), new ContextKeyService(), [])),
-    );
-}
 
 /**
  * The adapter comes before the harness: the item is set already in `activate()`. The command registry
@@ -147,7 +135,7 @@ describe("ExtensionHost — extension status bar item (subprocess)", () => {
         const { bar, harness } = await makeHarness();
         try {
             await settle();
-            const component = new StatusBarComponent(bar, makeContextMenuService());
+            const component = new StatusBarComponent(bar, createTestContextMenuService());
             const demoFg = (): number => {
                 const backend = renderElement(component.view, 40, 1, { themeVars: true });
                 const x = backend.screenToString().indexOf("Demo");

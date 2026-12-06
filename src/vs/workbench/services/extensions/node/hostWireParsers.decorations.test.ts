@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { themeColorIdOf } from "../../../api/common/wireTypes.ts";
+
 import {
     parseDecorationOptions,
     parseWireFileDecorationProvider,
     parseWireFileDecorationProviderHandle,
     parseWireFileDecorationReply,
     parseWireFileDecorationsChanged,
-    themeColorIdOf,
 } from "./hostWireParsers.ts";
 
 describe("hostWireParsers — decorations serialization (Chunk 4)", () => {
@@ -18,8 +19,9 @@ describe("hostWireParsers — decorations serialization (Chunk 4)", () => {
             expect(themeColorIdOf("#fff")).toBeUndefined();
             expect(themeColorIdOf(undefined)).toBeUndefined();
         });
-        it("non-string $themeColor → undefined (not the value as is)", () => {
-            expect(themeColorIdOf({ $themeColor: 5 } as unknown as { $themeColor: string })).toBeUndefined();
+        it("non-string $themeColor and null → undefined (not the value as is, no throw)", () => {
+            expect(themeColorIdOf({ $themeColor: 5 })).toBeUndefined();
+            expect(themeColorIdOf(null)).toBeUndefined();
         });
     });
 

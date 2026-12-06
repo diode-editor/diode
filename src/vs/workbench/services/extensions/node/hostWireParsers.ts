@@ -95,6 +95,7 @@ import {
     parseWireStringArray,
     parseWireStringRecord,
     type SerializedColor,
+    themeColorIdOf,
     WIRE_LANGUAGE_FEATURE_KINDS,
     type WireConfigurationTarget,
     type WireFoldingRange,
@@ -475,8 +476,8 @@ export function parseWireStatusBarItem(raw: unknown): IWireStatusBarItem | null 
 /** A CSS string or `{ $themeColor }`; anything else is no color, the item lives on. */
 function colorField(raw: unknown): { color?: SerializedColor } {
     if (typeof raw === "string") return { color: raw };
-    const id = typeof raw === "object" && raw !== null ? (raw as { $themeColor?: unknown }).$themeColor : undefined;
-    return typeof id === "string" ? { color: { $themeColor: id } } : {};
+    const id = themeColorIdOf(raw);
+    return id === undefined ? {} : { color: { $themeColor: id } };
 }
 
 export function parseWireStatusBarItemDispose(raw: unknown): IWireStatusBarItemDispose | null {
@@ -739,13 +740,6 @@ function parseWireWorkspaceEditOp(raw: unknown): IWireWorkspaceEditOp | null {
         };
     }
     return null;
-}
-
-export function themeColorIdOf(value: SerializedColor | undefined): string | undefined {
-    if (typeof value === "object" && typeof value.$themeColor === "string") {
-        return value.$themeColor;
-    }
-    return undefined;
 }
 
 /**

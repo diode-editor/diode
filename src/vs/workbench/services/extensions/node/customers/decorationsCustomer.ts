@@ -1,9 +1,7 @@
-import { packRgba } from "@tuidom/core/common/colorUtils";
 import { measureTextWidth } from "@tuidom/core/common/measureTextWidth";
 import { StyleFlags } from "@tuidom/core/common/styleFlags";
 import { truncateEnd } from "@tuidom/core/common/textTruncation";
 
-import { parseCssColor } from "../../../../../base/common/color.ts";
 import { Disposable, DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
 import type { IRange } from "../../../../../editor/common/core/iRange.ts";
 import type {
@@ -17,14 +15,14 @@ import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import type { IEditorDecorationsService } from "../../../../api/common/iEditorDecorationsService.ts";
 import type { IThemeColorResolver } from "../../../../api/common/iThemeColorResolver.ts";
 import { ColorThemeKind } from "../../../../api/common/vscodeTypes.ts";
-import type {
-    IWireColorTheme,
-    IWireDecorationOptions,
-    SerializedColor,
-    SerializedDecorationRenderOptions,
+import {
+    cellColorOf,
+    type IWireColorTheme,
+    type IWireDecorationOptions,
+    type SerializedDecorationRenderOptions,
 } from "../../../../api/common/wireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
-import { parseDecorationOptions, themeColorIdOf } from "../hostWireParsers.ts";
+import { parseDecorationOptions } from "../hostWireParsers.ts";
 
 import {
     gutterIconContentOf,
@@ -175,13 +173,6 @@ function asRecord(value: unknown): Record<string, unknown> {
     return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-/** Garbage (an unparsable string, a non-color) is no color: the other fields live on. */
-function decorationColorOf(value: unknown): DecorationColor | undefined {
-    if (typeof value !== "string") return themeColorIdOf(value as SerializedColor | undefined);
-    const rgba = parseCssColor(value);
-    return rgba === null ? undefined : packRgba(rgba.r, rgba.g, rgba.b, Math.round(rgba.a * 255));
-}
-
 function themed<T>(
     options: Record<string, unknown>,
     of: (layer: Record<string, unknown>) => T | undefined,
@@ -313,11 +304,11 @@ function attachmentLayerOf(raw: unknown): IAttachmentLayer | undefined {
         width?: number;
     } = {};
     if (typeof o.contentText === "string") layer.contentText = o.contentText;
-    const color = decorationColorOf(o.color);
+    const color = cellColorOf(o.color);
     if (color !== undefined) layer.color = color;
-    const backgroundColor = decorationColorOf(o.backgroundColor);
+    const backgroundColor = cellColorOf(o.backgroundColor);
     if (backgroundColor !== undefined) layer.backgroundColor = backgroundColor;
-    const borderColor = decorationColorOf(o.borderColor);
+    const borderColor = cellColorOf(o.borderColor);
     if (borderColor !== undefined) layer.borderColor = borderColor;
     if (typeof o.fontStyle === "string") layer.italic = o.fontStyle === "italic" || o.fontStyle === "oblique";
     const bold = boldOf(o.fontWeight);
@@ -349,14 +340,14 @@ function stickinessOf(rangeBehavior: unknown): TrackedRangeStickiness | undefine
 function decorationTypeOf(options: Record<string, unknown>): IDecorationType {
     const o = options as SerializedDecorationRenderOptions & Record<string, unknown>;
     return {
-        overviewRuler: themed(options, (layer) => decorationColorOf(layer.overviewRulerColor)),
+        overviewRuler: themed(options, (layer) => cellColorOf(layer.overviewRulerColor)),
         gutterIcon: themed(options, (layer) =>
             typeof layer.gutterIconPath === "string" ? layer.gutterIconPath : undefined,
         ),
         isWholeLine: o.isWholeLine === true,
         stickiness: stickinessOf(o.rangeBehavior),
-        background: themed(options, (layer) => decorationColorOf(layer.backgroundColor)),
-        foreground: themed(options, (layer) => decorationColorOf(layer.color)),
+        background: themed(options, (layer) => cellColorOf(layer.backgroundColor)),
+        foreground: themed(options, (layer) => cellColorOf(layer.color)),
         italic: themed(options, (layer) => italicOf(layer.fontStyle)),
         bold: themed(options, (layer) => boldOf(layer.fontWeight)),
         textDecoration: themed(options, (layer) => textDecorationOf(layer.textDecoration)),

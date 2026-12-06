@@ -736,7 +736,8 @@ export function createWindowNamespace(
     }
 
     // Nothing goes over the wire until the item is shown: in VS Code `createStatusBarItem` does NOT show
-    // the item. Deviations: `tooltip` is not shown; `backgroundColor` and `accessibilityInformation` have no effect.
+    // the item. Deviations: `tooltip` is not shown; `backgroundColor` and `accessibilityInformation` have no effect, so
+    // `color` is not swapped for the error/warning foreground that upstream puts with an error/warning background.
     const createStatusBarItem = (
         idOrAlignment?: string | vscode.StatusBarAlignment,
         alignmentOrPriority?: vscode.StatusBarAlignment | number,
