@@ -954,7 +954,12 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.viewState.onDidChangeSnippetTabstopRanges(() => {
             this.markDirty();
         });
+        let versionAtCursorChange = viewState.document.versionId;
         this.viewState.onDidChangeCursorPosition(() => {
+            // The cursor moved without an edit (keys, a click): upstream cursor commands push an undo stop, so an
+            // edit without a stop before it no longer joins the typing step.
+            if (viewState.document.versionId === versionAtCursorChange) this.undoManager.closeStep();
+            versionAtCursorChange = viewState.document.versionId;
             this.markDirty();
         });
         // Scroll, folding and edits away from the cursor (extension applyEdits) too: under
@@ -1951,7 +1956,7 @@ export class EditorElement extends TUIElement implements IScrollable {
     }
 
     private pushNewLine(): void {
-        this.pushUndo(this.viewState.insertNewLine(this.languageConfigurationSource?.()?.onEnterRules));
+        this.pushUndo(this.viewState.insertNewLine(this.languageConfigurationSource?.()?.onEnterRules), true);
     }
 
     private typeChar(char: string): void {
@@ -1961,7 +1966,7 @@ export class EditorElement extends TUIElement implements IScrollable {
             if (!this.viewState.readOnly) this.onDidTypeNewLineEmitter.fire();
             return;
         }
-        if (!this.tryTypePaired(char)) this.pushUndo(this.viewState.type(char));
+        if (!this.tryTypePaired(char)) this.pushUndo(this.viewState.type(char), true);
         if (this.viewState.readOnly) return;
         this.onDidTypeEmitter.fire(char);
     }
@@ -2005,7 +2010,7 @@ export class EditorElement extends TUIElement implements IScrollable {
             // non-autoClose (they lack `close`); the kind check is for the types, without it there is no `d.close`
             decisions.every((d) => d.kind === "autoClose" && d.close === first.close)
         ) {
-            this.pushUndo(this.viewState.typeWithAutoClose(char, first.close));
+            this.pushUndo(this.viewState.typeWithAutoClose(char, first.close), true);
             return true;
         }
         return false;
@@ -2015,10 +2020,11 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.pushUndo(this.viewState.insertText(event.text));
     }
 
-    private pushUndo(element: IUndoElement | undefined): void {
+    /** `typing` leaves the step open for an edit without an undo stop before it, as upstream. */
+    private pushUndo(element: IUndoElement | undefined, typing = false): void {
         // `undefined` means no edit happened (read-only).
         if (element) {
-            this.undoManager.pushUndoElement(element);
+            this.undoManager.pushUndoElement(element, typing);
         }
     }
 }
