@@ -954,7 +954,12 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.viewState.onDidChangeSnippetTabstopRanges(() => {
             this.markDirty();
         });
+        let versionAtCursorChange = viewState.document.versionId;
         this.viewState.onDidChangeCursorPosition(() => {
+            // The cursor moved without an edit (keys, a click): upstream cursor commands push an undo stop, so an
+            // edit without a stop before it no longer joins the typing step.
+            if (viewState.document.versionId === versionAtCursorChange) this.undoManager.closeStep();
+            versionAtCursorChange = viewState.document.versionId;
             this.markDirty();
         });
         // Scroll, folding and edits away from the cursor (extension applyEdits) too: under
