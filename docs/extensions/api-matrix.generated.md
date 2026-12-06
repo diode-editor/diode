@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 253 |
+| test | 254 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2595,7 +2595,7 @@ Proposed API or a false hit: class X when real.
 | `workspace.workspaceFolders` | ok | yes | 142 | 1,049,614,597 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscjava.vscode-maven, yzhang.markdown-all-in-one |
 | `WorkspaceConfiguration.get` | ok | yes | 0 | 0 |  |
 | `WorkspaceConfiguration.has` | ok | yes | 0 | 0 |  |
-| `WorkspaceConfiguration.inspect` | ok |  | 0 | 0 |  |
+| `WorkspaceConfiguration.inspect` | ok | yes | 0 | 0 |  |
 | `WorkspaceConfiguration.update` | ok | yes | 0 | 0 |  |
 | `WorkspaceEdit` | ok | yes | 107 | 909,550,339 |  |
 | `WorkspaceEdit.createFile` | ok | yes | 0 | 0 |  |

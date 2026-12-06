@@ -40,7 +40,7 @@ export class ConfigurationSnapshot {
     }
 
     public changeFrom(prev: ConfigurationSnapshot): IConfigurationChangeEvent | null {
-        const pairs = this.layers.map((layer, i) => [prev.layers[i] ?? ConfigurationModel.EMPTY, layer] as const);
+        const pairs = this.layers.map((layer, i) => [prev.layers[i], layer] as const);
         const affectedKeys = new Set(pairs.flatMap(([before, after]) => diffConfigurationKeys(before, after)));
         if (affectedKeys.size === 0) return null;
         const identifiers = new Set(pairs.flatMap(([before, after]) => diffOverrideIdentifiers(before, after)));
