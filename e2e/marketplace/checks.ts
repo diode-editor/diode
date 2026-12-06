@@ -26,6 +26,12 @@ import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
 import { ANSIBLE_ID, ANSIBLE_SAMPLE_DIR, ANSIBLE_SETTINGS, ansibleToolsMissing } from "../helpers/ansibleFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
+import {
+    AUTO_RENAME_TAG_ID,
+    showsEachOnce,
+    waitForAutoRenameTagServer,
+    writeAutoRenameTagProject,
+} from "../helpers/autoRenameTagFixture.ts";
 import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
 import {
     BOOKMARKS_FIRST_LINE,
@@ -2430,6 +2436,35 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     (built) => built,
                     { describe: "make built the hello binary", timeoutMs: 30_000, intervalMs: 500 },
                 );
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the stock Auto Rename Tag, its language server is a node script inside the
+        // vsix. Two nested `div`s: an edit in the inner opening tag renames only the inner closing tag.
+        id: AUTO_RENAME_TAG_ID,
+        expectFiles: ["package.json", "packages/extension/dist/extensionMain.js", "packages/server/dist/serverMain.js"],
+        timeoutMs: 120_000,
+        run: async (ctx) => {
+            const file = writeAutoRenameTagProject(join(ctx.root, "auto-rename-tag-project"));
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            const { session } = app;
+            try {
+                await session.waitForText((t) => t.includes("<span>x</span>"), { timeoutMs: 40_000 });
+                await waitForAutoRenameTagServer(session);
+                // The caret before `>` of the inner `<div>` (line 3).
+                await session.key("Ctrl+Home");
+                await session.key("ArrowDown");
+                await session.key("ArrowDown");
+                await session.key("End");
+                await session.key("ArrowLeft");
+                // The inner pair is renamed, the outer one keeps its name.
+                await session.key("x");
+                await session.waitForText((t) => showsEachOnce(t, ["<div>", "</div>", "<divx>", "</divx>"]), {
+                    timeoutMs: 10_000,
+                });
             } finally {
                 await app.dispose();
             }

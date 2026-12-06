@@ -38,4 +38,10 @@ describe("EditorElement — bracketed paste", () => {
         editor.undoManager.undo();
         expect(editor.viewState.document.getText()).toBe("");
     });
+
+    it("closes its step, as upstream: an edit without an undo stop before it does not join the paste", () => {
+        const { editor } = createEditor("");
+        editor.dispatchEvent(new TUIPasteEvent("one"));
+        expect(editor.undoManager.canJoinStep()).toBe(false);
+    });
 });

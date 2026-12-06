@@ -52,6 +52,12 @@ describe("EditorElement — auto-close on type", () => {
         expect(viewState.selections[0].active).toEqual({ line: 0, character: 2 });
     });
 
+    it("an auto-closed pair is typing: its step stays open for an edit without an undo stop before it", () => {
+        const { editor } = makeEditor("");
+        press(editor, "{");
+        expect(editor.undoManager.canJoinStep()).toBe(true);
+    });
+
     it("typeover writes no undo step (nothing to undo)", () => {
         const { editor, viewState } = makeEditor("");
         press(editor, "{");

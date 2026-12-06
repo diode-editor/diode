@@ -59,8 +59,6 @@ export abstract class BaseTextEditorModel extends Disposable {
     private replacingText = false;
     /** The text coming in is the file's: the document is clean already while its events go out. */
     private loadingFromDisk = false;
-    /** Version after an edit with `undoStopAfter: false`: the next edit may join its step. */
-    private openUndoStepVersion: number | null = null;
     private readonly onDidChangeLanguageEmitter = this.register(new Emitter<IDocumentLanguageChange>());
     private readonly onDidChangeEolEmitter = this.register(new Emitter<void>());
     private readonly onDidChangeContentEmitter = this.register(new Emitter<void>());
@@ -285,6 +283,8 @@ export abstract class BaseTextEditorModel extends Disposable {
      */
     protected markSaved(alternativeVersionId = this.doc.alternativeVersionId): void {
         this.savedAlternativeVersionId = alternativeVersionId;
+        // Upstream pushes a stop on save: an edit after it does not join the step before.
+        this.undoManagerValue.closeStep();
         this.onDidMarkSavedEmitter.fire();
     }
 
@@ -388,13 +388,14 @@ export abstract class BaseTextEditorModel extends Disposable {
         undoStops: IUndoStops = {},
     ): void {
         const acting = target ?? this.editTargets.at(0) ?? this.headlessEditTarget;
-        const joins = undoStops.undoStopBefore === false && this.openUndoStepVersion === this.doc.versionId;
+        const joins = undoStops.undoStopBefore === false && this.undoManagerValue.canJoinStep();
         const element = acting.applyEdits(edits, label, computeCursorState);
         if (element) {
             if (joins) this.undoManagerValue.joinUndoElement(element);
-            else this.undoManagerValue.pushUndoElement(element);
+            else this.undoManagerValue.pushUndoElement(element, true);
         }
-        this.openUndoStepVersion = undoStops.undoStopAfter === false ? this.doc.versionId : null;
+        // Without a stop after it, the step stays open for the next edit.
+        if (undoStops.undoStopAfter !== false) this.undoManagerValue.closeStep();
         this.broadcastMarkDirty();
     }
 

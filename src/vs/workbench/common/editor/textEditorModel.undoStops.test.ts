@@ -18,6 +18,10 @@ class TestModel extends SyntheticTextModel {
     public replaceUnsaved(text: string): void {
         this.replaceText(text, { unsaved: true });
     }
+
+    public save(): void {
+        this.markSaved();
+    }
 }
 
 function setup(): TestModel {
@@ -32,6 +36,24 @@ const insert = (
     stops?: { undoStopBefore?: boolean; undoStopAfter?: boolean },
 ): void => {
     model.applyExternalEdits([createInsertEdit(0, 0, text)], "edit", undefined, undefined, stops);
+};
+
+/** A letter typed in the view: the editor pushes its step straight into the model's undo manager. */
+const type = (model: TestModel, text: string): void => {
+    const versionBefore = model.document.versionId;
+    const { appliedVersion, inverseEdits } = model.document.applyEdits([createInsertEdit(0, 0, text)]);
+    model.undoManager.pushUndoElement(
+        {
+            label: "typing",
+            versionBefore,
+            versionAfter: appliedVersion,
+            forwardEdits: [createInsertEdit(0, 0, text)],
+            backwardEdits: inverseEdits,
+            beforeSelections: [],
+            afterSelections: [],
+        },
+        true,
+    );
 };
 
 describe("BaseTextEditorModel — applyEditsIntoLastUndoStep", () => {
@@ -89,6 +111,55 @@ describe("BaseTextEditorModel — undo stops", () => {
         const model = setup();
         insert(model, "1", { undoStopAfter: false });
         insert(model, "2");
+        model.undo();
+        expect(model.getText()).toBe("1x");
+    });
+
+    it("a step typed in the view is open: the edit without a stop before it joins, one undo takes back both", () => {
+        // Auto Rename Tag renames the paired tag with `undoStopBefore: false` after each typed letter.
+        const model = setup();
+        type(model, "1");
+        insert(model, "2", { undoStopBefore: false, undoStopAfter: false });
+        type(model, "3");
+        model.undo();
+        expect(model.getText()).toBe("21x");
+        model.undo();
+        expect(model.getText()).toBe("x");
+    });
+
+    it("an edit with no stop after it leaves its step open", () => {
+        const model = setup();
+        insert(model, "1", { undoStopAfter: false });
+        insert(model, "2", { undoStopBefore: false, undoStopAfter: false });
+        insert(model, "3", { undoStopBefore: false });
+        model.undo();
+        expect(model.getText()).toBe("x");
+    });
+
+    it("a joined edit with a stop after it closes the step", () => {
+        const model = setup();
+        insert(model, "1", { undoStopAfter: false });
+        insert(model, "2", { undoStopBefore: false });
+        insert(model, "3", { undoStopBefore: false });
+        model.undo();
+        expect(model.getText()).toBe("21x");
+    });
+
+    it("a save closes the step: the edit after it starts its own", () => {
+        const model = setup();
+        type(model, "1");
+        model.save();
+        insert(model, "2", { undoStopBefore: false });
+        model.undo();
+        expect(model.getText()).toBe("1x");
+    });
+
+    it("after an undo the edit without a stop before it starts its own step", () => {
+        const model = setup();
+        type(model, "1");
+        type(model, "2");
+        model.undo();
+        insert(model, "3", { undoStopBefore: false });
         model.undo();
         expect(model.getText()).toBe("1x");
     });

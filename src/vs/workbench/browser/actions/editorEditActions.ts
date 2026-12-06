@@ -34,7 +34,7 @@ export const deleteLeftAction: CommandAction = {
     run(accessor) {
         const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
         if (editor) {
-            editor.pushUndo(editor.viewState.deleteLeft());
+            editor.pushUndo(editor.viewState.deleteLeft(), true);
         }
     },
 };
@@ -47,7 +47,7 @@ export const deleteRightAction: CommandAction = {
     run(accessor) {
         const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
         if (editor) {
-            editor.pushUndo(editor.viewState.deleteRight());
+            editor.pushUndo(editor.viewState.deleteRight(), true);
         }
     },
 };

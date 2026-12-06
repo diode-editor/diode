@@ -41,6 +41,12 @@ export class UndoManager {
     private undoStack: MutableUndoElement[] = [];
     private redoStack: MutableUndoElement[] = [];
     private readonly doc: ITextDocument;
+    /**
+     * Upstream's closed edit stack element: an edit without an undo stop before it joins the top step only while it
+     * is open. Only typing and deleting a character leave their step open (upstream pushes no stop after them);
+     * any other step, undo, redo and {@link closeStep} close it.
+     */
+    private topClosed = true;
 
     public onDidPush: ((element: IUndoElement) => void) | null = null;
 
@@ -61,10 +67,22 @@ export class UndoManager {
         return this.redoStack.length > 0;
     }
 
-    public pushUndoElement(element: IUndoElement): void {
+    /** `open`: typing or deleting a character, which upstream leaves without a stop after it. */
+    public pushUndoElement(element: IUndoElement, open = false): void {
         this.undoStack.push(this.track(element, {}));
         this.redoStack.length = 0;
+        this.topClosed = !open;
         this.onDidPush?.(element);
+    }
+
+    /** Upstream `pushStackElement`: the next edit starts a step of its own. */
+    public closeStep(): void {
+        this.topClosed = true;
+    }
+
+    /** Whether an edit without an undo stop before it joins the top step: it is open and the document is still at it. */
+    public canJoinStep(): boolean {
+        return !this.topClosed && this.canUndoStep(this.peekUndoStep());
     }
 
     /**
@@ -128,6 +146,7 @@ export class UndoManager {
     ): boolean {
         const token = from.at(-1)?.token;
         if (token === undefined) return false;
+        this.topClosed = true;
         const moved: UndoStepToken = {};
         while (from.at(-1)?.token === token) {
             if (!this.moveElement(from, to, moved, view, origin)) return false;
