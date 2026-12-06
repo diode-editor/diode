@@ -113,3 +113,41 @@ describe("UndoManager: step tokens", () => {
         expect(manager.canRedoStep(manager.peekRedoStep())).toBe(true);
     });
 });
+
+describe("UndoManager: an open step (upstream edit stack element without a stop after it)", () => {
+    it("nothing on the stack: nothing to join", () => {
+        expect(new UndoManager(new TextDocument("")).canJoinStep()).toBe(false);
+    });
+
+    it("a pushed step is open until closeStep", () => {
+        const doc = new TextDocument("");
+        const manager = new UndoManager(doc);
+        push(manager, doc, "typing", "a");
+        expect(manager.canJoinStep()).toBe(true);
+        manager.closeStep();
+        expect(manager.canJoinStep()).toBe(false);
+        push(manager, doc, "typing", "b");
+        expect(manager.canJoinStep()).toBe(true);
+    });
+
+    it("undo and redo close the step they land on", () => {
+        const doc = new TextDocument("");
+        const manager = new UndoManager(doc);
+        push(manager, doc, "first", "a");
+        push(manager, doc, "second", "b");
+        manager.undo();
+        expect(manager.canJoinStep()).toBe(false);
+        push(manager, doc, "third", "c");
+        manager.undo();
+        manager.redo();
+        expect(manager.canJoinStep()).toBe(false);
+    });
+
+    it("the document moved past the step: it is not joined", () => {
+        const doc = new TextDocument("");
+        const manager = new UndoManager(doc);
+        push(manager, doc, "typing", "a");
+        doc.applyEdits([createTextEdit(createRange(0, 0, 0, 0), "!")]);
+        expect(manager.canJoinStep()).toBe(false);
+    });
+});

@@ -95,6 +95,20 @@ function activate(context) {
         await editor.edit(insert("2"), { undoStopBefore: false, undoStopAfter: true });
     });
 
+    // Auto Rename Tag tells its own edit from the user's by a flag set around `edit()`: the change event has to come
+    // before the promise resolves.
+    register("test.edges.changeBeforeEditResolves", async () => {
+        const editor = vscode.window.activeTextEditor;
+        const order = [];
+        const listener = vscode.workspace.onDidChangeTextDocument((e) => {
+            if (e.document === editor.document && e.contentChanges.length > 0) order.push("change");
+        });
+        await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), "x"));
+        order.push("resolved");
+        listener.dispose();
+        return order;
+    });
+
     let rememberedEditor;
     register("test.edges.rememberEditor", async (filePath) => {
         // Opened before the tab, so the document stays live: only the editor goes away with the tab.

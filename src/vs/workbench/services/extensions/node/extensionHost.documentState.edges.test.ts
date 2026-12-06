@@ -117,6 +117,12 @@ describe("ExtensionHost — TextEditorEdit options and closed editors", () => {
         }, "alpha");
     });
 
+    it("[api:TextEditor.edit] the change event comes before the promise resolves, as upstream", async () => {
+        await withHarness(async (harness) => {
+            expect(await execute(harness, "test.edges.changeBeforeEditResolves")).toEqual(["change", "resolved"]);
+        });
+    });
+
     it("[api:TextEditor.edit] rejects on a closed editor, as upstream", async () => {
         await withHarness(async (harness) => {
             await execute(harness, "test.edges.rememberEditor", harness.writeFile("closed.txt", "one\n"));

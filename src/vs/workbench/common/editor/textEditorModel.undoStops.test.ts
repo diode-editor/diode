@@ -34,6 +34,21 @@ const insert = (
     model.applyExternalEdits([createInsertEdit(0, 0, text)], "edit", undefined, undefined, stops);
 };
 
+/** A letter typed in the view: the editor pushes its step straight into the model's undo manager. */
+const type = (model: TestModel, text: string): void => {
+    const versionBefore = model.document.versionId;
+    const { appliedVersion, inverseEdits } = model.document.applyEdits([createInsertEdit(0, 0, text)]);
+    model.undoManager.pushUndoElement({
+        label: "typing",
+        versionBefore,
+        versionAfter: appliedVersion,
+        forwardEdits: [createInsertEdit(0, 0, text)],
+        backwardEdits: inverseEdits,
+        beforeSelections: [],
+        afterSelections: [],
+    });
+};
+
 describe("BaseTextEditorModel — applyEditsIntoLastUndoStep", () => {
     it("the edit joins the step on top: one undo takes back both, and the target applies it", () => {
         const model = setup();
@@ -89,6 +104,28 @@ describe("BaseTextEditorModel — undo stops", () => {
         const model = setup();
         insert(model, "1", { undoStopAfter: false });
         insert(model, "2");
+        model.undo();
+        expect(model.getText()).toBe("1x");
+    });
+
+    it("a step typed in the view is open: the edit without a stop before it joins, one undo takes back both", () => {
+        // Auto Rename Tag renames the paired tag with `undoStopBefore: false` after each typed letter.
+        const model = setup();
+        type(model, "1");
+        insert(model, "2", { undoStopBefore: false, undoStopAfter: false });
+        type(model, "3");
+        model.undo();
+        expect(model.getText()).toBe("21x");
+        model.undo();
+        expect(model.getText()).toBe("x");
+    });
+
+    it("after an undo the edit without a stop before it starts its own step", () => {
+        const model = setup();
+        type(model, "1");
+        type(model, "2");
+        model.undo();
+        insert(model, "3", { undoStopBefore: false });
         model.undo();
         expect(model.getText()).toBe("1x");
     });
