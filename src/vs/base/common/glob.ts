@@ -36,7 +36,7 @@ export function globToRegExp(glob: string): RegExp {
             for (let k = i + 1; k < close; k++) {
                 const s = glob[k];
                 if ((s === "!" || s === "^") && k === i + 1) set += "^";
-                else if (s !== "/") set += s === "-" ? s : s.replace(/[\\\]^[]/u, "\\$&");
+                else if (s !== "/") set += s.replace(/[\\\]^[]/u, "\\$&");
             }
             re += `[${set}]`;
             i = close;

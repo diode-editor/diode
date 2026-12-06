@@ -15,7 +15,7 @@ import {
 
 import { highlightsFromTsserver } from "./lib/documentHighlights.ts";
 import { needsNoopOrganizeImports } from "./lib/organizeImports.ts";
-import { type IScopedSettings, pathSuggestionsEnabled, withoutPathItems } from "./lib/pathSuggestions.ts";
+import { pathSuggestionsEnabled, withoutPathItems } from "./lib/pathSuggestions.ts";
 import {
     CONFIGURE_PLUGIN_COMMAND,
     type IPluginConfigurationServer,
@@ -150,15 +150,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
                     provideCodeActions: withNoopOrganizeImports,
                     provideCompletionItem: async (document, position, context, token, next) => {
                         const result = await next(document, position, context, token);
-                        const settings: IScopedSettings = {
-                            inspect: (section, key) =>
-                                vscode.workspace.getConfiguration(section, document).inspect(key),
-                            get: (section, key, fallback) =>
-                                vscode.workspace.getConfiguration(section, document).get(key, fallback),
-                        };
-                        return pathSuggestionsEnabled(settings, document.languageId)
-                            ? result
-                            : withoutPathItems(result);
+                        const section = (name: string) => vscode.workspace.getConfiguration(name, document);
+                        return pathSuggestionsEnabled(section, document.languageId) ? result : withoutPathItems(result);
                     },
                     provideDocumentHighlights: async (document, position, token, next) => {
                         const highlights = await tsserverDocumentHighlights(

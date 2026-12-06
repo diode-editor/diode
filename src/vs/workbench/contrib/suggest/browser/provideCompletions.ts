@@ -39,9 +39,8 @@ export async function provideCompletionGroups(
         if (answer.items.length > 0 || groups[group].holdsItems || token.isCancellationRequested) break;
     }
     const snippets = await besides;
-    const items = [...(answer?.items ?? []), ...snippets.items];
     return {
-        items,
+        items: [...(answer?.items ?? []), ...snippets.items],
         isIncomplete: isIncomplete || snippets.isIncomplete,
         providerOf: new Map([...(answer?.providerOf ?? []), ...snippets.providerOf]),
         group,

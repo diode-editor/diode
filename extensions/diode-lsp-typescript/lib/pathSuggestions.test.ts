@@ -2,21 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import {
     type IInspectedSetting,
-    type IScopedSettings,
+    type ISectionSettings,
     pathSuggestionsEnabled,
     withoutPathItems,
 } from "./pathSuggestions.ts";
 
 /** `values` by `section.key`; `inspected` — where the user set `js/ts.suggest.paths`. */
-function settings(values: Record<string, boolean>, inspected: IInspectedSetting<boolean> = {}): IScopedSettings {
-    return {
-        inspect: <T>(section: string, key: string) =>
+function settings(
+    values: Record<string, boolean>,
+    inspected: IInspectedSetting<boolean> = {},
+): (section: string) => ISectionSettings {
+    return (section) => ({
+        inspect: <T>(key: string) =>
             (section === "js/ts" && key === "suggest.paths" ? inspected : undefined) as
                 | IInspectedSetting<T>
                 | undefined,
-        get: <T>(section: string, key: string, fallback: T): T =>
-            (values[`${section}.${key}`] as T | undefined) ?? fallback,
-    };
+        get: <T>(key: string, fallback: T): T => (values[`${section}.${key}`] as T | undefined) ?? fallback,
+    });
 }
 
 describe("diode-lsp-typescript — `suggest.paths`", () => {

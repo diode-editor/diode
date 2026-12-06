@@ -144,15 +144,6 @@ interface IReusedItems {
     readonly providerOf: Map<ICoreCompletionItem, CompletionItemProvider>;
 }
 
-const NOTHING_KEPT: IReusedItems = { items: [], providerOf: new Map() };
-
-function joinKept(first: IReusedItems, second: IReusedItems): IReusedItems {
-    return {
-        items: [...first.items, ...second.items],
-        providerOf: new Map([...first.providerOf, ...second.providerOf]),
-    };
-}
-
 export class CompletionService extends Disposable implements IContextKeyContributor {
     private readonly onDidCloseEmitter = this.register(new Emitter<void>());
     private readonly onDidShowEmitter = this.register(new Emitter<void>());
@@ -357,24 +348,20 @@ export class CompletionService extends Disposable implements IContextKeyContribu
                 : undefined;
         const groups =
             onlyFrom !== undefined ? [[onlyFrom]] : this.languageFeatures.completionProvider.orderedGroups(editor);
-        // A retrigger keeps the items of the providers it doesn't ask again.
-        const keptFrom = (providers: readonly CompletionItemProvider[]): IReusedItems =>
-            retrigger ? this.reusableItems(providers, active) : NOTHING_KEPT;
         const plan = groups.map((group) => {
             const asked = group.filter(
                 (provider) => triggerCharacter === undefined || provider.triggerCharacters.includes(triggerCharacter),
             );
-            return { asked, kept: keptFrom(group.filter((provider) => !asked.includes(provider))) };
+            return { asked, notAsked: group.filter((provider) => !asked.includes(provider)) };
         });
-        const snippetsKept = keptFrom(
-            this.snippetSuggestSupport !== undefined && snippets === undefined ? [this.snippetSuggestSupport] : [],
-        );
+        // A retrigger keeps the items of the providers it doesn't ask again; they count for their group.
+        const kept = new Set(retrigger ? this.providerOf.values() : []);
         const ticket = this.latest.start();
         this.requestCaret = active;
         // No response deadline (like upstream): a language server on a cold start takes seconds, and an
         // open popup won't re-request. The ticket drops a stale response.
         const result = await provideCompletionGroups(
-            plan.map(({ asked, kept }) => ({ asked, holdsItems: kept.items.length > 0 })),
+            plan.map(({ asked, notAsked }) => ({ asked, holdsItems: notAsked.some((provider) => kept.has(provider)) })),
             snippets !== undefined ? [snippets] : [],
             {
                 uri: editor.uri.toString(),
@@ -392,8 +379,19 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             ticket.token,
         );
         if (ticket.isStale()) return;
-        // The kept items of a group past the one that answered were never reached.
-        const reused = retrigger ? joinKept(plan[result.group]?.kept ?? NOTHING_KEPT, snippetsKept) : null;
+        // The kept items of a group past the one that answered were never reached. `close()` cancels the ticket, so
+        // the items asked about before the wait are still the popup's.
+        const reused = retrigger
+            ? this.reusableItems(
+                  [
+                      ...(plan.at(result.group)?.notAsked ?? []),
+                      ...(snippets === undefined && this.snippetSuggestSupport !== undefined
+                          ? [this.snippetSuggestSupport]
+                          : []),
+                  ],
+                  active,
+              )
+            : null;
 
         // The word may have grown while we waited: the list narrows to what is typed, not to the request snapshot.
         const caret = editor.viewState.selections[0].active;
