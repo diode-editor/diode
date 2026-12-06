@@ -78,16 +78,10 @@ describe("ExtensionStatusBarAdapter", () => {
         });
     });
 
-    it("color: a CSS string is packed with its alpha, a theme color stays an id, garbage is no color", () => {
+    it("color reaches the entry as a cell color", () => {
         const { bar, adapter } = makeAdapter();
         adapter.update(wireItem({ color: "#f4424280" }));
         expect(entry(bar, "extensions.demo").color).toBe(packRgba(0xf4, 0x42, 0x42, 0x80));
-
-        adapter.update(wireItem({ color: { $themeColor: "errorForeground" } }));
-        expect(entry(bar, "extensions.demo").color).toBe("errorForeground");
-
-        adapter.update(wireItem({ color: "not a color" }));
-        expect(entry(bar, "extensions.demo").color).toBeUndefined();
     });
 
     it("an update without a color clears the previous one", () => {

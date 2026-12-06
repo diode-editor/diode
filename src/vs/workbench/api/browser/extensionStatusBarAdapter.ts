@@ -3,7 +3,8 @@ import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/the
 import type { IStatusBarEntryHandle, StatusBarService } from "../../services/statusbar/common/statusBarService.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
 import type { IStatusBarItemSink } from "../common/iExtensionWindowSinks.ts";
-import { cellColorOf, type IWireStatusBarItem } from "../common/wireTypes.ts";
+import { cellColorOf } from "../common/serializedColor.ts";
+import type { IWireStatusBarItem } from "../common/wireTypes.ts";
 
 /** An extension can neither override a built-in segment nor hide it via the visibility menu. */
 export const EXTENSION_ENTRY_PREFIX = "extensions.";

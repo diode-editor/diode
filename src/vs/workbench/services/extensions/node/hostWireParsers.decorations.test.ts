@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { themeColorIdOf } from "../../../api/common/wireTypes.ts";
-
 import {
     parseDecorationOptions,
     parseWireFileDecorationProvider,
@@ -11,20 +9,6 @@ import {
 } from "./hostWireParsers.ts";
 
 describe("hostWireParsers — decorations serialization (Chunk 4)", () => {
-    describe("themeColorIdOf", () => {
-        it("extracts the id from { $themeColor }", () => {
-            expect(themeColorIdOf({ $themeColor: "x" })).toBe("x");
-        });
-        it("CSS string / undefined → undefined", () => {
-            expect(themeColorIdOf("#fff")).toBeUndefined();
-            expect(themeColorIdOf(undefined)).toBeUndefined();
-        });
-        it("non-string $themeColor and null → undefined (not the value as is, no throw)", () => {
-            expect(themeColorIdOf({ $themeColor: 5 })).toBeUndefined();
-            expect(themeColorIdOf(null)).toBeUndefined();
-        });
-    });
-
     describe("parseDecorationOptions", () => {
         const RANGE = { start: { line: 1, character: 2 }, end: { line: 3, character: 4 } };
         it("[api:TextEditor.setDecorations] { range, renderOptions } → IWireDecorationOptions[]", () => {

@@ -11,6 +11,7 @@ import type {
     IEnvironmentVariableCollectionDescription,
     IEnvironmentVariableMutator,
 } from "../../../../platform/terminal/common/environmentVariable.ts";
+import { themeColorIdOf } from "../../../api/common/serializedColor.ts";
 import type {
     IWireShellQuotedString,
     IWireShellQuotingOptions,
@@ -95,7 +96,6 @@ import {
     parseWireStringArray,
     parseWireStringRecord,
     type SerializedColor,
-    themeColorIdOf,
     WIRE_LANGUAGE_FEATURE_KINDS,
     type WireConfigurationTarget,
     type WireFoldingRange,

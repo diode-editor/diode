@@ -14,12 +14,12 @@ import { TrackedRangeStickiness } from "../../../../../editor/common/model/track
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import type { IEditorDecorationsService } from "../../../../api/common/iEditorDecorationsService.ts";
 import type { IThemeColorResolver } from "../../../../api/common/iThemeColorResolver.ts";
+import { cellColorOf } from "../../../../api/common/serializedColor.ts";
 import { ColorThemeKind } from "../../../../api/common/vscodeTypes.ts";
-import {
-    cellColorOf,
-    type IWireColorTheme,
-    type IWireDecorationOptions,
-    type SerializedDecorationRenderOptions,
+import type {
+    IWireColorTheme,
+    IWireDecorationOptions,
+    SerializedDecorationRenderOptions,
 } from "../../../../api/common/wireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import { parseDecorationOptions } from "../hostWireParsers.ts";
