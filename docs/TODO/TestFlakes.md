@@ -33,6 +33,11 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `ansible.scenario.ts`, «ansible» (только Linux): `waitUntil(screen text predicate) timed out after 30000ms` —
+  тост Python-расширения «An Invalid Python interpreter is selected» ложится поверх hover ansible-lint и обрезает его
+  текст. Run 47631781217 (обе попытки) и 47625568763 (первая), PR #1369, дифф — `StatusBarItem.color`, hover и тостов
+  не касается; `main` зелёный. Лечится закрытием тостов перед hover в сценарии (`notifications.clearAll`) или ожиданием
+  текста внутри `#hoverWidget`.
 - [ ] `extensionHost.svelte.tsPlugin.test.ts`, «Enable on Svelte's question…»: `until(the TypeScript server) timed out
   after 90000ms` под покрытием в CI (run 46299587307, PR #1301, дифф — сниппеты в inline completions, TS-сервера не
   касается).
