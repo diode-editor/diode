@@ -1086,6 +1086,28 @@ describe("CompletionService", () => {
             expect(service.isOpen()).toBe(true);
             expect(labels()).toEqual(["d-x"]);
         });
+
+        it("a retrigger the language group answers drops the `*` group's kept items: that group was not reached", async () => {
+            // The language source answers only after its trigger character; the `*` source has no trigger characters.
+            const language = {
+                triggerCharacters: ["-"],
+                provideCompletionItems: vi.fn((request: ICompletionRequest) =>
+                    Promise.resolve(
+                        completionResult(
+                            request.triggerCharacter === "-" ? [{ label: "d-lang", insertText: "d-lang" }] : [],
+                        ),
+                    ),
+                ),
+            };
+            const { service, fake, labels } = groupsSetup(language, answering(["d-any"]));
+            await service.trigger();
+            expect(labels()).toEqual(["d-any"]);
+
+            fake.type("d-", 2);
+            await flushTimers();
+
+            expect(labels()).toEqual(["d-lang"]);
+        });
     });
 
     it("server filterText/sortText and a shared range reach the widget", async () => {
