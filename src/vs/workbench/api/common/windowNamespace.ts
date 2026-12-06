@@ -16,6 +16,7 @@ import { createExtHostTreeViews, type ITreeViewMembers } from "./extHostTreeView
 import {
     normalizeDecorationRanges,
     rangeFrom,
+    serializeColor,
     serializeDecorationRenderOptions,
     toVscodeRange,
     toVscodeSelection,
@@ -62,6 +63,7 @@ import {
     parseWireSelectionChangeKind,
     parseWireSelections,
     parseWireWindowStateFlag,
+    type SerializedColor,
     type WireOutputLevel,
 } from "./wireTypes.ts";
 
@@ -734,7 +736,7 @@ export function createWindowNamespace(
     }
 
     // Nothing goes over the wire until the item is shown: in VS Code `createStatusBarItem` does NOT show
-    // the item. Deviations: `tooltip` is not shown; colors and `accessibilityInformation` have no effect.
+    // the item. Deviations: `tooltip` is not shown; `backgroundColor` and `accessibilityInformation` have no effect.
     const createStatusBarItem = (
         idOrAlignment?: string | vscode.StatusBarAlignment,
         alignmentOrPriority?: vscode.StatusBarAlignment | number,
@@ -752,6 +754,7 @@ export function createWindowNamespace(
         let text = "";
         let name: string | undefined;
         let command: string | vscode.Command | undefined;
+        let color: string | vscode.ThemeColor | undefined;
         let visible = false;
         let disposed = false;
 
@@ -773,6 +776,11 @@ export function createWindowNamespace(
             };
         };
 
+        const colorWire = (): { color?: SerializedColor } => {
+            const serialized = serializeColor(color);
+            return serialized === undefined ? {} : { color: serialized };
+        };
+
         const push = (): void => {
             if (disposed || !visible) return;
             rpc.notify("window.statusBarItem.update", {
@@ -783,6 +791,7 @@ export function createWindowNamespace(
                 text,
                 ...(name !== undefined ? { name } : {}),
                 ...commandWire(),
+                ...colorWire(),
             });
         };
 
@@ -825,9 +834,15 @@ export function createWindowNamespace(
                 command = value;
                 push();
             },
-            // Read back but do not affect the bar: that needs a hover widget and theme tokens.
+            get color(): string | vscode.ThemeColor | undefined {
+                return color;
+            },
+            set color(value: string | vscode.ThemeColor | undefined) {
+                color = value;
+                push();
+            },
+            // Read back but do not affect the bar: the tooltip needs a hover widget, the background is drawn by none.
             tooltip: undefined,
-            color: undefined,
             backgroundColor: undefined,
             accessibilityInformation: undefined,
             show: (): void => {

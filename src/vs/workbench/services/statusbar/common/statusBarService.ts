@@ -15,6 +15,8 @@ export interface IStatusBarEntry {
     /** Higher priority is further left, on both sides (as in VS Code). */
     readonly priority: number;
     readonly onClick?: () => void;
+    /** Upstream `IStatusbarEntry.color`: a theme color id or a packed color; `undefined` is the bar's foreground. */
+    readonly color?: string | number | undefined;
 }
 
 /** Upstream `IStatusbarStyleOverride` without `border`: the status bar is a single row with no border to color. */

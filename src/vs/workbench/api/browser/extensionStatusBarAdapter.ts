@@ -1,9 +1,12 @@
+import { packRgba } from "@tuidom/core/common/colorUtils";
+
+import { parseCssColor } from "../../../base/common/color.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
 import type { IStatusBarEntryHandle, StatusBarService } from "../../services/statusbar/common/statusBarService.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
 import type { IStatusBarItemSink } from "../common/iExtensionWindowSinks.ts";
-import type { IWireStatusBarItem } from "../common/wireTypes.ts";
+import type { IWireStatusBarItem, SerializedColor } from "../common/wireTypes.ts";
 
 /** An extension can neither override a built-in segment nor hide it via the visibility menu. */
 export const EXTENSION_ENTRY_PREFIX = "extensions.";
@@ -47,6 +50,13 @@ export function renderStatusBarItemText(
     return raw === "" ? "" : FALLBACK_GLYPH;
 }
 
+/** A CSS string the parser can't read is no color, as upstream's `Color.Format.CSS.parse` failing. */
+function entryColor(color: SerializedColor | undefined): string | number | undefined {
+    if (typeof color !== "string") return color?.$themeColor;
+    const rgba = parseCssColor(color);
+    return rgba === null ? undefined : packRgba(rgba.r, rgba.g, rgba.b, Math.round(rgba.a * 255));
+}
+
 function entryFields(
     item: IWireStatusBarItem,
     icons: IProductIconService,
@@ -55,11 +65,14 @@ function entryFields(
     alignment: "left" | "right";
     priority: number;
     name?: string;
+    color: string | number | undefined;
 } {
     return {
         text: renderStatusBarItemText(item.text, MAX_ITEM_WIDTH, icons),
         alignment: item.alignment,
         priority: item.priority ?? NO_PRIORITY,
+        // Always present: an update without a color must clear the previous one.
+        color: entryColor(item.color),
         // The name is the item's caption in the bar's visibility menu, also a label.
         ...(item.name !== undefined ? { name: icons.renderCodicons(item.name) } : {}),
     };

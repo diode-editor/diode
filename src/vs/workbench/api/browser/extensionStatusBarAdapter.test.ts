@@ -1,3 +1,4 @@
+import { packRgba } from "@tuidom/core/common/colorUtils";
 import { describe, expect, it } from "vitest";
 
 import { createSwitchableIcons } from "../../../../TestUtils/switchableIcons.ts";
@@ -75,6 +76,26 @@ describe("ExtensionStatusBarAdapter", () => {
             priority: 100,
             name: "Status Bar Demo",
         });
+    });
+
+    it("color: a CSS string is packed with its alpha, a theme color stays an id, garbage is no color", () => {
+        const { bar, adapter } = makeAdapter();
+        adapter.update(wireItem({ color: "#f4424280" }));
+        expect(entry(bar, "extensions.demo").color).toBe(packRgba(0xf4, 0x42, 0x42, 0x80));
+
+        adapter.update(wireItem({ color: { $themeColor: "errorForeground" } }));
+        expect(entry(bar, "extensions.demo").color).toBe("errorForeground");
+
+        adapter.update(wireItem({ color: "not a color" }));
+        expect(entry(bar, "extensions.demo").color).toBeUndefined();
+    });
+
+    it("an update without a color clears the previous one", () => {
+        const { bar, adapter } = makeAdapter();
+        adapter.update(wireItem({ color: "#f44242" }));
+        adapter.update(wireItem());
+
+        expect(entry(bar, "extensions.demo").color).toBeUndefined();
     });
 
     it("extension id cannot collide with a built-in segment", () => {

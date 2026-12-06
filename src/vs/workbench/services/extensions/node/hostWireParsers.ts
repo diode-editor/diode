@@ -468,7 +468,15 @@ export function parseWireStatusBarItem(raw: unknown): IWireStatusBarItem | null 
         ...(typeof p.name === "string" && p.name !== "" ? { name: p.name } : {}),
         ...(typeof p.command === "string" && p.command !== "" ? { command: p.command } : {}),
         ...(Array.isArray(p.arguments) ? { arguments: p.arguments as readonly unknown[] } : {}),
+        ...colorField(p.color),
     };
+}
+
+/** A CSS string or `{ $themeColor }`; anything else is no color, the item lives on. */
+function colorField(raw: unknown): { color?: SerializedColor } {
+    if (typeof raw === "string") return { color: raw };
+    const id = typeof raw === "object" && raw !== null ? (raw as { $themeColor?: unknown }).$themeColor : undefined;
+    return typeof id === "string" ? { color: { $themeColor: id } } : {};
 }
 
 export function parseWireStatusBarItemDispose(raw: unknown): IWireStatusBarItemDispose | null {

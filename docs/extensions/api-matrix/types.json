@@ -4701,8 +4701,7 @@
       "note": "stored, not drawn"
     },
     "StatusBarItem.color": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok"
     },
     "StatusBarItem.command": {
       "class": "ok"

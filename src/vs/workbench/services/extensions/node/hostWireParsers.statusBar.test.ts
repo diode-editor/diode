@@ -31,6 +31,16 @@ describe("parseWireStatusBarItem", () => {
         });
     });
 
+    it("color: a CSS string or a theme color id passes; anything else is no color, the item lives on", () => {
+        expect(parseWireStatusBarItem({ ...valid, color: "#f44242" })?.color).toBe("#f44242");
+        expect(parseWireStatusBarItem({ ...valid, color: { $themeColor: "errorForeground" } })?.color).toEqual({
+            $themeColor: "errorForeground",
+        });
+        for (const color of [null, 42, {}, { $themeColor: 1 }]) {
+            expect(parseWireStatusBarItem({ ...valid, color })).toEqual(valid);
+        }
+    });
+
     it("empty text is a valid item state", () => {
         expect(parseWireStatusBarItem({ ...valid, text: "" })?.text).toBe("");
     });
