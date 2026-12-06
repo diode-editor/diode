@@ -1401,6 +1401,8 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 );
                 // Folders sort first: Enter takes `lib`, and the slash goes on into it.
                 await app.session.key("Enter");
+                // Accept waits up to 300 ms for the item's resolve: a key typed sooner lands before the insertion.
+                await app.session.waitForText((text) => text.includes('import x from "./lib"'), { timeoutMs: 20_000 });
                 await app.session.key("/");
                 await popupAfter("helper.js inside lib", (popup) => popup.includes("helper.js"));
                 await app.session.key("Enter");

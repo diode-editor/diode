@@ -60,7 +60,8 @@ async function importFrom(editor: ScenarioDriver, name: string, prefix: string):
 export default defineScenario({
     name: "path-intellisense",
     title: "Path Intellisense from the marketplace: files in imports, into a folder, mappings, baseUrl, HTML",
-    open: [projectRoot, join(projectRoot, "src", "main.js")],
+    // index.html opens first: its HTML server is up by the time the demo gets to it.
+    open: [projectRoot, join(projectRoot, "src", "index.html"), join(projectRoot, "src", "main.js")],
     installVsix: ["christian-kohler.path-intellisense"],
     network: true,
     cols: 100,
@@ -91,6 +92,8 @@ export default defineScenario({
 
         // Folders sort first: Enter takes `lib`, the slash goes on into it.
         await editor.sendKey("Enter");
+        // Accept waits up to 300 ms for the item's resolve: a key typed sooner lands before the insertion.
+        await editor.waitForText((t) => t.includes('import x from "./lib"'));
         await editor.sendKey("/");
         await waitForPopup(editor, "helper.js inside lib", (p) => p.includes("helper.js"));
         await editor.capture("into-folder");
@@ -117,7 +120,7 @@ export default defineScenario({
         await editor.sendKey("End");
         await editor.sendKey("ArrowLeft");
         await typeKeys(editor, '"./');
-        await waitForPopup(editor, "the HTML server's paths", (p) => p.includes("lib/") && p.includes("util.js"));
+        await waitForPopup(editor, "the HTML server's paths", (p) => p.includes("lib/") && p.includes("models/"));
         await editor.capture("html-src");
     },
 });
