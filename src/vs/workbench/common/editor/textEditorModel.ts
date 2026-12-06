@@ -392,8 +392,9 @@ export abstract class BaseTextEditorModel extends Disposable {
         const element = acting.applyEdits(edits, label, computeCursorState);
         if (element) {
             if (joins) this.undoManagerValue.joinUndoElement(element);
-            else this.undoManagerValue.pushUndoElement(element, undoStops.undoStopAfter === false);
+            else this.undoManagerValue.pushUndoElement(element, true);
         }
+        // Without a stop after it, the step stays open for the next edit.
         if (undoStops.undoStopAfter !== false) this.undoManagerValue.closeStep();
         this.broadcastMarkDirty();
     }
