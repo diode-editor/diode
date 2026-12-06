@@ -391,6 +391,34 @@ describe("extHostTreeViews — rows", () => {
         expect(executed).toEqual([["x.run", target, 2], ["x.plain"]]);
         expect(executed[0][1]).toBe(target);
     });
+
+    it("a row clicked while the root refreshes still runs its command; after the refresh only the new rows do", async () => {
+        const { members, children, stub, executed } = setup();
+        const row = (label: string): INode => {
+            const item = new TreeItem(label);
+            item.command = { command: `x.${label}`, title: label };
+            return node(item);
+        };
+        let roots = [row("old")];
+        const p = provider(() => roots);
+        members.createTreeView("v", { treeDataProvider: p });
+        await children();
+        // Upstream `_nodesToClear`: the host draws the old rows until its `$refresh` is answered.
+        let answer: () => void = () => undefined;
+        stub.responder = (method) =>
+            method === "treeView.refresh" ? new Promise<void>((resolve) => (answer = resolve)) : undefined;
+        roots = [row("new")];
+        p.changed.fire(undefined);
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+        expect(requests(stub, "treeView.refresh")).toEqual([{ viewId: "v" }]);
+        await stub.callRequest("treeView.executeCommand", { viewId: "v", handle: "0/0:old" });
+        expect(executed).toEqual([["x.old"]]);
+        answer();
+        await children();
+        await stub.callRequest("treeView.executeCommand", { viewId: "v", handle: "0/0:old" });
+        await stub.callRequest("treeView.executeCommand", { viewId: "v", handle: "0/0:new" });
+        expect(executed).toEqual([["x.old"], ["x.new"]]);
+    });
 });
 
 describe("extHostTreeViews — processArgument (view/item/context arguments)", () => {

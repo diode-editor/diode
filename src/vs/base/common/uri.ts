@@ -17,4 +17,6 @@ export const UriUtils = {
     extname: Utils.extname,
     /** Upstream `resources.basenameOrAuthority`: `http://host/` has no basename, the host names it. */
     basenameOrAuthority: (resource: URI): string => Utils.basename(resource) || resource.authority,
+    /** Upstream `resources.normalizePath`: `/a//b/./c` → `/a/b/c` (`joinPath` with nothing to join normalizes). */
+    normalizePath: (resource: URI): URI => (resource.path === "" ? resource : Utils.joinPath(resource)),
 };
