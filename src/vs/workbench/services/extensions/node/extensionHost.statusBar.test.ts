@@ -1,13 +1,29 @@
+import { packRgb } from "@tuidom/core/common/colorUtils";
+import { Point } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
 import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { renderElement } from "../../../../../TestUtils/renderElement.ts";
+import { createTestContextMenuService } from "../../../../../TestUtils/testContextMenuService.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
+import { computeThemeVars } from "../../../../platform/theme/browser/themeStyleVars.ts";
+import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import { CommandServiceAdapter } from "../../../api/browser/commandServiceAdapter.ts";
 import { ExtensionStatusBarAdapter } from "../../../api/browser/extensionStatusBarAdapter.ts";
 import type { ICommandService } from "../../../api/common/iCommandService.ts";
+import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../../../api/common/iThemeColorResolver.ts";
+import { StatusBarComponent } from "../../../browser/parts/statusbar/statusBarComponent.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
+import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
+
+const THEME_VARS = computeThemeVars(WorkbenchTheme.fromThemeFile(darkPlusTheme));
+
+/** The theme colors the status bar may use: those of the theme its vars come from. */
+function themeColorsOf(vars: Record<string, number>): IThemeColorResolver {
+    return { ...NULL_THEME_COLOR_RESOLVER, resolve: (id) => vars[id] };
+}
 
 /**
  * The adapter comes before the harness: the item is set already in `activate()`. The command registry
@@ -23,7 +39,7 @@ async function makeHarness(withBridge = true) {
         registerProxy: (id, invoke, title) =>
             new CommandServiceAdapter(assertRegistry(registry)).registerProxy(id, invoke, title),
     };
-    const adapter = new ExtensionStatusBarAdapter(bar, commands);
+    const adapter = new ExtensionStatusBarAdapter(bar, commands, undefined, undefined, themeColorsOf(THEME_VARS));
     const harness = await createExtensionTestHarness({
         initialFile: { name: "main.ts", content: "x\n" },
         ...(withBridge ? { statusBarItemSink: adapter } : {}),
@@ -116,6 +132,36 @@ describe("ExtensionHost — extension status bar item (subprocess)", () => {
             await harness.host.activateByEvent("onLanguage:markdown");
             await settle();
             expect(texts(bar)).toEqual(["Demo", "UTF-8"]);
+        } finally {
+            await harness.dispose();
+        }
+    });
+
+    it("the item's color paints its text: a CSS string, a theme color, then the bar's own foreground again", async () => {
+        const { bar, harness } = await makeHarness();
+        try {
+            await settle();
+            const component = new StatusBarComponent(bar, createTestContextMenuService());
+            const demoFg = (): number => {
+                const backend = renderElement(component.view, 40, 1, { themeVars: true });
+                const x = backend.screenToString().indexOf("Demo");
+                expect(x).toBeGreaterThan(0);
+                return backend.getFgAt(new Point(x, 0));
+            };
+            expect(demoFg()).toBe(THEME_VARS["statusBar.foreground"]);
+
+            // What rainbow-csv's CSVLint sets on an error.
+            await harness.commandRegistry.execute("test.statusBar.setColor", "#f44242");
+            await settle();
+            expect(demoFg()).toBe(packRgb(0xf4, 0x42, 0x42));
+
+            await harness.commandRegistry.execute("test.statusBar.setColor", { themeColor: "editorError.foreground" });
+            await settle();
+            expect(demoFg()).toBe(THEME_VARS["editorError.foreground"]);
+
+            await harness.commandRegistry.execute("test.statusBar.setColor");
+            await settle();
+            expect(demoFg()).toBe(THEME_VARS["statusBar.foreground"]);
         } finally {
             await harness.dispose();
         }

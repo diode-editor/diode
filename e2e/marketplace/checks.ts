@@ -73,6 +73,13 @@ import {
 } from "../helpers/gradleFixture.ts";
 import { findNode } from "../helpers/inspectorClient.ts";
 import {
+    CSV_LINT_ERROR,
+    csvLintColor,
+    RAINBOW_CSV_ID,
+    showsRainbowColumns,
+    writeRainbowCsvProject,
+} from "../helpers/rainbowCsvFixture.ts";
+import {
     MAKEFILE_CONFIGURE_QUESTION,
     MAKEFILE_HELLO_RECIPE,
     MAKEFILE_TOOLS_ID,
@@ -2504,6 +2511,36 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.key("x");
                 await session.waitForText((t) => showsEachOnce(t, ["<div>", "</div>", "<divx>", "</divx>"]), {
                     timeoutMs: 10_000,
+                });
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the stock Rainbow CSV, pure JS. Its grammars color each column in its own
+        // color; CSV Lint, which it runs on open (`rainbow_csv.enable_auto_csv_lint`), paints its status bar item red
+        // on a record with a different number of fields.
+        id: RAINBOW_CSV_ID,
+        expectFiles: ["package.json", "extension.js", "syntaxes/csv.tmLanguage.json"],
+        timeoutMs: 120_000,
+        run: async (ctx) => {
+            const file = writeRainbowCsvProject(join(ctx.root, "rainbow-csv-project"));
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            const { session } = app;
+            try {
+                await session.waitForText((t) => t.includes("2,Bob,London,extra") && t.includes("CSVLint"), {
+                    timeoutMs: 40_000,
+                });
+                await waitUntil(() => session.captureFrame(), showsRainbowColumns, {
+                    describe: "the columns of data.csv in rainbow colors",
+                    timeoutMs: 20_000,
+                    intervalMs: 200,
+                });
+                await waitUntil(() => session.captureFrame(), (frame) => csvLintColor(frame) === CSV_LINT_ERROR, {
+                    describe: "CSVLint in the status bar painted red",
+                    timeoutMs: 20_000,
+                    intervalMs: 200,
                 });
             } finally {
                 await app.dispose();

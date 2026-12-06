@@ -7,7 +7,7 @@ import { DocumentRegistry, DocumentSyncTracker } from "./extHostDocuments.ts";
 import type { IStubRpc } from "./testStubRpc.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
 import { ExtensionOwner, type IVscodeHostContext } from "./vscodeHostContext.ts";
-import { StatusBarAlignment } from "./vscodeTypes.ts";
+import { StatusBarAlignment, ThemeColor } from "./vscodeTypes.ts";
 import { createWindowNamespace } from "./windowNamespace.ts";
 import type { IWireStatusBarItem } from "./wireTypes.ts";
 import { WorkspaceConfigStore } from "./workspaceConfigStore.ts";
@@ -260,21 +260,38 @@ describe("window.createStatusBarItem: item state in the subprocess", () => {
         expect(lastUpdate(stub).command).toBeUndefined();
     });
 
-    it("tooltip/colors are accepted, read back and do not touch the wire", () => {
+    it("tooltip/backgroundColor are accepted, read back and do not touch the wire", () => {
         const { stub, window } = makeWindow();
         const item = window.createStatusBarItem();
         item.show();
         const before = statusBarTraffic(stub).length;
         item.tooltip = "Tooltip";
-        item.color = "#ff0000";
         item.backgroundColor = { id: "statusBarItem.errorBackground" } as vscode.ThemeColor;
         item.accessibilityInformation = { label: "Demo" };
 
         expect(statusBarTraffic(stub)).toHaveLength(before);
         expect(item.tooltip).toBe("Tooltip");
-        expect(item.color).toBe("#ff0000");
         expect(item.backgroundColor).toEqual({ id: "statusBarItem.errorBackground" });
         expect(item.accessibilityInformation).toEqual({ label: "Demo" });
+    });
+
+    it("color goes on the wire as a CSS string or a theme color id, and is read back", () => {
+        const { stub, window } = makeWindow();
+        const item = window.createStatusBarItem();
+        item.show();
+        expect(lastUpdate(stub).color).toBeUndefined();
+
+        item.color = "#f44242";
+        expect(lastUpdate(stub).color).toBe("#f44242");
+        expect(item.color).toBe("#f44242");
+
+        const errorColor = new ThemeColor("errorForeground");
+        item.color = errorColor;
+        expect(lastUpdate(stub).color).toEqual({ $themeColor: "errorForeground" });
+        expect(item.color).toBe(errorColor);
+
+        item.color = undefined;
+        expect(lastUpdate(stub)).not.toHaveProperty("color");
     });
 
     it("renaming a shown item also changes its id on the wire", () => {

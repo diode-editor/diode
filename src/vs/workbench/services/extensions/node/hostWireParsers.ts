@@ -11,6 +11,7 @@ import type {
     IEnvironmentVariableCollectionDescription,
     IEnvironmentVariableMutator,
 } from "../../../../platform/terminal/common/environmentVariable.ts";
+import { themeColorIdOf } from "../../../api/common/serializedColor.ts";
 import type {
     IWireShellQuotedString,
     IWireShellQuotingOptions,
@@ -468,7 +469,15 @@ export function parseWireStatusBarItem(raw: unknown): IWireStatusBarItem | null 
         ...(typeof p.name === "string" && p.name !== "" ? { name: p.name } : {}),
         ...(typeof p.command === "string" && p.command !== "" ? { command: p.command } : {}),
         ...(Array.isArray(p.arguments) ? { arguments: p.arguments as readonly unknown[] } : {}),
+        ...colorField(p.color),
     };
+}
+
+/** A CSS string or `{ $themeColor }`; anything else is no color, the item lives on. */
+function colorField(raw: unknown): { color?: SerializedColor } {
+    if (typeof raw === "string") return { color: raw };
+    const id = themeColorIdOf(raw);
+    return id === undefined ? {} : { color: { $themeColor: id } };
 }
 
 export function parseWireStatusBarItemDispose(raw: unknown): IWireStatusBarItemDispose | null {
@@ -731,13 +740,6 @@ function parseWireWorkspaceEditOp(raw: unknown): IWireWorkspaceEditOp | null {
         };
     }
     return null;
-}
-
-export function themeColorIdOf(value: SerializedColor | undefined): string | undefined {
-    if (typeof value === "object" && typeof value.$themeColor === "string") {
-        return value.$themeColor;
-    }
-    return undefined;
 }
 
 /**

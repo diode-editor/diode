@@ -1,3 +1,4 @@
+import { packRgba } from "@tuidom/core/common/colorUtils";
 import { describe, expect, it } from "vitest";
 
 import { createSwitchableIcons } from "../../../../TestUtils/switchableIcons.ts";
@@ -7,6 +8,7 @@ import { NULL_STATE_SERVICE } from "../../../platform/state/common/nullStateServ
 import type { IStatusBarEntry } from "../../services/statusbar/common/statusBarService.ts";
 import { StatusBarService } from "../../services/statusbar/common/statusBarService.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
+import { NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
 import type { IWireStatusBarItem } from "../common/wireTypes.ts";
 
 import { ExtensionStatusBarAdapter, renderStatusBarItemText } from "./extensionStatusBarAdapter.ts";
@@ -75,6 +77,32 @@ describe("ExtensionStatusBarAdapter", () => {
             priority: 100,
             name: "Status Bar Demo",
         });
+    });
+
+    it("color reaches the entry as a cell color", () => {
+        const { bar, adapter } = makeAdapter();
+        adapter.update(wireItem({ color: "#f4424280" }));
+        expect(entry(bar, "extensions.demo").color).toBe(packRgba(0xf4, 0x42, 0x42, 0x80));
+    });
+
+    it("a theme color id stays only when the theme knows it: an unknown one is the bar's own foreground", () => {
+        const bar = new StatusBarService(NULL_STATE_SERVICE);
+        const themeColors = { ...NULL_THEME_COLOR_RESOLVER, resolve: (id: string) => (id === "known" ? 1 : undefined) };
+        const adapter = new ExtensionStatusBarAdapter(bar, makeCommands().service, undefined, undefined, themeColors);
+
+        adapter.update(wireItem({ color: { $themeColor: "known" } }));
+        expect(entry(bar, "extensions.demo").color).toBe("known");
+
+        adapter.update(wireItem({ color: { $themeColor: "no.such.color" } }));
+        expect(entry(bar, "extensions.demo").color).toBeUndefined();
+    });
+
+    it("an update without a color clears the previous one", () => {
+        const { bar, adapter } = makeAdapter();
+        adapter.update(wireItem({ color: "#f44242" }));
+        adapter.update(wireItem());
+
+        expect(entry(bar, "extensions.demo").color).toBeUndefined();
     });
 
     it("extension id cannot collide with a built-in segment", () => {
