@@ -109,8 +109,8 @@ export class StatusBarComponent extends Component {
     private syncLabel(label: TextLabelElement, entry: IStatusBarEntry): void {
         const text = ` ${entry.text} `;
         if (label.getText() !== text) label.setText(text);
-        const style = entry.onClick !== undefined ? CLICKABLE_STYLE : INERT_STYLE;
-        label.style = entry.color === undefined ? style : { ...style, fg: entry.color };
+        // No color is `fg: undefined`, which inherits the bar's foreground.
+        label.style = { ...(entry.onClick !== undefined ? CLICKABLE_STYLE : INERT_STYLE), fg: entry.color };
         label.id = `statusBarItem-${entry.id.replaceAll(".", "-")}`;
     }
 
