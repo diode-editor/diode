@@ -3,6 +3,7 @@ import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/the
 import type { IStatusBarEntryHandle, StatusBarService } from "../../services/statusbar/common/statusBarService.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
 import type { IStatusBarItemSink } from "../common/iExtensionWindowSinks.ts";
+import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
 import { cellColorOf } from "../common/serializedColor.ts";
 import type { IWireStatusBarItem } from "../common/wireTypes.ts";
 
@@ -48,9 +49,18 @@ export function renderStatusBarItemText(
     return raw === "" ? "" : FALLBACK_GLYPH;
 }
 
+/**
+ * A theme color id the theme does not know is the bar's own foreground, as upstream's undefined CSS variable: the
+ * renderer throws on an unknown token. The id itself stays, so a theme switch repaints the item.
+ */
+function knownColor(color: string | number | undefined, themeColors: IThemeColorResolver): string | number | undefined {
+    return typeof color === "string" && themeColors.resolve(color) === undefined ? undefined : color;
+}
+
 function entryFields(
     item: IWireStatusBarItem,
     icons: IProductIconService,
+    themeColors: IThemeColorResolver,
 ): {
     text: string;
     alignment: "left" | "right";
@@ -63,7 +73,7 @@ function entryFields(
         alignment: item.alignment,
         priority: item.priority ?? NO_PRIORITY,
         // Always present: an update without a color must clear the previous one.
-        color: cellColorOf(item.color),
+        color: knownColor(cellColorOf(item.color), themeColors),
         // The name is the item's caption in the bar's visibility menu, also a label.
         ...(item.name !== undefined ? { name: icons.renderCodicons(item.name) } : {}),
     };
@@ -77,10 +87,12 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
         private readonly commands: ICommandService,
         private readonly logger?: ILogger,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
+        /** Which theme color ids an item may use; without it none (no theme, no tokens to paint with). */
+        private readonly themeColors: IThemeColorResolver = NULL_THEME_COLOR_RESOLVER,
     ) {
         // One adapter per window, like the status bar it writes to: nobody disposes the subscription.
         icons.onDidChange(() => {
-            for (const record of this.items.values()) record.bar.update(entryFields(record.item, icons));
+            for (const record of this.items.values()) record.bar.update(this.fields(record.item));
         });
     }
 
@@ -91,7 +103,7 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
             existing.command = item.command;
             existing.args = item.arguments ?? [];
             existing.item = item;
-            existing.bar.update(entryFields(item, this.icons));
+            existing.bar.update(this.fields(item));
             return;
         }
         // No item yet, or its id changed (the extension set the name after
@@ -104,13 +116,17 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
             args: item.arguments ?? [],
             bar: this.statusBar.addEntry({
                 id: entryId,
-                ...entryFields(item, this.icons),
+                ...this.fields(item),
                 onClick: () => {
                     this.runCommand(record);
                 },
             }),
         };
         this.items.set(item.handle, record);
+    }
+
+    private fields(item: IWireStatusBarItem): ReturnType<typeof entryFields> {
+        return entryFields(item, this.icons, this.themeColors);
     }
 
     public remove(handle: number): void {

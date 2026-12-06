@@ -13,11 +13,17 @@ import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme
 import { CommandServiceAdapter } from "../../../api/browser/commandServiceAdapter.ts";
 import { ExtensionStatusBarAdapter } from "../../../api/browser/extensionStatusBarAdapter.ts";
 import type { ICommandService } from "../../../api/common/iCommandService.ts";
+import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../../../api/common/iThemeColorResolver.ts";
 import { StatusBarComponent } from "../../../browser/parts/statusbar/statusBarComponent.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
 
 const THEME_VARS = computeThemeVars(WorkbenchTheme.fromThemeFile(darkPlusTheme));
+
+/** The theme colors the status bar may use: those of the theme its vars come from. */
+function themeColorsOf(vars: Record<string, number>): IThemeColorResolver {
+    return { ...NULL_THEME_COLOR_RESOLVER, resolve: (id) => vars[id] };
+}
 
 /**
  * The adapter comes before the harness: the item is set already in `activate()`. The command registry
@@ -33,7 +39,7 @@ async function makeHarness(withBridge = true) {
         registerProxy: (id, invoke, title) =>
             new CommandServiceAdapter(assertRegistry(registry)).registerProxy(id, invoke, title),
     };
-    const adapter = new ExtensionStatusBarAdapter(bar, commands);
+    const adapter = new ExtensionStatusBarAdapter(bar, commands, undefined, undefined, themeColorsOf(THEME_VARS));
     const harness = await createExtensionTestHarness({
         initialFile: { name: "main.ts", content: "x\n" },
         ...(withBridge ? { statusBarItemSink: adapter } : {}),

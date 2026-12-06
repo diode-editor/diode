@@ -13,6 +13,7 @@ import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme
 import { CommandServiceAdapter } from "../../../api/browser/commandServiceAdapter.ts";
 import { ExtensionStatusBarAdapter } from "../../../api/browser/extensionStatusBarAdapter.ts";
 import type { ICommandService } from "../../../api/common/iCommandService.ts";
+import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../../../api/common/iThemeColorResolver.ts";
 import { StatusBarComponent } from "../../../browser/parts/statusbar/statusBarComponent.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
@@ -21,6 +22,11 @@ import { lightPlusTheme } from "../../../services/themes/common/themes/lightPlus
 const DARK = computeThemeVars(WorkbenchTheme.fromThemeFile(darkPlusTheme));
 const LIGHT = computeThemeVars(WorkbenchTheme.fromThemeFile(lightPlusTheme));
 const RED = packRgb(0xf4, 0x42, 0x42);
+
+/** The theme colors the status bar may use: those of the theme its vars come from. */
+function themeColorsOf(vars: Record<string, number>): IThemeColorResolver {
+    return { ...NULL_THEME_COLOR_RESOLVER, resolve: (id) => vars[id] };
+}
 
 async function makeHarness() {
     const bar = new StatusBarService(NULL_STATE_SERVICE);
@@ -35,7 +41,7 @@ async function makeHarness() {
         listCommandIds: () => [],
         registerProxy: (id, invoke, title) => new CommandServiceAdapter(reg()).registerProxy(id, invoke, title),
     };
-    const adapter = new ExtensionStatusBarAdapter(bar, commands);
+    const adapter = new ExtensionStatusBarAdapter(bar, commands, undefined, undefined, themeColorsOf(DARK));
     const harness = await createExtensionTestHarness({
         initialFile: { name: "main.ts", content: "x\n" },
         statusBarItemSink: adapter,
