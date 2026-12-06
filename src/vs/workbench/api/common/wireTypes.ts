@@ -810,6 +810,8 @@ export interface IWireStatusBarItem {
     readonly name?: string;
     readonly command?: string;
     readonly arguments?: readonly unknown[];
+    /** `StatusBarItem.color`: a CSS string or a theme color id. */
+    readonly color?: SerializedColor;
 }
 
 /** Also sent for `hide()`. */

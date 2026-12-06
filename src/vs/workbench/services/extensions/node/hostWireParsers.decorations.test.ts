@@ -6,23 +6,9 @@ import {
     parseWireFileDecorationProviderHandle,
     parseWireFileDecorationReply,
     parseWireFileDecorationsChanged,
-    themeColorIdOf,
 } from "./hostWireParsers.ts";
 
 describe("hostWireParsers — decorations serialization (Chunk 4)", () => {
-    describe("themeColorIdOf", () => {
-        it("extracts the id from { $themeColor }", () => {
-            expect(themeColorIdOf({ $themeColor: "x" })).toBe("x");
-        });
-        it("CSS string / undefined → undefined", () => {
-            expect(themeColorIdOf("#fff")).toBeUndefined();
-            expect(themeColorIdOf(undefined)).toBeUndefined();
-        });
-        it("non-string $themeColor → undefined (not the value as is)", () => {
-            expect(themeColorIdOf({ $themeColor: 5 } as unknown as { $themeColor: string })).toBeUndefined();
-        });
-    });
-
     describe("parseDecorationOptions", () => {
         const RANGE = { start: { line: 1, character: 2 }, end: { line: 3, character: 4 } };
         it("[api:TextEditor.setDecorations] { range, renderOptions } → IWireDecorationOptions[]", () => {

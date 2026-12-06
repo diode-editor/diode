@@ -324,6 +324,15 @@
             "test": "ExtensionHost — the TypeScript plugin of stock svelte.svelte-vscode > Enable on Svelte's question turns the plugin on without a restart, the setting turns it off and on",
             "action": "retry",
             "note": "until(the TypeScript server) timed out after 90000ms under coverage on CI (run 46299587307, PR #1301, diff: inline completion snippets)"
+        },
+        {
+            "file": "e2e/scenarios/ansible.scenario.ts",
+            "test": "ansible",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(screen text predicate) timed out after 30000ms: the Python extension's 'An Invalid Python interpreter is selected' toast lands over the ansible-lint hover and cuts its text (run 47631781217 both passes, run 47625568763 pass 1, PR #1369, whose diff is StatusBarItem.color; the scenario's hover and toast are untouched); main green"
         }
     ]
 }

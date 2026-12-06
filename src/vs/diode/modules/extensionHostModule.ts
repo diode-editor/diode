@@ -386,6 +386,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 commandAdapter,
                 logger,
                 icons,
+                themeColorResolver,
             ),
             languageStatusSink: new ExtensionLanguageStatusAdapter(container.get(LanguageStatusServiceDIToken)),
             quickInputSink: new QuickInputExtensionAdapter(container.get(QuickInputServiceDIToken), icons),

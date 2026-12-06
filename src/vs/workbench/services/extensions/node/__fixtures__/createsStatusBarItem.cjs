@@ -25,6 +25,11 @@ exports.activate = function activate(context) {
         vscode.commands.registerCommand("test.statusBar.setText", function (text) {
             item.text = text;
         }),
+        // A string is a CSS color; `{ themeColor }` becomes a `vscode.ThemeColor`; no argument clears it.
+        vscode.commands.registerCommand("test.statusBar.setColor", function (color) {
+            item.color =
+                color !== null && typeof color === "object" ? new vscode.ThemeColor(color.themeColor) : color;
+        }),
         vscode.commands.registerCommand("test.statusBar.hide", function () {
             item.hide();
         }),

@@ -144,6 +144,7 @@ const STATUS_BAR_ITEM: Readonly<Record<TextFields<IWireStatusBarItem>, IFieldPol
         why: "item caption in the status bar visibility menu is a label. d.ts says nothing about icons here, but our menu is a plain list of captions",
     },
     command: { policy: "internal", why: "command id run on click" },
+    color: { policy: "internal", why: "a CSS color for the item's text, parsed into a cell color, never shown" },
 };
 
 const PROGRESS_START: Readonly<Record<TextFields<IWireProgressStart>, IFieldPolicy>> = {
