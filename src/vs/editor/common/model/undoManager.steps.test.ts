@@ -6,18 +6,21 @@ import { createTextEdit } from "../core/iTextEdit.ts";
 import { TextDocument } from "./textDocument.ts";
 import { UndoManager } from "./undoManager.ts";
 
-function push(manager: UndoManager, doc: TextDocument, label: string, text: string): void {
+function push(manager: UndoManager, doc: TextDocument, label: string, text: string, open = false): void {
     const version = doc.versionId;
     const { appliedVersion, inverseEdits } = doc.applyEdits([createTextEdit(createRange(0, 0, 0, 0), text)]);
-    manager.pushUndoElement({
-        label,
-        versionBefore: version,
-        versionAfter: appliedVersion,
-        forwardEdits: [createTextEdit(createRange(0, 0, 0, 0), text)],
-        backwardEdits: inverseEdits,
-        beforeSelections: [],
-        afterSelections: [],
-    });
+    manager.pushUndoElement(
+        {
+            label,
+            versionBefore: version,
+            versionAfter: appliedVersion,
+            forwardEdits: [createTextEdit(createRange(0, 0, 0, 0), text)],
+            backwardEdits: inverseEdits,
+            beforeSelections: [],
+            afterSelections: [],
+        },
+        open,
+    );
 }
 
 describe("UndoManager: step tokens", () => {
@@ -119,25 +122,27 @@ describe("UndoManager: an open step (upstream edit stack element without a stop 
         expect(new UndoManager(new TextDocument("")).canJoinStep()).toBe(false);
     });
 
-    it("a pushed step is open until closeStep", () => {
+    it("a typed step is open until closeStep, any other step is closed", () => {
         const doc = new TextDocument("");
         const manager = new UndoManager(doc);
-        push(manager, doc, "typing", "a");
+        push(manager, doc, "typing", "a", true);
         expect(manager.canJoinStep()).toBe(true);
         manager.closeStep();
         expect(manager.canJoinStep()).toBe(false);
-        push(manager, doc, "typing", "b");
+        push(manager, doc, "typing", "b", true);
         expect(manager.canJoinStep()).toBe(true);
+        push(manager, doc, "paste", "c");
+        expect(manager.canJoinStep()).toBe(false);
     });
 
     it("undo and redo close the step they land on", () => {
         const doc = new TextDocument("");
         const manager = new UndoManager(doc);
-        push(manager, doc, "first", "a");
-        push(manager, doc, "second", "b");
+        push(manager, doc, "first", "a", true);
+        push(manager, doc, "second", "b", true);
         manager.undo();
         expect(manager.canJoinStep()).toBe(false);
-        push(manager, doc, "third", "c");
+        push(manager, doc, "third", "c", true);
         manager.undo();
         manager.redo();
         expect(manager.canJoinStep()).toBe(false);
@@ -146,7 +151,7 @@ describe("UndoManager: an open step (upstream edit stack element without a stop 
     it("the document moved past the step: it is not joined", () => {
         const doc = new TextDocument("");
         const manager = new UndoManager(doc);
-        push(manager, doc, "typing", "a");
+        push(manager, doc, "typing", "a", true);
         doc.applyEdits([createTextEdit(createRange(0, 0, 0, 0), "!")]);
         expect(manager.canJoinStep()).toBe(false);
     });

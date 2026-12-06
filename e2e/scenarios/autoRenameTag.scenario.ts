@@ -5,8 +5,7 @@ import { join } from "node:path";
 import {
     AUTO_RENAME_TAG_ID,
     showsEachOnce,
-    showsPair,
-    typeUntilRenamed,
+    waitForAutoRenameTagServer,
     writeAutoRenameTagProject,
 } from "../helpers/autoRenameTagFixture.ts";
 
@@ -19,6 +18,11 @@ import { defineScenario, type ScenarioDriver } from "./framework.ts";
 
 const projectRoot = join(tmpdir(), "diode-scenario-auto-rename-tag");
 const xmlFile = join(projectRoot, "note.xml");
+
+/** Whether the frame shows the pair `<name>` … `</name>`, each tag once. */
+function showsPair(text: string, name: string): boolean {
+    return showsEachOnce(text, [`<${name}>`, `</${name}>`]);
+}
 
 /** Presses `keys` at the caret inside the tag name `name`, each after the paired tag followed the one before. */
 async function editTagName(editor: ScenarioDriver, keys: readonly string[], name: string): Promise<void> {
@@ -50,15 +54,14 @@ export default defineScenario({
     },
     async run(editor) {
         await editor.waitForText((t) => t.includes("<span>x</span>"));
-        await editor.waitForReady();
+        await waitForAutoRenameTagServer(editor);
 
-        // The outer `<div>` (line 1) becomes `<division>`: its closing tag on line 6 follows, the inner pair stays. The
-        // first letter waits for the extension's language server; each next one for its rename, as a person types.
+        // The outer `<div>` (line 1) becomes `<division>`: its closing tag on line 6 follows, the inner pair stays. Each
+        // letter waits for its rename, as a person types: a much faster one races the extension's own server.
         await editor.sendKey("Ctrl+Home");
         await editor.sendKey("End");
         await editor.sendKey("ArrowLeft");
-        await typeUntilRenamed(editor, "i", (t) => showsPair(t, "divi"));
-        await editTagName(editor, ["s", "i", "o", "n"], "divi");
+        await editTagName(editor, ["i", "s", "i", "o", "n"], "div");
         await editor.waitForText((t) => showsEachOnce(t, ["<division>", "</division>", "<div>", "</div>"]));
         await editor.capture("opening-tag");
         // HTML completion may have opened on the typed name: it would take the arrows.

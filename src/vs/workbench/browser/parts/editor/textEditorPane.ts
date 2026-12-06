@@ -380,8 +380,8 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         this.component.typeText(text);
     }
 
-    public pushUndo(element: IUndoElement | undefined): void {
-        this.component.pushUndo(element);
+    public pushUndo(element: IUndoElement | undefined, typing = false): void {
+        this.component.pushUndo(element, typing);
     }
 
     public setIndentOptions(patch: { tabSize?: number; insertSpaces?: boolean }): void {

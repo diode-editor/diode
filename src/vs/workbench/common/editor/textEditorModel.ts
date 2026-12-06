@@ -283,6 +283,8 @@ export abstract class BaseTextEditorModel extends Disposable {
      */
     protected markSaved(alternativeVersionId = this.doc.alternativeVersionId): void {
         this.savedAlternativeVersionId = alternativeVersionId;
+        // Upstream pushes a stop on save: an edit after it does not join the step before.
+        this.undoManagerValue.closeStep();
         this.onDidMarkSavedEmitter.fire();
     }
 
@@ -390,7 +392,7 @@ export abstract class BaseTextEditorModel extends Disposable {
         const element = acting.applyEdits(edits, label, computeCursorState);
         if (element) {
             if (joins) this.undoManagerValue.joinUndoElement(element);
-            else this.undoManagerValue.pushUndoElement(element);
+            else this.undoManagerValue.pushUndoElement(element, undoStops.undoStopAfter === false);
         }
         if (undoStops.undoStopAfter !== false) this.undoManagerValue.closeStep();
         this.broadcastMarkDirty();

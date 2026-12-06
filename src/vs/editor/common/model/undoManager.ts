@@ -43,7 +43,8 @@ export class UndoManager {
     private readonly doc: ITextDocument;
     /**
      * Upstream's closed edit stack element: an edit without an undo stop before it joins the top step only while it
-     * is open. A pushed step is open (typing makes no stop after itself), undo, redo and {@link closeStep} close it.
+     * is open. Only typing and deleting a character leave their step open (upstream pushes no stop after them);
+     * any other step, undo, redo and {@link closeStep} close it.
      */
     private topClosed = true;
 
@@ -66,10 +67,11 @@ export class UndoManager {
         return this.redoStack.length > 0;
     }
 
-    public pushUndoElement(element: IUndoElement): void {
+    /** `open`: typing or deleting a character, which upstream leaves without a stop after it. */
+    public pushUndoElement(element: IUndoElement, open = false): void {
         this.undoStack.push(this.track(element, {}));
         this.redoStack.length = 0;
-        this.topClosed = false;
+        this.topClosed = !open;
         this.onDidPush?.(element);
     }
 

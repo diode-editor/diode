@@ -18,6 +18,10 @@ class TestModel extends SyntheticTextModel {
     public replaceUnsaved(text: string): void {
         this.replaceText(text, { unsaved: true });
     }
+
+    public save(): void {
+        this.markSaved();
+    }
 }
 
 function setup(): TestModel {
@@ -38,15 +42,18 @@ const insert = (
 const type = (model: TestModel, text: string): void => {
     const versionBefore = model.document.versionId;
     const { appliedVersion, inverseEdits } = model.document.applyEdits([createInsertEdit(0, 0, text)]);
-    model.undoManager.pushUndoElement({
-        label: "typing",
-        versionBefore,
-        versionAfter: appliedVersion,
-        forwardEdits: [createInsertEdit(0, 0, text)],
-        backwardEdits: inverseEdits,
-        beforeSelections: [],
-        afterSelections: [],
-    });
+    model.undoManager.pushUndoElement(
+        {
+            label: "typing",
+            versionBefore,
+            versionAfter: appliedVersion,
+            forwardEdits: [createInsertEdit(0, 0, text)],
+            backwardEdits: inverseEdits,
+            beforeSelections: [],
+            afterSelections: [],
+        },
+        true,
+    );
 };
 
 describe("BaseTextEditorModel — applyEditsIntoLastUndoStep", () => {
@@ -118,6 +125,24 @@ describe("BaseTextEditorModel — undo stops", () => {
         expect(model.getText()).toBe("21x");
         model.undo();
         expect(model.getText()).toBe("x");
+    });
+
+    it("an edit with no stop after it leaves its step open", () => {
+        const model = setup();
+        insert(model, "1", { undoStopAfter: false });
+        insert(model, "2", { undoStopBefore: false, undoStopAfter: false });
+        insert(model, "3", { undoStopBefore: false });
+        model.undo();
+        expect(model.getText()).toBe("x");
+    });
+
+    it("a save closes the step: the edit after it starts its own", () => {
+        const model = setup();
+        type(model, "1");
+        model.save();
+        insert(model, "2", { undoStopBefore: false });
+        model.undo();
+        expect(model.getText()).toBe("1x");
     });
 
     it("after an undo the edit without a stop before it starts its own step", () => {

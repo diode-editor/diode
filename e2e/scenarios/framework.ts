@@ -25,6 +25,8 @@ export interface ScenarioDriver {
     captureFrame(): Promise<GridSnapshot>;
     /** Text on screen is not readiness: extensions start after the text and highlight frames, as in vscode. */
     waitForReady(timeoutMs?: number): Promise<void>;
+    /** Output channel text, by id or label; rejects while the channel does not exist. */
+    getOutput(channel: string): Promise<string>;
     getDocument(): Promise<GetDocumentResult>;
     waitForNode(selector: string, opts?: { timeoutMs?: number; intervalMs?: number }): Promise<NodeSnapshot>;
     /** The node's `inspectState()`; for what the frame does not show, such as folding regions computed after a delay. */
@@ -128,6 +130,7 @@ export async function runScenario(spec: ScenarioSpec): Promise<CapturedShot[]> {
         waitForText: (predicate, opts) => session.waitForText(predicate, opts),
         captureFrame: () => session.captureFrame(),
         waitForReady: (timeoutMs) => session.waitForReady(timeoutMs),
+        getOutput: (channel) => session.getOutput(channel),
         getDocument: () => session.getDocument(),
         waitForNode: (selector, opts) => session.waitForNode(selector, opts),
         waitForState: (selector, predicate, opts) => session.waitForState(selector, predicate, opts),

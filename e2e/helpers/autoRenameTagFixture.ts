@@ -1,9 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
-
-import { frameToText } from "./frame.ts";
 import { waitUntil } from "./waitFor.ts";
 
 // formulahendry.auto-rename-tag from the registry: pure JS, its language server is a node script inside the vsix. On
@@ -23,44 +20,23 @@ export function writeAutoRenameTagProject(dir: string): string {
 }
 
 /** What both the marketplace check's session and a scenario's driver offer. */
-interface IKeyDriver {
-    sendKey(name: string): Promise<void>;
-    captureFrame(): Promise<GridSnapshot>;
+interface IOutputDriver {
+    getOutput(channel: string): Promise<string>;
 }
 
 /**
- * Types `char` at the caret and waits until the frame shows `expected`, the paired tag renamed by the extension. The
- * extension activates on `*` but answers only once its language server is up: an edit made before that renames
- * nothing, so the char is taken back with Backspace and typed again until the server answers.
+ * Waits for the extension's language server: it activates on `*`, but an edit made before its server is up renames
+ * nothing. The server says so in the extension's output channel.
  */
-export async function typeUntilRenamed(
-    driver: IKeyDriver,
-    char: string,
-    expected: (text: string) => boolean,
-    timeoutMs = 60_000,
-): Promise<GridSnapshot> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-        await driver.sendKey(char);
-        try {
-            return await waitUntil(
-                () => driver.captureFrame(),
-                (frame) => expected(frameToText(frame)),
-                { describe: "the paired tag renamed", timeoutMs: 5_000, intervalMs: 200 },
-            );
-        } catch (err) {
-            if (Date.now() > deadline) throw err;
-            await driver.sendKey("Backspace");
-        }
-    }
+export async function waitForAutoRenameTagServer(driver: IOutputDriver): Promise<void> {
+    await waitUntil(
+        () => driver.getOutput("Auto Rename Tag").catch(() => ""),
+        (text) => text.includes("Auto Rename Tag has been initialized."),
+        { describe: "the Auto Rename Tag server", timeoutMs: 60_000, intervalMs: 200 },
+    );
 }
 
 /** Whether each of `parts` occurs in `text` exactly once (`<div>` is not a part of `</div>`). */
 export function showsEachOnce(text: string, parts: readonly string[]): boolean {
     return parts.every((part) => text.split(part).length === 2);
-}
-
-/** Whether the frame shows the pair `<name>` … `</name>`, each tag once. */
-export function showsPair(text: string, name: string): boolean {
-    return showsEachOnce(text, [`<${name}>`, `</${name}>`]);
 }

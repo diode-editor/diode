@@ -7,7 +7,7 @@ import { createEditorPane } from "../../../../TestUtils/TextEditorPaneFactory.ts
 import { Uri } from "../../../base/common/uri.ts";
 import { createRange } from "../../../editor/common/core/iRange.ts";
 import { createCursorSelection, createSelection } from "../../../editor/common/core/iSelection.ts";
-import { createTextEdit } from "../../../editor/common/core/iTextEdit.ts";
+import { createInsertEdit, createTextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import { LanguageFeatureRegistry } from "../../../editor/common/languageFeatureRegistry.ts";
 import type { OnTypeFormattingEditProvider } from "../../../editor/common/languages/iFormattingSource.ts";
 import { NULL_LANGUAGE_SERVICE } from "../../../editor/common/languages/iLanguageService.ts";
@@ -150,6 +150,39 @@ describe("EditorEditActions — deletion mutates the real document", () => {
         editor.viewState.selections = [createCursorSelection(0, 4)];
         exec(deleteWordRightAction);
         expect(editor.getText()).toBe("word");
+    });
+});
+
+describe("EditorEditActions — an edit without an undo stop before it (Auto Rename Tag after each key)", () => {
+    /** The extension's edit: the end of the last line, no stop on either side. */
+    const extensionEdit = (editor: ReturnType<typeof openEditor>["editor"]): void => {
+        const lines = editor.getText().split("\n");
+        const end = createInsertEdit(lines.length - 1, lines[lines.length - 1].length, "!");
+        editor.applyExternalEdits([end], "extension edit", undefined, {
+            undoStopBefore: false,
+            undoStopAfter: false,
+        });
+    };
+
+    it("joins the step of a typed character, Enter or a deleted character: one undo takes back both", () => {
+        for (const key of ["x", "\n", "deleteLeft", "deleteRight"] as const) {
+            const { editor, exec } = openEditor("ab cd");
+            editor.viewState.selections = [createCursorSelection(0, 2)];
+            if (key === "x" || key === "\n") editor.typeText(key);
+            else exec(key === "deleteLeft" ? deleteLeftAction : deleteRightAction);
+            extensionEdit(editor);
+            editor.undo();
+            expect(editor.getText(), key).toBe("ab cd");
+        }
+    });
+
+    it("does not join a word deletion: upstream closes that step", () => {
+        const { editor, exec } = openEditor("ab cd");
+        editor.viewState.selections = [createCursorSelection(0, 2)];
+        exec(deleteWordLeftAction);
+        extensionEdit(editor);
+        editor.undo();
+        expect(editor.getText()).toBe(" cd");
     });
 });
 

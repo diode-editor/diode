@@ -29,7 +29,7 @@ import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/b
 import {
     AUTO_RENAME_TAG_ID,
     showsEachOnce,
-    typeUntilRenamed,
+    waitForAutoRenameTagServer,
     writeAutoRenameTagProject,
 } from "../helpers/autoRenameTagFixture.ts";
 import { BLACK_FORMATTED, BLACK_ID, BLACK_SETTINGS, writeBlackProject } from "../helpers/blackFixture.ts";
@@ -2378,6 +2378,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             const { session } = app;
             try {
                 await session.waitForText((t) => t.includes("<span>x</span>"), { timeoutMs: 40_000 });
+                await waitForAutoRenameTagServer(session);
                 // The caret before `>` of the inner `<div>` (line 3).
                 await session.key("Ctrl+Home");
                 await session.key("ArrowDown");
@@ -2385,7 +2386,10 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.key("End");
                 await session.key("ArrowLeft");
                 // The inner pair is renamed, the outer one keeps its name.
-                await typeUntilRenamed(session, "x", (t) => showsEachOnce(t, ["<div>", "</div>", "<divx>", "</divx>"]));
+                await session.key("x");
+                await session.waitForText((t) => showsEachOnce(t, ["<div>", "</div>", "<divx>", "</divx>"]), {
+                    timeoutMs: 10_000,
+                });
             } finally {
                 await app.dispose();
             }
