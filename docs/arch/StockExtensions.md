@@ -274,6 +274,10 @@
   `javascript.suggest.paths: false`. Ключи `js/ts.suggest.paths` (и устаревшие `javascript.*`/`typescript.*`) теперь
   есть у `diode-lsp-typescript`: middleware выбрасывает пункты `File`/`Folder`. `external module name` эталон тоже
   выбрасывает, но typescript-language-server даёт ему kind `Module`, как и namespace, — имена пакетов остаются.
+  Ключ, добавленный или убранный на ходу со значением по умолчанию (`"js/ts.suggest.paths": true` рядом с
+  `typescript.suggest.paths: false`), не доходил до extension host: изменение считалось по слитой модели, а она не
+  меняется. Теперь `ConfigurationSnapshot.changeFrom` сравнивает каждый слой, как `compareAndUpdate*Configuration`
+  эталона, и `inspect()` в расширении видит ключ сразу.
   Смоук — `"./` в `.js` при `js/ts.suggest.paths: false`: каждый пункт один раз, вход в `lib/`, маппинг `@shared`.
 - **`ms-vscode.makefile-tools`** (#1323, сайт#90) — Makefile Tools 0.12.17, universal, **`partial`**, гейт
   `engines.diode: ">=0.22.1"`. Работает на `make` и компиляторе машины (на раннере CI оба есть, без них кейс

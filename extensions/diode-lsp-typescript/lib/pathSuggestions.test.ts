@@ -17,7 +17,7 @@ function settings(
             (section === "js/ts" && key === "suggest.paths" ? inspected : undefined) as
                 | IInspectedSetting<T>
                 | undefined,
-        get: <T>(key: string, fallback: T): T => (values[`${section}.${key}`] as T | undefined) ?? fallback,
+        get: (key: string): unknown => values[`${section}.${key}`],
     });
 }
 
@@ -32,6 +32,19 @@ describe("diode-lsp-typescript — `suggest.paths`", () => {
         expect(pathSuggestionsEnabled(settings(values), "javascriptreact")).toBe(false);
         expect(pathSuggestionsEnabled(settings(values), "typescript")).toBe(true);
         expect(pathSuggestionsEnabled(settings(values), "typescriptreact")).toBe(true);
+    });
+
+    it("a TS plugin's language (vue) reads `javascript.*`", () => {
+        expect(pathSuggestionsEnabled(settings({ "javascript.suggest.paths": false }), "vue")).toBe(false);
+    });
+
+    it("no inspect result (an unknown key): the language's key decides", () => {
+        const values = { "javascript.suggest.paths": false };
+        const withoutInspect = (section: string): ISectionSettings => ({
+            ...settings(values)(section),
+            inspect: () => undefined,
+        });
+        expect(pathSuggestionsEnabled(withoutInspect, "javascript")).toBe(false);
     });
 
     it("`js/ts.suggest.paths` set anywhere wins over the language's key", () => {

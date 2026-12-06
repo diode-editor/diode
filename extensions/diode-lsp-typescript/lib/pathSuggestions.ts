@@ -10,25 +10,20 @@ export interface IInspectedSetting<T> {
 /** What `vscode.workspace.getConfiguration(section, document)` gives. */
 export interface ISectionSettings {
     inspect<T>(key: string): IInspectedSetting<T> | undefined;
-    get<T>(key: string, fallback: T): T;
+    get(key: string): unknown;
 }
 
 /**
  * Upstream `CompletionConfiguration.pathSuggestions`: `js/ts.suggest.paths` when the user set it, otherwise the
- * deprecated `javascript.suggest.paths` / `typescript.suggest.paths` of the document's language.
+ * deprecated `javascript.suggest.paths` / `typescript.suggest.paths` of the document's language (`javascript` for a
+ * TS plugin's language, such as `vue`). On unless set to `false`, the default of all three.
  */
 export function pathSuggestionsEnabled(section: (name: string) => ISectionSettings, languageId: string): boolean {
-    const unifiedSection = section("js/ts");
-    const unified = unifiedSection.inspect<boolean>("suggest.paths");
-    if (
-        unified !== undefined &&
-        (unified.globalValue !== undefined ||
-            unified.workspaceValue !== undefined ||
-            unified.workspaceFolderValue !== undefined)
-    ) {
-        return unifiedSection.get("suggest.paths", true);
-    }
-    return section(projectTypeForLanguage(languageId) ?? "javascript").get("suggest.paths", true);
+    const unified = section("js/ts");
+    const { globalValue, workspaceValue, workspaceFolderValue } = unified.inspect<boolean>("suggest.paths") ?? {};
+    const userSet = globalValue !== undefined || workspaceValue !== undefined || workspaceFolderValue !== undefined;
+    const chosen = userSet ? unified : section(projectTypeForLanguage(languageId) ?? "javascript");
+    return chosen.get("suggest.paths") !== false;
 }
 
 /**

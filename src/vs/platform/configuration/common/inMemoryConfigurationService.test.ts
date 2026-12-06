@@ -56,14 +56,26 @@ describe("InMemoryConfigurationService", () => {
         expect(events[0].affectsConfiguration("editor")).toBe(true);
     });
 
-    it("writing the same value fires no event", async () => {
-        const service = new InMemoryConfigurationService(registry());
+    it("writing the value the layer already holds fires no event", async () => {
+        const service = new InMemoryConfigurationService(registry(), { "editor.tabSize": 4 });
         const events: IConfigurationChangeEvent[] = [];
         service.onDidChangeConfiguration((event) => events.push(event));
 
         await service.updateValue("editor.tabSize", 4);
 
         expect(events).toEqual([]);
+    });
+
+    it("adding or removing a key that keeps the effective value fires an event: inspect() sees the layer change", async () => {
+        const service = new InMemoryConfigurationService(registry());
+        const events: IConfigurationChangeEvent[] = [];
+        service.onDidChangeConfiguration((event) => events.push(event));
+
+        await service.updateValue("editor.tabSize", 4);
+        await service.updateValue("editor.tabSize", undefined);
+
+        expect(events.map((event) => event.affectedKeys)).toEqual([["editor.tabSize"], ["editor.tabSize"]]);
+        expect(service.get("editor.tabSize")).toBe(4);
     });
 
     it("an object is replaced as a whole, as in settings.json, not merged with the previous one", async () => {

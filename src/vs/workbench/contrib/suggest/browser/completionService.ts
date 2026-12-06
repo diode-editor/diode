@@ -355,7 +355,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             return { asked, notAsked: group.filter((provider) => !asked.includes(provider)) };
         });
         // A retrigger keeps the items of the providers it doesn't ask again; they count for their group.
-        const kept = new Set(retrigger ? this.providerOf.values() : []);
+        const kept: ReadonlySet<CompletionItemProvider> = retrigger ? new Set(this.providerOf.values()) : new Set();
         const ticket = this.latest.start();
         this.requestCaret = active;
         // No response deadline (like upstream): a language server on a cold start takes seconds, and an
@@ -379,15 +379,14 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             ticket.token,
         );
         if (ticket.isStale()) return;
-        // The kept items of a group past the one that answered were never reached. `close()` cancels the ticket, so
-        // the items asked about before the wait are still the popup's.
+        // The kept items of a group past the one that answered were never reached. A retrigger comes with its trigger
+        // character, so the snippets are never asked again and keep theirs. `close()` cancels the ticket, so the items
+        // looked at before the wait are still the popup's.
         const reused = retrigger
             ? this.reusableItems(
                   [
-                      ...(plan.at(result.group)?.notAsked ?? []),
-                      ...(snippets === undefined && this.snippetSuggestSupport !== undefined
-                          ? [this.snippetSuggestSupport]
-                          : []),
+                      ...plan.slice(result.group, result.group + 1).flatMap((group) => group.notAsked),
+                      this.snippetSuggestSupport,
                   ],
                   active,
               )
@@ -941,7 +940,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      * retrigger, accept counts the typed characters from it. Buffer words are not in `providerOf` and are not
      * kept: they never contain the non-word trigger character, so the filter has already hidden them.
      */
-    private reusableItems(providers: readonly CompletionItemProvider[], caret: IPosition): IReusedItems {
+    private reusableItems(providers: readonly (CompletionItemProvider | undefined)[], caret: IPosition): IReusedItems {
         const from = assertReturnsDefined(this.triggerCaret);
         const items: ICoreCompletionItem[] = [];
         const providerOf = new Map<ICoreCompletionItem, CompletionItemProvider>();

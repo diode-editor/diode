@@ -47,6 +47,8 @@ describe("glob", () => {
         expect(matchGlob("[tj]sconfig.json", "tsconfig.json")).toBe(true);
         expect(matchGlob("[tj]sconfig.json", "jsconfig.json")).toBe(true);
         expect(matchGlob("[tj]sconfig.json", "xsconfig.json")).toBe(false);
+        // The closing `]` ends the set, it is not a member.
+        expect(matchGlob("[tj]sconfig.json", "]sconfig.json")).toBe(false);
         expect(matchGlob("[0-9].ts", "5.ts")).toBe(true);
         expect(matchGlob("[0-9].ts", "a.ts")).toBe(false);
         // `!` or `^` first negates; elsewhere `^` is literal.

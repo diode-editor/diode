@@ -19,10 +19,7 @@ const registry = new ConfigurationRegistry([
 
 function snapshot(settings: Record<string, unknown>): ConfigurationSnapshot {
     return new ConfigurationSnapshot(
-        ConfigurationModel.merge(
-            ConfigurationModel.fromRaw(registry.getDefaultConfiguration()),
-            ConfigurationModel.fromRaw(settings),
-        ),
+        [ConfigurationModel.fromRaw(registry.getDefaultConfiguration()), ConfigurationModel.fromRaw(settings)],
         registry.getConfigurationProperties(),
     );
 }
