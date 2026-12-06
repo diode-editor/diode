@@ -28,7 +28,9 @@ import { ProductIconServiceDIToken } from "../../../../platform/theme/common/pro
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { Component } from "../../../browser/component.ts";
+import { FIELD_ICON_WIDTH, FieldIconElement } from "../../../browser/parts/views/fieldIconElement.ts";
 import { HeaderBodyViewElement } from "../../../browser/parts/views/headerBodyViewElement.ts";
+import { UnderlineElement } from "../../../browser/parts/views/underlineElement.ts";
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import type { IViewWelcomeBlock } from "../../../browser/parts/views/viewWelcomeElement.ts";
@@ -54,7 +56,6 @@ import {
     type ISearchRowStyles,
 } from "./searchResultRows.ts";
 import { buildSearchTree, type SearchTreeNode } from "./searchResultTree.ts";
-import { UnderlineElement } from "./underlineElement.ts";
 
 export const SearchComponentDIToken = token<SearchComponent>("SearchComponent");
 
@@ -473,21 +474,15 @@ export class SearchComponent extends Component implements IContextKeyContributor
     /** include/exclude start under the query text, past the column of the search icon. */
     private buildIndentedRow(input: InputElement): HFlexElement {
         const row = new HFlexElement();
-        row.addChild(new FillerElement(), { width: hflexFixed(2), height: 1 });
+        row.addChild(new FillerElement(), { width: hflexFixed(FIELD_ICON_WIDTH), height: 1 });
         row.addChild(input, { width: hflexFill(), height: 1 });
         return row;
     }
 
     private buildQueryRow(): HFlexElement {
         const row = new HFlexElement();
-        const prompt = new TextLabelElement(this.icons.codicon("search"));
-        prompt.setColors("descriptionForeground", INHERITED_BG);
-        this.register(
-            this.icons.onDidChange(() => {
-                prompt.setText(this.icons.codicon("search"));
-            }),
-        );
-        row.addChild(prompt, { width: hflexFixed(2), height: 1 });
+        const prompt = this.register(new FieldIconElement(this.icons, "search"));
+        row.addChild(prompt, { width: hflexFixed(FIELD_ICON_WIDTH), height: 1 });
         row.addChild(this.queryInput, { width: hflexFill(), height: 1 });
         row.addChild(this.caseButton, { width: hflexFit(), height: 1 });
         row.addChild(this.wordButton, { width: hflexFit(), height: 1 });

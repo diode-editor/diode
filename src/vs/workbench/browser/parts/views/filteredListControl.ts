@@ -6,7 +6,9 @@ import { ListViewElement } from "@tuidom/elements/list/listViewElement";
 import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
+import type { FieldIconElement } from "./fieldIconElement.ts";
 import { HeaderBodyViewElement } from "./headerBodyViewElement.ts";
+import { underlinedField } from "./underlineElement.ts";
 
 export interface IFilteredListOptions {
     readonly viewId: string;
@@ -18,6 +20,8 @@ export interface IFilteredListOptions {
     readonly rowSeparatorColor?: StyleColor;
     /** `workbench.list.openMode`, read on every click. */
     readonly openOnSingleClick?: () => boolean;
+    /** The Search look: this icon, no field background, a line under the field (Extensions). */
+    readonly icon?: FieldIconElement;
 }
 
 /**
@@ -52,7 +56,8 @@ export class FilteredListControl {
             this.onActivateRow?.(rowId);
         };
 
-        const header = new PaddingContainerElement(this.input, { left: 1, right: 1 });
+        const field = options.icon === undefined ? this.input : underlinedField(options.icon, this.input);
+        const header = new PaddingContainerElement(field, { left: 1, right: 1 });
         const root = new HeaderBodyViewElement(header, new ScrollBarDecorator(this.list));
         root.id = options.viewId;
         this.view = root;

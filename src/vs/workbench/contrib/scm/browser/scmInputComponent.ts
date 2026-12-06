@@ -1,6 +1,5 @@
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { InputElement } from "@tuidom/elements/inputbox/inputElement";
-import { FillerElement } from "@tuidom/elements/layout/fillerElement";
 import { PaddingContainerElement } from "@tuidom/elements/layout/paddingContainerElement";
 import { VFlexElement, vflexFit, vflexFixed } from "@tuidom/elements/layout/vFlexElement";
 
@@ -20,8 +19,15 @@ import type { ProgressService } from "../../../../platform/progress/common/progr
 import { ProgressServiceDIToken } from "../../../../platform/progress/common/progressService.ts";
 import type { IStateService } from "../../../../platform/state/common/iStateService.ts";
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
+import {
+    type IProductIconService,
+    NERD_FONT_ICONS,
+    ProductIconServiceDIToken,
+} from "../../../../platform/theme/common/productIconService.ts";
 import { Component } from "../../../browser/component.ts";
 import { ActionButtonElement } from "../../../browser/parts/views/actionButtonElement.ts";
+import { FieldIconElement } from "../../../browser/parts/views/fieldIconElement.ts";
+import { UNDERLINED_FIELD_HEIGHT, underlinedField } from "../../../browser/parts/views/underlineElement.ts";
 import { SCM_INPUT_MESSAGE_STATE } from "../../../common/stateKeys.ts";
 import { SCM_CHANGES_VIEW_ID } from "../common/scmViews.ts";
 
@@ -33,7 +39,7 @@ import { ScmRepoStateServiceDIToken } from "./repoStateService.ts";
 export const ScmInputComponentDIToken = token<ScmInputComponent>("ScmInputComponent");
 
 /**
- * Field, gap, button, bottom padding. No top padding: the CHANGES section header
+ * Field, its underline, button, bottom padding. No top padding: the CHANGES section header
  * already sets the block apart, a second blank line looked like a gap to nowhere.
  */
 export const SCM_INPUT_HEIGHT = 4;
@@ -86,6 +92,7 @@ export class ScmInputComponent extends Component implements IContextKeyContribut
         ProgressServiceDIToken,
         KeybindingRegistryDIToken,
         ContextKeyServiceDIToken,
+        ProductIconServiceDIToken,
     ] as const;
 
     public readonly input = new ScmCommitInputElement();
@@ -102,6 +109,7 @@ export class ScmInputComponent extends Component implements IContextKeyContribut
         private readonly progress: ProgressService,
         private readonly keybindings: KeybindingRegistry,
         private readonly contextKeys: ContextKeyService,
+        icons: IProductIconService = NERD_FONT_ICONS,
     ) {
         super();
         this.register(
@@ -121,9 +129,9 @@ export class ScmInputComponent extends Component implements IContextKeyContribut
         };
 
         const stack = new VFlexElement();
-        stack.addChild(this.input, { height: vflexFit(), width: "fill" });
-        // The layout model has no gap concept: the gap is a filler with inherited background.
-        stack.addChild(new FillerElement(), { height: vflexFixed(1), width: "fill" });
+        // The underline is the gap before the button: the field looks like the Search query.
+        const field = underlinedField(this.register(new FieldIconElement(icons, "git-commit")), this.input);
+        stack.addChild(field, { height: vflexFixed(UNDERLINED_FIELD_HEIGHT), width: "fill" });
         stack.addChild(this.actionButton, { height: vflexFit(), width: "fill" });
         this.view = new PaddingContainerElement(stack, { left: 1, right: 1, top: 0, bottom: 1 });
         this.view.id = "scmInputBox";

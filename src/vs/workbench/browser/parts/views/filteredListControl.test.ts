@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
+import { StaticProductIconService } from "../../../../platform/theme/common/productIconService.ts";
 
+import { FieldIconElement } from "./fieldIconElement.ts";
 import { FilteredListControl } from "./filteredListControl.ts";
 
 function make(): FilteredListControl {
@@ -108,6 +110,32 @@ describe("FilteredListControl — frame", () => {
         expect(screen).toContain("Second row");
         expect(control.view.id).toBe("testView");
         expect(control.list.id).toBe("testList");
+    });
+
+    it("without an icon the field keeps its plain look: no icon, no line, the list right under it", () => {
+        const control = make();
+        appendRow(control, "row-1", "First row");
+
+        const lines = renderElement(control.view, 30, 4, { themeVars: true }).screenToString().split("\n");
+
+        expect(lines[0].trimEnd()).toBe(" Search Things");
+        expect(lines[1].trimEnd()).toBe("First row");
+    });
+
+    it("with an icon the field takes the Search look: the icon, then a line, then the list", () => {
+        const control = new FilteredListControl({
+            viewId: "testView",
+            listId: "testList",
+            placeholder: "Search Things",
+            icon: new FieldIconElement(new StaticProductIconService(false), "search"),
+        });
+        appendRow(control, "row-1", "First row");
+
+        const lines = renderElement(control.view, 30, 4, { themeVars: true }).screenToString().split("\n");
+
+        expect(lines[0].trimEnd()).toBe(" ⚲ Search Things");
+        expect(lines[1]).toBe(` ${"─".repeat(28)} `);
+        expect(lines[2].trimEnd()).toBe("First row");
     });
 
     it("showPlaceholderRow yields an empty-state placeholder row", () => {

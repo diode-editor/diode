@@ -9,8 +9,14 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import {
+    type IProductIconService,
+    NERD_FONT_ICONS,
+    ProductIconServiceDIToken,
+} from "../../../../platform/theme/common/productIconService.ts";
 import { Component } from "../../../browser/component.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
+import { FieldIconElement } from "../../../browser/parts/views/fieldIconElement.ts";
 import { FilteredListControl } from "../../../browser/parts/views/filteredListControl.ts";
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
@@ -72,6 +78,7 @@ export class ExtensionsComponent extends Component {
         ExtensionsEditorTargetDIToken,
         ExtensionPageActionsDIToken,
         IConfigurationServiceDIToken,
+        ProductIconServiceDIToken,
     ] as const;
 
     private readonly control: FilteredListControl;
@@ -89,6 +96,7 @@ export class ExtensionsComponent extends Component {
         private readonly editorTarget: IExtensionsEditorTarget,
         private readonly pageActions: IExtensionPageActions,
         configurationService: IConfigurationService,
+        icons: IProductIconService = NERD_FONT_ICONS,
     ) {
         super();
 
@@ -100,6 +108,7 @@ export class ExtensionsComponent extends Component {
             placeholder: "Search Extensions",
             rowSeparatorColor: ROW_SEPARATOR,
             openOnSingleClick,
+            icon: this.register(new FieldIconElement(icons, "search")),
         });
         this.list = this.control.list;
         this.control.view.style = { fg: "sideBar.foreground", bg: "sideBar.background" };

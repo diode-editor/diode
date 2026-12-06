@@ -42,6 +42,8 @@ function change(overrides: Partial<IScmChange> = {}): IScmChange {
 }
 
 const WIDTH = 20;
+/** One column after the letter keeps it off the edge, in line with the group's count. */
+const STATUS_X = WIDTH - 2;
 
 describe("scmChangeRows — file row", () => {
     it("row id is the caller-provided rowId (id convention lives in the component)", () => {
@@ -49,13 +51,13 @@ describe("scmChangeRows — file row", () => {
         expect(parts.root.id).toBe("scmRow-worktree-src-a-ts");
     });
 
-    it("shows the label and the right-aligned status letter, without the Open File button", () => {
+    it("shows the label and the status letter a column off the right edge, without the Open File button", () => {
         const parts = buildFileRow("row", change(), "src/a.ts", STYLES, () => undefined);
         const backend = renderElement(parts.root, WIDTH, 1);
 
         expect(backend.getTextAt(new Point(0, 0), 8)).toBe("src/a.ts");
-        expect(backend.getTextAt(new Point(WIDTH - 1, 0), 1)).toBe("M");
-        expect(backend.getFgAt(new Point(WIDTH - 1, 0))).toBe(MODIFIED);
+        expect(backend.getTextAt(new Point(STATUS_X - 1, 0), 3)).toBe(" M ");
+        expect(backend.getFgAt(new Point(STATUS_X, 0))).toBe(MODIFIED);
         expect(backend.getFgAt(new Point(0, 0))).toBe(MODIFIED);
         // At rest the button is absent entirely — its columns go to the name.
         expect(backend.getTextAt(new Point(0, 0), WIDTH - 1)).not.toContain(OPEN_FILE_GLYPH);
@@ -67,10 +69,11 @@ describe("scmChangeRows — file row", () => {
         activate(parts);
         const backend = renderElement(parts.root, WIDTH, 1);
 
-        const buttonX = WIDTH - 1 - OPEN_FILE_BUTTON_WIDTH;
+        // Between the name and the letter's gap.
+        const buttonX = STATUS_X - 1 - OPEN_FILE_BUTTON_WIDTH;
         expect(backend.getTextAt(new Point(buttonX, 0), OPEN_FILE_BUTTON_WIDTH)).toBe(` ${OPEN_FILE_GLYPH} `);
         expect(parts.openButton.layoutSize.width).toBe(OPEN_FILE_BUTTON_WIDTH);
-        expect(backend.getTextAt(new Point(WIDTH - 1, 0), 1)).toBe("M");
+        expect(backend.getTextAt(new Point(STATUS_X, 0), 1)).toBe("M");
     });
 
     it("hides the button again once the row stops being active", () => {
@@ -90,7 +93,7 @@ describe("scmChangeRows — file row", () => {
 
         expect(backend.getTextAt(new Point(0, 0), 8)).toBe("src/a.ts");
         expect(backend.getFgAt(new Point(0, 0))).not.toBe(MODIFIED);
-        expect(backend.getFgAt(new Point(WIDTH - 1, 0))).not.toBe(MODIFIED);
+        expect(backend.getFgAt(new Point(STATUS_X, 0))).not.toBe(MODIFIED);
     });
 
     it("formatFileRow restyles in place on theme change", () => {
@@ -102,7 +105,23 @@ describe("scmChangeRows — file row", () => {
         const backend = renderElement(parts.root, WIDTH, 1);
 
         expect(backend.getFgAt(new Point(0, 0))).toBe(NEW);
-        expect(backend.getFgAt(new Point(WIDTH - 1, 0))).toBe(NEW);
+        expect(backend.getFgAt(new Point(STATUS_X, 0))).toBe(NEW);
+    });
+
+    it("a long name is cut before the gap: the letter never touches it", () => {
+        const label = "src/aVeryLongFileName.ts";
+        const parts = buildFileRow("row", change(), label, STYLES, () => undefined);
+        const backend = renderElement(parts.root, WIDTH, 1);
+
+        expect(backend.getTextAt(new Point(0, 0), WIDTH)).toBe(`${label.slice(0, WIDTH - 3)} M `);
+    });
+
+    it("the letter stands in line with the group's count", () => {
+        const file = renderElement(buildFileRow("row", change(), "src/a.ts", STYLES, () => undefined).root, WIDTH, 1);
+        const group = renderElement(buildGroupRow("g", "Changes", 4), WIDTH, 1);
+
+        expect(file.getTextAt(new Point(STATUS_X, 0), 1)).toBe("M");
+        expect(group.getTextAt(new Point(STATUS_X, 0), 1)).toBe("4");
     });
 
     it("button consumes click (calls onOpenFile) and dblclick (no-op)", () => {

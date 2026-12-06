@@ -9,6 +9,7 @@ import type { MockTerminalBackend } from "@tuidom/testing/mockTerminalBackend";
 import { describe, expect, it } from "vitest";
 
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
+import { createSwitchableIcons } from "../../../../../TestUtils/switchableIcons.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import {
@@ -317,15 +318,45 @@ describe("ExtensionsComponent", () => {
         ]);
         const lines = render(make(service)).screenToString().split("\n");
 
-        // Line 0 is the search box; the entries keep a one-column gutter.
-        expect(lines.slice(1, 4).map((l) => l.trimEnd())).toEqual([" Acme Tools  1.0.0", " Tools for acme", " acme"]);
-        expect(lines[4]).toMatch(/^─{10}/);
-        expect(lines[5].trimEnd()).toBe(" Other Thing  1.0.0");
+        // Lines 0-1 are the search box and its underline; the entries keep a one-column gutter.
+        expect(lines.slice(2, 5).map((l) => l.trimEnd())).toEqual([" Acme Tools  1.0.0", " Tools for acme", " acme"]);
+        expect(lines[5]).toMatch(/^─{10}/);
+        expect(lines[6].trimEnd()).toBe(" Other Thing  1.0.0");
+    });
+
+    it("the search box looks like Search: an icon, no fill, a line under it, the first entry right below", () => {
+        const service = new FakeService([entry({ id: "acme.tools", displayName: "Acme Tools" })]);
+        const screen = render(make(service), 28);
+        const lines = screen.screenToString().split("\n");
+
+        expect(lines.slice(0, 3)).toEqual([
+            " \uEA6D Search Extensions        ",
+            ` ${"\u2500".repeat(26)} `,
+            expect.stringMatching(/^ Acme Tools {2}1\.0\.0 +$/u),
+        ]);
+        expect(screen.getBgAt(new Point(3, 0))).toBe(screen.getBgAt(new Point(0, 0)));
+        expect(screen.getFgAt(new Point(1, 1))).not.toBe(screen.getFgAt(new Point(1, 2)));
+    });
+
+    it("the search icon follows the Nerd Font setting live", async () => {
+        const { icons, set } = createSwitchableIcons(true);
+        const component = new ExtensionsComponent(
+            new FakeService([]),
+            NULL_VIEWS_SERVICE,
+            fakeTarget().target,
+            PAGE_ACTIONS,
+            fakeConfiguration().service,
+            icons,
+        );
+        const firstRow = (): string => render(component).screenToString().split("\n")[0];
+        expect(firstRow()).toMatch(/^ \uEA6D Search Extensions/u);
+        await set(false);
+        expect(firstRow()).toMatch(/^ \u26b2 Search Extensions/u);
     });
 
     it("the separator is dimmer than the entries", () => {
         const screen = render(make(new FakeService([entry({ id: "acme.tools", displayName: "Acme Tools" })])));
-        expect(screen.getFgAt(new Point(5, 4))).not.toBe(screen.getFgAt(new Point(1, 1)));
+        expect(screen.getFgAt(new Point(5, 5))).not.toBe(screen.getFgAt(new Point(1, 2)));
     });
 
     it("a click on a lower line of an entry selects the whole entry", () => {
@@ -380,7 +411,7 @@ describe("ExtensionsComponent", () => {
         const lines = render(make(new FakeService([])))
             .screenToString()
             .split("\n");
-        expect(lines[1].startsWith(" No extensions found")).toBe(true);
+        expect(lines[2].startsWith(" No extensions found")).toBe(true);
     });
 
     it("an entry's first line carries its own id for the inspector", () => {
