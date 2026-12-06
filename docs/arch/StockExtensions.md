@@ -221,6 +221,19 @@
   контекстном меню; «Run Java из палитры» спеки проверяется через ▾. `registerTerminalLinkProvider` — no-op с прошлых
   задач, LM-инструменты игнорируются (единственный пункт `limits`). Смоук — code lens, F9 и F5 без `launch.json`,
   остановка в `App.add(int,int)` с `a`, `b` в VARIABLES; демо — `java-debug`.
+- **`vscjava.vscode-java-test`** (#1328, сайт#96) — Test Runner for Java 0.47.0, universal, **`partial`**, гейт
+  `engines.diode: ">=0.22.0"` (зависимость `vscode-java-debug` требует 0.21.1, проверено на выпущенном 0.22.0),
+  правок Diode не понадобилось. `redhat.java` и `vscode-java-debug` объявлены в `extensionDependencies` — установка
+  по id тянет обе из реестра. Open VSX пишет лицензию `None`, в `LICENSE.txt` vsix — MIT. JUnit 5 фикстура берёт
+  из Maven Central при импорте jdt.ls (в CI `~/.m2` в кэше), цель — `maven.compiler.release` 17, как у java-debug.
+  Грабли: контейнер Testing появляется только с первым контроллером, а контроллер расширение создаёт после старта
+  jdt.ls и сразу ставит `java:testRunnerActivated` — смоук ждёт этот ключ, демо — глиф запуска у метода, а не
+  `Java: Ready`. Тесты расширение запускает через `debug.startDebugging` с `noDebug`, поэтому на запуске открывается
+  и Debug Console (как в VS Code), вывод теста — там, а Test Results пишет «did not record any output». `limits`:
+  профиль `Run Tests with Coverage` не предлагается (покрытия нет, #1215 п.3), лишние профили из `java.test.config`
+  не выбрать — запускается профиль по умолчанию. Смоук — Run All из вида Testing, `1/2` и `5 != 6` после
+  падающей строки; демо — `java-test`: дерево до методов, Run All и Test Results, глиф в гаттере, Debug Test at
+  Cursor с брейкпоинтом, Go to Test Subject и Go to Test.
 - **`fwcd.kotlin`** (#1321, сайт#87) — Kotlin 0.2.36, universal, **`partial`**, гейта нет, правок Diode не понадобилось.
   Серверов в vsix нет: на первом старте расширение качает kotlin-language-server и kotlin-debug-adapter с GitHub, и
   распаковка **виснет навсегда** (статус-бар `Unpacking Kotlin Language Server...`, `activate()` не завершается).
