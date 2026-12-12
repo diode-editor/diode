@@ -10,16 +10,12 @@ import { NotificationService } from "../../../services/notification/browser/noti
 
 import { NotificationsComponent } from "./notificationsComponent.ts";
 
-function setup(withOpener = true) {
+function setup() {
     const notifications = new NotificationService();
     const opened: string[] = [];
-    const component = new NotificationsComponent(
-        notifications,
-        new KeybindingRegistry(),
-        new ContextKeyService(),
-        undefined,
-        withOpener ? { open: (href) => opened.push(href) } : null,
-    );
+    const component = new NotificationsComponent(notifications, new KeybindingRegistry(), new ContextKeyService(), {
+        open: (href: string) => opened.push(href),
+    });
     const body = new BodyElement();
     const app = TestApp.create(body, new Size(80, 24));
     component.attachHost(body);
@@ -108,15 +104,5 @@ describe("NotificationsComponent — links in messages", () => {
         });
 
         expect(frame()).toContain("Read [docs](https://example.com)");
-    });
-
-    it("without an opener a click on a link does nothing and does not throw", () => {
-        const { notifications, click } = setup(false);
-        notifications.show({ severity: "info", message: "[go](command:x)", modal: false, items: [] });
-
-        expect(() => {
-            click("go");
-        }).not.toThrow();
-        expect(notifications.passive()).toHaveLength(1);
     });
 });

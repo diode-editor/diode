@@ -180,7 +180,7 @@ export class NotificationToast extends DialogComponent {
     /** When moving between links and buttons blur arrives before focus, so {@link syncHint} checks them all. */
     private trackHint(element: LinkElement | ButtonElement): void {
         const sync = (): void => {
-            if (this.hint !== null) this.syncHint(this.hint);
+            this.syncHint();
         };
         element.addEventListener("focus", sync);
         element.addEventListener("blur", sync);
@@ -219,9 +219,9 @@ export class NotificationToast extends DialogComponent {
         return this.hint?.getText() ?? null;
     }
 
-    private syncHint(hint: TextLabelElement): void {
+    private syncHint(): void {
         const focused = this.focusables.some((element) => element.isFocused);
-        hint.setText(focused ? TOAST_HINT_FOCUSED : this.unfocusedHint);
+        this.hint?.setText(focused ? TOAST_HINT_FOCUSED : this.unfocusedHint);
     }
 
     protected override styles(): IDialogStyles {

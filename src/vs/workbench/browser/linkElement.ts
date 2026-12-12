@@ -8,15 +8,24 @@ import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { wrapText } from "@tuidom/elements/completionlist/completionDetailsElement";
 
 /**
- * Focus and keyboard activation of one link in text (upstream `<a tabIndex=0>`). The parent paints the
+ * Focus and keyboard activation of one link in text (upstream `<a tabIndex=0>`). The owner paints the
  * label (it may wrap over several rows) and takes the clicks on it, so this element has no area of its own.
  */
 export class LinkElement extends TUIElement {
     public enabled = true;
 
-    public constructor(public readonly activate: () => void) {
+    public constructor(
+        owner: TUIElement,
+        public readonly activate: () => void,
+    ) {
         super();
         this.focusable = true;
+        // The owner paints the label: its focus look follows this element's focus.
+        const repaint = (): void => {
+            owner.markDirty();
+        };
+        this.addEventListener("focus", repaint);
+        this.addEventListener("blur", repaint);
     }
 
     /** Enter and Space, as on a button. */
@@ -35,14 +44,18 @@ export interface ILinkedSegment {
 }
 
 /**
- * `wrapText` of text with links in it, one segment per character with its owner; links are numbered in
- * order. Wrapping only drops whitespace (a run of it becomes one space or a line break), so the lines are
- * walked against the source to find each character's owner.
+ * `wrapText` of text with links in it, one segment per run of one owner; links are numbered in order from
+ * `firstLink`. Wrapping only drops whitespace (a run of it becomes one space or a line break), so the lines
+ * are walked against the source to find each character's owner.
  */
-export function wrapLinked(nodes: readonly (string | { readonly label: string })[], width: number): ILinkedSegment[][] {
+export function wrapLinked(
+    nodes: readonly (string | { readonly label: string })[],
+    width: number,
+    firstLink = 0,
+): ILinkedSegment[][] {
     let text = "";
     const owners: number[] = [];
-    let links = 0;
+    let links = firstLink;
     for (const node of nodes) {
         const label = typeof node === "string" ? node : node.label;
         const owner = typeof node === "string" ? -1 : links++;
@@ -59,7 +72,10 @@ export function wrapLinked(nodes: readonly (string | { readonly label: string })
         skipSpaces();
         const segments: ILinkedSegment[] = [];
         for (const char of line) {
-            segments.push({ text: char, link: owners[position] });
+            const link = owners[position];
+            const last = segments.at(-1);
+            if (last?.link === link) segments[segments.length - 1] = { text: last.text + char, link };
+            else segments.push({ text: char, link });
             if (char === " ") skipSpaces();
             else position += char.length;
         }

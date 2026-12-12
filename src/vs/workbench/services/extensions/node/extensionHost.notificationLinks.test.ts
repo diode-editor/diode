@@ -53,7 +53,6 @@ describe("ExtensionHost — links in notifications", () => {
             notifications,
             new KeybindingRegistry(),
             new ContextKeyService(),
-            undefined,
             opener,
         );
         const body = new BodyElement();

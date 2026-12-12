@@ -62,8 +62,8 @@ const DISABLED_BUTTON_STYLE: TUIStyle = { fg: "disabledForeground", bg: "button.
 export class ViewWelcomeElement extends TUIElement {
     private readonly buttons: IWelcomeButton[] = [];
     private readonly links: LinkElement[] = [];
-    /** The link of each of {@link links}, for its `enablement`. */
-    private readonly linkData: IViewWelcomeLink[] = [];
+    /** The `enablement` of the links that have one. */
+    private readonly linkEnablement = new Map<LinkElement, string>();
 
     public constructor(
         private readonly blocks: readonly IViewWelcomeBlock[],
@@ -117,9 +117,7 @@ export class ViewWelcomeElement extends TUIElement {
         }
         // The link labels are painted here.
         this.markDirty();
-        for (const [index, link] of this.links.entries()) {
-            const enablement = this.linkData[index].enablement;
-            if (enablement === undefined) continue;
+        for (const [link, enablement] of this.linkEnablement) {
             link.enabled = isEnabled(enablement);
             link.focusable = link.enabled;
         }
@@ -151,17 +149,11 @@ export class ViewWelcomeElement extends TUIElement {
     }
 
     private addLink(link: IViewWelcomeLink): void {
-        const element = new LinkElement(() => {
+        const element = new LinkElement(this, () => {
             if (element.enabled) this.open(link);
         });
-        // The label is painted here: its focus look follows the link's focus.
-        const repaint = (): void => {
-            this.markDirty();
-        };
-        element.addEventListener("focus", repaint);
-        element.addEventListener("blur", repaint);
+        if (link.enablement !== undefined) this.linkEnablement.set(element, link.enablement);
         this.links.push(element);
-        this.linkData.push(link);
         this.appendChild(element);
     }
 
@@ -200,13 +192,7 @@ export class ViewWelcomeElement extends TUIElement {
                 }
                 continue;
             }
-            for (const line of wrapLinked(block.nodes, width)) {
-                const segments = line.map((segment) => ({
-                    text: segment.text,
-                    link: segment.link < 0 ? -1 : segment.link + linkIndex,
-                }));
-                rows.push({ kind: "text", segments });
-            }
+            for (const segments of wrapLinked(block.nodes, width, linkIndex)) rows.push({ kind: "text", segments });
             linkIndex += block.nodes.filter((node) => typeof node !== "string").length;
         }
         return rows;

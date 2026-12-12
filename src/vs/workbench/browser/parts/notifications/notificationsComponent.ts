@@ -26,7 +26,7 @@ import {
     type NotificationService,
     NotificationServiceDIToken,
 } from "../../../services/notification/browser/notificationService.ts";
-import { OpenerServiceDIToken } from "../../../services/opener/browser/openerService.ts";
+import { type OpenerService, OpenerServiceDIToken } from "../../../services/opener/browser/openerService.ts";
 import { Component } from "../../component.ts";
 
 import { MessageDialog } from "./messageDialog.ts";
@@ -78,8 +78,8 @@ export class NotificationsComponent extends Component {
         NotificationServiceDIToken,
         KeybindingRegistryDIToken,
         ContextKeyServiceDIToken,
-        ProductIconServiceDIToken,
         OpenerServiceDIToken,
+        ProductIconServiceDIToken,
     ] as const;
 
     public readonly view: SizedBoxElement;
@@ -101,8 +101,8 @@ export class NotificationsComponent extends Component {
         private readonly notifications: NotificationService,
         private readonly keybindings: KeybindingRegistry,
         private readonly contextKeys: ContextKeyService,
+        private readonly opener: Pick<OpenerService, "open">,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
-        private readonly opener: { open(href: string): void } | null = null,
     ) {
         super();
         this.view = new SizedBoxElement(TOAST_WIDTH);
@@ -336,7 +336,7 @@ export class NotificationsComponent extends Component {
         };
         // Upstream `allowCommands: true`: a command link of any source runs; the toast stays unanswered.
         toast.onOpenLink = (href) => {
-            this.opener?.open(href);
+            this.opener.open(href);
         };
         // A progress toast's Cancel; a question toast gets its own handlers in syncAsk.
         toast.onSelect = (index) => {

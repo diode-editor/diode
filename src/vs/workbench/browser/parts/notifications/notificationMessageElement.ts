@@ -32,23 +32,19 @@ export class NotificationMessageElement extends TUIElement {
     /** Only the links that are seen: one wholly in the elided tail is neither drawn nor focusable. */
     public readonly links: readonly LinkElement[];
     private readonly rows: readonly ILinkedSegment[][];
+    private readonly width: number;
 
     public constructor(message: string, open: (href: string) => void) {
         super();
         const nodes = parseLinkedText(message).nodes;
         this.rows = toastRows(nodes);
+        this.width = Math.max(...this.lines.map((line) => new DisplayLine(line).displayWidth));
         const shown = Math.max(-1, ...this.rows.flat().map((segment) => segment.link)) + 1;
         const hrefs = nodes.filter((node): node is ILink => typeof node !== "string").map((link) => link.href);
         this.links = hrefs.slice(0, shown).map((href) => {
-            const link = new LinkElement(() => {
+            const link = new LinkElement(this, () => {
                 open(href);
             });
-            // The label is painted here: its focus look follows the link's focus.
-            const repaint = (): void => {
-                this.markDirty();
-            };
-            link.addEventListener("focus", repaint);
-            link.addEventListener("blur", repaint);
             this.appendChild(link);
             return link;
         });
@@ -68,7 +64,7 @@ export class NotificationMessageElement extends TUIElement {
     }
 
     public override getMaxIntrinsicWidth(_height: number): number {
-        return Math.max(...this.lines.map((line) => new DisplayLine(line).displayWidth));
+        return this.width;
     }
 
     protected override performLayout(constraints: BoxConstraints): Size {
