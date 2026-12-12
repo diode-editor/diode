@@ -38,8 +38,7 @@
     эталона.
 
   Рядом с basedpyright ошибки двоятся: `configurationDefaults` Pyrefly гасит его language services,
-  но не диагностики. Порядок пунктов в попапе — подстрочный фильтр tuidom без `fuzzyScore`, поэтому
-  `PathLike` стоит раньше `path` (#1215). Смоук — undercurl `bad-assignment`; демо — `pyrefly-lsp`.
+  но не диагностики. Смоук — undercurl `bad-assignment`; демо — `pyrefly-lsp`.
 - **`bmewburn.vscode-intelephense-client`** (#1303, сайт#67) — PHP Intelephense 1.18.5, universal:
   сервер — node-скрипт `node_modules/intelephense` внутри vsix, его форкает `vscode-languageclient`
   (`TransportKind.ipc`), то есть на бинаре он идёт в run-as-node. PHP не нужен, стабы стандартной

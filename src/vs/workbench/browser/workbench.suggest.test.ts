@@ -21,7 +21,8 @@ describe("Workbench — suggest widget keyboard integration", () => {
         await open();
         expect(ctx.completion.isOpen()).toBe(true);
         expect(ctx.testApp.focusedElement?.constructor.name).toBe("EditorElement");
-        expect(ctx.completion.view.items.map((i) => i.label)).toEqual(["indent_style", "indent_size"]);
+        // Words carry no sortText: sorted by label, like upstream.
+        expect(ctx.completion.view.items.map((i) => i.label)).toEqual(["indent_size", "indent_style"]);
     });
 
     it("ArrowDown with the popup open moves the selection (not the editor cursor)", async () => {
@@ -54,12 +55,12 @@ describe("Workbench — suggest widget keyboard integration", () => {
     it("Enter accepts the selected item without inserting a line break", async () => {
         ctx = createSuggestApp("indent_style indent_size i");
         await open();
-        ctx.testApp.sendKey("ArrowDown"); // select indent_size
+        ctx.testApp.sendKey("ArrowDown"); // select indent_style
 
         ctx.testApp.sendKey("Enter");
 
         const text = ctx.activeEditor().getText();
-        expect(text).toBe("indent_style indent_size indent_size");
+        expect(text).toBe("indent_style indent_size indent_style");
         expect(text).not.toContain("\n"); // the paired Enter keypress did not insert \n
         expect(ctx.completion.isOpen()).toBe(false);
     });

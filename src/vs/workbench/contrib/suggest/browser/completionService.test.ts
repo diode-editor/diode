@@ -363,16 +363,18 @@ function flushTimers(): Promise<void> {
     return new Promise((res) => setTimeout(res, 5));
 }
 
+/** `sortText` keeps the provider order: without it the list sorts by label, like upstream. */
 const ITEMS: ICoreCompletionItem[] = [
     {
         label: "indent_style",
         insertText: "indent_style",
+        sortText: "1",
         kind: 9,
         detail: "EditorConfig",
         command: { command: "ec._retrigger", arguments: [] },
     },
-    { label: "indent_size", insertText: "indent_size", kind: 9 },
-    { label: "root", insertText: "root" },
+    { label: "indent_size", insertText: "indent_size", sortText: "2", kind: 9 },
+    { label: "root", insertText: "root", sortText: "3" },
 ];
 
 describe("CompletionService", () => {
@@ -421,7 +423,7 @@ describe("CompletionService", () => {
     it("items without a range: the prefix after a dot is the word after it (`os.pa` → `pa`)", async () => {
         const { service, component, fake } = setup(MODULE_MEMBERS, "os.pa", 5);
         await service.trigger();
-        expect(component.view.items.map((i) => i.label)).toEqual(["path", "pardir"]);
+        expect(component.view.items.map((i) => i.label)).toEqual(["pardir", "path"]);
 
         service.acceptSelected();
         const [edits] = fake.applyExternalEdits.mock.calls[0];
@@ -436,7 +438,7 @@ describe("CompletionService", () => {
             get: () => undefined,
         });
         await service.trigger();
-        expect(component.view.items.map((i) => i.label)).toEqual(["path", "pardir"]);
+        expect(component.view.items.map((i) => i.label)).toEqual(["pardir", "path"]);
     });
 
     it("items without a range: the language's wordPattern sets the prefix", async () => {
@@ -500,8 +502,8 @@ describe("CompletionService", () => {
 
     describe("details pane", () => {
         const RESOLVABLE: ICoreCompletionItem[] = [
-            { label: "indent_style", insertText: "indent_style", id: "1.0", kind: 9 },
-            { label: "indent_size", insertText: "indent_size", id: "1.1", kind: 9 },
+            { label: "indent_style", insertText: "indent_style", id: "1.0", sortText: "1", kind: 9 },
+            { label: "indent_size", insertText: "indent_size", id: "1.1", sortText: "2", kind: 9 },
         ];
 
         function setupWithResolver(
@@ -953,10 +955,11 @@ describe("CompletionService", () => {
         await service.trigger();
 
         expect(service.isOpen()).toBe(true);
+        // `indent_size` sorts first by label.
         service.acceptSelected();
         const [edits] = fake.applyExternalEdits.mock.calls[0];
         // The range comes from the item itself (it is set), and the prefix from wordStart.
-        expect(edits[0].range.start).toEqual({ line: 0, character: 0 });
+        expect(edits[0].range.start).toEqual({ line: 0, character: 1 });
         expect(component.view.items).toHaveLength(2);
     });
 
@@ -1132,10 +1135,10 @@ describe("CompletionService", () => {
         const { service, component } = setup(items, "d.", 2, "d.");
         await service.trigger();
 
-        expect(component.view.items[0].filterText).toBe(".toISOString");
+        expect(component.view.items[0].filterText).toBe(".getTime");
         expect(component.view.items[0].sortText).toBe("11");
-        // With equal sortText the server order stays.
-        expect(component.view.items.map((i) => i.label)).toEqual(["toISOString", "getTime"]);
+        // With equal sortText the label decides, like upstream `defaultComparator`.
+        expect(component.view.items.map((i) => i.label)).toEqual(["getTime", "toISOString"]);
     });
 
     it("a trigger character that filtered the popup to nothing re-requests, cancelling the pending request", async () => {
@@ -1669,7 +1672,8 @@ describe("CompletionService", () => {
         TestApp.create(body, new Size(80, 24));
         await service.trigger();
         expect(body.overlayLayer.hasVisibleItems()).toBe(true);
-        expect(component.view.items.map((i) => i.label)).toEqual(["indent_style", "indent_size"]);
+        // Words carry no sortText: sorted by label.
+        expect(component.view.items.map((i) => i.label)).toEqual(["indent_size", "indent_style"]);
         expect(component.view.items[0].kind).toBe(0);
     });
 
@@ -2646,8 +2650,8 @@ describe("CompletionService — editor.wordBasedSuggestions", () => {
         expect(await wordSetup({ "editor.wordBasedSuggestions": "allDocuments" }).labels()).toEqual([
             "alpha",
             "beta",
-            "gamma",
             "delta",
+            "gamma",
         ]);
         expect(await wordSetup({ "editor.wordBasedSuggestions": "currentDocument" }).labels()).toEqual([
             "alpha",
@@ -2767,7 +2771,7 @@ describe('CompletionService — typing past the trigger (npm-intellisense in `re
     it("without a TypeScript provider: `@` and `@types` keep `@types/foo`, Enter inserts it", async () => {
         const { service, fake, labels } = npmSetup();
         await typeQuote(fake);
-        expect(labels()).toEqual(["left-pad", "@types/foo"]);
+        expect(labels()).toEqual(["@types/foo", "left-pad"]);
 
         fake.type(`${HEAD}"@`, QUOTE_END + 1);
         expect(service.isOpen()).toBe(true);
@@ -2790,7 +2794,7 @@ describe('CompletionService — typing past the trigger (npm-intellisense in `re
         const npmResolve = vi.fn(() => Promise.resolve(null));
         const { service, fake, npm, labels } = npmSetup(tsSource, npmResolve);
         await typeQuote(fake);
-        expect(labels()).toEqual(["left-pad", "left-pad", "@types/foo"]);
+        expect(labels()).toEqual(["@types/foo", "left-pad", "left-pad"]);
 
         fake.type(`${HEAD}"@`, QUOTE_END + 1);
         await flushTimers();
@@ -2896,8 +2900,9 @@ describe('CompletionService — typing past the trigger (npm-intellisense in `re
         await flushTimers();
         fake.type(`${HEAD}"@p`, QUOTE_END + 2);
 
-        // Filtered by `@p` from the quote, not by `p` from the new range.
-        expect(labels()).toEqual(["@param"]);
+        // Filtered by `@p` from the quote, not by `p` from the new range: `p` alone does not start a word of
+        // `@types/foo`, `@p` matches it (`@` at the start, `p` anywhere after).
+        expect(labels()).toEqual(["@param", "@types/foo"]);
     });
 
     it("a provider without a range: a non-word character typed after the boundary filters too", async () => {
@@ -3036,7 +3041,7 @@ describe("CompletionService — retrigger edges", () => {
         fake.edit(`${HEAD}"`, QUOTE_END);
 
         expect(service.isOpen()).toBe(true);
-        expect(labels()).toEqual(["left-pad", "@types/foo"]);
+        expect(labels()).toEqual(["@types/foo", "left-pad"]);
     });
 
     it("accepting a reused item right after `@` (response still pending) replaces `@`, leaving no tail", async () => {

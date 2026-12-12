@@ -85,6 +85,7 @@ const EXCLUDED = [
     /^src\/vs\/editor\/common\/core\/(textChange|wordCharacterClassifier|characterClassifier)\.ts$/,
     /^src\/vs\/base\/common\/uint\.ts$/,
     /^src\/vs\/editor\/contrib\/snippet\/browser\/snippetParser\.ts$/,
+    /^src\/vs\/base\/common\/(filters|normalization|naturalLanguage\/korean)\.ts$/,
     /^extensions\/merge-conflict\/src\//,
     /^extensions\/html-language-features\/(client|server)\//,
     /^extensions\/debug-auto-launch\/src\//,

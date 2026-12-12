@@ -166,3 +166,38 @@ export function truncateMiddle(value: string, maxLength: number, suffix = "…")
     const suffixLength = Math.floor(maxLength / 2) - suffix.length / 2;
     return `${value.slice(0, prefixLength)}${suffix}${value.slice(value.length - suffixLength)}`;
 }
+
+/** Upstream `startsWithIgnoreCase`: upstream compares ASCII without allocating and lowercases the rest, the result is the same. */
+export function startsWithIgnoreCase(str: string, candidate: string): boolean {
+    return str.slice(0, candidate.length).toLowerCase() === candidate.toLowerCase();
+}
+
+/** Upstream `convertSimple2RegExpPattern`: regex specials escaped, `*` matches anything. */
+export function convertSimple2RegExpPattern(pattern: string): string {
+    return pattern.replace(/[-\\{}+?|^$.,[\]()#\s]/g, "\\$&").replace(/\*/g, ".*");
+}
+
+/** Code point ranges of upstream `isEmojiImprecise`, inclusive (a single code point is a one-point range). */
+const EMOJI_RANGES: readonly (readonly [number, number])[] = [
+    [0x1f1e6, 0x1f1ff],
+    [8986, 8987],
+    [9200, 9200],
+    [9203, 9203],
+    [9728, 10175],
+    [11088, 11088],
+    [11093, 11093],
+    [127744, 128591],
+    [128640, 128764],
+    [128992, 129008],
+    [129280, 129535],
+    [129648, 129782],
+];
+
+/** Upstream `isEmojiImprecise`: a fast, imprecise check that a code point is an emoji. */
+export function isEmojiImprecise(x: number): boolean {
+    // A plain loop: `fuzzyScore` asks this for nearly every matched character.
+    for (const [from, to] of EMOJI_RANGES) {
+        if (x >= from && x <= to) return true;
+    }
+    return false;
+}
