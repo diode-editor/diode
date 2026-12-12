@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 254 |
+| test | 255 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2530,7 +2530,7 @@ Proposed API or a false hit: class X when real.
 | `window.registerWebviewViewProvider` | X |  | 41 | 182,197,706 |  |
 | `window.setStatusBarMessage` | ok |  | 18 | 180,377,674 | shardulm94.trailing-spaces, yzhang.markdown-all-in-one |
 | `window.showErrorMessage` | ok |  | 162 | 1,142,103,570 |  |
-| `window.showInformationMessage` | ok |  | 162 | 1,100,393,114 | svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck |
+| `window.showInformationMessage` | ok | yes | 162 | 1,100,393,114 | svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck |
 | `window.showInputBox` | ok | yes | 106 | 834,660,018 |  |
 | `window.showNotebookDocument` | X |  | 7 | 84,722,812 |  |
 | `window.showOpenDialog` | ok |  | 66 | 690,938,599 |  |
