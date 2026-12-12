@@ -131,6 +131,11 @@ import {
 import { BulkEditBuffers } from "../../workbench/contrib/bulkEdit/browser/bulkEditBuffers.ts";
 import { IBulkEditBuffersDIToken } from "../../workbench/contrib/bulkEdit/common/iBulkEditBuffers.ts";
 import {
+    EditorLineNumberContextMenu,
+    EditorLineNumberContextMenuDIToken,
+    EditorLineNumberSourceDIToken,
+} from "../../workbench/contrib/codeEditor/browser/editorLineNumberMenu.ts";
+import {
     BreakpointEditorContribution,
     BreakpointEditorContributionDIToken,
     BreakpointEditorSourceDIToken,
@@ -936,6 +941,9 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TestMessageDiffFactoryDIToken, TestMessageDiffFactory);
     // Stryker disable next-line ArrowFunction: DI binding without a unit test; end-to-end — e2e scenario testing-explorer
     container.bind(TestingRevealTargetDIToken, () => container.get(EditorServiceDIToken));
+    // Stryker disable next-line ArrowFunction: DI binding without a unit test; end-to-end — app test editorLineNumberMenu.app
+    container.bind(EditorLineNumberSourceDIToken, () => container.get(EditorServiceDIToken));
+    container.bind(EditorLineNumberContextMenuDIToken, EditorLineNumberContextMenu);
     // Stryker disable next-line ArrowFunction: DI binding without a unit test; end-to-end — e2e scenario testing-gutter
     container.bind(TestingDecorationsEditorSourceDIToken, () => container.get(EditorServiceDIToken));
     container.bind(TestingDecorationsDIToken, TestingDecorations);

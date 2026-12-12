@@ -1,10 +1,8 @@
-import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { MenuEntry, MenuItemEntry } from "@tuidom/elements/menu/popupMenuElement";
 
 import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
-import type { Uri } from "../../../../base/common/uri.ts";
 import type {
     IGlyphMarginClick,
     IGlyphMarginDecoration,
@@ -15,10 +13,6 @@ import { type MenuService, MenuServiceDIToken } from "../../../../platform/actio
 import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import {
-    type ContextMenuService,
-    ContextMenuServiceDIToken,
-} from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
     type ProgressService,
@@ -42,6 +36,12 @@ import {
     QuickInputServiceDIToken,
 } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { bindMenuEntry, runMenuEntry } from "../../../browser/parts/views/treeItemMenu.ts";
+import {
+    type EditorLineNumberContextMenu,
+    EditorLineNumberContextMenuDIToken,
+    type GutterActionsGenerator,
+    type ILineNumberMenuEditor,
+} from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import { isFailedState, maxPriority } from "../common/testingStates.ts";
 import { type TestProfileService, TestProfileServiceDIToken } from "../common/testProfileService.ts";
 import { type TestResultService, TestResultServiceDIToken } from "../common/testResultService.ts";
@@ -77,15 +77,17 @@ export const PEEK_TEST_ERROR_COMMAND = "vscode.peekTestError";
 /** The owner of the testing glyphs in the editors' glyph lanes. */
 export const TESTING_GLYPH_OWNER = "testing";
 
+/** Upstream's group of the tests' items in a line's menu. */
+const TESTING_GUTTER_GROUP = "1_testing";
+
 /** `TextEditorPane` matches structurally; the DI module does the binding. */
-export interface ITestingDecorationsEditor {
-    readonly uri: Uri;
-    readonly view: TUIElement;
+export interface ITestingDecorationsEditor extends ILineNumberMenuEditor {
     /** The large-file mode (docs/arch/Editor.md) has no glyphs; the event fires when it is left. */
     readonly isTooLargeForTokenization: boolean;
     onDidChangeTooLargeForTokenization(listener: () => void): IDisposable;
     setGlyphMarginDecorations(owner: string, decorations: readonly IGlyphMarginDecoration[]): void;
     onDidClickGlyphMargin(listener: (click: IGlyphMarginClick) => void): IDisposable;
+    getGlyphMarginDecorations(owner: string): ReadonlyMap<number, IGlyphMarginDecoration>;
 }
 
 export interface ITestingDecorationsEditorSource {
@@ -111,7 +113,7 @@ interface IAttachedEditor {
 /**
  * Upstream `TestingDecorationService` with `TestingDecorations`: each text editor of a file with tests has a glyph on
  * the start line of every test's range — run or run-all before a result, the state's icon after one, the spinner
- * while it runs. A left click acts by `testing.defaultGutterClickAction`, a right click opens the test's menu.
+ * while it runs. A left click acts by `testing.defaultGutterClickAction`; the line's menu has the test's items.
  */
 export class TestingDecorations extends Disposable {
     public static dependencies = [
@@ -123,7 +125,7 @@ export class TestingDecorations extends Disposable {
         ProgressServiceDIToken,
         ProductIconServiceDIToken,
         MenuServiceDIToken,
-        ContextMenuServiceDIToken,
+        EditorLineNumberContextMenuDIToken,
         CommandRegistryDIToken,
         QuickInputServiceDIToken,
         TestRunUiDIToken,
@@ -141,12 +143,17 @@ export class TestingDecorations extends Disposable {
         private readonly progress: ProgressService,
         private readonly icons: IProductIconService,
         private readonly menus: MenuService,
-        private readonly contextMenu: ContextMenuService,
+        private readonly lineMenu: EditorLineNumberContextMenu,
         private readonly commands: CommandRegistry,
         private readonly quickInput: QuickInputService,
         private readonly ui: ITestRunUi,
     ) {
         super();
+        this.register(
+            lineMenu.registerGutterActionsGenerator((context, result) => {
+                this.pushLineEntries(context, result);
+            }),
+        );
         this.register(
             editors.onDidChangeEditors(() => {
                 this.syncEditors();
@@ -326,15 +333,33 @@ export class TestingDecorations extends Disposable {
     }
 
     /**
+     * Upstream's gutter actions generator: the items of the tests whose glyph is on the line (a single test's menu, or
+     * Run All Tests and a submenu per test).
+     */
+    private pushLineEntries(...[{ line, editor }, result]: Parameters<GutterActionsGenerator>): void {
+        // Both are the tabs' text editors; one with our glyphs is attached (we set them).
+        const testingEditor = editor as ITestingDecorationsEditor;
+        const key = testingEditor.getGlyphMarginDecorations(TESTING_GLYPH_OWNER).get(line)?.key;
+        if (key === undefined) return;
+        const state = assertReturnsDefined(this.attached.get(testingEditor));
+        // The glyphs and their tests are set together.
+        const tests = assertReturnsDefined(state.decorations.get(key));
+        const entries = tests.length === 1 ? this.testEntries(tests[0]) : this.multiTestEntries(tests);
+        for (const entry of entries) result.push(entry, TESTING_GUTTER_GROUP);
+    }
+
+    /**
      * Upstream `RunTestDecoration.click`: the action of `testing.defaultGutterClickAction`, with Alt the alternate one
-     * (Run for `debug`, Debug otherwise). `runWithCoverage` runs: no coverage yet.
+     * (Run for `debug`, Debug otherwise); `contextMenu` opens the line's menu. `runWithCoverage` runs: no coverage yet.
+     * A right click is the line's menu already.
      */
     private click(state: IAttachedEditor, click: IGlyphMarginClick): void {
         // The glyphs and their tests are set together; a click of this owner has a key.
         const tests = assertReturnsDefined(state.decorations.get(assertReturnsDefined(click.key)));
         const action = this.configuration.get("testing.defaultGutterClickAction");
-        if (click.button === "right" || action === "contextMenu") {
-            this.showContextMenu(state.editor, tests, click);
+        if (action === "contextMenu") {
+            const { line, screenX, screenY } = click;
+            this.lineMenu.show(state.editor, { line, target: "glyphMargin", screenX, screenY });
             return;
         }
         const debug = (action === "debug") !== click.altKey;
@@ -351,19 +376,6 @@ export class TestingDecorations extends Disposable {
             return true;
         });
         this.tests.runTests({ tests: outermost, group }).catch(onUnexpectedError);
-    }
-
-    private showContextMenu(
-        editor: ITestingDecorationsEditor,
-        tests: readonly ITestNode[],
-        click: IGlyphMarginClick,
-    ): void {
-        const entries = tests.length === 1 ? this.testEntries(tests[0]) : this.multiTestEntries(tests);
-        this.contextMenu.showContextMenu({
-            getOwner: () => editor.view,
-            getAnchor: () => ({ screenX: click.screenX, screenY: click.screenY }),
-            getEntries: () => entries,
-        });
     }
 
     /** Upstream `getTestContextMenuActions` without Coverage and profiles. */

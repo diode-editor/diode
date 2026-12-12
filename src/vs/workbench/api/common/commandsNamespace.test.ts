@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 
+import { Uri } from "../../../base/common/uri.ts";
+
 import { buildCommandsNamespace } from "./commandsNamespace.ts";
 import type { HostRpc, SubprocessRpc } from "./extHostProtocol.ts";
 import { createInProcessChannelPair } from "./inProcessChannelPair.ts";
@@ -204,6 +206,28 @@ describe("CommandsNamespace (subprocess)", () => {
         await host.request("commands.executeCommand", { id: "ext.row", args: ["row", 2] });
 
         expect(seen).toEqual([[{ element: "row" }, 2]]);
+        dispose();
+    });
+
+    it("host → subprocess: a marshalled Uri is a vscode.Uri again before the argument processor", async () => {
+        const processed: unknown[] = [];
+        const { commands, host, dispose } = createBridge(undefined, undefined, undefined, (arg) => {
+            processed.push(arg);
+            return arg;
+        });
+        const seen: unknown[][] = [];
+        commands.registerCommand("ext.line", (...args) => seen.push(args));
+
+        await host.request("commands.executeCommand", {
+            id: "ext.line",
+            args: [{ lineNumber: 3, uri: Uri.file("/w/a.txt").toJSON() }],
+        });
+
+        const [[arg]] = seen as [[{ lineNumber: number; uri: Uri }]];
+        expect(arg.uri).toBeInstanceOf(Uri);
+        expect(arg.uri.fsPath).toBe("/w/a.txt");
+        expect(arg.lineNumber).toBe(3);
+        expect(processed).toEqual([arg]);
         dispose();
     });
 

@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { packRgb } from "@tuidom/core/common/colorUtils";
 import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
+import type { SendMouseParams } from "@tuidom/inspector/protocol";
 
 import { findTextCell } from "./frame.ts";
 import { waitUntil } from "./waitFor.ts";
@@ -47,6 +48,7 @@ interface IFrameDriver {
     captureFrame(): Promise<GridSnapshot>;
     waitForText(predicate: (text: string) => boolean, opts?: { timeoutMs?: number }): Promise<GridSnapshot>;
     click(x: number, y: number): Promise<void>;
+    sendMouse(params: SendMouseParams): Promise<void>;
 }
 
 /**
@@ -66,6 +68,51 @@ function hasBookmarkIcon(frame: GridSnapshot, lineText: string): boolean {
     });
 }
 
+/** Waits until the editor row showing `lineText` has no bookmark icon. */
+export async function waitForNoBookmarkIcon(driver: IFrameDriver, lineText: string): Promise<void> {
+    await waitUntil(
+        () => driver.captureFrame(),
+        (frame) => !hasBookmarkIcon(frame, lineText) && findTextCell(frame, lineText) !== null,
+        { describe: `no bookmark icon in the gutter of ${lineText}`, timeoutMs: 30_000, intervalMs: 300 },
+    );
+}
+
+/**
+ * Right-clicks the line number of the editor row showing `lineText` (the digits right before the text) and waits for
+ * the line's menu to show `item`.
+ */
+export async function openLineNumberMenu(driver: IFrameDriver, lineText: string, item: string): Promise<GridSnapshot> {
+    const frame = await driver.captureFrame();
+    const digit = lineNumberCell(frame, lineText);
+    if (digit === null) throw new Error(`no editor row with a line number before ${lineText}`);
+    for (const action of ["press", "release"] as const) {
+        await driver.sendMouse({ action, button: "right", x: digit.x, y: digit.y });
+    }
+    return driver.waitForText((t) => t.includes(item), { timeoutMs: 10_000 });
+}
+
+/** Clicks the item of an open menu. */
+export async function clickMenuItem(driver: IFrameDriver, item: string): Promise<void> {
+    const frame = await driver.captureFrame();
+    const at = findTextCell(frame, item);
+    if (at === null) throw new Error(`${item} is not on the frame`);
+    await driver.click(at.x + 1, at.y);
+}
+
+/** The last digit of the line number before `lineText` on an editor row, by cells. */
+function lineNumberCell(frame: GridSnapshot, lineText: string): { x: number; y: number } | null {
+    const char = (x: number, y: number): string => frame.cells[y * frame.cols + x].char;
+    for (let y = 0; y < frame.rows; y++) {
+        for (let x = 1; x + lineText.length <= frame.cols; x++) {
+            if ([...lineText].some((c, i) => char(x + i, y) !== c)) continue;
+            let left = x - 1;
+            while (left >= 0 && char(left, y) === " ") left--;
+            if (left < x - 1 && left >= 0 && /\d/u.test(char(left, y))) return { x: left, y };
+        }
+    }
+    return null;
+}
+
 export async function waitForBookmarkIcons(driver: IFrameDriver, lines: readonly string[]): Promise<void> {
     await waitUntil(
         () => driver.captureFrame(),
@@ -81,8 +128,7 @@ export async function clickBookmarksTreeRow(driver: IFrameDriver, lineText: stri
     const at = findTextCell(frame, row);
     if (at === null) throw new Error(`${row} is not on the frame`);
     await driver.click(at.x + 2, at.y);
-    await driver.waitForText(
-        (t) => t.includes(`Ln ${String(lineNumber)}, Col 1`) && t.split("sum.js ×").length === 2,
-        { timeoutMs: 10_000 },
-    );
+    await driver.waitForText((t) => t.includes(`Ln ${String(lineNumber)}, Col 1`) && t.split("sum.js ×").length === 2, {
+        timeoutMs: 10_000,
+    });
 }

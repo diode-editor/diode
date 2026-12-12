@@ -177,7 +177,7 @@ extension terminals and tree views work; webview is the ceiling.
 
 | member | status | comment |
 | --- | :-: | --- |
-| `registerCommand` | ✅ | **Deviation:** registering an id the extension host already has does not throw `already exists`: the later registration wins, and disposing it brings the earlier one back. |
+| `registerCommand` | ✅ | A `Uri` in the arguments the editor passes (menu items, the gutter's line menu) arrives as a `vscode.Uri`, as in VS Code. **Deviation:** registering an id the extension host already has does not throw `already exists`: the later registration wins, and disposing it brings the earlier one back. |
 | `executeCommand` | ✅ | the editor's built-in commands and `setContext` (settings are readable in when clauses as `config.<key>`, as in VS Code; with the focus in the editor area the `resource*` keys — `resourceLangId`, `resourceExtname`, `resourceFilename`, `resourceScheme`, `resourcePath`, `resourceDirname`, `resource`, `resourceSet` — describe the active editor, `isFileSystemResource` is not set); of the API commands, `vscode.open` (a `Uri` opens a tab with column/options like `showTextDocument`; http(s) opens externally like `env.openExternal`) and `vscode.diff` (two `Uri`s open a diff, the sides may come from a content provider; arguments that are not `Uri`s reject with VS Code's validation error) |
 | Commands `type`, `default:type` | 🟡 | `{ text }` goes to the focused editor as if typed: every cursor, selection replaced, auto-close, indent, `onEnterRules`, suggest triggers; without a focused editor or `text`, nothing happens. An extension can override `type` with `registerCommand`, and `executeCommand("type")` reaches it. **Deviation:** key presses do not go through an overridden `type`, so vim-style extensions cannot intercept typing. A selection change it causes in an extension's call reads as `Command`, not `Keyboard`. |
 | `registerTextEditorCommand` | ✅ | a real edit builder: edits apply after the callback, as one undo step, and an async result does not delay them; without an active editor: a warning and no-op, as in VS Code |
@@ -187,6 +187,12 @@ extension terminals and tree views work; webview is the ceiling.
 | API command `vscode.executeLinkProvider` | ✅ | The links of a loaded document from the extensions' providers and the built-in `http(s)`/`file` detector, merged as in VS Code; the first `linkResolveCount` links without a target are resolved by their provider. A document not loaded in the editor gives an empty list, as in VS Code. **Deviation:** a link that cannot be resolved stays without a target instead of failing the command. |
 | API command `vscode.revealTestInExplorer` | ✅ | Opens the **Testing** view with the cursor on the given `TestItem` and its ancestors expanded; anything but a `TestItem` rejects with VS Code's validation error. |
 | API command `vscode.executeDocumentSymbolProvider` | ✅ | The top-level symbols of every matching provider, by range start, as in VS Code; each is a `SymbolInformation` that is also a `DocumentSymbol` (`range`, `selectionRange`, `detail`, `children`). No symbols gives `undefined`. |
+
+The editor gutter's line menu works as in VS Code: `contributes.menus["editor/lineNumber/context"]` items open on a
+right click on a line number or the glyph margin (an extension's gutter icon included), their `when` sees
+`editorLineNumber` (1-based; `in`/`not in` an array set by `setContext` works), and the command gets one argument
+`{ lineNumber, uri }` — `uri` is the editor's document as a `vscode.Uri`. A click on a line number selects the line
+unless a selection touches it; the test items of the line come first, as in VS Code.
 
 ## vscode.extensions
 

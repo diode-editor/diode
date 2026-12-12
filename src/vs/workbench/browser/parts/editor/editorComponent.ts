@@ -30,6 +30,7 @@ import type { IGhostText } from "../../../../editor/common/model/iGhostText.ts";
 import type {
     IGlyphMarginClick,
     IGlyphMarginDecoration,
+    IGutterContextMenu,
     ILineHighlightDecoration,
 } from "../../../../editor/common/model/iGlyphMarginDecoration.ts";
 import type { IGutterChangeDecoration } from "../../../../editor/common/model/iGutterChangeDecoration.ts";
@@ -797,6 +798,16 @@ export class EditorComponent extends Component {
 
     public onDidClickGlyphMargin(listener: (click: IGlyphMarginClick) => void): IDisposable {
         return this.editor.onDidClickGlyphMargin(listener);
+    }
+
+    /** The owner's glyphs by the line they are on now. */
+    public getGlyphMarginDecorations(owner: string): ReadonlyMap<number, IGlyphMarginDecoration> {
+        return this.editor.getGlyphMarginDecorations(owner);
+    }
+
+    /** A right click on the line numbers or the glyph lane: the line's context menu. */
+    public onDidContextMenuGutter(listener: (event: IGutterContextMenu) => void): IDisposable {
+        return this.editor.onDidContextMenuGutter(listener);
     }
 
     /** An owner's messages after the lines' ends (test failures, inline values): they ride their lines through edits. */

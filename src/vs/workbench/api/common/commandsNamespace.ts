@@ -1,5 +1,7 @@
 import type * as vscode from "vscode";
 
+import { reviveMarshalledUris } from "../../../base/common/marshalling.ts";
+
 import { implementsApi } from "./apiSurface.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import type { ExtensionOwner } from "./vscodeHostContext.ts";
@@ -10,7 +12,8 @@ type CommandHandler = (...args: unknown[]) => unknown;
 /**
  * `apiCommands` (`vscode.open`…) run right here and are not declared to the host;
  * the extension id from `owner` ends up in stderr warnings. `processArgument` is upstream's argument
- * processor: each argument of a command the host runs is turned back into an extension object (a tree row).
+ * processor: each argument of a command the host runs is turned back into an extension object (a tree row), after
+ * the `Uri`s in it are revived (`editor/lineNumber/context` passes `{ lineNumber, uri }`).
  */
 export function buildCommandsNamespace(
     rpc: SubprocessRpc,
@@ -31,7 +34,7 @@ export function buildCommandsNamespace(
         if (handler === undefined) {
             throw new Error(`command "${id}" not found in subprocess`);
         }
-        return handler(...args.map(processArgument));
+        return handler(...args.map((arg) => processArgument(reviveMarshalledUris(arg))));
     });
 
     const addCommand = (

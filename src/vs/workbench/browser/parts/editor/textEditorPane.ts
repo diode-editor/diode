@@ -21,6 +21,7 @@ import type { IGhostText } from "../../../../editor/common/model/iGhostText.ts";
 import type {
     IGlyphMarginClick,
     IGlyphMarginDecoration,
+    IGutterContextMenu,
     ILineHighlightDecoration,
 } from "../../../../editor/common/model/iGlyphMarginDecoration.ts";
 import type { IGutterChangeDecoration } from "../../../../editor/common/model/iGutterChangeDecoration.ts";
@@ -520,6 +521,16 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
 
     public onDidClickGlyphMargin(listener: (click: IGlyphMarginClick) => void): IDisposable {
         return this.component.onDidClickGlyphMargin(listener);
+    }
+
+    /** The owner's glyphs by the line they are on now. */
+    public getGlyphMarginDecorations(owner: string): ReadonlyMap<number, IGlyphMarginDecoration> {
+        return this.component.getGlyphMarginDecorations(owner);
+    }
+
+    /** A right click on the line numbers or the glyph lane: the line's context menu. */
+    public onDidContextMenuGutter(listener: (event: IGutterContextMenu) => void): IDisposable {
+        return this.component.onDidContextMenuGutter(listener);
     }
 
     public setLineMessageDecorations(owner: string, decorations: readonly ILineMessageDecoration[]): void {

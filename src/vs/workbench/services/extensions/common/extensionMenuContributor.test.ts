@@ -219,6 +219,25 @@ describe("registerExtensionMenus", () => {
         for (const [point, menuId] of Object.entries(points)) expect(labels(menus, menuId)).toEqual([point]);
     });
 
+    it("editor/lineNumber/context: the line's menu of the gutter, without the unknown menu line", () => {
+        const { menus, commands } = makeRegistry();
+        const { logger, lines } = collectLog();
+        commands.register("ext.mark", () => undefined, "Add Mark");
+        registerExtensionMenus(
+            [
+                extension("test.ext", {
+                    menus: { "editor/lineNumber/context": [{ command: "ext.mark", group: "marks@2" }] },
+                }),
+            ],
+            menus,
+            logger,
+        );
+
+        expect(menus.getMenuItemGroups(MenuId.EditorLineNumberContext).map((group) => group.group)).toEqual(["marks"]);
+        expect(labels(menus, MenuId.EditorLineNumberContext)).toEqual(["Add Mark"]);
+        expect(lines).toEqual([]);
+    });
+
     it("unknown point — a log line, the extension's other items survive", () => {
         const { menus, commands } = makeRegistry();
         const { logger, lines } = collectLog();
