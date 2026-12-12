@@ -48,10 +48,11 @@ describe("ExtensionHost — IPC payload the structured clone rejects (subprocess
             expect(warning).toContain("notif window.statusBarItem.update");
             expect(warning).toContain("could not be cloned");
 
-            // The click carries the stored arguments back to the extension over the same transport.
+            // The click carries the stored arguments back to the extension over the same transport; the Uri's
+            // components are a `vscode.Uri` again, as upstream's `revive`.
             await harness.commandRegistry.execute("test.rawArgs.click", ...(item?.arguments ?? []));
             await settle();
-            expect(updates.at(-1)?.text).toBe("clicked:$mid,path,scheme|null|nested");
+            expect(updates.at(-1)?.text).toBe("clicked:Uri /tmp/raw.ts|null|nested");
         } finally {
             await harness.dispose();
         }

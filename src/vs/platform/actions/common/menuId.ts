@@ -3,6 +3,11 @@ export class MenuId {
     private static readonly instances = new Set<string>();
 
     public static readonly EditorContext = new MenuId("EditorContext");
+    /**
+     * `editor/lineNumber/context`: a right click on a line's number or glyph lane. Resolved with the `editorLineNumber`
+     * key (1-based) on top of the global ones; an item's command gets `{ lineNumber, uri }` of the line.
+     */
+    public static readonly EditorLineNumberContext = new MenuId("EditorLineNumberContext");
     public static readonly ExplorerContext = new MenuId("ExplorerContext");
     public static readonly ScmContext = new MenuId("ScmContext");
     public static readonly ScmResourceGroupContext = new MenuId("ScmResourceGroupContext");

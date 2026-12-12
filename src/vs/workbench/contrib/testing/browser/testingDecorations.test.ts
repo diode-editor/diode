@@ -18,12 +18,13 @@ import { Emitter } from "../../../../base/common/event.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { EditorElement } from "../../../../editor/browser/editorElement.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
-import { createCursorSelection } from "../../../../editor/common/core/iSelection.ts";
+import { createCursorSelection, createSelection } from "../../../../editor/common/core/iSelection.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
+import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import { SPINNER_FRAMES } from "../../../../platform/progress/common/progressService.ts";
 import {
     type IProductIconService,
@@ -37,6 +38,9 @@ import {
 } from "../../../api/common/testingWireTypes.ts";
 import type { QuickInputService } from "../../../browser/parts/quickinput/quickInputService.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
+import { registerExtensionMenus } from "../../../services/extensions/common/extensionMenuContributor.ts";
+import type { NotificationService } from "../../../services/notification/browser/notificationService.ts";
+import { EditorLineNumberContextMenu } from "../../codeEditor/browser/editorLineNumberMenu.ts";
 
 import {
     type ITestingDecorationsEditor,
@@ -145,9 +149,17 @@ function setup(options: ISetupOptions = {}) {
         saveAllBeforeTest: () => Promise.resolve(),
         showError: (message: string) => toasts.push(message),
     };
+    const editorSource = { getEditors: () => open, onDidChangeEditors: editorsChanged.event };
+    const lineMenu = new EditorLineNumberContextMenu(
+        editorSource,
+        explorer.views.menuService,
+        explorer.views.contextMenu,
+        explorer.views.commands,
+        { show: (message: { message: string }) => toasts.push(message.message) } as unknown as NotificationService,
+    );
     const start = (): TestingDecorations =>
         new TestingDecorations(
-            { getEditors: () => open, onDidChangeEditors: editorsChanged.event },
+            editorSource,
             explorer.tests,
             explorer.results,
             explorer.profiles,
@@ -155,7 +167,7 @@ function setup(options: ISetupOptions = {}) {
             explorer.progress,
             options.icons ?? NERD,
             explorer.views.menuService,
-            explorer.views.contextMenu,
+            lineMenu,
             explorer.views.commands,
             quickInput,
             ui,
@@ -179,6 +191,9 @@ function setup(options: ISetupOptions = {}) {
                 element.setGlyphMarginDecorations(owner, glyphs);
             },
             onDidClickGlyphMargin: (listener) => element.onDidClickGlyphMargin(listener),
+            getGlyphMarginDecorations: (owner) => element.getGlyphMarginDecorations(owner),
+            viewState: element.viewState,
+            onDidContextMenuGutter: (listener) => element.onDidContextMenuGutter(listener),
         } satisfies ITestingDecorationsEditor & { isTooLargeForTokenization: boolean };
         return {
             editor,
@@ -568,6 +583,65 @@ describe("TestingDecorations", () => {
     });
 
     describe("the context menu", () => {
+        it("is the line's menu: a right click on the test's line number gives the same items and selects the line", async () => {
+            const s = setup();
+            const open = s.show(s.openEditor());
+            s.publishTests();
+            await flush();
+            open.element.viewState.selections = [createCursorSelection(0, 0)];
+
+            // The lane's three columns, then the digit.
+            open.click(3, 2, "right");
+
+            expect(s.labels()).toEqual(["Run Test", "Reveal in Test Explorer"]);
+            expect(open.element.viewState.selections).toEqual([createSelection(2, 0, 2, 25)]);
+            // A line without a test has no test items.
+            open.click(3, 3, "right");
+            expect(s.labels()).toEqual([]);
+        });
+
+        it("the tests' items come first, a separator, then the extension's editor/lineNumber/context items", async () => {
+            const s = setup();
+            s.explorer.views.commands.register("ext.mark", () => undefined, "Add Bookmark");
+            registerExtensionMenus(
+                [
+                    {
+                        id: "test.ext",
+                        manifest: {
+                            name: "ext",
+                            publisher: "test",
+                            version: "0.0.1",
+                            contributes: {
+                                menus: { "editor/lineNumber/context": [{ command: "ext.mark", group: "bookmarks" }] },
+                            },
+                        },
+                    } as unknown as IExtension,
+                ],
+                s.explorer.views.menuRegistry,
+            );
+            const open = s.show(s.openEditor());
+            s.publishTests();
+            await flush();
+
+            open.click(1, 2, "right");
+            expect(s.labels()).toEqual(["Run Test", "Reveal in Test Explorer", "-", "Add Bookmark"]);
+            open.click(1, 3, "right");
+            expect(s.labels()).toEqual(["Add Bookmark"]);
+        });
+
+        it("a left click with contextMenu leaves the selection", async () => {
+            const s = setup({ settings: { "testing.defaultGutterClickAction": "contextMenu" } });
+            const open = s.show(s.openEditor());
+            s.publishTests();
+            await flush();
+            open.element.viewState.selections = [createCursorSelection(0, 3)];
+
+            open.click(1, 2);
+
+            expect(s.labels()).toEqual(["Run Test", "Reveal in Test Explorer"]);
+            expect(open.element.viewState.selections).toEqual([createCursorSelection(0, 3)]);
+        });
+
         it("a right click shows Run Test and Reveal in Test Explorer; Run Test runs the test", async () => {
             const s = setup();
             const open = s.show(s.openEditor());

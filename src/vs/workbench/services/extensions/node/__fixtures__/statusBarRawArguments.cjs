@@ -19,6 +19,7 @@ exports.activate = function activate(context) {
 
     const describe = (value) => {
         if (value === null) return "null";
+        if (value instanceof vscode.Uri) return "Uri " + value.fsPath;
         if (typeof value !== "object") return typeof value;
         return Object.keys(value).sort().join(",");
     };

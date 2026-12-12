@@ -140,6 +140,7 @@ import { TerminalRestartNotificationContributionDIToken } from "./browser/termin
 import { UndoRefusalNotificationContributionDIToken } from "./browser/undoRefusalNotificationContribution.ts";
 import type { IWorkbenchContributionRegistration } from "./common/iWorkbenchContribution.ts";
 import { CODE_ACTION_ACTIONS } from "./contrib/codeAction/browser/codeActionActions.ts";
+import { EditorLineNumberContextMenuDIToken } from "./contrib/codeEditor/browser/editorLineNumberMenu.ts";
 import { COMMENT_ACTIONS } from "./contrib/comment/browser/commentActions.ts";
 import { BreakpointEditorContributionDIToken } from "./contrib/debug/browser/breakpointEditorContribution.ts";
 import { DEBUG_ACTIONS } from "./contrib/debug/browser/debugCommands.ts";
@@ -407,6 +408,8 @@ export const WORKBENCH_CONTRIBUTIONS: readonly IWorkbenchContributionRegistratio
     { token: DockedDebugToolbarItemsDIToken, phase: "afterRestored" },
     { token: StatusBarColorProviderDIToken, phase: "afterRestored" },
     { token: DebugStatusContributionDIToken, phase: "afterRestored" },
+    // The line's menu of a right click on the restored editors' line numbers and glyph lanes.
+    { token: EditorLineNumberContextMenuDIToken, phase: "afterRestored" },
     // The run glyphs of the restored editors' tests.
     { token: TestingDecorationsDIToken, phase: "afterRestored" },
     // The failures of the restored editors' files; "Peek Error" of the glyphs' menu.

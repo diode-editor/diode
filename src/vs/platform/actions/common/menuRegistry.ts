@@ -69,7 +69,8 @@ export interface IMenuEntryGroup {
 /** Context keys a menu owner adds on top of the global ones for one resolve. */
 export type MenuContextKeys = Readonly<Record<string, ContextKeySettableValue>>;
 
-export function joinMenuGroups(groups: readonly IMenuEntryGroup[]): MenuEntry[] {
+/** The groups' entries with a separator between groups; a generator's own entries too (the gutter's line menu). */
+export function joinMenuGroups(groups: readonly { readonly entries: readonly MenuEntry[] }[]): MenuEntry[] {
     const result: MenuEntry[] = [];
     for (const group of groups) {
         if (result.length > 0) result.push({ type: "separator" });

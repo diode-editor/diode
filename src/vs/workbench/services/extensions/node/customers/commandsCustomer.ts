@@ -1,4 +1,5 @@
 import { DisposableMap, DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
+import { marshalUris } from "../../../../../base/common/marshalling.ts";
 import { withCursorChangeSource } from "../../../../../editor/common/core/cursorChangeSource.ts";
 import type { ILogger } from "../../../../../platform/log/common/iLogger.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../../../platform/theme/common/productIconService.ts";
@@ -111,7 +112,11 @@ export class CommandsCustomer implements IExtensionHostCustomer {
                     this.commandService.registerProxy(
                         id,
                         (args) => {
-                            const answer = rpc.request("commands.executeCommand", { id, args });
+                            // A `Uri` in the arguments arrives as `vscode.Uri` (the subprocess revives it).
+                            const answer = rpc.request("commands.executeCommand", {
+                                id,
+                                args: marshalUris(args) as unknown[],
+                            });
                             if (holdsInput) this.commandService.holdInputUntil(answer);
                             return answer;
                         },

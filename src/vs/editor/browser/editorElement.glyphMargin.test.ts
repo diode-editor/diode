@@ -1,7 +1,6 @@
 import { packRgb } from "@tuidom/core/common/colorUtils";
 import { Point, Size } from "@tuidom/core/common/geometryPromitives";
-import { TUIContextMenuEvent, TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
-import type { MouseToken } from "@tuidom/core/input/rawTerminalToken";
+import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import { PaddingContainerElement } from "@tuidom/elements/layout/paddingContainerElement";
 import { describe, expect, it } from "vitest";
 
@@ -60,22 +59,6 @@ function click(
     fields: Partial<IGlyphMarginClick> & Pick<IGlyphMarginClick, "line" | "screenX" | "screenY">,
 ): IGlyphMarginClick {
     return { button: "left", shiftKey: false, altKey: false, ...fields };
-}
-
-function rightClick(app: TestApp, editor: EditorElement, x: number, y: number): void {
-    const token = (action: MouseToken["action"]): MouseToken => ({
-        kind: "mouse",
-        button: "right",
-        action,
-        x: editor.globalPosition.x + x + 1,
-        y: editor.globalPosition.y + y + 1,
-        shiftKey: false,
-        altKey: false,
-        ctrlKey: false,
-        raw: "",
-    });
-    app.backend.simulateMouse(token("press"));
-    app.backend.simulateMouse(token("release"));
 }
 
 const LINES = "describe\n  it a\n  it b\nend";
@@ -237,48 +220,6 @@ describe("EditorElement — glyph margin", () => {
 
             expect(clicks.map((click) => click.key)).toEqual(["suite"]);
             expect(editor.viewState.getViewLineCount()).toBe(4);
-        });
-
-        it("a right click on a glyph fires it with the right button instead of the editor's context menu", () => {
-            const { app, editor, clicks } = setup(LINES);
-            editor.viewState.selections = [createCursorSelection(3, 2)];
-            editor.setGlyphMarginDecorations("t", [glyph("a", 1)]);
-            app.render();
-            let editorMenu = false;
-            editor.getParent()?.addEventListener("contextmenu", (event) => {
-                editorMenu = !event.defaultPrevented;
-            });
-
-            rightClick(app, editor, 1, 1);
-
-            expect(clicks).toEqual([click({ line: 1, owner: "t", key: "a", button: "right", screenX: 1, screenY: 1 })]);
-            expect(editorMenu).toBe(false);
-            expect(editor.viewState.selections).toEqual([createCursorSelection(3, 2)]);
-        });
-
-        it("a right click elsewhere and a keyboard context menu stay the editor's", () => {
-            const { app, editor, clicks } = setup(LINES);
-            editor.setGlyphMarginDecorations("t", [glyph("a", 1)]);
-            app.render();
-            const prevented: boolean[] = [];
-            editor.getParent()?.addEventListener("contextmenu", (event) => {
-                prevented.push(event.defaultPrevented);
-            });
-
-            rightClick(app, editor, 4, 2);
-            editor.dispatchEvent(
-                new TUIContextMenuEvent({
-                    trigger: "keyboard",
-                    button: "none",
-                    screenX: 1,
-                    screenY: 1,
-                    localX: 1,
-                    localY: 1,
-                }),
-            );
-
-            expect(clicks).toEqual([]);
-            expect(prevented).toEqual([false, false]);
         });
 
         it("an editor away from the screen's corner takes the press from its own cells", () => {

@@ -51,6 +51,7 @@ import { ghostTextEquals } from "../common/model/iGhostText.ts";
 import type {
     IGlyphMarginClick,
     IGlyphMarginDecoration,
+    IGutterContextMenu,
     ILineHighlightDecoration,
 } from "../common/model/iGlyphMarginDecoration.ts";
 import type { IGutterChangeDecoration } from "../common/model/iGutterChangeDecoration.ts";
@@ -219,8 +220,11 @@ export class EditorElement extends TUIElement implements IScrollable {
     /** A left click on the title of a code lens. */
     public readonly onDidClickCodeLens = this.onDidClickCodeLensEmitter.event;
     private readonly onDidClickGlyphMarginEmitter = new Emitter<IGlyphMarginClick>();
-    /** A press of any button on the glyph lane of a document line, with its glyph or without one; the cursor stays. */
+    /** A press of the left or middle button on the glyph lane of a line, with its glyph or without one; the cursor stays. */
     public readonly onDidClickGlyphMargin = this.onDidClickGlyphMarginEmitter.event;
+    private readonly onDidContextMenuGutterEmitter = new Emitter<IGutterContextMenu>();
+    /** A right click on the line numbers or the glyph lane: the line's menu; the editor's own menu stays shut. */
+    public readonly onDidContextMenuGutter = this.onDidContextMenuGutterEmitter.event;
     private readonly onDidClickLineMessageEmitter = new Emitter<ILineMessageClick>();
     /** A press of the left button on a message after a line's end: its key; the cursor stays. */
     public readonly onDidClickLineMessage = this.onDidClickLineMessageEmitter.event;
@@ -806,11 +810,22 @@ export class EditorElement extends TUIElement implements IScrollable {
     }
 
     public get gutterWidth(): number {
-        // Logical lines, not view lines: folding must not narrow the digit column
-        // (a 150-line file folded below 100 would cut "150" to "15").
-        const lineCount = this.viewState.document.lineCount;
-        const digitCount = Math.max(1, Math.floor(Math.log10(lineCount)) + 1);
-        return this.gutterLeftPadding + digitCount + this.gutterMarkerColumns + FOLD_GAP_LEFT + 1 + FOLD_GAP_RIGHT;
+        return (
+            this.gutterLeftPadding +
+            this.gutterDigitCount +
+            this.gutterMarkerColumns +
+            FOLD_GAP_LEFT +
+            1 +
+            FOLD_GAP_RIGHT
+        );
+    }
+
+    /**
+     * Logical lines, not view lines: folding must not narrow the digit column (a 150-line file folded below 100
+     * would cut "150" to "15").
+     */
+    private get gutterDigitCount(): number {
+        return Math.max(1, Math.floor(Math.log10(this.viewState.document.lineCount)) + 1);
     }
 
     /**
@@ -846,6 +861,11 @@ export class EditorElement extends TUIElement implements IScrollable {
         }
         layer.set(decorations);
         this.markDirty();
+    }
+
+    /** The owner's glyphs by the line they are on now: a deleted line's glyph is gone. */
+    public getGlyphMarginDecorations(owner: string): ReadonlyMap<number, IGlyphMarginDecoration> {
+        return this.glyphLayers.get(owner)?.byLine() ?? new Map();
     }
 
     /** The glyph each line shows: the highest `zIndex` of the owners', a tie to the owner that came first. */
@@ -998,8 +1018,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         // Before the editor's context menu, which listens on the view around the element and skips a prevented event.
         this.addEventListener("contextmenu", (event) => {
             const menu = event as TUIContextMenuEvent;
-            // A click on the lane prevents the event: the glyph's click instead of the menu.
-            if (menu.trigger === "mouse") this.tryClickGlyphMargin(menu, "right");
+            if (menu.trigger === "mouse") this.contextMenuGutter(menu);
         });
         this.addEventListener("dblclick", (event) => {
             withCursorChangeSource("mouse", () => {
@@ -1056,7 +1075,7 @@ export class EditorElement extends TUIElement implements IScrollable {
 
         const primaryLine = this.viewState.selections[0].active.line;
         const leftPadding = this.gutterLeftPadding;
-        const digitCount = gutterW - leftPadding - this.gutterMarkerColumns - FOLD_GAP_LEFT - 1 - FOLD_GAP_RIGHT;
+        const digitCount = this.gutterDigitCount;
         const foldFg = this.styleVar("editorGutter.foldingControlForeground");
         const ghost = this.ghostTextValue;
         const ghostFg = ghost !== null ? this.styleVar("editorGhostText.foreground") : 0;
@@ -1841,7 +1860,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         if (line < 0) return false;
         const shown = this.glyphsByLine().get(line);
         // A press focuses the editor first, as upstream's mouse down: what the click opens (an input) takes the focus
-        // after it, not before the press's default focus. A right click's press has focused it already.
+        // after it, not before the press's default focus.
         this.focus();
         event.preventDefault();
         this.onDidClickGlyphMarginEmitter.fire({
@@ -1854,6 +1873,33 @@ export class EditorElement extends TUIElement implements IScrollable {
             screenY: event.screenY,
         });
         return true;
+    }
+
+    /**
+     * Upstream's editor context menu is for the text only: a right click anywhere in the gutter keeps it shut. On the
+     * line numbers and the glyph lane (`GUTTER_LINE_NUMBERS`, `GUTTER_GLYPH_MARGIN`) it is the line's menu; the
+     * markers' and the folding columns open nothing. A wrapped continuation is its line's, the rows past the end are
+     * the last line's; a view zone has no line.
+     */
+    private contextMenuGutter(event: TUIContextMenuEvent): void {
+        const localX = event.screenX - this.globalPosition.x;
+        if (localX >= this.gutterWidth) return;
+        event.preventDefault();
+        // As the editor's menu does: the line's menu returns the focus here when it closes.
+        this.focus();
+        const target =
+            localX < this.gutterLeftPadding
+                ? "glyphMargin"
+                : localX < this.gutterLeftPadding + this.gutterDigitCount
+                  ? "lineNumbers"
+                  : null;
+        if (target === null) return;
+        const viewLine = this.viewState.scrollTop + event.screenY - this.globalPosition.y;
+        let line: number;
+        if (viewLine >= this.viewState.getViewLineCount()) line = this.viewState.document.lineCount - 1;
+        else if (this.viewState.viewLineKind(viewLine) === "zone") return;
+        else line = this.viewState.visualToLogicalLine(viewLine);
+        this.onDidContextMenuGutterEmitter.fire({ line, target, screenX: event.screenX, screenY: event.screenY });
     }
 
     private tryToggleFoldAtGutter(localX: number, localY: number): boolean {

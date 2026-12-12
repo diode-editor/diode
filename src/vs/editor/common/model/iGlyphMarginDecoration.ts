@@ -31,9 +31,23 @@ export interface IGlyphMarginClick {
     readonly line: number;
     readonly owner?: string;
     readonly key?: string;
+    /** A right click is the line's menu (`IGutterContextMenu`); `right` goes with the debugger's check of it (#1379). */
     readonly button: "left" | "middle" | "right";
     readonly shiftKey: boolean;
     readonly altKey: boolean;
+    readonly screenX: number;
+    readonly screenY: number;
+}
+
+/**
+ * A right click on the gutter of a line (upstream `MouseTargetType.GUTTER_LINE_NUMBERS` or `GUTTER_GLYPH_MARGIN`):
+ * the line's context menu (`editor/lineNumber/context`).
+ */
+export interface IGutterContextMenu {
+    /** 0-based: the logical line, the last one for a click past the end. */
+    readonly line: number;
+    /** The left padding without a glyph lane counts as the lane. */
+    readonly target: "lineNumbers" | "glyphMargin";
     readonly screenX: number;
     readonly screenY: number;
 }

@@ -654,11 +654,13 @@ false`, настройки редактора — `editorConfiguration.apply`); 
 
 ### Тесты в редакторе
 
-`contrib/testing/browser/testingDecorations.ts` — глифы поля (run, состояние, меню глифа). Левый клик — по
-`testing.defaultGutterClickAction`: `run` — Run-профиль, `debug` — Debug, `runWithCoverage` — Run (coverage нет),
-`contextMenu` — меню; Alt+клик — другое из Run/Debug (`RunTestDecoration.click` эталона). Меню глифа — Run Test,
-Debug Test (по возможностям теста), Peek Error, Cancel Test Run, Reveal in Test Explorer и `testing/item/gutter`;
-строки с несколькими тестами — Run All Tests, Debug All Tests и подменю по тесту. Отступление: при зажатом Alt
+`contrib/testing/browser/testingDecorations.ts` — глифы поля (run, состояние) и пункты тестов в меню строки.
+Левый клик — по `testing.defaultGutterClickAction`: `run` — Run-профиль, `debug` — Debug, `runWithCoverage` — Run
+(coverage нет), `contextMenu` — меню строки (выделение не трогает); Alt+клик — другое из Run/Debug
+(`RunTestDecoration.click` эталона). Отдельного меню глифа нет, как в эталоне: правый клик по глифу или по номеру его
+строки открывает меню строки (`editor/lineNumber/context`, [Menus.md](Menus.md)), а тесты кладут туда генератором
+группу `1_testing` — Run Test, Debug Test (по возможностям теста), Peek Error, Cancel Test Run, Reveal in Test
+Explorer и `testing/item/gutter`; строки с несколькими тестами — Run All Tests, Debug All Tests и подменю по тесту. Отступление: при зажатом Alt
 глиф не меняется на альтернативный — терминал сообщает Alt только вместе с другой клавишей. Сообщения после
 строк — `testingMessageDecorations.ts` (`TestingMessageDecorations`, `applyResults` эталона) над вкладками-
 редакторами (без сторон диффа и панелей; в режиме большого файла — ничего):
@@ -676,7 +678,7 @@ Debug Test (по возможностям теста), Peek Error, Cancel Test R
 - **TEST RESULTS вместо peek** (отступление, решение 2026-11-04): клик по сообщению —
   `TestResultsComponent.showMessage` без фокуса (вид открывается, строка сообщения выбрана, текст слева);
   Peek Output (`testing.openOutputPeek`, `Ctrl+; Ctrl+M`) — ближайшая к курсору ошибка файла, иначе
-  показанная последней, иначе первая ошибка упавшего теста — с фокусом; «Peek Error» меню глифа
+  показанная последней, иначе первая ошибка упавшего теста — с фокусом; «Peek Error» меню строки
   (`vscode.peekTestError`) — первая ошибка теста с `location`. `testing.automaticallyOpenPeekView*` не
   регистрируются.
 - **Команды редактора** — `testingEditorActions.ts`: Run Test at Cursor (`testing.runAtCursor`,
