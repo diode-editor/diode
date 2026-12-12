@@ -90,6 +90,21 @@
   микротаске), делегаторы select*/accept/hide для команд, `onFocusChanged`
   (зовёт `WorkbenchContextKeys.handleFocusChange` при смене фокуса —
   клавиатурный уход с редактора закрывает попап).
+- **Отбор и порядок пунктов — как `CompletionModel` эталона** (#1372). Шов в tuidom: у
+  `CompletionListElement` есть `matcher(word, candidateCount) → (item) → score | null`; по умолчанию —
+  подстрока без учёта регистра (для других хостов движка), Diode ставит свой. Фабрика —
+  `editor/contrib/suggest/browser/completionModel.ts` `createCompletionMatcher`: дословный `filters.ts`
+  эталона (`src/vs/base/common/filters.ts`, переносится `npm run import:vscode-editor` вместе с тестом
+  эталона), `fuzzyScoreGracefulAggressive` при ≤ 2000 кандидатах (иначе `fuzzyScore`),
+  `firstMatchCanBeWeak: false`; пункт с `filterText` матчится и считается только по нему. Пустое слово
+  матчер не зовёт — проходят все. Сортировка в списке: `sortGroup` (сниппеты `top`/`bottom`) → счёт по
+  убыванию → `sortText` в нижнем регистре, если он у обоих → label → kind → исходный порядок
+  (`defaultComparator` эталона); `preselect` — среди пунктов со счётом первого. Слово выросло — матчер
+  видит только прошлые совпадения (`Refilter.Incr`). Слово одно на список (`prefixRange`), а не своё у
+  каждого пункта (`editStart` эталона). Debug Console (`replSuggest.ts`) ставит тот же матчер, но со
+  словом пункта: список получает весь ввод до курсора, `replMatcher` берёт его хвост длиной `length`
+  пункта. Подсветки совпавших символов и настроек `editor.suggest.filterGraceful`/`matchOnWordStartOnly`
+  пока нет — действуют дефолты эталона (`SUGGEST_FILTER_DEFAULTS`).
 - **Панель описания приезжает асинхронно** (`resolve`), уже после показа списка, а overlay-сессия
   запоминает геометрию на `openAt`: в дереве панель есть, в кадре — нет. Поэтому после смены
   содержимого сессия пере-анкорится (`SuggestComponent.refreshDetailsLayout`; `markDirty` на виджете

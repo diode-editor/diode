@@ -3,10 +3,66 @@ import { describe, expect, it } from "vitest";
 import {
     commonPrefixLength,
     commonSuffixLength,
+    convertSimple2RegExpPattern,
+    isEmojiImprecise,
     removeAnsiEscapeCodes,
     splitLines,
+    startsWithIgnoreCase,
     truncateMiddle,
 } from "./strings.ts";
+
+describe("startsWithIgnoreCase", () => {
+    it("matches a prefix in any case", () => {
+        expect(startsWithIgnoreCase("PathLike", "pAT")).toBe(true);
+        // Cyrillic: "Privet" starts with "pr".
+        expect(
+            startsWithIgnoreCase(
+                String.fromCodePoint(0x41f, 0x440, 0x438, 0x432, 0x435, 0x442),
+                String.fromCodePoint(0x43f, 0x440),
+            ),
+        ).toBe(true);
+        expect(startsWithIgnoreCase("anything", "")).toBe(true);
+    });
+
+    it("rejects a candidate that differs or is longer than the string", () => {
+        expect(startsWithIgnoreCase("path", "pb")).toBe(false);
+        expect(startsWithIgnoreCase("pa", "pat")).toBe(false);
+    });
+});
+
+describe("convertSimple2RegExpPattern", () => {
+    it("escapes regex specials and whitespace, turns * into .*", () => {
+        expect(convertSimple2RegExpPattern("a-\\{}+?|^$.,[]()# \tb*c")).toBe(
+            "a\\-\\\\\\{\\}\\+\\?\\|\\^\\$\\.\\,\\[\\]\\(\\)\\#\\ \\\tb.*c",
+        );
+    });
+
+    it("replaces every special and every *, not only the first", () => {
+        expect(convertSimple2RegExpPattern("..**")).toBe("\\.\\..*.*");
+    });
+});
+
+describe("isEmojiImprecise", () => {
+    it.each([
+        [0x1f1e6, 0x1f1ff],
+        [8986, 8987],
+        [9200, 9200],
+        [9203, 9203],
+        [9728, 10175],
+        [11088, 11088],
+        [11093, 11093],
+        [127744, 128591],
+        [128640, 128764],
+        [128992, 129008],
+        [129280, 129535],
+        [129648, 129782],
+    ])("%i..%i are emoji, their neighbours are not", (from, to) => {
+        expect(isEmojiImprecise(from)).toBe(true);
+        expect(isEmojiImprecise(to)).toBe(true);
+        expect(isEmojiImprecise(from - 1)).toBe(false);
+        expect(isEmojiImprecise(to + 1)).toBe(false);
+    });
+});
 
 describe("commonPrefixLength", () => {
     it("counts the length of the common prefix", () => {

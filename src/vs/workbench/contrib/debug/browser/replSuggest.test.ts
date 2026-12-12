@@ -223,19 +223,33 @@ describe("ReplSuggest", () => {
             expect(suggest.list.items.map((item) => "detail" in item)).toEqual([true, false, false]);
         });
 
-        it("are filtered by the `length` characters before the cursor, case-insensitively, as contained", async () => {
+        it("are fuzzy-scored by the `length` characters before the cursor, each by its own word", async () => {
             history = [];
             await open("x.CF|", [
                 { label: "cfg", length: 2 },
+                // `cf` starts a word after `_`, but not inside `acfx`.
                 { label: "my_cf", length: 2 },
+                { label: "acfx", length: 2 },
                 { label: "count", length: 2 },
-                // No length: the word is empty, it is kept.
+                // No length: the word is empty, it is kept, below every match (upstream `FuzzyScore.Default`).
                 { label: "other" },
                 // A length past the input's start takes all of it.
                 { label: "x.cfgall", length: 9 },
                 { label: "cfgall", length: 9 },
             ]);
-            expect(labels()).toEqual(["cfg", "my_cf", "other", "x.cfgall"]);
+            expect(labels()).toEqual(["x.cfgall", "cfg", "my_cf", "other"]);
+        });
+
+        it("a new answer is scored in full, not only against the matches of the previous word", async () => {
+            history = [];
+            await open("pro|", [{ label: "process", length: 3 }]);
+            // `process.ver` continues `pro`, yet the item's own word is now `ver`, which `process` never matched.
+            await open("process.ver|", [
+                { label: "versions", length: 3 },
+                { label: "version", length: 3 },
+                { label: "env", length: 3 },
+            ]);
+            expect(labels()).toEqual(["version", "versions"]);
         });
 
         it("are sorted by their lower-cased sortText, else by label", async () => {
@@ -247,8 +261,13 @@ describe("ReplSuggest", () => {
         it("the history comes after the targets, most recent first, filtered by what is typed", async () => {
             history = Array.from({ length: 10 }, (_, i) => `c${String(i)}`);
             history.push("other");
-            await open("c", [{ label: "zz" }, { label: "cfg" }]);
-            expect(labels()).toEqual(["cfg", "zz", "c9", "c8", "c7", "c6", "c5", "c4", "c3", "c2", "c1", "c0"]);
+            await open("c", [
+                { label: "count", length: 1 },
+                { label: "cfg", length: 1 },
+                { label: "zz", length: 1 },
+            ]);
+            // With an equal score the history's `zzz` sort text puts it after the targets.
+            expect(labels()).toEqual(["cfg", "count", "c9", "c8", "c7", "c6", "c5", "c4", "c3", "c2", "c1", "c0"]);
             expect(suggest.list.items.slice(2).every((item) => item.kind === 0)).toBe(true);
             suggest.close();
             historySuggestions = false;

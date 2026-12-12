@@ -1044,7 +1044,8 @@ describe("Repl", () => {
                             { label: "plain" },
                             { label: "odd", type: "weird" as "text", length: 0 },
                             { label: "fn", type: "function" },
-                            { label: "sel", text: "sel()", selectionStart: 4, length: 1 },
+                            // `E` starts a camelCase word: both `s` and `e` match it at a word start.
+                            { label: "sEl", text: "sel()", selectionStart: 4, length: 1 },
                         ],
                     },
                 } as Awaited<ReturnType<IDebugSession["completions"]>>);
@@ -1065,11 +1066,12 @@ describe("Repl", () => {
             expect(asked.at(-1)).toEqual([undefined, 0, "a\ns", 2, 2]);
             const askedBefore = asked.length;
             // An empty label is no item; no type and an unknown one are properties.
+            // `sEl` matched its word `s`; the others have no `length`, an empty word, and go below it.
             expect(repl.suggest.list.items.map((item) => [item.label, item.kind])).toEqual([
+                ["sEl", 9],
                 ["fn", 2],
                 ["odd", 9],
                 ["plain", 9],
-                ["sel", 9],
             ]);
             // A key that is not the popup's goes to the input.
             type("e");
@@ -1077,8 +1079,8 @@ describe("Repl", () => {
             await vi.waitFor(() => {
                 expect(asked.length).toBeGreaterThan(askedBefore);
             });
-            await shows("sel");
-            clickAt(cellOf("sel"));
+            await shows("sEl");
+            clickAt(cellOf("sEl"));
             // `length` 1 replaces the `e` before the cursor; `selectionStart` puts the cursor in the inserted text.
             expect(repl.input.inputState.value).toBe("a\nssel()");
             expect(repl.input.inputState.cursorOffset).toBe("a\nssel(".length);

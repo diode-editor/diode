@@ -74,6 +74,9 @@ export default defineConfig({
         "src/vs/base/common/uint.ts",
         // Snippet grammar: gate is the upstream parser test next to it (contrib/snippet/test/browser/).
         "src/vs/editor/contrib/snippet/browser/snippetParser.ts",
+        // Completion filter: gate is the upstream filters test (base/test/common/filters.test.ts).
+        "src/vs/base/common/{filters,normalization}.ts",
+        "src/vs/base/common/naturalLanguage/korean.ts",
         "**/__fixtures__/**", // test DATA (foreign sources), not executable code
 
         // --- Pure types: nothing to execute ---

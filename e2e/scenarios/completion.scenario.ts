@@ -29,5 +29,14 @@ export default defineScenario({
         // The popup repeats "indent_style" (editor line 0 + the suggestion row): >= 2 means the list is open.
         await editor.waitForText((t) => count(t, "indent_style") >= 2, { timeoutMs: 2000 });
         await editor.capture("suggest");
+
+        // VS Code's fuzzy filter: `ifn` takes the word starts of insert_final_newline, the indent_* words drop out.
+        await editor.sendKey("Escape");
+        for (let i = 0; i < 3; i++) await editor.sendKey("Backspace");
+        for (const char of "ifn") await editor.sendKey(char);
+        await editor.waitForText((t) => count(t, "insert_final_newline") >= 2 && count(t, "indent_style") === 1, {
+            timeoutMs: 2000,
+        });
+        await editor.capture("fuzzy");
     },
 });

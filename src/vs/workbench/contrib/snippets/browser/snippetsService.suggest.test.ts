@@ -182,19 +182,20 @@ describe("SnippetsService — extension snippets in the suggest widget", () => {
         start("fo");
         registerServer([
             { label: "forEach", insertText: "forEach", sortText: "a" },
-            { label: "xfor", insertText: "xfor", sortText: "b" },
+            { label: "x_for", insertText: "x_for", sortText: "b" },
         ]);
         await ctx.completion.trigger();
-        // `xfor` matches inside the word, so it is last; the `z-` sort text puts the snippet after `forEach`.
-        expect(labels(ctx)).toEqual(["forEach", "for", "xfor"]);
+        // `x_for` matches at a later word start and scores lower, so it is last; the `z-` sort text puts the
+        // snippet after `forEach`.
+        expect(labels(ctx)).toEqual(["forEach", "for", "x_for"]);
 
         await setting("editor.snippetSuggestions", "top");
         await ctx.completion.trigger();
-        expect(labels(ctx)).toEqual(["for", "forEach", "xfor"]);
+        expect(labels(ctx)).toEqual(["for", "forEach", "x_for"]);
 
         await setting("editor.snippetSuggestions", "bottom");
         await ctx.completion.trigger();
-        expect(labels(ctx)).toEqual(["forEach", "xfor", "for"]);
+        expect(labels(ctx)).toEqual(["forEach", "x_for", "for"]);
     });
 
     it("a trigger character asks only the providers declaring it — not the snippets", async () => {

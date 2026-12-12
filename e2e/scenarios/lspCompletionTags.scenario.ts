@@ -29,6 +29,9 @@ export function otherFn(): void {}
 
 class Widget {}
 
+// Sorts above Widget: tsserver gives the file's symbols one sortText, the popup orders them by label.
+export class Gadget {}
+
 export { Widget };
 
 // The squiggle under it tells the scenario the server is ready.

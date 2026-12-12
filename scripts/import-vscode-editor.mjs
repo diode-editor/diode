@@ -102,6 +102,13 @@ const FILES = [
     "src/vs/editor/contrib/snippet/browser/snippetParser.ts",
     "src/vs/editor/contrib/snippet/test/browser/snippetParser.test.ts",
 
+    // Completion filter (`fuzzyScore` and friends) that `CompletionModel` scores suggest items with, plus its upstream
+    // test. `normalization.ts` and `naturalLanguage/korean.ts` are its own dependencies, small and self-contained.
+    "src/vs/base/common/filters.ts",
+    "src/vs/base/common/normalization.ts",
+    "src/vs/base/common/naturalLanguage/korean.ts",
+    "src/vs/base/test/common/filters.test.ts",
+
     // Built-in Merge Conflict: the code of upstream's `vscode.merge-conflict` (its manifest is in MANIFESTS).
     // `extensions/merge-conflict/main.ts` is the entry `build-extensions.mjs` compiles.
     ...[
@@ -223,6 +230,10 @@ const SPARSE_PATHS = [
     "/src/vs/editor/test/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.test.ts",
     "/src/vs/editor/contrib/snippet/browser/snippetParser.ts",
     "/src/vs/editor/contrib/snippet/test/browser/snippetParser.test.ts",
+    "/src/vs/base/common/filters.ts",
+    "/src/vs/base/common/normalization.ts",
+    "/src/vs/base/common/naturalLanguage/korean.ts",
+    "/src/vs/base/test/common/filters.test.ts",
     "extensions/merge-conflict",
     "extensions/html-language-features",
     "/src/vscode-dts/vscode.proposed.extensionsAny.d.ts",
@@ -321,6 +332,7 @@ const PRELUDES = {
     "src/vs/editor/contrib/snippet/test/browser/snippetParser.test.ts": [
         "import { suite, test } from '../../../../../../TestUtils/mochaCompat.ts';",
     ],
+    "src/vs/base/test/common/filters.test.ts": ["import { suite, test } from '../../../../TestUtils/mochaCompat.ts';"],
     // Upstream builds the extension against `@types/node` 24, where a socket's `data` chunk is a `Buffer`; ours types
     // it `string | Buffer`, and the file can't be edited. The bundle is esbuild's, which never type-checks anyway; the price
     // is that its calls into `vscode` are not checked against our vscode.d.ts either.
@@ -358,6 +370,10 @@ const TYPE_ONLY = new Set([
     "IViewLineTokens",
     // snippetParser
     "VariableResolver",
+    // filters
+    "FuzzyScorer",
+    "IFilter",
+    "IMatch",
     // from our shims in base/common
     "Comparator",
     "IEquatable",

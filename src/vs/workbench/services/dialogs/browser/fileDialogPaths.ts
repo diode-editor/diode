@@ -40,10 +40,6 @@ export function pathAppend(base: string, additional: string): string {
     return path.join(base, additional);
 }
 
-export function startsWithIgnoreCase(value: string, prefix: string): boolean {
-    return value.toLowerCase().startsWith(prefix.toLowerCase());
-}
-
 /** A file name the file system accepts (simplified upstream `isValidBasename`). */
 export function isValidBasename(name: string, platform: NodeJS.Platform = process.platform): boolean {
     // Upstream: a name of whitespace only is no name.

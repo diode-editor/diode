@@ -4,19 +4,27 @@
 // suggestions (`CompletionListElement`) over the cursor, opened as upstream's quick suggestions open — on typing — and
 // by Ctrl+Space; Up/Down/PageUp/PageDown pick, Tab accepts, Escape closes, Enter accepts with
 // `debug.console.acceptSuggestionOnEnter` on. Upstream's provider exists only for a session that supports `completions`;
-// so does the popup. Deviations: an item's range is its `length` before the cursor, as upstream's, and it is filtered by
-// the text in it with a case-insensitive "contains" (the editor's fuzzy score is not here); `selectionStart` puts the
-// cursor there instead of a snippet's selection; no details pane.
+// so does the popup. An item's range is its `length` before the cursor, as upstream's, and it is filtered and scored
+// by the text in it with the editor's `fuzzyScore` (`replMatcher`). Deviations: `selectionStart` puts the cursor there
+// instead of a snippet's selection; no details pane.
 
 import { DisplayLine } from "@tuidom/core/common/displayLine";
 import type { OverlayLayer } from "@tuidom/core/dom/overlayLayer";
-import { CompletionListElement, type CompletionListItem } from "@tuidom/elements/completionlist/completionListElement";
+import {
+    CompletionListElement,
+    type CompletionListItem,
+    type CompletionMatcher,
+} from "@tuidom/elements/completionlist/completionListElement";
 import type { InputElement } from "@tuidom/elements/inputbox/inputElement";
 
 import { CancellationTokenSource } from "../../../../base/common/cancellation.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { Position } from "../../../../editor/common/core/position.ts";
+import {
+    createCompletionMatcher,
+    SUGGEST_FILTER_DEFAULTS,
+} from "../../../../editor/contrib/suggest/browser/completionModel.ts";
 import { CaretAnchoredOverlay } from "../../../browser/parts/editor/caretAnchoredOverlay.ts";
 import type { IDebugSession } from "../common/debug.ts";
 
@@ -77,6 +85,7 @@ export class ReplSuggest extends Disposable {
     ) {
         super();
         this.list.id = "replSuggest";
+        this.list.matcher = replMatcher;
         this.list.onAccept = (item) => {
             this.accept(item);
         };
@@ -143,7 +152,7 @@ export class ReplSuggest extends Disposable {
         const cursor = this.input.inputState.cursorOffset;
         this.provide(session, text, cursor, request).then((items) => {
             if (request.token.isCancellationRequested) return;
-            this.show(items);
+            this.show(items, text.slice(0, cursor));
         }, onUnexpectedError);
     }
 
@@ -173,8 +182,6 @@ export class ReplSuggest extends Disposable {
             suggestion: IReplSuggestion,
             sortText: string,
         ): void => {
-            const word = before.slice(Math.max(0, cursor - suggestion.replace)).toLowerCase();
-            if (!label.toLowerCase().includes(word)) return;
             items.push({
                 label,
                 kind,
@@ -218,12 +225,15 @@ export class ReplSuggest extends Disposable {
         return items;
     }
 
-    private show(items: readonly CompletionListItem[]): void {
-        if (items.length === 0) {
+    /** `before` — the input up to the cursor: each item is filtered by its own tail of it, see {@link replMatcher}. */
+    private show(items: readonly CompletionListItem[], before: string): void {
+        // The filter first: `setItems` then scores the new items with this input, in full.
+        this.list.setFilter(before);
+        this.list.setItems(items);
+        if (this.list.items.length === 0) {
             this.close();
             return;
         }
-        this.list.setItems(items);
         this.overlay ??= this.register(new CaretAnchoredOverlay(this.overlayHost(), this.list));
         this.overlay.openAt(this.caret(), "aboveElseBelow");
     }
@@ -258,3 +268,16 @@ export class ReplSuggest extends Disposable {
         this.close();
     }
 }
+
+const editorMatcher = createCompletionMatcher(SUGGEST_FILTER_DEFAULTS);
+
+/**
+ * Upstream's REPL runs the editor's suggest controller over items whose range ends at the cursor: `CompletionModel`
+ * scores each item against its own word, the `replace` code units before the cursor. The list's word is the whole
+ * input up to the cursor, the item's word is its tail. A tail of a longer input does not extend the shorter one's, so
+ * this list is never narrowed in place (`refineFilter`): every answer comes with `setItems`.
+ */
+const replMatcher: CompletionMatcher = (before, candidateCount) => (item) => {
+    const { replace } = item.data as IReplSuggestion;
+    return editorMatcher(before.slice(Math.max(0, before.length - replace)), candidateCount)(item);
+};
