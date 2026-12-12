@@ -3,25 +3,27 @@ import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import { ButtonElement } from "@tuidom/elements/button/buttonElement";
 import { SizedBoxElement } from "@tuidom/elements/layout/sizedBoxElement";
 import { VStackElement } from "@tuidom/elements/layout/vStackElement";
-import type { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import type { MockTerminalBackend } from "@tuidom/testing/mockTerminalBackend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
+import { parseLinkedText } from "../../../../base/common/linkedText.ts";
 import type { IActiveNotification } from "../../../services/notification/browser/notificationService.ts";
 
+import { TOAST_MAX_LINES, TOAST_TEXT_WIDTH, toastRows } from "./notificationMessageElement.ts";
 import {
     NotificationToast,
     TOAST_CLOSE_LABEL,
     TOAST_ELEMENT_ID,
     TOAST_HINT_FOCUSED,
-    TOAST_MAX_LINES,
     TOAST_SPINNER_INTERVAL_MS,
-    TOAST_TEXT_WIDTH,
-    toastLines,
     toastUnfocusedHint,
 } from "./notificationToast.ts";
+
+function toastLines(message: string): string[] {
+    return toastRows(parseLinkedText(message).nodes).map((row) => row.map((segment) => segment.text).join(""));
+}
 
 function notification(patch: Partial<IActiveNotification> = {}): IActiveNotification {
     return { id: 1, severity: "info", message: "hello", modal: false, items: [], ...patch };
@@ -64,7 +66,7 @@ function boxLines(backend: MockTerminalBackend): string[] {
         .filter((row) => row !== "");
 }
 
-describe("toastLines", () => {
+describe("toastRows", () => {
     it("wraps long text at word boundaries", () => {
         const lines = toastLines("Thank you for installing Supermaven! Click 'Activate' to set up a subscription");
         expect(lines.length).toBeGreaterThan(1);
@@ -395,18 +397,13 @@ describe("NotificationToast — progress", () => {
 
     it("a new percent with the same message redraws only the percent: the message row stays", () => {
         const { toast, testApp } = mount(progress());
-        const before = (testApp.querySelectorAll("TextLabelElement") as TextLabelElement[]).find(
-            (label) => label.getText() === "hello",
-        );
+        const before = testApp.querySelector("NotificationMessageElement");
+        expect(before).not.toBeNull();
 
         toast.update(notification(progress(10)));
 
         expect(screen(testApp)).toContain("10%");
-        expect(
-            (testApp.querySelectorAll("TextLabelElement") as TextLabelElement[]).find(
-                (label) => label.getText() === "hello",
-            ),
-        ).toBe(before);
+        expect(testApp.querySelector("NotificationMessageElement")).toBe(before);
     });
 
     it("the spinner ticker stops at the first percent and with the toast", () => {

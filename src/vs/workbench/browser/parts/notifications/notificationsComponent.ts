@@ -26,10 +26,12 @@ import {
     type NotificationService,
     NotificationServiceDIToken,
 } from "../../../services/notification/browser/notificationService.ts";
+import { OpenerServiceDIToken } from "../../../services/opener/browser/openerService.ts";
 import { Component } from "../../component.ts";
 
 import { MessageDialog } from "./messageDialog.ts";
-import { NotificationToast, TOAST_TEXT_WIDTH } from "./notificationToast.ts";
+import { TOAST_TEXT_WIDTH } from "./notificationMessageElement.ts";
+import { NotificationToast } from "./notificationToast.ts";
 
 // Stryker disable next-line StringLiteral: token() returns a new Token and dependencies resolve by reference to it — the string inside is just a debug label
 export const NotificationsComponentDIToken = token<NotificationsComponent>("NotificationsComponent");
@@ -77,6 +79,7 @@ export class NotificationsComponent extends Component {
         KeybindingRegistryDIToken,
         ContextKeyServiceDIToken,
         ProductIconServiceDIToken,
+        OpenerServiceDIToken,
     ] as const;
 
     public readonly view: SizedBoxElement;
@@ -99,6 +102,7 @@ export class NotificationsComponent extends Component {
         private readonly keybindings: KeybindingRegistry,
         private readonly contextKeys: ContextKeyService,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
+        private readonly opener: { open(href: string): void } | null = null,
     ) {
         super();
         this.view = new SizedBoxElement(TOAST_WIDTH);
@@ -329,6 +333,10 @@ export class NotificationsComponent extends Component {
         // A passive toast has no other way to go away before the timeout.
         toast.onClose = () => {
             this.notifications.dismiss(notification.id);
+        };
+        // Upstream `allowCommands: true`: a command link of any source runs; the toast stays unanswered.
+        toast.onOpenLink = (href) => {
+            this.opener?.open(href);
         };
         // A progress toast's Cancel; a question toast gets its own handlers in syncAsk.
         toast.onSelect = (index) => {

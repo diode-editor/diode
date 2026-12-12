@@ -6,7 +6,6 @@ import type { ILink } from "../../../../editor/common/languages/iLinkSource.ts";
 import { resolveLinkTarget } from "../../../../editor/contrib/links/browser/getLinks.ts";
 import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
-import { targetOf } from "../../../api/browser/viewsWelcomeExtensionPoint.ts";
 import { bindActiveEditor } from "../../../services/editor/browser/activeEditorBinding.ts";
 import { runCodeLensCommand } from "../../../services/editor/browser/codeLensCommand.ts";
 import { openUriAtPosition } from "../../../services/editor/browser/openUriAtPosition.ts";
@@ -20,6 +19,7 @@ import {
     type NotificationService,
     NotificationServiceDIToken,
 } from "../../../services/notification/browser/notificationService.ts";
+import { linkTargetOf } from "../../../services/opener/browser/openerService.ts";
 
 const EXTERNAL_SCHEMES: readonly string[] = ["http", "https", "mailto"];
 
@@ -96,7 +96,7 @@ export class LinksService extends Disposable {
             return;
         }
         if (uri.scheme === "command") {
-            const { command, args } = targetOf(uri.toString()) as { command: string; args: unknown[] };
+            const { command, args } = linkTargetOf(uri.toString()) as { command: string; args: unknown[] };
             // Stryker disable next-line StringLiteral: only a lens shows its title
             await runCodeLensCommand(this.commands, this.notifications, { id: command, title: "", arguments: args });
             return;

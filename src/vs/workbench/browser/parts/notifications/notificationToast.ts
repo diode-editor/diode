@@ -1,7 +1,6 @@
 import type { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import type { StyleColor } from "@tuidom/core/dom/styles/tuiStyle";
 import { ButtonElement } from "@tuidom/elements/button/buttonElement";
-import { wrapText } from "@tuidom/elements/completionlist/completionDetailsElement";
 import { HFlexElement, hflexFill, hflexFit, hflexFixed } from "@tuidom/elements/layout/hFlexElement";
 import type { VStackElement } from "@tuidom/elements/layout/vStackElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
@@ -12,7 +11,10 @@ import type {
     IActiveNotification,
     NotificationSeverity,
 } from "../../../services/notification/browser/notificationService.ts";
+import type { LinkElement } from "../../linkElement.ts";
 import { DialogComponent, type IDialogStyles } from "../dialogs/dialogComponent.ts";
+
+import { NotificationMessageElement, TOAST_TEXT_WIDTH } from "./notificationMessageElement.ts";
 
 const TOAST_STYLES: IDialogStyles = {
     bg: "notifications.background",
@@ -20,7 +22,7 @@ const TOAST_STYLES: IDialogStyles = {
     borderFg: "notifications.border",
     descriptionFg: "descriptionForeground",
     warningFg: "notificationsWarningIcon.foreground",
-    linkFg: "textLink.foreground",
+    linkFg: "notificationLink.foreground",
 };
 
 /** Like `$(info)`/`$(warning)` upstream. */
@@ -32,12 +34,6 @@ const SEVERITY_HEADERS: Readonly<Record<NotificationSeverity, { readonly title: 
 
 /** Shared by all toasts: several can be shown at once, and selectors must match "any toast". */
 export const TOAST_ELEMENT_ID = "notificationToast";
-
-/** Extension messages are long, but the screen corner is narrow. */
-export const TOAST_TEXT_WIDTH = 46;
-
-/** The rest is in the extension log. */
-export const TOAST_MAX_LINES = 6;
 
 /** Like the "×" on an upstream toast (`notification.clear`). */
 export const TOAST_CLOSE_LABEL = "×";
@@ -68,12 +64,15 @@ export class NotificationToast extends DialogComponent {
     public onSelect?: (index: number) => void;
     /** Closed without a choice (Escape). */
     public onClose?: () => void;
+    /** A `[label](href)` link in the message was clicked or activated; the toast stays, nothing is answered. */
+    public onOpenLink?: (href: string) => void;
 
     public notification: IActiveNotification;
     private readonly buttons: readonly ButtonElement[];
     private hint: TextLabelElement | null = null;
     private readonly unfocusedHint: string;
     private readonly stack: VStackElement;
+    private message: NotificationMessageElement;
     /** Rows after the message: progress, spacer, buttons, hint. */
     private readonly tail: readonly (TextLabelElement | HFlexElement)[];
     private readonly progressLabel: TextLabelElement | null;
@@ -93,6 +92,7 @@ export class NotificationToast extends DialogComponent {
         this.stack = stack;
         const tail: (TextLabelElement | HFlexElement)[] = [];
         this.tail = tail;
+        this.message = this.buildMessage();
 
         // Upstream shows a progress bar under the message: here a spinner, then the percent as text.
         this.progressLabel = notification.progress === undefined ? null : new TextLabelElement(SPINNER_FRAMES[0]);
@@ -138,15 +138,7 @@ export class NotificationToast extends DialogComponent {
             hint.style = { fg: TOAST_STYLES.descriptionFg };
             this.hint = hint;
             tail.push(hint);
-            // When moving between buttons blur arrives before focus, so check the whole row.
-            for (const button of buttons) {
-                button.addEventListener("focus", () => {
-                    this.syncHint(hint);
-                });
-                button.addEventListener("blur", () => {
-                    this.syncHint(hint);
-                });
-            }
+            for (const button of buttons) this.trackHint(button);
         }
         this.layoutRows();
     }
@@ -163,18 +155,42 @@ export class NotificationToast extends DialogComponent {
             this.renderProgress();
             return;
         }
-        const focused = this.buttons.find((button) => button.isFocused);
+        const focusedButton = this.buttons.find((button) => button.isFocused);
+        const focusedLink = this.message.links.findIndex((link) => link.isFocused);
+        this.message = this.buildMessage();
         this.layoutRows();
-        focused?.focus();
+        focusedButton?.focus();
+        // The link with the same number keeps the focus; without one the focus goes to the first button.
+        if (focusedLink >= 0) (this.message.links.at(focusedLink) ?? this.buttons.at(0))?.focus();
+    }
+
+    /** Links of the message, then the buttons: upstream's DOM order, which is its Tab order. */
+    private get focusables(): readonly (LinkElement | ButtonElement)[] {
+        return [...this.message.links, ...this.buttons];
+    }
+
+    private buildMessage(): NotificationMessageElement {
+        const message = new NotificationMessageElement(this.notification.message, (href) => {
+            this.onOpenLink?.(href);
+        });
+        for (const link of message.links) this.trackHint(link);
+        return message;
+    }
+
+    /** When moving between links and buttons blur arrives before focus, so {@link syncHint} checks them all. */
+    private trackHint(element: LinkElement | ButtonElement): void {
+        const sync = (): void => {
+            if (this.hint !== null) this.syncHint(this.hint);
+        };
+        element.addEventListener("focus", sync);
+        element.addEventListener("blur", sync);
     }
 
     /** The message may rewrap to another line count, so the rows are laid out anew. */
     private layoutRows(): void {
-        const lines = toastLines(this.notification.message).map((line) => new TextLabelElement(line));
         this.stack.replaceChildren([]);
-        for (const row of [...lines, ...this.tail]) {
-            this.stack.addChild(row, { width: "stretch", height: 1 });
-        }
+        this.stack.addChild(this.message, { width: "stretch", height: this.message.lineCount });
+        for (const row of this.tail) this.stack.addChild(row, { width: "stretch", height: 1 });
         this.renderProgress();
     }
 
@@ -204,7 +220,7 @@ export class NotificationToast extends DialogComponent {
     }
 
     private syncHint(hint: TextLabelElement): void {
-        const focused = this.buttons.some((button) => button.isFocused);
+        const focused = this.focusables.some((element) => element.isFocused);
         hint.setText(focused ? TOAST_HINT_FOCUSED : this.unfocusedHint);
     }
 
@@ -224,19 +240,13 @@ export class NotificationToast extends DialogComponent {
         if (event.key !== "Tab") return;
         // Stryker disable next-line CallExpression: unobservable — layer Tab traversal does not fire in this session (checked by a test with a neighboring focusable), and the global Tab binding never reaches the editor since focus is not there. The call states that "the row handles Tab itself"
         event.preventDefault();
-        const focused = this.buttons.findIndex((button) => button.isFocused);
+        const focusables = this.focusables;
+        const focused = focusables.findIndex((element) => element.isFocused);
         const step = event.shiftKey ? -1 : 1;
         // Wrap around: the session is passthrough, and without it Tab would move focus out of the toast.
-        const next = (focused + step + this.buttons.length) % this.buttons.length;
-        this.buttons[next].focus();
+        const next = (focused + step + focusables.length) % focusables.length;
+        focusables[next].focus();
     }
-}
-
-/** Extra lines are elided: a toast must not grow to fill the screen. */
-export function toastLines(message: string): string[] {
-    const lines = wrapText(message, TOAST_TEXT_WIDTH);
-    if (lines.length <= TOAST_MAX_LINES) return lines;
-    return [...lines.slice(0, TOAST_MAX_LINES - 1), "…"];
 }
 
 /** A row wider than the toast would squeeze its last buttons to nothing, the close button first. */

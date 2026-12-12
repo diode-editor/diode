@@ -576,6 +576,7 @@ import {
     NotificationService,
     NotificationServiceDIToken,
 } from "../../workbench/services/notification/browser/notificationService.ts";
+import { OpenerService, OpenerServiceDIToken } from "../../workbench/services/opener/browser/openerService.ts";
 import { OutputChannelRegistryDIToken } from "../../workbench/services/output/common/output.ts";
 import { OutputChannelRegistry } from "../../workbench/services/output/common/outputChannelRegistry.ts";
 import { OutputService, OutputServiceDIToken } from "../../workbench/services/output/common/outputService.ts";
@@ -996,6 +997,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(SidebarServiceDIToken, SidebarService);
     container.bind(ViewsServiceDIToken, ViewsService);
     container.bind(ExtensionViewWelcomesDIToken, ExtensionViewWelcomes);
+    container.bind(OpenerServiceDIToken, OpenerService);
     container.bind(ViewProgressContributionDIToken, ViewProgressContribution);
     container.bind(ViewTitleActionsContributionDIToken, ViewTitleActionsContribution);
     container.bind(WorkbenchStateServiceDIToken, WorkbenchStateService);

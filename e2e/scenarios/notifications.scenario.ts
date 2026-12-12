@@ -15,6 +15,23 @@ async function runProbeCommand(editor: ScenarioDriver, title: string): Promise<v
     await editor.sendKey("Enter");
 }
 
+/** Clicks the first cell of `text` on screen. */
+async function clickText(editor: ScenarioDriver, text: string): Promise<void> {
+    const frame = await editor.captureFrame();
+    for (let y = 0; y < frame.rows; y++) {
+        const line = frame.cells
+            .slice(y * frame.cols, (y + 1) * frame.cols)
+            .map((cell) => cell.char)
+            .join("");
+        const x = line.indexOf(text);
+        if (x >= 0) {
+            await editor.click(x, y);
+            return;
+        }
+    }
+    throw new Error(`"${text}" is not on screen`);
+}
+
 export default defineScenario({
     name: "notifications",
     title: "Extension messages with buttons (show*Message) and env.openExternal",
@@ -68,6 +85,27 @@ export default defineScenario({
         // The toast covers the bottom rows of Output; without clearing it the extension's new line isn't in the frame.
         await runProbeCommand(editor, "Clear All");
         await editor.waitForText((t) => t.includes("openExternal returned: true"), { timeoutMs: 20000 });
+
+        // `[label](command:...)` in a message: only the label is shown, a click runs the command with its arguments.
+        await runProbeCommand(editor, "Show Link");
+        await editor.waitForText((t) => t.includes("Build done. Show log or site"), { timeoutMs: 20000 });
+        await editor.capture("link-toast");
+        await clickText(editor, "Show log");
+        await editor.waitForText((t) => t.includes('Link ran with: ["log",1]'), { timeoutMs: 20000 });
+        await editor.capture("link-ran");
+        await runProbeCommand(editor, "Clear All");
+
+        // The keyboard: F6 to the button, Shift+Tab back to the link, Enter — the question stays unanswered.
+        await runProbeCommand(editor, "Ask With Link");
+        await editor.waitForText((t) => t.includes("Index is stale. Why?"), { timeoutMs: 20000 });
+        await editor.sendKey("F6");
+        await editor.waitForText((t) => t.includes("Enter — choose"));
+        await editor.sendKey("Shift+Tab");
+        await editor.capture("link-focused");
+        await editor.sendKey("Enter");
+        await editor.waitForText((t) => t.includes('Link ran with: ["why"]'), { timeoutMs: 20000 });
+        await editor.sendKey("Escape");
+        await editor.waitForText((t) => t.includes("Ask with link returned: closed without a choice"), { timeoutMs: 20000 });
 
         await runProbeCommand(editor, "Clipboard Round Trip");
         // Wait on the line prefix: the full text is clipped by the Output panel width.

@@ -1,12 +1,8 @@
 import { parseLinkedText } from "../../../base/common/linkedText.ts";
-import { Uri } from "../../../base/common/uri.ts";
 import type { IExtension } from "../../../platform/extensions/common/iExtension.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
-import type {
-    IViewWelcomeBlock,
-    IViewWelcomeLink,
-    IViewWelcomeTarget,
-} from "../../browser/parts/views/viewWelcomeElement.ts";
+import type { IViewWelcomeBlock, IViewWelcomeLink } from "../../browser/parts/views/viewWelcomeElement.ts";
+import { linkTargetOf } from "../../services/opener/browser/openerService.ts";
 
 /** Upstream `ViewWelcome` (`viewsWelcomeExtensionPoint.ts`) after validation. */
 export interface IViewWelcomeContent {
@@ -94,26 +90,6 @@ export function welcomeBlocks(contents: readonly IViewWelcomeContent[]): IViewWe
 }
 
 function linkOf(label: string, href: string, enablement: string | undefined): IViewWelcomeLink {
-    const target = targetOf(href);
+    const target = linkTargetOf(href);
     return "command" in target ? { label, ...target, enablement } : { label, ...target };
-}
-
-/**
- * Upstream `CommandOpener`: `command:<id>?<JSON>` (URL-encoded or not); an array is the argument list,
- * anything else is the one argument. Other hrefs are URLs, the opener decides what to do with them.
- */
-export function targetOf(href: string): IViewWelcomeTarget {
-    const uri = Uri.parse(href);
-    if (uri.scheme !== "command") return { url: href };
-    let args: unknown = [];
-    try {
-        args = JSON.parse(decodeURIComponent(uri.query));
-    } catch {
-        try {
-            args = JSON.parse(uri.query);
-        } catch {
-            // No arguments, as upstream.
-        }
-    }
-    return { command: uri.path, args: Array.isArray(args) ? args : [args] };
 }
