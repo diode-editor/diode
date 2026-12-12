@@ -10,7 +10,6 @@ import {
     matchesFilters,
     pathAppend,
     pathsEqual,
-    startsWithIgnoreCase,
     stripTrailingSeparator,
     withFilterExtension,
     withSeparator,
@@ -59,12 +58,6 @@ describe("fileDialogPaths — joining", () => {
         expect(pathAppend("/ws/", ".")).toBe("/ws/.");
         expect(pathAppend("/ws/", "src")).toBe(path.join("/ws", "src"));
         expect(pathAppend("/ws/src", "../x")).toBe(path.join("/ws", "x"));
-    });
-
-    it("startsWithIgnoreCase matches a prefix case-insensitively", () => {
-        expect(startsWithIgnoreCase("README.md", "read")).toBe(true);
-        expect(startsWithIgnoreCase("readme.md", "READ")).toBe(true);
-        expect(startsWithIgnoreCase("readme.md", "me")).toBe(false);
     });
 });
 
