@@ -62,6 +62,8 @@ interface IHarness {
     /** Screen cells of the entry's segment, edge spaces included. */
     cellsOf(id: string): number[];
     moveTo(id: string, offset?: number): void;
+    /** Press and release on the entry. */
+    press(id: string, button: MouseButton): void;
     moveAway(): void;
     rows(): string[];
     /** The popup's rows, border included; empty when closed. */
@@ -123,6 +125,12 @@ function setup(size = new Size(60, 12), settings: Record<string, unknown> = {}):
         cellsOf,
         moveTo: (id, offset = 1) => {
             app.backend.simulateMouse(mouse(cellsOf(id)[offset], row));
+            app.render();
+        },
+        press: (id, button) => {
+            const x = cellsOf(id)[1];
+            app.backend.simulateMouse(mouse(x, row, "press", button));
+            app.backend.simulateMouse(mouse(x, row, "release", button));
             app.render();
         },
         moveAway: () => {
@@ -381,12 +389,8 @@ describe("StatusBarHover — closing", () => {
         h.add({ id: "lint", tooltip: "tip", onClick });
         h.moveTo("lint");
         advance(h, 500);
-        const x = h.cellsOf("lint")[1];
-        const y = h.size.height - 1;
 
-        h.app.backend.simulateMouse(mouse(x, y, "press", "left"));
-        h.app.backend.simulateMouse(mouse(x, y, "release", "left"));
-        h.app.render();
+        h.press("lint", "left");
 
         expect(h.hover.isOpen()).toBe(false);
         expect(onClick).toHaveBeenCalledOnce();
@@ -406,9 +410,7 @@ describe("StatusBarHover — closing", () => {
         h.moveTo("lint");
         advance(h, 200);
 
-        const x = h.cellsOf("lint")[1];
-        h.app.backend.simulateMouse(mouse(x, h.size.height - 1, "press", "left"));
-        h.app.backend.simulateMouse(mouse(x, h.size.height - 1, "release", "left"));
+        h.press("lint", "left");
         advance(h, 1000);
 
         expect(h.hover.isOpen()).toBe(false);
@@ -419,17 +421,14 @@ describe("StatusBarHover — closing", () => {
         h.add({ id: "lint", tooltip: "tip" });
         h.moveTo("lint");
         advance(h, 500);
-        const x = h.cellsOf("lint")[1];
 
-        h.app.backend.simulateMouse(mouse(x, h.size.height - 1, "press", "right"));
-        h.app.backend.simulateMouse(mouse(x, h.size.height - 1, "release", "right"));
-        h.app.render();
+        h.press("lint", "right");
 
         expect(h.hover.isOpen()).toBe(false);
         expect(h.rows().join("\n")).toContain("Hide 'lint'");
     });
 
-    it("an unbound key closes the popup and still reaches the editor; a bound key and a lone modifier do not", () => {
+    it("an unbound key (a letter, Escape) closes the popup and still reaches the editor; a bound key does not", () => {
         const h = setup();
         h.add({ id: "lint", tooltip: "tip" });
         h.moveTo("lint");
@@ -476,7 +475,7 @@ describe("StatusBarHover — closing", () => {
                 h.bar.statusBarService.setHidden("lint", true);
             },
         ],
-    ])("an entry %s closes its popup and cancels a pending show", (_name, remove) => {
+    ])("an entry %s closes its popup", (_name, remove) => {
         const h = setup();
         const handle = h.add({ id: "lint", tooltip: "tip" });
         h.add({ id: "next", priority: 1, tooltip: "next tip" });
@@ -507,6 +506,25 @@ describe("StatusBarHover — closing", () => {
 });
 
 describe("StatusBarHover — live updates", () => {
+    it("markdown is compared by what it shows: a new value or flag replaces the open popup in place", () => {
+        const h = setup();
+        const handle = h.add({ id: "lint", tooltip: { value: "$(zap) Processing" } });
+        h.moveTo("lint");
+        advance(h, 500);
+
+        handle.update({ tooltip: { value: "$(zap) Processing", supportThemeIcons: true } });
+        h.app.render();
+        expect(h.popup().join("\n")).toContain(`${CODICON_GLYPHS.zap} Processing`);
+
+        handle.update({ tooltip: { value: "$(zap) Done", supportThemeIcons: true } });
+        h.app.render();
+        expect(h.popup().join("\n")).toContain(`${CODICON_GLYPHS.zap} Done`);
+
+        handle.update({ tooltip: "plain" });
+        h.app.render();
+        expect(h.popup().join("\n")).toContain("plain");
+    });
+
     it("a new tooltip replaces the open one in place, and a taller one grows upward", () => {
         const h = setup();
         const handle = h.add({ id: "lint", tooltip: "Processing" });

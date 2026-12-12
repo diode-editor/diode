@@ -5,8 +5,7 @@ import { packRgb } from "@tuidom/core/common/colorUtils";
 import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
 import type { SendMouseParams } from "@tuidom/inspector/protocol";
 
-import { fgAfterText, frameLine, frameToText } from "./frame.ts";
-import { waitUntil } from "./waitFor.ts";
+import { fgAfterText, findTextCell } from "./frame.ts";
 
 // mechatroner.rainbow-csv from the registry: pure JS, no toolchain. Columns are colored by its TextMate grammars
 // (`rainbow1`…`rainbow10` scopes), CSV Lint is a status bar item whose color says the verdict.
@@ -54,18 +53,13 @@ const CSV_LINT_TOOLTIP = ["Number of fields is not consistent", "Click to rechec
 interface IMouseDriver {
     captureFrame(): Promise<GridSnapshot>;
     sendMouse(params: SendMouseParams): Promise<void>;
+    waitForText(predicate: (text: string) => boolean, opts?: { timeoutMs?: number }): Promise<GridSnapshot>;
 }
 
 /** Rests the mouse on `CSVLint` in the status bar and waits for its tooltip to tell what is wrong. */
 export async function hoverCsvLint(driver: IMouseDriver): Promise<void> {
-    const frame = await driver.captureFrame();
-    const y = frame.rows - 1;
-    const x = frameLine(frame, y).indexOf("CSVLint");
-    if (x < 0) throw new Error(`no CSVLint in the status bar:\n${frameToText(frame)}`);
-    await driver.sendMouse({ action: "move", button: "none", x: x + 1, y });
-    await waitUntil(
-        () => driver.captureFrame(),
-        (shown) => CSV_LINT_TOOLTIP.every((part) => frameToText(shown).includes(part)),
-        { describe: "the CSV Lint verdict in the status bar tooltip", timeoutMs: 10_000, intervalMs: 200 },
-    );
+    const cell = findTextCell(await driver.captureFrame(), "CSVLint");
+    if (cell === null) throw new Error("no CSVLint in the status bar");
+    await driver.sendMouse({ action: "move", button: "none", x: cell.x + 1, y: cell.y });
+    await driver.waitForText((text) => CSV_LINT_TOOLTIP.every((part) => text.includes(part)), { timeoutMs: 10_000 });
 }

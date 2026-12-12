@@ -1,9 +1,10 @@
 import type { ITerminalBackend } from "@tuidom/core/backend/iTerminalBackend";
 import { Point } from "@tuidom/core/common/geometryPromitives";
 import type { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
-import type { OverlayLayer, OverlaySessionHandle } from "@tuidom/core/dom/overlayLayer";
+import type { OverlaySessionHandle } from "@tuidom/core/dom/overlayLayer";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 
+import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
@@ -15,10 +16,10 @@ import { splitMarkdownSections } from "../../../../platform/hover/common/markdow
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { KeybindingRegistryDIToken } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
+import { isModifierKey } from "../../../../platform/keybinding/common/modifierKeys.ts";
 import { TerminalBackendDIToken } from "../../../../platform/terminal/common/terminalBackendDIToken.ts";
 import type { IProductIconService } from "../../../../platform/theme/common/productIconService.ts";
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
-import { isModifierKey } from "../../../services/keybinding/browser/keybindingDispatcher.ts";
 import type { LayoutService } from "../../../services/layout/browser/layoutService.ts";
 import { LayoutServiceDIToken } from "../../../services/layout/browser/layoutService.ts";
 import type { IStatusBarEntry, StatusBarTooltip } from "../../../services/statusbar/common/statusBarService.ts";
@@ -40,6 +41,12 @@ export function statusBarTooltipBlocks(tooltip: StatusBarTooltip | undefined, ic
     if (typeof tooltip === "string") return [tooltip];
     const value = tooltip.supportThemeIcons === true ? icons.renderCodicons(tooltip.value) : tooltip.value;
     return splitMarkdownSections(value);
+}
+
+/** Extensions send a fresh object on every update (Rainbow CSV: every cursor move): compare what is shown. */
+function sameTooltip(a: StatusBarTooltip | undefined, b: StatusBarTooltip | undefined): boolean {
+    if (typeof a !== "object" || typeof b !== "object") return a === b;
+    return a.value === b.value && a.supportThemeIcons === b.supportThemeIcons;
 }
 
 interface IHoverTarget {
@@ -68,10 +75,14 @@ export class StatusBarHover extends Disposable {
     public readonly view = new HoverElement();
 
     private target: IHoverTarget | null = null;
-    private timer: ReturnType<typeof setTimeout> | undefined;
+    private readonly pending = this.register(
+        new RunOnceScheduler(() => {
+            this.show();
+        }, 0),
+    );
     private closedAt = Number.NEGATIVE_INFINITY;
     /** Created on first show: the bar is resolved before the workbench root (the overlay host) is attached. */
-    private session: { readonly handle: OverlaySessionHandle; readonly layer: OverlayLayer } | null = null;
+    private session: OverlaySessionHandle | null = null;
 
     public constructor(
         private readonly layoutService: LayoutService,
@@ -86,19 +97,23 @@ export class StatusBarHover extends Disposable {
         // The popup is anchored to where the bar was; after a resize that row is somewhere else.
         // One hover per window, like the backend: nobody unsubscribes.
         backend.onResize(() => {
-            this.disarm();
+            this.mouseDown();
         });
         this.register({
             dispose: () => {
-                this.cancelTimer();
                 this.close();
-                this.session?.handle.dispose();
+                this.session?.dispose();
             },
         });
     }
 
     public isOpen(): boolean {
-        return this.session?.handle.isOpen() === true;
+        return this.session?.isOpen() === true;
+    }
+
+    /** The entry label under the mouse: after a re-render the bar tells {@link sync} what it shows now. */
+    public get hoveredLabel(): TUIElement | null {
+        return this.target?.label ?? null;
     }
 
     public enter(label: TUIElement, entry: IStatusBarEntry): void {
@@ -113,48 +128,36 @@ export class StatusBarHover extends Disposable {
             this.show();
             return;
         }
-        this.timer = setTimeout(() => {
-            this.timer = undefined;
-            this.show();
-        }, delay);
+        this.pending.schedule(delay);
     }
 
     public leave(): void {
-        this.cancelTimer();
+        this.pending.cancel();
         this.close();
         this.target = null;
     }
 
-    /** Upstream `mousedown` on the entry: the click still runs, the popup waits for the next entry. */
+    /** Upstream `mousedown` on the entry (and a resize, an unbound key): the popup waits for the next entry. */
     public mouseDown(): void {
-        this.disarm();
+        this.pending.cancel();
+        this.close();
+        if (this.target !== null) this.target.armed = false;
     }
 
     /**
      * The bar re-rendered; `entry` is what the hovered label shows now (`null`: nothing). A different entry
      * under the mouse is the hovered one gone; a new tooltip replaces the open one in place.
      */
-    public sync(label: TUIElement, entry: IStatusBarEntry | null): void {
+    public sync(entry: IStatusBarEntry | null): void {
         const target = this.target;
-        if (target?.label !== label) return;
+        if (target === null) return;
         if (entry?.id !== target.entryId) {
-            this.disarm();
+            this.mouseDown();
             return;
         }
-        if (entry.tooltip === target.tooltip) return;
+        if (sameTooltip(entry.tooltip, target.tooltip)) return;
         target.tooltip = entry.tooltip;
         if (this.isOpen()) this.show();
-    }
-
-    private disarm(): void {
-        this.cancelTimer();
-        this.close();
-        if (this.target !== null) this.target.armed = false;
-    }
-
-    private cancelTimer(): void {
-        clearTimeout(this.timer);
-        this.timer = undefined;
     }
 
     /** The popup's bottom border sits right above the entry; the layer moves it left at the screen's right edge. */
@@ -167,9 +170,9 @@ export class StatusBarHover extends Disposable {
             this.close();
             return;
         }
-        const { handle, layer } = this.ensureSession();
+        const handle = this.ensureSession();
         const anchor = target.label.globalPosition;
-        const screen = layer.layoutSize;
+        const screen = this.layoutService.mainContainer.overlayLayer.layoutSize;
         this.view.maxWidth = Math.min(HOVER_BOX_DEFAULT_MAX_WIDTH, screen.width);
         this.view.maxHeight = Math.min(Math.floor(screen.height * MAX_HEIGHT_RATIO), anchor.y);
         // Below the last row the layer finds no room and flips the popup above the anchor.
@@ -182,20 +185,17 @@ export class StatusBarHover extends Disposable {
 
     private close(): void {
         if (!this.isOpen()) return;
-        this.session?.handle.close();
+        this.session?.close();
         this.layoutService.mainContainer.removeEventListener("keydown", this.onKeyDown, { capture: true });
         this.closedAt = Date.now();
     }
 
-    private ensureSession(): { readonly handle: OverlaySessionHandle; readonly layer: OverlayLayer } {
-        if (this.session !== null) return this.session;
-        const layer = this.layoutService.mainContainer.overlayLayer;
-        const handle = layer.createSession(this.view, new Point(0, 0), {
+    private ensureSession(): OverlaySessionHandle {
+        this.session ??= this.layoutService.mainContainer.overlayLayer.createSession(this.view, new Point(0, 0), {
             visible: false,
             capturesKeyboard: false,
             pointerPolicy: "passthrough",
         });
-        this.session = { handle, layer };
         return this.session;
     }
 
@@ -206,6 +206,6 @@ export class StatusBarHover extends Disposable {
     private readonly onKeyDown = (event: TUIKeyboardEvent): void => {
         if (isModifierKey(event.key)) return;
         if (this.keybindings.softResolveKey(event, this.contextKeys).kind !== "none") return;
-        this.disarm();
+        this.mouseDown();
     };
 }

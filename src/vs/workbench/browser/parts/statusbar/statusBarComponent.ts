@@ -104,12 +104,8 @@ export class StatusBarComponent extends Component {
         if (structureChanged) {
             this.rebuildChildren();
         }
-        this.leftLabels.forEach((label, i) => {
-            this.hover.sync(label, left.at(i) ?? null);
-        });
-        this.rightLabels.forEach((label, i) => {
-            this.hover.sync(label, right.at(i) ?? null);
-        });
+        const hovered = this.hover.hoveredLabel;
+        if (hovered !== null) this.hover.sync(this.entryOfLabel(hovered));
     }
 
     /**
