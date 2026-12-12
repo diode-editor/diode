@@ -350,6 +350,23 @@ describe("StatusBarHover — content", () => {
         expect(popup.findIndex((line) => line.includes("Click to recheck"))).toBe(separator + 1);
     });
 
+    it("a line indented with a tab keeps its leading indentation, like one indented with spaces", () => {
+        const h = setup();
+        h.add({ id: "lint", tooltip: "first\n\tby tab\n    by spaces" });
+
+        h.moveTo("lint");
+        advance(h, 500);
+
+        const popup = h.popup();
+        const column = (text: string): number => {
+            const line = popup.find((l) => l.includes(text));
+            if (line === undefined) throw new Error(`"${text}" is not in the popup:\n${popup.join("\n")}`);
+            return line.indexOf(text);
+        };
+        expect(column("by spaces")).toBeGreaterThan(column("first"));
+        expect(column("by tab")).toBeGreaterThan(column("first"));
+    });
+
     it("with supportThemeIcons `$(name)` is a glyph and `\\$(name)` is literal; without it both stay literal", () => {
         const h = setup();
         const zap = CODICON_GLYPHS.zap;
