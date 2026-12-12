@@ -15,6 +15,15 @@ async function runProbeCommand(editor: ScenarioDriver, title: string): Promise<v
     await editor.sendKey("Enter");
 }
 
+/** The toast covers the bottom rows of Output, so the channel is read directly. */
+async function waitForOutput(editor: ScenarioDriver, line: string): Promise<void> {
+    const deadline = Date.now() + 20000;
+    while (!(await editor.getOutput("Diode Notify")).includes(line)) {
+        if (Date.now() > deadline) throw new Error(`"${line}" is not in the Diode Notify channel`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+}
+
 /** Clicks the first cell of `text` on screen. */
 async function clickText(editor: ScenarioDriver, text: string): Promise<void> {
     const frame = await editor.captureFrame();
@@ -91,7 +100,7 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Build done. Show log or site"), { timeoutMs: 20000 });
         await editor.capture("link-toast");
         await clickText(editor, "Show log");
-        await editor.waitForText((t) => t.includes('Link ran with: ["log",1]'), { timeoutMs: 20000 });
+        await waitForOutput(editor, 'Link ran with: ["log",1]');
         await editor.capture("link-ran");
         await runProbeCommand(editor, "Clear All");
 
@@ -103,9 +112,9 @@ export default defineScenario({
         await editor.sendKey("Shift+Tab");
         await editor.capture("link-focused");
         await editor.sendKey("Enter");
-        await editor.waitForText((t) => t.includes('Link ran with: ["why"]'), { timeoutMs: 20000 });
+        await waitForOutput(editor, 'Link ran with: ["why"]');
         await editor.sendKey("Escape");
-        await editor.waitForText((t) => t.includes("Ask with link returned: closed without a choice"), { timeoutMs: 20000 });
+        await waitForOutput(editor, "Ask with link returned: closed without a choice");
 
         await runProbeCommand(editor, "Clipboard Round Trip");
         // Wait on the line prefix: the full text is clipped by the Output panel width.
