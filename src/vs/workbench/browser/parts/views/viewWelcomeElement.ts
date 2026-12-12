@@ -1,8 +1,4 @@
-import { DisplayLine } from "@tuidom/core/common/displayLine";
 import { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitives";
-import { StyleFlags } from "@tuidom/core/common/styleFlags";
-import type { TUIEventBase } from "@tuidom/core/dom/events/tuiEventBase";
-import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import type { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { TUIStyle } from "@tuidom/core/dom/styles/tuiStyle";
 import type { RenderContext } from "@tuidom/core/dom/tuiElement";
@@ -10,13 +6,11 @@ import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { ButtonElement } from "@tuidom/elements/button/buttonElement";
 import { wrapText } from "@tuidom/elements/completionlist/completionDetailsElement";
 
-/**
- * What a button or a link runs: a command by id (`[label](command:id)` in upstream `viewsWelcome`), or a
- * URL opened outside (`https:`).
- */
-export type IViewWelcomeTarget =
-    | { readonly command: string; readonly args?: readonly unknown[] }
-    | { readonly url: string };
+import type { ILinkTarget } from "../../../services/opener/browser/openerService.ts";
+import { drawLinkedLine, type ILinkedSegment, linkAtColumn, LinkElement, wrapLinked } from "../../linkElement.ts";
+
+/** What a button or a link runs: a command by id (`[label](command:id)` in upstream `viewsWelcome`), or a URL. */
+export type IViewWelcomeTarget = ILinkTarget;
 
 /**
  * Upstream `precondition` of a `viewsWelcome` entry: the button or command link is dimmed and does nothing
@@ -45,14 +39,8 @@ export type IViewWelcomeBlock =
  */
 const LEFT_PADDING = 1;
 
-/** A character of a paragraph line: plain text (`link: -1`) or a link's. */
-interface ISegment {
-    readonly text: string;
-    readonly link: number;
-}
-
 type WelcomeRow =
-    | { readonly kind: "text"; readonly segments: readonly ISegment[] }
+    | { readonly kind: "text"; readonly segments: readonly ILinkedSegment[] }
     | { readonly kind: "button"; readonly index: number };
 
 interface IWelcomeButton {
@@ -67,37 +55,15 @@ interface IWelcomeButton {
 const DISABLED_BUTTON_STYLE: TUIStyle = { fg: "disabledForeground", bg: "button.secondaryBackground" };
 
 /**
- * Focus and keyboard activation of one link. The parent paints the label (it may wrap over several rows)
- * and takes the clicks on it, so this element has no area of its own.
- */
-class WelcomeLinkElement extends TUIElement {
-    public enabled = true;
-
-    public constructor(
-        public readonly link: IViewWelcomeLink,
-        public readonly activate: () => void,
-    ) {
-        super();
-        this.focusable = true;
-    }
-
-    /** Enter and Space, as on a button. */
-    protected override performDefaultAction(event: TUIEventBase): void {
-        if (event.type !== "keydown" || !(event instanceof TUIKeyboardEvent)) return;
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        this.activate();
-    }
-}
-
-/**
  * Text is painted directly, not via child labels: wrapping depends on the width from `performLayout`,
  * and changing the children or an attached label's text there is not allowed, as it freezes the frame.
  * So the only children are buttons and links, made once.
  */
 export class ViewWelcomeElement extends TUIElement {
     private readonly buttons: IWelcomeButton[] = [];
-    private readonly links: WelcomeLinkElement[] = [];
+    private readonly links: LinkElement[] = [];
+    /** The `enablement` of the links that have one. */
+    private readonly linkEnablement = new Map<LinkElement, string>();
 
     public constructor(
         private readonly blocks: readonly IViewWelcomeBlock[],
@@ -151,9 +117,8 @@ export class ViewWelcomeElement extends TUIElement {
         }
         // The link labels are painted here.
         this.markDirty();
-        for (const link of this.links) {
-            if (link.link.enablement === undefined) continue;
-            link.enabled = isEnabled(link.link.enablement);
+        for (const [link, enablement] of this.linkEnablement) {
+            link.enabled = isEnabled(enablement);
             link.focusable = link.enabled;
         }
     }
@@ -176,29 +141,18 @@ export class ViewWelcomeElement extends TUIElement {
 
     public override render(context: RenderContext): void {
         super.render(context);
-        const { fg, bg } = this.resolvedStyle;
         const width = this.textWidth(this.layoutSize.width);
         for (const [y, row] of this.rowsFor(width).entries()) {
             if (row.kind !== "text") continue;
-            let x = LEFT_PADDING;
-            for (const segment of row.segments) {
-                const style = segment.link < 0 ? { fg, bg } : this.linkStyle(this.links[segment.link], bg);
-                // No `maxWidth`: lines are already wrapped to this width, the section clip cuts the rest.
-                x += context.drawText(x, y, segment.text, style);
-            }
+            drawLinkedLine(context, this, { x: LEFT_PADDING, y }, row.segments, this.links, "textLink.foreground");
         }
     }
 
     private addLink(link: IViewWelcomeLink): void {
-        const element = new WelcomeLinkElement(link, () => {
+        const element = new LinkElement(this, () => {
             if (element.enabled) this.open(link);
         });
-        // The label is painted here: its focus look follows the link's focus.
-        const repaint = (): void => {
-            this.markDirty();
-        };
-        element.addEventListener("focus", repaint);
-        element.addEventListener("blur", repaint);
+        if (link.enablement !== undefined) this.linkEnablement.set(element, link.enablement);
         this.links.push(element);
         this.appendChild(element);
     }
@@ -208,28 +162,8 @@ export class ViewWelcomeElement extends TUIElement {
         if (event.target !== this) return;
         const row = this.rowsFor(this.textWidth(this.layoutSize.width)).at(event.localY);
         if (row?.kind !== "text") return;
-        let x = LEFT_PADDING;
-        for (const segment of row.segments) {
-            const end = x + displayWidth(segment.text);
-            if (event.localX >= x && event.localX < end) {
-                if (segment.link >= 0) this.links[segment.link].activate();
-                return;
-            }
-            x = end;
-        }
-    }
-
-    /** Upstream `.monaco-link`: link color, underlined; focused like a focused button, dimmed when disabled. */
-    private linkStyle(link: WelcomeLinkElement, bg: number): { fg: number; bg: number; style: number } {
-        if (!link.enabled) return { fg: this.styleVar("disabledForeground"), bg, style: StyleFlags.None };
-        if (link.isFocused) {
-            return {
-                fg: this.styleVar("button.foreground"),
-                bg: this.styleVar("button.background"),
-                style: StyleFlags.Underline,
-            };
-        }
-        return { fg: this.styleVar("textLink.foreground"), bg, style: StyleFlags.Underline };
+        const link = linkAtColumn(row.segments, LEFT_PADDING, event.localX);
+        if (link >= 0) this.links[link].activate();
     }
 
     private textWidth(available: number): number {
@@ -258,45 +192,9 @@ export class ViewWelcomeElement extends TUIElement {
                 }
                 continue;
             }
-            let text = "";
-            const owners: number[] = [];
-            for (const node of block.nodes) {
-                const label = typeof node === "string" ? node : node.label;
-                const owner = typeof node === "string" ? -1 : linkIndex++;
-                text += label;
-                owners.push(...new Array<number>(label.length).fill(owner));
-            }
-            for (const segments of wrapLinked(text, owners, width)) rows.push({ kind: "text", segments });
+            for (const segments of wrapLinked(block.nodes, width, linkIndex)) rows.push({ kind: "text", segments });
+            linkIndex += block.nodes.filter((node) => typeof node !== "string").length;
         }
         return rows;
     }
-}
-
-/**
- * `wrapText` of the paragraph, one segment per character with its owner. Wrapping only drops whitespace
- * (a run of it becomes one space or a line break), so the lines are walked against the source to find
- * each character's owner.
- */
-function wrapLinked(text: string, owners: readonly number[], width: number): ISegment[][] {
-    const result: ISegment[][] = [];
-    let position = 0;
-    const skipSpaces = (): void => {
-        // `charAt` past the end is "", not a space.
-        while (/\s/.test(text.charAt(position))) position++;
-    };
-    for (const line of wrapText(text, width)) {
-        skipSpaces();
-        const segments: ISegment[] = [];
-        for (const char of line) {
-            segments.push({ text: char, link: owners[position] });
-            if (char === " ") skipSpaces();
-            else position += char.length;
-        }
-        result.push(segments);
-    }
-    return result;
-}
-
-function displayWidth(text: string): number {
-    return new DisplayLine(text).displayWidth;
 }

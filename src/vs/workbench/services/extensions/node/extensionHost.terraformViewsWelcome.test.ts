@@ -75,9 +75,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock hashicorp.terrafor
                 notify: () => undefined,
                 logger,
             });
-            const welcomes = new ExtensionViewWelcomes(views.service, contextKeys, views.commands, {
-                open: () => Promise.resolve(false),
-            });
+            const welcomes = new ExtensionViewWelcomes(views.service, contextKeys, { open: () => undefined });
             welcomes.registerContents(readViewsWelcome([extension], logger));
             views.service.attachRegisteredContainers();
             views.showViewlet(CONTAINER);

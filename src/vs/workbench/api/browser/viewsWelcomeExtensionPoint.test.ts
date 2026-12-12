@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { IExtension } from "../../../platform/extensions/common/iExtension.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 
-import { readViewsWelcome, targetOf, welcomeBlocks } from "./viewsWelcomeExtensionPoint.ts";
+import { readViewsWelcome, welcomeBlocks } from "./viewsWelcomeExtensionPoint.ts";
 
 function extension(id: string, viewsWelcome: unknown): IExtension {
     return { id, manifest: { name: id, contributes: { viewsWelcome } } } as unknown as IExtension;
@@ -160,23 +160,5 @@ describe("welcomeBlocks", () => {
                 ],
             },
         ]);
-    });
-});
-
-describe("targetOf", () => {
-    it.each([
-        ["command:foo", { command: "foo", args: [] }],
-        ["command:foo?%5B1%2C%22two%22%5D", { command: "foo", args: [1, "two"] }],
-        ['command:foo?["a",{"b":2}]', { command: "foo", args: ["a", { b: 2 }] }],
-        ["command:foo?%7B%22x%22%3A1%7D", { command: "foo", args: [{ x: 1 }] }],
-        ["command:foo?42", { command: "foo", args: [42] }],
-        ["command:foo?not-json", { command: "foo", args: [] }],
-        ["command:foo?%E0%A4%A", { command: "foo", args: [] }],
-        // Not URL-encoded and not decodable: parsed as written.
-        ['command:foo?["50%"]', { command: "foo", args: ["50%"] }],
-        ["https://example.invalid/a?b=1", { url: "https://example.invalid/a?b=1" }],
-        ["file:///tmp/a.tf", { url: "file:///tmp/a.tf" }],
-    ])("%s", (href, target) => {
-        expect(targetOf(href)).toEqual(target);
     });
 });

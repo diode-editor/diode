@@ -20,10 +20,17 @@ import { UserActivityService } from "../../../services/userActivity/common/userA
 import { NotificationsComponent } from "./notificationsComponent.ts";
 import { TOAST_CLOSE_LABEL, TOAST_SPINNER_INTERVAL_MS } from "./notificationToast.ts";
 
+const NO_OPENER = { open: () => undefined };
+
 /** The extension side of the host: the adapter `withProgress` reaches through `window.progress.*`. */
 function makeWorkbench() {
     const notifications = new NotificationService();
-    const component = new NotificationsComponent(notifications, new KeybindingRegistry(), new ContextKeyService());
+    const component = new NotificationsComponent(
+        notifications,
+        new KeybindingRegistry(),
+        new ContextKeyService(),
+        NO_OPENER,
+    );
     const statusBar = new StatusBarService(NULL_STATE_SERVICE);
     const window = new ProgressStatusBarAdapter(statusBar, 100);
     const adapter = new ExtensionProgressAdapter(
@@ -165,7 +172,12 @@ describe("NotificationsComponent — progress toast", () => {
 
     it("a host outside an application (no focus manager): Focus Message and Cancel still work", () => {
         const notifications = new NotificationService();
-        const component = new NotificationsComponent(notifications, new KeybindingRegistry(), new ContextKeyService());
+        const component = new NotificationsComponent(
+            notifications,
+            new KeybindingRegistry(),
+            new ContextKeyService(),
+            NO_OPENER,
+        );
         component.attachHost(new BodyElement());
         let cancelled = 0;
         notifications.showProgress({

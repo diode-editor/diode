@@ -10,6 +10,8 @@ import { NotificationService } from "../../../services/notification/browser/noti
 
 import { clampRow, FOCUS_MESSAGE_COMMAND_ID, NotificationsComponent } from "./notificationsComponent.ts";
 
+const NO_OPENER = { open: () => undefined };
+
 // The full "service → overlay → frame" path is covered in workbench.notifications.test.ts.
 
 function makeComponent(binding?: string) {
@@ -17,7 +19,7 @@ function makeComponent(binding?: string) {
     const keybindings = new KeybindingRegistry();
     const contextKeys = new ContextKeyService();
     if (binding !== undefined) keybindings.register(parseKeybinding(binding), FOCUS_MESSAGE_COMMAND_ID);
-    const component = new NotificationsComponent(notifications, keybindings, contextKeys);
+    const component = new NotificationsComponent(notifications, keybindings, contextKeys, NO_OPENER);
     return { notifications, component };
 }
 

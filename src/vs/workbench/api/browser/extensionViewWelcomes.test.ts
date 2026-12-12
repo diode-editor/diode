@@ -8,6 +8,7 @@ import { ConfigurationRegistry } from "../../../platform/configuration/common/co
 import { InMemoryConfigurationService } from "../../../platform/configuration/common/inMemoryConfigurationService.ts";
 import { ContextKeyService } from "../../../platform/contextkey/common/contextKeyService.ts";
 import { makeViewsHarness, testView } from "../../browser/parts/views/viewsService.testUtils.ts";
+import { OpenerService } from "../../services/opener/browser/openerService.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
 
@@ -62,12 +63,21 @@ function setup(options: { settings?: Record<string, unknown>; registered?: boole
     h.commands.register("terraform.openSettingsJson", (...args: unknown[]) => {
         ran.push(args);
     });
-    const welcomes = new ExtensionViewWelcomes(h.service, contextKeys, h.commands, {
-        open: (url) => {
-            opened.push(url);
-            return Promise.resolve(true);
+    const opener = new OpenerService(
+        h.commands,
+        {
+            open: (url) => {
+                opened.push(url);
+                return Promise.resolve(true);
+            },
         },
-    });
+        {
+            openFile: (path) => {
+                opened.push(`editor:${path}`);
+            },
+        },
+    );
+    const welcomes = new ExtensionViewWelcomes(h.service, contextKeys, opener);
     const adapter = new ExtensionTreeViewsAdapter({
         views: h.service,
         welcomes,
@@ -356,7 +366,7 @@ describe("ExtensionViewWelcomes — buttons, links, enablement, focus", () => {
         expect(ran).toEqual([["a", 2]]);
     });
 
-    it("http(s) links open outside; a file: link does nothing, even with `https:` inside", () => {
+    it("http(s) links open outside; a file: link opens the file in the editor, even with `https:` inside", () => {
         const { welcomes, opened, ran, app } = setup();
         welcomes.registerContents(
             new Map([
@@ -378,7 +388,11 @@ describe("ExtensionViewWelcomes — buttons, links, enablement, focus", () => {
             .filter((child) => child instanceof ButtonElement);
         for (const button of buttons) button.onActivate?.();
 
-        expect(opened).toEqual(["https://example.invalid/docs", "http://example.invalid/plain"]);
+        expect(opened).toEqual([
+            "https://example.invalid/docs",
+            "http://example.invalid/plain",
+            "editor:/tmp/https:a.tf",
+        ]);
         expect(ran).toEqual([]);
     });
 

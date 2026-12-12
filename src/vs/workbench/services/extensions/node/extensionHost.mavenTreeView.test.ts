@@ -88,9 +88,7 @@ async function startMaven(writeProject: (root: string) => void): Promise<IMavenT
     const decorations = new DecorationsService();
     const adapter = new ExtensionTreeViewsAdapter({
         views: views.service,
-        welcomes: new ExtensionViewWelcomes(views.service, views.contextKeys, views.commands, {
-            open: () => Promise.resolve(false),
-        }),
+        welcomes: new ExtensionViewWelcomes(views.service, views.contextKeys, { open: () => undefined }),
         commands: views.commands,
         menus: views.menuRegistry,
         menuService: views.menuService,

@@ -1,5 +1,6 @@
 import { stripCodicons } from "../../../base/common/codicons.ts";
 import { DisposableMap } from "../../../base/common/lifecycle.ts";
+import { parseLinkedText } from "../../../base/common/linkedText.ts";
 import type {
     IProgressNotificationHandle,
     NotificationService,
@@ -33,6 +34,11 @@ class NotificationProgress {
         const parts = [this.title, this.message].filter((p): p is string => p !== undefined && p !== "");
         return stripCodicons(parts.join(": "));
     }
+}
+
+/** Upstream `parseLinkedText(…).toString()`: a toast's `[label](href)` links shown as their labels in the status bar. */
+function plainText(text: string | undefined): string | undefined {
+    return text === undefined ? undefined : parseLinkedText(text).toString();
 }
 
 /**
@@ -74,8 +80,8 @@ export class ExtensionProgressAdapter implements IProgressSink {
             onHide: () => {
                 entry.toast = null;
                 if (entry.ended) return;
-                this.window.start(handle, options, onCancel);
-                this.window.report(handle, entry.message, entry.percent);
+                this.window.start(handle, { ...options, title: parseLinkedText(options.title).toString() }, onCancel);
+                this.window.report(handle, plainText(entry.message), entry.percent);
             },
         });
         setTimeout(() => {
@@ -94,7 +100,7 @@ export class ExtensionProgressAdapter implements IProgressSink {
         if (message !== undefined) entry.message = message;
         if (increment !== undefined) entry.percent = accumulatePercent(entry.percent, increment);
         if (entry.toast === null) {
-            this.window.report(handle, message, increment);
+            this.window.report(handle, plainText(message), increment);
             return;
         }
         entry.toast.update({ message: entry.text(), percent: entry.percent });

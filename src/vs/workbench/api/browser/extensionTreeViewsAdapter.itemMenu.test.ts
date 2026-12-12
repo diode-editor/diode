@@ -139,9 +139,7 @@ async function setup(
     registerExtensionMenus(options.extensions ?? [TERRAFORM_LIKE, SECOND], h.menuRegistry);
     const adapter = new ExtensionTreeViewsAdapter({
         views: h.service,
-        welcomes: new ExtensionViewWelcomes(h.service, h.contextKeys, h.commands, {
-            open: () => Promise.resolve(false),
-        }),
+        welcomes: new ExtensionViewWelcomes(h.service, h.contextKeys, { open: () => undefined }),
         commands: h.commands,
         menus: h.menuRegistry,
         menuService: h.menuService,
