@@ -157,6 +157,20 @@ describe("ExtensionProgressAdapter", () => {
         expect(bar()).toEqual([]);
     });
 
+    it("hidden while running: the status bar shows the links of the title and messages as their labels", () => {
+        start(1, { ...NOTIFY, title: "[Run 'App'](command:java.show.server.task.status)" });
+        adapter.report(1, "Resolving [config](https://example.com/c)", 10);
+
+        expect(toasts()[0].message).toBe(
+            "[Run 'App'](command:java.show.server.task.status): Resolving [config](https://example.com/c)",
+        );
+        notifications.clearAll();
+        expect(bar()).toEqual(["Run 'App' · Resolving config (10%)"]);
+
+        adapter.report(1, "[log](command:x.log) ready");
+        expect(bar()).toEqual(["Run 'App' · log ready (10%)"]);
+    });
+
     it("hidden after a bare increment: the status bar gets the percent", () => {
         start(1);
         adapter.report(1, undefined, 30);

@@ -14,6 +14,7 @@ import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 // line. `Partial`: a table miss must read as `undefined`.
 const MENU_IDS: Readonly<Partial<Record<string, MenuId>>> = {
     "editor/context": MenuId.EditorContext,
+    "editor/lineNumber/context": MenuId.EditorLineNumberContext,
     "editor/title": MenuId.EditorTitle,
     "editor/title/run": MenuId.EditorTitleRun,
     "editor/title/context": MenuId.EditorTitleContext,

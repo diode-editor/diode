@@ -7,7 +7,8 @@ import { defineScenario, repoRoot } from "./framework.ts";
 
 // `demo-test-controller`'s tests in the editor gutter: once the file's tests resolve, the suite's line has run-all,
 // each test's line run, left of the line numbers. A click on `fails`' glyph runs only it and its glyph turns into the
-// failed icon in red; a right click on `adds`' glyph opens its menu with the extension's `testing/item/gutter` item.
+// failed icon in red; a right click on `adds`' glyph opens the line's menu with the test's items and the extension's
+// `testing/item/gutter` item.
 
 const workspace = mkdtempSync(join(tmpdir(), "diode-testing-gutter-"));
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-test-controller");

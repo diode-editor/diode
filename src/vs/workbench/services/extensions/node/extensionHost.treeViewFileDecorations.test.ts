@@ -63,9 +63,7 @@ describe("ExtensionHost — file decorations on extension tree rows", () => {
         decorations = new DecorationsService();
         const adapter = new ExtensionTreeViewsAdapter({
             views: h.service,
-            welcomes: new ExtensionViewWelcomes(h.service, h.contextKeys, h.commands, {
-                open: () => Promise.resolve(false),
-            }),
+            welcomes: new ExtensionViewWelcomes(h.service, h.contextKeys, { open: () => undefined }),
             commands: h.commands,
             menus: h.menuRegistry,
             menuService: h.menuService,

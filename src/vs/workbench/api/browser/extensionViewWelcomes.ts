@@ -1,19 +1,16 @@
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 
 import { equals } from "../../../base/common/arrays.ts";
-import { assertReturnsDefined } from "../../../base/common/assert.ts";
 import type { Event } from "../../../base/common/event.ts";
 import type { IDisposable } from "../../../base/common/lifecycle.ts";
-import type { CommandRegistry } from "../../../platform/commands/common/commandRegistry.ts";
-import { CommandRegistryDIToken } from "../../../platform/commands/common/commandRegistry.ts";
 import {
     type ContextKeyService,
     ContextKeyServiceDIToken,
 } from "../../../platform/contextkey/common/contextKeyService.ts";
 import { token } from "../../../platform/instantiation/common/diContainer.ts";
 import { type ViewsService, ViewsServiceDIToken } from "../../browser/parts/views/viewsService.ts";
-import { type IViewWelcomeTarget, ViewWelcomeElement } from "../../browser/parts/views/viewWelcomeElement.ts";
-import { ExternalOpenerDIToken, type IExternalOpener } from "../../services/externalOpener/common/iExternalOpener.ts";
+import { ViewWelcomeElement } from "../../browser/parts/views/viewWelcomeElement.ts";
+import { type OpenerService, OpenerServiceDIToken } from "../../services/opener/browser/openerService.ts";
 
 import { DEFAULT_WELCOME_WHEN, type IViewWelcomeContent, welcomeBlocks } from "./viewsWelcomeExtensionPoint.ts";
 
@@ -41,20 +38,14 @@ interface IViewState {
  * that leaves the same entries shown only updates `enablement`, so the frame and the focus stay.
  */
 export class ExtensionViewWelcomes {
-    public static dependencies = [
-        ViewsServiceDIToken,
-        ContextKeyServiceDIToken,
-        CommandRegistryDIToken,
-        ExternalOpenerDIToken,
-    ] as const;
+    public static dependencies = [ViewsServiceDIToken, ContextKeyServiceDIToken, OpenerServiceDIToken] as const;
 
     private readonly states = new Map<string, IViewState>();
 
     public constructor(
         private readonly views: ViewsService,
         private readonly contextKeys: Pick<ContextKeyService, "evaluate" | "onDidChange">,
-        private readonly commands: CommandRegistry,
-        private readonly opener: IExternalOpener,
+        private readonly opener: Pick<OpenerService, "open">,
     ) {
         // A window-wide singleton: there is nobody to dispose the subscription.
         contextKeys.onDidChange(() => {
@@ -102,7 +93,7 @@ export class ExtensionViewWelcomes {
                 shown.length === 0
                     ? null
                     : new ViewWelcomeElement(welcomeBlocks(shown.map((index) => state.contents[index])), (target) => {
-                          this.open(target);
+                          this.opener.open(target);
                       });
             if (state.welcome !== null) state.welcome.id = `viewWelcome-${viewId.replaceAll(".", "-")}`;
         }
@@ -122,16 +113,6 @@ export class ExtensionViewWelcomes {
         }
         if (shown.length === 0 && fallback >= 0) shown.push(fallback);
         return shown;
-    }
-
-    /** Upstream `openerService.open(href, { allowCommands: true })`: commands, and web links outside. */
-    private open(target: IViewWelcomeTarget): void {
-        if ("command" in target) {
-            // Targets here come from `targetOf`, which always sets `args`.
-            this.commands.execute(target.command, ...assertReturnsDefined(target.args));
-            return;
-        }
-        if (/^https?:/i.test(target.url)) void this.opener.open(target.url);
     }
 }
 

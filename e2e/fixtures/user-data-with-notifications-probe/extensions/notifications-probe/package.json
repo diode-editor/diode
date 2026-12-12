@@ -1,7 +1,7 @@
 {
     "name": "notifications-probe",
     "displayName": "Notifications Probe",
-    "description": "E2E demo extension: shows messages with and without buttons (window.show*Message) and exercises env.openExternal / env.clipboard and a cancellable window.withProgress, printing what it got back.",
+    "description": "E2E demo extension: shows messages with and without buttons (window.show*Message) and exercises env.openExternal / env.clipboard a cancellable window.withProgress and [label](command:...) links in a message, printing what it got back.",
     "version": "0.0.1",
     "publisher": "test",
     "main": "./extension.js",
@@ -22,7 +22,9 @@
             { "command": "diodeNotify.awaitError", "title": "Diode Notify: Await Error Message" },
             { "command": "diodeNotify.openExternal", "title": "Diode Notify: Open External" },
             { "command": "diodeNotify.clipboard", "title": "Diode Notify: Clipboard Round Trip" },
-            { "command": "diodeNotify.longProgress", "title": "Diode Notify: Long Progress" }
+            { "command": "diodeNotify.longProgress", "title": "Diode Notify: Long Progress" },
+            { "command": "diodeNotify.link", "title": "Diode Notify: Show Link" },
+            { "command": "diodeNotify.askLink", "title": "Diode Notify: Ask With Link" }
         ]
     }
 }

@@ -81,12 +81,14 @@ export const LAZY_CHUNKS = [
     // uses too, and the tracker timeout takes `raceTimeout` of base/common/async.ts (#1140, 169.3 KB), 185 for
     // Quick Open's file index moving into the subprocess (#1179, 183.5 KB): the fuzzy matcher and the rg
     // argument builder are the core's too (pickers, text search), 190 for `TextEditor.visibleRanges`: the editor
-    // properties message and the visible ranges of the layout snapshot are parsed in wireTypes (#1226, 187.0 KB).
+    // properties message and the visible ranges of the layout snapshot are parsed in wireTypes (#1226, 187.0 KB),
+    // 192 for base/common/marshalling.ts: the host marshals a `Uri` in a command's arguments and the subprocess
+    // revives it with the same walker, as upstream's shared marshalling (#1374, 190.8 KB).
     {
         id: "roles/extension-host",
         reason: "extension host role: vscode API implementation",
         entry: "src/vs/diode/roles/extensionHostRole.ts",
-        sharedBudgetKb: 190,
+        sharedBudgetKb: 192,
     },
     // Shared with the core (63 KB of 75): chokidar, which the core keeps for settings file subscriptions.
     {

@@ -36,6 +36,25 @@ exports.activate = function activate(context) {
         vscode.window.showErrorMessage("tsserver: crashed 3 times in the last minute");
     });
 
+    // A `[label](command:...)` link runs the command with its JSON arguments; the toast stays.
+    register("diodeNotify.linkRan", function () {
+        channel.appendLine("Link ran with: " + JSON.stringify(Array.prototype.slice.call(arguments)));
+    });
+
+    register("diodeNotify.link", function () {
+        vscode.window.showInformationMessage(
+            "Build done. [Show log](command:diodeNotify.linkRan?%5B%22log%22%2C1%5D) or [site](https://example.com)",
+        );
+    });
+
+    register("diodeNotify.askLink", async function () {
+        const answer = await vscode.window.showWarningMessage(
+            "Index is stale. [Why?](command:diodeNotify.linkRan?%5B%22why%22%5D)",
+            "Reindex",
+        );
+        channel.appendLine("Ask with link returned: " + describe(answer));
+    });
+
     register("diodeNotify.many", function () {
         vscode.window.showInformationMessage("Message one");
         vscode.window.showInformationMessage("Message two");

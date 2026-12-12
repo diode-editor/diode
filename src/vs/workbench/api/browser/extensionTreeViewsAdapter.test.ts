@@ -94,9 +94,7 @@ function setup(
     const configuration = new InMemoryConfigurationService(new ConfigurationRegistry(), options.settings ?? {});
     const adapter = new ExtensionTreeViewsAdapter({
         views: h.service,
-        welcomes: new ExtensionViewWelcomes(h.service, new ContextKeyService(), h.commands, {
-            open: () => Promise.resolve(false),
-        }),
+        welcomes: new ExtensionViewWelcomes(h.service, new ContextKeyService(), { open: () => undefined }),
         commands: h.commands,
         menus: h.menuRegistry,
         menuService: h.menuService,

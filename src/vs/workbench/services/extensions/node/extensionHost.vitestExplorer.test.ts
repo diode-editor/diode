@@ -32,11 +32,13 @@ import { TestResultState } from "../../../api/common/testingWireTypes.ts";
 import type { QuickInputService } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { makeViewsHarness } from "../../../browser/parts/views/viewsService.testUtils.ts";
 import { SetContextCommandContribution } from "../../../browser/setContextCommandContribution.ts";
+import { EditorLineNumberContextMenu } from "../../../contrib/codeEditor/browser/editorLineNumberMenu.ts";
 import { TestingDecorations } from "../../../contrib/testing/browser/testingDecorations.ts";
 import { runCurrentFileAction } from "../../../contrib/testing/browser/testingEditorActions.ts";
 import { TestingMessageDecorations } from "../../../contrib/testing/browser/testingMessageDecorations.ts";
 import { TestServiceDIToken } from "../../../contrib/testing/common/testService.ts";
 import { EditorServiceDIToken } from "../../editor/common/editorService.ts";
+import type { NotificationService } from "../../notification/browser/notificationService.ts";
 import { darkPlusTheme } from "../../themes/common/themes/darkPlus.ts";
 import { registerExtensionMenus } from "../common/extensionMenuContributor.ts";
 
@@ -312,6 +314,15 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vitest.explorer (#
                     { showMessage: () => undefined, selectMessage: () => undefined },
                     commands,
                 );
+                const lineMenu = new EditorLineNumberContextMenu(
+                    harness.group,
+                    new MenuService(menus),
+                    {
+                        showContextMenu: (delegate: IContextMenuDelegate) => shown.push(delegate),
+                    } as unknown as ContextMenuService,
+                    commands,
+                    {} as NotificationService,
+                );
                 const decorations = new TestingDecorations(
                     harness.group,
                     tests,
@@ -321,9 +332,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vitest.explorer (#
                     new ProgressService(),
                     icons,
                     new MenuService(menus),
-                    {
-                        showContextMenu: (delegate: IContextMenuDelegate) => shown.push(delegate),
-                    } as unknown as ContextMenuService,
+                    lineMenu,
                     commands,
                     {} as QuickInputService,
                     { saveAllBeforeTest: () => Promise.resolve(), showError: () => undefined },
@@ -403,6 +412,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vitest.explorer (#
                 );
                 messages.dispose();
                 decorations.dispose();
+                lineMenu.dispose();
             } finally {
                 await harness.dispose();
             }

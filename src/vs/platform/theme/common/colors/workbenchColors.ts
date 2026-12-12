@@ -159,6 +159,10 @@ export const workbenchColors = {
         defaults: { dark: "#303031", light: "#E7E7E7" },
         description: "Notification toast border color, separating it from other notifications.",
     },
+    "notificationLink.foreground": {
+        defaults: { dark: "textLink.foreground", light: "textLink.foreground" },
+        description: "Notification links foreground color. Notifications slide in from the bottom right of the window.",
+    },
     // Severity accent, also the toast title color. The defaults duplicate
     // editorInfo/editorWarning/editorError.foreground for the same reason.
     "notificationsInfoIcon.foreground": {
