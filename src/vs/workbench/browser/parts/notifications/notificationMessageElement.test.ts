@@ -148,6 +148,16 @@ describe("NotificationMessageElement — what is drawn", () => {
         expect(element.links).toHaveLength(1);
     });
 
+    it("the width it asks for is its widest line, not its narrowest", () => {
+        const element = new NotificationMessageElement(
+            `${"a".repeat(30)} [b](command:x) ${"c".repeat(20)} d`,
+            () => undefined,
+        );
+
+        expect(element.lines.map((line) => line.length)).toEqual([32, 22]);
+        expect(element.getMaxIntrinsicWidth(Infinity)).toBe(32);
+    });
+
     it("wide characters in a label keep the columns of the text after it", () => {
         const screen = paint(make("日本 [リンク](command:x) ok").element);
 
