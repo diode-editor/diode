@@ -298,6 +298,16 @@ describe("EditorLineNumberContextMenu", () => {
             expect(open.element.viewState.selections).toEqual([createSelection(3, 0, 3, 6)]);
         });
 
+        it("a non-empty selection below the line gives way to it too", () => {
+            const s = setup();
+            const open = s.openEditor();
+            open.element.viewState.selections = [createSelection(3, 0, 4, 2)];
+
+            s.rightClick(open, 2);
+
+            expect(open.element.viewState.selections).toEqual([createSelection(2, 0, 2, 5)]);
+        });
+
         it("a non-empty selection touching the line stays: inside, across it, ending at its start, one of several", () => {
             const s = setup();
             const open = s.openEditor();

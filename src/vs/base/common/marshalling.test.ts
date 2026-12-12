@@ -57,4 +57,13 @@ describe("marshalUris / reviveMarshalledUris", () => {
         expect(revived.a).toBe(revived.b);
         expect(revived.a.uri).toBeInstanceOf(Uri);
     });
+    it("an array holding itself is one copy holding itself", () => {
+        const cyclic: unknown[] = [FILE];
+        cyclic.push(cyclic);
+
+        const revived = reviveMarshalledUris(structuredClone(marshalUris(cyclic))) as unknown[];
+
+        expect(revived[1]).toBe(revived);
+        expect(revived[0]).toBeInstanceOf(Uri);
+    });
 });

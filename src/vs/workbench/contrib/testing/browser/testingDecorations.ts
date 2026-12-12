@@ -337,10 +337,11 @@ export class TestingDecorations extends Disposable {
      * Run All Tests and a submenu per test).
      */
     private pushLineEntries(...[{ line, editor }, result]: Parameters<GutterActionsGenerator>): void {
-        // Both are the tabs' text editors: the line menu's editor is one of ours when it has our glyphs.
-        const state = this.attached.get(editor as ITestingDecorationsEditor);
-        const key = state?.editor.getGlyphMarginDecorations(TESTING_GLYPH_OWNER).get(line)?.key;
-        if (state === undefined || key === undefined) return;
+        // Both are the tabs' text editors; one with our glyphs is attached (we set them).
+        const testingEditor = editor as ITestingDecorationsEditor;
+        const key = testingEditor.getGlyphMarginDecorations(TESTING_GLYPH_OWNER).get(line)?.key;
+        if (key === undefined) return;
+        const state = assertReturnsDefined(this.attached.get(testingEditor));
         // The glyphs and their tests are set together.
         const tests = assertReturnsDefined(state.decorations.get(key));
         const entries = tests.length === 1 ? this.testEntries(tests[0]) : this.multiTestEntries(tests);

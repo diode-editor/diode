@@ -1885,8 +1885,6 @@ export class EditorElement extends TUIElement implements IScrollable {
         const localX = event.screenX - this.globalPosition.x;
         if (localX >= this.gutterWidth) return;
         event.preventDefault();
-        // As the editor's menu does: the line's menu returns the focus here when it closes.
-        this.focus();
         const target =
             localX < this.gutterLeftPadding
                 ? "glyphMargin"

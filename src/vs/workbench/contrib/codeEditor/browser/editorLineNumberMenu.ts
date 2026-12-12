@@ -141,7 +141,7 @@ export class EditorLineNumberContextMenu extends Disposable {
             });
         }
 
-        if (event.target === "lineNumbers") selectLineUnlessTouched(editor.viewState, line);
+        if (event.target !== "glyphMargin") selectLineUnlessTouched(editor.viewState, line);
 
         const entries = joinMenuGroups(groups);
         this.contextMenu.showContextMenu({
@@ -152,12 +152,8 @@ export class EditorLineNumberContextMenu extends Disposable {
     }
 
     private syncEditors(): void {
-        const open = new Set(this.editors.getEditors());
-        for (const editor of [...this.attached.keys()]) {
-            if (!open.has(editor)) this.attached.deleteAndDispose(editor);
-        }
-        for (const editor of open) {
-            if (this.attached.has(editor)) continue;
+        this.attached.clearAndDisposeAll();
+        for (const editor of this.editors.getEditors()) {
             this.attached.set(
                 editor,
                 editor.onDidContextMenuGutter((event) => {
