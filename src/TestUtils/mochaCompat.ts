@@ -25,5 +25,6 @@ export function test(name: string, body: MochaTestBody): void {
 
 /** `test.skip` — a case upstream keeps disabled (a known ranking bug in `filters.test.ts`). */
 test.skip = (name: string, body: MochaTestBody): void => {
-    it.skip(name, () => body.call(context));
+    // Bound, not wrapped: a skipped body never runs, and a wrapper would be a function coverage never reaches.
+    it.skip(name, body.bind(context));
 };
