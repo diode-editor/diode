@@ -97,6 +97,8 @@ describe("OpenerService", () => {
         const { opener, external, files, ran } = setup();
         opener.open("ftp://example.com/x");
         opener.open("mailto:a@example.com");
+        opener.open("xhttp://example.com");
+        opener.open("httpsx://example.com");
 
         expect([external, files, ran]).toEqual([[], [], []]);
     });

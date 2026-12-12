@@ -9,6 +9,7 @@ import { TerminalScreen } from "@tuidom/core/rendering/terminalScreen";
 import { describe, expect, it } from "vitest";
 
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
+import { wrapLinked } from "../../linkElement.ts";
 
 import { NotificationMessageElement, TOAST_MAX_LINES, TOAST_TEXT_WIDTH } from "./notificationMessageElement.ts";
 
@@ -152,6 +153,19 @@ describe("NotificationMessageElement — what is drawn", () => {
 
         expect(marks(screen, 0)).toBe("     ______");
         expect(screen.getCell(new Point(12, 0)).char).toBe("o");
+    });
+});
+
+describe("wrapLinked", () => {
+    it("one run per owner: text and each link are whole segments, numbered from `firstLink`", () => {
+        expect(wrapLinked(["ab ", { label: "cd" }, { label: "e" }, " f"], 20, 3)).toEqual([
+            [
+                { text: "ab ", link: -1 },
+                { text: "cd", link: 3 },
+                { text: "e", link: 4 },
+                { text: " f", link: -1 },
+            ],
+        ]);
     });
 });
 

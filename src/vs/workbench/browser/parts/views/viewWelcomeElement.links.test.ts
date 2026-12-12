@@ -110,6 +110,27 @@ describe("ViewWelcomeElement — links in text", () => {
         expect(screen.getCell(new Point(16, 2)).fg).toBe(TEXT_FG);
     });
 
+    it("a click on a link of a later paragraph opens that link, not one of an earlier paragraph", () => {
+        const { welcome, opened } = make([
+            // Two links and no text: the numbering must count links, not text runs.
+            {
+                kind: "paragraph",
+                nodes: [
+                    { label: "one", command: "one" },
+                    { label: "uno", command: "uno" },
+                ],
+            },
+            { kind: "text", text: "" },
+            { kind: "paragraph", nodes: ["b ", { label: "two", command: "two" }] },
+        ]);
+        const app = TestApp.createWithContent(welcome, SCREEN);
+        app.render();
+
+        // " b two" on row 2: the link at columns 3–5.
+        mouse(app, 3, 2);
+        expect(opened).toEqual([{ label: "two", command: "two" }]);
+    });
+
     it("several links in a line, each its own run", () => {
         const { welcome } = make([
             {

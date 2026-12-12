@@ -73,8 +73,8 @@ export class NotificationMessageElement extends TUIElement {
         return size;
     }
 
+    /** No `super.render`: the element has no background of its own, and its links have no area to draw. */
     public override render(context: RenderContext): void {
-        super.render(context);
         for (const [y, row] of this.rows.entries()) {
             drawLinkedLine(context, this, { x: 0, y }, row, this.links, "notificationLink.foreground");
         }

@@ -119,6 +119,22 @@ describe("NotificationToast — links in the message", () => {
         expect(toast.hintText()).toBe("F6 — reply");
     });
 
+    it("a toast without a link handler takes Enter on a link and Tab across a passive toast's link without crashing", () => {
+        const toast = new NotificationToast(notification({ message: "see [docs](https://example.com)" }), "F6");
+        const holder = new SizedBoxElement(TOAST_WIDTH);
+        holder.setChild(toast.view);
+        const app = TestApp.createWithContent(holder, new Size(70, 20));
+        const link = (app.querySelector("NotificationMessageElement") as NotificationMessageElement).links[0];
+
+        expect(() => {
+            link.focus();
+            link.dispatchEvent(new TUIKeyboardEvent("keydown", { key: "Enter" }));
+            link.blur();
+        }).not.toThrow();
+        // A passive toast has no hint to switch.
+        expect(toast.hintText()).toBeNull();
+    });
+
     it("Escape on a link closes the toast without an answer", () => {
         const { onSelect, onClose, message, press } = mount(QUESTION);
         message().links[0].focus();
@@ -146,6 +162,15 @@ describe("NotificationToast — links in a progress message", () => {
         expect(app.backend.screenToString()).toContain("Run: b c");
         expect(app.focusedElement).toBe(message().links[1]);
         expect(toast.hintText()).toBe(TOAST_HINT_FOCUSED);
+    });
+
+    it("the first link keeps the focus through a new message too", () => {
+        const { toast, app, message } = mount(progress("[Run](command:x.run): a"));
+        message().links[0].focus();
+
+        toast.update(notification(progress("[Run](command:x.run): b")));
+
+        expect(app.focusedElement).toBe(message().links[0]);
     });
 
     it("without a link of that number after the update, the focus goes to the first button", () => {

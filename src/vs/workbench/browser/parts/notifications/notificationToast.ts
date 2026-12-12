@@ -160,8 +160,9 @@ export class NotificationToast extends DialogComponent {
         this.message = this.buildMessage();
         this.layoutRows();
         focusedButton?.focus();
-        // The link with the same number keeps the focus; without one the focus goes to the first button.
-        if (focusedLink >= 0) (this.message.links.at(focusedLink) ?? this.buttons.at(0))?.focus();
+        // The link with the same number keeps the focus; without one the focus goes to the first button. A link is
+        // reached only through a button (F6, then Tab), so a toast with a focused link has one.
+        if (focusedLink >= 0) (this.message.links.at(focusedLink) ?? this.buttons[0]).focus();
     }
 
     /** Links of the message, then the buttons: upstream's DOM order, which is its Tab order. */
