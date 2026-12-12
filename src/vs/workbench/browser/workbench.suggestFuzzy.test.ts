@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { ICoreCompletionItem } from "../../editor/common/languages.ts";
+import type { ICoreCompletionItem } from "../../editor/common/languages/iCompletionSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../editor/common/services/languageFeatures.ts";
 
 import type { SuggestContext } from "./workbench.suggest.testUtils.ts";
@@ -33,7 +33,10 @@ describe("Workbench — the suggest popup filters and orders like VS Code's Comp
         ctx.testApp.render();
         const screen = ctx.testApp.backend.screenToString();
         return OS_MEMBERS.map((item) => item.label)
-            .map((label) => ({ label, y: screen.split("\n").findIndex((row) => new RegExp(`\\b${label}\\b`).test(row)) }))
+            .map((label) => ({
+                label,
+                y: screen.split("\n").findIndex((row) => new RegExp(`\\b${label}\\b`).test(row)),
+            }))
             .filter(({ y }) => y >= 0)
             .sort((a, b) => a.y - b.y)
             .map(({ label }) => label);

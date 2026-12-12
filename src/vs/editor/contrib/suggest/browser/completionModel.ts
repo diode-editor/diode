@@ -1,6 +1,11 @@
 import { CharCode } from "../../../../base/common/charCode.ts";
-import { FuzzyScore, fuzzyScore, fuzzyScoreGracefulAggressive, FuzzyScoreOptions } from "../../../../base/common/filters.ts";
 import type { FuzzyScorer } from "../../../../base/common/filters.ts";
+import {
+    FuzzyScore,
+    fuzzyScore,
+    fuzzyScoreGracefulAggressive,
+    FuzzyScoreOptions,
+} from "../../../../base/common/filters.ts";
 
 /** What the matcher reads from an item: nothing else, other fields may be lazy getters of the host. */
 export interface ICompletionMatchText {
@@ -36,7 +41,9 @@ export function createCompletionMatcher(options: ICompletionMatcherOptions): Com
     const scoreOptions = { ...FuzzyScoreOptions.default, firstMatchCanBeWeak: !options.matchOnWordStartOnly };
     return (word, candidateCount) => {
         const scorer: FuzzyScorer =
-            options.filterGraceful && candidateCount <= GRACEFUL_CANDIDATE_LIMIT ? fuzzyScoreGracefulAggressive : fuzzyScore;
+            options.filterGraceful && candidateCount <= GRACEFUL_CANDIDATE_LIMIT
+                ? fuzzyScoreGracefulAggressive
+                : fuzzyScore;
         const wordLow = word.toLowerCase();
         let wordPos = 0;
         while (wordPos < word.length && (word.charCodeAt(wordPos) === SPACE || word.charCodeAt(wordPos) === TAB)) {

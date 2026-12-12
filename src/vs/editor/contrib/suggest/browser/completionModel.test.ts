@@ -23,21 +23,41 @@ const score = (word: string, label: string, candidateCount = 1, options = DEFAUL
 
 describe("createCompletionMatcher — upstream suggest order", () => {
     it("`pa` puts word-start matches first, drops mid-word ones, keeps O_PATH at the bottom", () => {
-        expect(filtered(OS_ITEMS, "pa")).toEqual(["pardir", "path", "pathsep", "PathLike", "PAX", "O_PATH", "get_exec_path"]);
+        expect(filtered(OS_ITEMS, "pa")).toEqual([
+            "pardir",
+            "path",
+            "pathsep",
+            "PathLike",
+            "PAX",
+            "O_PATH",
+            "get_exec_path",
+        ]);
     });
 
     it("the case of the word lifts the items that match it: `PA` puts PathLike above path", () => {
-        expect(filtered(OS_ITEMS, "PA")).toEqual(["PAX", "PathLike", "pardir", "path", "pathsep", "O_PATH", "get_exec_path"]);
+        expect(filtered(OS_ITEMS, "PA")).toEqual([
+            "PAX",
+            "PathLike",
+            "pardir",
+            "path",
+            "pathsep",
+            "O_PATH",
+            "get_exec_path",
+        ]);
     });
 
     it("scores like upstream (the measured `pa` and `PA` values)", () => {
-        expect([score("pa", "path"), score("pa", "PathLike"), score("pa", "PAX"), score("pa", "O_PATH")]).toEqual([10, 8, 5, -4]);
+        expect([score("pa", "path"), score("pa", "PathLike"), score("pa", "PAX"), score("pa", "O_PATH")]).toEqual([
+            10, 8, 5, -4,
+        ]);
         expect([score("PA", "PAX"), score("PA", "path")]).toEqual([9, 6]);
         expect(score("pa", "fspath")).toBeNull();
     });
 
     it("camelCase: `gEBI` finds getElementById, not getElementsByTagName", () => {
-        const items = ["getElementById", "getElementsByTagName", "getElementsByClassName", "gebi"].map((label) => ({ label }));
+        const items = ["getElementById", "getElementsByTagName", "getElementsByClassName", "gebi"].map((label) => ({
+            label,
+        }));
         expect(filtered(items, "gEBI")).toEqual(["gebi", "getElementById"]);
     });
 
