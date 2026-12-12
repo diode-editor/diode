@@ -7720,5 +7720,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-12-ccb001740cd4.json",
+    "generatedAt": "2026-12-12T18:10:11.406Z",
+    "commit": "ccb001740cd4",
+    "binaryVersion": "nightly-ccb0017",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
