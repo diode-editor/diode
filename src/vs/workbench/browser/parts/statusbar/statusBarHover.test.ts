@@ -27,10 +27,15 @@ const BAR_HOVER_BG = theme.getRequiredColor("statusBarItem.hoverBackground");
 /** Receives the keys the popup lets through, like the editor under it. */
 class KeySink extends TUIElement {
     public readonly typed: string[] = [];
+    /** Keys whose keydown the widget handles and stops, as a list stops its arrows. */
+    public readonly consumes = new Set<string>();
 
     public constructor() {
         super();
         this.focusable = true;
+        this.addEventListener("keydown", (event) => {
+            if (this.consumes.has(event.key)) event.stopPropagation();
+        });
         this.addEventListener("keypress", (event) => {
             this.typed.push(event.key);
         });
@@ -177,6 +182,7 @@ describe("StatusBarHover — showing after workbench.hover.delay", () => {
 
         advance(h, 1);
         expect(h.popup().join("\n")).toContain("Error. Number of fields is not consistent");
+        expect(h.app.querySelector("#statusBarHover")).toBe(h.hover.view);
         const box = h.popupBox();
         // The bottom border is the row right above the bar, the left edge is the entry's.
         expect(box?.x).toBe(h.cellsOf("lint")[0]);
@@ -468,6 +474,44 @@ describe("StatusBarHover — closing", () => {
         expect(h.hover.isOpen()).toBe(false);
     });
 
+    it("a key the focused widget handles and stops still closes the popup", () => {
+        const h = setup();
+        h.sink.consumes.add("ArrowDown");
+        h.add({ id: "lint", tooltip: "tip" });
+        h.moveTo("lint");
+        advance(h, 500);
+
+        h.app.sendKey("ArrowDown");
+        h.app.render();
+
+        expect(h.hover.isOpen()).toBe(false);
+    });
+
+    it("typing while the show is pending does not cancel it: keys close only an open popup", () => {
+        const h = setup();
+        h.add({ id: "lint", tooltip: "tip" });
+        h.moveTo("lint");
+        h.app.sendKey("a");
+        advance(h, 300);
+        h.app.sendKey("b");
+        advance(h, 200);
+
+        expect(h.hover.isOpen()).toBe(true);
+        expect(h.sink.typed).toEqual(["a", "b"]);
+    });
+
+    it("disposing the bar closes its popup", () => {
+        const h = setup();
+        h.add({ id: "lint", tooltip: "tip" });
+        h.moveTo("lint");
+        advance(h, 500);
+
+        h.bar.component.dispose();
+        h.app.render();
+
+        expect(h.rows().join("\n")).not.toContain("tip");
+    });
+
     it("a lone modifier keydown leaves the popup open", () => {
         const h = setup();
         h.add({ id: "lint", tooltip: "tip" });
@@ -576,11 +620,11 @@ describe("StatusBarHover — live updates", () => {
         expect(h.hover.isOpen()).toBe(false);
     });
 
-    it("a tooltip that appears under a resting mouse waits for the next entry", () => {
+    it("a tooltip that appears under a resting mouse waits for the next entry, even within the delay", () => {
         const h = setup();
-        const handle = h.add({ id: "lint" });
+        const handle = h.add({ id: "lint", tooltip: " " });
         h.moveTo("lint");
-        advance(h, 500);
+        advance(h, 200);
 
         handle.update({ tooltip: "late" });
         advance(h, 1000);
@@ -607,7 +651,7 @@ describe("StatusBarHover — moving between entries (instantHover)", () => {
         expect(h.popupBox()?.x).toBe(h.cellsOf("b")[0]);
     });
 
-    it("within 200 ms of a close the next shows at once; later the usual delay applies", () => {
+    it("within 200 ms of a close the next shows at once; from 200 ms on the usual delay applies", () => {
         const h = setup();
         h.add({ id: "a", tooltip: "first tip" });
         h.add({ id: "b", priority: 1, tooltip: "second tip" });
@@ -621,7 +665,7 @@ describe("StatusBarHover — moving between entries (instantHover)", () => {
         expect(h.hover.isOpen()).toBe(true);
 
         h.moveTo("c");
-        advance(h, 250);
+        advance(h, 200);
         h.moveTo("a");
         expect(h.hover.isOpen()).toBe(false);
         advance(h, 500);

@@ -478,9 +478,8 @@ export function parseWireStatusBarItem(raw: unknown): IWireStatusBarItem | null 
 /** A string or `{ value: string }`; anything else is no tooltip, the item lives on. Unknown flags are dropped. */
 function tooltipField(raw: unknown): { tooltip?: string | IWireMarkdownString } {
     if (typeof raw === "string") return { tooltip: raw };
-    if (typeof raw !== "object" || raw === null) return {};
-    const t = raw as Record<string, unknown>;
-    if (typeof t.value !== "string") return {};
+    const t = raw as Record<string, unknown> | null | undefined;
+    if (typeof t?.value !== "string") return {};
     const trusted = trustedField(t.isTrusted);
     return {
         tooltip: {

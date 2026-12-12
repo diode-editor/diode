@@ -104,8 +104,7 @@ export class StatusBarComponent extends Component {
         if (structureChanged) {
             this.rebuildChildren();
         }
-        const hovered = this.hover.hoveredLabel;
-        if (hovered !== null) this.hover.sync(this.entryOfLabel(hovered));
+        this.hover.sync((label) => this.entryOfLabel(label));
     }
 
     /**
@@ -130,6 +129,7 @@ export class StatusBarComponent extends Component {
         while (pool.length < count) {
             const index = pool.length;
             const label = new TextLabelElement("");
+            // A pooled label past the end of the snapshot shows no entry.
             const entry = (): IStatusBarEntry | undefined =>
                 (side === "left" ? this.currentLeft : this.currentRight).at(index);
             label.addEventListener("click", (event) => {
@@ -179,7 +179,6 @@ export class StatusBarComponent extends Component {
      * A click outside any segment gives a menu without "Hide" — the way back when everything is hidden.
      */
     private showVisibilityMenu(event: TUIContextMenuEvent): void {
-        this.hover.mouseDown();
         const target = this.entryOfLabel(event.target);
         this.contextMenuService.showContextMenu({
             getOwner: () => this.view,

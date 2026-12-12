@@ -1,9 +1,15 @@
 import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import { HFlexElement } from "@tuidom/elements/layout/hFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clickSegment, createStatusBarHarness, statusSegments, statusTexts } from "./statusBarComponent.testUtils.ts";
+import {
+    clickSegment,
+    createStatusBarHarness,
+    createStatusBarHover,
+    statusSegments,
+    statusTexts,
+} from "./statusBarComponent.testUtils.ts";
 
 describe("StatusBarComponent", () => {
     let savedEnv: NodeJS.ProcessEnv;
@@ -179,8 +185,10 @@ describe("StatusBarComponent", () => {
             }).toThrow('no segment "no-such-segment"');
         });
 
-        it("clicking the label of a removed entry is a no-op (the label stayed in the pool)", () => {
-            const { component, statusBarService } = createStatusBarHarness();
+        it("clicking or entering the label of a removed entry is a no-op (the label stayed in the pool)", () => {
+            const hover = createStatusBarHover();
+            const enter = vi.spyOn(hover, "enter");
+            const { component, statusBarService } = createStatusBarHarness(undefined, hover);
             let clicked = 0;
             const hint = statusBarService.addEntry({
                 id: "left.temp",
@@ -203,7 +211,11 @@ describe("StatusBarComponent", () => {
             label!.dispatchEvent(
                 new TUIMouseEvent("click", { button: "left", screenX: 0, screenY: 0, localX: 0, localY: 0 }),
             );
+            label!.dispatchEvent(
+                new TUIMouseEvent("mouseenter", { button: "none", screenX: 0, screenY: 0, localX: 0, localY: 0 }),
+            );
             expect(clicked).toBe(0);
+            expect(enter).not.toHaveBeenCalled();
         });
     });
 
