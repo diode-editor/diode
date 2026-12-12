@@ -227,8 +227,7 @@ export class ReplSuggest extends Disposable {
 
     /** `before` — the input up to the cursor: each item is filtered by its own tail of it, see {@link replMatcher}. */
     private show(items: readonly CompletionListItem[], before: string): void {
-        // The filter first: new items are always scored in full, never incrementally against the old ones, whose
-        // words were other tails.
+        // The filter first: `setItems` then scores the new items with this input, in full.
         this.list.setFilter(before);
         this.list.setItems(items);
         if (this.list.items.length === 0) {
@@ -270,22 +269,15 @@ export class ReplSuggest extends Disposable {
     }
 }
 
+const editorMatcher = createCompletionMatcher(SUGGEST_FILTER_DEFAULTS);
+
 /**
  * Upstream's REPL runs the editor's suggest controller over items whose range ends at the cursor: `CompletionModel`
  * scores each item against its own word, the `replace` code units before the cursor. The list's word is the whole
- * input up to the cursor, the item's word is its tail.
+ * input up to the cursor, the item's word is its tail. A tail of a longer input does not extend the shorter one's, so
+ * this list is never narrowed in place (`refineFilter`): every answer comes with `setItems`.
  */
-const replMatcher: CompletionMatcher = (before, candidateCount) => {
-    const matcher = createCompletionMatcher(SUGGEST_FILTER_DEFAULTS);
-    const byWord = new Map<string, (item: CompletionListItem) => number | null>();
-    return (item) => {
-        const { replace } = item.data as IReplSuggestion;
-        const word = before.slice(Math.max(0, before.length - replace));
-        let score = byWord.get(word);
-        if (score === undefined) {
-            score = matcher(word, candidateCount);
-            byWord.set(word, score);
-        }
-        return score(item);
-    };
+const replMatcher: CompletionMatcher = (before, candidateCount) => (item) => {
+    const { replace } = item.data as IReplSuggestion;
+    return editorMatcher(before.slice(Math.max(0, before.length - replace)), candidateCount)(item);
 };

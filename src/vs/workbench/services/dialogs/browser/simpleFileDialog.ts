@@ -1,6 +1,7 @@
 import * as path from "node:path";
 
 import { codicon } from "../../../../base/common/codicons.ts";
+import { startsWithIgnoreCase } from "../../../../base/common/strings.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { FileType, type IFileService } from "../../../../platform/files/common/files.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
@@ -20,7 +21,6 @@ import {
     matchesFilters,
     pathAppend,
     pathsEqual,
-    startsWithIgnoreCase,
     stripTrailingSeparator,
     withFilterExtension,
     withSeparator,

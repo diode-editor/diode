@@ -15,7 +15,12 @@ describe("startsWithIgnoreCase", () => {
     it("matches a prefix in any case", () => {
         expect(startsWithIgnoreCase("PathLike", "pAT")).toBe(true);
         // Cyrillic: "Privet" starts with "pr".
-        expect(startsWithIgnoreCase("Привет", "пр")).toBe(true);
+        expect(
+            startsWithIgnoreCase(
+                String.fromCodePoint(0x41f, 0x440, 0x438, 0x432, 0x435, 0x442),
+                String.fromCodePoint(0x43f, 0x440),
+            ),
+        ).toBe(true);
         expect(startsWithIgnoreCase("anything", "")).toBe(true);
     });
 

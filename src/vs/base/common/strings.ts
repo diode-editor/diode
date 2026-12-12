@@ -195,5 +195,9 @@ const EMOJI_RANGES: readonly (readonly [number, number])[] = [
 
 /** Upstream `isEmojiImprecise`: a fast, imprecise check that a code point is an emoji. */
 export function isEmojiImprecise(x: number): boolean {
-    return EMOJI_RANGES.some(([from, to]) => x >= from && x <= to);
+    // A plain loop: `fuzzyScore` asks this for nearly every matched character.
+    for (const [from, to] of EMOJI_RANGES) {
+        if (x >= from && x <= to) return true;
+    }
+    return false;
 }

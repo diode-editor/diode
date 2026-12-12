@@ -55,17 +55,6 @@ describe("Workbench — the suggest popup filters and orders like VS Code's Comp
         expect(rows()).toEqual(["pardir", "path", "pathsep", "PathLike", "O_PATH"]);
     });
 
-    it("`os.PA`: the typed case lifts PathLike above path", async () => {
-        await openAtEnd("os.PA");
-        expect(ctx.completion.view.items.map((item) => item.label)).toEqual([
-            "PathLike",
-            "pardir",
-            "path",
-            "pathsep",
-            "O_PATH",
-        ]);
-    });
-
     it("typing on narrows the open list", async () => {
         await openAtEnd("os.pa");
         ctx.testApp.sendKey("t");

@@ -89,7 +89,12 @@ describe("createCompletionMatcher — upstream suggest order", () => {
 
     it("matches Cyrillic by word start in any case", () => {
         // "Privet" for "pr".
-        expect(filtered([{ label: "Привет" }], "пр")).toHaveLength(1);
+        expect(
+            filtered(
+                [{ label: String.fromCodePoint(0x41f, 0x440, 0x438, 0x432, 0x435, 0x442) }],
+                String.fromCodePoint(0x43f, 0x440),
+            ),
+        ).toHaveLength(1);
     });
 
     it("an empty word keeps every item in sortText, label, kind order", () => {
