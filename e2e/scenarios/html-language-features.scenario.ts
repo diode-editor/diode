@@ -27,6 +27,10 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("dialog"));
         await editor.capture("element-completion");
 
+        // The tags carry no sortText and `di` scores `dialog` and `div` the same: the label puts `dialog` first,
+        // like VS Code. `v` narrows the list to `div`.
+        await editor.sendKey("v");
+        await editor.waitForText((t) => !t.includes("dialog"));
         await editor.sendKey("Enter");
         await editor.waitForText((t) => t.includes("<div") && !t.includes("dialog"));
         await editor.sendKey(">");
