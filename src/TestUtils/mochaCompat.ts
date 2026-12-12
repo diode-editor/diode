@@ -17,6 +17,13 @@ export function suite(name: string, body: () => void): void {
     describe(name, body);
 }
 
-export function test(name: string, body: (this: IMochaContext) => void | Promise<void>): void {
+type MochaTestBody = (this: IMochaContext) => void | Promise<void>;
+
+export function test(name: string, body: MochaTestBody): void {
     it(name, () => body.call(context));
 }
+
+/** `test.skip` — a case upstream keeps disabled (a known ranking bug in `filters.test.ts`). */
+test.skip = (name: string, body: MochaTestBody): void => {
+    it.skip(name, () => body.call(context));
+};

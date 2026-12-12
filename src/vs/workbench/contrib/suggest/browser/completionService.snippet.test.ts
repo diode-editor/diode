@@ -294,8 +294,8 @@ describe("CompletionService — a snippet item", () => {
             await ctx.harness.container
                 .get(IConfigurationServiceDIToken)
                 .updateValue("editor.quickSuggestionsDelay", 0);
-            await acceptFirst([snippetItem("for", "for(${1:x})"), { label: "foobar", insertText: "foobar" }]);
-            typeText(ctx.testApp, "f");
+            await acceptFirst([snippetItem("for", "for(${1:x})"), { label: "zfoobar", insertText: "zfoobar" }]);
+            typeText(ctx.testApp, "z");
         }
 
         it("true: no quick suggestions while in a snippet", async () => {

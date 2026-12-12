@@ -52,12 +52,21 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Return a greeting for name."), { timeoutMs: 60_000 });
         await editor.capture("hover");
 
-        // `os.pa` typed key by key on a new line: the popup narrows to the members starting with `pa`.
+        // `os.pa` typed key by key on a new line: the popup narrows to the members with a word starting with `pa`,
+        // ordered like VS Code's `fuzzyScore`: the lower-case `pardir` above `PathLike`, no mid-word `fspath`.
         await editor.sendKey("Escape");
         await editor.sendKey("End");
         await editor.sendKey("Enter");
         for (const char of "os.pa") await editor.sendKey(char);
-        await editor.waitForText((t) => /pardir\s/.test(t) && !t.includes("CLD_"), { timeoutMs: 60_000 });
+        await editor.waitForText(
+            (t) => {
+                const rows = t.split("\n");
+                const pardir = rows.findIndex((row) => /pardir\s/.test(row));
+                const pathLike = rows.findIndex((row) => /PathLike\s/.test(row));
+                return pardir >= 0 && (pathLike < 0 || pardir < pathLike) && !/fspath\s/.test(t) && !t.includes("CLD_");
+            },
+            { timeoutMs: 60_000 },
+        );
         await editor.capture("completion");
 
         // helper.py: the Overrides / Implemented by code lenses above both `run` methods.
