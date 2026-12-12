@@ -13,7 +13,7 @@ import {
     hoverVisibleLineCount,
     naturalWidth,
     WidthKeyedCache,
-} from "../../hover/browser/hoverBox.ts";
+} from "../../../../platform/hover/browser/hoverBox.ts";
 
 import { type ISignatureChunk, wrapSignature } from "./signatureLayout.ts";
 

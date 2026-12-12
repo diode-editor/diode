@@ -4728,8 +4728,8 @@
       "class": "ok"
     },
     "StatusBarItem.tooltip": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok",
+      "note": "markdown as plain text, links not clickable"
     },
     "SymbolInformation": {
       "class": "ok"

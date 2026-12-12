@@ -812,6 +812,15 @@ export interface IWireStatusBarItem {
     readonly arguments?: readonly unknown[];
     /** `StatusBarItem.color`: a CSS string or a theme color id. */
     readonly color?: SerializedColor;
+    /** `StatusBarItem.tooltip`; absent is no tooltip. */
+    readonly tooltip?: string | IWireMarkdownString;
+}
+
+/** `vscode.MarkdownString` as upstream's `MarkdownString.from` sends it, without `baseUri`/`supportHtml`: nothing reads them. */
+export interface IWireMarkdownString {
+    readonly value: string;
+    readonly isTrusted?: boolean | { readonly enabledCommands: readonly string[] };
+    readonly supportThemeIcons?: boolean;
 }
 
 /** Also sent for `hide()`. */

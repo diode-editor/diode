@@ -5,6 +5,18 @@ import type { IStateService } from "../../../../platform/state/common/iStateServ
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
 import { STATUS_BAR_HIDDEN_STATE } from "../../../common/stateKeys.ts";
 
+/** `vscode.MarkdownString` as the status bar keeps it: the popup strips the markup, as the editor hover does. */
+export interface IStatusBarMarkdownTooltip {
+    readonly value: string;
+    /** Carried for clickable command links (`command:` URIs); the popup shows no links yet. */
+    readonly isTrusted?: boolean | { readonly enabledCommands: readonly string[] };
+    /** `$(name)` is drawn as an icon; without it the markup stays literal. */
+    readonly supportThemeIcons?: boolean;
+}
+
+/** Upstream `IStatusbarEntry.tooltip`: a string is shown literally. */
+export type StatusBarTooltip = string | IStatusBarMarkdownTooltip;
+
 /** Counterpart of VS Code `IStatusbarEntry`. */
 export interface IStatusBarEntry {
     readonly id: string;
@@ -17,6 +29,8 @@ export interface IStatusBarEntry {
     readonly onClick?: () => void;
     /** Upstream `IStatusbarEntry.color`: a theme color id or a packed color; `undefined` is the bar's foreground. */
     readonly color?: string | number | undefined;
+    /** Shown in a popup above the entry after `workbench.hover.delay`; an empty one is not shown. */
+    readonly tooltip?: StatusBarTooltip | undefined;
 }
 
 /** Upstream `IStatusbarStyleOverride` without `border`: the status bar is a single row with no border to color. */

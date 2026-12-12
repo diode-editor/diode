@@ -73,7 +73,7 @@ function isFocusScopedWhen(when: string | undefined): boolean {
 // Standalone modifier keydowns (Kitty protocol) must not break or advance a chord.
 const modifierKeyNames = new Set(["Control", "Shift", "Alt", "Meta", "Hyper", "Super", "AltGraph", "CapsLock"]);
 
-function isModifierKey(key: string): boolean {
+export function isModifierKey(key: string): boolean {
     return modifierKeyNames.has(key);
 }
 

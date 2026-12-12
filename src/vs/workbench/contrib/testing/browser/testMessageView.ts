@@ -11,10 +11,10 @@ import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Disposable, DisposableStore } from "../../../../base/common/lifecycle.ts";
 import { removeAnsiEscapeCodes } from "../../../../base/common/strings.ts";
 import { Uri, UriUtils } from "../../../../base/common/uri.ts";
+import { stripMarkdown } from "../../../../platform/hover/common/markdownPlainText.ts";
 import type { IProductIconService } from "../../../../platform/theme/common/productIconService.ts";
 import type { IWireTestMessage, IWireTestMessageStackFrame } from "../../../api/common/testingWireTypes.ts";
 import type { DiffEditorPane2 } from "../../../browser/parts/editor/diffEditorPane2.ts";
-import { stripMarkdown } from "../../hover/browser/hoverService.ts";
 
 import { TestMessageTextElement } from "./testMessageTextElement.ts";
 import type { TestResultsSubject } from "./testResultsOutput.ts";

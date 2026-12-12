@@ -1,11 +1,11 @@
 import { Point } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
-import { expectScreen, screen } from "../../../../../TestUtils/expectScreen.ts";
-import { renderElement } from "../../../../../TestUtils/renderElement.ts";
-import { computeThemeVars } from "../../../../platform/theme/browser/themeStyleVars.ts";
-import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
-import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
+import { expectScreen, screen } from "../../../../TestUtils/expectScreen.ts";
+import { renderElement } from "../../../../TestUtils/renderElement.ts";
+import { darkPlusTheme } from "../../../workbench/services/themes/common/themes/darkPlus.ts";
+import { computeThemeVars } from "../../theme/browser/themeStyleVars.ts";
+import { WorkbenchTheme } from "../../theme/common/workbenchTheme.ts";
 
 import { HoverElement } from "./hoverElement.ts";
 
