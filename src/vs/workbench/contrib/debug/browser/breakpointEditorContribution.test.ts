@@ -2,6 +2,7 @@
 // `onMouseDown`), when the glyphs are drawn again (settings, language, closed editors, edits), column breakpoints and
 // several breakpoints on a line, and the stack frames of several sessions on one line.
 
+import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDebugServiceFixture, type IDebugServiceFixture } from "../../../../../TestUtils/debugServiceFixture.ts";
@@ -18,12 +19,7 @@ import type {
 } from "../../../../editor/common/model/iGlyphMarginDecoration.ts";
 import type { IInlineInsertion } from "../../../../editor/common/model/iInlineInsertion.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
-import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
-
-import type {
-    GutterActionsGenerator,
-    ILineNumberMenuEditor,
-} from "../../codeEditor/browser/editorLineNumberMenu.ts";
+import type { GutterActionsGenerator, ILineNumberMenuEditor } from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import { type IDebugSession, type IStackFrame, type IThread, State } from "../common/debug.ts";
 
 import {
@@ -604,9 +600,12 @@ describe("BreakpointEditorContribution", () => {
 
             select(entries(1), "Add Breakpoint");
             await vi.waitFor(() => {
-                expect(fx.service.getModel().getBreakpoints().map((bp) => [bp.lineNumber, bp.column])).toEqual([
-                    [2, undefined],
-                ]);
+                expect(
+                    fx.service
+                        .getModel()
+                        .getBreakpoints()
+                        .map((bp) => [bp.lineNumber, bp.column]),
+                ).toEqual([[2, undefined]]);
             });
         });
 
@@ -648,7 +647,12 @@ describe("BreakpointEditorContribution", () => {
             ]);
             // Upstream's comparator orders the columns and leaves a line breakpoint where it stands.
             const at = (column?: number) =>
-                assertReturnsDefined(fx.service.getModel().getBreakpoints().find((bp) => bp.column === column));
+                assertReturnsDefined(
+                    fx.service
+                        .getModel()
+                        .getBreakpoints()
+                        .find((bp) => bp.column === column),
+                );
             const [atNine, atFive, line] = [at(9), at(5), at(undefined)];
             const items = entries(1);
             expect(labels(items)).toEqual(["Remove Breakpoints", "Edit Breakpoints", "Enable/Disable Breakpoints"]);
@@ -686,7 +690,12 @@ describe("BreakpointEditorContribution", () => {
 
             select(submenu(items, "Remove Breakpoints"), "Remove Inline Breakpoint on Column 9");
             await vi.waitFor(() => {
-                expect(fx.service.getModel().getBreakpoints().map((bp) => bp.column)).toEqual([5, undefined]);
+                expect(
+                    fx.service
+                        .getModel()
+                        .getBreakpoints()
+                        .map((bp) => bp.column),
+                ).toEqual([5, undefined]);
             });
         });
 

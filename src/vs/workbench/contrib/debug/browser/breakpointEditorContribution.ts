@@ -17,12 +17,12 @@
 // menu: here Shift+F9 at the column does it); no hint glyph on hover, no hover messages, no column of the stack frame
 // (the `debug-top-stack-frame-column` decoration).
 
+import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
+
 import { distinct } from "../../../../base/common/arrays.ts";
 import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
-import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
-
 import { firstNonWhitespaceIndex, lastNonWhitespaceIndex } from "../../../../base/common/strings.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import { createRange, type IRange, rangesEqual } from "../../../../editor/common/core/iRange.ts";
@@ -35,16 +35,16 @@ import type { IInlineInsertion } from "../../../../editor/common/model/iInlineIn
 import type { ITextDocument } from "../../../../editor/common/model/iTextDocument.ts";
 import { TrackedRangeStickiness } from "../../../../editor/common/model/trackedDecorations.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
-import {
-    type EditorLineNumberContextMenu,
-    EditorLineNumberContextMenuDIToken,
-} from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
     type IProductIconService,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
+import {
+    type EditorLineNumberContextMenu,
+    EditorLineNumberContextMenuDIToken,
+} from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import {
     type IBreakpoint,
     type IBreakpointUpdateData,
@@ -152,7 +152,7 @@ export class BreakpointEditorContribution extends Disposable {
         this.register(
             lineMenu.registerGutterActionsGenerator(({ line, editor }, result) => {
                 // Both are the tabs' text editors.
-                const state = this.attached.get(editor as IBreakpointEditor);
+                const state = this.attached.get(editor as unknown as IBreakpointEditor);
                 if (state === undefined) return;
                 for (const entry of this.getContextMenuEntriesAtLine(state.editor, line + 1)) {
                     result.push(entry, "2_debug");
