@@ -25,8 +25,11 @@ export async function typeVimKeys(target: { sendKey(name: string): Promise<void>
     for (const char of keys) await target.sendKey(char === " " ? "Space" : char);
 }
 
-/** The mode vim shows in the status bar (`-- NORMAL --`) and the caret shape it asks for: a block in Normal. */
+/**
+ * The mode vim shows in the status bar (`-- NORMAL --`) and the caret shape it asks for: a block in Normal, a thin bar
+ * in Insert and Visual (there vim draws the block over the selection end with a decoration).
+ */
 export function vimMode(frame: GridSnapshot, mode: "NORMAL" | "INSERT" | "VISUAL"): boolean {
-    const shape = mode === "INSERT" ? "bar" : "block";
+    const shape = mode === "NORMAL" ? "block" : "bar";
     return frameToText(frame).includes(`-- ${mode} --`) && frame.cursorStyle?.shape === shape;
 }

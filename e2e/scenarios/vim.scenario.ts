@@ -81,7 +81,7 @@ export default defineScenario({
         // `:w` writes the file.
         await typeVimKeys(editor, ":w");
         await editor.sendKey("Enter");
-        await editor.waitForText((t) => t.includes('"notes.txt" 3L'));
+        await editor.waitForText((t) => t.includes('"notes.txt" 4L'));
         const saved = readFileSync(file, "utf8");
         if (saved !== "alpha eta gamma\nrd foo line\nfourth foo\n") throw new Error(`notes.txt holds ${saved}`);
         await editor.capture("write");

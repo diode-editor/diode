@@ -382,6 +382,9 @@
     с цветом свотчем ColorDetector и вставляли `■ ` за каждым совпадением. Теперь без `contentText` вставки нет;
     свотч — только у явного пустого или пробельного `contentText` (Tailwind).
   - IME-хуки vim (`compositionStart`/`compositionEnd`/`replacePreviousChar`) не срабатывают: композиции в терминале нет.
+  - В Visual каретка — тонкая черта, блок над концом выделения vim рисует декорацией (как в эталоне).
+  - `unhandled rejection … globalStorage/vscodevim.vim/.registers` в логе хоста — баг расширения и в эталоне: каталог
+    `globalStorageUri` vim создаёт только при первой записи истории (`:` или `/`), а регистры пишет и раньше.
 
   `limits`: окна и вкладки (`Ctrl+W h/j/k/l`, `:tabn`, `:tabm`, размеры — #1387), `cursorMove` (`gj`/`gk`, `M`,
   `zh`/`zl` — #1386), `:ls`, quickfix (`:copen`/`:cn`), `:lopen`, `:vimgrep`, `:retab`, `gO`, ручные свёртки, относительные
