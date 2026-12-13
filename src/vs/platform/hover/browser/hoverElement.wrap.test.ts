@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HoverElement } from "./hoverElement.ts";
+import { HoverElement, wrapIndented } from "./hoverElement.ts";
 
 function linesOf(block: string, width: number): readonly string[] {
     const element = new HoverElement();
@@ -32,5 +32,12 @@ describe("HoverElement — wrapping keeps the indent of code", () => {
             "        mixed",
             "                two",
         ]);
+    });
+});
+
+describe("wrapIndented — plain lines for the test message view", () => {
+    it("each wrapped row is one string, the indent included", () => {
+        expect(wrapIndented("    ab cd", 6)).toEqual(["    ab", "    cd"]);
+        expect(wrapIndented("ab cd", 2)).toEqual(["ab", "cd"]);
     });
 });

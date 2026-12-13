@@ -1,168 +1,17 @@
 import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
-import { TUIElement } from "@tuidom/core/dom/tuiElement";
-import type { MouseAction, MouseButton, MouseToken } from "@tuidom/core/input/rawTerminalToken";
-import { BodyElement } from "@tuidom/elements/body/bodyElement";
-import { VFlexElement, vflexFill, vflexFixed } from "@tuidom/elements/layout/vFlexElement";
-import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TestApp } from "../../../../../TestUtils/TestApp.ts";
-import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
+import { advance, type IHarness, mouse, setup } from "../../../../../TestUtils/statusBarHoverHarness.ts";
 import { CODICON_GLYPHS } from "../../../../base/common/codicons.generated.ts";
-import { NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
-import { KeybindingRegistry, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
-import type { IStatusBarEntry, IStatusBarEntryHandle } from "../../../services/statusbar/common/statusBarService.ts";
+import type { IStatusBarEntryHandle } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
-
-import { createStatusBarHarness, createStatusBarHover, type StatusBarHarness } from "./statusBarComponent.testUtils.ts";
-import type { StatusBarHover } from "./statusBarHover.ts";
 
 const theme = WorkbenchTheme.fromThemeFile(darkPlusTheme);
 const HOVER_BG = theme.getRequiredColor("editorHoverWidget.background");
 const BAR_BG = theme.getRequiredColor("statusBar.background");
 const BAR_HOVER_BG = theme.getRequiredColor("statusBarItem.hoverBackground");
-
-/** Receives the keys the popup lets through, like the editor under it. */
-class KeySink extends TUIElement {
-    public readonly typed: string[] = [];
-    /** Keys whose keydown the widget handles and stops, as a list stops its arrows. */
-    public readonly consumes = new Set<string>();
-
-    public constructor() {
-        super();
-        this.focusable = true;
-        this.addEventListener("keydown", (event) => {
-            if (this.consumes.has(event.key)) event.stopPropagation();
-        });
-        this.addEventListener("keypress", (event) => {
-            this.typed.push(event.key);
-        });
-    }
-}
-
-/** Mouse tokens are 1-based, screen coordinates are 0-based. */
-function mouse(x: number, y: number, action: MouseAction = "move", button: MouseButton = "none"): MouseToken {
-    return {
-        kind: "mouse",
-        button,
-        x: x + 1,
-        y: y + 1,
-        action,
-        shiftKey: false,
-        altKey: false,
-        ctrlKey: false,
-        raw: "",
-    };
-}
-
-interface IHarness {
-    readonly app: TestApp;
-    readonly body: BodyElement;
-    readonly bar: StatusBarHarness;
-    readonly hover: StatusBarHover;
-    readonly sink: KeySink;
-    readonly size: Size;
-    add(entry: Partial<IStatusBarEntry> & { id: string }): IStatusBarEntryHandle;
-    /** Screen cells of the entry's segment, edge spaces included. */
-    cellsOf(id: string): number[];
-    moveTo(id: string, offset?: number): void;
-    /** Press and release on the entry. */
-    press(id: string, button: MouseButton): void;
-    moveAway(): void;
-    rows(): string[];
-    /** The popup's rows, border included; empty when closed. */
-    popup(): string[];
-    popupBox(): { x: number; y: number; width: number; height: number } | null;
-    setDelay(ms: number): void;
-}
-
-function setup(size = new Size(60, 12), settings: Record<string, unknown> = {}): IHarness {
-    const body = new BodyElement();
-    const app = TestApp.create(body, size);
-    const configuration = createTestConfigurationService(settings);
-    const keybindings = new KeybindingRegistry();
-    keybindings.register(parseKeybinding("ctrl+p"), "workbench.action.quickOpen");
-    const hover = createStatusBarHover(body, app.backend, configuration, keybindings);
-    const bar = createStatusBarHarness(NULL_LANGUAGE_SERVICE, hover);
-    const sink = new KeySink();
-    const column = new VFlexElement();
-    column.addChild(sink, { height: vflexFill(), width: "fill" });
-    column.addChild(bar.component.view, { height: vflexFixed(1), width: "fill" });
-    body.setContent(column);
-    app.render();
-    sink.focus();
-    const row = size.height - 1;
-
-    const labelOf = (id: string): TextLabelElement => {
-        const label = app.querySelector(`#statusBarItem-${id}`);
-        if (!(label instanceof TextLabelElement)) throw new Error(`no segment for "${id}"`);
-        return label;
-    };
-    const cellsOf = (id: string): number[] => {
-        const label = labelOf(id);
-        return Array.from({ length: label.layoutSize.width }, (_, i) => label.globalPosition.x + i);
-    };
-    const popupBox = (): { x: number; y: number; width: number; height: number } | null => {
-        if (!hover.isOpen()) return null;
-        const { x, y } = hover.view.globalPosition;
-        return { x, y, width: hover.view.layoutSize.width, height: hover.view.layoutSize.height };
-    };
-    const rows = (): string[] => app.backend.screenToString().split("\n");
-
-    return {
-        app,
-        body,
-        bar,
-        hover,
-        sink,
-        size,
-        add: (entry) => {
-            const handle = bar.statusBarService.addEntry({
-                text: entry.id,
-                name: entry.id,
-                alignment: "left",
-                priority: 100,
-                ...entry,
-            });
-            app.render();
-            return handle;
-        },
-        cellsOf,
-        moveTo: (id, offset = 1) => {
-            app.backend.simulateMouse(mouse(cellsOf(id)[offset], row));
-            app.render();
-        },
-        press: (id, button) => {
-            const x = cellsOf(id)[1];
-            app.backend.simulateMouse(mouse(x, row, "press", button));
-            app.backend.simulateMouse(mouse(x, row, "release", button));
-            app.render();
-        },
-        moveAway: () => {
-            app.backend.simulateMouse(mouse(size.width - 2, 0));
-            app.render();
-        },
-        rows,
-        popup: () => {
-            const box = popupBox();
-            if (box === null) return [];
-            return rows()
-                .slice(box.y, box.y + box.height)
-                .map((line) => line.slice(box.x, box.x + box.width));
-        },
-        popupBox,
-        setDelay: (ms) => {
-            void configuration.updateValue("workbench.hover.delay", ms);
-        },
-    };
-}
-
-function advance(h: IHarness, ms: number): void {
-    vi.advanceTimersByTime(ms);
-    h.app.render();
-}
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });

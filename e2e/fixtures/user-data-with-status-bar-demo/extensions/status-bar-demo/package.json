@@ -14,6 +14,7 @@
             { "command": "statusBarDemo.setText", "title": "Status Bar Demo: Set Text" },
             { "command": "statusBarDemo.setTooltip", "title": "Status Bar Demo: Set Tooltip" },
             { "command": "statusBarDemo.setMarkdownTooltip", "title": "Status Bar Demo: Set Markdown Tooltip" },
+            { "command": "statusBarDemo.setLinkTooltip", "title": "Status Bar Demo: Set Link Tooltip" },
             { "command": "statusBarDemo.createEdge", "title": "Status Bar Demo: Create Edge" },
             { "command": "statusBarDemo.hide", "title": "Status Bar Demo: Hide" },
             { "command": "statusBarDemo.createHidden", "title": "Status Bar Demo: Create Hidden" },

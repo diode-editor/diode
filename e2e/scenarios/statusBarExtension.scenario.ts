@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 
+import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
+
 import type { ScenarioDriver } from "./framework.ts";
 import { defineScenario, repoRoot } from "./framework.ts";
 
@@ -16,6 +18,19 @@ const EDGE = "#statusBarItem-extensions-test-status-bar-demo-status-bar-demo-edg
 async function hoverNode(editor: ScenarioDriver, selector: string): Promise<void> {
     const node = await editor.waitForNode(selector);
     await editor.sendMouse({ action: "move", button: "none", x: node.box.x + 1, y: node.box.y });
+}
+
+/** Screen cell of the first `text` in the frame; a cell of a wide glyph's tail counts as a column. */
+function cellOf(frame: GridSnapshot, text: string): { x: number; y: number } {
+    for (let y = 0; y < frame.rows; y++) {
+        const row = frame.cells
+            .slice(y * frame.cols, (y + 1) * frame.cols)
+            .map((cell) => (cell.char === "" ? " " : cell.char))
+            .join("");
+        const x = row.indexOf(text);
+        if (x >= 0) return { x, y };
+    }
+    throw new Error(`"${text}" is not on the screen`);
 }
 
 async function runCommand(editor: ScenarioDriver, title: string): Promise<void> {
@@ -49,6 +64,24 @@ export default defineScenario({
         // An unbound key closes it.
         await editor.sendKey("Escape");
         await editor.waitForText((t) => !t.includes("Demo markdown tooltip"), { timeoutMs: 5000 });
+
+        // A trusted command link: the popup lets the mouse onto it, a click on the link runs the command.
+        await runCommand(editor, "Status Bar Demo: Set Link Tooltip");
+        // The mouse still rests on the item, and a tooltip closed by a key waits for the next entry.
+        await editor.sendMouse({ action: "move", button: "none", x: 10, y: 5 });
+        await hoverNode(editor, DEMO);
+        const frame = await editor.waitForText((t) => t.includes("Run · Docs"), { timeoutMs: 5000 });
+        // From the frame, not the popup node: the node outlives the taller tooltip above, and so might its box.
+        const run = cellOf(frame, "Run · Docs");
+        // Up across the bottom border onto `Run`.
+        for (let y = run.y + 2; y >= run.y; y--) {
+            await editor.sendMouse({ action: "move", button: "none", x: run.x, y });
+        }
+        await editor.capture("tooltip-link");
+        await editor.click(run.x, run.y);
+        await editor.waitForText((t) => t.includes("Demo · link ran"), { timeoutMs: 5000 });
+        await editor.sendMouse({ action: "move", button: "none", x: 10, y: 5 });
+        await editor.waitForText((t) => !t.includes("Run · Docs"), { timeoutMs: 5000 });
 
         await runCommand(editor, "Status Bar Demo: Create Edge");
         await editor.waitForNode(EDGE, { timeoutMs: 5000 });

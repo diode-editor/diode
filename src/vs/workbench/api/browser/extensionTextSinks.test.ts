@@ -342,7 +342,10 @@ const CASES: readonly ISinkCase[] = [
         shown: () => {
             const { bar, adapter } = statusBarSetup();
             adapter.update({ handle: 1, id: "demo", alignment: "right", text: "x", tooltip: FEED });
-            return statusBarTooltipBlocks(bar.entries()[0].tooltip, NERD_FONT_ICONS).join("\n");
+            // A string tooltip is one string block.
+            return statusBarTooltipBlocks(bar.entries()[0].tooltip, NERD_FONT_ICONS)
+                .filter((block) => typeof block === "string")
+                .join("\n");
         },
     },
     {
