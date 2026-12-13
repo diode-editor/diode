@@ -44,6 +44,7 @@ import {
 import {
     type EditorLineNumberContextMenu,
     EditorLineNumberContextMenuDIToken,
+    type GutterActionsGenerator,
 } from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import {
     type IBreakpoint,
@@ -148,15 +149,10 @@ export class BreakpointEditorContribution extends Disposable {
         lineMenu: Pick<EditorLineNumberContextMenu, "registerGutterActionsGenerator">,
     ) {
         super();
-        // Upstream's `GutterActionsRegistry.registerGutterActionsGenerator` of this file, the group `2_debug`.
+        // Upstream's `GutterActionsRegistry.registerGutterActionsGenerator` of this file.
         this.register(
-            lineMenu.registerGutterActionsGenerator(({ line, editor }, result) => {
-                // Both are the tabs' text editors.
-                const state = this.attached.get(editor as unknown as IBreakpointEditor);
-                if (state === undefined) return;
-                for (const entry of this.getContextMenuEntriesAtLine(state.editor, line + 1)) {
-                    result.push(entry, "2_debug");
-                }
+            lineMenu.registerGutterActionsGenerator((context, result) => {
+                this.pushLineEntries(context, result);
             }),
         );
         const model = debugService.getModel();
@@ -279,10 +275,7 @@ export class BreakpointEditorContribution extends Disposable {
             })),
         );
         editor.setGlyphMarginDecorations(DEBUG_GLYPH_OWNER, this.glyphs(breakpoints, frames));
-        editor.setGlyphMarginReserved(
-            this.debugService.getAdapterManager().hasEnabledDebuggers() &&
-                this.debugService.canSetBreakpointsIn(editor.languageId),
-        );
+        editor.setGlyphMarginReserved(this.canSetBreakpoints(editor.languageId));
         this.publishInlineGlyphs(state);
         this.requestCandidates(state).catch(onUnexpectedError);
     }
@@ -510,23 +503,35 @@ export class BreakpointEditorContribution extends Disposable {
         this.debugService.updateBreakpoints(state.editor.uri, data, true).catch(onUnexpectedError);
     }
 
-    /** Upstream `getContextMenuActionsAtPosition`. */
-    private getContextMenuEntriesAtLine(editor: IBreakpointEditor, lineNumber: number): MenuEntry[] {
-        if (!this.debugService.getAdapterManager().hasEnabledDebuggers()) return [];
-        if (!this.debugService.canSetBreakpointsIn(editor.languageId)) return [];
-        const uri = editor.uri;
-        const breakpoints = this.debugService.getModel().getBreakpoints({ lineNumber, uri });
-        return this.getContextMenuEntries(breakpoints, uri, lineNumber);
+    /** Breakpoints can be set in an editor of this language: there are debuggers and one takes the language. */
+    private canSetBreakpoints(languageId: string): boolean {
+        return (
+            this.debugService.getAdapterManager().hasEnabledDebuggers() &&
+            this.debugService.canSetBreakpointsIn(languageId)
+        );
     }
 
-    /** Upstream `getContextMenuActions`; the breakpoint widget is the quick input. */
+    /** Upstream `getContextMenuActionsAtPosition` of the line's menu, the group `2_debug`. */
+    private pushLineEntries(...[{ line, editor }, result]: Parameters<GutterActionsGenerator>): void {
+        if (!this.canSetBreakpoints(editor.languageId)) return;
+        const lineNumber = line + 1;
+        const breakpoints = this.debugService.getModel().getBreakpoints({ lineNumber, uri: editor.uri });
+        for (const entry of this.getContextMenuEntries(breakpoints, editor.uri, lineNumber)) {
+            result.push(entry, "2_debug");
+        }
+    }
+
+    /**
+     * Upstream `getContextMenuActions`; the breakpoint widget is the quick input. The model keeps a line's breakpoints
+     * by column with upstream's comparator, so they are not sorted again.
+     */
     private getContextMenuEntries(breakpoints: readonly IBreakpoint[], uri: Uri, lineNumber: number): MenuEntry[] {
         const entries: MenuEntry[] = [];
-        const run = (action: () => Promise<unknown>): (() => void) => {
-            return () => {
+        const run =
+            (action: () => Promise<unknown>): (() => void) =>
+            () => {
                 action().catch(onUnexpectedError);
             };
-        };
         const edit = (breakpoint: IBreakpoint): (() => void) =>
             run(() => this.input.show(uri, breakpoint.lineNumber, breakpoint.column));
         const toggle = (breakpoint: IBreakpoint): (() => void) =>
@@ -545,26 +550,23 @@ export class BreakpointEditorContribution extends Disposable {
                 },
             );
         } else if (breakpoints.length > 1) {
-            const sorted = breakpoints
-                .slice()
-                .sort((first, second) => (first.column && second.column ? first.column - second.column : 1));
             const which = (breakpoint: IBreakpoint): string =>
                 breakpoint.column ? `Inline Breakpoint on Column ${String(breakpoint.column)}` : "Line Breakpoint";
             entries.push(
                 {
                     type: "submenu",
                     label: "Remove Breakpoints",
-                    entries: sorted.map((bp) => ({ label: `Remove ${which(bp)}`, onSelect: remove(bp) })),
+                    entries: breakpoints.map((bp) => ({ label: `Remove ${which(bp)}`, onSelect: remove(bp) })),
                 },
                 {
                     type: "submenu",
                     label: "Edit Breakpoints",
-                    entries: sorted.map((bp) => ({ label: `Edit ${which(bp)}`, onSelect: edit(bp) })),
+                    entries: breakpoints.map((bp) => ({ label: `Edit ${which(bp)}`, onSelect: edit(bp) })),
                 },
                 {
                     type: "submenu",
                     label: "Enable/Disable Breakpoints",
-                    entries: sorted.map((bp) => ({
+                    entries: breakpoints.map((bp) => ({
                         label: `${bp.enabled ? "Disable" : "Enable"} ${which(bp)}`,
                         onSelect: toggle(bp),
                     })),

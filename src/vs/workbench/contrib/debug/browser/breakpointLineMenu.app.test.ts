@@ -59,12 +59,12 @@ describe("The debugger's items in the line's menu", () => {
         return t.h.container.get(ContextMenuServiceDIToken).isContextMenuVisible();
     }
 
-    /** Opens `file` with the cursor on `line` (1-based), its language allowed breakpoints unless `breakpoints` false. */
-    async function open(file: string, line = 1, breakpoints = true): Promise<TextEditorPane> {
+    /** Opens `file` with the cursor on `line` (1-based), its language allowed breakpoints unless `allow` is false. */
+    async function open(file: string, line = 1, allow = true): Promise<TextEditorPane> {
         editors().openFile(file);
         const editor = editors().getActiveEditor();
         if (editor === null) throw new Error(`${file} did not open`);
-        if (breakpoints) {
+        if (allow) {
             t.h.container
                 .get(DebugServiceDIToken)
                 .getAdapterManager()
@@ -190,10 +190,10 @@ describe("The debugger's items in the line's menu", () => {
     });
 
     it("several breakpoints on a line: the submenus name each by its column", async () => {
-        await open(main);
+        const editor = await open(main);
         await t.h.container
             .get(DebugServiceDIToken)
-            .addBreakpoints(editors().getActiveEditor()!.uri, [{ lineNumber: 3 }, { lineNumber: 3, column: 13 }]);
+            .addBreakpoints(editor.uri, [{ lineNumber: 3 }, { lineNumber: 3, column: 13 }]);
         rightClick(numberOf(3));
         expect(menuRows("Remove Breakpoints", 3)).toEqual([
             "Remove Breakpoints           ›",
@@ -218,12 +218,10 @@ describe("The debugger's items in the line's menu", () => {
 
     it("on a paused session Run to Line after a separator runs the program to the line", async () => {
         await t.startStopped();
-        const editor = await vi.waitFor(() => {
-            const active = editors().getActiveEditor();
-            expect(active?.uri.fsPath).toBe(main);
-            return active!;
+        await vi.waitFor(() => {
+            expect(editors().getActiveEditor()?.uri.fsPath).toBe(main);
         });
-        await open(editor.uri.fsPath, 27);
+        await open(main, 27);
         rightClick(numberOf(31));
         const rows = menuRows("Add Breakpoint", 6);
         expect(rows.slice(0, 4)).toEqual([

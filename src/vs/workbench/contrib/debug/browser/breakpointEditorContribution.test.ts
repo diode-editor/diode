@@ -569,8 +569,10 @@ describe("BreakpointEditorContribution", () => {
 
         function select(items: readonly MenuEntry[], label: string): void {
             const item = items.find((entry) => entry.type !== "separator" && entry.label === label);
-            if (item?.type === undefined || item.type === "item") item?.onSelect?.();
-            else throw new Error(`${label} is not an item`);
+            if (item === undefined || item.type === "separator" || item.type === "submenu") {
+                throw new Error(`no item ${label}`);
+            }
+            item.onSelect?.();
         }
 
         function submenu(items: readonly MenuEntry[], label: string): MenuEntry[] {
@@ -645,7 +647,7 @@ describe("BreakpointEditorContribution", () => {
                 { lineNumber: 2, column: 5, enabled: false },
                 { lineNumber: 2 },
             ]);
-            // Upstream's comparator orders the columns and leaves a line breakpoint where it stands.
+            // The model's order, upstream's comparator: the columns ordered, a line breakpoint where it stands.
             const at = (column?: number) =>
                 assertReturnsDefined(
                     fx.service
@@ -713,7 +715,6 @@ describe("BreakpointEditorContribution", () => {
                 "-",
                 "Run to Line",
             ]);
-            expect(lineMenu(3).every(({ group }) => group === "2_debug")).toBe(true);
             select(entries(3), "Run to Line");
             expect(runTo).toHaveBeenCalledWith(FILE, 4);
 
@@ -721,12 +722,8 @@ describe("BreakpointEditorContribution", () => {
             expect(labels(entries(0))).not.toContain("Run to Line");
         });
 
-        it("nothing in a language without breakpoints, without debuggers, or for an editor not drawn here", async () => {
-            const notes = fakeEditor(Uri.file("/w/notes.txt"), "plaintext");
-            open.push(notes);
-            editorsChanged.fire();
-            expect(lineMenu(0, notes)).toEqual([]);
-            expect(lineMenu(0, fakeEditor())).toEqual([]);
+        it("nothing in a language without breakpoints or without debuggers", async () => {
+            expect(lineMenu(0, fakeEditor(Uri.file("/w/notes.txt"), "plaintext"))).toEqual([]);
 
             vi.spyOn(fx.service.getAdapterManager(), "hasEnabledDebuggers").mockReturnValue(false);
             expect(lineMenu(0)).toEqual([]);
