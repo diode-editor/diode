@@ -386,8 +386,8 @@
   - `unhandled rejection … globalStorage/vscodevim.vim/.registers` в логе хоста — баг расширения и в эталоне: каталог
     `globalStorageUri` vim создаёт только при первой записи истории (`:` или `/`), а регистры пишет и раньше.
 
-  `limits`: окна и вкладки (`Ctrl+W h/j/k/l`, `:tabn`, `:tabm`, размеры — #1387), `cursorMove` (`gj`/`gk`, `M`,
-  `zh`/`zl` — #1386), `:ls`, quickfix (`:copen`/`:cn`), `:lopen`, `:vimgrep`, `:retab`, `gO`, ручные свёртки, относительные
+  Окна и вкладки (`Ctrl+W h/j/k/l`, `:tabn`, `:tabm`, размеры) — с #1387 (тот же гейт). `limits`: `cursorMove` (`gj`/`gk`,
+  `M`, `zh`/`zl` — #1386), `:ls`, quickfix (`:copen`/`:cn`), `:lopen`, `:vimgrep`, `:retab`, `gO`, ручные свёртки, относительные
   номера строк (`vim.smartRelativeLine`). Смоук — Normal с блочной кареткой, `jdd`, `:w` (файл на диске), `/foo` без
   свотча и `n`; демо — `vim` (сценарии приёмки: `w`/`x`, `dd`, `yy`+`p`, `u`, `.`, Insert, Visual + `d`, `:w`, поиск).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
