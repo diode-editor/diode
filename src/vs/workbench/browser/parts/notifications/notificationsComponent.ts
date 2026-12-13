@@ -91,8 +91,8 @@ export class NotificationsComponent extends Component {
     private readonly passiveToasts = new Map<number, NotificationToast>();
     /** Queue size and ids the stack was last built from; the stack is rebuilt only when they change. */
     private passiveLayout: string | null = null;
-    /** Where focus was before "Focus Message" moved it into a progress toast; returned when that toast goes. */
-    private progressFocusReturn: { readonly id: number; readonly element: TUIElement | null } | null = null;
+    /** Where focus was before "Focus Message" moved it into a passive toast; returned when that toast goes. */
+    private focusReturn: { readonly id: number; readonly element: TUIElement | null } | null = null;
 
     /** One field for the same reason as {@link attached}. */
     private ask: IOpenAsk | null = null;
@@ -108,6 +108,7 @@ export class NotificationsComponent extends Component {
         this.view = new SizedBoxElement(TOAST_WIDTH);
         this.view.id = "notificationToasts";
         this.view.setChild(this.stack);
+        this.notifications.holdWhile((id) => this.hasFocus(id));
         this.register(
             this.notifications.onDidChange(() => {
                 this.sync();
@@ -147,7 +148,8 @@ export class NotificationsComponent extends Component {
 
     /**
      * For the palette command: focus went to the editor while the message is still unanswered.
-     * Without a question, the Cancel of a running progress (upstream focuses the toast either way).
+     * Without a question, the Cancel of a running progress; without one, the newest visible toast that has
+     * a link or × (upstream `focusToasts` focuses the newest toast of any kind).
      */
     public focusAsk(): boolean {
         const ask = this.ask;
@@ -155,11 +157,17 @@ export class NotificationsComponent extends Component {
             ask.widget.focusDefault();
             return true;
         }
-        const progress = [...this.passiveToasts.values()].find((toast) => toast.isInteractive);
-        if (progress === undefined) return false;
         const element = this.focusManager()?.activeElement ?? null;
-        this.progressFocusReturn = { id: progress.notification.id, element };
-        progress.focusDefault();
+        const newestFirst = this.notifications
+            .passive()
+            .map(({ id }) => this.passiveToasts.get(id))
+            .filter((toast) => toast !== undefined)
+            .reverse();
+        const progress = newestFirst.find((toast) => toast.isInteractive);
+        progress?.focusDefault();
+        const focused = progress ?? newestFirst.find((toast) => toast.focusFirst());
+        if (focused === undefined) return false;
+        this.focusReturn = { id: focused.notification.id, element };
         return true;
     }
 
@@ -206,7 +214,7 @@ export class NotificationsComponent extends Component {
             }
         }
         for (const [id, toast] of gone) {
-            this.returnProgressFocus(id, toast);
+            this.returnFocus(id, toast);
             // Stryker disable next-line CallExpression: the stack above no longer holds the widget — its dispose is unobservable
             toast.dispose();
         }
@@ -219,10 +227,10 @@ export class NotificationsComponent extends Component {
     }
 
     /** Like `restoreFocus` of the question session: only if focus is still in the toast that went away, or nowhere. */
-    private returnProgressFocus(id: number, toast: NotificationToast): void {
-        const saved = this.progressFocusReturn;
+    private returnFocus(id: number, toast: NotificationToast): void {
+        const saved = this.focusReturn;
         if (saved?.id !== id) return;
-        this.progressFocusReturn = null;
+        this.focusReturn = null;
         const focusManager = this.focusManager();
         if (focusManager === null) return;
         const active = focusManager.activeElement;
@@ -230,9 +238,16 @@ export class NotificationsComponent extends Component {
         focusManager.setFocus(saved.element);
     }
 
+    /** The service's hold on a toast's timer: focus is somewhere inside the toast (a link or a button). */
+    private hasFocus(id: number): boolean {
+        const view = this.ask?.id === id ? this.ask.element : this.passiveToasts.get(id)?.view;
+        if (view === undefined) return false;
+        return this.focusManager()?.activeElement?.getAncestorPath().includes(view) ?? false;
+    }
+
     /** The host's: it lives on the application root, not on the overlay. */
     private focusManager(): FocusManager | null {
-        // Stryker disable next-line OptionalChaining: passive toasts are built only after attachHost, and both callers start from a passive toast
+        // Stryker disable next-line OptionalChaining: toasts are built only after attachHost, and every caller starts from a toast
         return this.attached?.host.focusManager ?? null;
     }
 
