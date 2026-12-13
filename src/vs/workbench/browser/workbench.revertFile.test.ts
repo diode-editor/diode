@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
+import { Uri } from "../../base/common/uri.ts";
 import { MenuId } from "../../platform/actions/common/menuId.ts";
 import { MenuServiceDIToken } from "../../platform/actions/common/menuService.ts";
 import { ILogServiceDIToken } from "../../platform/log/common/iLogServiceDIToken.ts";
 import { DialogServiceDIToken } from "../services/dialogs/browser/dialogService.ts";
 import { EditorGroupsServiceDIToken } from "../services/editor/common/editorGroupsService.ts";
+import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
 import { NotificationServiceDIToken } from "../services/notification/browser/notificationService.ts";
 
 import { WorkbenchContextKeysDIToken } from "./workbenchContextKeys.ts";
@@ -28,6 +30,7 @@ describe("Workbench — Revert File and Revert and Close Editor", () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         h.dispose();
         ws.dispose();
     });
@@ -43,6 +46,19 @@ describe("Workbench — Revert File and Revert and Close Editor", () => {
             .passive()
             .map((n) => n.message);
     const openDialog = () => h.container.get(DialogServiceDIToken).getOpenConfirmSaveDialog();
+
+    function spyOnLoggedErrors(): unknown[][] {
+        const errors: unknown[][] = [];
+        const logs = h.container.get(ILogServiceDIToken);
+        const createLogger = logs.createLogger.bind(logs);
+        vi.spyOn(logs, "createLogger").mockImplementation((channel, options) => ({
+            ...createLogger(channel, options),
+            error: (...args: unknown[]) => {
+                errors.push([channel, ...args]);
+            },
+        }));
+        return errors;
+    }
 
     function fileMenuEntry(label: string): MenuItemEntry {
         h.container.get(WorkbenchContextKeysDIToken).update();
@@ -150,15 +166,7 @@ describe("Workbench — Revert File and Revert and Close Editor", () => {
     });
 
     it("Revert and Close Editor that cannot read the file logs it and still closes without asking", async () => {
-        const errors: unknown[][] = [];
-        const logs = h.container.get(ILogServiceDIToken);
-        const createLogger = logs.createLogger.bind(logs);
-        vi.spyOn(logs, "createLogger").mockImplementation((channel, options) => ({
-            ...createLogger(channel, options),
-            error: (...args: unknown[]) => {
-                errors.push([channel, ...args]);
-            },
-        }));
+        const errors = spyOnLoggedErrors();
         h.activeEditor().viewState.type("edit ");
         fs.rmSync(ws.path("a.txt"));
         fs.mkdirSync(ws.path("a.txt"));
@@ -176,8 +184,21 @@ describe("Workbench — Revert File and Revert and Close Editor", () => {
         ]);
     });
 
-    it("Revert and Close Editor closes a tab that is not text (Keyboard Shortcuts)", async () => {
+    it("Revert and Close Editor closes a tab that is not text (Keyboard Shortcuts), nothing to revert there", async () => {
+        const errors = spyOnLoggedErrors();
         h.commands.execute("workbench.action.openGlobalKeybindings");
+        expect(tabs()).toHaveLength(2);
+
+        await h.commands.execute(REVERT_AND_CLOSE);
+
+        expect(tabs()).toEqual(["a.txt"]);
+        expect(errors).toEqual([]);
+    });
+
+    it("Revert and Close Editor closes a read-only virtual document, which has no file to go back to", async () => {
+        const editors = h.container.get(EditorServiceDIToken);
+        editors.registerDocumentSource("demo", () => Promise.resolve("virtual"));
+        await editors.openUri(Uri.parse("demo:/scratch"));
         expect(tabs()).toHaveLength(2);
 
         await h.commands.execute(REVERT_AND_CLOSE);

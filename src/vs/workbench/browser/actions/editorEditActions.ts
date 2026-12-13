@@ -205,6 +205,7 @@ export const insertLineBeforeAction: CommandAction = {
         });
         // The inserted text is the indentation plus the line break: the caret goes before the break.
         editor.pushUndo(
+            // Stryker disable next-line StringLiteral: the undo step's label is shown nowhere
             viewState.applyEdits(edits, "insertLineBefore", (inverse) =>
                 inverse.map((edit, i) => createCursorSelection(edit.range.start.line, edits[i].text.length - 1)),
             ),

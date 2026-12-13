@@ -187,7 +187,6 @@ export const revertAndCloseActiveEditorAction: CommandAction = {
     run(accessor) {
         const group = accessor.get(EditorGroupsServiceDIToken).activeGroup;
         const pane = group.activePane;
-        if (pane === null) return undefined;
         if (isTextEditorPane(pane)) {
             try {
                 pane.revertToDisk();
@@ -203,6 +202,7 @@ export const revertAndCloseActiveEditorAction: CommandAction = {
             // A no-op after a revert; otherwise the edits are dropped and closing asks nothing.
             pane.fileModel?.revertSoft();
         }
-        return accessor.get(EditorServiceDIToken).closeEditor(group, pane);
+        // By position: an empty group has none, and closing nothing is a no-op.
+        return accessor.get(EditorServiceDIToken).closeEditor(group, group.activeIndex);
     },
 };
