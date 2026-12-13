@@ -7930,5 +7930,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-13-fec60c110bed.json",
+    "generatedAt": "2026-12-13T19:10:32.742Z",
+    "commit": "fec60c110bed",
+    "binaryVersion": "nightly-fec60c1",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
