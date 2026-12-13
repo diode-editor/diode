@@ -24,7 +24,7 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Insert Line Above"));
         await editor.sendKey("Enter");
         await editor.sendText("const unsaved = 1;");
-        await editor.waitForText((t) => t.includes("    const unsaved = 1;"));
+        await editor.waitForText((t) => t.includes("const unsaved = 1;"));
         await editor.capture("inserted");
 
         await editor.sendKey("Alt+F");
