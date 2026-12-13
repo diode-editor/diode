@@ -582,6 +582,9 @@ describe("BreakpointEditorContribution", () => {
         }
 
         it("a line without breakpoints: the four Add items in 2_debug; Add Breakpoint sets one, the others ask", async () => {
+            // Breakpoints on another line and in another file are not this line's.
+            await fx.service.addBreakpoints(FILE, [{ lineNumber: 1 }]);
+            await fx.service.addBreakpoints(Uri.file("/w/b.cpp"), [{ lineNumber: 2 }]);
             const pushed = lineMenu(1);
             expect(pushed.map(({ group }) => group)).toEqual(["2_debug", "2_debug", "2_debug", "2_debug"]);
             expect(labels(entries(1))).toEqual([
@@ -605,9 +608,12 @@ describe("BreakpointEditorContribution", () => {
                 expect(
                     fx.service
                         .getModel()
-                        .getBreakpoints()
+                        .getBreakpoints({ uri: FILE })
                         .map((bp) => [bp.lineNumber, bp.column]),
-                ).toEqual([[2, undefined]]);
+                ).toEqual([
+                    [1, undefined],
+                    [2, undefined],
+                ]);
             });
         });
 

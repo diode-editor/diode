@@ -549,7 +549,7 @@ export class BreakpointEditorContribution extends Disposable {
                     onSelect: toggle(breakpoint),
                 },
             );
-        } else if (breakpoints.length > 1) {
+        } else if (breakpoints.length) {
             const which = (breakpoint: IBreakpoint): string =>
                 breakpoint.column ? `Inline Breakpoint on Column ${String(breakpoint.column)}` : "Line Breakpoint";
             entries.push(
