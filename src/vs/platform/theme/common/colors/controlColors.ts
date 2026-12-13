@@ -216,4 +216,11 @@ export const controlColors = {
         defaults: { dark: "#64C8FF", light: "#0066BF" },
         description: "List/Tree foreground color of the match highlights when searching.",
     },
+    // Upstream `listColors.ts`: its light default is `list.highlightForeground` too, since
+    // `list.activeSelectionBackground` is defined.
+    "list.focusHighlightForeground": {
+        defaults: { dark: "list.highlightForeground", light: "list.highlightForeground" },
+        description:
+            "List/Tree foreground color of the match highlights on actively focused items when searching inside the list/tree.",
+    },
 } as const satisfies ColorContribution;

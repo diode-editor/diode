@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import type { ICancellationToken as CancellationToken } from "../../../../base/common/cancellation.ts";
 import type { Position } from "../../../../editor/common/core/position.ts";
+import type { ICompletionMatcherOptions } from "../../../../editor/contrib/suggest/browser/completionModel.ts";
 import type { IDebugSession } from "../common/debug.ts";
 
 import { ReplSuggest } from "./replSuggest.ts";
@@ -36,6 +37,7 @@ describe("ReplSuggest", () => {
     let history: string[];
     let historySuggestions: boolean;
     let acceptOnEnter: boolean;
+    let filterOptions: ICompletionMatcherOptions;
 
     const session = {
         get capabilities() {
@@ -70,6 +72,8 @@ describe("ReplSuggest", () => {
         history = [];
         historySuggestions = true;
         acceptOnEnter = false;
+        // The upstream defaults.
+        filterOptions = { filterGraceful: true, matchOnWordStartOnly: true };
         const body = new BodyElement();
         const column = new VFlexElement();
         column.addChild(new TextLabelElement(""), { height: vflexFill(), width: "fill" });
@@ -90,6 +94,7 @@ describe("ReplSuggest", () => {
                 history: () => history,
                 historySuggestions: () => historySuggestions,
                 acceptOnEnter: () => acceptOnEnter,
+                filterOptions: () => filterOptions,
             },
             () => body,
         );
@@ -238,6 +243,24 @@ describe("ReplSuggest", () => {
                 { label: "cfgall", length: 9 },
             ]);
             expect(labels()).toEqual(["x.cfgall", "cfg", "my_cf", "other"]);
+        });
+
+        it("follow filterGraceful and matchOnWordStartOnly, read on each answer", async () => {
+            history = [];
+            const targets = [
+                { label: "console", length: 3 },
+                { label: "description", length: 3 },
+            ];
+            await open("con|", targets);
+            expect(labels()).toEqual(["console"]);
+            filterOptions = { filterGraceful: true, matchOnWordStartOnly: false };
+            await open("con|", targets);
+            expect(labels()).toEqual(["console", "description"]);
+            await open("cnosole|", [{ label: "console", length: 7 }]);
+            expect(labels()).toEqual(["console"]);
+            filterOptions = { filterGraceful: false, matchOnWordStartOnly: true };
+            await open("cnosole|", [{ label: "console", length: 7 }]);
+            expect(labels()).toEqual([]);
         });
 
         it("a new answer is scored in full, not only against the matches of the previous word", async () => {

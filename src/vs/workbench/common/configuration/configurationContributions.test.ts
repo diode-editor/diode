@@ -64,6 +64,8 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "editor.quickSuggestionsDelay": "language-overridable",
     "editor.acceptSuggestionOnCommitCharacter": "language-overridable",
     "editor.suggest.insertMode": "language-overridable",
+    "editor.suggest.filterGraceful": "language-overridable",
+    "editor.suggest.matchOnWordStartOnly": "language-overridable",
     "editor.suggest.snippetsPreventQuickSuggestions": "language-overridable",
     "editor.snippetSuggestions": "language-overridable",
     "editor.snippets.codeActions.enabled": "language-overridable",

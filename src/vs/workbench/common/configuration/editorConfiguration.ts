@@ -386,6 +386,22 @@ export const editorConfiguration = {
                 "Controls whether words are overwritten when accepting completions. Note that this depends on " +
                 "extensions opting into this feature.",
         },
+        "editor.suggest.filterGraceful": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "Controls whether filtering and sorting suggestions accounts for small typos.",
+        },
+        "editor.suggest.matchOnWordStartOnly": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            // Verbatim from upstream (`markdownDescription` → `description`).
+            description:
+                "When enabled IntelliSense filtering requires that the first character matches on a word start. " +
+                "For example, `c` on `Console` or `WebContext` but _not_ on `description`. When disabled " +
+                "IntelliSense will show more results but still sorts them by match quality.",
+        },
         "editor.snippetSuggestions": {
             scope: "language-overridable",
             type: "string",
