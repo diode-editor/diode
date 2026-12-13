@@ -65,6 +65,7 @@ function setup() {
         app.render();
         const editor: ILineNumberMenuEditor = {
             uri: URI,
+            languageId: "plaintext",
             view: element,
             viewState: element.viewState,
             onDidContextMenuGutter: (listener) => element.onDidContextMenuGutter(listener),
