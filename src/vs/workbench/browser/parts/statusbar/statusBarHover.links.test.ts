@@ -290,7 +290,6 @@ describe("StatusBarHover — links: the mouse can move onto the popup", () => {
 describe("StatusBarHover — links: live updates", () => {
     it("a new value re-reads the links: a new link is clickable, a removed one is gone", () => {
         const h = setup();
-        h.commands.register("demo.run", () => {});
         const handle = h.add({ id: "lint", tooltip: { value: "[Docs](https://example.com/old)" } });
         h.moveTo("lint");
         advance(h, 500);

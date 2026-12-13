@@ -186,7 +186,7 @@ export function createStatusBarHover(
     backend: MockTerminalBackend = new MockTerminalBackend(),
     configuration: IConfigurationService = createTestConfigurationService(),
     keybindings: KeybindingRegistry = new KeybindingRegistry(),
-    opener: Pick<OpenerService, "open"> = { open: () => {} },
+    opener: Pick<OpenerService, "open"> = { open: () => undefined },
 ): StatusBarHover {
     return new StatusBarHover(
         testLayoutService(root),
