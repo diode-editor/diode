@@ -210,16 +210,14 @@ export class NotificationToast extends DialogComponent {
         return this.notification.items.length > 0;
     }
 
-    /** Called on a question or an interactive progress toast: both have a button. */
-    public focusDefault(): void {
-        this.buttons[0].focus();
+    /** A progress without Cancel and without links has nothing to focus. */
+    public get canFocus(): boolean {
+        return this.focusables.length > 0;
     }
 
-    /** "Focus Message" on a passive toast: its first link, else ×; a progress without Cancel and links has neither. */
-    public focusFirst(): boolean {
-        const first = this.focusables.at(0);
-        first?.focus();
-        return first !== undefined;
+    /** "Focus Message": a question's or a progress's first button (Cancel before any link), else the first link, else ×. */
+    public focusDefault(): void {
+        (this.isInteractive ? this.buttons[0] : this.focusables[0]).focus();
     }
 
     public hintText(): string | null {

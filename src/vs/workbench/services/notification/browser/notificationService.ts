@@ -26,6 +26,8 @@ export const MAX_VISIBLE_NOTIFICATIONS = 3;
  */
 export const NOTIFICATION_ASK_TIMEOUT_MS = 60000;
 
+const NOT_HELD = (): boolean => false;
+
 export interface INotificationMessage {
     readonly severity: NotificationSeverity;
     readonly message: string;
@@ -126,7 +128,7 @@ export class NotificationService extends Disposable {
     private readonly passiveList: IPassiveEntry[] = [];
     private readonly askList: IAskEntry[] = [];
     /** Upstream `purgeNotification` keeps a toast that has focus; only the view knows where focus is. */
-    private isHeld: (id: number) => boolean = () => false;
+    private isHeld: (id: number) => boolean = NOT_HELD;
 
     public constructor() {
         super();
@@ -144,8 +146,13 @@ export class NotificationService extends Disposable {
      * Upstream `purgeNotification`: when a toast's timer fires while `isHeld(id)` holds (focus is in the toast),
      * the toast stays and the timer is rearmed for its full term; a question under focus gets no timeout answer.
      */
-    public holdWhile(isHeld: (id: number) => boolean): void {
+    public holdWhile(isHeld: (id: number) => boolean): IDisposable {
         this.isHeld = isHeld;
+        return {
+            dispose: () => {
+                this.isHeld = NOT_HELD;
+            },
+        };
     }
 
     public show(message: INotificationMessage): INotificationHandle {

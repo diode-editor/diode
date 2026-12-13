@@ -108,7 +108,7 @@ export class NotificationsComponent extends Component {
         this.view = new SizedBoxElement(TOAST_WIDTH);
         this.view.id = "notificationToasts";
         this.view.setChild(this.stack);
-        this.notifications.holdWhile((id) => this.hasFocus(id));
+        this.register(this.notifications.holdWhile((id) => this.hasFocus(id)));
         this.register(
             this.notifications.onDidChange(() => {
                 this.sync();
@@ -157,17 +157,12 @@ export class NotificationsComponent extends Component {
             ask.widget.focusDefault();
             return true;
         }
-        const element = this.focusManager()?.activeElement ?? null;
-        const newestFirst = this.notifications
-            .passive()
-            .map(({ id }) => this.passiveToasts.get(id))
-            .filter((toast) => toast !== undefined)
-            .reverse();
-        const progress = newestFirst.find((toast) => toast.isInteractive);
-        progress?.focusDefault();
-        const focused = progress ?? newestFirst.find((toast) => toast.focusFirst());
-        if (focused === undefined) return false;
-        this.focusReturn = { id: focused.notification.id, element };
+        // The map follows `passive()`: syncPassive adds toasts oldest to newest and drops the gone ones.
+        const newestFirst = [...this.passiveToasts.values()].reverse();
+        const target = newestFirst.find((toast) => toast.isInteractive) ?? newestFirst.find((toast) => toast.canFocus);
+        if (target === undefined) return false;
+        this.focusReturn = { id: target.notification.id, element: this.focusManager()?.activeElement ?? null };
+        target.focusDefault();
         return true;
     }
 
@@ -233,8 +228,7 @@ export class NotificationsComponent extends Component {
         this.focusReturn = null;
         const focusManager = this.focusManager();
         if (focusManager === null) return;
-        const active = focusManager.activeElement;
-        if (active !== null && !active.getAncestorPath().includes(toast.view)) return;
+        if (focusManager.activeElement !== null && !focusWithin(focusManager, toast.view)) return;
         focusManager.setFocus(saved.element);
     }
 
@@ -242,7 +236,8 @@ export class NotificationsComponent extends Component {
     private hasFocus(id: number): boolean {
         const view = this.ask?.id === id ? this.ask.element : this.passiveToasts.get(id)?.view;
         if (view === undefined) return false;
-        return this.focusManager()?.activeElement?.getAncestorPath().includes(view) ?? false;
+        const focusManager = this.focusManager();
+        return focusManager !== null && focusWithin(focusManager, view);
     }
 
     /** The host's: it lives on the application root, not on the overlay. */
@@ -359,6 +354,10 @@ export class NotificationsComponent extends Component {
         };
         return toast;
     }
+}
+
+function focusWithin(focusManager: FocusManager, view: TUIElement): boolean {
+    return focusManager.activeElement?.getAncestorPath().includes(view) ?? false;
 }
 
 function fixedWidth(element: TUIElement): SizedBoxElement {

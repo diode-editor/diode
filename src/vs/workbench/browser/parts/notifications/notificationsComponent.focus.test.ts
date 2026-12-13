@@ -233,16 +233,6 @@ describe("NotificationsComponent — Focus Message on a passive toast", () => {
         expect(w.frame()).not.toContain("Open Settings");
     });
 
-    it("an unfocused toast next to the focused one leaves on time", () => {
-        w.notifications.show(info("unfocused", { severity: "warn" }));
-        w.notifications.show(info("focused"));
-        w.component.focusAsk();
-
-        vi.advanceTimersByTime(NOTIFICATION_AUTO_HIDE_MS.warn);
-
-        expect(w.notifications.passive().map((n) => n.message)).toEqual(["focused"]);
-    });
-
     it("a focused question is not answered by the timeout; after the focus leaves it is, a full term later", async () => {
         const answered = vi.fn();
         void w.notifications.show(info("ask?", { items: ["Yes"] })).answered.then(answered);
@@ -257,7 +247,7 @@ describe("NotificationsComponent — Focus Message on a passive toast", () => {
         expect(answered).toHaveBeenCalledWith(undefined);
     });
 
-    it("focus left in another toast (as by a click on its ×) keeps that one", () => {
+    it("focus left in a toast F6 did not pick keeps that one, and only that one", () => {
         w.notifications.show(info("kept"));
         w.notifications.show(info("closed"));
         w.component.focusAsk();

@@ -182,6 +182,16 @@ describe("NotificationToast — links in a progress message", () => {
         expect(app.focusedElement).toBe(buttons[0]);
     });
 
+    it("a progress without Cancel loses its focused link to an update without links, and does not throw", () => {
+        const { toast, app, message } = mount({ ...progress("[Run](command:x.run): a"), items: [] });
+        message().links[0].focus();
+
+        toast.update(notification({ ...progress("done"), items: [] }));
+
+        expect(message().links).toEqual([]);
+        expect(app.focusedElement).not.toBe(message());
+    });
+
     it("a focused button keeps the focus through a new message", () => {
         const { toast, app, buttons } = mount(progress("[Run](command:x.run): a"));
         toast.focusDefault();

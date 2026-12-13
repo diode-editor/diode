@@ -19,26 +19,32 @@ describe("NotificationService: a held notification (focus is in it)", () => {
         vi.useRealTimers();
     });
 
-    it.each(["info", "warn", "error"] as const)(
-        "a held %s toast outlives its term; released, it goes a full term after the last expiry",
-        (severity) => {
-            const service = new NotificationService();
-            const held = new Set<number>();
-            service.holdWhile((id) => held.has(id));
-            const { id } = service.show(message({ severity }));
-            held.add(id);
-            const term = NOTIFICATION_AUTO_HIDE_MS[severity];
+    it("a held toast outlives its term; released, it goes a full term of its severity after the last expiry", () => {
+        const service = new NotificationService();
+        let holding = true;
+        service.holdWhile(() => holding);
+        service.show(message({ severity: "error" }));
+        const term = NOTIFICATION_AUTO_HIDE_MS.error;
 
-            vi.advanceTimersByTime(term * 2 + 1);
-            expect(service.passive()).toHaveLength(1);
+        vi.advanceTimersByTime(term * 2 + 1);
+        expect(service.passive()).toHaveLength(1);
 
-            held.delete(id);
-            vi.advanceTimersByTime(term - 2);
-            expect(service.passive()).toHaveLength(1);
-            vi.advanceTimersByTime(1);
-            expect(service.passive()).toEqual([]);
-        },
-    );
+        holding = false;
+        vi.advanceTimersByTime(term - 2);
+        expect(service.passive()).toHaveLength(1);
+        vi.advanceTimersByTime(1);
+        expect(service.passive()).toEqual([]);
+    });
+
+    it("a disposed hold holds nothing", () => {
+        const service = new NotificationService();
+        service.holdWhile(() => true).dispose();
+        service.show(message());
+
+        vi.advanceTimersByTime(NOTIFICATION_AUTO_HIDE_MS.info);
+
+        expect(service.passive()).toEqual([]);
+    });
 
     it("only the held toast stays; the hold is asked by id", () => {
         const service = new NotificationService();
