@@ -70,6 +70,26 @@ describe("openDiffPair", () => {
         for (const side of (pane as DiffEditorPane2).sidePanes()) expect(applied).toHaveBeenCalledWith(side);
     });
 
+    it("a key typed in a side goes to an overriding `type` command; without the override the side types it", async () => {
+        await openDiffPair(container, { original: fileSide("a.txt"), modified: fileSide("b.txt") });
+        await settle(10);
+        const modified = (editors.editorGroups.activeGroup.activePane as DiffEditorPane2).sidePanes()[1];
+        modified.focusEditor();
+        const received: unknown[] = [];
+        const override = container.get(CommandRegistryDIToken).register("type", (args) => {
+            received.push(args);
+        });
+
+        app.sendKey("x");
+        app.sendKey("Enter");
+        expect(received).toEqual([{ text: "x" }, { text: "\n" }]);
+        expect(modified.getText()).toBe("alpha\nBRAVO\n");
+
+        override.dispose();
+        app.sendKey("y");
+        expect(modified.getText()).toBe("yalpha\nBRAVO\n");
+    });
+
     it("the same pair is one tab, a repeated call refreshes the snapshot in place (US-32)", async () => {
         await openDiffPair(container, { original: fileSide("a.txt"), modified: fileSide("b.txt") });
         await settle(10);

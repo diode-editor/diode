@@ -12,8 +12,8 @@ function typeIntoFocusedEditor(accessor: ServiceAccessor, args: unknown): void {
 }
 
 /**
- * Upstream `Handler.Type`: acts on the focused editor only, without a `text` does nothing.
- * Deviation: keys do not go through this command, so overriding it does not intercept typing.
+ * Upstream `Handler.Type`: acts on the focused editor only, without a `text` does nothing. Typed keys reach it only
+ * while an extension overrides it (`typeThroughCommand`); otherwise the editor types them itself, the same way.
  */
 export const typeAction: CommandAction = {
     id: "type",

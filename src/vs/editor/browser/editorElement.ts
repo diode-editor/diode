@@ -132,6 +132,19 @@ const NO_PAINT_INSERTIONS: readonly IPaintTextLineInsertion[] = [];
 const GUTTER_CHANGE_BAR = "┃";
 const GUTTER_CHANGE_BAR_DASHED = "┋";
 const GUTTER_LEFT_PADDING = 2;
+
+/** What a key types: a printable key without Ctrl/Alt/Meta, Enter as a line break; `null` for anything else. */
+function typedText(event: TUIKeyboardEvent): string | null {
+    if (event.key === "Enter") return "\n";
+    if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) return event.key;
+    return null;
+}
+
+/**
+ * Upstream `ICommandDelegate.type`: the owner routes a typed key through the `type` command. `true` — the text is
+ * taken (an extension overrides the command), the editor inserts nothing; `false` — the editor types it itself.
+ */
+export type TypeDelegate = (text: string) => boolean;
 /**
  * With glyphs the padding grows by a column and the glyph takes the middle one: the leftmost column lies under the
  * sash between the sidebar and the editor, which takes its clicks, and right of the glyph a gap keeps it off a
@@ -244,6 +257,9 @@ export class EditorElement extends TUIElement implements IScrollable {
      * item on a commit character here, so the character lands after the inserted text.
      */
     public readonly onWillType = this.onWillTypeEmitter.event;
+
+    /** Asked for every typed key (not paste); without it the editor types the key itself. */
+    public typeDelegate: TypeDelegate | null = null;
 
     private readonly onDidTypeNewLineEmitter = new Emitter<void>();
     /** Enter, after the edit. Apart from {@link onDidType}: a popup has no business with it, format on type has. */
@@ -1970,14 +1986,10 @@ export class EditorElement extends TUIElement implements IScrollable {
     }
 
     private handleKeyPress(event: TUIKeyboardEvent): void {
-        if (event.key === "Enter") {
-            this.typeChar("\n");
-            return;
-        }
-
-        if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
-            this.typeChar(event.key);
-        }
+        const text = typedText(event);
+        if (text === null) return;
+        if (this.typeDelegate?.(text) === true) return;
+        this.typeChar(text);
     }
 
     /**

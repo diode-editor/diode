@@ -101,6 +101,7 @@ import { prepareRename, renameSymbol } from "../vs/workbench/contrib/rename/brow
 import { provideCompletions as provideCompletionsFrom } from "../vs/workbench/contrib/suggest/browser/provideCompletions.ts";
 import type { IDecorationsService } from "../vs/workbench/services/decorations/common/decorations.ts";
 import { EditorService } from "../vs/workbench/services/editor/browser/editorService.ts";
+import { TextEditorPaneBuilder } from "../vs/workbench/services/editor/browser/textEditorPaneBuilder.ts";
 import { ExtensionConfigurationContributor } from "../vs/workbench/services/extensions/common/extensionConfigurationContributor.ts";
 import type { IMarkerReader } from "../vs/workbench/services/extensions/node/customers/diagnosticsCustomer.ts";
 import type { IExtensionHostEnvironment } from "../vs/workbench/services/extensions/node/customers/envCustomer.ts";
@@ -284,21 +285,36 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
     const languageFeatures = new LanguageFeaturesService();
     // Shared like the DI singleton: the group follows moves through this instance's events.
     const files = diskFileService();
+    const commandRegistry = options.commandRegistry ?? new CommandRegistry();
+    const tokenizationRegistry = new TokenizationRegistry();
+    const editorLanguageConfigurations = options.editorLanguageConfigurations ?? NULL_LANGUAGE_CONFIGURATION_SERVICE;
+    const contextMenuController = createTestEditorContextMenuController();
     const group = new EditorService(
         themeService,
-        new TokenizationRegistry(),
+        tokenizationRegistry,
         NULL_TOKEN_STYLE_RESOLVER,
         options.languageService ?? NULL_LANGUAGE_SERVICE,
         configurationService,
         undoRedoService,
         NULL_FILE_WATCHER,
-        createTestEditorContextMenuController(),
+        contextMenuController,
         NULL_LOG_SERVICE,
-        options.editorLanguageConfigurations,
+        editorLanguageConfigurations,
         undefined,
         [],
         languageFeatures,
         files,
+        undefined,
+        // With the command registry, as the DI one: typed keys go through `type`.
+        new TextEditorPaneBuilder(
+            tokenizationRegistry,
+            NULL_TOKEN_STYLE_RESOLVER,
+            editorLanguageConfigurations,
+            languageFeatures,
+            contextMenuController,
+            undefined,
+            commandRegistry,
+        ),
     );
     const groupComponent = new EditorGroupComponent(
         group.editorGroups.activeGroup,
@@ -318,7 +334,6 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         new BulkEditBuffers(group, group.textFileModels),
         files,
     );
-    const commandRegistry = options.commandRegistry ?? new CommandRegistry();
     const commandAdapter = new CommandServiceAdapter(commandRegistry);
     const folderOptions = options.workspaceFolders ?? [tmpDir];
     let folders: readonly IWorkspaceFolderInfo[] = folderOptions.map((folder, index) =>

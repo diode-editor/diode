@@ -30,6 +30,19 @@ function activate(context) {
             received.push(args);
         });
     });
+    // As vim: the override decides what to type and types it through `default:type`.
+    register("test.type.overrideUpper", () => {
+        override = vscode.commands.registerCommand("type", (args) => {
+            received.push(args);
+            return vscode.commands.executeCommand("default:type", { text: args.text.toUpperCase() });
+        });
+    });
+    register("test.type.overrideThrowing", () => {
+        override = vscode.commands.registerCommand("type", (args) => {
+            received.push(args);
+            throw new Error("the override failed");
+        });
+    });
     register("test.type.received", () => received);
     register("test.type.disposeOverride", () => {
         override.dispose();

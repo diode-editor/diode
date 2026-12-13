@@ -8,7 +8,7 @@ import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { combinedDisposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { mark } from "../../../../base/common/performance.ts";
-import { EditorElement } from "../../../../editor/browser/editorElement.ts";
+import { EditorElement, type TypeDelegate } from "../../../../editor/browser/editorElement.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
 import { LanguageFeatureRegistry } from "../../../../editor/common/languageFeatureRegistry.ts";
@@ -228,6 +228,11 @@ export class EditorComponent extends Component {
     public readonly onWillType = this.onWillTypeEmitter.event;
     public readonly onDidType = this.onDidTypeEmitter.event;
     public readonly onDidTypeNewLine = this.onDidTypeNewLineEmitter.event;
+
+    /** Who takes typed keys before the editor does ({@link EditorElement.typeDelegate}). */
+    public set typeDelegate(delegate: TypeDelegate | null) {
+        this.editor.typeDelegate = delegate;
+    }
 
     private attachTypeForwarding(): void {
         this.editor.onWillType((text) => {

@@ -126,6 +126,11 @@ export class CommandRegistry implements IDisposable {
         return result;
     }
 
+    /** Another handler shadows the first one registered (an extension overriding `type`). */
+    public isOverridden(id: string): boolean {
+        return (this.entries.get(id)?.length ?? 0) > 1;
+    }
+
     public has(id: string): boolean {
         return this.entries.has(id);
     }
