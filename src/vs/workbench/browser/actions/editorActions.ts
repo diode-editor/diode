@@ -3,6 +3,7 @@ import {
     EDITOR_SCROLL_UNITS,
     type EditorScrollUnit,
     type IEditorScrollArgs,
+    type RangeRevealType,
 } from "../../../editor/common/viewModel/editorViewState.ts";
 import { type CommandAction, HIDDEN_FROM_PALETTE } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
@@ -303,7 +304,7 @@ export const scrollLineDownAction: CommandAction = {
 };
 
 function scrollOneLine(direction: 1 | -1): IEditorScrollArgs {
-    return { direction, unit: "wrappedLine", value: 1, revealCursor: false, select: false };
+    return { direction, unit: "wrappedLine", value: 1 };
 }
 
 interface IRawEditorScrollArgs {
@@ -316,8 +317,8 @@ interface IRawEditorScrollArgs {
 
 /** Upstream `isEditorScrollArgs`, the constraint its command service checks before the command runs. */
 function isEditorScrollArgs(arg: unknown): arg is IRawEditorScrollArgs {
-    if (typeof arg !== "object" || arg === null) return false;
-    const { to, by, value, revealCursor } = arg as Record<string, unknown>;
+    // A primitive has none of the properties, so it fails like upstream's `isObject`.
+    const { to, by, value, revealCursor } = Object(arg) as Record<string, unknown>;
     return (
         typeof to === "string" &&
         (by === undefined || typeof by === "string") &&
@@ -361,10 +362,11 @@ export const editorScrollAction: CommandAction = {
         }
         if ((raw.to !== "up" && raw.to !== "down") || by === "column") return;
         editor.viewState.editorScroll({
+            // Stryker disable next-line EqualityOperator: a value of 0 scrolls by nothing either way
             direction: (raw.to === "down") === value > 0 ? 1 : -1,
             unit: by as EditorScrollUnit,
             value: Math.abs(value),
-            revealCursor: raw.revealCursor === true,
+            revealCursor: raw.revealCursor,
             select: raw.select === true,
         });
     },
@@ -377,13 +379,18 @@ interface IRawRevealLineArgs {
 
 /** Upstream `isRevealLineArgs`. */
 function isRevealLineArgs(arg: unknown): arg is IRawRevealLineArgs {
-    if (typeof arg !== "object" || arg === null) return false;
-    const { lineNumber, at } = arg as Record<string, unknown>;
+    const { lineNumber, at } = Object(arg) as Record<string, unknown>;
     return (
         (typeof lineNumber === "number" || typeof lineNumber === "string") &&
         (at === undefined || typeof at === "string")
     );
 }
+
+const REVEAL_LINE_AT: ReadonlyMap<string | undefined, RangeRevealType> = new Map<string | undefined, RangeRevealType>([
+    ["top", "top"],
+    ["center", "center"],
+    ["bottom", "bottom"],
+]);
 
 /**
  * Upstream `revealLine`: `lineNumber` is 0-based, a number or a numeric string, clamped to the document; `at` is
@@ -400,13 +407,10 @@ export const revealLineAction: CommandAction = {
         const viewState = accessor.get(EditorServiceDIToken).getActiveViewState();
         if (viewState === null) return;
         // A string that is not a number reveals nothing.
-        const parsed = typeof raw.lineNumber === "number" ? raw.lineNumber : Number.parseInt(raw.lineNumber, 10);
+        const parsed = Number.parseInt(String(raw.lineNumber), 10);
         if (Number.isNaN(parsed)) return;
-        const line = Math.min(viewState.document.lineCount - 1, Math.max(0, Math.floor(parsed)));
-        viewState.revealLineByType(
-            line,
-            raw.at === "top" || raw.at === "center" || raw.at === "bottom" ? raw.at : "default",
-        );
+        const line = Math.min(viewState.document.lineCount - 1, Math.max(0, parsed));
+        viewState.revealLineByType(line, REVEAL_LINE_AT.get(raw.at) ?? "default");
     },
 };
 

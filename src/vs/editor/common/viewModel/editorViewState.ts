@@ -73,8 +73,8 @@ export interface IEditorScrollArgs {
     readonly direction: 1 | -1;
     readonly unit: EditorScrollUnit;
     readonly value: number;
-    readonly revealCursor: boolean;
-    readonly select: boolean;
+    readonly revealCursor?: boolean;
+    readonly select?: boolean;
 }
 
 /** `editor.tabSize` / `editor.insertSpaces` / `editor.detectIndentation`: a baseline for detection, not an order. */
@@ -966,7 +966,7 @@ export class EditorViewState {
      */
     public editorScroll(args: IEditorScrollArgs): void {
         this.scrollTop = Math.min(this.maxScrollTop, Math.max(0, this.desiredScrollTop(args)));
-        if (args.revealCursor) this.movePrimaryCursorIntoViewport(args.select);
+        if (args.revealCursor === true) this.movePrimaryCursorIntoViewport(args.select === true);
     }
 
     /** The terminal does not scroll past the last line. */
@@ -989,7 +989,7 @@ export class EditorViewState {
             case "line":
                 return this.logicalToVisualLine(this.visibleLineAway(this.firstLineOnScreen(), direction, value));
             case "editor":
-                return direction < 0 ? 0 : Number.MAX_SAFE_INTEGER;
+                return direction === 1 ? Number.MAX_SAFE_INTEGER : 0;
             case "page":
                 return this.scrollTop + direction * this.pageSize * value;
             case "halfPage":
@@ -1005,16 +1005,20 @@ export class EditorViewState {
      */
     private firstLineOnScreen(): number {
         const projection = this.buildProjection();
-        let row = this.scrollTop;
-        while (projection.docLineOfRow(row) < 0 && row < projection.rowCount - 1) row++;
-        return this.docLineForViewLine(row);
+        // Stryker disable next-line EqualityOperator: past the view docLineOfRow is -1, one more row changes nothing
+        for (let row = this.scrollTop; row < projection.rowCount; row++) {
+            const line = projection.docLineOfRow(row);
+            if (line >= 0) return line;
+        }
+        // A view zone after the last line, taller than the viewport, fills the screen: its anchor stands in.
+        return this.docLineForViewLine(this.scrollTop);
     }
 
     /** `count` visible lines away, stopping at the document edge: a collapsed fold counts as its header. */
     private visibleLineAway(from: number, direction: 1 | -1, count: number): number {
         let line = from;
         for (let i = 0; i < count; i++) {
-            const next = direction < 0 ? this.previousVisibleLine(line) : this.nextVisibleLine(line);
+            const next = direction === 1 ? this.nextVisibleLine(line) : this.previousVisibleLine(line);
             if (next < 0) break;
             line = next;
         }
@@ -1029,17 +1033,18 @@ export class EditorViewState {
         const primary = this.selections[0];
         const row = this.viewLineForPosition(primary.active.line, primary.active.character);
         const margin = this.cursorMargin;
-        const first = this.scrollTop === 0 ? 0 : this.scrollTop + margin;
         const last = this.scrollTop + this.viewportHeight - 1 - margin;
-        let targetRow = Math.min(last, Math.max(first, row));
+        const projection = this.buildProjection();
+        let first = this.scrollTop === 0 ? 0 : this.scrollTop + margin;
+        // A view zone at the top edge gives way to the document row below it: upstream counts only lines. At the bottom
+        // edge nearestDocRow looks above by itself.
+        // Stryker disable next-line EqualityOperator: one row past `last` is clamped back to `last` below
+        while (projection.docLineOfRow(first) < 0 && first < last) first++;
+        const targetRow = Math.min(last, Math.max(first, row));
         if (targetRow === row) {
             this.selections = [primary];
             return;
         }
-        // A view zone row at the edge gives way to the next document row inside: upstream counts only lines.
-        const projection = this.buildProjection();
-        const step = targetRow > row ? 1 : -1;
-        while (projection.docLineOfRow(targetRow) < 0 && targetRow !== (step > 0 ? last : first)) targetRow += step;
         const landing = this.landOnRow(
             this.nearestDocRow(projection, targetRow),
             Math.max(0, this.idealColumnOf(primary) - this.viewLineStartColumn(row)),

@@ -259,6 +259,11 @@ describe("EditorActions — scroll without moving the cursor", () => {
     });
 });
 
+/** Upstream `validateConstraint`: an `Error`, not just any thrown value. */
+const UPSTREAM_CONSTRAINT_ERROR = new Error(
+    "argument does not match one of these constraints: arg instanceof constraint, arg.constructor === constraint, nor constraint(arg) === true",
+);
+
 const LONG = Array.from({ length: 200 }, (_, i) => `line ${String(i)}`).join("\n");
 
 /** 200 lines in a 20-row viewport. */
@@ -348,7 +353,7 @@ describe("EditorActions — editorScroll", () => {
         ]) {
             expect(() => {
                 exec(editorScrollAction, args);
-            }).toThrow(/does not match/);
+            }).toThrow(UPSTREAM_CONSTRAINT_ERROR);
         }
         expect(editor.viewState.scrollTop).toBe(0);
     });
@@ -356,7 +361,13 @@ describe("EditorActions — editorScroll", () => {
     it("left and right scroll by columns, clamped to the widest line", () => {
         const { editor, exec } = openEditor(["x".repeat(100), "short"].join("\n"));
         editor.viewState.viewportWidth = 40;
+        exec(editorScrollAction, { to: "down", by: "column", value: 10 });
+        expect(editor.viewState.scrollLeft).toBe(0);
         exec(editorScrollAction, { to: "right", by: "column", value: 10 });
+        expect(editor.viewState.scrollLeft).toBe(10);
+        // Left and right take only columns.
+        exec(editorScrollAction, { to: "left" });
+        exec(editorScrollAction, { to: "left", by: "line" });
         expect(editor.viewState.scrollLeft).toBe(10);
         exec(editorScrollAction, { to: "left", by: "column", value: 4 });
         expect(editor.viewState.scrollLeft).toBe(6);
@@ -403,6 +414,10 @@ describe("EditorActions — editorScroll", () => {
         registerAction(commands, new KeybindingRegistry(), accessor, revealLineAction);
         expect(() => commands.execute("editorScroll", { to: "down" })).not.toThrow();
         expect(() => commands.execute("revealLine", { lineNumber: 3 })).not.toThrow();
+        for (const action of [scrollLineUpAction, scrollLineDownAction]) {
+            registerAction(commands, new KeybindingRegistry(), accessor, action);
+            expect(() => commands.execute(action.id)).not.toThrow();
+        }
     });
 
     it("hidden from the palette, with no default key, as upstream", () => {
@@ -459,7 +474,7 @@ describe("EditorActions — revealLine", () => {
         for (const args of [null, 5, {}, { lineNumber: true }, { lineNumber: 5, at: 1 }]) {
             expect(() => {
                 exec(revealLineAction, args);
-            }).toThrow(/does not match/);
+            }).toThrow(UPSTREAM_CONSTRAINT_ERROR);
         }
         expect(editor.viewState.scrollTop).toBe(0);
     });

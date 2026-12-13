@@ -132,6 +132,14 @@ describe("EditorViewState.editorScroll — wrapped lines and folds", () => {
         state.scrollTop = 4;
         expect(scroll(state, 1, "line")).toBe(7);
     });
+
+    it("line counts from the anchor of a view zone that fills the screen after the last line", () => {
+        const state = stateOf(10, 5);
+        // Rows 0..9 are the lines, rows 10..19 a zone after line 9; the last scrollTop is 15, all zone.
+        state.setViewZones([{ afterLine: 9, size: 10 }]);
+        state.scrollTop = 15;
+        expect(scroll(state, -1, "line")).toBe(8);
+    });
 });
 
 describe("EditorViewState.editorScroll — revealCursor", () => {
@@ -194,6 +202,18 @@ describe("EditorViewState.editorScroll — revealCursor", () => {
         state.selections = [createSelection(3, 0, 5, 2)];
         scroll(state, 1, "wrappedLine", 2, { revealCursor: true });
         expect(state.selections).toEqual([createSelection(3, 0, 5, 2)]);
+    });
+
+    it("keeps the column within the row of a wrapped line", () => {
+        const lines = ["a", "bbbbbbbbb bbbbbbbbb bbbbbbbbb", "ccccccc", ...Array.from({ length: 20 }, () => "d")];
+        const state = new EditorViewState(new TextDocument(lines.join("\n")));
+        state.viewportWidth = 10;
+        state.wordWrap = "on";
+        state.viewportHeight = 4;
+        // Rows 1..3 are line 1; the cursor is two columns into its second row.
+        state.selections = [createCursorSelection(1, 12)];
+        scroll(state, 1, "wrappedLine", 4, { revealCursor: true });
+        expect(state.selections[0].active).toEqual({ line: 2, character: 2 });
     });
 
     it("lands on a document row past a view zone at the edge, not on the line above the viewport", () => {
