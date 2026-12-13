@@ -323,3 +323,21 @@ describe("EditorViewState.cursorMove — viewport", () => {
         expect(state.scrollTop).toBe(20);
     });
 });
+
+describe("EditorViewState.cursorMove — counts past the document edge", () => {
+    it("left by more characters than lie before the cursor stops at the document start", () => {
+        const state = stateOf(["abc", "def"]);
+        state.selections = [createCursorSelection(0, 2)];
+        expect(move(state, { to: "left", value: 5 })).toEqual([createCursorSelection(0, 0, 0)]);
+        state.selections = [createCursorSelection(0, 2)];
+        expect(move(state, { to: "left", value: 5, select: true })).toEqual([createSelection(0, 2, 0, 0, 0)]);
+    });
+
+    it("right by more characters than lie after the cursor stops at the document end", () => {
+        const state = stateOf(["abc", "def"]);
+        state.selections = [createCursorSelection(1, 1)];
+        expect(move(state, { to: "right", value: 5 })).toEqual([createCursorSelection(1, 3, 3)]);
+        state.selections = [createCursorSelection(1, 1)];
+        expect(move(state, { to: "right", value: 5, select: true })).toEqual([createSelection(1, 1, 1, 3, 3)]);
+    });
+});
