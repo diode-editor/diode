@@ -216,6 +216,14 @@ describe("EditorViewState.editorScroll — revealCursor", () => {
         expect(state.selections[0].active).toEqual({ line: 2, character: 2 });
     });
 
+    it("lands on the last line when a view zone after it fills the screen", () => {
+        const state = stateOf(10, 5);
+        state.setViewZones([{ afterLine: 9, size: 10 }]);
+        scroll(state, 1, "editor", 1, { revealCursor: true });
+        expect(state.scrollTop).toBe(15);
+        expect(state.primaryCursorLine).toBe(9);
+    });
+
     it("lands on a document row past a view zone at the edge, not on the line above the viewport", () => {
         const state = stateOf(200, 5);
         // Rows 0..10 are lines 0..10, rows 11 and 12 a zone, row 13 line 11.

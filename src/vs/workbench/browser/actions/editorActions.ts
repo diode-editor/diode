@@ -327,7 +327,7 @@ function isEditorScrollArgs(arg: unknown): arg is IRawEditorScrollArgs {
     );
 }
 
-const VERTICAL_SCROLL_UNITS: ReadonlySet<string> = new Set(EDITOR_SCROLL_UNITS);
+const VERTICAL_SCROLL_UNITS: ReadonlySet<string | undefined> = new Set(EDITOR_SCROLL_UNITS);
 
 /** Upstream `validateConstraint` message. */
 function illegalArgument(): Error {
@@ -353,7 +353,7 @@ export const editorScrollAction: CommandAction = {
         const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
         if (editor === null) return;
         // Upstream `parse`: an unknown or missing unit is `wrappedLine`.
-        const by = raw.by === "column" || VERTICAL_SCROLL_UNITS.has(raw.by ?? "") ? raw.by : "wrappedLine";
+        const by = raw.by === "column" || VERTICAL_SCROLL_UNITS.has(raw.by) ? raw.by : "wrappedLine";
         // Upstream `Math.floor(args.value || 1)`: 0 and NaN mean one; a negative value scrolls the other way.
         const value = Math.floor(Number(raw.value) || 1);
         if ((raw.to === "left" || raw.to === "right") && by === "column") {
@@ -410,6 +410,7 @@ export const revealLineAction: CommandAction = {
         const parsed = Number.parseInt(String(raw.lineNumber), 10);
         if (Number.isNaN(parsed)) return;
         const line = Math.min(viewState.document.lineCount - 1, Math.max(0, parsed));
+        // Stryker disable next-line StringLiteral: any other reveal type scrolls just enough, as `default`
         viewState.revealLineByType(line, REVEAL_LINE_AT.get(raw.at) ?? "default");
     },
 };
