@@ -14,8 +14,10 @@
 // (decision 2026-11-14, the breakpoint widget comes with conditions and logpoints), so is the "lose the condition?" question a modal message;
 // an inline breakpoint and a candidate location (`debug.showInlineBreakpointCandidates`) are a glyph cell before
 // their column that a click does not reach (upstream's `InlineBreakpointWidget` toggles on a click and has a context
-// menu: here Shift+F9 at the column does it); no hint glyph on hover, no hover messages, no gutter context menu, no
-// column of the stack frame (the `debug-top-stack-frame-column` decoration).
+// menu: here Shift+F9 at the column does it); no hint glyph on hover, no hover messages, no column of the stack frame
+// (the `debug-top-stack-frame-column` decoration).
+
+import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 
 import { distinct } from "../../../../base/common/arrays.ts";
 import { assertReturnsDefined } from "../../../../base/common/assert.ts";
@@ -39,7 +41,18 @@ import {
     type IProductIconService,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
-import type { IBreakpoint, IBreakpointUpdateData, IDebugService, IStackFrame } from "../common/debug.ts";
+import {
+    type EditorLineNumberContextMenu,
+    EditorLineNumberContextMenuDIToken,
+    type GutterActionsGenerator,
+} from "../../codeEditor/browser/editorLineNumberMenu.ts";
+import {
+    type IBreakpoint,
+    type IBreakpointUpdateData,
+    type IDebugService,
+    type IStackFrame,
+    State,
+} from "../common/debug.ts";
 
 import { type BreakpointInput, BreakpointInputDIToken, BreakpointWidgetContext } from "./breakpointInput.ts";
 import { breakpointIconColor, getBreakpointIcon } from "./breakpointsView.ts";
@@ -121,6 +134,7 @@ export class BreakpointEditorContribution extends Disposable {
         IConfigurationServiceDIToken,
         ProductIconServiceDIToken,
         BreakpointInputDIToken,
+        EditorLineNumberContextMenuDIToken,
     ] as const;
 
     private readonly attached = new Map<IBreakpointEditor, IAttachedEditor>();
@@ -132,8 +146,15 @@ export class BreakpointEditorContribution extends Disposable {
         private readonly configuration: Pick<IConfigurationService, "get" | "onDidChangeConfiguration">,
         private readonly icons: Pick<IProductIconService, "codicon" | "onDidChange">,
         private readonly input: BreakpointInput,
+        lineMenu: Pick<EditorLineNumberContextMenu, "registerGutterActionsGenerator">,
     ) {
         super();
+        // Upstream's `GutterActionsRegistry.registerGutterActionsGenerator` of this file.
+        this.register(
+            lineMenu.registerGutterActionsGenerator((context, result) => {
+                this.pushLineEntries(context, result);
+            }),
+        );
         const model = debugService.getModel();
         const queueRefresh = (): void => {
             this.queueRefresh();
@@ -254,10 +275,7 @@ export class BreakpointEditorContribution extends Disposable {
             })),
         );
         editor.setGlyphMarginDecorations(DEBUG_GLYPH_OWNER, this.glyphs(breakpoints, frames));
-        editor.setGlyphMarginReserved(
-            this.debugService.getAdapterManager().hasEnabledDebuggers() &&
-                this.debugService.canSetBreakpointsIn(editor.languageId),
-        );
+        editor.setGlyphMarginReserved(this.canSetBreakpoints(editor.languageId));
         this.publishInlineGlyphs(state);
         this.requestCandidates(state).catch(onUnexpectedError);
     }
@@ -483,6 +501,98 @@ export class BreakpointEditorContribution extends Disposable {
             });
         }
         this.debugService.updateBreakpoints(state.editor.uri, data, true).catch(onUnexpectedError);
+    }
+
+    /** Breakpoints can be set in an editor of this language: there are debuggers and one takes the language. */
+    private canSetBreakpoints(languageId: string): boolean {
+        return (
+            this.debugService.getAdapterManager().hasEnabledDebuggers() &&
+            this.debugService.canSetBreakpointsIn(languageId)
+        );
+    }
+
+    /** Upstream `getContextMenuActionsAtPosition` of the line's menu, the group `2_debug`. */
+    private pushLineEntries(...[{ line, editor }, result]: Parameters<GutterActionsGenerator>): void {
+        if (!this.canSetBreakpoints(editor.languageId)) return;
+        const lineNumber = line + 1;
+        const breakpoints = this.debugService.getModel().getBreakpoints({ lineNumber, uri: editor.uri });
+        for (const entry of this.getContextMenuEntries(breakpoints, editor.uri, lineNumber)) {
+            result.push(entry, "2_debug");
+        }
+    }
+
+    /**
+     * Upstream `getContextMenuActions`; the breakpoint widget is the quick input. The model keeps a line's breakpoints
+     * by column with upstream's comparator, so they are not sorted again.
+     */
+    private getContextMenuEntries(breakpoints: readonly IBreakpoint[], uri: Uri, lineNumber: number): MenuEntry[] {
+        const entries: MenuEntry[] = [];
+        const run =
+            (action: () => Promise<unknown>): (() => void) =>
+            () => {
+                action().catch(onUnexpectedError);
+            };
+        const edit = (breakpoint: IBreakpoint): (() => void) =>
+            run(() => this.input.show(uri, breakpoint.lineNumber, breakpoint.column));
+        const toggle = (breakpoint: IBreakpoint): (() => void) =>
+            run(() => this.debugService.enableOrDisableBreakpoints(!breakpoint.enabled, breakpoint));
+        const remove = (breakpoint: IBreakpoint): (() => void) =>
+            run(() => this.debugService.removeBreakpoints(breakpoint.getId()));
+        if (breakpoints.length === 1) {
+            const [breakpoint] = breakpoints;
+            const breakpointType = breakpoint.logMessage ? "Logpoint" : "Breakpoint";
+            entries.push(
+                { label: `Remove ${breakpointType}`, onSelect: remove(breakpoint) },
+                { label: `Edit ${breakpointType}...`, onSelect: edit(breakpoint) },
+                {
+                    label: `${breakpoint.enabled ? "Disable" : "Enable"} ${breakpointType}`,
+                    onSelect: toggle(breakpoint),
+                },
+            );
+        } else if (breakpoints.length) {
+            const which = (breakpoint: IBreakpoint): string =>
+                breakpoint.column ? `Inline Breakpoint on Column ${String(breakpoint.column)}` : "Line Breakpoint";
+            entries.push(
+                {
+                    type: "submenu",
+                    label: "Remove Breakpoints",
+                    entries: breakpoints.map((bp) => ({ label: `Remove ${which(bp)}`, onSelect: remove(bp) })),
+                },
+                {
+                    type: "submenu",
+                    label: "Edit Breakpoints",
+                    entries: breakpoints.map((bp) => ({ label: `Edit ${which(bp)}`, onSelect: edit(bp) })),
+                },
+                {
+                    type: "submenu",
+                    label: "Enable/Disable Breakpoints",
+                    entries: breakpoints.map((bp) => ({
+                        label: `${bp.enabled ? "Disable" : "Enable"} ${which(bp)}`,
+                        onSelect: toggle(bp),
+                    })),
+                },
+            );
+        } else {
+            const add = (context: BreakpointWidgetContext): (() => void) =>
+                run(() => this.input.show(uri, lineNumber, undefined, context));
+            entries.push(
+                {
+                    label: "Add Breakpoint",
+                    onSelect: run(() => this.debugService.addBreakpoints(uri, [{ lineNumber }])),
+                },
+                { label: "Add Conditional Breakpoint...", onSelect: add(BreakpointWidgetContext.CONDITION) },
+                { label: "Add Logpoint...", onSelect: add(BreakpointWidgetContext.LOG_MESSAGE) },
+                { label: "Add Triggered Breakpoint...", onSelect: add(BreakpointWidgetContext.TRIGGER_POINT) },
+            );
+        }
+
+        if (this.debugService.state === State.Stopped) {
+            entries.push(
+                { type: "separator" },
+                { label: "Run to Line", onSelect: run(() => this.debugService.runTo(uri, lineNumber)) },
+            );
+        }
+        return entries;
     }
 
     /** Upstream's `onMouseDown` on the glyph margin. */

@@ -2,10 +2,12 @@
 // `onMouseDown`), when the glyphs are drawn again (settings, language, closed editors, edits), column breakpoints and
 // several breakpoints on a line, and the stack frames of several sessions on one line.
 
+import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDebugServiceFixture, type IDebugServiceFixture } from "../../../../../TestUtils/debugServiceFixture.ts";
 import { NO_DELAY_TIMING, registerSyntheticDebugger } from "../../../../../TestUtils/syntheticDebugAdapter.ts";
+import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { Emitter, Event } from "../../../../base/common/event.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
@@ -17,6 +19,7 @@ import type {
 } from "../../../../editor/common/model/iGlyphMarginDecoration.ts";
 import type { IInlineInsertion } from "../../../../editor/common/model/iInlineInsertion.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
+import type { GutterActionsGenerator, ILineNumberMenuEditor } from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import { type IDebugSession, type IStackFrame, type IThread, State } from "../common/debug.ts";
 
 import {
@@ -27,6 +30,8 @@ import {
 } from "./breakpointEditorContribution.ts";
 import type { BreakpointInput } from "./breakpointInput.ts";
 import { BreakpointWidgetContext } from "./breakpointInput.ts";
+
+const NO_LINE_MENU = { registerGutterActionsGenerator: () => ({ dispose: () => undefined }) };
 
 const FILE = Uri.file("/w/a.cpp");
 const TEXT = "int a;\n    int b;\nint c;\nint d;\n";
@@ -123,6 +128,7 @@ describe("BreakpointEditorContribution", () => {
     let iconsChanged: Emitter<void>;
     let callStackChanged: Emitter<void>;
     let stateChanged: Emitter<State>;
+    let lineMenuGenerator: GutterActionsGenerator;
 
     const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
     const glyphLines = (e = editor) => e.glyphs.map((g) => [g.line, g.glyph]);
@@ -151,6 +157,12 @@ describe("BreakpointEditorContribution", () => {
             fx.configuration,
             { codicon: (name) => name, onDidChange: iconsChanged.event },
             input as unknown as BreakpointInput,
+            {
+                registerGutterActionsGenerator: (generator) => {
+                    lineMenuGenerator = generator;
+                    return { dispose: () => undefined };
+                },
+            },
         );
     });
 
@@ -228,6 +240,7 @@ describe("BreakpointEditorContribution", () => {
                 empty.configuration,
                 { codicon: (name) => name, onDidChange: Event.None },
                 input as unknown as BreakpointInput,
+                NO_LINE_MENU,
             );
             const add = vi.spyOn(empty.service, "addBreakpoints");
             const remove = vi.spyOn(empty.service, "removeBreakpoints");
@@ -532,6 +545,194 @@ describe("BreakpointEditorContribution", () => {
                 await stop([frames], frames[0]);
                 expect(editor.glyphs.find((g) => g.line === line - 1)?.glyph).toBe(glyph);
             }
+        });
+    });
+
+    describe("the line's menu", () => {
+        /** The entries the generator pushes for the 0-based line, each with its group. */
+        function lineMenu(line: number, e: IBreakpointEditor = editor): { group?: string; entry: MenuEntry }[] {
+            const pushed: { group?: string; entry: MenuEntry }[] = [];
+            lineMenuGenerator(
+                { line, editor: e as unknown as ILineNumberMenuEditor },
+                { push: (entry, group) => pushed.push({ group, entry }) },
+            );
+            return pushed;
+        }
+
+        function labels(entries: readonly MenuEntry[]): string[] {
+            return entries.map((entry) => (entry.type === "separator" ? "-" : entry.label));
+        }
+
+        function entries(line: number): MenuEntry[] {
+            return lineMenu(line).map(({ entry }) => entry);
+        }
+
+        function select(items: readonly MenuEntry[], label: string): void {
+            const item = items.find((entry) => entry.type !== "separator" && entry.label === label);
+            if (item === undefined || item.type === "separator" || item.type === "submenu") {
+                throw new Error(`no item ${label}`);
+            }
+            item.onSelect?.();
+        }
+
+        function submenu(items: readonly MenuEntry[], label: string): MenuEntry[] {
+            const item = items.find((entry) => entry.type === "submenu" && entry.label === label);
+            if (item?.type !== "submenu") throw new Error(`no submenu ${label}`);
+            return typeof item.entries === "function" ? item.entries() : item.entries;
+        }
+
+        it("a line without breakpoints: the four Add items in 2_debug; Add Breakpoint sets one, the others ask", async () => {
+            // Breakpoints on another line and in another file are not this line's.
+            await fx.service.addBreakpoints(FILE, [{ lineNumber: 1 }]);
+            await fx.service.addBreakpoints(Uri.file("/w/b.cpp"), [{ lineNumber: 2 }]);
+            const pushed = lineMenu(1);
+            expect(pushed.map(({ group }) => group)).toEqual(["2_debug", "2_debug", "2_debug", "2_debug"]);
+            expect(labels(entries(1))).toEqual([
+                "Add Breakpoint",
+                "Add Conditional Breakpoint...",
+                "Add Logpoint...",
+                "Add Triggered Breakpoint...",
+            ]);
+
+            select(entries(1), "Add Conditional Breakpoint...");
+            select(entries(1), "Add Logpoint...");
+            select(entries(1), "Add Triggered Breakpoint...");
+            expect(input.show.mock.calls).toEqual([
+                [FILE, 2, undefined, BreakpointWidgetContext.CONDITION],
+                [FILE, 2, undefined, BreakpointWidgetContext.LOG_MESSAGE],
+                [FILE, 2, undefined, BreakpointWidgetContext.TRIGGER_POINT],
+            ]);
+
+            select(entries(1), "Add Breakpoint");
+            await vi.waitFor(() => {
+                expect(
+                    fx.service
+                        .getModel()
+                        .getBreakpoints({ uri: FILE })
+                        .map((bp) => [bp.lineNumber, bp.column]),
+                ).toEqual([
+                    [1, undefined],
+                    [2, undefined],
+                ]);
+            });
+        });
+
+        it("one breakpoint: Remove without asking even with a condition, Edit at its column, Disable", async () => {
+            await fx.service.addBreakpoints(FILE, [{ lineNumber: 3, column: 2, condition: "x" }]);
+            const [breakpoint] = fx.service.getModel().getBreakpoints();
+            expect(labels(entries(2))).toEqual(["Remove Breakpoint", "Edit Breakpoint...", "Disable Breakpoint"]);
+
+            select(entries(2), "Edit Breakpoint...");
+            expect(input.show.mock.calls).toEqual([[FILE, 3, 2]]);
+
+            select(entries(2), "Disable Breakpoint");
+            await vi.waitFor(() => {
+                expect(breakpoint.enabled).toBe(false);
+            });
+            expect(labels(entries(2))).toEqual(["Remove Breakpoint", "Edit Breakpoint...", "Enable Breakpoint"]);
+            select(entries(2), "Enable Breakpoint");
+            await vi.waitFor(() => {
+                expect(breakpoint.enabled).toBe(true);
+            });
+
+            select(entries(2), "Remove Breakpoint");
+            await vi.waitFor(() => {
+                expect(fx.service.getModel().getBreakpoints()).toEqual([]);
+            });
+            expect(input.confirmRemoval).not.toHaveBeenCalled();
+        });
+
+        it("a logpoint is named a Logpoint", async () => {
+            await fx.service.addBreakpoints(FILE, [{ lineNumber: 1, logMessage: "hi", enabled: false }]);
+            expect(labels(entries(0))).toEqual(["Remove Logpoint", "Edit Logpoint...", "Enable Logpoint"]);
+        });
+
+        it("several breakpoints: three submenus by column, the line breakpoint last; each item acts on its own", async () => {
+            await fx.service.addBreakpoints(FILE, [
+                { lineNumber: 2, column: 9 },
+                { lineNumber: 2, column: 5, enabled: false },
+                { lineNumber: 2 },
+            ]);
+            // The model's order, upstream's comparator: the columns ordered, a line breakpoint where it stands.
+            const at = (column?: number) =>
+                assertReturnsDefined(
+                    fx.service
+                        .getModel()
+                        .getBreakpoints()
+                        .find((bp) => bp.column === column),
+                );
+            const [atNine, atFive, line] = [at(9), at(5), at(undefined)];
+            const items = entries(1);
+            expect(labels(items)).toEqual(["Remove Breakpoints", "Edit Breakpoints", "Enable/Disable Breakpoints"]);
+            expect(labels(submenu(items, "Remove Breakpoints"))).toEqual([
+                "Remove Inline Breakpoint on Column 5",
+                "Remove Inline Breakpoint on Column 9",
+                "Remove Line Breakpoint",
+            ]);
+            expect(labels(submenu(items, "Edit Breakpoints"))).toEqual([
+                "Edit Inline Breakpoint on Column 5",
+                "Edit Inline Breakpoint on Column 9",
+                "Edit Line Breakpoint",
+            ]);
+            expect(labels(submenu(items, "Enable/Disable Breakpoints"))).toEqual([
+                "Enable Inline Breakpoint on Column 5",
+                "Disable Inline Breakpoint on Column 9",
+                "Disable Line Breakpoint",
+            ]);
+
+            select(submenu(items, "Edit Breakpoints"), "Edit Inline Breakpoint on Column 9");
+            select(submenu(items, "Edit Breakpoints"), "Edit Line Breakpoint");
+            expect(input.show.mock.calls).toEqual([
+                [FILE, 2, 9],
+                [FILE, 2, undefined],
+            ]);
+
+            select(submenu(items, "Enable/Disable Breakpoints"), "Enable Inline Breakpoint on Column 5");
+            await vi.waitFor(() => {
+                expect([atFive.enabled, atNine.enabled, line.enabled]).toEqual([true, true, true]);
+            });
+            select(submenu(items, "Enable/Disable Breakpoints"), "Disable Line Breakpoint");
+            await vi.waitFor(() => {
+                expect([atFive.enabled, atNine.enabled, line.enabled]).toEqual([true, true, false]);
+            });
+
+            select(submenu(items, "Remove Breakpoints"), "Remove Inline Breakpoint on Column 9");
+            await vi.waitFor(() => {
+                expect(
+                    fx.service
+                        .getModel()
+                        .getBreakpoints()
+                        .map((bp) => bp.column),
+                ).toEqual([5, undefined]);
+            });
+        });
+
+        it("a stopped session ends the items with a separator and Run to Line", async () => {
+            const runTo = vi.spyOn(fx.service, "runTo").mockResolvedValue(undefined);
+            await fx.service.addBreakpoints(FILE, [{ lineNumber: 4 }]);
+            expect(labels(entries(0))).not.toContain("Run to Line");
+
+            vi.spyOn(fx.service, "state", "get").mockReturnValue(State.Stopped);
+            expect(labels(entries(0)).slice(-2)).toEqual(["-", "Run to Line"]);
+            expect(labels(entries(3))).toEqual([
+                "Remove Breakpoint",
+                "Edit Breakpoint...",
+                "Disable Breakpoint",
+                "-",
+                "Run to Line",
+            ]);
+            select(entries(3), "Run to Line");
+            expect(runTo).toHaveBeenCalledWith(FILE, 4);
+
+            vi.spyOn(fx.service, "state", "get").mockReturnValue(State.Running);
+            expect(labels(entries(0))).not.toContain("Run to Line");
+        });
+
+        it("nothing in a language without breakpoints or without debuggers", async () => {
+            expect(lineMenu(0, fakeEditor(Uri.file("/w/notes.txt"), "plaintext"))).toEqual([]);
+
+            vi.spyOn(fx.service.getAdapterManager(), "hasEnabledDebuggers").mockReturnValue(false);
+            expect(lineMenu(0)).toEqual([]);
         });
     });
 });

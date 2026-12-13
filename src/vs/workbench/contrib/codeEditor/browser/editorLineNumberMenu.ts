@@ -28,6 +28,7 @@ import {
 /** `TextEditorPane` matches structurally; the DI module does the binding. */
 export interface ILineNumberMenuEditor {
     readonly uri: Uri;
+    readonly languageId: string;
     readonly view: TUIElement;
     readonly viewState: EditorViewState;
     onDidContextMenuGutter(listener: (event: IGutterContextMenu) => void): IDisposable;
