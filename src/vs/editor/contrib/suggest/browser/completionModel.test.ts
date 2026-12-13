@@ -2,7 +2,11 @@ import type { CompletionListItem, CompletionMatch } from "@tuidom/elements/compl
 import { CompletionListElement } from "@tuidom/elements/completionlist/completionListElement";
 import { describe, expect, it } from "vitest";
 
-import { createCompletionMatcher, SUGGEST_FILTER_DEFAULTS as DEFAULTS } from "./completionModel.ts";
+import type { ICompletionMatcherOptions } from "./completionModel.ts";
+import { createCompletionMatcher } from "./completionModel.ts";
+
+/** The upstream defaults of `editor.suggest.filterGraceful` and `editor.suggest.matchOnWordStartOnly`. */
+const DEFAULTS: ICompletionMatcherOptions = { filterGraceful: true, matchOnWordStartOnly: true };
 
 /** The list as the popup orders it, with the upstream defaults. */
 function filtered(items: readonly CompletionListItem[], word: string): string[] {

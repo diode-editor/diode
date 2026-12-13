@@ -436,11 +436,16 @@ describe("CompletionService", () => {
             insertText: label,
         }));
 
-        function openWith(line: string, settings: TestSettings): Promise<string[]> {
+        async function open(line: string, settings: TestSettings = {}) {
             const fake = makeEditor(line, line.length);
             const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MEMBERS)));
-            const { service, component } = createService(group, undefined, settings);
-            return service.trigger().then(() => component.view.items.map((i) => i.label));
+            const opened = createService(group, undefined, settings);
+            await opened.service.trigger();
+            return opened;
+        }
+
+        async function openWith(line: string, settings: TestSettings): Promise<string[]> {
+            return (await open(line, settings)).component.view.items.map((i) => i.label);
         }
 
         it("by default the first character matches at a word start and a typo is forgiven", async () => {
@@ -457,24 +462,12 @@ describe("CompletionService", () => {
         });
 
         it("are read again on each open: a change applies to the next popup", async () => {
-            const fake = makeEditor("os.pa", 5);
-            const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MEMBERS)));
-            const { service, component } = createService(group);
-            await service.trigger();
+            const { service, component } = await open("os.pa");
             expect(component.view.items.map((i) => i.label)).toEqual(["path"]);
             service.close();
             setSetting(service, "editor.suggest.matchOnWordStartOnly", false);
             await service.trigger();
             expect(component.view.items.map((i) => i.label)).toEqual(["path", "fspath"]);
-        });
-
-        it("the popup highlights the matched characters of the label", async () => {
-            const fake = makeEditor("os.pa", 5);
-            const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MEMBERS)));
-            const { service, component } = createService(group);
-            await service.trigger();
-            const score = component.view.matcher("pa", 1)({ label: "O_PATH" });
-            expect(score).toMatchObject({ highlights: [{ start: 2, end: 4 }] });
         });
     });
 

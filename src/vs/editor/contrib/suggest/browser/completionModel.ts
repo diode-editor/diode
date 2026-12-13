@@ -19,9 +19,6 @@ export interface ICompletionMatcherOptions {
     readonly matchOnWordStartOnly: boolean;
 }
 
-/** The upstream defaults of `editor.suggest.filterGraceful` and `editor.suggest.matchOnWordStartOnly`. */
-export const SUGGEST_FILTER_DEFAULTS: ICompletionMatcherOptions = { filterGraceful: true, matchOnWordStartOnly: true };
-
 /** The two settings now, for a language (`overrideIdentifier`) or without its overrides. */
 export function readSuggestFilterOptions(
     configuration: IConfigurationService,

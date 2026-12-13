@@ -10,7 +10,6 @@ import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import type { ICancellationToken as CancellationToken } from "../../../../base/common/cancellation.ts";
 import type { Position } from "../../../../editor/common/core/position.ts";
 import type { ICompletionMatcherOptions } from "../../../../editor/contrib/suggest/browser/completionModel.ts";
-import { SUGGEST_FILTER_DEFAULTS } from "../../../../editor/contrib/suggest/browser/completionModel.ts";
 import type { IDebugSession } from "../common/debug.ts";
 
 import { ReplSuggest } from "./replSuggest.ts";
@@ -73,7 +72,8 @@ describe("ReplSuggest", () => {
         history = [];
         historySuggestions = true;
         acceptOnEnter = false;
-        filterOptions = SUGGEST_FILTER_DEFAULTS;
+        // The upstream defaults.
+        filterOptions = { filterGraceful: true, matchOnWordStartOnly: true };
         const body = new BodyElement();
         const column = new VFlexElement();
         column.addChild(new TextLabelElement(""), { height: vflexFill(), width: "fill" });
