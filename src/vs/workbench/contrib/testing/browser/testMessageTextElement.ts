@@ -2,7 +2,7 @@ import type { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitive
 import type { RenderContext } from "@tuidom/core/dom/tuiElement";
 import { ScrollableElement, type ScrollViewportInfo } from "@tuidom/elements/scrollbar/scrollableElement";
 
-import { wrapIndented } from "../../hover/browser/hoverElement.ts";
+import { wrapIndented } from "../../../../platform/hover/browser/hoverElement.ts";
 
 /** Upstream's editor scrolls three lines a notch, as our editor. */
 const WHEEL_LINES = 3;

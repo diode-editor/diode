@@ -51,6 +51,7 @@ import {
     type IWireEditorEdit,
     type IWireEditorLayout,
     type IWireEditorOptions,
+    type IWireMarkdownString,
     type IWireSelection,
     type IWireShowTextDocumentResult,
     type IWireTabGroupSnapshot,
@@ -736,8 +737,22 @@ export function createWindowNamespace(
     }
 
     // Nothing goes over the wire until the item is shown: in VS Code `createStatusBarItem` does NOT show
-    // the item. Deviations: `tooltip` is not shown; `backgroundColor` and `accessibilityInformation` have no effect, so
+    // the item. Deviations: `backgroundColor` and `accessibilityInformation` have no effect, so
     // `color` is not swapped for the error/warning foreground that upstream puts with an error/warning background.
+    /** Upstream `MarkdownString.from`, reduced to what the bar reads. */
+    const tooltipWire = (value: unknown): { tooltip?: string | IWireMarkdownString } => {
+        if (typeof value === "string") return { tooltip: value };
+        const markdown = value as Partial<vscode.MarkdownString> | null | undefined;
+        if (typeof markdown?.value !== "string") return {};
+        return {
+            tooltip: {
+                value: markdown.value,
+                ...(markdown.isTrusted === undefined ? {} : { isTrusted: markdown.isTrusted }),
+                ...(markdown.supportThemeIcons === undefined ? {} : { supportThemeIcons: markdown.supportThemeIcons }),
+            },
+        };
+    };
+
     const createStatusBarItem = (
         idOrAlignment?: string | vscode.StatusBarAlignment,
         alignmentOrPriority?: vscode.StatusBarAlignment | number,
@@ -756,6 +771,7 @@ export function createWindowNamespace(
         let name: string | undefined;
         let command: string | vscode.Command | undefined;
         let color: string | vscode.ThemeColor | undefined;
+        let tooltip: string | vscode.MarkdownString | undefined;
         let visible = false;
         let disposed = false;
 
@@ -793,6 +809,7 @@ export function createWindowNamespace(
                 ...(name !== undefined ? { name } : {}),
                 ...commandWire(),
                 ...colorWire(),
+                ...tooltipWire(tooltip),
             });
         };
 
@@ -842,8 +859,15 @@ export function createWindowNamespace(
                 color = value;
                 push();
             },
-            // Read back but do not affect the bar: the tooltip needs a hover widget, the background is drawn by none.
-            tooltip: undefined,
+            // Upstream serializes on every update: mutating the MarkdownString later reaches the bar only with the next one.
+            get tooltip(): string | vscode.MarkdownString | undefined {
+                return tooltip;
+            },
+            set tooltip(value: string | vscode.MarkdownString | undefined) {
+                tooltip = value;
+                push();
+            },
+            // Read back but do not affect the bar: no background is drawn.
             backgroundColor: undefined,
             accessibilityInformation: undefined,
             show: (): void => {

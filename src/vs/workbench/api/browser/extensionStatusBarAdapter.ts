@@ -1,6 +1,10 @@
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
-import type { IStatusBarEntryHandle, StatusBarService } from "../../services/statusbar/common/statusBarService.ts";
+import type {
+    IStatusBarEntryHandle,
+    StatusBarService,
+    StatusBarTooltip,
+} from "../../services/statusbar/common/statusBarService.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
 import type { IStatusBarItemSink } from "../common/iExtensionWindowSinks.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
@@ -67,6 +71,7 @@ function entryFields(
     priority: number;
     name?: string;
     color: string | number | undefined;
+    tooltip: StatusBarTooltip | undefined;
 } {
     return {
         text: renderStatusBarItemText(item.text, MAX_ITEM_WIDTH, icons),
@@ -74,6 +79,8 @@ function entryFields(
         priority: item.priority ?? NO_PRIORITY,
         // Always present: an update without a color must clear the previous one.
         color: knownColor(cellColorOf(item.color), themeColors),
+        // Always present too: an update without a tooltip must clear the previous one. The bar renders the icons.
+        tooltip: item.tooltip,
         // The name is the item's caption in the bar's visibility menu, also a label.
         ...(item.name !== undefined ? { name: icons.renderCodicons(item.name) } : {}),
     };

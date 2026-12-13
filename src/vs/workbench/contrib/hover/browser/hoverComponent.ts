@@ -1,12 +1,11 @@
 import type { OverlayAnchorPosition } from "@tuidom/core/dom/overlayLayer";
 
+import { HoverElement } from "../../../../platform/hover/browser/hoverElement.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { Component } from "../../../browser/component.ts";
 import { CaretAnchoredOverlay } from "../../../browser/parts/editor/caretAnchoredOverlay.ts";
 import type { LayoutService } from "../../../services/layout/browser/layoutService.ts";
 import { LayoutServiceDIToken } from "../../../services/layout/browser/layoutService.ts";
-
-import { HoverElement } from "./hoverElement.ts";
 
 // Stryker disable next-line StringLiteral: token() returns a new Token and dependencies resolve by reference to it; the string inside is only a debug label
 export const HoverComponentDIToken = token<HoverComponent>("HoverComponent");

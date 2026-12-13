@@ -212,6 +212,22 @@ undefined`), **текущий каталог не трогается вообщ�
   путь назад, когда скрыто всё. Id лейбла едет за записью
   (`#statusBarItem-status-scm-branch`), не за индексом в пуле — селекторы
   инспектора/e2e стабильны.
+- **Тултип пункта** — `IStatusBarEntry.tooltip`: строка или markdown
+  (`{ value, isTrusted?, supportThemeIcons? }`, форма `vscode.MarkdownString`; `isTrusted`
+  возится под кликабельные ссылки, пока не читается). Показывает его
+  `browser/parts/statusbar/statusBarHover.ts` — аналог `setupManagedHover` эталона:
+  компонент сообщает ему `mouseenter`/`mouseleave`/`mousedown` лейбла и каждую перерисовку
+  (`sync`). Мышь осталась на пункте `workbench.hover.delay` мс (500; читается при каждом
+  показе) — над пунктом открывается `#statusBarHover`: рамка ховера редактора
+  (`platform/hover/browser/hoverElement.ts`), оверлей-сессия без фокуса и захвата клавиатуры,
+  нижняя граница — строка над полосой, у правого края слой сдвигает рамку влево; ширина до 70
+  и экрана, высота до `floor(0.9 × строк)`. Строка — буквально, markdown — как ховер редактора
+  (`splitMarkdownSections`, `$(name)` — глифом только с `supportThemeIcons`). Закрывают уход
+  мыши, нажатие кнопки на пункте (до следующего входа тултип не вернётся), клавиша без
+  привязки (`softResolveKey`, как `_keyDown` эталона; клавиша идёт дальше), исчезновение
+  пункта и ресайз. Новый тултип открытой всплывашки меняется на месте, пустой её закрывает;
+  с открытой или закрытой меньше 200 мс назад всплывашки соседний пункт показывает свою
+  сразу (`instantHover`). Клавиатурного показа нет — нет фокуса статус-бара.
 - Сегменты публикуют workbench-contribution'ы (инстанцируются реестром в фазе
   `ready`, см. [Contributions.md](Contributions.md)): `browser/parts/editor/editorStatusContribution.ts`
   (правые, порядок VS Code: `Ln X, Col Y` · Indentation (`Spaces: N`/`Tab Size: N`)

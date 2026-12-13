@@ -14,6 +14,7 @@ import { CommandServiceAdapter } from "../../../api/browser/commandServiceAdapte
 import { ExtensionStatusBarAdapter } from "../../../api/browser/extensionStatusBarAdapter.ts";
 import type { ICommandService } from "../../../api/common/iCommandService.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../../../api/common/iThemeColorResolver.ts";
+import { createStatusBarHover } from "../../../browser/parts/statusbar/statusBarComponent.testUtils.ts";
 import { StatusBarComponent } from "../../../browser/parts/statusbar/statusBarComponent.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
@@ -49,7 +50,7 @@ async function makeHarness() {
     });
     registry = harness.commandRegistry;
     await settle();
-    const component = new StatusBarComponent(bar, createTestContextMenuService());
+    const component = new StatusBarComponent(bar, createTestContextMenuService(), createStatusBarHover());
     const fgOf = (text: string, vars: Record<string, number> = DARK): number => {
         const backend = renderElement(component.view, 60, 1, { styleVars: vars });
         const x = backend.screenToString().indexOf(text);

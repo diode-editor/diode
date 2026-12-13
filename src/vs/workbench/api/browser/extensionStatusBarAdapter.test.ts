@@ -105,6 +105,24 @@ describe("ExtensionStatusBarAdapter", () => {
         expect(entry(bar, "extensions.demo").color).toBeUndefined();
     });
 
+    it("the tooltip reaches the entry as sent: a string, or markdown with its flags", () => {
+        const { bar, adapter } = makeAdapter();
+        adapter.update(wireItem({ tooltip: "$(zap) tip" }));
+        expect(entry(bar, "extensions.demo").tooltip).toBe("$(zap) tip");
+
+        const markdown = { value: "$(zap) **x**", isTrusted: true, supportThemeIcons: true };
+        adapter.update(wireItem({ tooltip: markdown }));
+        expect(entry(bar, "extensions.demo").tooltip).toStrictEqual(markdown);
+    });
+
+    it("an update without a tooltip clears the previous one", () => {
+        const { bar, adapter } = makeAdapter();
+        adapter.update(wireItem({ tooltip: "tip" }));
+        adapter.update(wireItem());
+
+        expect(entry(bar, "extensions.demo").tooltip).toBeUndefined();
+    });
+
     it("extension id cannot collide with a built-in segment", () => {
         const { bar, adapter } = makeAdapter();
         bar.addEntry({ id: "status.editor.encoding", text: "UTF-8", alignment: "right", priority: 30 });
