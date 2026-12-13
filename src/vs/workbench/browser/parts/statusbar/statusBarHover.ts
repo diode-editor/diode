@@ -91,6 +91,7 @@ export class StatusBarHover extends Disposable {
     private readonly pending = this.register(new MutableDisposable());
     /** The close a sticky popup waits for while the mouse is off the entry and the popup. */
     private readonly pendingHide = this.register(new MutableDisposable());
+    // Stryker disable next-line BooleanLiteral: equivalent — enter sets it before sync can read it
     private overLabel = false;
     private closedAt = Number.NEGATIVE_INFINITY;
     /** Created on first show: the bar is resolved before the workbench root (the overlay host) is attached. */
@@ -133,15 +134,11 @@ export class StatusBarHover extends Disposable {
     }
 
     /**
-     * The label's mouseleave comes first, so nothing is pending here and only a sticky popup is open: back on its
-     * entry it stays, another entry replaces it.
+     * The label's mouseleave comes first, so nothing is pending here and only a sticky popup is open: it closes,
+     * and the entry's tooltip shows at once (`instantHover`), its own again when the mouse came back to it.
      */
     public enter(label: TUIElement, entry: IStatusBarEntry): void {
         this.overLabel = true;
-        if (this.isOpen() && this.target?.label === label) {
-            this.pendingHide.clear();
-            return;
-        }
         this.mouseDown();
         const target: IHoverTarget = { label, entryId: entry.id, tooltip: entry.tooltip };
         this.target = target;
@@ -161,7 +158,7 @@ export class StatusBarHover extends Disposable {
 
     public leave(): void {
         this.overLabel = false;
-        this.pending.clear();
+        // Stryker disable next-line OptionalChaining: equivalent — an open popup always has its target
         if (this.isOpen() && isSticky(this.target?.tooltip)) {
             this.hideLater();
             return;

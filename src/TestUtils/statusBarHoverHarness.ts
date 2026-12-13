@@ -6,16 +6,23 @@ import { VFlexElement, vflexFill, vflexFixed } from "@tuidom/elements/layout/vFl
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { vi } from "vitest";
 
-import { TestApp } from "../../../../../TestUtils/TestApp.ts";
-import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
-import { NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
-import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
-import { KeybindingRegistry, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
-import { OpenerService } from "../../../services/opener/browser/openerService.ts";
-import type { IStatusBarEntry, IStatusBarEntryHandle } from "../../../services/statusbar/common/statusBarService.ts";
+import { NULL_LANGUAGE_SERVICE } from "../vs/editor/common/languages/iLanguageService.ts";
+import { CommandRegistry } from "../vs/platform/commands/common/commandRegistry.ts";
+import { KeybindingRegistry, parseKeybinding } from "../vs/platform/keybinding/common/keybindingRegistry.ts";
+import {
+    createStatusBarHarness,
+    createStatusBarHover,
+    type StatusBarHarness,
+} from "../vs/workbench/browser/parts/statusbar/statusBarComponent.testUtils.ts";
+import type { StatusBarHover } from "../vs/workbench/browser/parts/statusbar/statusBarHover.ts";
+import { OpenerService } from "../vs/workbench/services/opener/browser/openerService.ts";
+import type {
+    IStatusBarEntry,
+    IStatusBarEntryHandle,
+} from "../vs/workbench/services/statusbar/common/statusBarService.ts";
 
-import { createStatusBarHarness, createStatusBarHover, type StatusBarHarness } from "./statusBarComponent.testUtils.ts";
-import type { StatusBarHover } from "./statusBarHover.ts";
+import { TestApp } from "./TestApp.ts";
+import { createTestConfigurationService } from "./testConfigurationService.ts";
 
 /** Receives the keys the popup lets through, like the editor under it. */
 export class KeySink extends TUIElement {

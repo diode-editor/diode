@@ -2,12 +2,11 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { advance, type IHarness, mouse, setup } from "../../../../../TestUtils/statusBarHoverHarness.ts";
 import { CODICON_GLYPHS } from "../../../../base/common/codicons.generated.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import type { IStatusBarEntryHandle } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
-
-import { advance, type IHarness, mouse, setup } from "./statusBarHover.testUtils.ts";
 
 const theme = WorkbenchTheme.fromThemeFile(darkPlusTheme);
 const HOVER_BG = theme.getRequiredColor("editorHoverWidget.background");

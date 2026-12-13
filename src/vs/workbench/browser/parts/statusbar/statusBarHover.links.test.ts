@@ -2,11 +2,10 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import type { MouseAction, MouseButton } from "@tuidom/core/input/rawTerminalToken";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { advance, type IHarness, mouse, setup } from "../../../../../TestUtils/statusBarHoverHarness.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import type { IStatusBarEntryHandle, StatusBarTooltip } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
-
-import { advance, type IHarness, mouse, setup } from "./statusBarHover.testUtils.ts";
 
 const theme = WorkbenchTheme.fromThemeFile(darkPlusTheme);
 const LINK_FG = theme.getRequiredColor("textLink.foreground");

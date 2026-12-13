@@ -243,6 +243,14 @@ describe("stripMarkdownLinked — links kept as nodes", () => {
         ]);
     });
 
+    it("spaces around the target are not part of it; `<…>` counts only at its start", () => {
+        expect(stripMarkdownLinked("[a]( https://x ) [b](https://y?q=<1>)")).toEqual([
+            { label: "a", href: "https://x" },
+            " ",
+            { label: "b", href: "https://y?q=<1>" },
+        ]);
+    });
+
     it("an image, an escaped bracket and stray control characters are text", () => {
         expect(stripMarkdownLinked("![alt](https://x.dev/i.png) \\[x](y) a\u0001b\u00030\u0002")).toEqual([
             "!alt [x](y) ab0",
@@ -257,6 +265,7 @@ describe("stripMarkdownLinked — links kept as nodes", () => {
             " end",
         ]);
         expect(stripMarkdown("[Wiki](https://w/Foo_(bar)) [a [b] c](https://x)")).toBe("Wiki a [b] c");
+        expect(stripMarkdownLinked("[a [bc] d](https://x)")).toEqual([{ label: "a [bc] d", href: "https://x" }]);
     });
 
     it("plain text is one node, an empty value none", () => {
@@ -279,13 +288,22 @@ describe("splitMarkdownSectionsLinked", () => {
         [true, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
         [{ enabledCommands: ["a.b"] }, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
         [{ enabledCommands: ["a"] }, ["run", " ", "web"]],
-    ])("trust %j: which command links stay links; a link of another scheme never does", (trust, nodes) => {
-        expect(splitMarkdownSectionsLinked("[run](command:a.b?%5B1%5D) [web](ftp://x)", trust)).toEqual([nodes]);
-    });
+        [true, ["run", " ", "web"], "[run](/command:a.b) [web](ftp://x)"],
+    ])(
+        "trust %j: which command links stay links; a link of another scheme never does",
+        (trust, nodes, value?: string) => {
+            expect(splitMarkdownSectionsLinked(value ?? "[run](command:a.b?%5B1%5D) [web](ftp://x)", trust)).toEqual([
+                nodes,
+            ]);
+        },
+    );
 
     it("http(s), mailto and file links stay links whatever the trust; a link without a scheme is text", () => {
         expect(
-            splitMarkdownSectionsLinked("[a](HTTP://x) [b](https://x) [c](mailto:x@y) [d](file:///x) [e](x.md)", false),
+            splitMarkdownSectionsLinked(
+                "[a](HTTP://x) [b](https://x) [c](mailto:x@y) [d](file:///x) [e](x.md) [f](/http://x)",
+                false,
+            ),
         ).toEqual([
             [
                 { label: "a", href: "HTTP://x" },
@@ -297,6 +315,8 @@ describe("splitMarkdownSectionsLinked", () => {
                 { label: "d", href: "file:///x" },
                 " ",
                 "e",
+                " ",
+                "f",
             ],
         ]);
     });

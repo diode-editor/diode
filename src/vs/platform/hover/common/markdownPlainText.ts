@@ -123,11 +123,12 @@ const LINK_RUN = /\u0001(\d+)\u0002([^\u0003]*)\u0003/g;
  * the href is what `<…>` wraps, else its first word (a `"title"` after it is dropped). An image `![alt](src)` stays text.
  */
 export function stripMarkdownLinked(value: string): LinkedTextNode[] {
+    // Stryker disable next-line ArrayDeclaration: equivalent — each link is read back by the index of its own push
     const hrefs: string[] = [];
     // eslint-disable-next-line no-control-regex -- the link markers below must not come from the text itself
     const text = strip(value.replace(/[\u0001-\u0003]/g, ""), (label, href) => {
         const destination = href.trim();
-        hrefs.push(decodeEntities(/^<([^>]*)>/.exec(destination)?.[1] ?? destination.split(/\s+/)[0]));
+        hrefs.push(decodeEntities(/^<([^>]*)>/.exec(destination)?.[1] ?? destination.split(/\s/)[0]));
         return "\u0001" + String(hrefs.length - 1) + "\u0002" + label + "\u0003";
     });
     const nodes: LinkedTextNode[] = [];
@@ -192,8 +193,7 @@ const LINK_SCHEMES = new Set(["http", "https", "mailto", "file"]);
 /** Upstream `markdownRenderer`: whether a link's `href` stays a link; any other scheme is its label. */
 function isAllowedLink(href: string, trust: MarkdownTrust | undefined): boolean {
     const scheme = /^([a-z][\w+.-]*):/i.exec(href)?.[1].toLowerCase();
-    if (scheme === undefined) return false;
-    if (LINK_SCHEMES.has(scheme)) return true;
+    if (LINK_SCHEMES.has(scheme ?? "")) return true;
     if (scheme !== "command" || trust === undefined || trust === false) return false;
     return trust === true || trust.enabledCommands.includes(href.slice("command:".length).split("?")[0]);
 }

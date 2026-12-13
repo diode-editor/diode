@@ -27,13 +27,19 @@ function make(blocks: readonly HoverBlock[], maxHeight = 12): { element: HoverEl
     return { element, clicked };
 }
 
-/** `_` under an underlined cell, a space otherwise, row by row. */
-function underlines(element: HoverElement): string[] {
+function paint(element: HoverElement): TerminalScreen {
     const size = element.layoutSize;
     const screen = new TerminalScreen(size);
     element.setStyleVars(computeThemeVars(WorkbenchTheme.fromThemeFile(darkPlusTheme)));
     element.performStyleResolution(ROOT_STYLE_CONTEXT);
     element.render(new RenderContext(screen, new Offset(0, 0), new Rect(new Point(0, 0), size)));
+    return screen;
+}
+
+/** `_` under an underlined cell, a space otherwise, row by row. */
+function underlines(element: HoverElement): string[] {
+    const size = element.layoutSize;
+    const screen = paint(element);
     return Array.from({ length: size.height }, (_, y) => {
         let line = "";
         for (let x = 0; x < size.width; x++) {
@@ -108,5 +114,46 @@ describe("HoverElement — links", () => {
         const { element } = make([["  ", "\n"], [docs]]);
 
         expect(element.linesFor(26)).toEqual(["docs"]);
+    });
+
+    it("the indent before a link is not part of it", () => {
+        const { element, clicked } = make([["  ", docs]]);
+
+        expect(underlines(element)[1]).toBe("    ____");
+        click(element, 3, 1);
+        expect(clicked).toEqual([]);
+    });
+
+    it("links count per line, not the text around them: the next line's link is its own", () => {
+        const { element, clicked } = make([["a ", docs, " b c\n", run]]);
+
+        click(element, 2, 2);
+        expect(clicked).toEqual([run.href]);
+    });
+
+    it("a plain block before a linked one does not shift the links", () => {
+        const { element, clicked } = make(["plain", [docs]]);
+
+        // Row 1 "plain", row 2 the separator, row 3 "docs".
+        click(element, 2, 3);
+        expect(clicked).toEqual([docs.href]);
+    });
+
+    it("the separator between blocks is drawn in the border color", () => {
+        const { element } = make(["one", [docs]]);
+        const theme = WorkbenchTheme.fromThemeFile(darkPlusTheme);
+
+        expect(paint(element).getCell(new Point(3, 2)).fg).toBe(theme.getRequiredColor("editorHoverWidget.border"));
+    });
+
+    it("a click on a link with no listener does nothing", () => {
+        const element = new HoverElement();
+        element.setBlocks([[docs]]);
+        const width = element.getMinIntrinsicWidth(0);
+        element.layout(BoxConstraints.tight(new Size(width, element.getMinIntrinsicHeight(width))));
+
+        expect(() => {
+            click(element, 2, 1);
+        }).not.toThrow();
     });
 });

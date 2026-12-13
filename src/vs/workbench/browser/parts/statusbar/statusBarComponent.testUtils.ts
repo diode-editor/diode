@@ -187,6 +187,7 @@ export function createStatusBarHover(
     backend: MockTerminalBackend = new MockTerminalBackend(),
     configuration: IConfigurationService = createTestConfigurationService(),
     keybindings: KeybindingRegistry = new KeybindingRegistry(),
+    // Stryker disable next-line ObjectLiteral: equivalent — no test of the bar alone clicks a tooltip link
     opener: Pick<OpenerService, "open"> = { open: vi.fn() },
 ): StatusBarHover {
     return new StatusBarHover(

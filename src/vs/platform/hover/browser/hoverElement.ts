@@ -52,9 +52,7 @@ export function wrapIndentedLinked(
     for (const char of lead) column = char === "\t" ? (Math.floor(column / TAB_SIZE) + 1) * TAB_SIZE : column + 1;
     const indent = " ".repeat(column);
     if (indent.length >= width) return wrapLinked(line, width, firstLink);
-    return wrapLinked(line, width - indent.length, firstLink).map((row) =>
-        indent === "" ? row : [{ text: indent, link: -1 }, ...row],
-    );
+    return wrapLinked(line, width - indent.length, firstLink).map((row) => [{ text: indent, link: -1 }, ...row]);
 }
 
 export function wrapIndented(line: string, width: number): string[] {
@@ -95,8 +93,10 @@ export class HoverElement extends TUIElement {
     public onDidClickLink: ((link: ILink) => void) | null = null;
 
     private blocksValue: readonly HoverBlock[] = [];
+    // Stryker disable next-line ArrayDeclaration: equivalent — read by index only after setBlocks numbered the links
     private linksValue: readonly ILink[] = [];
     /** Per block, its widest line: the layout asks for it several times a frame. */
+    // Stryker disable next-line ArrayDeclaration: equivalent — an element without blocks does not ask for widths
     private naturalWidths: readonly number[] = [];
     private readonly wrapped = new WidthKeyedCache((textWidth) => this.wrap(textWidth));
 
@@ -201,6 +201,7 @@ export class HoverElement extends TUIElement {
         const { rows, separators } = this.wrapped.get(textWidth);
         const visible = hoverVisibleLineCount(rows.length, h);
         const text = { fg: this.styleVar("editorHoverWidget.foreground"), bg: background };
+        // Stryker disable next-line ObjectLiteral: equivalent — drawBox already filled the row in the border color
         const separator = { fg: border, bg: background };
         const link = { fg: this.styleVar("textLink.foreground"), bg: background, style: StyleFlags.Underline };
         for (let i = 0; i < visible; i++) {
