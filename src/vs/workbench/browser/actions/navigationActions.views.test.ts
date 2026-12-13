@@ -138,6 +138,16 @@ describe("navigateLeft/Right/Up/Down", () => {
         expect(focusIsIn(0)).toBe(true);
     });
 
+    it("right into an empty secondary side bar leaves the keyboard in the editor", () => {
+        h.workbench.openFile(ws.path("alpha.txt"));
+        h.commands.execute("workbench.action.toggleAuxiliaryBar");
+        h.commands.execute("workbench.action.focusActiveEditorGroup");
+
+        h.commands.execute("workbench.action.navigateRight");
+
+        expect(focusIsIn(0)).toBe(true);
+    });
+
     it("right with the secondary side bar hidden and up from the editor do nothing", () => {
         h.workbench.openFile(ws.path("alpha.txt"));
 
