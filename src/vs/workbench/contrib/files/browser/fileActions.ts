@@ -310,7 +310,8 @@ export const fileRevertAction: CommandAction = {
         try {
             pane.revertToDisk();
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            // A read failure from `node:fs`: always an `Error`.
+            const { message } = error as Error;
             accessor.get(NotificationServiceDIToken).show({
                 severity: "error",
                 message: `Failed to revert '${pane.label}': ${message}`,

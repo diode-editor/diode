@@ -176,6 +176,15 @@ describe("Workbench — Revert File and Revert and Close Editor", () => {
         ]);
     });
 
+    it("Revert and Close Editor closes a tab that is not text (Keyboard Shortcuts)", async () => {
+        h.commands.execute("workbench.action.openGlobalKeybindings");
+        expect(tabs()).toHaveLength(2);
+
+        await h.commands.execute(REVERT_AND_CLOSE);
+
+        expect(tabs()).toEqual(["a.txt"]);
+    });
+
     it("Revert and Close Editor without an editor does nothing", () => {
         h.commands.execute("workbench.action.closeActiveEditor");
 
