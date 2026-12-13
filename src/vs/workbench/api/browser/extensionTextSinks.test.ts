@@ -10,8 +10,10 @@ import type { ILogService, ILogSink } from "../../../platform/log/common/iLogSer
 import { LogService } from "../../../platform/log/common/logService.ts";
 import { RingBufferSink } from "../../../platform/log/common/ringBufferSink.ts";
 import { NULL_STATE_SERVICE } from "../../../platform/state/common/nullStateService.ts";
+import { NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
 import { QuickInputComponent } from "../../browser/parts/quickinput/quickInputComponent.ts";
 import { QuickInputService } from "../../browser/parts/quickinput/quickInputService.ts";
+import { statusBarTooltipBlocks } from "../../browser/parts/statusbar/statusBarHover.ts";
 import { ExtensionHost } from "../../services/extensions/node/extensionHost.ts";
 import { NotificationService } from "../../services/notification/browser/notificationService.ts";
 import { OutputChannelRegistry } from "../../services/output/common/outputChannelRegistry.ts";
@@ -52,7 +54,7 @@ import { QuickInputExtensionAdapter } from "./quickInputExtensionAdapter.ts";
 // and `renderCodicons` drops unknown names.
 // No sinks yet: `window.setStatusBarMessage`, `languages.createLanguageStatusItem`,
 // view titles and `contributes.menus`, SCM (no API), `QuickPickItem.detail` (not on the wire),
-// `MarkdownString.supportThemeIcons`.
+// `MarkdownString.supportThemeIcons` outside the status bar tooltip.
 
 /**
  * `icons`: a label, icons are substituted; `verbatim`: as is (free text or a value going back
@@ -145,6 +147,10 @@ const STATUS_BAR_ITEM: Readonly<Record<TextFields<IWireStatusBarItem>, IFieldPol
     },
     command: { policy: "internal", why: "command id run on click" },
     color: { policy: "internal", why: "a CSS color for the item's text, parsed into a cell color, never shown" },
+    tooltip: {
+        policy: "verbatim",
+        why: "a string tooltip: upstream's hover widget sets it as `textContent`, so `$(…)` stays as typed. A MarkdownString draws icons only with `supportThemeIcons` (statusBarHover tests)",
+    },
 };
 
 const PROGRESS_START: Readonly<Record<TextFields<IWireProgressStart>, IFieldPolicy>> = {
@@ -328,6 +334,15 @@ const CASES: readonly ISinkCase[] = [
             const { bar, adapter } = statusBarSetup();
             adapter.update({ handle: 1, id: "demo", alignment: "right", text: FEED });
             return bar.entries()[0].text;
+        },
+    },
+    {
+        sink: "window.statusBarItem.update.tooltip",
+        feed: FEED,
+        shown: () => {
+            const { bar, adapter } = statusBarSetup();
+            adapter.update({ handle: 1, id: "demo", alignment: "right", text: "x", tooltip: FEED });
+            return statusBarTooltipBlocks(bar.entries()[0].tooltip, NERD_FONT_ICONS).join("\n");
         },
     },
     {

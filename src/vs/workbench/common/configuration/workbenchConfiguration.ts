@@ -128,6 +128,18 @@ export const workbenchConfiguration = {
             description:
                 "Controls the hover feedback delay in milliseconds of the dragging area in between views/editors.",
         },
+        // Deviation: upstream defaults to 1500 on macOS. The registry is plain module-level data that can't read the
+        // platform (V8 snapshot), so it takes the other platforms' value, like `debug.console.fontSize`.
+        "workbench.hover.delay": {
+            scope: "window",
+            type: "number",
+            default: 500,
+            minimum: 0,
+            description:
+                "Controls the delay in milliseconds after which the hover is shown for workbench items (ex. some " +
+                "extension provided tree view items). Already visible items may require a refresh before reflecting " +
+                "this setting change.",
+        },
         // We can't maximize a part, so `maximized*` means "visible". Like upstream, an empty part is not shown.
         "workbench.secondarySideBar.defaultVisibility": {
             scope: "window",

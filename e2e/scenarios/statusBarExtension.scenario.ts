@@ -10,6 +10,14 @@ import { defineScenario, repoRoot } from "./framework.ts";
 const sampleFile = resolve(repoRoot, "AGENTS.md");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-status-bar-demo");
 
+const DEMO = "#statusBarItem-extensions-test-status-bar-demo-status-bar-demo";
+const EDGE = "#statusBarItem-extensions-test-status-bar-demo-status-bar-demo-edge";
+
+async function hoverNode(editor: ScenarioDriver, selector: string): Promise<void> {
+    const node = await editor.waitForNode(selector);
+    await editor.sendMouse({ action: "move", button: "none", x: node.box.x + 1, y: node.box.y });
+}
+
 async function runCommand(editor: ScenarioDriver, title: string): Promise<void> {
     await editor.sendKey("F1");
     await editor.waitForNode("#quickInput");
@@ -27,13 +35,31 @@ export default defineScenario({
     // Linux only: the extension host subprocess is flaky on Windows.
     skipOn: ["win32"],
     async run(editor) {
-        await editor.waitForNode("#statusBarItem-extensions-test-status-bar-demo-status-bar-demo", {
-            timeoutMs: 20_000,
-        });
+        await editor.waitForNode(DEMO, { timeoutMs: 20_000 });
         await editor.capture("item");
 
+        // The tooltip: the mouse rests on the item, the popup opens above it after workbench.hover.delay.
+        await runCommand(editor, "Status Bar Demo: Set Markdown Tooltip");
+        await hoverNode(editor, DEMO);
+        await editor.waitForNode("#statusBarHover", { timeoutMs: 5000 });
+        await editor.waitForText((t) => t.includes("Demo markdown tooltip") && t.includes("Click to count"), {
+            timeoutMs: 5000,
+        });
+        await editor.capture("tooltip");
+        // An unbound key closes it.
+        await editor.sendKey("Escape");
+        await editor.waitForText((t) => !t.includes("Demo markdown tooltip"), { timeoutMs: 5000 });
+
+        await runCommand(editor, "Status Bar Demo: Create Edge");
+        await editor.waitForNode(EDGE, { timeoutMs: 5000 });
+        await hoverNode(editor, EDGE);
+        await editor.waitForText((t) => t.includes("Edge item tooltip"), { timeoutMs: 5000 });
+        await editor.capture("tooltip-right-edge");
+        await editor.sendMouse({ action: "move", button: "none", x: 10, y: 5 });
+        await editor.waitForText((t) => !t.includes("Edge item tooltip"), { timeoutMs: 5000 });
+
         // clickNode, not coordinates from `item`: bar segments move when their neighbours change width.
-        await editor.clickNode("#statusBarItem-extensions-test-status-bar-demo-status-bar-demo");
+        await editor.clickNode(DEMO);
         await editor.waitForText((t) => t.includes("Demo · clicked 1"), { timeoutMs: 5000 });
         await editor.capture("clicked");
 

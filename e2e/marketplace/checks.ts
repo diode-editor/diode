@@ -75,6 +75,7 @@ import { findNode } from "../helpers/inspectorClient.ts";
 import {
     CSV_LINT_ERROR,
     csvLintColor,
+    hoverCsvLint,
     RAINBOW_CSV_ID,
     showsRainbowColumns,
     writeRainbowCsvProject,
@@ -2520,7 +2521,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
     {
         // kind: "proxy-openvsx", universal: the stock Rainbow CSV, pure JS. Its grammars color each column in its own
         // color; CSV Lint, which it runs on open (`rainbow_csv.enable_auto_csv_lint`), paints its status bar item red
-        // on a record with a different number of fields.
+        // on a record with a different number of fields; its tooltip, shown on hover, says why.
         id: RAINBOW_CSV_ID,
         expectFiles: ["package.json", "extension.js", "syntaxes/csv.tmLanguage.json"],
         timeoutMs: 120_000,
@@ -2542,6 +2543,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     timeoutMs: 20_000,
                     intervalMs: 200,
                 });
+                await hoverCsvLint(session);
             } finally {
                 await app.dispose();
             }

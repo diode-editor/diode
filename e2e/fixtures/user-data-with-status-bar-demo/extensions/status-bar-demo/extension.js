@@ -28,6 +28,21 @@ exports.activate = function activate(context) {
     register("statusBarDemo.setTooltip", () => {
         demo.tooltip = "Demo extension tooltip";
     });
+    // Several lines, an icon, a separator and a link: the popup draws the icon and strips the markup.
+    register("statusBarDemo.setMarkdownTooltip", () => {
+        const tooltip = new vscode.MarkdownString("$(check) **Demo** markdown tooltip\n\n", true);
+        tooltip.appendMarkdown("Second line with a [link](https://example.com)\n\n---\n\nClick to count");
+        demo.tooltip = tooltip;
+    });
+    // The rightmost item, so its popup has to move left to stay on screen.
+    register("statusBarDemo.createEdge", () => {
+        const edge = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, -1000);
+        edge.name = "Status Bar Demo Edge";
+        edge.text = "Edge";
+        edge.tooltip = "Edge item tooltip that is wider than the item";
+        edge.show();
+        context.subscriptions.push(edge);
+    });
     // Hides the most recently created item: `Hidden Demo` if it exists, otherwise
     // `Demo` itself. This way the command always applies to the item in question.
     register("statusBarDemo.hide", () => {

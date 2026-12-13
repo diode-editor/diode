@@ -21,12 +21,19 @@ interface IWrappedLines {
     readonly separators: ReadonlySet<number>;
 }
 
+/** Upstream's hover is `white-space: pre-wrap` with the browser's default `tab-size`. */
+const TAB_SIZE = 8;
+
 /**
  * `wrapText` collapses whitespace, and a code block (a CSS declaration, a nested `if`) would lose its indentation:
- * the indent is kept, and its continuation lines get it too. An indent as wide as the popup wraps as plain text.
+ * the indent is kept, and its continuation lines get it too; a tab in it goes to the next tab stop. An indent as
+ * wide as the popup wraps as plain text.
  */
 export function wrapIndented(line: string, width: number): string[] {
-    const indent = " ".repeat(line.length - line.replace(/^ +/, "").length);
+    const lead = line.slice(0, line.length - line.replace(/^[ \t]+/, "").length);
+    let column = 0;
+    for (const char of lead) column = char === "\t" ? (Math.floor(column / TAB_SIZE) + 1) * TAB_SIZE : column + 1;
+    const indent = " ".repeat(column);
     if (indent.length >= width) return wrapText(line, width);
     return wrapText(line, width - indent.length).map((wrapped) => indent + wrapped);
 }

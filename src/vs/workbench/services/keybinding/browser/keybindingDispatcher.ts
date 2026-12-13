@@ -18,6 +18,7 @@ import {
     keybindingLabelStyle,
     KeybindingRegistryDIToken,
 } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
+import { isModifierKey } from "../../../../platform/keybinding/common/modifierKeys.ts";
 import type {
     CommandTrigger,
     ModifierReleaseArmory,
@@ -68,13 +69,6 @@ function isFocusScopedWhen(when: string | undefined): boolean {
     if (expr === undefined) return false;
     const positive = whenPositiveKeys(expr);
     return FOCUS_SCOPED_CONTEXT_KEYS.some((key) => positive.includes(key));
-}
-
-// Standalone modifier keydowns (Kitty protocol) must not break or advance a chord.
-const modifierKeyNames = new Set(["Control", "Shift", "Alt", "Meta", "Hyper", "Super", "AltGraph", "CapsLock"]);
-
-function isModifierKey(key: string): boolean {
-    return modifierKeyNames.has(key);
 }
 
 /**

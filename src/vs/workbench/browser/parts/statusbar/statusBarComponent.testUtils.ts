@@ -1,9 +1,11 @@
 import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
+import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import type { HFlexElement, HFlexLayoutStyle } from "@tuidom/elements/layout/hFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { MockTerminalBackend } from "@tuidom/testing/mockTerminalBackend";
 
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
+import { testLayoutService } from "../../../../../TestUtils/testLayoutService.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { ILanguageService } from "../../../../editor/common/languages/iLanguageService.ts";
@@ -13,10 +15,12 @@ import { EditorViewState } from "../../../../editor/common/viewModel/editorViewS
 import { MenuRegistry } from "../../../../platform/actions/common/menuRegistry.ts";
 import { MenuService } from "../../../../platform/actions/common/menuService.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
+import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
+import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
 import { TerminalEnvironmentService } from "../../../services/terminalEnvironment/node/terminalEnvironmentService.ts";
 import { TerminalEnvStatusContribution } from "../../../services/terminalEnvironment/node/terminalEnvStatusContribution.ts";
@@ -24,6 +28,7 @@ import type { IActiveEditorStatus, IActiveEditorStatusSource } from "../editor/e
 import { EditorStatusContribution } from "../editor/editorStatusContribution.ts";
 
 import { StatusBarComponent } from "./statusBarComponent.ts";
+import { StatusBarHover } from "./statusBarHover.ts";
 
 /** Built on real `TextDocument` + `EditorViewState`, so cursor/EOL/language fire the same events as in production. */
 export class FakeStatusEditor implements IActiveEditorStatus {
@@ -171,8 +176,28 @@ export interface StatusBarHarness {
     terminalContribution: TerminalEnvStatusContribution;
 }
 
+/** Mounted on `root`'s overlay layer, with `backend`'s resizes; `configuration` holds `workbench.hover.delay`. */
+export function createStatusBarHover(
+    root: BodyElement = new BodyElement(),
+    backend: MockTerminalBackend = new MockTerminalBackend(),
+    configuration: IConfigurationService = createTestConfigurationService(),
+    keybindings: KeybindingRegistry = new KeybindingRegistry(),
+): StatusBarHover {
+    return new StatusBarHover(
+        testLayoutService(root),
+        configuration,
+        NERD_FONT_ICONS,
+        keybindings,
+        new ContextKeyService(),
+        backend,
+    );
+}
+
 /** Tests clear the env variables so the terminal segment deterministically resolves to "legacy". */
-export function createStatusBarHarness(languageService: ILanguageService = NULL_LANGUAGE_SERVICE): StatusBarHarness {
+export function createStatusBarHarness(
+    languageService: ILanguageService = NULL_LANGUAGE_SERVICE,
+    hover: StatusBarHover = createStatusBarHover(),
+): StatusBarHarness {
     const statusBarService = new StatusBarService(NULL_STATE_SERVICE);
     const commands = new CommandRegistry();
     // The status bar menu takes no registry items, so the registry stays empty.
@@ -183,7 +208,7 @@ export function createStatusBarHarness(languageService: ILanguageService = NULL_
     const source = new FakeActiveEditorSource();
     const terminalContribution = new TerminalEnvStatusContribution(statusBarService, terminalEnv, commands);
     const editorContribution = new EditorStatusContribution(statusBarService, source, languageService, commands);
-    const component = new StatusBarComponent(statusBarService, contextMenuService);
+    const component = new StatusBarComponent(statusBarService, contextMenuService, hover);
     return {
         component,
         statusBarService,
