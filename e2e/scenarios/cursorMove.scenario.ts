@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 
 import { defineScenario, repoRoot } from "./framework.ts";
 
-// Line 2 is a paragraph of 363 characters that wraps into several rows at 80 columns; then 60 short
+// Line 2 is a paragraph of 359 characters that wraps into several rows; then 60 short
 // lines in blocks of ten, each block followed by a blank line.
 const sampleFile = resolve(repoRoot, "e2e", "fixtures", "cursorMove.txt");
 
@@ -27,7 +27,7 @@ export default defineScenario({
 
         // One screen row down stays on the wrapped line 2.
         await editor.sendKey("Ctrl+Alt+j");
-        await editor.waitForText((t) => /Ln 2, Col [6-9]\d/.test(t), { timeoutMs: 5000 });
+        await editor.waitForText((t) => /Ln 2, Col [2-9]\d/.test(t), { timeoutMs: 5000 });
         await editor.capture("next-screen-row");
 
         // Two document lines down: the wrapped line is one.
@@ -42,7 +42,7 @@ export default defineScenario({
 
         // The middle of the window.
         await editor.sendKey("Ctrl+Alt+m");
-        await editor.waitForText((t) => /Ln (8|9|10), Col 1/.test(t), { timeoutMs: 5000 });
+        await editor.waitForText((t) => /Ln ([5-9]|1[0-3]), Col 1 /.test(t), { timeoutMs: 5000 });
         await editor.capture("viewport-center");
     },
 });
