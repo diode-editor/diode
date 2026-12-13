@@ -430,6 +430,54 @@ describe("CompletionService", () => {
         expect(edits[0].range).toEqual({ start: { line: 0, character: 3 }, end: { line: 0, character: 5 } });
     });
 
+    describe("editor.suggest.filterGraceful and matchOnWordStartOnly", () => {
+        const MEMBERS: ICoreCompletionItem[] = ["path", "fspath", "console"].map((label) => ({
+            label,
+            insertText: label,
+        }));
+
+        function openWith(line: string, settings: TestSettings): Promise<string[]> {
+            const fake = makeEditor(line, line.length);
+            const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MEMBERS)));
+            const { service, component } = createService(group, undefined, settings);
+            return service.trigger().then(() => component.view.items.map((i) => i.label));
+        }
+
+        it("by default the first character matches at a word start and a typo is forgiven", async () => {
+            expect(await openWith("os.pa", {})).toEqual(["path"]);
+            expect(await openWith("cnosole", {})).toEqual(["console"]);
+        });
+
+        it("are read with the editor's language override", async () => {
+            const off = { "[editorconfig]": { "editor.suggest.matchOnWordStartOnly": false } };
+            expect(await openWith("os.pa", off)).toEqual(["path", "fspath"]);
+            const strict = { "[editorconfig]": { "editor.suggest.filterGraceful": false } };
+            // Nothing matches, so the explicit request shows the whole list unfiltered.
+            expect(await openWith("cnosole", strict)).toEqual(["console", "fspath", "path"]);
+        });
+
+        it("are read again on each open: a change applies to the next popup", async () => {
+            const fake = makeEditor("os.pa", 5);
+            const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MEMBERS)));
+            const { service, component } = createService(group);
+            await service.trigger();
+            expect(component.view.items.map((i) => i.label)).toEqual(["path"]);
+            service.close();
+            setSetting(service, "editor.suggest.matchOnWordStartOnly", false);
+            await service.trigger();
+            expect(component.view.items.map((i) => i.label)).toEqual(["path", "fspath"]);
+        });
+
+        it("the popup highlights the matched characters of the label", async () => {
+            const fake = makeEditor("os.pa", 5);
+            const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MEMBERS)));
+            const { service, component } = createService(group);
+            await service.trigger();
+            const score = component.view.matcher("pa", 1)({ label: "O_PATH" });
+            expect(score).toMatchObject({ highlights: [{ start: 2, end: 4 }] });
+        });
+    });
+
     it("items without a range: a language configuration not loaded yet gives the default word", async () => {
         const fake = makeEditor("os.pa", 5);
         const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));

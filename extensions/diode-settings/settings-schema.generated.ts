@@ -674,6 +674,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["top", "bottom", "inline", "none"],
     },
     {
+        key: "editor.suggest.filterGraceful",
+        type: "boolean",
+        default: true,
+        description: "Controls whether filtering and sorting suggestions accounts for small typos.",
+    },
+    {
         key: "editor.suggest.insertMode",
         type: "string",
         default: "insert",
@@ -681,6 +687,7 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Controls whether words are overwritten when accepting completions. Note that this depends on extensions opting into this feature.",
         enum: ["insert", "replace"],
     },
+    { key: "editor.suggest.matchOnWordStartOnly", type: "boolean", default: true },
     {
         key: "editor.suggest.showSnippets",
         type: "boolean",

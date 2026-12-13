@@ -21,10 +21,8 @@ import { CancellationTokenSource } from "../../../../base/common/cancellation.ts
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { Position } from "../../../../editor/common/core/position.ts";
-import {
-    createCompletionMatcher,
-    SUGGEST_FILTER_DEFAULTS,
-} from "../../../../editor/contrib/suggest/browser/completionModel.ts";
+import type { ICompletionMatcherOptions } from "../../../../editor/contrib/suggest/browser/completionModel.ts";
+import { createCompletionMatcher } from "../../../../editor/contrib/suggest/browser/completionModel.ts";
 import { CaretAnchoredOverlay } from "../../../browser/parts/editor/caretAnchoredOverlay.ts";
 import type { IDebugSession } from "../common/debug.ts";
 
@@ -71,6 +69,8 @@ export interface IReplSuggestHost {
     history(): readonly string[];
     historySuggestions(): boolean;
     acceptOnEnter(): boolean;
+    /** `editor.suggest.filterGraceful`/`matchOnWordStartOnly`: upstream's REPL is an editor with the same options. */
+    filterOptions(): ICompletionMatcherOptions;
 }
 
 export class ReplSuggest extends Disposable {
@@ -85,7 +85,6 @@ export class ReplSuggest extends Disposable {
     ) {
         super();
         this.list.id = "replSuggest";
-        this.list.matcher = replMatcher;
         this.list.onAccept = (item) => {
             this.accept(item);
         };
@@ -229,6 +228,8 @@ export class ReplSuggest extends Disposable {
     private show(items: readonly CompletionListItem[], before: string): void {
         // The filter first: `setItems` then scores the new items with this input, in full.
         this.list.setFilter(before);
+        // Read on every open, like the editor's popup.
+        this.list.matcher = replMatcher(createCompletionMatcher(this.host.filterOptions()));
         this.list.setItems(items);
         if (this.list.items.length === 0) {
             this.close();
@@ -269,15 +270,16 @@ export class ReplSuggest extends Disposable {
     }
 }
 
-const editorMatcher = createCompletionMatcher(SUGGEST_FILTER_DEFAULTS);
-
 /**
  * Upstream's REPL runs the editor's suggest controller over items whose range ends at the cursor: `CompletionModel`
  * scores each item against its own word, the `replace` code units before the cursor. The list's word is the whole
  * input up to the cursor, the item's word is its tail. A tail of a longer input does not extend the shorter one's, so
  * this list is never narrowed in place (`refineFilter`): every answer comes with `setItems`.
  */
-const replMatcher: CompletionMatcher = (before, candidateCount) => (item) => {
-    const { replace } = item.data as IReplSuggestion;
-    return editorMatcher(before.slice(Math.max(0, before.length - replace)), candidateCount)(item);
-};
+const replMatcher =
+    (editorMatcher: CompletionMatcher): CompletionMatcher =>
+    (before, candidateCount) =>
+    (item) => {
+        const { replace } = item.data as IReplSuggestion;
+        return editorMatcher(before.slice(Math.max(0, before.length - replace)), candidateCount)(item);
+    };

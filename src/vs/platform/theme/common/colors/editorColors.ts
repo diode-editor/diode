@@ -292,6 +292,14 @@ export const editorColors = {
         defaults: { dark: "list.activeSelectionForeground", light: "list.activeSelectionForeground" },
         description: "Foreground color of the selected entry in the suggest widget.",
     },
+    "editorSuggestWidget.highlightForeground": {
+        defaults: { dark: "list.highlightForeground", light: "list.highlightForeground" },
+        description: "Color of the match highlights in the suggest widget.",
+    },
+    "editorSuggestWidget.focusHighlightForeground": {
+        defaults: { dark: "list.focusHighlightForeground", light: "list.focusHighlightForeground" },
+        description: "Color of the match highlights in the suggest widget when an item is focused.",
+    },
     // Active parameter in the hover (VS Code derives this color from list.highlightForeground;
     // we bake the values, like the neighbors above).
     "editorHoverWidget.highlightForeground": {

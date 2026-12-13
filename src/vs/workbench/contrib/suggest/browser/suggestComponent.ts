@@ -7,10 +7,6 @@ import type {
 import type { CompletionListElement } from "@tuidom/elements/completionlist/completionListElement";
 import { CompletionWidgetElement } from "@tuidom/elements/completionlist/completionWidgetElement";
 
-import {
-    createCompletionMatcher,
-    SUGGEST_FILTER_DEFAULTS,
-} from "../../../../editor/contrib/suggest/browser/completionModel.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { Component } from "../../../browser/component.ts";
 import { CaretAnchoredOverlay } from "../../../browser/parts/editor/caretAnchoredOverlay.ts";
@@ -41,8 +37,6 @@ export class SuggestComponent extends Component {
         this.widget = new CompletionWidgetElement();
         this.widget.id = "suggestWidget";
         this.view.id = "suggestList";
-        // Upstream `CompletionModel`: `fuzzyScore` picks and scores the items, the list sorts by the score.
-        this.view.matcher = createCompletionMatcher(SUGGEST_FILTER_DEFAULTS);
         this.widget.details.id = "suggestDetails";
         this.hostView = layoutService.mainContainer;
         this.overlay = this.register(new CaretAnchoredOverlay(this.hostView, this.widget));
