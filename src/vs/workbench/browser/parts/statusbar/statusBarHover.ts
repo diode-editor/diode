@@ -12,8 +12,11 @@ import { IConfigurationServiceDIToken } from "../../../../platform/configuration
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { HOVER_BOX_DEFAULT_MAX_WIDTH } from "../../../../platform/hover/browser/hoverBox.ts";
-import { HoverElement } from "../../../../platform/hover/browser/hoverElement.ts";
-import { splitMarkdownSections } from "../../../../platform/hover/common/markdownPlainText.ts";
+import { type HoverBlock, HoverElement } from "../../../../platform/hover/browser/hoverElement.ts";
+import {
+    containsMarkdownLink,
+    splitMarkdownSectionsLinked,
+} from "../../../../platform/hover/common/markdownPlainText.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { KeybindingRegistryDIToken } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
@@ -23,6 +26,8 @@ import type { IProductIconService } from "../../../../platform/theme/common/prod
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
 import type { LayoutService } from "../../../services/layout/browser/layoutService.ts";
 import { LayoutServiceDIToken } from "../../../services/layout/browser/layoutService.ts";
+import type { OpenerService } from "../../../services/opener/browser/openerService.ts";
+import { OpenerServiceDIToken } from "../../../services/opener/browser/openerService.ts";
 import type { IStatusBarEntry, StatusBarTooltip } from "../../../services/statusbar/common/statusBarService.ts";
 
 export const StatusBarHoverDIToken = token<StatusBarHover>("StatusBarHover");
@@ -31,17 +36,27 @@ export const StatusBarHoverDIToken = token<StatusBarHover>("StatusBarHover");
 const INSTANT_HOVER_MS = 200;
 /** Upstream statusbar's `appearance.maxHeightRatio`. */
 const MAX_HEIGHT_RATIO = 0.9;
+/** Upstream `CompositeMouseTracker`'s `_hideDelay`: a popup with links outlives the mouse leaving it by this much. */
+const STICKY_HIDE_MS = 200;
+/** A markdown tooltip with links lets the mouse onto the popup. */
+function isSticky(tooltip: StatusBarTooltip | undefined): boolean {
+    return typeof tooltip === "object" && containsMarkdownLink(tooltip.value);
+}
 
 /**
  * Upstream's hover widget: a string is `textContent`, markdown goes through the markdown renderer. There is
- * no renderer here, so markdown is plain text as in the editor hover; `supportThemeIcons` draws `$(name)`
- * (an escaped `\$(name)` stays literal) before the markup is stripped.
+ * no renderer here, so markdown is plain text as in the editor hover, links aside (a link it may not open is
+ * its label); `supportThemeIcons` draws `$(name)` (an escaped `\$(name)` stays literal) before the markup is
+ * stripped.
  */
-export function statusBarTooltipBlocks(tooltip: StatusBarTooltip | undefined, icons: IProductIconService): string[] {
+export function statusBarTooltipBlocks(
+    tooltip: StatusBarTooltip | undefined,
+    icons: IProductIconService,
+): HoverBlock[] {
     if (tooltip === undefined) return [];
     if (typeof tooltip === "string") return [tooltip];
     const value = tooltip.supportThemeIcons === true ? icons.renderCodicons(tooltip.value) : tooltip.value;
-    return splitMarkdownSections(value);
+    return splitMarkdownSectionsLinked(value, tooltip.isTrusted);
 }
 
 interface IHoverTarget {
@@ -55,7 +70,8 @@ interface IHoverTarget {
  * mouse after `workbench.hover.delay`, takes no focus and closes when the mouse leaves, a mouse button goes down
  * on the entry or an unbound key is pressed. Only entering an entry schedules a show (upstream's `mouseover`):
  * once closed, or entered with no tooltip, the popup waits for the next entry. {@link StatusBarComponent}
- * reports the mouse and every re-render.
+ * reports the mouse and every re-render. A markdown tooltip with links lets the mouse onto the popup to click
+ * them: it closes {@link STICKY_HIDE_MS} after the mouse is off both the entry and the popup.
  */
 export class StatusBarHover extends Disposable {
     public static dependencies = [
@@ -65,6 +81,7 @@ export class StatusBarHover extends Disposable {
         KeybindingRegistryDIToken,
         ContextKeyServiceDIToken,
         TerminalBackendDIToken,
+        OpenerServiceDIToken,
     ] as const;
 
     public readonly view = new HoverElement();
@@ -72,6 +89,10 @@ export class StatusBarHover extends Disposable {
     private target: IHoverTarget | null = null;
     /** The show `enter` scheduled; `sync` may change the target's tooltip meanwhile. */
     private readonly pending = this.register(new MutableDisposable());
+    /** The close a sticky popup waits for while the mouse is off the entry and the popup. */
+    private readonly pendingHide = this.register(new MutableDisposable());
+    // Stryker disable next-line BooleanLiteral: equivalent — enter sets it before sync can read it
+    private overLabel = false;
     private closedAt = Number.NEGATIVE_INFINITY;
     /** Created on first show: the bar is resolved before the workbench root (the overlay host) is attached. */
     private session: OverlaySessionHandle | null = null;
@@ -83,9 +104,19 @@ export class StatusBarHover extends Disposable {
         private readonly keybindings: KeybindingRegistry,
         private readonly contextKeys: ContextKeyService,
         backend: ITerminalBackend,
+        opener: Pick<OpenerService, "open">,
     ) {
         super();
         this.view.id = "statusBarHover";
+        this.view.onDidClickLink = (link) => {
+            opener.open(link.href);
+        };
+        this.view.addEventListener("mouseenter", () => {
+            this.pendingHide.clear();
+        });
+        this.view.addEventListener("mouseleave", () => {
+            this.hideLater();
+        });
         // The popup is anchored to where the bar was; after a resize that row is somewhere else.
         // One hover per window, like the backend: nobody unsubscribes.
         backend.onResize(() => {
@@ -102,8 +133,13 @@ export class StatusBarHover extends Disposable {
         return this.session?.isOpen() === true;
     }
 
-    /** The label's mouseleave comes first, so nothing is pending or open here. */
+    /**
+     * The label's mouseleave comes first, so nothing is pending here and only a sticky popup is open: it closes,
+     * and the entry's tooltip shows at once (`instantHover`), its own again when the mouse came back to it.
+     */
     public enter(label: TUIElement, entry: IStatusBarEntry): void {
+        this.overLabel = true;
+        this.mouseDown();
         const target: IHoverTarget = { label, entryId: entry.id, tooltip: entry.tooltip };
         this.target = target;
         // Nothing is open here, so the view is free to tell whether there is anything to show.
@@ -121,6 +157,12 @@ export class StatusBarHover extends Disposable {
     }
 
     public leave(): void {
+        this.overLabel = false;
+        // Stryker disable next-line OptionalChaining: equivalent — an open popup always has its target
+        if (this.isOpen() && isSticky(this.target?.tooltip)) {
+            this.hideLater();
+            return;
+        }
         this.mouseDown();
         this.target = null;
     }
@@ -128,6 +170,7 @@ export class StatusBarHover extends Disposable {
     /** Upstream `mousedown` on the entry (and an unbound key, a resize): the click still runs. */
     public mouseDown(): void {
         this.pending.clear();
+        this.pendingHide.clear();
         this.close();
     }
 
@@ -144,7 +187,18 @@ export class StatusBarHover extends Disposable {
             return;
         }
         target.tooltip = entry.tooltip;
-        if (this.isOpen()) this.show(target);
+        if (!this.isOpen()) return;
+        // Links gone while the mouse is on the popup: it closes as a plain one would have on leaving the entry.
+        if (!this.overLabel && !isSticky(target.tooltip)) this.mouseDown();
+        else this.show(target);
+    }
+
+    /** Only while open: `leave` checks, and a closed popup gets no mouseleave. */
+    private hideLater(): void {
+        this.pendingHide.value = disposableTimeout(() => {
+            this.mouseDown();
+            this.target = null;
+        }, STICKY_HIDE_MS);
     }
 
     /** The popup's bottom border sits right above the entry; the layer moves it left at the screen's right edge. */

@@ -6,7 +6,7 @@ import { ExternalOpenerDIToken, type IExternalOpener } from "../../externalOpene
 
 /**
  * What a `[label](href)` link runs: a command by id with its arguments, or a URL — opened outside
- * (`http(s):`) or in the editor (`file:`).
+ * (`http(s):`, `mailto:`) or in the editor (`file:`).
  */
 export type ILinkTarget = { readonly command: string; readonly args?: readonly unknown[] } | { readonly url: string };
 
@@ -52,7 +52,7 @@ export class OpenerService {
         }
         const uri = Uri.parse(resolved.url);
         if (uri.scheme === "file") this.editors.openFile(uri.fsPath);
-        else if (/^https?$/i.test(uri.scheme)) void this.external.open(resolved.url);
+        else if (/^(?:https?|mailto)$/i.test(uri.scheme)) void this.external.open(resolved.url);
     }
 }
 

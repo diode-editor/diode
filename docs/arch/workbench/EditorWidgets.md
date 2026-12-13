@@ -91,20 +91,31 @@
   (зовёт `WorkbenchContextKeys.handleFocusChange` при смене фокуса —
   клавиатурный уход с редактора закрывает попап).
 - **Отбор и порядок пунктов — как `CompletionModel` эталона** (#1372). Шов в tuidom: у
-  `CompletionListElement` есть `matcher(word, candidateCount) → (item) → score | null`; по умолчанию —
+  `CompletionListElement` есть `matcher(word, candidateCount) → (item) → score | { score, highlights } | null`; по умолчанию —
   подстрока без учёта регистра (для других хостов движка), Diode ставит свой. Фабрика —
   `editor/contrib/suggest/browser/completionModel.ts` `createCompletionMatcher`: дословный `filters.ts`
   эталона (`src/vs/base/common/filters.ts`, переносится `npm run import:vscode-editor` вместе с тестом
   эталона), `fuzzyScoreGracefulAggressive` при ≤ 2000 кандидатах (иначе `fuzzyScore`),
-  `firstMatchCanBeWeak: false`; пункт с `filterText` матчится и считается только по нему. Пустое слово
+  `firstMatchCanBeWeak: !matchOnWordStartOnly`; пункт с `filterText` матчится и считается только по нему. Пустое слово
   матчер не зовёт — проходят все. Сортировка в списке: `sortGroup` (сниппеты `top`/`bottom`) → счёт по
   убыванию → `sortText` в нижнем регистре, если он у обоих → label → kind → исходный порядок
   (`defaultComparator` эталона); `preselect` — среди пунктов со счётом первого. Слово выросло — матчер
   видит только прошлые совпадения (`Refilter.Incr`). Слово одно на список (`prefixRange`), а не своё у
   каждого пункта (`editStart` эталона). Debug Console (`replSuggest.ts`) ставит тот же матчер, но со
   словом пункта: список получает весь ввод до курсора, `replMatcher` берёт его хвост длиной `length`
-  пункта. Подсветки совпавших символов и настроек `editor.suggest.filterGraceful`/`matchOnWordStartOnly`
-  пока нет — действуют дефолты эталона (`SUGGEST_FILTER_DEFAULTS`).
+  пункта.
+- **Подсветка совпавших символов** (#1382) — `createMatches(score)` эталона: матчер Diode отдаёт
+  `{ score, highlights }`, диапазоны `[start, end)` — индексы строки `label`. Пункт без `filterText` или с
+  `filterText`, равным label без учёта регистра, — совпадения самого матча; иначе `anyScore` по label (ранг
+  остаётся от `filterText`, пустой `anyScore` — пункт без подсветки). Рендер — tuidom `renderRow`: жирный и
+  `editorSuggestWidget.highlightForeground`, на выбранном ряду `editorSuggestWidget.focusHighlightForeground`
+  (→ `list.focusHighlightForeground` → `list.highlightForeground`); у усечённого лейбла — только видимая часть,
+  у deprecated подсветки нет. Состояние `frozen` эталона (снятие жирного) не воспроизводим.
+- **`editor.suggest.filterGraceful`/`matchOnWordStartOnly`** — дословно эталона, `language-overridable`;
+  `CompletionService` читает их (`readSuggestFilterOptions` с языком редактора) и ставит матчер при каждом
+  открытии попапа — смена настройки действует со следующего попапа. `filterGraceful: false` — всегда
+  `fuzzyScore`; `matchOnWordStartOnly: false` — `firstMatchCanBeWeak: true`. Debug Console читает их же без
+  language override (`IReplSuggestHost.filterOptions`).
 - **Панель описания приезжает асинхронно** (`resolve`), уже после показа списка, а overlay-сессия
   запоминает геометрию на `openAt`: в дереве панель есть, в кадре — нет. Поэтому после смены
   содержимого сессия пере-анкорится (`SuggestComponent.refreshDetailsLayout`; `markDirty` на виджете

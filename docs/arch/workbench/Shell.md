@@ -213,8 +213,7 @@ undefined`), **текущий каталог не трогается вообщ�
   (`#statusBarItem-status-scm-branch`), не за индексом в пуле — селекторы
   инспектора/e2e стабильны.
 - **Тултип пункта** — `IStatusBarEntry.tooltip`: строка или markdown
-  (`{ value, isTrusted?, supportThemeIcons? }`, форма `vscode.MarkdownString`; `isTrusted`
-  возится под кликабельные ссылки, пока не читается). Показывает его
+  (`{ value, isTrusted?, supportThemeIcons? }`, форма `vscode.MarkdownString`). Показывает его
   `browser/parts/statusbar/statusBarHover.ts` — аналог `setupManagedHover` эталона:
   компонент сообщает ему `mouseenter`/`mouseleave`/`mousedown` лейбла и каждую перерисовку
   (`sync`). Мышь осталась на пункте `workbench.hover.delay` мс (500; читается при каждом
@@ -228,6 +227,17 @@ undefined`), **текущий каталог не трогается вообщ�
   пункта и ресайз. Новый тултип открытой всплывашки меняется на месте, пустой её закрывает;
   с открытой или закрытой меньше 200 мс назад всплывашки соседний пункт показывает свою
   сразу (`instantHover`). Клавиатурного показа нет — нет фокуса статус-бара.
+- **Ссылки в тултипе** — у markdown `[label](target)` переживает разметку отдельным узлом
+  (`splitMarkdownSectionsLinked`): рамка рисует подпись `textLink.foreground` с подчёркиванием
+  (перенос посреди подписи — ссылка на обеих строках), клик по ней отдаёт цель
+  `OpenerService`. Кликабельны `http(s):`/`mailto:` (наружу), `file:` (в редактор) и
+  `command:` — только при `isTrusted === true` или команде из `isTrusted.enabledCommands`
+  (`markdownRenderer` эталона); прочее, как и недоверенная команда, — обычный текст. «Липкость»
+  по наивной проверке эталона (`hideOnHover`): в `value` есть `](` или `</a>` — мышь можно
+  увести с пункта во всплывашку, закрывается через 200 мс после ухода и с пункта, и с неё
+  (`CompositeMouseTracker`); нажатие во всплывашке её не закрывает. Без ссылок — закрытие при
+  уходе с пункта. Обновление тултипа пересчитывает ссылки и «липкость»: если ссылок не стало, а
+  мышь во всплывашке — она закрывается. Клавиатурного доступа к ссылкам нет.
 - Сегменты публикуют workbench-contribution'ы (инстанцируются реестром в фазе
   `ready`, см. [Contributions.md](Contributions.md)): `browser/parts/editor/editorStatusContribution.ts`
   (правые, порядок VS Code: `Ln X, Col Y` · Indentation (`Spaces: N`/`Tab Size: N`)

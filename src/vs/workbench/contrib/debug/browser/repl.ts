@@ -37,6 +37,7 @@ import { codicon } from "../../../../base/common/codicons.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { combinedDisposable, type IDisposable, MutableDisposable } from "../../../../base/common/lifecycle.ts";
 import { removeAnsiEscapeCodes } from "../../../../base/common/strings.ts";
+import { readSuggestFilterOptions } from "../../../../editor/contrib/suggest/browser/completionModel.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { type MenuService, MenuServiceDIToken } from "../../../../platform/actions/common/menuService.ts";
 import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -249,6 +250,7 @@ export class Repl extends Component implements IContextKeyContributor {
                     history: () => state.get(HISTORY_STORAGE_KEY),
                     historySuggestions: () => configuration.get("debug.console.historySuggestions"),
                     acceptOnEnter: () => configuration.get("debug.console.acceptSuggestionOnEnter") === "on",
+                    filterOptions: () => readSuggestFilterOptions(configuration),
                 },
                 () => layout.mainContainer,
             ),

@@ -16,7 +16,7 @@
     "src/vs/platform/configuration/common/inMemoryConfigurationService.ts": 1,
     "src/vs/platform/extensionManagement/node/extensionInstaller.ts": 1,
     "src/vs/platform/files/node/chokidarFileWatcher.ts": 1,
-    "src/vs/platform/hover/browser/hoverElement.ts": 2,
+    "src/vs/platform/hover/browser/hoverElement.ts": 1,
     "src/vs/workbench/api/browser/extensionTreeView.ts": 1,
     "src/vs/workbench/api/browser/notificationExtensionAdapter.ts": 1,
     "src/vs/workbench/api/common/taskIdentity.ts": 1,

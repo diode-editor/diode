@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { splitMarkdownSections, stripMarkdown } from "./markdownPlainText.ts";
+import {
+    containsMarkdownLink,
+    splitMarkdownSections,
+    splitMarkdownSectionsLinked,
+    stripMarkdown,
+    stripMarkdownLinked,
+} from "./markdownPlainText.ts";
 
 /** What ShellCheck 0.48.4 sends with `shellcheck.markdownDiagnostics` (src/markdown-diagnostics.ts). */
 const SHELLCHECK_HEADER =
@@ -209,5 +215,123 @@ describe("splitMarkdownSections — sections by thematic break", () => {
 
     it("sections are stripped separately", () => {
         expect(splitMarkdownSections("**a**\n\n---\n\n[b](https://x)")).toEqual(["a", "b"]);
+    });
+});
+
+describe("stripMarkdownLinked — links kept as nodes", () => {
+    it("a link is a node with its stripped label; the text around it is stripped as usual", () => {
+        expect(
+            stripMarkdownLinked("**see** [the *docs*](https://x.dev/a) and [run](command:a.b?%5B1%5D) `[no](link)`"),
+        ).toEqual([
+            "see ",
+            { label: "the docs", href: "https://x.dev/a" },
+            " and ",
+            { label: "run", href: "command:a.b?%5B1%5D" },
+            " [no](link)",
+        ]);
+    });
+
+    it("the href is its first word: a title is dropped, `<…>` unwrapped, entities and escapes decoded", () => {
+        expect(
+            stripMarkdownLinked('[a](https://x.dev "Title") [b](<file:///a b.ts>) [c](https://x.dev/?a=1&amp;b=\\_2)'),
+        ).toEqual([
+            { label: "a", href: "https://x.dev" },
+            " ",
+            { label: "b", href: "file:///a b.ts" },
+            " ",
+            { label: "c", href: "https://x.dev/?a=1&b=_2" },
+        ]);
+    });
+
+    it("spaces around the target are not part of it; `<…>` counts only at its start", () => {
+        expect(stripMarkdownLinked("[a]( https://x ) [b](https://y?q=<1>)")).toEqual([
+            { label: "a", href: "https://x" },
+            " ",
+            { label: "b", href: "https://y?q=<1>" },
+        ]);
+    });
+
+    it("an image, an escaped bracket and stray control characters are text", () => {
+        expect(stripMarkdownLinked("![alt](https://x.dev/i.png) \\[x](y) a\u0001b\u00030\u0002")).toEqual([
+            "!alt [x](y) ab0",
+        ]);
+    });
+
+    it("one level of balanced parentheses in the target and brackets in the label belong to the link", () => {
+        expect(stripMarkdownLinked("[Wiki](https://w/Foo_(bar)) [a [b] c](https://x) end")).toEqual([
+            { label: "Wiki", href: "https://w/Foo_(bar)" },
+            " ",
+            { label: "a [b] c", href: "https://x" },
+            " end",
+        ]);
+        expect(stripMarkdown("[Wiki](https://w/Foo_(bar)) [a [b] c](https://x)")).toBe("Wiki a [b] c");
+        expect(stripMarkdownLinked("[a [bc] d](https://x)")).toEqual([{ label: "a [bc] d", href: "https://x" }]);
+    });
+
+    it("plain text is one node, an empty value none", () => {
+        expect(stripMarkdownLinked("just text")).toEqual(["just text"]);
+        expect(stripMarkdownLinked("  ")).toEqual([]);
+    });
+});
+
+describe("splitMarkdownSectionsLinked", () => {
+    it("sections as in splitMarkdownSections, each with its links", () => {
+        expect(splitMarkdownSectionsLinked("[a](https://a)\n\n---\n\ntext [b](https://b)", undefined)).toEqual([
+            [{ label: "a", href: "https://a" }],
+            ["text ", { label: "b", href: "https://b" }],
+        ]);
+    });
+
+    it.each([
+        [undefined, ["run", " ", "web"]],
+        [false, ["run", " ", "web"]],
+        [true, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
+        [{ enabledCommands: ["a.b"] }, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
+        [{ enabledCommands: ["a"] }, ["run", " ", "web"]],
+        [true, ["run", " ", "web"], "[run](/command:a.b) [web](commands:x)"],
+        [{ enabledCommands: ["a.b"] }, [{ label: "run", href: "COMMAND:a.b" }], "[run](COMMAND:a.b)"],
+    ])(
+        "trust %j: which command links stay links; a link of another scheme never does",
+        (trust, nodes, value?: string) => {
+            expect(splitMarkdownSectionsLinked(value ?? "[run](command:a.b?%5B1%5D) [web](ftp://x)", trust)).toEqual([
+                nodes,
+            ]);
+        },
+    );
+
+    it("http(s), mailto and file links stay links whatever the trust; a link without a scheme is text", () => {
+        expect(
+            splitMarkdownSectionsLinked(
+                "[a](HTTP://x) [b](https://x) [c](mailto:x@y) [d](file:///x) [e](x.md) [f](/http://x)",
+                false,
+            ),
+        ).toEqual([
+            [
+                { label: "a", href: "HTTP://x" },
+                " ",
+                { label: "b", href: "https://x" },
+                " ",
+                { label: "c", href: "mailto:x@y" },
+                " ",
+                { label: "d", href: "file:///x" },
+                " ",
+                "e",
+                " ",
+                "f",
+            ],
+        ]);
+    });
+});
+
+describe("containsMarkdownLink — upstream's naive check", () => {
+    it.each([
+        ["[a](b)", true],
+        ["x](", true],
+        ["<a href='x'>x</a>", true],
+        ["[a] (b)", false],
+        ["<a>", false],
+        ["plain", false],
+    ])("%j → %s", (value, expected) => {
+        expect(containsMarkdownLink(value)).toBe(expected);
     });
 });

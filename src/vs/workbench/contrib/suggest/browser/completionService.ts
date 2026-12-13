@@ -54,6 +54,10 @@ import {
     snippetVariablesNow,
     withSnippetVariables,
 } from "../../../../editor/contrib/snippet/browser/snippetVariables.ts";
+import {
+    createCompletionMatcher,
+    readSuggestFilterOptions,
+} from "../../../../editor/contrib/suggest/browser/completionModel.ts";
 import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -452,6 +456,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.autoSession = auto;
 
         const view = this.component.view;
+        // Read on every open: a settings change applies to the next popup without a restart.
+        view.matcher = createCompletionMatcher(readSuggestFilterOptions(this.configuration, editor.languageId));
         const snippetGroup = SNIPPET_SORT_GROUPS[snippetSuggestions] ?? 0;
         view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);

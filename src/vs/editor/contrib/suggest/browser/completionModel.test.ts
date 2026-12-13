@@ -1,8 +1,12 @@
-import type { CompletionListItem } from "@tuidom/elements/completionlist/completionListElement";
+import type { CompletionListItem, CompletionMatch } from "@tuidom/elements/completionlist/completionListElement";
 import { CompletionListElement } from "@tuidom/elements/completionlist/completionListElement";
 import { describe, expect, it } from "vitest";
 
-import { createCompletionMatcher, SUGGEST_FILTER_DEFAULTS as DEFAULTS } from "./completionModel.ts";
+import type { ICompletionMatcherOptions } from "./completionModel.ts";
+import { createCompletionMatcher } from "./completionModel.ts";
+
+/** The upstream defaults of `editor.suggest.filterGraceful` and `editor.suggest.matchOnWordStartOnly`. */
+const DEFAULTS: ICompletionMatcherOptions = { filterGraceful: true, matchOnWordStartOnly: true };
 
 /** The list as the popup orders it, with the upstream defaults. */
 function filtered(items: readonly CompletionListItem[], word: string): string[] {
@@ -18,8 +22,18 @@ const OS_ITEMS = ["PathLike", "path", "O_PATH", "fspath", "pardir", "pathsep", "
     (label) => ({ label, sortText: `0.9999.${label}` }),
 );
 
+function match(word: string, item: CompletionListItem, candidateCount = 1, options = DEFAULTS): CompletionMatch | null {
+    const result = createCompletionMatcher(options)(word, candidateCount)(item);
+    // The matcher answers a CompletionMatch for every non-blank word.
+    return typeof result === "number" ? { score: result, highlights: [] } : result;
+}
+
 const score = (word: string, label: string, candidateCount = 1, options = DEFAULTS): number | null =>
-    createCompletionMatcher(options)(word, candidateCount)({ label });
+    match(word, { label }, candidateCount, options)?.score ?? null;
+
+/** The highlight ranges as `[start, end)` pairs. */
+const highlights = (word: string, item: CompletionListItem, options = DEFAULTS): number[][] | undefined =>
+    match(word, item, 1, options)?.highlights.map((range) => [range.start, range.end]);
 
 describe("createCompletionMatcher — upstream suggest order", () => {
     it("`pa` puts word-start matches first, drops mid-word ones, keeps O_PATH at the bottom", () => {
@@ -79,6 +93,14 @@ describe("createCompletionMatcher — upstream suggest order", () => {
         expect(score("pa", "fspath", 1, { filterGraceful: true, matchOnWordStartOnly: false })).not.toBeNull();
     });
 
+    it("matchOnWordStartOnly off: `con` finds description below console and Context", () => {
+        const list = new CompletionListElement();
+        list.matcher = createCompletionMatcher({ filterGraceful: true, matchOnWordStartOnly: false });
+        list.setItems(["description", "console", "Context"].map((label) => ({ label })));
+        list.setFilter("con");
+        expect(list.items.map((item) => item.label)).toEqual(["console", "Context", "description"]);
+    });
+
     it("an item with filterText matches and scores by it, its label is ignored", () => {
         const items = [
             { label: "getTime", filterText: ".getTime" },
@@ -114,5 +136,43 @@ describe("createCompletionMatcher — upstream suggest order", () => {
     it("leading whitespace of the word is skipped", () => {
         expect(score(" \tpa", "path")).toBeGreaterThan(0);
         expect(score(" \tpa", "fspath")).toBeNull();
+    });
+});
+
+describe("createCompletionMatcher — label highlights (upstream createMatches)", () => {
+    it("`gEBI` highlights ge, B and I in getElementById", () => {
+        expect(highlights("gEBI", { label: "getElementById" })).toEqual([
+            [0, 2],
+            [10, 11],
+            [12, 13],
+        ]);
+    });
+
+    it("`pa` highlights PA in O_PATH and pa at the start of path", () => {
+        expect(highlights("pa", { label: "O_PATH" })).toEqual([[2, 4]]);
+        expect(highlights("pa", { label: "path" })).toEqual([[0, 2]]);
+    });
+
+    it("a filterText other than the label ranks by itself and highlights by anyScore over the label", () => {
+        const item = { label: "getTime", filterText: ".getTime" };
+        expect(highlights(".ge", item)).toEqual([[0, 2]]);
+        expect(match(".ge", item)?.score).toBe(match(".ge", { label: ".getTime" })?.score);
+    });
+
+    it("a filterText equal to the label but for case keeps the match's own highlights", () => {
+        // The forgiven typo highlights the whole label; anyScore over the label would not forgive it.
+        expect(highlights("gteTime", { label: "getTime", filterText: "GETTIME" })).toEqual([[0, 7]]);
+        expect(highlights("gteTime", { label: "getTime", filterText: "_getTime" })).toEqual([
+            [1, 2],
+            [3, 7],
+        ]);
+    });
+
+    it("a filterText match whose label anyScore misses is kept, without highlights", () => {
+        expect(highlights("zz", { label: "abc", filterText: "zz" })).toEqual([]);
+    });
+
+    it("leading whitespace of the word does not shift the highlights", () => {
+        expect(highlights(" \tpa", { label: "path" })).toEqual([[0, 2]]);
     });
 });

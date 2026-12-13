@@ -6,8 +6,9 @@ import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { ButtonElement } from "@tuidom/elements/button/buttonElement";
 import { wrapText } from "@tuidom/elements/completionlist/completionDetailsElement";
 
+import { type ILinkedSegment, linkAtColumn, wrapLinked } from "../../../../platform/hover/browser/linkedLines.ts";
 import type { ILinkTarget } from "../../../services/opener/browser/openerService.ts";
-import { drawLinkedLine, type ILinkedSegment, linkAtColumn, LinkElement, wrapLinked } from "../../linkElement.ts";
+import { drawLinkedLine, LinkElement } from "../../linkElement.ts";
 
 /** What a button or a link runs: a command by id (`[label](command:id)` in upstream `viewsWelcome`), or a URL. */
 export type IViewWelcomeTarget = ILinkTarget;

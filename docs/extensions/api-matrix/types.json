@@ -4729,7 +4729,7 @@
     },
     "StatusBarItem.tooltip": {
       "class": "ok",
-      "note": "markdown as plain text, links not clickable"
+      "note": "markdown as plain text with clickable links (command: only when trusted)"
     },
     "SymbolInformation": {
       "class": "ok"
