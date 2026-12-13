@@ -600,10 +600,17 @@ describe("DecorationsCustomer — before/after attachments", () => {
         h.changeTheme(ColorThemeKind.Light);
         expect(h.textFor("/a.ts")[0].before).toStrictEqual({ kind: "swatch", color: packRgb(0, 0, 0) });
 
-        const colorOnly = await withRanges({ after: { color: "blue", borderColor: "#ggg" } }, [
+        const colorOnly = await withRanges({ after: { contentText: "", color: "blue", borderColor: "#ggg" } }, [
             { range: span(0, 1, 2) },
         ]);
         expect(colorOnly.textFor("/a.ts")[0].after).toStrictEqual({ kind: "swatch", color: packRgb(0, 0, 255) });
+    });
+
+    it("[api:window.createTextEditorDecorationType] no contentText draws nothing whatever its colors (Vim's search highlight)", async () => {
+        const h = await withRanges({ after: { color: "transparent", backgroundColor: "red" } }, [
+            { range: span(0, 1, 2) },
+        ]);
+        expect(h.textFor("/a.ts")).toStrictEqual([]);
     });
 
     it("no text and no color — nothing is drawn, also with a blank contentText or an unparsable color", async () => {

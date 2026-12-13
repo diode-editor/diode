@@ -100,6 +100,14 @@ import {
 import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
 import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
+import {
+    searchFooWithoutSwatch,
+    typeVimKeys,
+    VIM_ID,
+    VIM_LINES,
+    waitForVimMode,
+    writeVimProject,
+} from "../helpers/vimFixture.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
 import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
@@ -2544,6 +2552,41 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     intervalMs: 200,
                 });
                 await hoverCsvLint(session);
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx", universal: the stock Vim, pure JS. It starts in Normal mode (`-- NORMAL --`, a block
+        // caret) and takes printable keys through its override of the `type` command: `jdd` deletes line 2, `:w`
+        // writes the file, `/foo` + `n` finds the second match. Its search highlight (`after` with only a background)
+        // draws no swatch.
+        id: VIM_ID,
+        expectFiles: ["package.json", "out/extension.js"],
+        timeoutMs: 120_000,
+        run: async (ctx) => {
+            const file = writeVimProject(join(ctx.root, "vim-project"));
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            const { session } = app;
+            try {
+                await session.waitForText((t) => t.includes(VIM_LINES[0]), { timeoutMs: 40_000 });
+                await waitForVimMode(session, "NORMAL");
+
+                await typeVimKeys(session, "jdd");
+                await session.waitForText((t) => !t.includes(VIM_LINES[1]) && t.includes(VIM_LINES[2]));
+                await typeVimKeys(session, ":w");
+                await session.key("Enter");
+                const saved = `${VIM_LINES.filter((_, i) => i !== 1).join("\n")}\n`;
+                await waitUntil(() => readFileSync(file, "utf8"), (text) => text === saved, {
+                    describe: "notes.txt written without line 2",
+                    timeoutMs: 20_000,
+                });
+
+                await searchFooWithoutSwatch(session);
+                await session.key("Enter");
+                await typeVimKeys(session, "n");
+                await session.waitForText((t) => t.includes("match 2 of 2"));
             } finally {
                 await app.dispose();
             }

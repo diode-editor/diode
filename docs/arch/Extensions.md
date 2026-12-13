@@ -1148,7 +1148,9 @@
   диспетчер кейбиндов (`keyboard`: стрелки у нас исполняются командами, но для расширения это
   Keyboard, как в VS Code), обработчик `commands.executeCommand` от расширения (`command`).
   Снимается источник СИНХРОННО в `EditorOptionsServiceAdapter` (в отложенном флаше коалесинга
-  область жеста уже закрыта), вложенная область не перебивает внешнюю. Неразмеченный жест
+  область жеста уже закрыта), вложенная область не перебивает внешнюю — кроме команды `type`: она, как
+  `trigger('keyboard', Handler.Type)` эталона, всегда `keyboard` (`overrideCursorChangeSource`), и набор через
+  `default:type` расширение видит как Keyboard. Неразмеченный жест
   (undo/redo, find, фолдинг, программная правка) едет без поля — `kind: undefined` upstream
   объявляет явно. Плоского «протащить причину через пять сигнатур» не делаем: у потребителя один, и
   ambient-область дешевле. Второй источник — **вкладка, ставшая видимой**
@@ -2019,8 +2021,9 @@ key) и шлёт хосту RPC-нотификации, сериализуя `Th
 (`Dark`/`HighContrast` → `dark`, `Light`/`HighContrastLight` → `light`, `IThemeColorResolver.kind()`), иначе базовое
 поле; `ThemeColor` резолвит `IThemeColorResolver`. `before`/`after` диапазона — слияние по полям «тип ⊕ ветка типа ⊕
 `renderOptions` диапазона ⊕ его ветка», позднее побеждает (как подтип `.sub.parent::before` эталона,
-`setDecorationsByType`). Пустой или пробельный `contentText` с цветом (`backgroundColor`, иначе `borderColor`, иначе
-`color`) — свотч `■ ` (как у `ColorDetector`; бокс 0.8em с рамкой клетке не нарисовать); непустой — первая строка без
+`setDecorationsByType`). Без `contentText` у псевдоэлемента эталона нет `content` — ничего не рисуется при любых
+цветах (подсветка поиска Vim: `after` с одним фоном). Пустой или пробельный `contentText` с цветом
+(`backgroundColor`, иначе `borderColor`, иначе `color`) — свотч `■ ` (как у `ColorDetector`; бокс 0.8em с рамкой клетке не нарисовать); непустой — первая строка без
 управляющих символов (`\t` → пробел) со своими `color`/`backgroundColor` и атрибутами (`fontStyle`, `fontWeight`,
 `textDecoration` — тот же разбор, что у текста диапазона ниже, итог — `style` вставки); ни текста, ни цвета — ничего.
 Длины `margin` и `width` вставки — в ячейки (`cellsOf`): `Nch` → N, `Nem`/`Nrem` → 2·N, `Npx` → N/8, с округлением;
