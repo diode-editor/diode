@@ -1,5 +1,10 @@
 import type { CodeLensCommand } from "../../../editor/common/languages/iCodeLensSource.ts";
-import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
+import {
+    EDITOR_SCROLL_UNITS,
+    type EditorScrollUnit,
+    type IEditorScrollArgs,
+} from "../../../editor/common/viewModel/editorViewState.ts";
+import { type CommandAction, HIDDEN_FROM_PALETTE } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import { CommandRegistryDIToken } from "../../../platform/commands/common/commandRegistry.ts";
 import { parseChord, parseKeybinding } from "../../../platform/keybinding/common/keybindingRegistry.ts";
@@ -276,13 +281,14 @@ export const cursorPageUpSelectAction: CommandAction = {
     },
 };
 
+/** Upstream `scrollLineUp`: `editorScroll` up by one wrapped line. */
 export const scrollLineUpAction: CommandAction = {
     id: "scrollLineUp",
     title: "Scroll Line Up",
     keybinding: parseKeybinding("ctrl+up"),
     when: "textViewFocus",
     run(accessor) {
-        accessor.get(EditorServiceDIToken).getActiveViewState()?.scrollLineUp();
+        accessor.get(EditorServiceDIToken).getActiveViewState()?.editorScroll(scrollOneLine(-1));
     },
 };
 
@@ -292,7 +298,114 @@ export const scrollLineDownAction: CommandAction = {
     keybinding: parseKeybinding("ctrl+down"),
     when: "textViewFocus",
     run(accessor) {
-        accessor.get(EditorServiceDIToken).getActiveViewState()?.scrollLineDown();
+        accessor.get(EditorServiceDIToken).getActiveViewState()?.editorScroll(scrollOneLine(1));
+    },
+};
+
+function scrollOneLine(direction: 1 | -1): IEditorScrollArgs {
+    return { direction, unit: "wrappedLine", value: 1, revealCursor: false, select: false };
+}
+
+interface IRawEditorScrollArgs {
+    readonly to: string;
+    readonly by?: string;
+    readonly value?: number;
+    readonly revealCursor?: boolean;
+    readonly select?: boolean;
+}
+
+/** Upstream `isEditorScrollArgs`, the constraint its command service checks before the command runs. */
+function isEditorScrollArgs(arg: unknown): arg is IRawEditorScrollArgs {
+    if (typeof arg !== "object" || arg === null) return false;
+    const { to, by, value, revealCursor } = arg as Record<string, unknown>;
+    return (
+        typeof to === "string" &&
+        (by === undefined || typeof by === "string") &&
+        (value === undefined || typeof value === "number") &&
+        (revealCursor === undefined || typeof revealCursor === "boolean")
+    );
+}
+
+const VERTICAL_SCROLL_UNITS: ReadonlySet<string> = new Set(EDITOR_SCROLL_UNITS);
+
+/** Upstream `validateConstraint` message. */
+function illegalArgument(): Error {
+    return new Error(
+        "argument does not match one of these constraints: arg instanceof constraint, arg.constructor === constraint, nor constraint(arg) === true",
+    );
+}
+
+/**
+ * Upstream `editorScroll` (`EditorScroll_.parse`): `by` defaults to `wrappedLine`, `value` to 1. Up and down take
+ * the vertical units, left and right only `column`; another pair, or an unknown `to`, does nothing.
+ * Like upstream, no title in the palette and no default key: for `keybindings.json` and extensions (vim).
+ */
+export const editorScrollAction: CommandAction = {
+    id: "editorScroll",
+    title: "Scroll Editor",
+    menus: HIDDEN_FROM_PALETTE,
+    run(accessor, ...args) {
+        // Upstream checks only the arguments given: none parse as no direction, which does nothing.
+        if (args.length === 0) return;
+        if (!isEditorScrollArgs(args[0])) throw illegalArgument();
+        const raw = args[0];
+        const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
+        if (editor === null) return;
+        const by = raw.by ?? "wrappedLine";
+        // Upstream `Math.floor(args.value || 1)`: 0 and NaN mean one; a negative value scrolls the other way.
+        const value = Math.floor(Number(raw.value) || 1);
+        if ((raw.to === "left" || raw.to === "right") && by === "column") {
+            editor.scrollHorizontally((raw.to === "left" ? -1 : 1) * value);
+            return;
+        }
+        if ((raw.to !== "up" && raw.to !== "down") || !VERTICAL_SCROLL_UNITS.has(by)) return;
+        editor.viewState.editorScroll({
+            direction: (raw.to === "down") === value > 0 ? 1 : -1,
+            unit: by as EditorScrollUnit,
+            value: Math.abs(value),
+            revealCursor: raw.revealCursor === true,
+            select: raw.select === true,
+        });
+    },
+};
+
+interface IRawRevealLineArgs {
+    readonly lineNumber: number | string;
+    readonly at?: string;
+}
+
+/** Upstream `isRevealLineArgs`. */
+function isRevealLineArgs(arg: unknown): arg is IRawRevealLineArgs {
+    if (typeof arg !== "object" || arg === null) return false;
+    const { lineNumber, at } = arg as Record<string, unknown>;
+    return (
+        (typeof lineNumber === "number" || typeof lineNumber === "string") &&
+        (at === undefined || typeof at === "string")
+    );
+}
+
+/**
+ * Upstream `revealLine`: `lineNumber` is 0-based, a number or a numeric string, clamped to the document; `at` is
+ * `top`, `center` or `bottom`, anything else scrolls just enough. The cursor stays; a line in a collapsed fold shows
+ * its header. No title in the palette and no default key, as upstream.
+ */
+export const revealLineAction: CommandAction = {
+    id: "revealLine",
+    title: "Reveal Line",
+    menus: HIDDEN_FROM_PALETTE,
+    run(accessor, ...args) {
+        if (args.length > 0 && !isRevealLineArgs(args[0])) throw illegalArgument();
+        const raw = (args[0] ?? { lineNumber: 0 }) as IRawRevealLineArgs;
+        const viewState = accessor.get(EditorServiceDIToken).getActiveViewState();
+        if (viewState === null) return;
+        // A string that is not a number reveals nothing.
+        const parsed = typeof raw.lineNumber === "number" ? raw.lineNumber : Number.parseInt(raw.lineNumber, 10);
+        if (Number.isNaN(parsed)) return;
+        const line = Math.min(viewState.document.lineCount - 1, Math.max(0, Math.floor(parsed)));
+        viewState.revealLineByType(
+            line,
+            raw.at === "top" || raw.at === "center" || raw.at === "bottom" ? raw.at : "default",
+        );
     },
 };
 

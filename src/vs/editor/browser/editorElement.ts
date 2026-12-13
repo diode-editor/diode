@@ -1734,9 +1734,8 @@ export class EditorElement extends TUIElement implements IScrollable {
      */
     public scrollTo(left: number, top: number): void {
         const viewState = this.viewState;
-        const maxScrollTop = Math.max(0, viewState.getViewLineCount() - viewState.viewportHeight);
         const maxScrollLeft = Math.max(0, this.contentWidth - viewState.viewportWidth);
-        viewState.scrollTop = Math.min(maxScrollTop, Math.max(0, top));
+        viewState.scrollTop = Math.min(viewState.maxScrollTop, Math.max(0, top));
         // The setters fire onDidChangeView, which marks the frame dirty.
         viewState.scrollLeft = Math.min(maxScrollLeft, Math.max(0, left));
     }

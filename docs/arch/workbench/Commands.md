@@ -188,6 +188,14 @@ EOL); экшены фич — `contrib/<f>/browser/*Actions.ts`. Как они �
   неудаче — `revertSoft`, закрытие без диалога) — `browser/actions/tabActions.ts`;
   `editor.action.goToDeclaration` — алиас `revealDefinition` без заголовка, как
   `registerCommandAlias` эталона, — `GoToLocationsCommandContribution`.
+- `editorScroll` и `revealLine` (#1385: vim зовёт их на `Ctrl+E/Y/D/U/F/B` и `zt`/`zz`/`zb`) —
+  `browser/actions/editorActions.ts`, без заголовка в палитре и без клавиш, как в эталоне;
+  разбор аргументов и проверка `constraint` эталона — там же, расчёт — `EditorViewState.editorScroll`
+  и `revealLineByType`. `scrollLineUp`/`scrollLineDown` — тот же `editorScroll` на одну строку
+  экрана. Страница — высота окна минус строка, как у `cursorPageDown` (в эталоне минус две);
+  `revealCursor` держит каретку на `cursorSurroundingLines` от краёв, как наш reveal, и на
+  верхней строке документа без отступа; `by: "editor"` вниз — конец документа (эталон считает
+  `lineCount − pageSize` в модельных строках, при переносе это не конец).
 - `browser/actions/editorActions.ts`, `codelens.showLensesInCurrentLine` — quick pick
   с титулами линз строки каретки, `when: textInputFocus && editorHasCodeLensProvider`,
   без клавиши, как в эталоне; нет линз — пикер не открывается. Выполнение и тост об

@@ -562,6 +562,11 @@ export class EditorComponent extends Component {
         this.editorViewState.scrollLeft = scrollLeft;
     }
 
+    /** Upstream `editorScroll` by columns: clamped to the widest line seen, as the wheel and the scrollbar are. */
+    public scrollHorizontally(columns: number): void {
+        this.editor.scrollTo(this.editorViewState.scrollLeft + columns, this.editorViewState.scrollTop);
+    }
+
     /**
      * A setter, not a field: `applyEditorStyle` also runs when `EditorElement` is
      * recreated (reload from disk), so the chosen background survives that.
