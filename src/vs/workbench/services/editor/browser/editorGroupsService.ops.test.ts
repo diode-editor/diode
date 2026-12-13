@@ -233,6 +233,38 @@ describe("EditorGroupsService — strip operations", () => {
             expect(logs).toEqual(["new group refused — not enough space"]);
         });
 
+        it("into a given group: the tab moves there and takes focus", () => {
+            const { service } = setup();
+            const left = service.activeGroup;
+            open(left, "keep");
+            const moved = open(left, "moved");
+            const right = service.newGroup("after", { focus: false })!;
+            open(right, "tail");
+            service.focusGroup(left.id, { focus: false });
+
+            service.moveActiveEditorToGroup(right);
+
+            expect(right.getPanes().map((pane) => pane.label)).toEqual(["tail", "moved"]);
+            expect(service.activeGroup).toBe(right);
+            expect(moved.focused).toBe(1);
+        });
+
+        it("into its own group: the strip stays as it is, only focus lands on the group", () => {
+            const { service, focusedGroups } = setup();
+            const group = service.activeGroup;
+            const first = open(group, "first");
+            open(group, "second");
+            group.activateTab(0, { focus: false });
+
+            service.moveActiveEditorToGroup(group, { focus: false });
+            expect(focusedGroups).toEqual([]);
+            expect(group.getPanes()[0]).toBe(first);
+
+            service.moveActiveEditorToGroup(group);
+            expect(group.getPanes()[0]).toBe(first);
+            expect(focusedGroups).toEqual([group]);
+        });
+
         it("focus: false when moving to a new neighbour: focus stays", () => {
             const { service } = setup();
             const moved = open(service.activeGroup, "moved");

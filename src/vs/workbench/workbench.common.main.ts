@@ -88,9 +88,13 @@ import {
 import {
     closePanelAction,
     decreaseSidebarWidthAction,
+    decreaseViewHeightAction,
     decreaseViewSizeAction,
+    decreaseViewWidthAction,
     increaseSidebarWidthAction,
+    increaseViewHeightAction,
     increaseViewSizeAction,
+    increaseViewWidthAction,
     resetSidebarWidthAction,
     revealActiveFileInExplorerAction,
     showExplorerAction,
@@ -105,13 +109,22 @@ import {
     listFocusPageUpAction,
 } from "./browser/actions/listActions.ts";
 import { MENUBAR_SUBMENUS, menuItemsOfAction } from "./browser/actions/menuContributions.ts";
-import { navigateBackAction, navigateForwardAction } from "./browser/actions/navigationActions.ts";
+import {
+    navigateBackAction,
+    navigateDownAction,
+    navigateForwardAction,
+    navigateLeftAction,
+    navigateRightAction,
+    navigateUpAction,
+} from "./browser/actions/navigationActions.ts";
 import { clearNotificationsAction, focusNotificationAction } from "./browser/actions/notificationActions.ts";
 import {
     closeActiveEditorAction,
     keepEditorAction,
+    lastEditorInGroupAction,
     nextEditorAction,
     nextEditorInGroupAction,
+    openEditorAtIndexAction,
     openPreviousRecentlyUsedEditorInGroupAction,
     previousEditorAction,
     previousEditorInGroupAction,
@@ -527,6 +540,10 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     listFocusLastAction,
     navigateBackAction,
     navigateForwardAction,
+    navigateLeftAction,
+    navigateRightAction,
+    navigateUpAction,
+    navigateDownAction,
     nextEditorAction,
     nextEditorInGroupAction,
     previousEditorAction,
@@ -534,6 +551,8 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     openPreviousRecentlyUsedEditorInGroupAction,
     closeActiveEditorAction,
     revertAndCloseActiveEditorAction,
+    openEditorAtIndexAction,
+    lastEditorInGroupAction,
     keepEditorAction,
     ...TAB_CLOSE_ACTIONS,
     ...EDITOR_GROUP_ACTIONS,
@@ -571,6 +590,10 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     resetSidebarWidthAction,
     increaseViewSizeAction,
     decreaseViewSizeAction,
+    increaseViewWidthAction,
+    decreaseViewWidthAction,
+    increaseViewHeightAction,
+    decreaseViewHeightAction,
     togglePanelAction,
     closePanelAction,
     toggleProblemsAction,

@@ -205,4 +205,37 @@ describe("EditorGroup", () => {
         group.endMruCycle();
         expect(group.getMruOrder()[0] === panes[0]).toBe(true);
     });
+
+    it("moveTab reorders the strip, the active tab follows its pane and MRU stays", () => {
+        const { group, panes } = groupWith("/a.ts", "/b.ts", "/c.ts");
+        group.activateTab(1);
+        group.activateTab(2);
+        let editorsFired = 0;
+        let activeFired = 0;
+        group.onDidChangeEditors(() => editorsFired++);
+        group.onDidChangeActivePane(() => activeFired++);
+        const mru = group.getMruOrder();
+
+        group.moveTab(2, 0);
+
+        expect(group.getPanes()).toEqual([panes[2], panes[0], panes[1]]);
+        expect(group.activeIndex).toBe(0);
+        expect(group.getMruOrder()).toEqual(mru);
+        expect([editorsFired, activeFired]).toEqual([1, 0]);
+
+        // Moving another tab past the active one shifts the active index with it.
+        group.moveTab(2, 0);
+        expect(group.getPanes()).toEqual([panes[1], panes[2], panes[0]]);
+        expect(group.activeIndex).toBe(1);
+    });
+
+    it("moveTab onto its own place changes nothing and fires nothing", () => {
+        const { group } = groupWith("/a.ts", "/b.ts");
+        let editorsFired = 0;
+        group.onDidChangeEditors(() => editorsFired++);
+
+        group.moveTab(1, 1);
+
+        expect(editorsFired).toBe(0);
+    });
 });

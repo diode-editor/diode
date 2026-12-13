@@ -1,4 +1,4 @@
-import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
+import { type CommandAction, HIDDEN_FROM_PALETTE } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import type { ServiceAccessor } from "../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../platform/keybinding/common/keybindingRegistry.ts";
@@ -174,6 +174,31 @@ export const closeActiveEditorAction: CommandAction = {
         // By address, not the focus-aware `getActiveEditor()`: with focus in the panel it would
         // return Output (never modified), and a modified tab would close silently.
         void service.closeEditor(target.group, target.index);
+    },
+};
+
+/**
+ * Upstream `openEditorAtIndex` (vim `:tabn N`, `:b N`): the 0-based index arrives as the argument; without a number,
+ * outside the active group's tabs it does nothing. Not in the palette, as upstream.
+ */
+export const openEditorAtIndexAction: CommandAction = {
+    id: "workbench.action.openEditorAtIndex",
+    title: "View: Open Editor at Index",
+    menus: HIDDEN_FROM_PALETTE,
+    run(accessor, index) {
+        const group = accessor.get(EditorGroupsServiceDIToken).activeGroup;
+        // An empty group or an index outside the tabs activates nothing.
+        if (Number.isInteger(index)) group.activateTab(index as number);
+    },
+};
+
+export const lastEditorInGroupAction: CommandAction = {
+    id: "workbench.action.lastEditorInGroup",
+    title: "View: Open Last Editor in Group",
+    run(accessor) {
+        const group = accessor.get(EditorGroupsServiceDIToken).activeGroup;
+        // An empty group has no last tab: index -1 activates nothing.
+        group.activateTab(group.editorCount - 1);
     },
 };
 

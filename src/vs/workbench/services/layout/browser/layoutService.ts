@@ -31,6 +31,15 @@ export const LayoutServiceDIToken = token<LayoutService>("LayoutService");
 
 export type WorkbenchPart = "sidebar" | "editor" | "panel" | "auxiliarybar";
 
+export type WorkbenchDirection = "left" | "right" | "up" | "down";
+
+const PART_NEIGHBORS: Readonly<Record<WorkbenchPart, Partial<Record<WorkbenchDirection, WorkbenchPart>>>> = {
+    editor: { left: "sidebar", right: "auxiliarybar", down: "panel" },
+    panel: { left: "sidebar", right: "auxiliarybar", up: "editor" },
+    sidebar: { right: "editor" },
+    auxiliarybar: { left: "editor" },
+};
+
 type SecondarySideBarDefaultVisibility =
     | "hidden"
     | "visibleInWorkspace"
@@ -267,10 +276,45 @@ export class LayoutService extends Disposable {
                 layout.nudgeBottomPanelHeight(rows);
                 return;
             case "editor":
-                if (layout.getRightPanelVisible()) layout.nudgeRightPanelWidth(-columns);
-                else if (layout.getLeftPanelVisible()) layout.nudgeLeftPanelWidth(-columns);
-                if (layout.getBottomPanelVisible()) layout.nudgeBottomPanelHeight(-rows);
+                this.resizeEditorPart(columns, rows);
                 return;
+        }
+    }
+
+    /**
+     * Upstream `resizePart(EDITOR_PART)`: the editor grows at its neighbors' expense, as in the upstream grid —
+     * horizontally the secondary panel yields first, then the sidebar; vertically the panel. Without a visible
+     * neighbor on an axis there is nothing to take from.
+     */
+    public resizeEditorPart(columns: number, rows: number): void {
+        const layout = this.requireLayout();
+        if (layout.getRightPanelVisible()) layout.nudgeRightPanelWidth(-columns);
+        else if (layout.getLeftPanelVisible()) layout.nudgeLeftPanelWidth(-columns);
+        if (layout.getBottomPanelVisible()) layout.nudgeBottomPanelHeight(-rows);
+    }
+
+    /**
+     * Upstream `getVisibleNeighborPart` over our fixed grid: the sidebar on the left and the secondary side bar on
+     * the right run the full height, the panel sits under the editor between them. The title bar and the status
+     * bar take no focus, so they are not neighbors.
+     */
+    public getVisibleNeighborPart(part: WorkbenchPart, direction: WorkbenchDirection): WorkbenchPart | undefined {
+        const neighbor = PART_NEIGHBORS[part][direction];
+        // Stryker disable next-line ConditionalExpression: equivalent — a missing part falls through the switch of isPartVisible and reads as hidden
+        if (neighbor === undefined || !this.isPartVisible(neighbor)) return undefined;
+        return neighbor;
+    }
+
+    private isPartVisible(part: WorkbenchPart): boolean {
+        switch (part) {
+            case "sidebar":
+                return this.isSidebarVisible();
+            case "panel":
+                return this.isPanelVisible();
+            case "auxiliarybar":
+                return this.isAuxiliaryBarVisible();
+            case "editor":
+                return true;
         }
     }
 
