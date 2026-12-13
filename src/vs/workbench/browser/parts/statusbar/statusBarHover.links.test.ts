@@ -321,3 +321,24 @@ describe("StatusBarHover — links: live updates", () => {
         expect(h.hover.isOpen()).toBe(true);
     });
 });
+
+describe("StatusBarHover — links: CommonMark link syntax", () => {
+    it("balanced parentheses in the target belong to the URL (Wikipedia-style links)", () => {
+        const h = open({ value: "[Wiki](https://en.wikipedia.org/wiki/Foo_(bar)) end" });
+
+        expect(h.popup().join("\n")).toContain("Wiki end");
+        click(h, cellOf(h, "Wiki"));
+
+        expect(h.external).toEqual(["https://en.wikipedia.org/wiki/Foo_(bar)"]);
+    });
+
+    it("balanced brackets inside the label keep it one link", () => {
+        const h = open({ value: "[a [b] c](https://example.com/n)" });
+
+        expect(h.popup().join("\n")).toContain("a [b] c");
+        expect(h.popup().join("\n")).not.toContain("](");
+        click(h, cellOf(h, "c]"));
+
+        expect(h.external).toEqual(["https://example.com/n"]);
+    });
+});
