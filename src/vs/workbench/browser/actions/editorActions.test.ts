@@ -21,6 +21,7 @@ import { WorkbenchTheme } from "../../../platform/theme/common/workbenchTheme.ts
 import { UndoRedoService } from "../../../platform/undoRedo/common/undoRedoService.ts";
 import { EditorService } from "../../services/editor/browser/editorService.ts";
 import { EditorServiceDIToken } from "../../services/editor/common/editorService.ts";
+import { HistoryService, HistoryServiceDIToken } from "../../services/history/browser/historyService.ts";
 import { NotificationServiceDIToken } from "../../services/notification/browser/notificationService.ts";
 import { darkPlusTheme } from "../../services/themes/common/themes/darkPlus.ts";
 import { ThemeService } from "../../services/themes/common/themeService.ts";
@@ -39,6 +40,7 @@ import {
     cursorLeftSelectAction,
     cursorLineEndAction,
     cursorLineStartAction,
+    cursorMoveAction,
     cursorPageDownAction,
     cursorPageDownSelectAction,
     cursorPageUpAction,
@@ -477,6 +479,125 @@ describe("EditorActions — revealLine", () => {
             }).toThrow(UPSTREAM_CONSTRAINT_ERROR);
         }
         expect(editor.viewState.scrollTop).toBe(0);
+    });
+});
+
+describe("EditorActions — cursorMove", () => {
+    it("moves every cursor by the unit and the value, select extends", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.selections = [createCursorSelection(1, 2), createCursorSelection(5, 0)];
+        exec(cursorMoveAction, { to: "down", by: "line", value: 3 });
+        expect(editor.viewState.selections.map((sel) => sel.active)).toEqual([
+            { line: 4, character: 2 },
+            { line: 8, character: 0 },
+        ]);
+        exec(cursorMoveAction, { to: "right", value: 2, select: true });
+        expect(editor.viewState.selections[0]).toMatchObject({
+            anchor: { line: 4, character: 2 },
+            active: { line: 4, character: 4 },
+        });
+    });
+
+    it("value defaults to one, 0 and NaN mean one, a fraction is cut off", () => {
+        const { editor, exec } = openLong();
+        exec(cursorMoveAction, { to: "down" });
+        exec(cursorMoveAction, { to: "down", value: 0 });
+        exec(cursorMoveAction, { to: "down", value: Number.NaN });
+        expect(editor.viewState.primaryCursorLine).toBe(3);
+        exec(cursorMoveAction, { to: "down", value: 2.9 });
+        expect(editor.viewState.primaryCursorLine).toBe(5);
+        exec(cursorMoveAction, { to: "down", value: -1.5 });
+        expect(editor.viewState.primaryCursorLine).toBe(4);
+    });
+
+    it("an unknown unit is the default for the direction: document lines under wrap", () => {
+        const { editor, exec } = openEditor(["x".repeat(30), "second", "third"].join("\n"));
+        editor.viewState.viewportWidth = 10;
+        editor.viewState.wordWrap = "on";
+        exec(cursorMoveAction, { to: "down", by: "furlong" });
+        expect(editor.viewState.selections[0].active).toEqual({ line: 1, character: 0 });
+        exec(cursorMoveAction, { to: "up", by: "wrappedLine" });
+        expect(editor.viewState.selections[0].active).toEqual({ line: 0, character: 20 });
+    });
+
+    it("an unknown direction or no argument does nothing", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.selections = [createCursorSelection(5, 1)];
+        exec(cursorMoveAction, { to: "sideways" });
+        exec(cursorMoveAction);
+        expect(editor.viewState.selections).toEqual([createCursorSelection(5, 1)]);
+    });
+
+    it("rejects arguments that fail upstream's constraint, the cursors stay", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.selections = [createCursorSelection(5, 1)];
+        for (const args of [
+            null,
+            "down",
+            {},
+            { to: 1 },
+            { to: "down", by: 1 },
+            { to: "down", value: "3" },
+            { to: "down", select: "yes" },
+            { to: "down", noHistory: 1 },
+        ]) {
+            expect(() => {
+                exec(cursorMoveAction, args);
+            }).toThrow(UPSTREAM_CONSTRAINT_ERROR);
+        }
+        expect(editor.viewState.selections).toEqual([createCursorSelection(5, 1)]);
+    });
+
+    it("viewPortCenter puts the cursor in the middle of the window", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.scrollTop = 40;
+        exec(cursorMoveAction, { to: "viewPortCenter", by: "line" });
+        expect(editor.viewState.primaryCursorLine).toBe(50);
+        expect(editor.viewState.scrollTop).toBe(40);
+    });
+
+    it("noHistory keeps the move out of Go Back", () => {
+        const { ctrl, editor, exec } = openLong();
+        const history = new HistoryService(
+            {
+                getActiveEditor: () => editor,
+                openUri: () => undefined,
+                canRestore: () => true,
+                onActiveEditorChanged: () => ({ dispose: () => undefined }),
+                onDidChangeActiveEditorSelection: (listener) =>
+                    editor.viewState.onDidChangeCursorPosition(() => {
+                        listener(editor);
+                    }),
+            },
+            { activeGroup: { id: 1, getPanes: () => [] }, groups: [], focusGroup: () => undefined },
+        );
+        const commands = new CommandRegistry();
+        const accessor = new Container();
+        accessor.bind(EditorServiceDIToken, () => ctrl);
+        accessor.bind(HistoryServiceDIToken, () => history);
+        registerAction(commands, new KeybindingRegistry(), accessor, cursorMoveAction);
+
+        commands.execute("cursorMove", { to: "down", value: 50 });
+        commands.execute("cursorMove", { to: "down", value: 30, noHistory: true });
+        expect(history.getEntries().map((entry) => entry.line)).toEqual([0, 80]);
+        history.goBack();
+        expect(editor.viewState.primaryCursorLine).toBe(0);
+
+        commands.execute("cursorMove", { to: "down", value: 50, noHistory: false });
+        expect(history.getEntries().map((entry) => entry.line)).toEqual([0, 50]);
+    });
+
+    it("without an editor does nothing", () => {
+        const commands = new CommandRegistry();
+        const accessor = new Container();
+        accessor.bind(EditorServiceDIToken, () => createGroup());
+        registerAction(commands, new KeybindingRegistry(), accessor, cursorMoveAction);
+        expect(() => commands.execute("cursorMove", { to: "down", noHistory: true })).not.toThrow();
+    });
+
+    it("hidden from the palette, with no default key, as upstream", () => {
+        expect(cursorMoveAction.keybinding).toBeUndefined();
+        expect(cursorMoveAction.menus).toEqual([{ menuId: MenuId.CommandPalette, when: "false" }]);
     });
 });
 

@@ -96,6 +96,7 @@
     "cursorPageDownSelect",
     "cursorPageUp",
     "cursorPageUpSelect",
+    "cursorMove",
     "editorScroll",
     "scrollLineUp",
     "scrollLineDown",

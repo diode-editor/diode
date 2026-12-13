@@ -77,6 +77,38 @@ export interface IEditorScrollArgs {
     readonly select?: boolean;
 }
 
+/** Upstream `CursorMove.RawDirection`, every value of `to`. */
+export const CURSOR_MOVE_DIRECTIONS = [
+    "left",
+    "right",
+    "up",
+    "down",
+    "prevBlankLine",
+    "nextBlankLine",
+    "wrappedLineStart",
+    "wrappedLineEnd",
+    "wrappedLineColumnCenter",
+    "wrappedLineFirstNonWhitespaceCharacter",
+    "wrappedLineLastNonWhitespaceCharacter",
+    "viewPortTop",
+    "viewPortCenter",
+    "viewPortBottom",
+    "viewPortIfOutside",
+] as const;
+export type CursorMoveDirection = (typeof CURSOR_MOVE_DIRECTIONS)[number];
+
+/** Upstream `CursorMove.RawUnit`; without one `up`/`down` go by document lines and `left`/`right` by characters. */
+export const CURSOR_MOVE_UNITS = ["line", "wrappedLine", "character", "halfLine", "foldedLine"] as const;
+export type CursorMoveUnit = (typeof CURSOR_MOVE_UNITS)[number];
+
+/** Parsed `cursorMove` arguments. */
+export interface ICursorMoveArgs {
+    readonly to: CursorMoveDirection;
+    readonly by?: CursorMoveUnit;
+    readonly value: number;
+    readonly select: boolean;
+}
+
 /** `editor.tabSize` / `editor.insertSpaces` / `editor.detectIndentation`: a baseline for detection, not an order. */
 export interface IIndentDefaults {
     readonly tabSize?: number;
@@ -1025,33 +1057,39 @@ export class EditorViewState {
         return line;
     }
 
-    /**
-     * Upstream `findPositionInViewportIfOutside`: the cursor goes to the nearest row where {@link revealPosition}
-     * would leave the viewport alone, keeping its column. Upstream also keeps it off the last row without padding.
-     */
     private movePrimaryCursorIntoViewport(inSelectionMode: boolean): void {
-        const primary = this.selections[0];
-        const row = this.viewLineForPosition(primary.active.line, primary.active.character);
-        const margin = this.cursorMargin;
+        this.selections = [this.selectionInViewport(this.selections[0], inSelectionMode)];
+    }
+
+    /**
+     * Upstream `findPositionInViewportIfOutside`: the cursor goes to the nearest row of {@link cursorRows}, keeping its
+     * column. Upstream also keeps it off the last row without padding.
+     */
+    private selectionInViewport(sel: ISelection, inSelectionMode: boolean): ISelection {
+        const row = this.viewLineForPosition(sel.active.line, sel.active.character);
+        const { first, last } = this.cursorRows();
+        const targetRow = Math.min(last, Math.max(first, row));
+        if (targetRow === row) return sel;
+        const landing = this.landOnRow(
+            this.nearestDocRow(this.buildProjection(), targetRow),
+            Math.max(0, this.idealColumnOf(sel) - this.viewLineStartColumn(row)),
+        );
+        return this.buildSelection(sel, landing.line, landing.character, landing.idealColumn, inSelectionMode);
+    }
+
+    /**
+     * The rows where {@link revealPosition} leaves the viewport alone: inside the `cursorSurroundingLines` margins, but
+     * from the very top at the start of the document; with no margin, the whole viewport. A view zone at the top edge
+     * gives way to the document row below it: upstream counts only lines. At the bottom edge nearestDocRow looks above
+     * by itself.
+     */
+    private cursorRows(margin = this.cursorMargin): { first: number; last: number } {
         const last = this.scrollTop + this.viewportHeight - 1 - margin;
         const projection = this.buildProjection();
         let first = this.scrollTop === 0 ? 0 : this.scrollTop + margin;
-        // A view zone at the top edge gives way to the document row below it: upstream counts only lines. At the bottom
-        // edge nearestDocRow looks above by itself.
-        // Stryker disable next-line EqualityOperator: one row past `last` is clamped back to `last` below
+        // Stryker disable next-line EqualityOperator: one row past `last` is clamped back to `last` by the callers
         while (projection.docLineOfRow(first) < 0 && first < last) first++;
-        const targetRow = Math.min(last, Math.max(first, row));
-        if (targetRow === row) {
-            this.selections = [primary];
-            return;
-        }
-        const landing = this.landOnRow(
-            this.nearestDocRow(projection, targetRow),
-            Math.max(0, this.idealColumnOf(primary) - this.viewLineStartColumn(row)),
-        );
-        this.selections = [
-            this.buildSelection(primary, landing.line, landing.character, landing.idealColumn, inSelectionMode),
-        ];
+        return { first, last };
     }
 
     public getViewLineCount(): number {
@@ -1391,72 +1429,56 @@ export class EditorViewState {
     }
 
     public cursorLeft(inSelectionMode = false): void {
-        this.selections = this.selections.map((sel) => {
-            const pos = sel.active;
-            let newLine = pos.line;
-            let newChar: number;
-
-            if (pos.character > 0) {
-                const lineContent = this.document.getLineContent(pos.line);
-                const dl = this.displayLineFor(lineContent);
-                if (pos.character >= lineContent.length) {
-                    /* v8 ignore start -- the `: 0` arm is unreachable: this branch needs pos.character > 0 AND >= line length, so the line is non-empty and always has slots */
-                    newChar = dl.slots.length > 0 ? dl.slots[dl.slots.length - 1].offset : 0;
-                    /* v8 ignore stop */
-                } else {
-                    const slotIndex = dl.slotIndexAtOffset(pos.character);
-                    newChar = slotIndex > 0 ? dl.slots[slotIndex - 1].offset : 0;
-                }
-            } else if (pos.line > 0) {
-                const prevVisible = this.previousVisibleLine(pos.line);
-                /* v8 ignore start -- the else is unreachable: line 0 is always visible, so previousVisibleLine never returns -1 for a line>0 cursor */
-                if (prevVisible >= 0) {
-                    newLine = prevVisible;
-                    newChar = this.document.getLineLength(prevVisible);
-                } else {
-                    return sel;
-                }
-                /* v8 ignore stop */
-            } else {
-                return sel;
-            }
-
-            const targetDl = this.displayLineFor(this.document.getLineContent(newLine));
-            return this.buildSelection(sel, newLine, newChar, targetDl.offsetToColumn(newChar), inSelectionMode);
-        });
+        this.selections = this.selections.map((sel) =>
+            this.moveToPosition(sel, this.leftOf(sel.active), inSelectionMode),
+        );
         this.ensureCursorVisible();
     }
 
     public cursorRight(inSelectionMode = false): void {
-        this.selections = this.selections.map((sel) => {
-            const pos = sel.active;
-            const lineLen = this.document.getLineLength(pos.line);
-            let newLine = pos.line;
-            let newChar: number;
-
-            if (pos.character < lineLen) {
-                const lineContent = this.document.getLineContent(pos.line);
-                const dl = this.displayLineFor(lineContent);
-                const slotIndex = dl.slotIndexAtOffset(pos.character);
-                if (slotIndex >= 0 && slotIndex < dl.slots.length - 1) {
-                    newChar = dl.slots[slotIndex + 1].offset;
-                } else {
-                    newChar = lineLen;
-                }
-            } else {
-                const nextVisible = this.nextVisibleLine(pos.line);
-                if (nextVisible >= 0) {
-                    newLine = nextVisible;
-                    newChar = 0;
-                } else {
-                    return sel;
-                }
-            }
-
-            const targetDl = this.displayLineFor(this.document.getLineContent(newLine));
-            return this.buildSelection(sel, newLine, newChar, targetDl.offsetToColumn(newChar), inSelectionMode);
-        });
+        this.selections = this.selections.map((sel) =>
+            this.moveToPosition(sel, this.rightOf(sel.active), inSelectionMode),
+        );
         this.ensureCursorVisible();
+    }
+
+    /** One grapheme to the left, onto the end of the previous visible line from a line start; `null` at the start. */
+    private leftOf(pos: IPosition): IPosition | null {
+        if (pos.character > 0) {
+            const lineContent = this.document.getLineContent(pos.line);
+            const dl = this.displayLineFor(lineContent);
+            if (pos.character >= lineContent.length) {
+                /* v8 ignore start -- the `: 0` arm is unreachable: this branch needs pos.character > 0 AND >= line length, so the line is non-empty and always has slots */
+                return createPosition(pos.line, dl.slots.length > 0 ? dl.slots[dl.slots.length - 1].offset : 0);
+                /* v8 ignore stop */
+            }
+            const slotIndex = dl.slotIndexAtOffset(pos.character);
+            return createPosition(pos.line, slotIndex > 0 ? dl.slots[slotIndex - 1].offset : 0);
+        }
+        const prevVisible = this.previousVisibleLine(pos.line);
+        if (prevVisible < 0) return null;
+        return createPosition(prevVisible, this.document.getLineLength(prevVisible));
+    }
+
+    /** One grapheme to the right, onto the start of the next visible line from a line end; `null` at the end. */
+    private rightOf(pos: IPosition): IPosition | null {
+        const lineLen = this.document.getLineLength(pos.line);
+        if (pos.character < lineLen) {
+            const dl = this.displayLineFor(this.document.getLineContent(pos.line));
+            const slotIndex = dl.slotIndexAtOffset(pos.character);
+            const next = slotIndex >= 0 && slotIndex < dl.slots.length - 1 ? dl.slots[slotIndex + 1].offset : lineLen;
+            return createPosition(pos.line, next);
+        }
+        const nextVisible = this.nextVisibleLine(pos.line);
+        if (nextVisible < 0) return null;
+        return createPosition(nextVisible, 0);
+    }
+
+    /** `null` keeps the selection; the ideal column is the display column of the new position. */
+    private moveToPosition(sel: ISelection, pos: IPosition | null, inSelectionMode: boolean): ISelection {
+        if (pos === null) return sel;
+        const dl = this.displayLineFor(this.document.getLineContent(pos.line));
+        return this.buildSelection(sel, pos.line, pos.character, dl.offsetToColumn(pos.character), inSelectionMode);
     }
 
     /** Keeps idealColumn: vertical navigation preserves it. */
@@ -1584,18 +1606,22 @@ export class EditorViewState {
     /** idealColumn = MAX_SAFE_INTEGER makes Up/Down stick to the right edge. */
     public cursorEnd(inSelectionMode = false): void {
         this.selections = this.selections.map((sel) => {
-            const lineLen = this.document.getLineLength(sel.active.line);
-            // On a non-last fragment, go to its last grapheme: the boundary offset belongs to
-            // the next row (no cursor affinity, docs/TODO/WordWrap.md).
-            const rowEnd = this.viewLineRange(this.viewLineForPosition(sel.active.line, sel.active.character)).end;
-            if (rowEnd !== lineLen) {
-                const dl = this.displayLineFor(this.document.getLineContent(sel.active.line));
-                const target = dl.columnToOffset(dl.offsetToColumn(rowEnd) - 1);
-                return this.buildSelection(sel, sel.active.line, target, Number.MAX_SAFE_INTEGER, inSelectionMode);
-            }
-            return this.buildSelection(sel, sel.active.line, lineLen, Number.MAX_SAFE_INTEGER, inSelectionMode);
+            const row = this.viewLineForPosition(sel.active.line, sel.active.character);
+            const target = this.lastOffsetInRow(sel.active.line, row);
+            return this.buildSelection(sel, sel.active.line, target, Number.MAX_SAFE_INTEGER, inSelectionMode);
         });
         this.ensureCursorVisible();
+    }
+
+    /**
+     * The end of the line on its last row; on a non-last fragment its last grapheme: the boundary offset belongs to
+     * the next row (no cursor affinity, docs/TODO/WordWrap.md).
+     */
+    private lastOffsetInRow(line: number, row: number): number {
+        const rowEnd = this.viewLineRange(row).end;
+        if (rowEnd === this.document.getLineLength(line)) return rowEnd;
+        const dl = this.displayLineFor(this.document.getLineContent(line));
+        return dl.columnToOffset(dl.offsetToColumn(rowEnd) - 1);
     }
 
     public cursorWordLeft(inSelectionMode = false): void {
@@ -1748,6 +1774,154 @@ export class EditorViewState {
             return this.buildSelection(sel, landing.line, landing.character, landing.idealColumn, inSelectionMode);
         });
         this.ensureCursorVisible();
+    }
+
+    /**
+     * Upstream `cursorMove` (`CursorMoveCommands.simpleMove` / `viewportMove`). Every cursor moves, except for
+     * `viewPortTop`/`Center`/`Bottom`, which leave only the primary one, as upstream. A cursor that lands in a
+     * collapsed fold unfolds it, as upstream's folding controller does.
+     */
+    public cursorMove(args: ICursorMoveArgs): void {
+        const { to, select } = args;
+        if (to === "viewPortTop" || to === "viewPortCenter" || to === "viewPortBottom") {
+            const line = this.viewportLine(to, args.value);
+            const content = this.document.getLineContent(line);
+            const character = firstNonBlankOrZero(content);
+            const column = this.displayLineFor(content).offsetToColumn(character);
+            this.selections = [this.buildSelection(this.selections[0], line, character, column, select)];
+        } else {
+            this.selections = this.selections.map((sel) => this.cursorMoveOne(sel, args));
+        }
+        for (const sel of this.selections) this.ensureLineVisible(sel.active.line);
+        this.ensureCursorVisible();
+    }
+
+    private cursorMoveOne(sel: ISelection, { to, by, value, select }: ICursorMoveArgs): ISelection {
+        const pos = sel.active;
+        switch (to) {
+            case "left":
+            case "right": {
+                const row = this.viewLineRange(this.viewLineForPosition(pos.line, pos.character));
+                // Upstream `halfLine` is half the view line, whatever the value.
+                const count = by === "halfLine" ? Math.round((row.end - row.start) / 2) : value;
+                return this.moveToPosition(sel, this.characterAway(pos, to === "left" ? -1 : 1, count, row), select);
+            }
+            case "up":
+            case "down": {
+                const direction = to === "up" ? -1 : 1;
+                if (by === "wrappedLine") return this.moveByRows(sel, direction * value, select);
+                // Upstream steps a negative number of folded lines nowhere.
+                const line =
+                    by === "foldedLine"
+                        ? this.visibleLineAway(pos.line, direction, value)
+                        : Math.min(this.document.lineCount - 1, Math.max(0, pos.line + direction * value));
+                return this.moveToLine(sel, line, select);
+            }
+            case "prevBlankLine":
+                return this.buildSelection(sel, this.blankLineAway(pos.line, -1), 0, 0, select);
+            case "nextBlankLine":
+                return this.buildSelection(sel, this.blankLineAway(pos.line, 1), 0, 0, select);
+            case "viewPortIfOutside":
+                return this.selectionInViewport(sel, select);
+            default:
+                return this.moveToPosition(sel, createPosition(pos.line, this.offsetInRow(pos, to)), select);
+        }
+    }
+
+    /**
+     * Upstream `MoveOperations.moveLeft`/`moveRight` by `count`: `count - 1` graphemes within the view line, then one
+     * more step, which may cross to the neighbouring line.
+     */
+    private characterAway(
+        pos: IPosition,
+        direction: 1 | -1,
+        count: number,
+        row: { start: number; end: number },
+    ): IPosition | null {
+        const dl = this.displayLineFor(this.document.getLineContent(pos.line));
+        const slot = dl.slotIndexAtOffset(pos.character);
+        const index = (slot < 0 ? dl.slots.length : slot) + direction * (count - 1);
+        const offset = index < dl.slots.length ? dl.slots[Math.max(0, index)].offset : row.end;
+        const clipped = createPosition(pos.line, Math.min(row.end, Math.max(row.start, offset)));
+        return direction === -1 ? this.leftOf(clipped) : this.rightOf(clipped);
+    }
+
+    /** `count` screen rows, as many {@link cursorDown}s; a negative count goes up. Stops at the view edge. */
+    private moveByRows(sel: ISelection, count: number, inSelectionMode: boolean): ISelection {
+        const direction = count < 0 ? -1 : 1;
+        let position = sel.active;
+        let idealColumn = this.idealColumnOf(sel);
+        for (let i = 0; i < Math.abs(count); i++) {
+            const step = this.stepPositionVertically(position, idealColumn, direction);
+            if (step === null) break;
+            position = createPosition(step.line, step.character);
+            idealColumn = step.idealColumn;
+        }
+        return this.buildSelection(sel, position.line, position.character, idealColumn, inSelectionMode);
+    }
+
+    /** Another document line at the sticky column, which it keeps. */
+    private moveToLine(sel: ISelection, line: number, inSelectionMode: boolean): ISelection {
+        if (line === sel.active.line) return sel;
+        const idealColumn = this.idealColumnOf(sel);
+        const character = this.displayLineFor(this.document.getLineContent(line)).columnToOffset(idealColumn);
+        return this.buildSelection(sel, line, character, idealColumn, inSelectionMode);
+    }
+
+    /** Upstream `moveToPrevBlankLine`/`moveToNextBlankLine`: past the blank lines around, to the next one or the edge. */
+    private blankLineAway(from: number, direction: 1 | -1): number {
+        const edge = direction === 1 ? this.document.lineCount - 1 : 0;
+        let line = from;
+        while (line !== edge && isBlankLine(this.document.getLineContent(line))) line += direction;
+        while (line !== edge && !isBlankLine(this.document.getLineContent(line))) line += direction;
+        return line;
+    }
+
+    /** The `wrappedLine*` targets: a spot on the cursor's own screen row. */
+    private offsetInRow(pos: IPosition, to: CursorMoveDirection): number {
+        const viewLine = this.viewLineForPosition(pos.line, pos.character);
+        const { start, end } = this.viewLineRange(viewLine);
+        const content = this.document.getLineContent(pos.line);
+        const last = this.lastOffsetInRow(pos.line, viewLine);
+        const text = content.slice(start, end);
+        switch (to) {
+            case "wrappedLineStart":
+                return start;
+            case "wrappedLineEnd":
+                return last;
+            case "wrappedLineColumnCenter": {
+                const dl = this.displayLineFor(content);
+                return Math.min(last, dl.columnToOffset(dl.offsetToColumn(start + Math.round(text.length / 2))));
+            }
+            case "wrappedLineFirstNonWhitespaceCharacter":
+                return start + firstNonBlankOrZero(text);
+            default: {
+                // Upstream: right after the last non-blank character; a blank row goes to its start.
+                const trimmed = text.replace(/[ \t]+$/, "").length;
+                return trimmed === 0 ? start : Math.min(last, start + trimmed);
+            }
+        }
+    }
+
+    /**
+     * Upstream `viewportMove` over the whole lines of {@link cursorRows}: `top` and `bottom` count `value` lines from
+     * that edge, leaving out the rows of the margins so that the move does not scroll; `center` is the middle line of
+     * the whole viewport.
+     */
+    private viewportLine(to: "viewPortTop" | "viewPortCenter" | "viewPortBottom", value: number): number {
+        const projection = this.buildProjection();
+        const { first, last } = this.cursorRows(to === "viewPortCenter" ? 0 : this.cursorMargin);
+        const startLine = projection.docLineOfRow(first);
+        // A line that starts above the top row is not whole on screen: upstream counts from the next one.
+        const top = projection.startOffsetOfRow(first) > 0 ? startLine + 1 : startLine;
+        const bottom = projection.docLineOfRow(this.nearestDocRow(projection, last));
+        const line =
+            to === "viewPortTop"
+                ? Math.min(bottom, top + value - 1)
+                : to === "viewPortBottom"
+                  ? Math.max(top, bottom - value + 1)
+                  : Math.round((startLine + bottom) / 2);
+        return Math.min(this.document.lineCount - 1, Math.max(0, line));
     }
 
     public deleteRight(): IUndoElement | undefined {
@@ -2581,6 +2755,17 @@ function computeOutdentRemoval(content: string, tabSize: number): number {
         count++;
     }
     return count;
+}
+
+/** Upstream `getLineFirstNonWhitespaceColumn`: spaces and tabs only. */
+function isBlankLine(content: string): boolean {
+    return /^[ \t]*$/.test(content);
+}
+
+/** The first character that is not a space or a tab; 0 on a blank line, as upstream's column 0 clamps to the start. */
+function firstNonBlankOrZero(content: string): number {
+    const match = /[^ \t]/.exec(content);
+    return match === null ? 0 : match.index;
 }
 
 function firstNonWhitespaceIndex(content: string): number {

@@ -163,6 +163,21 @@ export class HistoryService extends Disposable implements IWorkbenchContribution
         this.endJump(origin);
     }
 
+    /**
+     * Upstream `cursorMove` with `noHistory`: the move is no navigation. The current entry follows the cursor, as after
+     * a small move, so Go Back skips the spot the cursor left.
+     */
+    public untracked(move: () => void): void {
+        this.suspended = true;
+        try {
+            move();
+        } finally {
+            this.suspended = false;
+        }
+        const entry = this.capture();
+        if (entry !== null && this.index >= 0) this.entries[this.index] = entry;
+    }
+
     private beginJump(): IHistoryEntry | null {
         const origin = this.capture();
         this.suspended = true;
