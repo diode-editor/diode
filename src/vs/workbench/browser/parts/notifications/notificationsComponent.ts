@@ -161,7 +161,7 @@ export class NotificationsComponent extends Component {
         const newestFirst = [...this.passiveToasts.values()].reverse();
         const target = newestFirst.find((toast) => toast.isInteractive) ?? newestFirst.find((toast) => toast.canFocus);
         if (target === undefined) return false;
-        this.focusReturn = { id: target.notification.id, element: this.focusManager()?.activeElement ?? null };
+        this.focusReturn = { id: target.notification.id, element: this.focusBeforeToasts() };
         target.focusDefault();
         return true;
     }
@@ -199,6 +199,7 @@ export class NotificationsComponent extends Component {
         const layout = JSON.stringify([queued, ...live]);
         if (layout !== this.passiveLayout) {
             this.passiveLayout = layout;
+            const focused = this.focusManager()?.activeElement ?? null;
             // Removed TOGETHER with disposing them: disposed widgets left in the tree would eventually get rendered.
             this.stack.replaceChildren([]);
             if (queued > 0) {
@@ -206,6 +207,10 @@ export class NotificationsComponent extends Component {
             }
             for (const toast of toasts) {
                 this.stack.addChild(toast.view, { height: vflexFit(), width: "fill" });
+            }
+            // Removing a child releases the focus inside it: a toast that stays keeps it (a newer toast arrived).
+            if (focused !== null && toasts.some((toast) => focused.getAncestorPath().includes(toast.view))) {
+                focused.focus();
             }
         }
         for (const [id, toast] of gone) {
@@ -230,6 +235,18 @@ export class NotificationsComponent extends Component {
         if (focusManager === null) return;
         if (focusManager.activeElement !== null && !focusWithin(focusManager, toast.view)) return;
         focusManager.setFocus(saved.element);
+    }
+
+    /**
+     * F6 again while a toast already has the focus (the same one or an older one) keeps the place saved by the first
+     * F6: an element inside a toast leaves with it, and returning there would leave the focus nowhere.
+     */
+    private focusBeforeToasts(): TUIElement | null {
+        const focusManager = this.focusManager();
+        // Stryker disable next-line ConditionalExpression: a toast to focus exists only after attachHost, so the focus manager is there
+        if (focusManager === null) return null;
+        const inToast = [...this.passiveToasts.values()].some((toast) => focusWithin(focusManager, toast.view));
+        return inToast ? (this.focusReturn?.element ?? null) : focusManager.activeElement;
     }
 
     /** The service's hold on a toast's timer: focus is somewhere inside the toast (a link or a button). */

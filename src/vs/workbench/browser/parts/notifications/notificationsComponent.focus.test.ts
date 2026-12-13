@@ -112,6 +112,19 @@ describe("NotificationsComponent — Focus Message on a passive toast", () => {
         ]);
     });
 
+    it("a newer toast arriving does not take the focus off the focused one", () => {
+        w.notifications.show(info("focused"));
+        w.component.focusAsk();
+        const close = w.app.focusedElement;
+
+        w.notifications.show(info("newer"));
+
+        expect(w.frame()).toContain("newer");
+        expect(w.app.focusedElement).toBe(close);
+        w.press("Enter");
+        expect(w.notifications.passive().map((n) => n.message)).toEqual(["newer"]);
+    });
+
     it("a question wins over a passive toast, a progress with Cancel too", () => {
         w.notifications.show(info("plain"));
         w.notifications.showProgress({
