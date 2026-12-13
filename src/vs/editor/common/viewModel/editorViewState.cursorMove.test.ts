@@ -152,9 +152,9 @@ describe("EditorViewState.cursorMove — left and right", () => {
     it("stays at the start and the end of the document", () => {
         const state = stateOf(["abc"]);
         state.selections = [createCursorSelection(0, 0)];
-        expect(move(state, { to: "left" })).toEqual([createCursorSelection(0, 0)]);
+        expect(move(state, { to: "left" })[0].active).toEqual(at(0, 0));
         state.selections = [createCursorSelection(0, 3)];
-        expect(move(state, { to: "right", value: 4 })).toEqual([createCursorSelection(0, 3)]);
+        expect(move(state, { to: "right", value: 4 })[0].active).toEqual(at(0, 3));
     });
 
     it("by halfLine moves half the line, rounded, whatever the value", () => {

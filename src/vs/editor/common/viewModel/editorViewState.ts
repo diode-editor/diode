@@ -1840,7 +1840,8 @@ export class EditorViewState {
         const index = (slot < 0 ? dl.slots.length : slot) + direction * (count - 1);
         const offset = index < dl.slots.length ? dl.slots[Math.max(0, index)].offset : row.end;
         const clipped = createPosition(pos.line, Math.min(row.end, Math.max(row.start, offset)));
-        return direction === -1 ? this.leftOf(clipped) : this.rightOf(clipped);
+        // At the document edge the extra step goes nowhere, the clipped position stays.
+        return (direction === -1 ? this.leftOf(clipped) : this.rightOf(clipped)) ?? clipped;
     }
 
     /** `count` screen rows, as many {@link cursorDown}s; a negative count goes up. Stops at the view edge. */
