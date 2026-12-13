@@ -26,6 +26,8 @@ export const MAX_VISIBLE_NOTIFICATIONS = 3;
  */
 export const NOTIFICATION_ASK_TIMEOUT_MS = 60000;
 
+const NOT_HELD = (): boolean => false;
+
 export interface INotificationMessage {
     readonly severity: NotificationSeverity;
     readonly message: string;
@@ -125,6 +127,8 @@ export class NotificationService extends Disposable {
     /** Oldest → newest; the first {@link MAX_VISIBLE_NOTIFICATIONS} are visible. */
     private readonly passiveList: IPassiveEntry[] = [];
     private readonly askList: IAskEntry[] = [];
+    /** Upstream `purgeNotification` keeps a toast that has focus; only the view knows where focus is. */
+    private isHeld: (id: number) => boolean = NOT_HELD;
 
     public constructor() {
         super();
@@ -137,6 +141,19 @@ export class NotificationService extends Disposable {
     }
 
     public readonly onDidChange = this.onDidChangeEmitter.event;
+
+    /**
+     * Upstream `purgeNotification`: when a toast's timer fires while `isHeld(id)` holds (focus is in the toast),
+     * the toast stays and the timer is rearmed for its full term; a question under focus gets no timeout answer.
+     */
+    public holdWhile(isHeld: (id: number) => boolean): IDisposable {
+        this.isHeld = isHeld;
+        return {
+            dispose: () => {
+                this.isHeld = NOT_HELD;
+            },
+        };
+    }
 
     public show(message: INotificationMessage): INotificationHandle {
         // Stryker disable next-line UpdateOperator: the counter only needs unique ids, the step direction is unobservable since `--` yields equally distinct ids
@@ -309,20 +326,26 @@ export class NotificationService extends Disposable {
     private armVisibleTimers(): void {
         for (const entry of this.passiveList.slice(0, MAX_VISIBLE_NOTIFICATIONS)) {
             if (entry.timer !== null || entry.sticky) continue;
-            const { id, severity } = entry.notification;
-            entry.timer = setTimeout(() => {
-                this.dismiss(id);
-            }, NOTIFICATION_AUTO_HIDE_MS[severity]);
+            this.armTimer(entry, NOTIFICATION_AUTO_HIDE_MS[entry.notification.severity]);
         }
+    }
+
+    /** On expiry a held notification is rearmed for the same term instead of being dismissed. */
+    private armTimer(entry: IPassiveEntry | IAskEntry, term: number): void {
+        const { id } = entry.notification;
+        entry.timer = setTimeout(() => {
+            if (this.isHeld(id)) {
+                this.armTimer(entry, term);
+                return;
+            }
+            this.dismiss(id);
+        }, term);
     }
 
     private armAskTimer(): void {
         const entry = this.currentEntry();
         if (entry?.timer !== null || entry.notification.modal) return;
-        const { id } = entry.notification;
-        entry.timer = setTimeout(() => {
-            this.dismiss(id);
-        }, NOTIFICATION_ASK_TIMEOUT_MS);
+        this.armTimer(entry, NOTIFICATION_ASK_TIMEOUT_MS);
     }
 
     private clearTimer(entry: IPassiveEntry | IAskEntry): void {
