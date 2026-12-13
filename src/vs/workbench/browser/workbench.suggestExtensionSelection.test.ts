@@ -3,9 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { Uri } from "../../base/common/uri.ts";
+import { withCursorChangeSource } from "../../editor/common/core/cursorChangeSource.ts";
 import type { EditorElement } from "../../editor/browser/editorElement.ts";
 import type { ICoreCompletionItem } from "../../editor/common/languages/iCompletionSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../editor/common/services/languageFeatures.ts";
+import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
+import { CompletionServiceDIToken } from "../contrib/suggest/browser/completionService.ts";
 import { EditorOptionsServiceAdapter } from "../api/browser/editorOptionsServiceAdapter.ts";
 import { WorkspaceEditServiceDIToken } from "../contrib/bulkEdit/browser/workspaceEditService.ts";
 import { EditorGroupsServiceDIToken } from "../services/editor/common/editorGroupsService.ts";
@@ -77,5 +80,24 @@ describe("Workbench: a selection set by an extension closes the suggest popup", 
 
         h.testApp.sendKey("Enter");
         expect(editor().viewState.document.getText()).toBe("con\ns\n");
+    });
+
+    it("typing through default:type from an extension (vim in Insert mode) keeps the popup filtering", async () => {
+        for (const char of "con") h.testApp.sendKey(char);
+        await settle();
+
+        // What `executeCommand("default:type", { text: "s" })` from the extension host lands on (commandsCustomer).
+        // The popup is not closed and reopened by the next quick suggest: it stays and filters.
+        let closed = false;
+        h.container.get(CompletionServiceDIToken).onDidClose(() => {
+            closed = true;
+        });
+        const commands = h.container.get(CommandRegistryDIToken);
+        withCursorChangeSource("command", () => commands.execute("default:type", { text: "s" }));
+        await settle();
+        expect(closed).toBe(false);
+
+        h.testApp.sendKey("Enter");
+        expect(editor().viewState.document.getText()).toBe("console\n");
     });
 });

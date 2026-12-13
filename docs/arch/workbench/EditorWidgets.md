@@ -90,6 +90,13 @@
   микротаске), делегаторы select*/accept/hide для команд, `onFocusChanged`
   (зовёт `WorkbenchContextKeys.handleFocusChange` при смене фокуса —
   клавиатурный уход с редактора закрывает попап).
+- **Каретку, сдвинутую не клавиатурой, попап не фильтрует, а закрывается** — как `SuggestModel._onCursorChange`
+  эталона: источник `command` (расширение ставит `editor.selections` — Escape у vim двигает каретку влево) или `mouse`
+  (`cursorChangeSource.ts`) закрывает попап и отменяет запрос; иначе Enter в Normal-режиме vim принял бы пункт.
+  Команда `type` сама размечает свою правку как `keyboard` (`overrideCursorChangeSource`, у эталона
+  `trigger('keyboard', Handler.Type)`), поэтому ввод через `default:type` расширения, переопределившего `type`,
+  фильтрует попап как обычный набор. Отступление: неразмеченная смена (undo, find) по-прежнему фильтрует, эталон
+  закрывает и на ней.
 - **Отбор и порядок пунктов — как `CompletionModel` эталона** (#1372). Шов в tuidom: у
   `CompletionListElement` есть `matcher(word, candidateCount) → (item) → score | { score, highlights } | null`; по умолчанию —
   подстрока без учёта регистра (для других хостов движка), Diode ставит свой. Фабрика —
