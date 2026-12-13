@@ -367,6 +367,35 @@ describe("EditorActions — editorScroll", () => {
         expect(editor.viewState.scrollLeft).toBe(60);
     });
 
+    // Upstream `EditorScroll_.parse`: an unknown `by` falls back to `wrappedLine`.
+    it("an unknown unit scrolls by one wrapped line, as upstream", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.scrollTop = 5;
+        exec(editorScrollAction, { to: "down", by: "furlong" });
+        expect(editor.viewState.scrollTop).toBe(6);
+        exec(editorScrollAction, { to: "up", by: "furlong", value: 3 });
+        expect(editor.viewState.scrollTop).toBe(3);
+    });
+
+    // Upstream counts from the first completely visible row's model line: from the middle of a
+    // wrapped line one `line` down puts the next document line at the top.
+    it("by line from the middle of a wrapped line goes to the next document line", () => {
+        const long = Array.from({ length: 30 }, (_, i) => `word${String(i)}`).join(" ");
+        const { editor, exec } = openEditor(
+            ["l0", long, ...Array.from({ length: 100 }, (_, i) => `l${String(i + 2)}`)].join("\n"),
+        );
+        editor.viewState.viewportHeight = 10;
+        editor.viewState.viewportWidth = 20;
+        editor.viewState.wordWrap = "on";
+        exec(revealLineAction, { lineNumber: 2, at: "top" });
+        const line2Top = editor.viewState.scrollTop;
+        expect(line2Top).toBeGreaterThan(3);
+        // The second row of the wrapped line 1 at the top.
+        editor.viewState.scrollTop = 2;
+        exec(editorScrollAction, { to: "down", by: "line", value: 1 });
+        expect(editor.viewState.scrollTop).toBe(line2Top);
+    });
+
     it("without an editor does nothing", () => {
         const commands = new CommandRegistry();
         const accessor = new Container();
