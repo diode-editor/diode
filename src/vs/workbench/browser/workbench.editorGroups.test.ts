@@ -438,7 +438,7 @@ describe("Workbench — editor groups (splits)", () => {
         const groups = service().editorGroups.groups;
         const before = groups[1].activePane!.view.layoutSize.width;
 
-        h.commands.execute("workbench.action.increaseEditorWidth");
+        h.commands.execute("workbench.action.increaseViewWidth");
         h.testApp.render();
         expect(groups[1].activePane!.view.layoutSize.width).toBe(before + 3);
 
@@ -880,13 +880,13 @@ describe("Workbench — editor groups (splits)", () => {
         expect(service().editorGroups.groups.length).toBe(1);
     });
 
-    it("US-23: resize across the strip axis — no-op (height in a column strip)", () => {
+    it("US-23: across the strip axis the whole part resizes — without a panel there is nothing to take the height from", () => {
         h.workbench.openFile(ws.path("alpha.txt"));
         h.commands.execute("workbench.action.splitEditor");
         h.testApp.render();
         const before = service().editorGroups.groups[1].activePane!.view.layoutSize.height;
 
-        h.commands.execute("workbench.action.increaseEditorHeight");
+        h.commands.execute("workbench.action.increaseViewHeight");
         h.testApp.render();
 
         expect(service().editorGroups.groups[1].activePane!.view.layoutSize.height).toBe(before);

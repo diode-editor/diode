@@ -48,8 +48,8 @@ export interface IEditorGroupsService {
     ): void;
     /** Fires events only. */
     notifyGroupFocused(group: EditorGroup): void;
-    /** With a single group, moves into a new one. */
-    moveActiveEditorToGroup(direction: "next" | "previous", options?: { focus?: boolean }): void;
+    /** A direction with a single group moves into a new one; a group is taken as is (upstream `moveEditors`). */
+    moveActiveEditorToGroup(to: "next" | "previous" | EditorGroup, options?: { focus?: boolean }): void;
     openInNeighborGroup(direction: "next" | "previous", fill: (group: EditorGroup) => void): void;
     /** The group becomes active before `fill` runs; the change event fires after. */
     openInGroup<T>(group: EditorGroup, fill: () => T): T;

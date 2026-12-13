@@ -18,7 +18,7 @@ import {
     AUXILIARYBAR_SIZE_STATE,
 } from "../../../common/stateKeys.ts";
 
-import { LayoutService } from "./layoutService.ts";
+import { LayoutService, type WorkbenchPart } from "./layoutService.ts";
 
 interface Options {
     readonly defaultVisibility?: string;
@@ -251,6 +251,23 @@ describe("LayoutService: secondary side bar", () => {
             env.performLayout();
             return env;
         }
+
+        it("getVisibleNeighborPart follows the grid: side bars run the full height, the panel sits under the editor", () => {
+            const { service } = shown();
+            const neighbors = (part: WorkbenchPart) =>
+                (["left", "right", "up", "down"] as const).map((direction) =>
+                    service.getVisibleNeighborPart(part, direction),
+                );
+            expect(neighbors("editor")).toEqual(["sidebar", "auxiliarybar", undefined, "panel"]);
+            expect(neighbors("panel")).toEqual(["sidebar", "auxiliarybar", "editor", undefined]);
+            expect(neighbors("sidebar")).toEqual([undefined, "editor", undefined, undefined]);
+            expect(neighbors("auxiliarybar")).toEqual(["editor", undefined, undefined, undefined]);
+
+            service.setSidebarVisible(false);
+            service.setAuxiliaryBarVisible(false);
+            service.setPanelVisible(false);
+            expect(neighbors("editor")).toEqual([undefined, undefined, undefined, undefined]);
+        });
 
         it("getFocusedPart finds the part by the focus subtree", () => {
             const { service, parts, focus } = shown();
