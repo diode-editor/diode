@@ -337,7 +337,7 @@ describe("StatusBarHover — links: CommonMark link syntax", () => {
 
         expect(h.popup().join("\n")).toContain("a [b] c");
         expect(h.popup().join("\n")).not.toContain("](");
-        click(h, cellOf(h, "c]"));
+        click(h, cellOf(h, "[b] c"));
 
         expect(h.external).toEqual(["https://example.com/n"]);
     });

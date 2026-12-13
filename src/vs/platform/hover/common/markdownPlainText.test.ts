@@ -249,6 +249,16 @@ describe("stripMarkdownLinked — links kept as nodes", () => {
         ]);
     });
 
+    it("one level of balanced parentheses in the target and brackets in the label belong to the link", () => {
+        expect(stripMarkdownLinked("[Wiki](https://w/Foo_(bar)) [a [b] c](https://x) end")).toEqual([
+            { label: "Wiki", href: "https://w/Foo_(bar)" },
+            " ",
+            { label: "a [b] c", href: "https://x" },
+            " end",
+        ]);
+        expect(stripMarkdown("[Wiki](https://w/Foo_(bar)) [a [b] c](https://x)")).toBe("Wiki a [b] c");
+    });
+
     it("plain text is one node, an empty value none", () => {
         expect(stripMarkdownLinked("just text")).toEqual(["just text"]);
         expect(stripMarkdownLinked("  ")).toEqual([]);

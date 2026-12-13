@@ -164,8 +164,12 @@ function strip(value: string, link: (label: string, href: string) => string): st
         // `_italic_` only at a word boundary, as in CommonMark: inside
         // `aws_instance` or `snake_case` underscores stay.
         .replace(/(^|[^\p{L}\p{N}_])_([^_\s](?:[^_]*[^_\s])?)_(?![\p{L}\p{N}_])/gu, "$1$2")
-        .replace(/(!?)\[([^\]]*)\]\(([^)]*)\)/g, (_all, bang: string, label: string, href: string) =>
-            bang === "" ? link(label, unhide(href)) : bang + label,
+        // One level of balanced brackets in the label and of parentheses in the target (CommonMark): `[a [b]](x)`,
+        // `(https://en.wikipedia.org/wiki/Foo_(bar))`.
+        .replace(
+            /(!?)\[((?:[^[\]]|\[[^[\]]*\])*)\]\(((?:[^()]|\([^()]*\))*)\)/g,
+            (_all, bang: string, label: string, href: string) =>
+                bang === "" ? link(label, unhide(href)) : bang + label,
         );
     // Entities after the tags: `&lt;span&gt;` stays the text `<span>`, as upstream.
     return unhide(decodeEntities(markup)).trim();
