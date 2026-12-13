@@ -16,6 +16,9 @@ import { StatusBarServiceDIToken } from "../../../services/statusbar/common/stat
 import {} from "../../../services/themes/common/themeTokens.ts";
 import { Component } from "../../component.ts";
 
+import type { StatusBarHover } from "./statusBarHover.ts";
+import { StatusBarHoverDIToken } from "./statusBarHover.ts";
+
 export const StatusBarComponentDIToken = token<StatusBarComponent>("StatusBarComponent");
 
 /** Inert segments (`Ln X, Col Y`, language) get no hover highlight: it would promise a click that does nothing. */
@@ -30,7 +33,7 @@ const INERT_STYLE: TUIStyle = {};
  * Labels live in a pool that only grows.
  */
 export class StatusBarComponent extends Component {
-    public static dependencies = [StatusBarServiceDIToken, ContextMenuServiceDIToken] as const;
+    public static dependencies = [StatusBarServiceDIToken, ContextMenuServiceDIToken, StatusBarHoverDIToken] as const;
 
     public readonly view: HFlexElement;
 
@@ -49,8 +52,10 @@ export class StatusBarComponent extends Component {
     public constructor(
         private readonly statusBarService: StatusBarService,
         private readonly contextMenuService: ContextMenuService,
+        private readonly hover: StatusBarHover,
     ) {
         super();
+        this.register(hover);
         this.view = new HFlexElement();
         this.view.id = "statusBar";
         this.updateStyle();
@@ -99,6 +104,7 @@ export class StatusBarComponent extends Component {
         if (structureChanged) {
             this.rebuildChildren();
         }
+        this.hover.sync((label) => this.entryOfLabel(label));
     }
 
     /**
@@ -115,18 +121,30 @@ export class StatusBarComponent extends Component {
     }
 
     /**
-     * The entry's callback is resolved at click time from the current snapshot, so reusing a label
+     * The entry's callback and tooltip are resolved at event time from the current snapshot, so reusing a label
      * needs no rebinding. Only the LEFT button runs the command: a right click asks for the visibility
-     * menu and must not, say, check out a branch.
+     * menu and must not, say, check out a branch. Any button pressed on the entry closes its tooltip.
      */
     private ensureLabels(pool: TextLabelElement[], side: "left" | "right", count: number): void {
         while (pool.length < count) {
             const index = pool.length;
             const label = new TextLabelElement("");
+            // A pooled label past the end of the snapshot shows no entry.
+            const entry = (): IStatusBarEntry | undefined =>
+                (side === "left" ? this.currentLeft : this.currentRight).at(index);
             label.addEventListener("click", (event) => {
                 if (event.button !== "left") return;
-                const current = side === "left" ? this.currentLeft : this.currentRight;
-                current[index]?.onClick?.();
+                entry()?.onClick?.();
+            });
+            label.addEventListener("mouseenter", () => {
+                const current = entry();
+                if (current !== undefined) this.hover.enter(label, current);
+            });
+            label.addEventListener("mouseleave", () => {
+                this.hover.leave();
+            });
+            label.addEventListener("mousedown", () => {
+                this.hover.mouseDown();
             });
             pool.push(label);
         }

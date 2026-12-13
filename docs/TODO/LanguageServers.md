@@ -29,7 +29,7 @@ API (no-op провайдеры и наивные стабы) — [API-COVERAGE]
 
 Дыры ядра, найденные на `golang.go` (общие для любых серверов):
 
-- [ ] **Hover: thematic break (`---`) печатается как есть** — `stripMarkdown` (`hoverService.ts`) его
+- [ ] **Hover: thematic break (`---`) печатается как есть** — `stripMarkdown` (`platform/hover/common/markdownPlainText.ts`) его
   не знает; gopls разделяет им подпись, doc и ссылку на pkg.go.dev. Рисовать линией-разделителем, как
   между блоками провайдеров.
 

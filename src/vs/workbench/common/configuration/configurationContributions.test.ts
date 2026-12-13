@@ -27,6 +27,7 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "workbench.tree.expandMode": "window",
     "workbench.tree.renderIndentGuides": "window",
     "workbench.list.openMode": "window",
+    "workbench.hover.delay": "window",
     "workbench.sash.hoverDelay": "window",
     "workbench.secondarySideBar.defaultVisibility": "window",
 

@@ -14,9 +14,9 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1479 |
+| ok | 1480 |
 | A | 10 |
-| B | 158 |
+| B | 157 |
 | C | 334 |
 | X | 234 |
 
@@ -1895,7 +1895,7 @@ Proposed API or a false hit: class X when real.
 | `StatusBarItem.priority` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.show` | ok |  | 0 | 0 |  |
 | `StatusBarItem.text` | ok |  | 0 | 0 |  |
-| `StatusBarItem.tooltip` | B | yes | 0 | 0 |  |
+| `StatusBarItem.tooltip` | ok | yes | 0 | 0 |  |
 | `SymbolInformation` | ok |  | 85 | 650,596,224 |  |
 | `SymbolInformation.containerName` | ok |  | 0 | 0 |  |
 | `SymbolInformation.kind` | ok |  | 0 | 0 |  |

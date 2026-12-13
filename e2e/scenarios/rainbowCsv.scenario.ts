@@ -7,6 +7,7 @@ import {
     CSV_LINT_ERROR,
     CSV_LINT_OK,
     csvLintColor,
+    hoverCsvLint,
     RAINBOW_CSV_ID,
     showsRainbowColumns,
     writeRainbowCsvProject,
@@ -17,7 +18,8 @@ import { defineScenario, palette, type ScenarioDriver } from "./framework.ts";
 
 // Rainbow CSV from the marketplace: the REAL stock mechatroner.rainbow-csv is installed by id. The demo covers the
 // spec: rainbow columns, the column name of the field at the cursor in a hover, CSV Lint red on open for a record with
-// an extra field and green once it is fixed, Align / Shrink rewriting the table, and the `.tsv` and semicolon dialects.
+// an extra field (its tooltip says why) and green once it is fixed, Align / Shrink rewriting the table, and the `.tsv`
+// and semicolon dialects.
 
 const projectRoot = join(tmpdir(), "diode-scenario-rainbow-csv");
 
@@ -73,6 +75,12 @@ export default defineScenario({
         // The extension lints a CSV file on open: record 3 has an extra field, CSVLint is red.
         await waitForLintColor(editor, CSV_LINT_ERROR, "CSVLint painted red");
         await editor.capture("rainbow-columns");
+
+        // The mouse on CSVLint: its tooltip tells what is wrong.
+        await hoverCsvLint(editor);
+        await editor.capture("csv-lint-tooltip");
+        await editor.sendMouse({ action: "move", button: "none", x: 50, y: 5 });
+        await editor.waitForText((t) => !t.includes("Click to recheck"));
 
         // The caret in `Paris` (line 2): the hover names its column.
         await editor.sendKey("Ctrl+G");

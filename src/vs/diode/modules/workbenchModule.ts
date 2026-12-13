@@ -94,6 +94,7 @@ import {
     StatusBarComponent,
     StatusBarComponentDIToken,
 } from "../../workbench/browser/parts/statusbar/statusBarComponent.ts";
+import { StatusBarHover, StatusBarHoverDIToken } from "../../workbench/browser/parts/statusbar/statusBarHover.ts";
 import {
     WindowTitleContribution,
     WindowTitleContributionDIToken,
@@ -768,6 +769,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TerminalEnvStatusContributionDIToken, TerminalEnvStatusContribution);
     container.bind(TerminalEnvContextKeysContributionDIToken, TerminalEnvContextKeysContribution);
     container.bind(TerminalKeyRoutingDIToken, TerminalKeyRouting);
+    container.bind(StatusBarHoverDIToken, StatusBarHover);
     container.bind(StatusBarComponentDIToken, StatusBarComponent);
     container.bind(WorkbenchContributionsDIToken, () => WORKBENCH_CONTRIBUTIONS);
     container.bind(WorkbenchContributionsRegistryDIToken, WorkbenchContributionsRegistry);

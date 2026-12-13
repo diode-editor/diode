@@ -7,7 +7,7 @@ import { DocumentRegistry, DocumentSyncTracker } from "./extHostDocuments.ts";
 import type { IStubRpc } from "./testStubRpc.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
 import { ExtensionOwner, type IVscodeHostContext } from "./vscodeHostContext.ts";
-import { StatusBarAlignment, ThemeColor } from "./vscodeTypes.ts";
+import { MarkdownString, StatusBarAlignment, ThemeColor } from "./vscodeTypes.ts";
 import { createWindowNamespace } from "./windowNamespace.ts";
 import type { IWireStatusBarItem } from "./wireTypes.ts";
 import { WorkspaceConfigStore } from "./workspaceConfigStore.ts";
@@ -260,19 +260,104 @@ describe("window.createStatusBarItem: item state in the subprocess", () => {
         expect(lastUpdate(stub).command).toBeUndefined();
     });
 
-    it("tooltip/backgroundColor are accepted, read back and do not touch the wire", () => {
+    it("backgroundColor and accessibilityInformation are accepted, read back and do not touch the wire", () => {
         const { stub, window } = makeWindow();
         const item = window.createStatusBarItem();
         item.show();
         const before = statusBarTraffic(stub).length;
-        item.tooltip = "Tooltip";
         item.backgroundColor = { id: "statusBarItem.errorBackground" } as vscode.ThemeColor;
         item.accessibilityInformation = { label: "Demo" };
 
         expect(statusBarTraffic(stub)).toHaveLength(before);
-        expect(item.tooltip).toBe("Tooltip");
         expect(item.backgroundColor).toEqual({ id: "statusBarItem.errorBackground" });
         expect(item.accessibilityInformation).toEqual({ label: "Demo" });
+    });
+
+    describe("[api:StatusBarItem.tooltip] goes on the wire like text", () => {
+        it("a string is sent as a string and read back", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.show();
+            item.tooltip = "Error. Number of fields is not consistent";
+
+            expect(lastUpdate(stub).tooltip).toBe("Error. Number of fields is not consistent");
+            expect(item.tooltip).toBe("Error. Number of fields is not consistent");
+        });
+
+        it("a MarkdownString is sent as value with its flags, and read back as the same object", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.show();
+            const markdown = new MarkdownString("$(zap) **Column 2**", true);
+            markdown.isTrusted = true;
+            item.tooltip = markdown;
+
+            expect(lastUpdate(stub).tooltip).toStrictEqual({
+                value: "$(zap) **Column 2**",
+                isTrusted: true,
+                supportThemeIcons: true,
+            });
+            expect(item.tooltip).toBe(markdown);
+        });
+
+        it("trusted commands are sent as given; a markdown-like object without flags has no flag keys", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.show();
+            item.tooltip = { value: "x", isTrusted: { enabledCommands: ["rainbow-csv.CSVLint"] } } as never;
+            expect(lastUpdate(stub).tooltip).toStrictEqual({
+                value: "x",
+                isTrusted: { enabledCommands: ["rainbow-csv.CSVLint"] },
+            });
+
+            item.tooltip = { value: "y" } as vscode.MarkdownString;
+            expect(lastUpdate(stub).tooltip).toStrictEqual({ value: "y" });
+        });
+
+        it("mutating the MarkdownString later reaches the bar only with the next update, as upstream", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.show();
+            const markdown = new MarkdownString("Processing");
+            item.tooltip = markdown;
+            const sent = statusBarTraffic(stub).length;
+
+            markdown.value = "Done";
+            expect(statusBarTraffic(stub)).toHaveLength(sent);
+
+            item.text = "CSVLint";
+            expect(lastUpdate(stub).tooltip).toStrictEqual({ value: "Done", supportThemeIcons: false });
+        });
+
+        it("undefined clears it: the message has no tooltip key", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.show();
+            item.tooltip = "tip";
+            item.tooltip = undefined;
+
+            expect(lastUpdate(stub)).not.toHaveProperty("tooltip");
+            expect(item.tooltip).toBeUndefined();
+        });
+
+        it("a hidden item sends nothing, and show() carries the current tooltip", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.tooltip = "tip";
+            expect(statusBarTraffic(stub)).toEqual([]);
+
+            item.show();
+            expect(lastUpdate(stub).tooltip).toBe("tip");
+        });
+
+        it("a value that is neither a string nor markdown is no tooltip", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.show();
+            item.tooltip = { value: 42 } as never;
+
+            expect(lastUpdate(stub)).not.toHaveProperty("tooltip");
+        });
     });
 
     it("color goes on the wire as a CSS string or a theme color id, and is read back", () => {

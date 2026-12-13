@@ -24,4 +24,13 @@ describe("HoverElement — wrapping keeps the indent of code", () => {
         expect(linesOf("      ab", 4)).toEqual(["ab"]);
         expect(linesOf("   ab", 4)).toEqual(["   a", "   b"]);
     });
+
+    it("a tab in the indent goes to the next tab stop of 8, as upstream's pre-wrap", () => {
+        expect(linesOf("first\n\tby tab\n  \tmixed\n\t\ttwo", 40)).toEqual([
+            "first",
+            "        by tab",
+            "        mixed",
+            "                two",
+        ]);
+    });
 });

@@ -30,6 +30,7 @@ import type { ILanguageFeaturesService } from "../../../../editor/common/service
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
+import { naturalWidth } from "../../../../platform/hover/browser/hoverBox.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
     type IProductIconService,
@@ -38,7 +39,6 @@ import {
 import { CaretAnchoredOverlay } from "../../../browser/parts/editor/caretAnchoredOverlay.ts";
 import { type IRowSpan, LazyTreeControl, spansText } from "../../../browser/parts/views/lazyTreeControl.ts";
 import { LayoutServiceDIToken } from "../../../services/layout/browser/layoutService.ts";
-import { naturalWidth } from "../../hover/browser/hoverBox.ts";
 import type { IDebugService, IExpression, IExpressionContainer, IStackFrame } from "../common/debug.ts";
 import { State } from "../common/debug.ts";
 import { Expression, Variable } from "../common/debugModel.ts";

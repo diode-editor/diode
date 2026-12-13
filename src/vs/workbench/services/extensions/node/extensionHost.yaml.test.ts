@@ -30,8 +30,8 @@ import { CompletionTriggerKind } from "../../../../editor/common/languages/iComp
 import { DEFAULT_CODE_LENS_OPTIONS } from "../../../../editor/contrib/codelens/browser/codeLensController.ts";
 import { FormatOnTypeController } from "../../../../editor/contrib/format/browser/formatOnType.ts";
 import { getLinks } from "../../../../editor/contrib/links/browser/getLinks.ts";
+import { stripMarkdown } from "../../../../platform/hover/common/markdownPlainText.ts";
 import type { WireMarker } from "../../../api/common/wireTypes.ts";
-import { stripMarkdown } from "../../../contrib/hover/browser/hoverService.ts";
 
 // The stock YAML extension from the marketplace: its server answers through every provider it registers. The schema
 // lies next to the document, so the suite needs the network only for the vsix itself.

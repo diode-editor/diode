@@ -12,6 +12,7 @@ import type { ILanguageFeaturesService } from "../../../../editor/common/service
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import type { IContextKeyContributor } from "../../../../platform/contextkey/common/contextKeyContributor.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
+import { splitMarkdownSections } from "../../../../platform/hover/common/markdownPlainText.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { bindActiveEditor } from "../../../services/editor/browser/activeEditorBinding.ts";
@@ -19,7 +20,6 @@ import type { IEditorService } from "../../../services/editor/common/editorServi
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import type { FocusTracker } from "../../../services/focus/browser/focusTracker.ts";
 import { FocusTrackerDIToken } from "../../../services/focus/browser/focusTracker.ts";
-import { splitMarkdownSections } from "../../hover/browser/hoverService.ts";
 
 import type { ParameterHintsComponent } from "./parameterHintsComponent.ts";
 import { ParameterHintsComponentDIToken } from "./parameterHintsComponent.ts";

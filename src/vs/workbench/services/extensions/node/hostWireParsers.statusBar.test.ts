@@ -41,6 +41,47 @@ describe("parseWireStatusBarItem", () => {
         }
     });
 
+    it("tooltip: a string or markdown with a string value passes with its flags", () => {
+        expect(parseWireStatusBarItem({ ...valid, tooltip: "tip" })?.tooltip).toBe("tip");
+        expect(parseWireStatusBarItem({ ...valid, tooltip: "" })?.tooltip).toBe("");
+        expect(
+            parseWireStatusBarItem({ ...valid, tooltip: { value: "**x**", isTrusted: true, supportThemeIcons: true } })
+                ?.tooltip,
+        ).toStrictEqual({ value: "**x**", isTrusted: true, supportThemeIcons: true });
+        expect(
+            parseWireStatusBarItem({
+                ...valid,
+                tooltip: {
+                    value: "x",
+                    isTrusted: { enabledCommands: ["a.run", 7, "b.run"] },
+                    supportThemeIcons: false,
+                },
+            })?.tooltip,
+        ).toStrictEqual({ value: "x", isTrusted: { enabledCommands: ["a.run", "b.run"] }, supportThemeIcons: false });
+    });
+
+    it("tooltip: flags of a foreign type are dropped, the markdown stays", () => {
+        expect(
+            parseWireStatusBarItem({
+                ...valid,
+                tooltip: { value: "x", isTrusted: "yes", supportThemeIcons: 1 },
+            })?.tooltip,
+        ).toStrictEqual({ value: "x" });
+        expect(
+            parseWireStatusBarItem({ ...valid, tooltip: { value: "x", isTrusted: { enabledCommands: "a.run" } } })
+                ?.tooltip,
+        ).toStrictEqual({ value: "x" });
+        expect(parseWireStatusBarItem({ ...valid, tooltip: { value: "x", isTrusted: null } })?.tooltip).toStrictEqual({
+            value: "x",
+        });
+    });
+
+    it("tooltip: anything else is no tooltip, the item lives on", () => {
+        for (const tooltip of [null, 42, true, {}, { value: 42 }, ["x"]]) {
+            expect(parseWireStatusBarItem({ ...valid, tooltip })).toStrictEqual(valid);
+        }
+    });
+
     it("empty text is a valid item state", () => {
         expect(parseWireStatusBarItem({ ...valid, text: "" })?.text).toBe("");
     });

@@ -3,8 +3,9 @@ import { join } from "node:path";
 
 import { packRgb } from "@tuidom/core/common/colorUtils";
 import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
+import type { SendMouseParams } from "@tuidom/inspector/protocol";
 
-import { fgAfterText } from "./frame.ts";
+import { fgAfterText, findTextCell } from "./frame.ts";
 
 // mechatroner.rainbow-csv from the registry: pure JS, no toolchain. Columns are colored by its TextMate grammars
 // (`rainbow1`…`rainbow10` scopes), CSV Lint is a status bar item whose color says the verdict.
@@ -44,4 +45,21 @@ export function showsRainbowColumns(frame: GridSnapshot): boolean {
 /** The foreground of the status bar's `CSVLint` label. */
 export function csvLintColor(frame: GridSnapshot): number {
     return fgAfterText(frame, "CSVLint");
+}
+
+/** What the CSV Lint item's tooltip says about `data.csv`, beside the verdict's numbers. */
+const CSV_LINT_TOOLTIP = ["Number of fields is not consistent", "Click to recheck"];
+
+interface IMouseDriver {
+    captureFrame(): Promise<GridSnapshot>;
+    sendMouse(params: SendMouseParams): Promise<void>;
+    waitForText(predicate: (text: string) => boolean, opts?: { timeoutMs?: number }): Promise<GridSnapshot>;
+}
+
+/** Rests the mouse on `CSVLint` in the status bar and waits for its tooltip to tell what is wrong. */
+export async function hoverCsvLint(driver: IMouseDriver): Promise<void> {
+    const cell = findTextCell(await driver.captureFrame(), "CSVLint");
+    if (cell === null) throw new Error("no CSVLint in the status bar");
+    await driver.sendMouse({ action: "move", button: "none", x: cell.x + 1, y: cell.y });
+    await driver.waitForText((text) => CSV_LINT_TOOLTIP.every((part) => text.includes(part)), { timeoutMs: 10_000 });
 }

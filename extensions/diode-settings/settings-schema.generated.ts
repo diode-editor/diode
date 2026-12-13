@@ -1755,6 +1755,13 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Controls whether preview mode is used when editors open. There is a maximum of one preview mode editor per editor group. Its contents will be replaced by the next editor opened in preview mode. Making a change in a preview mode editor will persist it, as will the 'Keep Open' option in its tab context menu.",
     },
     {
+        key: "workbench.hover.delay",
+        type: "number",
+        default: 500,
+        description:
+            "Controls the delay in milliseconds after which the hover is shown for workbench items (ex. some extension provided tree view items). Already visible items may require a refresh before reflecting this setting change.",
+    },
+    {
         key: "workbench.list.openMode",
         type: "string",
         default: "singleClick",
