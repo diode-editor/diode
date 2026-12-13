@@ -556,13 +556,14 @@ describe("EditorActions — cursorMove", () => {
         expect(editor.viewState.scrollTop).toBe(40);
     });
 
-    it("noHistory keeps the move out of Go Back", () => {
-        const { ctrl, editor, exec } = openLong();
+    function withHistory(canRestore: boolean) {
+        const opened = openLong();
+        const { ctrl, editor } = opened;
         const history = new HistoryService(
             {
                 getActiveEditor: () => editor,
                 openUri: () => undefined,
-                canRestore: () => true,
+                canRestore: () => canRestore,
                 onActiveEditorChanged: () => ({ dispose: () => undefined }),
                 onDidChangeActiveEditorSelection: (listener) =>
                     editor.viewState.onDidChangeCursorPosition(() => {
@@ -576,7 +577,11 @@ describe("EditorActions — cursorMove", () => {
         accessor.bind(EditorServiceDIToken, () => ctrl);
         accessor.bind(HistoryServiceDIToken, () => history);
         registerAction(commands, new KeybindingRegistry(), accessor, cursorMoveAction);
+        return { editor, history, commands };
+    }
 
+    it("noHistory keeps the move out of Go Back", () => {
+        const { editor, history, commands } = withHistory(true);
         commands.execute("cursorMove", { to: "down", value: 50 });
         commands.execute("cursorMove", { to: "down", value: 30, noHistory: true });
         expect(history.getEntries().map((entry) => entry.line)).toEqual([0, 80]);
@@ -585,6 +590,13 @@ describe("EditorActions — cursorMove", () => {
 
         commands.execute("cursorMove", { to: "down", value: 50, noHistory: false });
         expect(history.getEntries().map((entry) => entry.line)).toEqual([0, 50]);
+    });
+
+    it("noHistory in an editor that history cannot restore records nothing", () => {
+        const { editor, history, commands } = withHistory(false);
+        commands.execute("cursorMove", { to: "down", value: 50, noHistory: true });
+        expect(editor.viewState.primaryCursorLine).toBe(50);
+        expect(history.getEntries()).toEqual([]);
     });
 
     it("without an editor does nothing", () => {

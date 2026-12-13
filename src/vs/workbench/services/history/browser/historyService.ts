@@ -174,8 +174,9 @@ export class HistoryService extends Disposable implements IWorkbenchContribution
         } finally {
             this.suspended = false;
         }
+        // An editor that history can restore was recorded when it became active: the stack is not empty.
         const entry = this.capture();
-        if (entry !== null && this.index >= 0) this.entries[this.index] = entry;
+        if (entry !== null) this.entries[this.index] = entry;
     }
 
     private beginJump(): IHistoryEntry | null {

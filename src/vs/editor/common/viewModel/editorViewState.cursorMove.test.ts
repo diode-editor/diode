@@ -136,6 +136,8 @@ describe("EditorViewState.cursorMove — left and right", () => {
         expect(move(state, { to: "left", value: 10 })[0].active).toEqual(at(0, 3));
         state.selections = [createCursorSelection(1, 3)];
         expect(move(state, { to: "right", value: 10 })[0].active).toEqual(at(2, 0));
+        state.selections = [createCursorSelection(1, 5)];
+        expect(move(state, { to: "left", value: 2 })[0].active).toEqual(at(1, 3));
         // A negative value goes the other way.
         state.selections = [createCursorSelection(1, 1)];
         expect(move(state, { to: "left", value: -2 })[0].active).toEqual(at(1, 3));
@@ -255,6 +257,12 @@ describe("EditorViewState.cursorMove — viewport", () => {
         expect(move(state, { to: "viewPortBottom", value: 50 })[0].active.line).toBe(20);
         expect(move(state, { to: "viewPortCenter" })[0].active.line).toBe(25);
         expect(state.scrollTop).toBe(20);
+    });
+
+    it("a negative value stays inside the document", () => {
+        const state = stateOf(numbered(5), 10);
+        expect(move(state, { to: "viewPortTop", value: -3 })[0].active.line).toBe(0);
+        expect(move(state, { to: "viewPortBottom", value: -3 })[0].active.line).toBe(4);
     });
 
     it("keeps off the cursorSurroundingLines margins, so the view does not move", () => {

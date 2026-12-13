@@ -1785,10 +1785,8 @@ export class EditorViewState {
         const { to, select } = args;
         if (to === "viewPortTop" || to === "viewPortCenter" || to === "viewPortBottom") {
             const line = this.viewportLine(to, args.value);
-            const content = this.document.getLineContent(line);
-            const character = firstNonBlankOrZero(content);
-            const column = this.displayLineFor(content).offsetToColumn(character);
-            this.selections = [this.buildSelection(this.selections[0], line, character, column, select)];
+            const position = createPosition(line, firstNonBlankOrZero(this.document.getLineContent(line)));
+            this.selections = [this.moveToPosition(this.selections[0], position, select)];
         } else {
             this.selections = this.selections.map((sel) => this.cursorMoveOne(sel, args));
         }
