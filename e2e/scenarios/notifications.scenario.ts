@@ -15,10 +15,10 @@ async function runProbeCommand(editor: ScenarioDriver, title: string): Promise<v
     await editor.sendKey("Enter");
 }
 
-/** The toast covers the bottom rows of Output, so the channel is read directly. */
-async function waitForOutput(editor: ScenarioDriver, line: string): Promise<void> {
+/** The toast covers the bottom rows of Output, so the channel is read directly; `times` — how often `line` is there. */
+async function waitForOutput(editor: ScenarioDriver, line: string, times = 1): Promise<void> {
     const deadline = Date.now() + 20000;
-    while (!(await editor.getOutput("Diode Notify")).includes(line)) {
+    while ((await editor.getOutput("Diode Notify")).split(line).length <= times) {
         if (Date.now() > deadline) throw new Error(`"${line}" is not in the Diode Notify channel`);
         await new Promise((resolve) => setTimeout(resolve, 100));
     }
@@ -102,7 +102,15 @@ export default defineScenario({
         await clickText(editor, "Show log");
         await waitForOutput(editor, 'Link ran with: ["log",1]');
         await editor.capture("link-ran");
-        await runProbeCommand(editor, "Clear All");
+
+        // A toast without buttons is reachable by keyboard too: F6 focuses its first link, Enter runs it,
+        // Escape closes the toast and focus goes back to the editor.
+        await editor.sendKey("F6");
+        await editor.capture("passive-link-focused");
+        await editor.sendKey("Enter");
+        await waitForOutput(editor, 'Link ran with: ["log",1]', 2);
+        await editor.sendKey("Escape");
+        await editor.waitForText((t) => !t.includes("Build done."), { timeoutMs: 20000 });
 
         // The keyboard: F6 to the button, Shift+Tab back to the link, Enter — the question stays unanswered.
         await runProbeCommand(editor, "Ask With Link");

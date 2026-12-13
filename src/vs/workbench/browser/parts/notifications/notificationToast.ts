@@ -160,9 +160,8 @@ export class NotificationToast extends DialogComponent {
         this.message = this.buildMessage();
         this.layoutRows();
         focusedButton?.focus();
-        // The link with the same number keeps the focus; without one the focus goes to the first button. A link is
-        // reached only through a button (F6, then Tab), so a toast with a focused link has one.
-        if (focusedLink >= 0) (this.message.links.at(focusedLink) ?? this.buttons[0]).focus();
+        // The link with the same number keeps the focus; without one it goes to the first button, if any.
+        if (focusedLink >= 0) (this.message.links.at(focusedLink) ?? this.buttons.at(0))?.focus();
     }
 
     /** Links of the message, then the buttons: upstream's DOM order, which is its Tab order. */
@@ -211,9 +210,14 @@ export class NotificationToast extends DialogComponent {
         return this.notification.items.length > 0;
     }
 
-    /** Called on a question or an interactive progress toast: both have a button. */
+    /** A progress without Cancel and without links has nothing to focus. */
+    public get canFocus(): boolean {
+        return this.focusables.length > 0;
+    }
+
+    /** "Focus Message": a question's or a progress's first button (Cancel before any link), else the first link, else ×. */
     public focusDefault(): void {
-        this.buttons[0].focus();
+        (this.isInteractive ? this.buttons[0] : this.focusables[0]).focus();
     }
 
     public hintText(): string | null {
