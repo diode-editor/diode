@@ -374,6 +374,19 @@
   а ручной прогон полсекунды держит серый «processing» — красный до команды ещё не ответ на неё. Смоук — три колонки
   трёх цветов и красный `CSVLint` после открытия; демо — `rainbow-csv` (плюс hover, зелёный CSV Lint после правки,
   Align / Shrink, TSV и `;`).
+- **`vscodevim.vim`** (#1330, сайт#97) — 1.32.4, universal, чистый JS, тулчейна нет. Гейт `engines.diode: ">=0.22.2"`:
+  печатные клавиши доходят до vim только через команду `type`, которую он переопределяет (#1383), а `O`, `cc`, `:q!`,
+  `:e!`, `gd` и прокрутка зовут встроенные команды, добавленные после 0.22.1 (#1384, #1385). Грабли:
+  - **Подсветка поиска рисовала свотч.** Тип декорации `searchHighlight` у vim несёт `after: { color: "transparent",
+    backgroundColor }` без `contentText` — у эталона это `::after` без `content`, он не рисуется. Мы считали пустой текст
+    с цветом свотчем ColorDetector и вставляли `■ ` за каждым совпадением. Теперь без `contentText` вставки нет;
+    свотч — только у явного пустого или пробельного `contentText` (Tailwind).
+  - IME-хуки vim (`compositionStart`/`compositionEnd`/`replacePreviousChar`) не срабатывают: композиции в терминале нет.
+
+  `limits`: окна и вкладки (`Ctrl+W h/j/k/l`, `:tabn`, `:tabm`, размеры — #1387), `cursorMove` (`gj`/`gk`, `M`,
+  `zh`/`zl` — #1386), `:ls`, quickfix (`:copen`/`:cn`), `:lopen`, `:vimgrep`, `:retab`, `gO`, ручные свёртки, относительные
+  номера строк (`vim.smartRelativeLine`). Смоук — Normal с блочной кареткой, `jdd`, `:w` (файл на диске), `/foo` без
+  свотча и `n`; демо — `vim` (сценарии приёмки: `w`/`x`, `dd`, `yy`+`p`, `u`, `.`, Insert, Visual + `d`, `:w`, поиск).
 - **`KevinRose.vsc-python-indent`** (#967) — universal, Enter в `.py` идёт через
   `pythonIndent.newlineAndIndent`. Enter между скобками (`foo(|)`, висячий отступ) зовёт
   `insertSnippet` без `await`, с пустым edit builder: без этого метода перевод строки терялся.
