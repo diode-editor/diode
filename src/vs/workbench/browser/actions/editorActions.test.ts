@@ -556,14 +556,14 @@ describe("EditorActions — cursorMove", () => {
         expect(editor.viewState.scrollTop).toBe(40);
     });
 
-    function withHistory(canRestore: boolean) {
+    function withHistory(restorable: { canRestore: boolean }) {
         const opened = openLong();
         const { ctrl, editor } = opened;
         const history = new HistoryService(
             {
                 getActiveEditor: () => editor,
                 openUri: () => undefined,
-                canRestore: () => canRestore,
+                canRestore: () => restorable.canRestore,
                 onActiveEditorChanged: () => ({ dispose: () => undefined }),
                 onDidChangeActiveEditorSelection: (listener) =>
                     editor.viewState.onDidChangeCursorPosition(() => {
@@ -581,22 +581,25 @@ describe("EditorActions — cursorMove", () => {
     }
 
     it("noHistory keeps the move out of Go Back", () => {
-        const { editor, history, commands } = withHistory(true);
+        const { editor, history, commands } = withHistory({ canRestore: true });
         commands.execute("cursorMove", { to: "down", value: 50 });
         commands.execute("cursorMove", { to: "down", value: 30, noHistory: true });
         expect(history.getEntries().map((entry) => entry.line)).toEqual([0, 80]);
+        // The moves after it are recorded again.
+        commands.execute("cursorMove", { to: "down", value: 50, noHistory: false });
+        expect(history.getEntries().map((entry) => entry.line)).toEqual([0, 80, 130]);
+        history.goBack();
         history.goBack();
         expect(editor.viewState.primaryCursorLine).toBe(0);
-
-        commands.execute("cursorMove", { to: "down", value: 50, noHistory: false });
-        expect(history.getEntries().map((entry) => entry.line)).toEqual([0, 50]);
     });
 
     it("noHistory in an editor that history cannot restore records nothing", () => {
-        const { editor, history, commands } = withHistory(false);
+        const restorable = { canRestore: true };
+        const { editor, history, commands } = withHistory(restorable);
+        restorable.canRestore = false;
         commands.execute("cursorMove", { to: "down", value: 50, noHistory: true });
         expect(editor.viewState.primaryCursorLine).toBe(50);
-        expect(history.getEntries()).toEqual([]);
+        expect(history.getEntries().map((entry) => entry.line)).toEqual([0]);
     });
 
     it("without an editor does nothing", () => {

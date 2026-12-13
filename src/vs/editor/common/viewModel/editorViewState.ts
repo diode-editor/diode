@@ -1448,9 +1448,8 @@ export class EditorViewState {
             const lineContent = this.document.getLineContent(pos.line);
             const dl = this.displayLineFor(lineContent);
             if (pos.character >= lineContent.length) {
-                /* v8 ignore start -- the `: 0` arm is unreachable: this branch needs pos.character > 0 AND >= line length, so the line is non-empty and always has slots */
-                return createPosition(pos.line, dl.slots.length > 0 ? dl.slots[dl.slots.length - 1].offset : 0);
-                /* v8 ignore stop */
+                // The line is not empty here, so it has a last grapheme.
+                return createPosition(pos.line, dl.slots[dl.slots.length - 1].offset);
             }
             const slotIndex = dl.slotIndexAtOffset(pos.character);
             return createPosition(pos.line, slotIndex > 0 ? dl.slots[slotIndex - 1].offset : 0);
@@ -1470,7 +1469,7 @@ export class EditorViewState {
             return createPosition(pos.line, next);
         }
         const nextVisible = this.nextVisibleLine(pos.line);
-        if (nextVisible < 0) return null;
+        if (nextVisible === -1) return null;
         return createPosition(nextVisible, 0);
     }
 
@@ -1846,6 +1845,7 @@ export class EditorViewState {
 
     /** `count` screen rows, as many {@link cursorDown}s; a negative count goes up. Stops at the view edge. */
     private moveByRows(sel: ISelection, count: number, inSelectionMode: boolean): ISelection {
+        // Stryker disable next-line EqualityOperator: a count of 0 takes no step either way
         const direction = count < 0 ? -1 : 1;
         let position = sel.active;
         let idealColumn = this.idealColumnOf(sel);
@@ -1858,9 +1858,8 @@ export class EditorViewState {
         return this.buildSelection(sel, position.line, position.character, idealColumn, inSelectionMode);
     }
 
-    /** Another document line at the sticky column, which it keeps. */
+    /** A document line at the sticky column, which it keeps; at the document edge a selection collapses, as upstream. */
     private moveToLine(sel: ISelection, line: number, inSelectionMode: boolean): ISelection {
-        if (line === sel.active.line) return sel;
         const idealColumn = this.idealColumnOf(sel);
         const character = this.displayLineFor(this.document.getLineContent(line)).columnToOffset(idealColumn);
         return this.buildSelection(sel, line, character, idealColumn, inSelectionMode);
@@ -1894,9 +1893,8 @@ export class EditorViewState {
             case "wrappedLineFirstNonWhitespaceCharacter":
                 return start + firstNonBlankOrZero(text);
             default: {
-                // Upstream: right after the last non-blank character; a blank row goes to its start.
-                const trimmed = text.replace(/[ \t]+$/, "").length;
-                return trimmed === 0 ? start : Math.min(last, start + trimmed);
+                // Upstream: right after the last non-blank character, so a blank row goes to its start.
+                return Math.min(last, start + text.replace(/[ \t]+$/, "").length);
             }
         }
     }

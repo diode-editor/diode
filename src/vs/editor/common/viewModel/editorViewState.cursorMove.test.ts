@@ -74,6 +74,12 @@ describe("EditorViewState.cursorMove — up and down", () => {
         expect(move(state, { to: "up", by: "wrappedLine", value: 9 })[0].active).toEqual(at(0, 2));
     });
 
+    it("at the edge a selection collapses onto its cursor, as upstream", () => {
+        const state = stateOf(numbered(5));
+        state.selections = [createSelection(1, 0, 0, 3)];
+        expect(move(state, { to: "up" })).toEqual([createCursorSelection(0, 3, 3)]);
+    });
+
     it("select extends the selection from its anchor", () => {
         const state = stateOf(numbered(5));
         state.selections = [createCursorSelection(1, 2)];
@@ -195,17 +201,25 @@ describe("EditorViewState.cursorMove — blank lines", () => {
         expect(move(state, { to: "prevBlankLine" })).toEqual([createCursorSelection(3, 0, 0)]);
         expect(move(state, { to: "prevBlankLine", select: true })).toEqual([createSelection(3, 0, 0, 0, 0)]);
     });
+
+    it("stops at the document edge when the blank lines run up to it", () => {
+        const state = stateOf(["", " ", "a", "", "\t"]);
+        state.selections = [createCursorSelection(3, 0)];
+        expect(move(state, { to: "nextBlankLine" })[0].active).toEqual(at(4, 0));
+        state.selections = [createCursorSelection(1, 0)];
+        expect(move(state, { to: "prevBlankLine" })[0].active).toEqual(at(0, 0));
+    });
 });
 
 describe("EditorViewState.cursorMove — within the screen row", () => {
     it("goes to the start, the end, the center and the first and last non-blank of a line", () => {
-        const state = stateOf(["  abc def  ", "    ", "x"]);
+        const state = stateOf([" abc def   ", "    ", "x"]);
         state.selections = [createCursorSelection(0, 4)];
         expect(move(state, { to: "wrappedLineStart" })[0].active).toEqual(at(0, 0));
         expect(move(state, { to: "wrappedLineEnd" })[0].active).toEqual(at(0, 11));
         expect(move(state, { to: "wrappedLineColumnCenter" })[0].active).toEqual(at(0, 6));
-        expect(move(state, { to: "wrappedLineFirstNonWhitespaceCharacter" })[0].active).toEqual(at(0, 2));
-        expect(move(state, { to: "wrappedLineLastNonWhitespaceCharacter" })[0].active).toEqual(at(0, 9));
+        expect(move(state, { to: "wrappedLineFirstNonWhitespaceCharacter" })[0].active).toEqual(at(0, 1));
+        expect(move(state, { to: "wrappedLineLastNonWhitespaceCharacter" })[0].active).toEqual(at(0, 8));
         state.selections = [createCursorSelection(1, 3)];
         expect(move(state, { to: "wrappedLineFirstNonWhitespaceCharacter" })[0].active).toEqual(at(1, 0));
         state.selections = [createCursorSelection(1, 3)];
