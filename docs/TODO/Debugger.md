@@ -355,4 +355,8 @@ F10/F11/Shift+F11 — шаги, F5 — continue, F6 — pause, Shift+F5 — stop
 - [x] Выпадающий выбор конфигурации запуска в заголовке Run and Debug (эталон: ▷ + список `launch.json`) — #1156.
 - [x] Редактор: глифы брейкпоинтов в гаттере и подсветка текущей строки (#1148), hover значений (#1194), inline
       values (#1195).
+- [x] Контекстное меню номера строки и полосы глифов: пункты отладки эталона группой `2_debug` (Add Breakpoint,
+      Add Conditional Breakpoint..., Add Logpoint..., Add Triggered Breakpoint...; Remove/Edit.../Disable|Enable
+      Breakpoint|Logpoint; три подменю на строке с несколькими брейкпоинтами; Run to Line на паузе) — #1379.
+      Не сделано: меню inline-брейкпоинта и кандидата в тексте (`InlineBreakpointWidget` эталона).
 - [x] Фазы нарезаны на issues для лупа — серия #1133–#1162 выше.

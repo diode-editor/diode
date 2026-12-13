@@ -183,6 +183,7 @@ function setup(options: ISetupOptions = {}) {
         let sets = 0;
         const editor = {
             uri: Uri.parse(uri),
+            languageId: "typescript",
             view: element,
             isTooLargeForTokenization: false,
             onDidChangeTooLargeForTokenization: largeFileLeft.event,

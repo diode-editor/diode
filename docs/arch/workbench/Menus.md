@@ -137,7 +137,11 @@ variable }`, у строки WATCH и консоли — сам элемент, 
 компонентами `toJSON()` с `$mid: 1` (`base/common/marshalling.ts`, `marshalUris` в прокси команды на хосте) и
 оживает в `vscode.Uri` до `processArgument` (`reviveMarshalledUris`): наш транспорт — structured clone, класс он
 теряет. Это верно для любого `Uri` в аргументах команд расширения. Отказ команды — тост ошибки. Отступление: меню
-открывается на событии `contextmenu` (отпускание правой кнопки), а не на нажатии.
+открывается на событии `contextmenu` (отпускание правой кнопки), а не на нажатии. Генератор отладки — в
+`BreakpointEditorContribution` (`contrib/debug/browser/breakpointEditorContribution.ts`, `getContextMenuActions`
+эталона): без включённых отладчиков и в языке без брейкпоинтов пусто; на строке без брейкпоинта — Add Breakpoint и три
+Add ...-пункта с quick input брейкпоинта, на одном — Remove (без вопроса о потере условия) / Edit... / Disable|Enable, на
+нескольких — три подменю по колонкам; на остановленной сессии — разделитель и Run to Line (`debugService.runTo`).
 
 **`EditorTitle` — панель действий группы** (VS Code `editor/title`,
 `EditorTabsControl.editorActionsToolbar`). У каждой группы своя:

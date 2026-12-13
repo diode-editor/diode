@@ -84,6 +84,7 @@ describe("BreakpointEditorContribution: inline breakpoints and candidates", () =
             fx.configuration,
             { codicon: (name) => name, onDidChange: Event.None },
             {} as BreakpointInput,
+            { registerGutterActionsGenerator: () => ({ dispose: () => undefined }) },
         );
     });
 
