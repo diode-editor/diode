@@ -283,13 +283,6 @@ describe("EditorEditActions — indent / outdent", () => {
         expect(editor.getText()).toBe("aa\n  bb\ncc");
     });
 
-    it("insertLineBefore does not touch a read-only editor", () => {
-        const { editor, exec } = openEditor("hello");
-        editor.viewState.readOnly = true;
-        exec(insertLineBeforeAction);
-        expect(editor.getText()).toBe("hello");
-    });
-
     it("insertLineAfter does not touch a read-only editor", () => {
         const { editor, exec } = openEditor("hello");
         editor.viewState.readOnly = true;

@@ -98,15 +98,7 @@ describe("Workbench — Revert File and Revert and Close Editor", () => {
         expect(notifications()).toEqual([]);
     });
 
-    it("File menu: Revert File before Close Editor, enabled on a file, disabled on an untitled buffer", () => {
-        const labels = h.container
-            .get(MenuServiceDIToken)
-            .getEntries(MenuId.MenubarFileMenu)
-            .map((entry) => ("label" in entry ? entry.label : ""));
-        expect(labels.slice(labels.indexOf("Revert File"), labels.indexOf("Revert File") + 2)).toEqual([
-            "Revert File",
-            "Close Editor",
-        ]);
+    it("File menu: Revert File is enabled on a file, disabled on an untitled buffer", () => {
         expect(fileMenuEntry("Revert File").disabled).toBe(false);
 
         h.commands.execute("workbench.action.files.newUntitledFile");

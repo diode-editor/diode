@@ -198,12 +198,15 @@ export const insertLineBeforeAction: CommandAction = {
         const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
         if (!editor) return;
         const { viewState } = editor;
-        const lines = [...new Set(viewState.selections.map((selection) => selection.active.line))];
-        const indents = lines.map((line) => getLeadingWhitespace(viewState.document.getLineContent(line)));
-        const edits = lines.map((line, i) => createTextEdit(createRange(line, 0, line, 0), `${indents[i]}\n`));
+        const lines = new Set(viewState.selections.map((selection) => selection.active.line));
+        const edits = [...lines].map((line) => {
+            const indent = getLeadingWhitespace(viewState.document.getLineContent(line));
+            return createTextEdit(createRange(line, 0, line, 0), `${indent}\n`);
+        });
+        // The inserted text is the indentation plus the line break: the caret goes before the break.
         editor.pushUndo(
             viewState.applyEdits(edits, "insertLineBefore", (inverse) =>
-                inverse.map((edit, i) => createCursorSelection(edit.range.start.line, indents[i].length)),
+                inverse.map((edit, i) => createCursorSelection(edit.range.start.line, edits[i].text.length - 1)),
             ),
         );
     },
