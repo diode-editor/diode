@@ -2020,8 +2020,8 @@ key) и шлёт хосту RPC-нотификации, сериализуя `Th
 поле; `ThemeColor` резолвит `IThemeColorResolver`. `before`/`after` диапазона — слияние по полям «тип ⊕ ветка типа ⊕
 `renderOptions` диапазона ⊕ его ветка», позднее побеждает (как подтип `.sub.parent::before` эталона,
 `setDecorationsByType`). Без `contentText` у псевдоэлемента эталона нет `content` — ничего не рисуется при любых
-цветах (подсветка поиска Vim: `after` с одним фоном). Пустой или пробельный `contentText` с цветом (`backgroundColor`, иначе `borderColor`, иначе
-`color`) — свотч `■ ` (как у `ColorDetector`; бокс 0.8em с рамкой клетке не нарисовать); непустой — первая строка без
+цветах (подсветка поиска Vim: `after` с одним фоном). Пустой или пробельный `contentText` с цветом
+(`backgroundColor`, иначе `borderColor`, иначе `color`) — свотч `■ ` (как у `ColorDetector`; бокс 0.8em с рамкой клетке не нарисовать); непустой — первая строка без
 управляющих символов (`\t` → пробел) со своими `color`/`backgroundColor` и атрибутами (`fontStyle`, `fontWeight`,
 `textDecoration` — тот же разбор, что у текста диапазона ниже, итог — `style` вставки); ни текста, ни цвета — ничего.
 Длины `margin` и `width` вставки — в ячейки (`cellsOf`): `Nch` → N, `Nem`/`Nrem` → 2·N, `Npx` → N/8, с округлением;

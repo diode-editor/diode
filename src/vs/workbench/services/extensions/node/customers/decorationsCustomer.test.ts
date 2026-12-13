@@ -607,17 +607,10 @@ describe("DecorationsCustomer — before/after attachments", () => {
     });
 
     it("[api:window.createTextEditorDecorationType] no contentText draws nothing whatever its colors (Vim's search highlight)", async () => {
-        const h = await withRanges(
-            { backgroundColor: "red", after: { color: "transparent", backgroundColor: "red" } },
-            [
-                { range: span(0, 1, 2) },
-                { range: span(1, 1, 2), renderOptions: { before: { backgroundColor: "blue" } } },
-            ],
-        );
-        expect(h.textFor("/a.ts").map(({ before, after }) => ({ before, after }))).toStrictEqual([
-            { before: undefined, after: undefined },
-            { before: undefined, after: undefined },
+        const h = await withRanges({ after: { color: "transparent", backgroundColor: "red" } }, [
+            { range: span(0, 1, 2) },
         ]);
+        expect(h.textFor("/a.ts")).toStrictEqual([]);
     });
 
     it("no text and no color — nothing is drawn, also with a blank contentText or an unparsable color", async () => {

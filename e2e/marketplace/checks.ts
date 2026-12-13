@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 
 import { blendRgb, compositeOver, packRgb, packRgba } from "@tuidom/core/common/colorUtils";
 import { StyleFlags } from "@tuidom/core/common/styleFlags";
-import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
 
 import {
     ANGULAR_ID,
@@ -101,7 +100,14 @@ import {
 import { OXC_FIXED_AND_FORMATTED, OXC_ID, OXC_SETTINGS, writeOxcProject } from "../helpers/oxcFixture.ts";
 import { MYPY_ASSIGNMENT_ERROR, MYPY_ID, MYPY_SETTINGS, writeMypyProject } from "../helpers/mypyFixture.ts";
 import { TOML_BROKEN_TAIL_LENGTH, writeTomlProject } from "../helpers/tomlProject.ts";
-import { typeVimKeys, VIM_ID, VIM_LINES, vimMode, writeVimProject } from "../helpers/vimFixture.ts";
+import {
+    searchFooWithoutSwatch,
+    typeVimKeys,
+    VIM_ID,
+    VIM_LINES,
+    waitForVimMode,
+    writeVimProject,
+} from "../helpers/vimFixture.ts";
 import { waitUntil } from "../helpers/waitFor.ts";
 import { XML_ID, XML_SAMPLE_DIR, XML_SETTINGS } from "../helpers/xmlFixture.ts";
 import { strongIsBold, TINYMIST_ID, TYPST_SAMPLE_DIR } from "../helpers/typstFixture.ts";
@@ -2563,33 +2569,21 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             const file = writeVimProject(join(ctx.root, "vim-project"));
             const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
             const { session } = app;
-            const frameShows = (describe: string, predicate: (frame: GridSnapshot) => boolean) =>
-                waitUntil(() => session.captureFrame(), predicate, { describe, timeoutMs: 20_000, intervalMs: 100 });
             try {
                 await session.waitForText((t) => t.includes(VIM_LINES[0]), { timeoutMs: 40_000 });
-                await frameShows("Normal mode with a block caret", (f) => vimMode(f, "NORMAL"));
+                await waitForVimMode(session, "NORMAL");
 
                 await typeVimKeys(session, "jdd");
                 await session.waitForText((t) => !t.includes(VIM_LINES[1]) && t.includes(VIM_LINES[2]));
                 await typeVimKeys(session, ":w");
                 await session.key("Enter");
-                const saved = `${[VIM_LINES[0], VIM_LINES[2], VIM_LINES[3]].join("\n")}\n`;
-                await waitUntil(
-                    () => readFileSync(file, "utf8"),
-                    (text) => text === saved,
-                    {
-                        describe: "notes.txt written without line 2",
-                        timeoutMs: 20_000,
-                        intervalMs: 100,
-                    },
-                );
-
-                await typeVimKeys(session, "gg/foo");
-                await session.waitForText((t) => t.includes("/foo"));
-                await frameShows("the search highlight without a swatch", (f) => {
-                    const text = frameToText(f);
-                    return text.includes(VIM_LINES[2]) && text.includes(VIM_LINES[3]) && !text.includes("■");
+                const saved = `${VIM_LINES.filter((_, i) => i !== 1).join("\n")}\n`;
+                await waitUntil(() => readFileSync(file, "utf8"), (text) => text === saved, {
+                    describe: "notes.txt written without line 2",
+                    timeoutMs: 20_000,
                 });
+
+                await searchFooWithoutSwatch(session);
                 await session.key("Enter");
                 await typeVimKeys(session, "n");
                 await session.waitForText((t) => t.includes("match 2 of 2"));

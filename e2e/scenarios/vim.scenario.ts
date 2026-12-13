@@ -2,9 +2,14 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { frameToText } from "../helpers/frame.ts";
-import { typeVimKeys, VIM_ID, VIM_LINES, vimMode, writeVimProject } from "../helpers/vimFixture.ts";
-import { waitUntil } from "../helpers/waitFor.ts";
+import {
+    searchFooWithoutSwatch,
+    typeVimKeys,
+    VIM_ID,
+    VIM_LINES,
+    waitForVimMode,
+    writeVimProject,
+} from "../helpers/vimFixture.ts";
 
 import { defineScenario, type ScenarioDriver } from "./framework.ts";
 
@@ -14,14 +19,6 @@ import { defineScenario, type ScenarioDriver } from "./framework.ts";
 
 const projectRoot = join(tmpdir(), "diode-scenario-vim");
 const file = join(projectRoot, "notes.txt");
-
-async function waitForMode(editor: ScenarioDriver, mode: "NORMAL" | "INSERT" | "VISUAL"): Promise<void> {
-    await waitUntil(
-        () => editor.captureFrame(),
-        (frame) => vimMode(frame, mode),
-        { describe: `vim in ${mode}`, timeoutMs: 20_000, intervalMs: 100 },
-    );
-}
 
 /** The editor's lines as the frame shows them: `  N   text`. */
 async function waitForLines(editor: ScenarioDriver, lines: readonly string[]): Promise<void> {
@@ -45,7 +42,7 @@ export default defineScenario({
     },
     async run(editor) {
         await waitForLines(editor, VIM_LINES);
-        await waitForMode(editor, "NORMAL");
+        await waitForVimMode(editor, "NORMAL");
         await editor.capture("normal");
 
         // `w` to `beta`, `x` deletes its `b`; `j` + `dd` deletes `second line`.
@@ -64,16 +61,16 @@ export default defineScenario({
 
         // `i` types text, Escape is Normal again.
         await typeVimKeys(editor, "i");
-        await waitForMode(editor, "INSERT");
+        await waitForVimMode(editor, "INSERT");
         await typeVimKeys(editor, "th");
         await waitForLines(editor, ["alpha eta gamma", "third foo line"]);
         await editor.capture("insert");
         await editor.sendKey("Escape");
-        await waitForMode(editor, "NORMAL");
+        await waitForVimMode(editor, "NORMAL");
 
         // Visual: `0v` + `ll` selects `thi`, `d` deletes it.
         await typeVimKeys(editor, "0vll");
-        await waitForMode(editor, "VISUAL");
+        await waitForVimMode(editor, "VISUAL");
         await editor.capture("visual");
         await typeVimKeys(editor, "d");
         await waitForLines(editor, ["alpha eta gamma", "rd foo line"]);
@@ -86,11 +83,8 @@ export default defineScenario({
         if (saved !== "alpha eta gamma\nrd foo line\nfourth foo\n") throw new Error(`notes.txt holds ${saved}`);
         await editor.capture("write");
 
-        // `/foo` highlights the matches as it is typed, Enter goes to the first, `n` to the next.
-        await typeVimKeys(editor, "gg/foo");
-        await editor.waitForText((t) => t.includes("/foo"));
-        if (frameToText(await editor.captureFrame()).includes("■"))
-            throw new Error("the search highlight drew a swatch");
+        // `/foo` highlights the match as it is typed, Enter goes to the first, `n` to the next.
+        await searchFooWithoutSwatch(editor);
         await editor.capture("search");
         await editor.sendKey("Enter");
         await editor.waitForText((t) => t.includes("match 1 of 2"));
