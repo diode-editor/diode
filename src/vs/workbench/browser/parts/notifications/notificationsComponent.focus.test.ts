@@ -112,6 +112,43 @@ describe("NotificationsComponent — Focus Message on a passive toast", () => {
         ]);
     });
 
+    it("with nothing focused at all a toast leaves on time", () => {
+        w.notifications.show(info("plain"));
+        w.editor.blur();
+
+        vi.advanceTimersByTime(NOTIFICATION_AUTO_HIDE_MS.info);
+
+        expect(w.notifications.passive()).toEqual([]);
+    });
+
+    it("focus put into a toast by hand, then F6: the toast's going leaves the focus nowhere, not on a gone element", () => {
+        w.notifications.show(info("plain"));
+        w.frame();
+        const close = w.app
+            .querySelectorAll("ButtonElement")
+            .find((button) => button instanceof ButtonElement && button.getLabel() === TOAST_CLOSE_LABEL);
+        close?.focus();
+
+        expect(w.component.focusAsk()).toBe(true);
+        w.press("Escape");
+
+        expect(w.notifications.passive()).toEqual([]);
+        expect(w.app.focusedElement).toBeNull();
+    });
+
+    it("focus put into a toast by hand (no F6) does not stay on it once Clear All removed it", () => {
+        w.notifications.show(info("plain"));
+        w.frame();
+        const close = w.app
+            .querySelectorAll("ButtonElement")
+            .find((button) => button instanceof ButtonElement && button.getLabel() === TOAST_CLOSE_LABEL);
+        close?.focus();
+
+        w.notifications.clearAll();
+
+        expect(w.app.focusedElement).toBeNull();
+    });
+
     it("a newer toast arriving does not take the focus off the focused one", () => {
         w.notifications.show(info("focused"));
         w.component.focusAsk();
@@ -275,5 +312,25 @@ describe("NotificationsComponent — Focus Message on a passive toast", () => {
         vi.advanceTimersByTime(NOTIFICATION_AUTO_HIDE_MS.info * 2);
 
         expect(w.notifications.passive().map((n) => n.message)).toEqual(["kept"]);
+    });
+});
+
+describe("NotificationsComponent — the hold before a host is attached", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("a toast shown and expired before attachHost leaves on time: there is no focus to hold it", () => {
+        vi.useFakeTimers();
+        const notifications = new NotificationService();
+        const component = new NotificationsComponent(notifications, new KeybindingRegistry(), new ContextKeyService(), {
+            open: () => undefined,
+        });
+        notifications.show(info("early"));
+
+        vi.advanceTimersByTime(NOTIFICATION_AUTO_HIDE_MS.info);
+
+        expect(notifications.passive()).toEqual([]);
+        component.dispose();
     });
 });

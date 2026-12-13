@@ -108,7 +108,7 @@ export class NotificationsComponent extends Component {
         this.view = new SizedBoxElement(TOAST_WIDTH);
         this.view.id = "notificationToasts";
         this.view.setChild(this.stack);
-        this.register(this.notifications.holdWhile((id) => this.hasFocus(id)));
+        this.register(this.notifications.holdWhile((id) => id === this.focusedToastId()));
         this.register(
             this.notifications.onDidChange(() => {
                 this.sync();
@@ -175,11 +175,11 @@ export class NotificationsComponent extends Component {
         const attached = this.attached;
         if (attached === null) return;
         this.syncAsk(attached);
-        this.syncPassive(attached.session);
+        this.syncPassive(attached);
         this.updatePositions(attached);
     }
 
-    private syncPassive(session: OverlaySessionHandle): void {
+    private syncPassive({ host, session }: IAttachedHost): void {
         const all = this.notifications.passive();
         const live = new Set(all.map((notification) => notification.id));
         const gone = [...this.passiveToasts].filter(([id]) => !live.has(id));
@@ -199,7 +199,7 @@ export class NotificationsComponent extends Component {
         const layout = JSON.stringify([queued, ...live]);
         if (layout !== this.passiveLayout) {
             this.passiveLayout = layout;
-            const focused = this.focusManager()?.activeElement ?? null;
+            const focused = host.focusManager?.activeElement;
             // Removed TOGETHER with disposing them: disposed widgets left in the tree would eventually get rendered.
             this.stack.replaceChildren([]);
             if (queued > 0) {
@@ -208,10 +208,9 @@ export class NotificationsComponent extends Component {
             for (const toast of toasts) {
                 this.stack.addChild(toast.view, { height: vflexFit(), width: "fill" });
             }
-            // Removing a child releases the focus inside it: a toast that stays keeps it (a newer toast arrived).
-            if (focused !== null && toasts.some((toast) => focused.getAncestorPath().includes(toast.view))) {
-                focused.focus();
-            }
+            // Removing a child releases the focus inside it: a toast that stays keeps it (a newer toast arrived); an element
+            // of a gone toast is out of the tree, and focusing it does nothing.
+            focused?.focus();
         }
         for (const [id, toast] of gone) {
             this.returnFocus(id, toast);
@@ -233,7 +232,8 @@ export class NotificationsComponent extends Component {
         this.focusReturn = null;
         const focusManager = this.focusManager();
         if (focusManager === null) return;
-        if (focusManager.activeElement !== null && !focusWithin(focusManager, toast.view)) return;
+        const active = focusManager.activeElement;
+        if (active !== null && !active.getAncestorPath().includes(toast.view)) return;
         focusManager.setFocus(saved.element);
     }
 
@@ -242,24 +242,19 @@ export class NotificationsComponent extends Component {
      * F6: an element inside a toast leaves with it, and returning there would leave the focus nowhere.
      */
     private focusBeforeToasts(): TUIElement | null {
-        const focusManager = this.focusManager();
-        // Stryker disable next-line ConditionalExpression: a toast to focus exists only after attachHost, so the focus manager is there
-        if (focusManager === null) return null;
-        const inToast = [...this.passiveToasts.values()].some((toast) => focusWithin(focusManager, toast.view));
-        return inToast ? (this.focusReturn?.element ?? null) : focusManager.activeElement;
+        if (this.focusedToastId() !== undefined) return this.focusReturn?.element ?? null;
+        return this.focusManager()?.activeElement ?? null;
     }
 
-    /** The service's hold on a toast's timer: focus is somewhere inside the toast (a link or a button). */
-    private hasFocus(id: number): boolean {
-        const view = this.ask?.id === id ? this.ask.element : this.passiveToasts.get(id)?.view;
-        if (view === undefined) return false;
-        const focusManager = this.focusManager();
-        return focusManager !== null && focusWithin(focusManager, view);
+    /** The toast the focus is in (on a link or a button): the service holds its timer. */
+    private focusedToastId(): number | undefined {
+        const path = this.focusManager()?.activeElement?.getAncestorPath() ?? [];
+        if (this.ask !== null && path.includes(this.ask.element)) return this.ask.id;
+        return [...this.passiveToasts].find(([, toast]) => path.includes(toast.view))?.[0];
     }
 
     /** The host's: it lives on the application root, not on the overlay. */
     private focusManager(): FocusManager | null {
-        // Stryker disable next-line OptionalChaining: toasts are built only after attachHost, and every caller starts from a toast
         return this.attached?.host.focusManager ?? null;
     }
 
@@ -371,10 +366,6 @@ export class NotificationsComponent extends Component {
         };
         return toast;
     }
-}
-
-function focusWithin(focusManager: FocusManager, view: TUIElement): boolean {
-    return focusManager.activeElement?.getAncestorPath().includes(view) ?? false;
 }
 
 function fixedWidth(element: TUIElement): SizedBoxElement {
