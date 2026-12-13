@@ -687,7 +687,13 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Controls whether words are overwritten when accepting completions. Note that this depends on extensions opting into this feature.",
         enum: ["insert", "replace"],
     },
-    { key: "editor.suggest.matchOnWordStartOnly", type: "boolean", default: true },
+    {
+        key: "editor.suggest.matchOnWordStartOnly",
+        type: "boolean",
+        default: true,
+        description:
+            "When enabled IntelliSense filtering requires that the first character matches on a word start. For example, `c` on `Console` or `WebContext` but _not_ on `description`. When disabled IntelliSense will show more results but still sorts them by match quality.",
+    },
     {
         key: "editor.suggest.showSnippets",
         type: "boolean",

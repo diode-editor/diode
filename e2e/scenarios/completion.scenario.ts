@@ -49,7 +49,7 @@ export default defineScenario({
         await editor.waitForText((t) => count(t, "indent_style") >= 2, { timeoutMs: 2000 });
         await editor.capture("suggest");
 
-        // VS Code's fuzzy filter: `ifn` takes the word starts of insert_final_newline, the indent_* words drop out.
+        // VS Code's fuzzy filter: `ifn` finds insert_final_newline, the indent_* words drop out.
         await editor.sendKey("Escape");
         for (let i = 0; i < 3; i++) await editor.sendKey("Backspace");
         for (const char of "ifn") await editor.sendKey(char);
@@ -58,9 +58,10 @@ export default defineScenario({
             { timeoutMs: 2000 },
         );
         // The popup row highlights the matched characters (upstream `createMatches`), the editor line does not.
+        // The graceful scorer forgives the swapped `ifn` as `inf`: `in` of insert and `f` of final.
         const marks = boldMarks(frame, "insert_final_newline");
-        if (!marks.includes("H......H.....H......")) {
-            throw new Error(`no highlighted i, f, n in the popup: ${JSON.stringify(marks)}`);
+        if (!marks.includes("HH.....H............")) {
+            throw new Error(`no highlighted i, n, f in the popup: ${JSON.stringify(marks)}`);
         }
         await editor.capture("fuzzy");
     },
