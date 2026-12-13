@@ -2,6 +2,7 @@ import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
+import type { TypeDelegate } from "../../../../editor/browser/editorElement.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import { DefaultLinesDiffComputer } from "../../../../editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.ts";
 import { DiffInnerRanges } from "../../../../editor/common/diff/diffInnerRanges.ts";
@@ -109,6 +110,8 @@ export class DiffEditorPane2 extends Component implements IEditorPane {
         tokenStyleResolver: ITokenStyleResolver,
         input: IDiffEditorPane2Input,
         colorProviders?: LanguageFeatureRegistry<DocumentColorProvider>,
+        /** Both sides route typed keys through it, as a text editor does (`typeThroughCommand`). */
+        private readonly typeDelegate: TypeDelegate | null = null,
     ) {
         super();
         this.uri = input.uri;
@@ -199,6 +202,7 @@ export class DiffEditorPane2 extends Component implements IEditorPane {
             colorProviders,
         );
         component.foldingOwnedExternally = true;
+        component.typeDelegate = this.typeDelegate;
         const pane = new TextEditorPane(model, component, ownership);
         pane.detached = true;
         // Sides are aligned by view lines via zones — wrapping would misalign them

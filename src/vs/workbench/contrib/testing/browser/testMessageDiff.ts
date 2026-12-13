@@ -8,10 +8,12 @@ import {
     type TokenizationRegistry,
     TokenizationRegistryDIToken,
 } from "../../../../editor/common/languages/tokenizationRegistry.ts";
+import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { type UndoRedoService, UndoRedoServiceDIToken } from "../../../../platform/undoRedo/common/undoRedoService.ts";
 import { DiffEditorPane2 } from "../../../browser/parts/editor/diffEditorPane2.ts";
+import { typeThroughCommand } from "../../../services/editor/browser/typeThroughCommand.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../../services/editor/common/editorService.ts";
 
 import { ACTUAL_LABEL, EXPECTED_LABEL } from "./testMessageView.ts";
@@ -31,6 +33,7 @@ export class TestMessageDiffFactory {
         TokenizationRegistryDIToken,
         TokenStyleResolverDIToken,
         EditorServiceDIToken,
+        CommandRegistryDIToken,
     ] as const;
 
     public constructor(
@@ -40,6 +43,7 @@ export class TestMessageDiffFactory {
         private readonly tokenization: TokenizationRegistry,
         private readonly tokenStyles: ITokenStyleResolver,
         private readonly editors: Pick<IEditorService, "editorConfiguration">,
+        private readonly commands: CommandRegistry,
     ) {}
 
     public create(expected: string, actual: string): DiffEditorPane2 {
@@ -63,6 +67,8 @@ export class TestMessageDiffFactory {
                 // Stryker disable next-line StringLiteral: equivalent — the pane lays out side by side for any override but "auto" and "inline"
                 modeOverride: "side-by-side",
             },
+            undefined,
+            typeThroughCommand(this.commands),
         );
         for (const side of pane.sidePanes()) this.editors.editorConfiguration.apply(side);
         return pane;

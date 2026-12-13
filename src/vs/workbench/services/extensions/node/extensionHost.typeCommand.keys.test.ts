@@ -6,14 +6,8 @@ import {
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
+import { registerTypeActions } from "../../../../../TestUtils/typeActions.ts";
 import { createCursorSelection } from "../../../../editor/common/core/iSelection.ts";
-import { registerAction } from "../../../../platform/actions/common/commandAction.ts";
-import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
-import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
-import { Container } from "../../../../platform/instantiation/common/diContainer.ts";
-import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
-import { defaultTypeAction, typeAction } from "../../../browser/actions/editorEditActions.ts";
-import { EditorServiceDIToken } from "../../editor/common/editorService.ts";
 
 const FIXTURE = extensionFixture("test.typeCommand", "typeCommand.cjs");
 
@@ -22,18 +16,11 @@ describe("ExtensionHost — typed keys go through the type command (subprocess)"
     let harness: IExtensionHarness;
 
     beforeEach(async () => {
-        const commandRegistry = new CommandRegistry();
         harness = await createExtensionTestHarness({
             initialFile: { name: "doc.txt", content: "ab" },
             extensions: [FIXTURE],
-            commandRegistry,
         });
-        const accessor = new Container();
-        accessor.bind(EditorServiceDIToken, () => harness.group);
-        accessor.bind(ContextKeyServiceDIToken, () => ({ evaluate: () => true }) as never);
-        const keybindings = new KeybindingRegistry();
-        registerAction(commandRegistry, keybindings, accessor, typeAction);
-        registerAction(commandRegistry, keybindings, accessor, defaultTypeAction);
+        registerTypeActions(harness);
         editor().focusEditor();
         editor().viewState.selections = [createCursorSelection(0, 2)];
         await settle();

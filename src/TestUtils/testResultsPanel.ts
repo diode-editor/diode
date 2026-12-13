@@ -82,6 +82,7 @@ export function createResultsPanel(options: IResultsPanelOptions) {
         new TokenizationRegistry(),
         NULL_TOKEN_STYLE_RESOLVER,
         { editorConfiguration: { apply: (pane: unknown) => configuredPanes.push(pane) } } as never,
+        views.commands,
     );
     const toasts = options.toasts ?? [];
     const toastOptions = options.toastOptions ?? [];

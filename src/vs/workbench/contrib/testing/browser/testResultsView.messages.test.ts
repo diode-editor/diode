@@ -98,6 +98,20 @@ describe("TEST RESULTS — a message's content", () => {
         expect(content(harness)[header + 1]).toBe(values);
     });
 
+    it("a key typed on a side reaches an extension overriding `type`, as in any editor", async () => {
+        const { harness } = setup();
+        failed(harness, { message: "expected 2 to be 3", expected: "3", actual: "2" });
+        const lines = await choose(harness, "expected 2 to be 3", EXPECTED_LABEL);
+        const header = lines.findIndex((line) => line.includes(EXPECTED_LABEL));
+        const received: unknown[] = [];
+        harness.views.commands.register("type", vi.fn());
+        harness.views.commands.register("type", (args) => received.push(args));
+
+        harness.panel.click(lines[header + 1].indexOf("3"), header + 1);
+        harness.panel.sendKey("j");
+        expect(received).toEqual([{ text: "j" }]);
+    });
+
     it("markdown: the hover's rendering, no markup left; plain: no ANSI codes, wrapped by words", async () => {
         const { harness } = setup();
         failed(

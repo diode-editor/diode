@@ -1,5 +1,4 @@
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
-import type { TypeDelegate } from "../../../../editor/browser/editorElement.ts";
 import type { ILanguageConfigurationService } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ITokenStyleResolver } from "../../../../editor/common/languages/iTokenStyleResolver.ts";
@@ -26,21 +25,7 @@ import {
 import { TextFileModel } from "../../textfile/common/textFileModel.ts";
 
 import { runCodeLensCommand } from "./codeLensCommand.ts";
-
-const TYPE_COMMAND_ID = "type";
-
-/**
- * Upstream `CodeEditorWidget` `commandDelegate.type`: a typed key runs the `type` command, so an extension that
- * overrides it (vim) gets every key instead of the text. Without an override the editor types the key itself:
- * synchronously, with the same latency, as the built-in command would on the focused editor anyway.
- */
-export function typeThroughCommand(commands: CommandRegistry): TypeDelegate {
-    return (text) => {
-        if (!commands.isOverridden(TYPE_COMMAND_ID)) return false;
-        commands.execute(TYPE_COMMAND_ID, { text });
-        return true;
-    };
-}
+import { typeThroughCommand } from "./typeThroughCommand.ts";
 
 export const TextEditorPaneBuilderDIToken = token<TextEditorPaneBuilder>("TextEditorPaneBuilder");
 
