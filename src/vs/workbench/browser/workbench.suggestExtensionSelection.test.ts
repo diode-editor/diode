@@ -4,7 +4,8 @@ import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTe
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { Uri } from "../../base/common/uri.ts";
 import type { EditorElement } from "../../editor/browser/editorElement.ts";
-import { withCursorChangeSource } from "../../editor/common/core/cursorChangeSource.ts";
+import { currentCursorChangeSource, withCursorChangeSource } from "../../editor/common/core/cursorChangeSource.ts";
+import { createSelection } from "../../editor/common/core/iSelection.ts";
 import type { ICoreCompletionItem } from "../../editor/common/languages/iCompletionSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../editor/common/services/languageFeatures.ts";
 import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
@@ -99,5 +100,27 @@ describe("Workbench: a selection set by an extension closes the suggest popup", 
 
         h.testApp.sendKey("Enter");
         expect(editor().viewState.document.getText()).toBe("console\n");
+    });
+
+    it("a click that moves the caret inside the word closes the popup too", async () => {
+        for (const char of "cons") h.testApp.sendKey(char);
+        await settle();
+
+        let closed = false;
+        h.container.get(CompletionServiceDIToken).onDidClose(() => {
+            closed = true;
+        });
+        withCursorChangeSource("mouse", () => {
+            editor().viewState.selections = [createSelection(0, 3, 0, 3)];
+        });
+        expect(closed).toBe(true);
+    });
+
+    it("default:type called from an extension moves the caret as the keyboard", () => {
+        const seen: (string | undefined)[] = [];
+        editor().viewState.onDidChangeCursorPosition(() => seen.push(currentCursorChangeSource()));
+        const commands = h.container.get(CommandRegistryDIToken);
+        withCursorChangeSource("command", () => commands.execute("default:type", { text: "x" }));
+        expect(seen).toEqual(["keyboard"]);
     });
 });
