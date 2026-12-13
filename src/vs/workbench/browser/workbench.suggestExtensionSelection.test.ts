@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { Uri } from "../../base/common/uri.ts";
-import { withCursorChangeSource } from "../../editor/common/core/cursorChangeSource.ts";
 import type { EditorElement } from "../../editor/browser/editorElement.ts";
+import { withCursorChangeSource } from "../../editor/common/core/cursorChangeSource.ts";
 import type { ICoreCompletionItem } from "../../editor/common/languages/iCompletionSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../editor/common/services/languageFeatures.ts";
 import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
-import { CompletionServiceDIToken } from "../contrib/suggest/browser/completionService.ts";
 import { EditorOptionsServiceAdapter } from "../api/browser/editorOptionsServiceAdapter.ts";
 import { WorkspaceEditServiceDIToken } from "../contrib/bulkEdit/browser/workspaceEditService.ts";
+import { CompletionServiceDIToken } from "../contrib/suggest/browser/completionService.ts";
 import { EditorGroupsServiceDIToken } from "../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
 
