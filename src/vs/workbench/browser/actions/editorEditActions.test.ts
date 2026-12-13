@@ -38,6 +38,7 @@ import {
     deleteWordRightAction,
     indentLinesAction,
     insertLineAfterAction,
+    insertLineBeforeAction,
     outdentLinesAction,
     redoAction,
     selectAllAction,
@@ -135,6 +136,7 @@ describe("EditorEditActions — deletion mutates the real document", () => {
             tabAction,
             indentLinesAction,
             insertLineAfterAction,
+            insertLineBeforeAction,
             outdentLinesAction,
         ]) {
             registerAction(commands, new KeybindingRegistry(), accessor, action);
@@ -244,6 +246,48 @@ describe("EditorEditActions — indent / outdent", () => {
         ];
         exec(insertLineAfterAction);
         expect(editor.getText()).toBe("aa\n\nbb\n");
+    });
+
+    it("insertLineBefore opens a line above with the indentation of the caret's line, the caret at its end", () => {
+        const { editor, exec } = openEditor("a\n    b(c)\nd");
+        editor.viewState.selections = [createCursorSelection(1, 6)];
+        exec(insertLineBeforeAction);
+        expect(editor.getText()).toBe("a\n    \n    b(c)\nd");
+        expect(editor.viewState.selections.map((s) => s.active)).toEqual([{ line: 1, character: 4 }]);
+    });
+
+    it("insertLineBefore on the first line makes the new line the first one", () => {
+        const { editor, exec } = openEditor("\thello");
+        editor.viewState.selections = [createCursorSelection(0, 3)];
+        exec(insertLineBeforeAction);
+        expect(editor.getText()).toBe("\t\n\thello");
+        expect(editor.viewState.selections.map((s) => s.active)).toEqual([{ line: 0, character: 1 }]);
+    });
+
+    it("insertLineBefore opens one line per caret line, each caret on its own new line, one undo takes all back", () => {
+        const { editor, exec } = openEditor("aa\n  bb\ncc");
+        editor.viewState.selections = [
+            createCursorSelection(0, 0),
+            createCursorSelection(0, 1),
+            createCursorSelection(1, 3),
+            createCursorSelection(2, 2),
+        ];
+        exec(insertLineBeforeAction);
+        expect(editor.getText()).toBe("\naa\n  \n  bb\n\ncc");
+        expect(editor.viewState.selections.map((s) => s.active)).toEqual([
+            { line: 0, character: 0 },
+            { line: 2, character: 2 },
+            { line: 4, character: 0 },
+        ]);
+        exec(undoAction);
+        expect(editor.getText()).toBe("aa\n  bb\ncc");
+    });
+
+    it("insertLineBefore does not touch a read-only editor", () => {
+        const { editor, exec } = openEditor("hello");
+        editor.viewState.readOnly = true;
+        exec(insertLineBeforeAction);
+        expect(editor.getText()).toBe("hello");
     });
 
     it("insertLineAfter does not touch a read-only editor", () => {

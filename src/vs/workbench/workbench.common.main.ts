@@ -48,8 +48,10 @@ import {
     deleteWordRightAction,
     indentLinesAction,
     insertLineAfterAction,
+    insertLineBeforeAction,
     outdentLinesAction,
     redoAction,
+    reindentSelectedLinesAction,
     selectAllAction,
     tabAction,
     typeAction,
@@ -110,6 +112,7 @@ import {
     openPreviousRecentlyUsedEditorInGroupAction,
     previousEditorAction,
     previousEditorInGroupAction,
+    revertAndCloseActiveEditorAction,
 } from "./browser/actions/tabActions.ts";
 import { TAB_CLOSE_ACTIONS } from "./browser/actions/tabCloseActions.ts";
 import { VIEW_LOCATION_ACTIONS } from "./browser/actions/viewLocationActions.ts";
@@ -485,6 +488,8 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     tabAction,
     indentLinesAction,
     insertLineAfterAction,
+    insertLineBeforeAction,
+    reindentSelectedLinesAction,
     outdentLinesAction,
     ...LINES_OPERATIONS_ACTIONS,
     ...COMMENT_ACTIONS,
@@ -522,6 +527,7 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     previousEditorInGroupAction,
     openPreviousRecentlyUsedEditorInGroupAction,
     closeActiveEditorAction,
+    revertAndCloseActiveEditorAction,
     keepEditorAction,
     ...TAB_CLOSE_ACTIONS,
     ...EDITOR_GROUP_ACTIONS,

@@ -177,6 +177,17 @@ EOL); экшены фич — `contrib/<f>/browser/*Actions.ts`. Как они �
   `services/dialogs/browser/simpleFileDialog.ts`); открытие — команда
   `workbench.openFile`, смена воркспейса — шов `IWorkspaceFolderOpener` →
   `WorkbenchComponent` структурно, биндинг в `workbenchModule.ts`.
+- Команды, которые vim-подобные расширения зовут на частых клавишах (#1384), — в своих
+  местах: `editor.action.insertLineBefore` («Insert Line Above», `Ctrl+Shift+Enter` под
+  `tier != 'legacy'`; новая строка берёт отступ строки каретки — отступление от эталона, там
+  Enter в конце строки выше) и `editor.action.reindentselectedlines` (без `indentationRules`
+  ничего не меняет, как `getReindentEditOperations` эталона) — `browser/actions/editorEditActions.ts`;
+  `workbench.action.files.revert` («File: Revert File», меню File перед Close Editor, пункт
+  доступен по ключу `activeEditorCanRevert` — вкладка файла на диске) — `contrib/files/browser/fileActions.ts`;
+  `workbench.action.revertAndCloseActiveEditor` («View: Revert and Close Editor»: откат, при
+  неудаче — `revertSoft`, закрытие без диалога) — `browser/actions/tabActions.ts`;
+  `editor.action.goToDeclaration` — алиас `revealDefinition` без заголовка, как
+  `registerCommandAlias` эталона, — `GoToLocationsCommandContribution`.
 - `browser/actions/editorActions.ts`, `codelens.showLensesInCurrentLine` — quick pick
   с титулами линз строки каретки, `when: textInputFocus && editorHasCodeLensProvider`,
   без клавиши, как в эталоне; нет линз — пикер не открывается. Выполнение и тост об
@@ -213,7 +224,7 @@ quick input, фокус вернулся в терминал) — биндинг
 оверлеи окна живут вне части и дают false; на нём команды вкладок Ctrl+W/Ctrl+Tab/Ctrl+PgUp,
 в эталоне у них `when` нет вовсе, фокусный редактор `editorReadonly`/
 `editorHasMultipleSelections`) и состояние групп и истории
-(`editorGroupHasEditors`/`editorTabsMultiple`/`activeEditorGroup*`/
+(`editorGroupHasEditors`/`editorTabsMultiple`/`activeEditorGroup*`/`activeEditorCanRevert`/
 `canNavigate*`), потом опрашивает контрибьюторов фич (ниже). Ключи с
 одной точкой перехода пушит владелец: терминальное окружение
 (tier/os/cap_*/mode_*/macKeys) — `TerminalEnvContextKeysContribution` по

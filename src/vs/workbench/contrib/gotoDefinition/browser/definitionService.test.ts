@@ -93,6 +93,29 @@ describe("DefinitionService — Go to Definition", () => {
         expect(caret()).toMatchObject({ line: 1, character: 4 });
     });
 
+    it("goToDeclaration (vim `gd`) is the deprecated alias of revealDefinition: the same jump", async () => {
+        const defsUri = Uri.file(ws.path("defs.ts")).toString();
+        useDefinitions(() => Promise.resolve([{ uri: defsUri, range: createRange(1, 4, 1, 10) }]));
+        h.container.get(WorkbenchContextKeysDIToken).update();
+
+        await h.commands.execute("editor.action.goToDeclaration");
+
+        expect(group().getActiveEditor()?.uri.toString()).toBe(defsUri);
+        expect(caret()).toMatchObject({ line: 1, character: 4 });
+    });
+
+    it("goToDeclaration is disabled where revealDefinition is: without a provider nothing runs", async () => {
+        const seen = vi.fn();
+        h.commands.onWillExecuteCommand(({ commandId }) => seen(commandId));
+        h.container.get(WorkbenchContextKeysDIToken).update();
+
+        await h.commands.execute("editor.action.goToDeclaration");
+
+        expect(seen.mock.calls).toEqual([["editor.action.goToDeclaration"], ["editor.action.revealDefinition"]]);
+        expect(h.container.get(NotificationServiceDIToken).passive()).toEqual([]);
+        expect(caret()).toMatchObject({ line: 0, character: 0 });
+    });
+
     it("Ctrl+K F12 (revealDefinitionAside): the target opens in the neighbor group", async () => {
         const defsUri = Uri.file(ws.path("defs.ts")).toString();
         const mainUri = Uri.file(ws.path("main.ts")).toString();
@@ -636,6 +659,7 @@ describe("DefinitionService — Go to Definition", () => {
                 "editor.action.goToLocations",
                 "editor.action.peekLocations",
                 "editor.action.showReferences",
+                "editor.action.goToDeclaration",
             ]) {
                 expect(h.commands.has(id)).toBe(true);
                 expect(h.commands.getTitle(id)).toBeUndefined();

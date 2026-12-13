@@ -9,6 +9,7 @@ import {
 import {
     fileOpenAction,
     fileOpenFolderAction,
+    fileRevertAction,
     fileSaveAction,
     fileSaveAllAction,
     fileSaveAllInGroupAction,
@@ -38,6 +39,7 @@ export const FILES_ACTIONS: readonly CommandAction[] = [
     fileSaveAsAction,
     fileSaveAllAction,
     fileSaveAllInGroupAction,
+    fileRevertAction,
     newUntitledFileAction,
     fileOpenAction,
     fileOpenFolderAction,

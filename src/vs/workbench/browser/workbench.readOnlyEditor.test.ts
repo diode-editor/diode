@@ -82,6 +82,7 @@ describe("Workbench — read-only editor", () => {
             "deleteWordRight",
             "editor.action.indentLines",
             "editor.action.outdentLines",
+            "editor.action.insertLineBefore",
         ];
 
         for (const command of mutating) {

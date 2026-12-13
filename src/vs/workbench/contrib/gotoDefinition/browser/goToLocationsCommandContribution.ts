@@ -39,5 +39,11 @@ export class GoToLocationsCommandContribution extends Disposable implements IWor
         this.register(commands.register("editor.action.peekLocations", peek));
         // Upstream registers it as an alias of `peekLocations`; the code lens of many servers uses this id.
         this.register(commands.register("editor.action.showReferences", peek));
+        // Upstream `registerCommandAlias` (`goToCommands.ts`): the deprecated id vim's `gd` still runs.
+        this.register(
+            commands.register("editor.action.goToDeclaration", (...args: unknown[]) =>
+                commands.execute("editor.action.revealDefinition", ...args),
+            ),
+        );
     }
 }

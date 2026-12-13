@@ -129,6 +129,8 @@ describe("tier gate asymmetry — user-facing contract", () => {
         "deleteWordLeft | Alt+Backspace | Ctrl+Backspace",
         "editor.action.blockComment | Ctrl+K Alt+A | Shift+Alt+A",
         "editor.action.formatDocument | Ctrl+K Ctrl+E | Shift+Alt+F",
+        // No legacy fallback (#1384): the palette runs it there, and vim `O` calls the command itself.
+        "editor.action.insertLineBefore | Ctrl+Shift+Enter | Ctrl+Shift+Enter",
         "editor.action.organizeImports | Ctrl+K Alt+O | Shift+Alt+O",
         "editor.action.refactor | Ctrl+K Alt+R | Ctrl+Shift+R",
         "editor.fold | Ctrl+K Alt+F | Ctrl+Shift+[",

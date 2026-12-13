@@ -73,7 +73,8 @@ export const goToTypeDefinitionAction: CommandAction = {
     },
 };
 
-// Not `editor.action.goToDeclaration`: upstream keeps that id as a deprecated alias of `revealDefinition`.
+// Not `editor.action.goToDeclaration`: upstream keeps that id as a deprecated alias of `revealDefinition`
+// (`GoToLocationsCommandContribution`).
 export const revealDeclarationAction: CommandAction = {
     id: "editor.action.revealDeclaration",
     title: "Go to Declaration",

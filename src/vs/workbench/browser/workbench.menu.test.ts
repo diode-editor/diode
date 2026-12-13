@@ -46,6 +46,7 @@ describe("Workbench — menu bar wiring", () => {
             "Keyboard Shortcuts",
             "Keyboard Shortcuts (JSON)",
             "Snippets",
+            "Revert File",
             "Close Editor",
             "Reload Window",
             "Exit",

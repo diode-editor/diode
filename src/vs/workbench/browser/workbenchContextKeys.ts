@@ -118,6 +118,8 @@ export class WorkbenchContextKeys extends Disposable {
             this.groups.activeGroup === this.groups.groups[this.groups.groups.length - 1],
         );
         this.contextKeys.set("activeEditorGroupLocked", this.groups.activeGroup.isLocked);
+        // Upstream key: everything but an untitled buffer can be reverted; ours — a tab on a file on disk.
+        this.contextKeys.set("activeEditorCanRevert", this.groups.activeGroup.activePane?.uri.scheme === "file");
         this.contextKeys.set("terminalFocus", active instanceof TerminalViewElement);
         // Upstream name. Overlays (palette, dialogs, menus) live outside the part, so they read false.
         this.contextKeys.set(
