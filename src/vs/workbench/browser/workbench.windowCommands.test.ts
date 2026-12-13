@@ -172,7 +172,8 @@ describe("Workbench — window and tab commands", () => {
     describe("increase/decreaseViewWidth/Height", () => {
         function activeSize() {
             h.testApp.render();
-            return { ...groups().activeGroup.activePane!.view.layoutSize };
+            const { width, height } = groups().activeGroup.activePane!.view.layoutSize;
+            return { width, height };
         }
 
         it("a single group takes the width from the sidebar and gives it back", () => {

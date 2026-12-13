@@ -346,7 +346,7 @@ function moveActiveTab(group: EditorGroup, to: string, value: number): void {
  * Upstream `moveCopyEditorsToGroup`. A direction across our one-axis strip is refused, as a directional split is;
  * at the strip's edge a new group is added there, as upstream `addGroup`.
  */
-function activeEditorTargetGroup(accessor: ServiceAccessor, to: string, value: number): EditorGroup | undefined {
+function activeEditorTargetGroup(accessor: ServiceAccessor, to: string, value: number): EditorGroup | null | undefined {
     const service = accessor.get(EditorGroupsServiceDIToken);
     const groups = service.groups;
     const source = service.activeGroup;
@@ -358,16 +358,20 @@ function activeEditorTargetGroup(accessor: ServiceAccessor, to: string, value: n
             const neighbor = groupInDirection(accessor, to, source);
             if (neighbor !== undefined) return neighbor;
             if (!ensureAxis(accessor, DIRECTION_AXIS[to])) return undefined;
-            return service.addGroup(source, DIRECTION_POSITION[to]) ?? undefined;
+            return service.addGroup(source, DIRECTION_POSITION[to]);
         }
         case "first":
             return groups[0];
         case "last":
             return groups[groups.length - 1];
-        case "previous":
-            return groups[groups.indexOf(source) - 1] ?? service.addGroup(source, "before") ?? undefined;
-        case "next":
-            return groups[groups.indexOf(source) + 1] ?? service.addGroup(source, "after") ?? undefined;
+        case "previous": {
+            const index = groups.indexOf(source);
+            return index > 0 ? groups[index - 1] : service.addGroup(source, "before");
+        }
+        case "next": {
+            const index = groups.indexOf(source);
+            return index < groups.length - 1 ? groups[index + 1] : service.addGroup(source, "after");
+        }
         case "center":
             return groups[groups.length / 2 - 1];
         case "position":
@@ -396,7 +400,8 @@ export const moveActiveEditorAction: CommandAction = {
         }
         if (by !== "group") return;
         const target = activeEditorTargetGroup(accessor, arg.to, value);
-        if (target !== undefined) accessor.get(EditorGroupsServiceDIToken).moveActiveEditorToGroup(target);
+        // An index past the strip reads `undefined`, a group that does not fit is `null`.
+        if (target != null) accessor.get(EditorGroupsServiceDIToken).moveActiveEditorToGroup(target);
     },
 };
 
