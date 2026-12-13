@@ -117,13 +117,34 @@ describe("flakeRetriedLine", () => {
     });
 });
 
+/**
+ * A name built by a template literal (`${entry.id} installs`) is in the source only as its template: each
+ * `${…}` stands for any text.
+ */
+function nameInSource(source: string, segment: string): boolean {
+    if (source.includes(segment)) return true;
+    return [...source.matchAll(/`([^`]*)`/g)].some(([, template]) => {
+        const parts = template.split(/\$\{[^}]*\}/);
+        if (parts.length < 2) return false;
+        const pattern = parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+");
+        return new RegExp(`^${pattern}$`).test(segment);
+    });
+}
+
 describe("test-flakes.json in the repo", () => {
     // A renamed or fixed-and-deleted test must leave the list: a stale entry silently stops working.
     it.each(readTestFlakes(ROOT).map((flake) => [flake.test, flake] as const))(
         "%s — the file and every name segment exist",
         (_, flake) => {
             const source = fs.readFileSync(path.join(ROOT, flake.file), "utf8");
-            for (const segment of flake.test.split(" > ")) expect(source).toContain(segment);
+            for (const segment of flake.test.split(" > ")) expect(nameInSource(source, segment), segment).toBe(true);
         },
     );
+
+    it("a templated name matches its template, a renamed one does not", () => {
+        const source = "it(`${entry.id}@${version} installs from the marketplace`, run);";
+        expect(nameInSource(source, "a.b@1.2.3 installs from the marketplace")).toBe(true);
+        expect(nameInSource(source, "a.b@1.2.3 installs from the store")).toBe(false);
+        expect(nameInSource("it(`plain`, run);", "plain2")).toBe(false);
+    });
 });
