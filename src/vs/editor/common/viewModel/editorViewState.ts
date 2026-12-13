@@ -987,9 +987,7 @@ export class EditorViewState {
     private desiredScrollTop({ direction, unit, value }: IEditorScrollArgs): number {
         switch (unit) {
             case "line":
-                return this.logicalToVisualLine(
-                    this.visibleLineAway(this.getVisibleRanges()[0].start.line, direction, value),
-                );
+                return this.logicalToVisualLine(this.visibleLineAway(this.firstLineOnScreen(), direction, value));
             case "editor":
                 return direction < 0 ? 0 : Number.MAX_SAFE_INTEGER;
             case "page":
@@ -999,6 +997,17 @@ export class EditorViewState {
             case "wrappedLine":
                 return this.scrollTop + direction * value;
         }
+    }
+
+    /**
+     * Upstream counts from the first view line whose row is on screen: under wrap, the line of the top row even when
+     * it starts above. A view zone at the top gives way to the line below it.
+     */
+    private firstLineOnScreen(): number {
+        const projection = this.buildProjection();
+        let row = this.scrollTop;
+        while (projection.docLineOfRow(row) < 0 && row < projection.rowCount - 1) row++;
+        return this.docLineForViewLine(row);
     }
 
     /** `count` visible lines away, stopping at the document edge: a collapsed fold counts as its header. */

@@ -351,14 +351,15 @@ export const editorScrollAction: CommandAction = {
         const raw = args[0];
         const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
         if (editor === null) return;
-        const by = raw.by ?? "wrappedLine";
+        // Upstream `parse`: an unknown or missing unit is `wrappedLine`.
+        const by = raw.by === "column" || VERTICAL_SCROLL_UNITS.has(raw.by ?? "") ? raw.by : "wrappedLine";
         // Upstream `Math.floor(args.value || 1)`: 0 and NaN mean one; a negative value scrolls the other way.
         const value = Math.floor(Number(raw.value) || 1);
         if ((raw.to === "left" || raw.to === "right") && by === "column") {
             editor.scrollHorizontally((raw.to === "left" ? -1 : 1) * value);
             return;
         }
-        if ((raw.to !== "up" && raw.to !== "down") || !VERTICAL_SCROLL_UNITS.has(by)) return;
+        if ((raw.to !== "up" && raw.to !== "down") || by === "column") return;
         editor.viewState.editorScroll({
             direction: (raw.to === "down") === value > 0 ? 1 : -1,
             unit: by as EditorScrollUnit,

@@ -324,7 +324,6 @@ describe("EditorActions — editorScroll", () => {
         editor.viewState.scrollTop = 5;
         for (const args of [
             { to: "sideways" },
-            { to: "down", by: "furlong" },
             { to: "down", by: "column" },
             { to: "left" },
             { to: "right", by: "line" },

@@ -104,13 +104,13 @@ describe("EditorViewState.editorScroll — wrapped lines and folds", () => {
         expect(scroll(state, 1, "wrappedLine")).toBe(2);
     });
 
-    it("line starts from the first whole line when the top cuts a wrapped one", () => {
+    it("line counts from the line of the top row when the top cuts a wrapped one, as upstream", () => {
         const state = wrapped();
         state.scrollTop = 2;
-        // Line 2 (row 4) is the first whole line; one line down is line 3, row 5.
-        expect(scroll(state, 1, "line")).toBe(5);
+        // Row 2 is line 1: one line down is line 2, row 4; one line up is line 0.
+        expect(scroll(state, 1, "line")).toBe(4);
         state.scrollTop = 2;
-        expect(scroll(state, -1, "line")).toBe(1);
+        expect(scroll(state, -1, "line")).toBe(0);
     });
 
     it("line takes a collapsed fold as one line, both ways", () => {
@@ -123,6 +123,14 @@ describe("EditorViewState.editorScroll — wrapped lines and folds", () => {
         expect(state.getVisibleRanges()[0].start.line).toBe(6);
         expect(scroll(state, -1, "line")).toBe(2);
         expect(scroll(state, -1, "line")).toBe(1);
+    });
+
+    it("line counts from the line below a view zone at the top", () => {
+        const state = stateOf(30, 5);
+        // Rows 0..3 lines 0..3, rows 4 and 5 a zone, row 6 line 4.
+        state.setViewZones([{ afterLine: 3, size: 2 }]);
+        state.scrollTop = 4;
+        expect(scroll(state, 1, "line")).toBe(7);
     });
 });
 
