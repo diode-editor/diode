@@ -156,4 +156,11 @@ describe("HoverElement — links", () => {
             click(element, 2, 1);
         }).not.toThrow();
     });
+
+    it("the popup is as wide as a link's label, not its target", () => {
+        const label = "a label of 22 columns!";
+        const { element } = make([[{ label, href: "https://x" }]], 12);
+
+        expect(element.layoutSize.width).toBe(label.length + 4);
+    });
 });

@@ -61,6 +61,7 @@ export function wrapIndented(line: string, width: number): string[] {
 
 /** The block's lines; a link's label is one line (a soft break in it is a space, as in markdown). */
 function blockLines(block: HoverBlock): LinkedTextNode[][] {
+    // Stryker disable next-line ConditionalExpression,StringLiteral: equivalent — a string iterates as its characters, which split into the same lines
     const nodes = typeof block === "string" ? [block] : block;
     const lines: LinkedTextNode[][] = [[]];
     for (const node of nodes) {

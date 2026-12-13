@@ -288,7 +288,8 @@ describe("splitMarkdownSectionsLinked", () => {
         [true, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
         [{ enabledCommands: ["a.b"] }, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
         [{ enabledCommands: ["a"] }, ["run", " ", "web"]],
-        [true, ["run", " ", "web"], "[run](/command:a.b) [web](ftp://x)"],
+        [true, ["run", " ", "web"], "[run](/command:a.b) [web](commands:x)"],
+        [{ enabledCommands: ["a.b"] }, [{ label: "run", href: "COMMAND:a.b" }], "[run](COMMAND:a.b)"],
     ])(
         "trust %j: which command links stay links; a link of another scheme never does",
         (trust, nodes, value?: string) => {

@@ -187,14 +187,11 @@ export function splitMarkdownSections(value: string): string[] {
 /** `vscode.MarkdownString.isTrusted`: every `command:` link runs, only those of `enabledCommands`, or none. */
 export type MarkdownTrust = boolean | { readonly enabledCommands: readonly string[] };
 
-/** Upstream markdown renderer's `allowedLinkSchemes`, `command` aside: it needs trust. */
-const LINK_SCHEMES = new Set(["http", "https", "mailto", "file"]);
-
 /** Upstream `markdownRenderer`: whether a link's `href` stays a link; any other scheme is its label. */
 function isAllowedLink(href: string, trust: MarkdownTrust | undefined): boolean {
-    const scheme = /^([a-z][\w+.-]*):/i.exec(href)?.[1].toLowerCase();
-    if (LINK_SCHEMES.has(scheme ?? "")) return true;
-    if (scheme !== "command" || trust === undefined || trust === false) return false;
+    // Upstream markdown renderer's `allowedLinkSchemes`, `command` aside: it needs trust.
+    if (/^(?:https?|mailto|file):/i.test(href)) return true;
+    if (!/^command:/i.test(href) || trust === undefined || trust === false) return false;
     return trust === true || trust.enabledCommands.includes(href.slice("command:".length).split("?")[0]);
 }
 
