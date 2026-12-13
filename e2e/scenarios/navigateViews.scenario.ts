@@ -24,7 +24,7 @@ export default defineScenario({
         await editor.sendText("gutterWidthFolding.ts");
         await editor.waitForText((t) => t.includes("gutterWidthFolding.ts"));
         await editor.sendKey("Enter");
-        await editor.waitForText((t) => t.includes("return greeting") && t.split("gutterWidthFolding.ts").length > 2);
+        await editor.waitForText((t) => t.includes("return greeting") && t.includes("export function stage1"));
         await editor.capture("two-groups");
 
         await editor.sendKey("F1");

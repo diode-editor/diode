@@ -68,20 +68,18 @@ const OPPOSITE: Readonly<Record<WorkbenchDirection, WorkbenchDirection>> = {
     down: "up",
 };
 
+const ACTIVE_CONTAINER: Readonly<
+    Record<Exclude<WorkbenchPart, "editor">, (accessor: ServiceAccessor) => string | null>
+> = {
+    sidebar: (accessor) => accessor.get(SidebarServiceDIToken).getActiveViewletId(),
+    panel: (accessor) => accessor.get(PanelServiceDIToken).getActiveViewId(),
+    auxiliarybar: (accessor) => accessor.get(AuxiliaryBarServiceDIToken).getActiveViewId(),
+};
+
 /** Upstream `navigateToSidebar`/`navigateToPanel`/`navigateToAuxiliaryBar`: the part's active container takes focus. */
 function focusSidePart(accessor: ServiceAccessor, part: Exclude<WorkbenchPart, "editor">): void {
-    let containerId: string | null;
-    switch (part) {
-        case "sidebar":
-            containerId = accessor.get(SidebarServiceDIToken).getActiveViewletId();
-            break;
-        case "panel":
-            containerId = accessor.get(PanelServiceDIToken).getActiveViewId();
-            break;
-        case "auxiliarybar":
-            containerId = accessor.get(AuxiliaryBarServiceDIToken).getActiveViewId();
-            break;
-    }
+    const containerId = ACTIVE_CONTAINER[part](accessor);
+    // Stryker disable next-line ConditionalExpression: equivalent — openViewContainer ignores an id it does not know, and null is none
     if (containerId !== null) accessor.get(ViewsServiceDIToken).openViewContainer(containerId, true);
 }
 

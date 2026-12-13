@@ -181,8 +181,8 @@ export class EditorGroup extends Disposable {
     }
 
     /**
-     * Upstream `moveEditor` within the group: the tab changes place, the active tab and MRU stay. The caller
-     * passes valid indices; there are no focus or active-pane events — only the tab strip changes.
+     * Upstream `moveEditor` within the group: the tab changes place, the active tab and MRU stay. `to` past the
+     * end puts the tab last; there are no focus or active-pane events — only the tab strip changes.
      */
     public moveTab(from: number, to: number): void {
         if (from === to) return;

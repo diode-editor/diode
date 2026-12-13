@@ -128,6 +128,7 @@ export const splitEditorOrthogonalAction: CommandAction = {
     title: "View: Split Editor Orthogonal",
     when: "editorGroupHasEditors",
     run(accessor) {
+        // Stryker disable next-line StringLiteral: see splitEditorRightAction — the position is compared only with "before"
         directionalSplit(accessor, "rows", "after");
     },
 };
@@ -312,10 +313,10 @@ interface IMoveActiveEditorArgs {
 
 /** Upstream `isSelectedEditorsMoveCopyArg`, the command's argument constraint: `to` is required. */
 function isMoveActiveEditorArgs(arg: unknown): arg is IMoveActiveEditorArgs {
-    return typeof arg === "object" && arg !== null && typeof (arg as { to?: unknown }).to === "string";
+    return typeof (arg as { to?: unknown } | null | undefined)?.to === "string";
 }
 
-/** Upstream `moveTab`: the target index is clamped into the group. */
+/** Upstream `moveTab`: the target index is clamped into the group; past the end the tab goes last. */
 function moveActiveTab(group: EditorGroup, to: string, value: number): void {
     const from = group.activeIndex;
     let index = from;
@@ -324,7 +325,7 @@ function moveActiveTab(group: EditorGroup, to: string, value: number): void {
             index = 0;
             break;
         case "last":
-            index = group.editorCount - 1;
+            index = Infinity;
             break;
         case "left":
             index = from - value;
@@ -339,7 +340,7 @@ function moveActiveTab(group: EditorGroup, to: string, value: number): void {
             index = value - 1;
             break;
     }
-    group.moveTab(from, Math.max(0, Math.min(index, group.editorCount - 1)));
+    group.moveTab(from, Math.max(0, index));
 }
 
 /**
@@ -370,6 +371,7 @@ function activeEditorTargetGroup(accessor: ServiceAccessor, to: string, value: n
         }
         case "next": {
             const index = groups.indexOf(source);
+            // Stryker disable next-line StringLiteral: addGroup compares the position only with "before"
             return index < groups.length - 1 ? groups[index + 1] : service.addGroup(source, "after");
         }
         case "center":

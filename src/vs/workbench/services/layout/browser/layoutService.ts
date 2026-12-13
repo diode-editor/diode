@@ -300,6 +300,7 @@ export class LayoutService extends Disposable {
      */
     public getVisibleNeighborPart(part: WorkbenchPart, direction: WorkbenchDirection): WorkbenchPart | undefined {
         const neighbor = PART_NEIGHBORS[part][direction];
+        // Stryker disable next-line ConditionalExpression: equivalent — a missing part falls through the switch of isPartVisible and reads as hidden
         if (neighbor === undefined || !this.isPartVisible(neighbor)) return undefined;
         return neighbor;
     }
