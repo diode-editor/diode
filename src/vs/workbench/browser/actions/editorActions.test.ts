@@ -10,6 +10,7 @@ import { NULL_TOKEN_STYLE_RESOLVER } from "../../../editor/common/languages/iTok
 import { TokenizationRegistry } from "../../../editor/common/languages/tokenizationRegistry.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
 import { registerAction } from "../../../platform/actions/common/commandAction.ts";
+import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import { CommandRegistry } from "../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../platform/commands/common/commandRegistry.ts";
 import { NULL_FILE_WATCHER } from "../../../platform/files/common/iFileWatcher.ts";
@@ -52,6 +53,8 @@ import {
     cursorWordLeftSelectAction,
     cursorWordRightAction,
     cursorWordRightSelectAction,
+    editorScrollAction,
+    revealLineAction,
     scrollLineDownAction,
     scrollLineUpAction,
     showLensesInCurrentLineAction,
@@ -92,9 +95,9 @@ function openEditor(content: string = CONTENT) {
     const accessor = new Container();
     accessor.bind(EditorServiceDIToken, () => ctrl);
 
-    function exec(action: CommandAction): void {
+    function exec(action: CommandAction, ...args: unknown[]): void {
         registerAction(commands, keybindings, accessor, action);
-        commands.execute(action.id);
+        commands.execute(action.id, ...args);
     }
     function setCursor(line: number, character: number): void {
         editor!.viewState.selections = [createCursorSelection(line, character)];
@@ -253,6 +256,227 @@ describe("EditorActions — scroll without moving the cursor", () => {
         editor.viewState.scrollTop = 3;
         exec(scrollLineUpAction);
         expect(editor.viewState.scrollTop).toBe(2);
+    });
+});
+
+/** Upstream `validateConstraint`: an `Error`, not just any thrown value. */
+const UPSTREAM_CONSTRAINT_ERROR = new Error(
+    "argument does not match one of these constraints: arg instanceof constraint, arg.constructor === constraint, nor constraint(arg) === true",
+);
+
+const LONG = Array.from({ length: 200 }, (_, i) => `line ${String(i)}`).join("\n");
+
+/** 200 lines in a 20-row viewport. */
+function openLong() {
+    const opened = openEditor(LONG);
+    opened.editor.viewState.viewportHeight = 20;
+    return opened;
+}
+
+describe("EditorActions — editorScroll", () => {
+    it("scrolls by the unit and the value, the cursor stays", () => {
+        const { editor, exec } = openLong();
+        exec(editorScrollAction, { to: "down", by: "line", value: 3 });
+        expect(editor.viewState.scrollTop).toBe(3);
+        exec(editorScrollAction, { to: "down", by: "halfPage" });
+        expect(editor.viewState.scrollTop).toBe(13);
+        exec(editorScrollAction, { to: "up", by: "page" });
+        expect(editor.viewState.scrollTop).toBe(0);
+        exec(editorScrollAction, { to: "down", by: "editor" });
+        expect(editor.viewState.scrollTop).toBe(180);
+        expect(editor.viewState.selections).toEqual([createCursorSelection(0, 0)]);
+    });
+
+    it("by defaults to wrappedLine, value to one, and 0 means one", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.wordWrap = "on";
+        editor.viewState.viewportWidth = 4;
+        // `line 0` wraps into two rows at width 4: a wrapped line is one row.
+        exec(editorScrollAction, { to: "down" });
+        expect(editor.viewState.scrollTop).toBe(1);
+        exec(editorScrollAction, { to: "down", value: 0 });
+        expect(editor.viewState.scrollTop).toBe(2);
+    });
+
+    it("a negative value scrolls the other way, a fraction is floored", () => {
+        const { editor, exec } = openLong();
+        exec(editorScrollAction, { to: "up", by: "line", value: -5 });
+        expect(editor.viewState.scrollTop).toBe(5);
+        exec(editorScrollAction, { to: "down", by: "line", value: -2.5 });
+        expect(editor.viewState.scrollTop).toBe(2);
+        exec(editorScrollAction, { to: "down", by: "line", value: 2.9 });
+        expect(editor.viewState.scrollTop).toBe(4);
+    });
+
+    // The editor keeps three lines around the cursor (`editor.cursorSurroundingLines` in diode).
+    it("revealCursor and select move the cursor into the viewport with a selection", () => {
+        const { editor, exec } = openLong();
+        exec(editorScrollAction, { to: "down", by: "line", value: 10, revealCursor: true, select: true });
+        expect(editor.viewState.selections[0]).toMatchObject({
+            anchor: { line: 0, character: 0 },
+            active: { line: 13 },
+        });
+    });
+
+    it("revealCursor without select moves a bare cursor", () => {
+        const { editor, exec } = openLong();
+        exec(editorScrollAction, { to: "down", by: "line", value: 10, revealCursor: true });
+        expect(editor.viewState.selections).toEqual([createCursorSelection(13, 0, 0)]);
+    });
+
+    it("an unknown direction, an unknown unit or a mismatched pair does nothing", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.scrollTop = 5;
+        for (const args of [
+            { to: "sideways" },
+            { to: "down", by: "column" },
+            { to: "left" },
+            { to: "right", by: "line" },
+        ]) {
+            exec(editorScrollAction, args);
+        }
+        exec(editorScrollAction);
+        expect(editor.viewState.scrollTop).toBe(5);
+        expect(editor.viewState.scrollLeft).toBe(0);
+    });
+
+    it("rejects arguments that fail upstream's constraint, before scrolling", () => {
+        const { editor, exec } = openLong();
+        for (const args of [
+            null,
+            "down",
+            {},
+            { to: 1 },
+            { to: "down", by: 1 },
+            { to: "down", value: "3" },
+            { to: "down", revealCursor: "yes" },
+        ]) {
+            expect(() => {
+                exec(editorScrollAction, args);
+            }).toThrow(UPSTREAM_CONSTRAINT_ERROR);
+        }
+        expect(editor.viewState.scrollTop).toBe(0);
+    });
+
+    it("left and right scroll by columns, clamped to the widest line", () => {
+        const { editor, exec } = openEditor(["x".repeat(100), "short"].join("\n"));
+        editor.viewState.viewportWidth = 40;
+        exec(editorScrollAction, { to: "down", by: "column", value: 10 });
+        expect(editor.viewState.scrollLeft).toBe(0);
+        exec(editorScrollAction, { to: "right", by: "column", value: 10 });
+        expect(editor.viewState.scrollLeft).toBe(10);
+        // Left and right take only columns.
+        exec(editorScrollAction, { to: "left" });
+        exec(editorScrollAction, { to: "left", by: "line" });
+        expect(editor.viewState.scrollLeft).toBe(10);
+        exec(editorScrollAction, { to: "left", by: "column", value: 4 });
+        expect(editor.viewState.scrollLeft).toBe(6);
+        exec(editorScrollAction, { to: "left", by: "column", value: 50 });
+        expect(editor.viewState.scrollLeft).toBe(0);
+        exec(editorScrollAction, { to: "right", by: "column", value: 500 });
+        expect(editor.viewState.scrollLeft).toBe(60);
+    });
+
+    // Upstream `EditorScroll_.parse`: an unknown `by` falls back to `wrappedLine`.
+    it("an unknown unit scrolls by one wrapped line, as upstream", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.scrollTop = 5;
+        exec(editorScrollAction, { to: "down", by: "furlong" });
+        expect(editor.viewState.scrollTop).toBe(6);
+        exec(editorScrollAction, { to: "up", by: "furlong", value: 3 });
+        expect(editor.viewState.scrollTop).toBe(3);
+    });
+
+    // Upstream counts from the first completely visible row's model line: from the middle of a
+    // wrapped line one `line` down puts the next document line at the top.
+    it("by line from the middle of a wrapped line goes to the next document line", () => {
+        const long = Array.from({ length: 30 }, (_, i) => `word${String(i)}`).join(" ");
+        const { editor, exec } = openEditor(
+            ["l0", long, ...Array.from({ length: 100 }, (_, i) => `l${String(i + 2)}`)].join("\n"),
+        );
+        editor.viewState.viewportHeight = 10;
+        editor.viewState.viewportWidth = 20;
+        editor.viewState.wordWrap = "on";
+        exec(revealLineAction, { lineNumber: 2, at: "top" });
+        const line2Top = editor.viewState.scrollTop;
+        expect(line2Top).toBeGreaterThan(3);
+        // The second row of the wrapped line 1 at the top.
+        editor.viewState.scrollTop = 2;
+        exec(editorScrollAction, { to: "down", by: "line", value: 1 });
+        expect(editor.viewState.scrollTop).toBe(line2Top);
+    });
+
+    it("without an editor does nothing", () => {
+        const commands = new CommandRegistry();
+        const accessor = new Container();
+        accessor.bind(EditorServiceDIToken, () => createGroup());
+        registerAction(commands, new KeybindingRegistry(), accessor, editorScrollAction);
+        registerAction(commands, new KeybindingRegistry(), accessor, revealLineAction);
+        expect(() => commands.execute("editorScroll", { to: "down" })).not.toThrow();
+        expect(() => commands.execute("revealLine", { lineNumber: 3 })).not.toThrow();
+        for (const action of [scrollLineUpAction, scrollLineDownAction]) {
+            registerAction(commands, new KeybindingRegistry(), accessor, action);
+            expect(() => commands.execute(action.id)).not.toThrow();
+        }
+    });
+
+    it("hidden from the palette, with no default key, as upstream", () => {
+        for (const action of [editorScrollAction, revealLineAction]) {
+            expect(action.keybinding).toBeUndefined();
+            expect(action.menus).toEqual([{ menuId: MenuId.CommandPalette, when: "false" }]);
+        }
+    });
+});
+
+describe("EditorActions — revealLine", () => {
+    it("lineNumber is 0-based: line 99 goes to the center, the cursor stays", () => {
+        const { editor, exec } = openLong();
+        exec(revealLineAction, { lineNumber: 99, at: "center" });
+        expect(editor.viewState.scrollTop).toBe(89);
+        expect(editor.viewState.selections).toEqual([createCursorSelection(0, 0)]);
+    });
+
+    it("top and bottom; anything else scrolls just enough", () => {
+        const { editor, exec } = openLong();
+        exec(revealLineAction, { lineNumber: 49, at: "top" });
+        expect(editor.viewState.scrollTop).toBe(49);
+        exec(revealLineAction, { lineNumber: 49, at: "bottom" });
+        expect(editor.viewState.scrollTop).toBe(30);
+        exec(revealLineAction, { lineNumber: 60, at: "middle" });
+        expect(editor.viewState.scrollTop).toBe(41);
+        exec(revealLineAction, { lineNumber: 70 });
+        expect(editor.viewState.scrollTop).toBe(51);
+    });
+
+    it("takes a numeric string, clamps to the document and ignores a non-number", () => {
+        const { editor, exec } = openLong();
+        exec(revealLineAction, { lineNumber: "50", at: "top" });
+        expect(editor.viewState.scrollTop).toBe(50);
+        exec(revealLineAction, { lineNumber: "many", at: "top" });
+        expect(editor.viewState.scrollTop).toBe(50);
+        exec(revealLineAction, { lineNumber: -4, at: "top" });
+        expect(editor.viewState.scrollTop).toBe(0);
+        exec(revealLineAction, { lineNumber: 1000, at: "bottom" });
+        expect(editor.viewState.scrollTop).toBe(180);
+        exec(revealLineAction, { lineNumber: 20.7, at: "top" });
+        expect(editor.viewState.scrollTop).toBe(20);
+    });
+
+    it("without arguments reveals the first line", () => {
+        const { editor, exec } = openLong();
+        editor.viewState.scrollTop = 30;
+        exec(revealLineAction);
+        expect(editor.viewState.scrollTop).toBe(0);
+    });
+
+    it("rejects arguments that fail upstream's constraint", () => {
+        const { editor, exec } = openLong();
+        for (const args of [null, 5, {}, { lineNumber: true }, { lineNumber: 5, at: 1 }]) {
+            expect(() => {
+                exec(revealLineAction, args);
+            }).toThrow(UPSTREAM_CONSTRAINT_ERROR);
+        }
+        expect(editor.viewState.scrollTop).toBe(0);
     });
 });
 

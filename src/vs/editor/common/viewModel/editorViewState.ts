@@ -61,8 +61,21 @@ import {
 
 export type WordWrapMode = "off" | "on" | "wordWrapColumn" | "bounded";
 
-/** The strategies of `vscode.TextEditorRevealType`. */
-export type RangeRevealType = "default" | "center" | "centerIfOutsideViewport" | "top";
+/** The strategies of `vscode.TextEditorRevealType`, plus `bottom` of the `revealLine` command. */
+export type RangeRevealType = "default" | "center" | "centerIfOutsideViewport" | "top" | "bottom";
+
+/** Upstream `EditorScroll_.Unit`, vertical: `line` counts document lines, a collapsed fold is one. */
+export const EDITOR_SCROLL_UNITS = ["line", "wrappedLine", "page", "halfPage", "editor"] as const;
+export type EditorScrollUnit = (typeof EDITOR_SCROLL_UNITS)[number];
+
+/** Parsed `editorScroll` arguments; a negative value is already turned into the opposite direction. */
+export interface IEditorScrollArgs {
+    readonly direction: 1 | -1;
+    readonly unit: EditorScrollUnit;
+    readonly value: number;
+    readonly revealCursor?: boolean;
+    readonly select?: boolean;
+}
 
 /** `editor.tabSize` / `editor.insertSpaces` / `editor.detectIndentation`: a baseline for detection, not an order. */
 export interface IIndentDefaults {
@@ -947,13 +960,98 @@ export class EditorViewState {
         this.ensureCursorVisible();
     }
 
-    public scrollLineUp(): void {
-        this.scrollTop = Math.max(0, this.scrollTop - 1);
+    /**
+     * Upstream `EditorScroll`, vertically: scrolls without moving the cursor, unless `revealCursor` brings the
+     * primary cursor into the new viewport (the other cursors go, as upstream). No scrolling past the last line.
+     */
+    public editorScroll(args: IEditorScrollArgs): void {
+        this.scrollTop = Math.min(this.maxScrollTop, Math.max(0, this.desiredScrollTop(args)));
+        if (args.revealCursor === true) this.movePrimaryCursorIntoViewport(args.select === true);
     }
 
-    public scrollLineDown(): void {
-        const maxScrollTop = Math.max(0, this.getViewLineCount() - this.viewportHeight);
-        this.scrollTop = Math.min(maxScrollTop, this.scrollTop + 1);
+    /** The terminal does not scroll past the last line. */
+    public get maxScrollTop(): number {
+        return Math.max(0, this.getViewLineCount() - this.viewportHeight);
+    }
+
+    /** Upstream `cursorConfig.pageSize` is the viewport less two lines; ours is less one. */
+    private get pageSize(): number {
+        return Math.max(1, this.viewportHeight - 1);
+    }
+
+    /** `cursorSurroundingLines`, capped at half the viewport: otherwise the edges would meet and push the cursor out. */
+    private get cursorMargin(): number {
+        return Math.max(0, Math.min(this.cursorSurroundingLines, Math.floor((this.viewportHeight - 1) / 2)));
+    }
+
+    private desiredScrollTop({ direction, unit, value }: IEditorScrollArgs): number {
+        switch (unit) {
+            case "line":
+                return this.logicalToVisualLine(this.visibleLineAway(this.firstLineOnScreen(), direction, value));
+            case "editor":
+                return direction === 1 ? Number.MAX_SAFE_INTEGER : 0;
+            case "page":
+                return this.scrollTop + direction * this.pageSize * value;
+            case "halfPage":
+                return this.scrollTop + direction * Math.round(this.pageSize / 2) * value;
+            case "wrappedLine":
+                return this.scrollTop + direction * value;
+        }
+    }
+
+    /**
+     * Upstream counts from the first view line whose row is on screen: under wrap, the line of the top row even when
+     * it starts above. A view zone at the top gives way to the line below it.
+     */
+    private firstLineOnScreen(): number {
+        const projection = this.buildProjection();
+        // Stryker disable next-line EqualityOperator: past the view docLineOfRow is -1, one more row changes nothing
+        for (let row = this.scrollTop; row < projection.rowCount; row++) {
+            const line = projection.docLineOfRow(row);
+            if (line >= 0) return line;
+        }
+        // A view zone after the last line, taller than the viewport, fills the screen: its anchor stands in.
+        return this.docLineForViewLine(this.scrollTop);
+    }
+
+    /** `count` visible lines away, stopping at the document edge: a collapsed fold counts as its header. */
+    private visibleLineAway(from: number, direction: 1 | -1, count: number): number {
+        let line = from;
+        for (let i = 0; i < count; i++) {
+            const next = direction === 1 ? this.nextVisibleLine(line) : this.previousVisibleLine(line);
+            if (next < 0) break;
+            line = next;
+        }
+        return line;
+    }
+
+    /**
+     * Upstream `findPositionInViewportIfOutside`: the cursor goes to the nearest row where {@link revealPosition}
+     * would leave the viewport alone, keeping its column. Upstream also keeps it off the last row without padding.
+     */
+    private movePrimaryCursorIntoViewport(inSelectionMode: boolean): void {
+        const primary = this.selections[0];
+        const row = this.viewLineForPosition(primary.active.line, primary.active.character);
+        const margin = this.cursorMargin;
+        const last = this.scrollTop + this.viewportHeight - 1 - margin;
+        const projection = this.buildProjection();
+        let first = this.scrollTop === 0 ? 0 : this.scrollTop + margin;
+        // A view zone at the top edge gives way to the document row below it: upstream counts only lines. At the bottom
+        // edge nearestDocRow looks above by itself.
+        // Stryker disable next-line EqualityOperator: one row past `last` is clamped back to `last` below
+        while (projection.docLineOfRow(first) < 0 && first < last) first++;
+        const targetRow = Math.min(last, Math.max(first, row));
+        if (targetRow === row) {
+            this.selections = [primary];
+            return;
+        }
+        const landing = this.landOnRow(
+            this.nearestDocRow(projection, targetRow),
+            Math.max(0, this.idealColumnOf(primary) - this.viewLineStartColumn(row)),
+        );
+        this.selections = [
+            this.buildSelection(primary, landing.line, landing.character, landing.idealColumn, inSelectionMode),
+        ];
     }
 
     public getViewLineCount(): number {
@@ -1634,7 +1732,7 @@ export class EditorViewState {
 
     /** A page is measured in VIEW lines: view zones take screen space too, stepping by document lines would overshoot. */
     private cursorPage(direction: 1 | -1, inSelectionMode: boolean): void {
-        const pageSize = Math.max(1, this.viewportHeight - 1);
+        const pageSize = this.pageSize;
         this.selections = this.selections.map((sel) => {
             const pos = sel.active;
             const idealAbs = this.idealColumnOf(sel);
@@ -2077,11 +2175,7 @@ export class EditorViewState {
      */
     public revealRangeByType(range: IRange, revealType: RangeRevealType): void {
         if (this.viewportWidth <= 0 || this.viewportHeight <= 0) return;
-        const boxStart = this.visibleRowOf(range.start);
-        const boxEnd = this.visibleRowOf(range.end) + 1;
-        const maxScrollTop = Math.max(0, this.getViewLineCount() - this.viewportHeight);
-        const desired = this.scrollTopToReveal(boxStart, boxEnd, revealType);
-        this.scrollTop = Math.min(maxScrollTop, Math.max(0, desired));
+        this.revealRows(range, revealType);
 
         // Upstream `onRevealRangeRequest`: several lines scroll to the base, one reveals its columns, start first.
         if (range.start.line !== range.end.line) {
@@ -2092,9 +2186,22 @@ export class EditorViewState {
         this.revealColumn(range.start);
     }
 
+    /** Upstream `revealLine`: the whole line, rows only (`revealHorizontal` is false), the cursor stays. */
+    public revealLineByType(line: number, revealType: RangeRevealType): void {
+        if (this.viewportWidth <= 0 || this.viewportHeight <= 0) return;
+        this.revealRows(createRange(line, 0, line, this.document.getLineLength(line)), revealType);
+    }
+
+    private revealRows(range: IRange, revealType: RangeRevealType): void {
+        const boxStart = this.visibleRowOf(range.start);
+        const boxEnd = this.visibleRowOf(range.end) + 1;
+        this.scrollTop = Math.min(this.maxScrollTop, Math.max(0, this.scrollTopToReveal(boxStart, boxEnd, revealType)));
+    }
+
     private scrollTopToReveal(boxStart: number, boxEnd: number, revealType: RangeRevealType): number {
         const height = this.viewportHeight;
         if (revealType === "top") return boxStart;
+        if (revealType === "bottom") return Math.min(boxStart, boxEnd - height);
         const inViewport = this.scrollTop <= boxStart && boxEnd <= this.scrollTop + height;
         const centers = revealType === "center" || (revealType === "centerIfOutsideViewport" && !inViewport);
         const desired = centers
@@ -2215,9 +2322,7 @@ export class EditorViewState {
         if (visualLine < 0) return;
         /* v8 ignore stop */
 
-        // The margin is capped at half the viewport, otherwise the edges would meet and push the cursor out.
-        const maxMargin = Math.floor((this.viewportHeight - 1) / 2);
-        const margin = Math.max(0, Math.min(this.cursorSurroundingLines, maxMargin));
+        const margin = this.cursorMargin;
 
         // The scrollTop range that shows the line with its margins. The zones right above the line belong to it: a code
         // lens stays visible over its line. A zone taller than the viewport gives way to the line itself.

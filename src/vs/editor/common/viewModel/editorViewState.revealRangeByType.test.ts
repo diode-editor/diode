@@ -52,7 +52,7 @@ describe("EditorViewState.revealRangeByType", () => {
     });
 
     it("a box larger than the viewport shows its top, whatever the type", () => {
-        for (const type of ["default", "center", "centerIfOutsideViewport", "top"] as const) {
+        for (const type of ["default", "center", "centerIfOutsideViewport", "top", "bottom"] as const) {
             const state = stateWith();
             state.scrollTop = 35;
             expect(scrollTopAfter(state, 30, 50, type)).toBe(30);
@@ -65,6 +65,13 @@ describe("EditorViewState.revealRangeByType", () => {
         expect(scrollTopAfter(state, 30, 39, "default")).toBe(30);
         state.scrollTop = 25;
         expect(scrollTopAfter(state, 30, 39, "center")).toBe(30);
+    });
+
+    it("bottom puts the last row of the box on the last row of the viewport", () => {
+        const state = stateWith();
+        expect(scrollTopAfter(state, 50, 50, "bottom")).toBe(41);
+        expect(scrollTopAfter(state, 50, 52, "bottom")).toBe(43);
+        expect(scrollTopAfter(state, 3, 3, "bottom")).toBe(0);
     });
 
     it("stays within the document at both ends", () => {
@@ -202,5 +209,57 @@ describe("EditorViewState.revealRangeByType", () => {
         const width = stateWith();
         width.viewportWidth = 0;
         expect(scrollTopAfter(width, 50, 50, "top")).toBe(0);
+    });
+});
+
+describe("EditorViewState.revealLineByType", () => {
+    it("shows the line at the top, the center, the bottom, or scrolls just enough", () => {
+        const state = stateWith();
+        state.revealLineByType(50, "top");
+        expect(state.scrollTop).toBe(50);
+        state.revealLineByType(50, "center");
+        expect(state.scrollTop).toBe(45);
+        state.revealLineByType(50, "bottom");
+        expect(state.scrollTop).toBe(41);
+        state.revealLineByType(60, "default");
+        expect(state.scrollTop).toBe(51);
+    });
+
+    it("leaves the horizontal scroll and the cursor where they are", () => {
+        const state = stateWith(100, "a".repeat(200));
+        state.goToPosition(1, 150);
+        const { scrollLeft } = state;
+        const selections = state.selections;
+        expect(scrollLeft).toBeGreaterThan(0);
+        state.revealLineByType(50, "top");
+        expect(state.scrollLeft).toBe(scrollLeft);
+        expect(state.selections).toBe(selections);
+    });
+
+    it("with wrap the box is every row of the line", () => {
+        const state = stateWith(100, "a".repeat(30));
+        state.wordWrap = "on";
+        state.revealLineByType(20, "bottom");
+        expect(state.scrollTop + HEIGHT - 1).toBe(state.viewLineForPosition(20, 30));
+    });
+
+    it("a line in a collapsed fold shows its header, still folded", () => {
+        const state = stateWith();
+        state.setFoldingRegions([createFoldingRegion(40, 60)]);
+        state.foldRegionContaining(40);
+        state.revealLineByType(50, "top");
+        expect(state.scrollTop).toBe(40);
+        expect(state.foldedRegions[0].isCollapsed).toBe(true);
+    });
+
+    it("an unlaid editor does not scroll", () => {
+        const height = stateWith();
+        height.viewportHeight = 0;
+        height.revealLineByType(50, "top");
+        expect(height.scrollTop).toBe(0);
+        const width = stateWith();
+        width.viewportWidth = 0;
+        width.revealLineByType(50, "top");
+        expect(width.scrollTop).toBe(0);
     });
 });
