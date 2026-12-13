@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `e2e/marketplace/marketplace.test.ts`, «mvllow.rose-pine@2.15.2 installs from the marketplace» (только Windows):
+  таймаут 30000 мс на установке темы. Run 49104361112, PR #1397, дифф — набор через команду `type`, установки
+  расширений и сети не касается; проверка только ставит тему, ввода в редактор нет.
 - [ ] `ansible.scenario.ts`, «ansible» (только Linux): `waitUntil(screen text predicate) timed out after 30000ms` —
   тост Python-расширения «An Invalid Python interpreter is selected» ложится поверх hover ansible-lint и обрезает его
   текст. Run 47631781217 (обе попытки) и 47625568763 (первая), PR #1369, дифф — `StatusBarItem.color`, hover и тостов
