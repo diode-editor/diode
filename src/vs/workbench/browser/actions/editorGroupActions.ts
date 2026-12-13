@@ -1,12 +1,14 @@
 import { codicon } from "../../../base/common/codicons.ts";
-import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
+import { type CommandAction, HIDDEN_FROM_PALETTE } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import type { ServiceAccessor } from "../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../platform/keybinding/common/keybindingRegistry.ts";
 import { ILogServiceDIToken } from "../../../platform/log/common/iLogServiceDIToken.ts";
 import { ExplorerServiceDIToken } from "../../contrib/files/browser/explorerService.ts";
+import type { EditorGroup } from "../../services/editor/browser/editorGroupModel.ts";
 import { EditorGroupsServiceDIToken } from "../../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../../services/editor/common/editorService.ts";
+import type { WorkbenchDirection } from "../../services/layout/browser/layoutService.ts";
 import { EditorPartComponentDIToken } from "../parts/editor/editorPartComponent.ts";
 
 import { resolveAddressedTab } from "./editorTabTarget.ts";
@@ -14,9 +16,6 @@ import { editorTabTargetArg, editorTitleBarGroupArg, editorTitleBarGroupLocked }
 
 /** Kitty/CSI-u are the only tiers where Ctrl+digit reaches the application. */
 const EXTENDED_TIERS = "tier == 'kitty' || tier == 'csi-u'";
-
-/** In cells, like the sidebar. */
-const GROUP_RESIZE_STEP = 3;
 
 /**
  * With a single group the axis simply changes (as in VS Code); once the strip is laid out,
@@ -60,11 +59,40 @@ function directionalNewGroup(accessor: ServiceAccessor, axis: "columns" | "rows"
     accessor.get(EditorGroupsServiceDIToken).newGroup(position);
 }
 
+const DIRECTION_AXIS: Readonly<Record<WorkbenchDirection, "columns" | "rows">> = {
+    left: "columns",
+    right: "columns",
+    up: "rows",
+    down: "rows",
+};
+
+/** Before or after the group along the strip. */
+const DIRECTION_POSITION: Readonly<Record<WorkbenchDirection, "before" | "after">> = {
+    left: "before",
+    up: "before",
+    right: "after",
+    down: "after",
+};
+
+/**
+ * Upstream `findGroup({ direction }, from)` over our one-axis strip: across the axis there is no neighbor.
+ * `undefined` at the strip's edge.
+ */
+export function groupInDirection(
+    accessor: ServiceAccessor,
+    direction: WorkbenchDirection,
+    from: EditorGroup,
+): EditorGroup | undefined {
+    if (accessor.get(EditorPartComponentDIToken).orientation !== DIRECTION_AXIS[direction]) return undefined;
+    const groups = accessor.get(EditorGroupsServiceDIToken).groups;
+    return groups[groups.indexOf(from) + (DIRECTION_POSITION[direction] === "before" ? -1 : 1)];
+}
+
 /** Across the axis it is a no-op (US-10). */
-function directionalFocus(accessor: ServiceAccessor, axis: "columns" | "rows", direction: "next" | "previous"): void {
-    const part = accessor.get(EditorPartComponentDIToken);
-    if (part.orientation !== axis) return;
-    accessor.get(EditorGroupsServiceDIToken).focusGroup({ direction });
+function directionalFocus(accessor: ServiceAccessor, direction: WorkbenchDirection): void {
+    const groups = accessor.get(EditorGroupsServiceDIToken);
+    const target = groupInDirection(accessor, direction, groups.activeGroup);
+    if (target !== undefined) groups.focusGroup(target.id);
 }
 
 export const splitEditorAction: CommandAction = {
@@ -88,6 +116,20 @@ export const splitEditorRightAction: CommandAction = {
     run(accessor, ...args) {
         // Stryker disable next-line StringLiteral: splitActiveGroup compares the position only with "before", so "after" and any other string put the group in the same place
         directionalSplit(accessor, "columns", "after", args);
+    },
+};
+
+/**
+ * Splits across `workbench.editor.openSideBySideDirection`; the setting is not ours yet, so its upstream default
+ * `right` holds and the split goes down.
+ */
+export const splitEditorOrthogonalAction: CommandAction = {
+    id: "workbench.action.splitEditorOrthogonal",
+    title: "View: Split Editor Orthogonal",
+    when: "editorGroupHasEditors",
+    run(accessor) {
+        // Stryker disable next-line StringLiteral: see splitEditorRightAction — the position is compared only with "before"
+        directionalSplit(accessor, "rows", "after");
     },
 };
 
@@ -189,7 +231,7 @@ export const focusLeftGroupAction: CommandAction = {
     title: "View: Focus Editor Group to the Left",
     keybinding: parseChord("mod+k mod+left"),
     run(accessor) {
-        directionalFocus(accessor, "columns", "previous");
+        directionalFocus(accessor, "left");
     },
 };
 
@@ -198,7 +240,7 @@ export const focusRightGroupAction: CommandAction = {
     title: "View: Focus Editor Group to the Right",
     keybinding: parseChord("mod+k mod+right"),
     run(accessor) {
-        directionalFocus(accessor, "columns", "next");
+        directionalFocus(accessor, "right");
     },
 };
 
@@ -207,7 +249,7 @@ export const focusAboveGroupAction: CommandAction = {
     title: "View: Focus Editor Group Above",
     keybinding: parseChord("mod+k mod+up"),
     run(accessor) {
-        directionalFocus(accessor, "rows", "previous");
+        directionalFocus(accessor, "up");
     },
 };
 
@@ -216,7 +258,7 @@ export const focusBelowGroupAction: CommandAction = {
     title: "View: Focus Editor Group Below",
     keybinding: parseChord("mod+k mod+down"),
     run(accessor) {
-        directionalFocus(accessor, "rows", "next");
+        directionalFocus(accessor, "down");
     },
 };
 
@@ -260,6 +302,108 @@ export const moveEditorToPreviousGroupAction: CommandAction = {
         // The strip reads anything other than "next" as "previous": an empty string is the same step.
         // Stryker disable next-line StringLiteral: equivalent — see above
         accessor.get(EditorGroupsServiceDIToken).moveActiveEditorToGroup("previous");
+    },
+};
+
+interface IMoveActiveEditorArgs {
+    readonly to: string;
+    readonly by?: unknown;
+    readonly value?: unknown;
+}
+
+/** Upstream `isSelectedEditorsMoveCopyArg`, the command's argument constraint: `to` is required. */
+function isMoveActiveEditorArgs(arg: unknown): arg is IMoveActiveEditorArgs {
+    return typeof (arg as { to?: unknown } | null | undefined)?.to === "string";
+}
+
+/** Upstream `moveTab`: the target index is clamped into the group; past the end the tab goes last. */
+function moveActiveTab(group: EditorGroup, to: string, value: number): void {
+    const from = group.activeIndex;
+    let index = from;
+    switch (to) {
+        case "first":
+            index = 0;
+            break;
+        case "last":
+            index = Infinity;
+            break;
+        case "left":
+            index = from - value;
+            break;
+        case "right":
+            index = from + value;
+            break;
+        case "center":
+            index = Math.round(group.editorCount / 2) - 1;
+            break;
+        case "position":
+            index = value - 1;
+            break;
+    }
+    group.moveTab(from, Math.max(0, index));
+}
+
+/**
+ * Upstream `moveCopyEditorsToGroup`. A direction across our one-axis strip is refused, as a directional split is;
+ * at the strip's edge a new group is added there, as upstream `addGroup`.
+ */
+function activeEditorTargetGroup(accessor: ServiceAccessor, to: string, value: number): EditorGroup | null | undefined {
+    const service = accessor.get(EditorGroupsServiceDIToken);
+    const groups = service.groups;
+    const source = service.activeGroup;
+    switch (to) {
+        case "left":
+        case "right":
+        case "up":
+        case "down": {
+            const neighbor = groupInDirection(accessor, to, source);
+            if (neighbor !== undefined) return neighbor;
+            if (!ensureAxis(accessor, DIRECTION_AXIS[to])) return undefined;
+            return service.addGroup(source, DIRECTION_POSITION[to]);
+        }
+        case "first":
+            return groups[0];
+        case "last":
+            return groups[groups.length - 1];
+        case "previous": {
+            const index = groups.indexOf(source);
+            return index > 0 ? groups[index - 1] : service.addGroup(source, "before");
+        }
+        case "next": {
+            const index = groups.indexOf(source);
+            // Stryker disable next-line StringLiteral: addGroup compares the position only with "before"
+            return index < groups.length - 1 ? groups[index + 1] : service.addGroup(source, "after");
+        }
+        case "center":
+            return groups[groups.length / 2 - 1];
+        case "position":
+            return groups[value - 1];
+    }
+    return undefined;
+}
+
+/**
+ * Upstream `moveActiveEditor` (vim `:tabm N`): `{ to, by: 'tab' | 'group', value }`, by tab by default, `value`
+ * is a step for `left`/`right` and a 1-based position for `position`. Not in the palette, as upstream.
+ */
+export const moveActiveEditorAction: CommandAction = {
+    id: "moveActiveEditor",
+    title: "Move the active editor by tabs or groups",
+    menus: HIDDEN_FROM_PALETTE,
+    run(accessor, arg) {
+        if (!isMoveActiveEditorArgs(arg)) return;
+        const group = accessor.get(EditorGroupsServiceDIToken).activeGroup;
+        if (group.activePane === null) return;
+        const value = typeof arg.value === "number" ? arg.value : 1;
+        const by = arg.by ?? "tab";
+        if (by === "tab") {
+            moveActiveTab(group, arg.to, value);
+            return;
+        }
+        if (by !== "group") return;
+        const target = activeEditorTargetGroup(accessor, arg.to, value);
+        // An index past the strip reads `undefined`, a group that does not fit is `null`.
+        if (target != null) accessor.get(EditorGroupsServiceDIToken).moveActiveEditorToGroup(target);
     },
 };
 
@@ -398,44 +542,6 @@ export const evenEditorWidthsAction: CommandAction = {
     },
 };
 
-function resizeGroupAction(id: string, title: string, axis: "columns" | "rows", delta: number): CommandAction {
-    return {
-        id,
-        title,
-        when: "multipleEditorGroups",
-        run(accessor) {
-            const part = accessor.get(EditorPartComponentDIToken);
-            if (part.orientation !== axis) return;
-            part.nudgeActiveGroup(delta);
-        },
-    };
-}
-
-export const increaseEditorWidthAction = resizeGroupAction(
-    "workbench.action.increaseEditorWidth",
-    "View: Increase Editor Width",
-    "columns",
-    GROUP_RESIZE_STEP,
-);
-export const decreaseEditorWidthAction = resizeGroupAction(
-    "workbench.action.decreaseEditorWidth",
-    "View: Decrease Editor Width",
-    "columns",
-    -GROUP_RESIZE_STEP,
-);
-export const increaseEditorHeightAction = resizeGroupAction(
-    "workbench.action.increaseEditorHeight",
-    "View: Increase Editor Height",
-    "rows",
-    GROUP_RESIZE_STEP,
-);
-export const decreaseEditorHeightAction = resizeGroupAction(
-    "workbench.action.decreaseEditorHeight",
-    "View: Decrease Editor Height",
-    "rows",
-    -GROUP_RESIZE_STEP,
-);
-
 export const toggleMaximizeEditorGroupAction: CommandAction = {
     id: "workbench.action.toggleMaximizeEditorGroup",
     title: "View: Toggle Maximize Editor Group",
@@ -505,6 +611,7 @@ export const explorerOpenToSideAction: CommandAction = {
 
 export const EDITOR_GROUP_ACTIONS: readonly CommandAction[] = [
     splitEditorAction,
+    splitEditorOrthogonalAction,
     splitEditorRightAction,
     splitEditorLeftAction,
     splitEditorDownAction,
@@ -529,6 +636,7 @@ export const EDITOR_GROUP_ACTIONS: readonly CommandAction[] = [
     focusActiveEditorGroupAction,
     moveEditorToNextGroupAction,
     moveEditorToPreviousGroupAction,
+    moveActiveEditorAction,
     copyEditorToNextGroupAction,
     copyEditorToPreviousGroupAction,
     moveActiveEditorGroupLeftAction,
@@ -541,10 +649,6 @@ export const EDITOR_GROUP_ACTIONS: readonly CommandAction[] = [
     editorLayoutSingleAction,
     toggleEditorGroupLayoutAction,
     evenEditorWidthsAction,
-    increaseEditorWidthAction,
-    decreaseEditorWidthAction,
-    increaseEditorHeightAction,
-    decreaseEditorHeightAction,
     toggleMaximizeEditorGroupAction,
     closeEditorsInGroupAction,
     closeEditorsAndGroupAction,

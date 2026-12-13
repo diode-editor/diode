@@ -25,6 +25,8 @@
             "leaveSnippet",
             "acceptSnippet",
             "insertSnippet",
+            "workbench.action.openEditorAtIndex",
+            "moveActiveEditor",
             "testing.debugAll",
             "testing.runAll",
             "testing.showMostRecentOutput",

@@ -109,7 +109,7 @@ describe("Workbench — session state persistence", () => {
         h1.workbench.openFile(ws.path("b.ts"));
         h1.commands.execute("workbench.action.splitEditor");
         h1.workbench.openFile(ws.path("c.ts"));
-        h1.commands.execute("workbench.action.increaseEditorWidth");
+        h1.commands.execute("workbench.action.increaseViewWidth");
         h1.commands.execute("workbench.action.focusFirstEditorGroup");
         h1.container.get(EditorServiceDIToken).editorGroups.activeGroup.activateTab(0);
         state1.flushSync();

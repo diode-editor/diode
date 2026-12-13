@@ -350,7 +350,14 @@ Secondary Side Bar (`browser/parts/auxiliarybar/`) — правая колонк
   эталона), затем сайдбар; редактор держит 20 колонок. Ширина по умолчанию —
   динамическая: как у сайдбара (30), но не шире четверти окна; ресайз — саш
   и `workbench.action.increaseViewSize`/`decreaseViewSize` (часть с фокусом,
-  `LayoutService.resizeFocusedPart`).
+  `LayoutService.resizeFocusedPart`). `increase/decreaseViewWidth/Height` эталона
+  («Increase Editor Width/Height») растят активную группу вдоль оси полосы, а поперёк оси
+  и при одной группе — всю часть редактора за счёт соседей (`resizeEditorPart`); шаг —
+  тот же: 3 колонки, 1 строка.
+- Соседи частей для `workbench.action.navigateLeft/Right/Up/Down` —
+  `LayoutService.getVisibleNeighborPart` (аналог одноимённого метода эталона, но по
+  нашей неизменной сетке: сайдбар слева и вторичная панель справа во всю высоту,
+  нижняя панель под редактором; строка заголовка и статус-бар фокус не берут).
 - Саши (сайдбар, вторичная панель, нижняя панель) — `SashElement` tuidom в
   `WorkbenchLayoutElement`, в две клетки на обеих линиях рамок у границы
   ([Frames.md](Frames.md)); тянуть можно за любую. Линии подсветки нет — границу
