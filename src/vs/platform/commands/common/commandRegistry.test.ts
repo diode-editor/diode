@@ -87,6 +87,17 @@ describe("CommandRegistry — shadowing an id", () => {
         only.dispose();
         expect(registry.has("c")).toBe(false);
     });
+
+    it("isOverridden: only while a second registration shadows the first", () => {
+        const registry = new CommandRegistry();
+        expect(registry.isOverridden("c")).toBe(false);
+        registry.register("c", vi.fn());
+        expect(registry.isOverridden("c")).toBe(false);
+        const override = registry.register("c", vi.fn());
+        expect(registry.isOverridden("c")).toBe(true);
+        override.dispose();
+        expect(registry.isOverridden("c")).toBe(false);
+    });
 });
 
 describe("CommandRegistry", () => {

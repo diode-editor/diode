@@ -3,6 +3,7 @@ import { LanguageServiceDIToken } from "../../../../editor/common/languages/iLan
 import { TokenStyleResolverDIToken } from "../../../../editor/common/languages/iTokenStyleResolver.ts";
 import { TokenizationRegistryDIToken } from "../../../../editor/common/languages/tokenizationRegistry.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IFileService } from "../../../../platform/files/common/files.ts";
 import { FileSystemProviderCapabilities, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
@@ -12,6 +13,7 @@ import type { DiffV2SideSource, IDiffEditorPane2Input } from "../../../browser/p
 import { DiffEditorPane2 } from "../../../browser/parts/editor/diffEditorPane2.ts";
 import { DIFF_VIEW_MODE_STATE } from "../../../common/stateKeys.ts";
 import type { EditorGroup } from "../../../services/editor/browser/editorGroupModel.ts";
+import { typeThroughCommand } from "../../../services/editor/browser/typeThroughCommand.ts";
 import { EditorGroupsServiceDIToken } from "../../../services/editor/common/editorGroupsService.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
@@ -112,6 +114,7 @@ export async function openDiffPair(
         accessor.get(TokenStyleResolverDIToken),
         { ...input, modeOverride: accessor.get(StateServiceDIToken).get(DIFF_VIEW_MODE_STATE) },
         accessor.get(LanguageFeaturesServiceDIToken).colorProvider,
+        typeThroughCommand(accessor.get(CommandRegistryDIToken)),
     );
     for (const side of pane.sidePanes()) editors.editorConfiguration.apply(side);
     // For auto-refreshing snapshots on onDidChangeFile (US-31).

@@ -3,6 +3,7 @@ import type { CommandAction } from "../../../platform/actions/common/commandActi
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import type { ServiceAccessor } from "../../../platform/instantiation/common/diContainer.ts";
 import { parseKeybinding } from "../../../platform/keybinding/common/keybindingRegistry.ts";
+import { TYPE_COMMAND_ID } from "../../services/editor/browser/typeThroughCommand.ts";
 import { EditorServiceDIToken } from "../../services/editor/common/editorService.ts";
 
 function typeIntoFocusedEditor(accessor: ServiceAccessor, args: unknown): void {
@@ -12,11 +13,11 @@ function typeIntoFocusedEditor(accessor: ServiceAccessor, args: unknown): void {
 }
 
 /**
- * Upstream `Handler.Type`: acts on the focused editor only, without a `text` does nothing.
- * Deviation: keys do not go through this command, so overriding it does not intercept typing.
+ * Upstream `Handler.Type`: acts on the focused editor only, without a `text` does nothing. Typed keys reach it only
+ * while an extension overrides it (`typeThroughCommand`); otherwise the editor types them itself, the same way.
  */
 export const typeAction: CommandAction = {
-    id: "type",
+    id: TYPE_COMMAND_ID,
     title: "Type",
     enablement: "editorTextFocus",
     menus: [{ menuId: MenuId.CommandPalette, when: "false" }],

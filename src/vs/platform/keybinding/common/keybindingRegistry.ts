@@ -159,7 +159,8 @@ export function parseKeybinding(spec: string): Keybinding {
         if (part === "ctrl") ctrlKey = true;
         else if (part === "shift") shiftKey = true;
         else if (part === "alt") altKey = true;
-        else if (part === "meta") metaKey = true;
+        // Upstream `KeybindingParser`: `cmd` and `win` are other names for Meta.
+        else if (part === "meta" || part === "cmd" || part === "win") metaKey = true;
         else if (part === "mod") modKey = true;
         else rawKey = part;
     }

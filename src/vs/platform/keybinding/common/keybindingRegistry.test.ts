@@ -60,6 +60,11 @@ describe("parseKeybinding", () => {
         expect(result.key).toBe("x");
     });
 
+    // Upstream `KeybindingParser`: vim contributes `cmd+d`, which must not become a bare `d` on Linux.
+    it.each(["cmd+d", "win+d"])("%s is Meta, as upstream", (spec) => {
+        expect(parseKeybinding(spec)).toEqual(parseKeybinding("meta+d"));
+    });
+
     it("normalizes enter", () => {
         expect(parseKeybinding("enter").key).toBe("Enter");
     });

@@ -6,15 +6,9 @@ import {
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
+import { registerTypeActions } from "../../../../../TestUtils/typeActions.ts";
 import { createCursorSelection, createSelection } from "../../../../editor/common/core/iSelection.ts";
-import { registerAction } from "../../../../platform/actions/common/commandAction.ts";
-import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
-import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
-import { Container } from "../../../../platform/instantiation/common/diContainer.ts";
-import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { NULL_LOGGER } from "../../../../platform/log/common/nullLogService.ts";
-import { defaultTypeAction, typeAction } from "../../../browser/actions/editorEditActions.ts";
-import { EditorServiceDIToken } from "../../editor/common/editorService.ts";
 import { LanguageConfigurationService } from "../../language/common/languageConfigurationService.ts";
 
 const FIXTURE = extensionFixture("test.typeCommand", "typeCommand.cjs");
@@ -24,7 +18,6 @@ describe("ExtensionHost — the type command (subprocess)", () => {
     let focused: boolean;
 
     const open = async (content: string): Promise<void> => {
-        const commandRegistry = new CommandRegistry();
         const languageConfigurations = new LanguageConfigurationService(
             { readText: () => Promise.reject(new Error("no assets")) } as never,
             { getLanguage: () => undefined },
@@ -33,16 +26,10 @@ describe("ExtensionHost — the type command (subprocess)", () => {
         harness = await createExtensionTestHarness({
             initialFile: { name: "doc.txt", content },
             extensions: [FIXTURE],
-            commandRegistry,
             languageConfigurations,
             editorLanguageConfigurations: languageConfigurations,
         });
-        const accessor = new Container();
-        accessor.bind(EditorServiceDIToken, () => harness.group);
-        accessor.bind(ContextKeyServiceDIToken, () => ({ evaluate: () => focused }) as never);
-        const keybindings = new KeybindingRegistry();
-        registerAction(commandRegistry, keybindings, accessor, typeAction);
-        registerAction(commandRegistry, keybindings, accessor, defaultTypeAction);
+        registerTypeActions(harness, () => focused);
         await settle();
     };
 

@@ -1,0 +1,14 @@
+{
+    "name": "demo-type-override",
+    "displayName": "Demo Type Override",
+    "description": "E2E demo extension: overrides the type command, as vim does, and types every key in upper case through default:type.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onStartupFinished"
+    ]
+}

@@ -25,6 +25,7 @@ import {
 import { TextFileModel } from "../../textfile/common/textFileModel.ts";
 
 import { runCodeLensCommand } from "./codeLensCommand.ts";
+import { typeThroughCommand } from "./typeThroughCommand.ts";
 
 export const TextEditorPaneBuilderDIToken = token<TextEditorPaneBuilder>("TextEditorPaneBuilder");
 
@@ -85,6 +86,7 @@ export class TextEditorPaneBuilder {
             // Only the file editor: the diff and OUTPUT have no links.
             model instanceof TextFileModel ? this.languageFeatures.documentLinkProvider : undefined,
         );
+        if (this.commands !== undefined) component.typeDelegate = typeThroughCommand(this.commands);
         const editor = new TextEditorPane(model, component, modelOwnership);
         // The editor context menu policy listens for "contextmenu" on the pair's wrapper;
         // the controller takes the element itself from the event target.
