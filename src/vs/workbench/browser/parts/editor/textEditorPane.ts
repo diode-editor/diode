@@ -316,6 +316,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         return this.component.viewState;
     }
 
+    public scrollHorizontally(columns: number): void {
+        this.component.scrollHorizontally(columns);
+    }
+
     public get versionId(): number {
         return this.model.document.versionId;
     }
