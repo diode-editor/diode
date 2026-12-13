@@ -44,18 +44,6 @@ export function statusBarTooltipBlocks(tooltip: StatusBarTooltip | undefined, ic
     return splitMarkdownSections(value);
 }
 
-/** Extensions send a fresh object on every update (Rainbow CSV: every cursor move): compare what is shown. */
-function sameTooltip(a: StatusBarTooltip | undefined, b: StatusBarTooltip | undefined): boolean {
-    if (typeof a === "object" && typeof b === "object") {
-        return a.value === b.value && a.supportThemeIcons === b.supportThemeIcons;
-    }
-    return a === b;
-}
-
-function isEmptyTooltip(tooltip: StatusBarTooltip | undefined, icons: IProductIconService): boolean {
-    return statusBarTooltipBlocks(tooltip, icons).every((block) => block.trim() === "");
-}
-
 interface IHoverTarget {
     readonly label: TUIElement;
     readonly entryId: string;
@@ -105,7 +93,6 @@ export class StatusBarHover extends Disposable {
         });
         this.register({
             dispose: () => {
-                this.mouseDown();
                 this.session?.dispose();
             },
         });
@@ -119,7 +106,9 @@ export class StatusBarHover extends Disposable {
     public enter(label: TUIElement, entry: IStatusBarEntry): void {
         const target: IHoverTarget = { label, entryId: entry.id, tooltip: entry.tooltip };
         this.target = target;
-        if (isEmptyTooltip(entry.tooltip, this.icons)) return;
+        // Nothing is open here, so the view is free to tell whether there is anything to show.
+        this.view.setBlocks(statusBarTooltipBlocks(entry.tooltip, this.icons));
+        if (this.view.isEmpty) return;
         const instant = Date.now() - this.closedAt < INSTANT_HOVER_MS;
         const delay = instant ? 0 : this.configuration.get("workbench.hover.delay");
         if (delay <= 0) {
@@ -154,7 +143,6 @@ export class StatusBarHover extends Disposable {
             this.mouseDown();
             return;
         }
-        if (sameTooltip(entry.tooltip, target.tooltip)) return;
         target.tooltip = entry.tooltip;
         if (this.isOpen()) this.show(target);
     }
@@ -185,6 +173,7 @@ export class StatusBarHover extends Disposable {
     }
 
     private ensureSession(root: BodyElement): OverlaySessionHandle {
+        // Stryker disable next-line ConditionalExpression: equivalent — a second session replaces the first for the same element at the same anchor, and a second keydown listener closes the same popup
         if (this.session === null) {
             // Passthrough also leaves the keyboard to global shortcuts: the popup takes neither focus nor keys.
             this.session = root.overlayLayer.createSession(this.view, new Point(0, 0), {

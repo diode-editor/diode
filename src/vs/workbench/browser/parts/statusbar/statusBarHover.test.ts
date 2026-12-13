@@ -59,6 +59,7 @@ function mouse(x: number, y: number, action: MouseAction = "move", button: Mouse
 
 interface IHarness {
     readonly app: TestApp;
+    readonly body: BodyElement;
     readonly bar: StatusBarHarness;
     readonly hover: StatusBarHover;
     readonly sink: KeySink;
@@ -112,6 +113,7 @@ function setup(size = new Size(60, 12), settings: Record<string, unknown> = {}):
 
     return {
         app,
+        body,
         bar,
         hover,
         sink,
@@ -457,6 +459,8 @@ describe("StatusBarHover — closing", () => {
         h.moveTo("lint");
         advance(h, 500);
 
+        // Global shortcuts stay live under the popup.
+        expect(h.body.overlayLayer.hasKeyboardCapturingOverlay()).toBe(false);
         h.app.sendKey("Ctrl+P");
         h.app.render();
         expect(h.hover.isOpen()).toBe(true);
@@ -567,7 +571,7 @@ describe("StatusBarHover — closing", () => {
 });
 
 describe("StatusBarHover — live updates", () => {
-    it("markdown is compared by what it shows: a new value or flag replaces the open popup in place", () => {
+    it("a markdown tooltip with a new value or flag replaces the open popup in place", () => {
         const h = setup();
         const handle = h.add({ id: "lint", tooltip: { value: "$(zap) Processing" } });
         h.moveTo("lint");
