@@ -50,6 +50,21 @@ export default defineScenario({
         await editor.sendKey("Escape");
         await editor.waitForText((t) => !t.includes("Demo markdown tooltip"), { timeoutMs: 5000 });
 
+        // A trusted command link: the popup lets the mouse onto it, a click on the link runs the command.
+        await runCommand(editor, "Status Bar Demo: Set Link Tooltip");
+        await hoverNode(editor, DEMO);
+        const popup = await editor.waitForNode("#statusBarHover", { timeoutMs: 5000 });
+        await editor.waitForText((t) => t.includes("Run · Docs"), { timeoutMs: 5000 });
+        // Up across the bottom border onto `Run`, the first label of the first row.
+        const bottom = popup.box.y + popup.box.height - 1;
+        await editor.sendMouse({ action: "move", button: "none", x: popup.box.x + 2, y: bottom });
+        await editor.sendMouse({ action: "move", button: "none", x: popup.box.x + 2, y: popup.box.y + 1 });
+        await editor.capture("tooltip-link");
+        await editor.click(popup.box.x + 2, popup.box.y + 1);
+        await editor.waitForText((t) => t.includes("Demo · link ran"), { timeoutMs: 5000 });
+        await editor.sendMouse({ action: "move", button: "none", x: 10, y: 5 });
+        await editor.waitForText((t) => !t.includes("Run · Docs"), { timeoutMs: 5000 });
+
         await runCommand(editor, "Status Bar Demo: Create Edge");
         await editor.waitForNode(EDGE, { timeoutMs: 5000 });
         await hoverNode(editor, EDGE);

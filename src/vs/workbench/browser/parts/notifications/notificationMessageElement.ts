@@ -5,7 +5,8 @@ import type { RenderContext } from "@tuidom/core/dom/tuiElement";
 import { TUIElement } from "@tuidom/core/dom/tuiElement";
 
 import { type ILink, parseLinkedText } from "../../../../base/common/linkedText.ts";
-import { drawLinkedLine, type ILinkedSegment, linkAtColumn, LinkElement, wrapLinked } from "../../linkElement.ts";
+import { type ILinkedSegment, linkAtColumn, wrapLinked } from "../../../../platform/hover/browser/linkedLines.ts";
+import { drawLinkedLine, LinkElement } from "../../linkElement.ts";
 
 /** Extension messages are long, but the screen corner is narrow. */
 export const TOAST_TEXT_WIDTH = 46;

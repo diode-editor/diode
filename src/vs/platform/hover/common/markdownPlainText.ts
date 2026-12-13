@@ -1,3 +1,5 @@
+import type { LinkedTextNode } from "../../../base/common/linkedText.ts";
+
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 /** A fenced-block fence: inside it `---` is content (YAML), not a separator. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -109,6 +111,38 @@ function hideInline(value: string, hide: (text: string) => string): string {
 
 /** There's no markdown renderer (docs/arch/Extensions.md#lsp-и-стоковые-клиенты), so the popup gets plain text. */
 export function stripMarkdown(value: string): string {
+    return strip(value, (label) => label);
+}
+
+/** Marks a link's label in the stripped text: `\u0001<index>\u0002label\u0003`. */
+// eslint-disable-next-line no-control-regex -- \u0001-\u0003 are the markers stripMarkdownLinked puts around a link
+const LINK_RUN = /\u0001(\d+)\u0002([^\u0003]*)\u0003/g;
+
+/**
+ * {@link stripMarkdown} that keeps each `[label](href)` as a link: the label is stripped as the text around it,
+ * the href is what `<…>` wraps, else its first word (a `"title"` after it is dropped). An image `![alt](src)` stays text.
+ */
+export function stripMarkdownLinked(value: string): LinkedTextNode[] {
+    const hrefs: string[] = [];
+    // eslint-disable-next-line no-control-regex -- the link markers below must not come from the text itself
+    const text = strip(value.replace(/[\u0001-\u0003]/g, ""), (label, href) => {
+        const destination = href.trim();
+        hrefs.push(decodeEntities(/^<([^>]*)>/.exec(destination)?.[1] ?? destination.split(/\s+/)[0]));
+        return "\u0001" + String(hrefs.length - 1) + "\u0002" + label + "\u0003";
+    });
+    const nodes: LinkedTextNode[] = [];
+    let index = 0;
+    for (const match of text.matchAll(LINK_RUN)) {
+        if (match.index > index) nodes.push(text.slice(index, match.index));
+        nodes.push({ label: match[2], href: hrefs[Number(match[1])] });
+        index = match.index + match[0].length;
+    }
+    if (index < text.length) nodes.push(text.slice(index));
+    return nodes;
+}
+
+/** `link` turns a `[label](href)` (href with its hidden code and escapes back) into text. */
+function strip(value: string, link: (label: string, href: string) => string): string {
     // Code and escaped characters are hidden FIRST: otherwise
     // `\*text\*` would be parsed along the way as "italic" and `Array<string>` in code as a tag.
     // Stryker disable next-line ArrayDeclaration: the hidden-text accumulator; an index is taken after its push, so a seed entry is never read
@@ -117,6 +151,9 @@ export function stripMarkdown(value: string): string {
         hidden.push(text);
         return "\u0000" + String(hidden.length - 1) + "\u0000";
     };
+    const unhide = (text: string): string =>
+        // eslint-disable-next-line no-control-regex -- \u0000 is the very marker used above to hide code and escaped characters
+        text.replace(/\u0000(\d+)\u0000/g, (_all, index: string) => hidden[Number(index)]);
     const fenced = value.replace(/```[^\n]*\n([\s\S]*?)\n?```/g, (_all, content: string) => hide(content));
     const markup = stripHeadings(hideInline(fenced, hide))
         // Tags go, the text between them stays: upstream drops them without supportHtml and sanitizes them with it.
@@ -127,14 +164,11 @@ export function stripMarkdown(value: string): string {
         // `_italic_` only at a word boundary, as in CommonMark: inside
         // `aws_instance` or `snake_case` underscores stay.
         .replace(/(^|[^\p{L}\p{N}_])_([^_\s](?:[^_]*[^_\s])?)_(?![\p{L}\p{N}_])/gu, "$1$2")
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+        .replace(/(!?)\[([^\]]*)\]\(([^)]*)\)/g, (_all, bang: string, label: string, href: string) =>
+            bang === "" ? link(label, unhide(href)) : bang + label,
+        );
     // Entities after the tags: `&lt;span&gt;` stays the text `<span>`, as upstream.
-    return (
-        decodeEntities(markup)
-            // eslint-disable-next-line no-control-regex -- \u0000 is the very marker used above to hide code and escaped characters
-            .replace(/\u0000(\d+)\u0000/g, (_all, index: string) => hidden[Number(index)])
-            .trim()
-    );
+    return unhide(decodeEntities(markup)).trim();
 }
 
 /**
@@ -142,6 +176,15 @@ export function stripMarkdown(value: string): string {
  * line is a setext heading underline (CommonMark), not a separator.
  */
 export function splitMarkdownSections(value: string): string[] {
+    return sectionSources(value).map(stripMarkdown);
+}
+
+/** {@link splitMarkdownSections} with the links kept, as {@link stripMarkdownLinked} does. */
+export function splitMarkdownSectionsLinked(value: string): LinkedTextNode[][] {
+    return sectionSources(value).map(stripMarkdownLinked);
+}
+
+function sectionSources(value: string): string[] {
     const sections: string[][] = [[]];
     let fence: string | null = null;
     let paragraph = false;
@@ -165,5 +208,5 @@ export function splitMarkdownSections(value: string): string[] {
             paragraph = line.trim() !== "";
         }
     }
-    return sections.map((lines) => stripMarkdown(lines.join("\n")));
+    return sections.map((lines) => lines.join("\n"));
 }

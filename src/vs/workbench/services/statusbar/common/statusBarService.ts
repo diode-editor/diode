@@ -5,10 +5,10 @@ import type { IStateService } from "../../../../platform/state/common/iStateServ
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
 import { STATUS_BAR_HIDDEN_STATE } from "../../../common/stateKeys.ts";
 
-/** `vscode.MarkdownString` as the status bar keeps it: the popup strips the markup, as the editor hover does. */
+/** `vscode.MarkdownString` as the status bar keeps it: the popup strips the markup but the links, as the editor hover does. */
 export interface IStatusBarMarkdownTooltip {
     readonly value: string;
-    /** Carried for clickable command links (`command:` URIs); the popup shows no links yet. */
+    /** Which `command:` links the popup lets a click run: all of them, those in `enabledCommands`, or none. */
     readonly isTrusted?: boolean | { readonly enabledCommands: readonly string[] };
     /** `$(name)` is drawn as an icon; without it the markup stays literal. */
     readonly supportThemeIcons?: boolean;

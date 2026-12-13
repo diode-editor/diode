@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { splitMarkdownSections, stripMarkdown } from "./markdownPlainText.ts";
+import {
+    splitMarkdownSections,
+    splitMarkdownSectionsLinked,
+    stripMarkdown,
+    stripMarkdownLinked,
+} from "./markdownPlainText.ts";
 
 /** What ShellCheck 0.48.4 sends with `shellcheck.markdownDiagnostics` (src/markdown-diagnostics.ts). */
 const SHELLCHECK_HEADER =
@@ -209,5 +214,51 @@ describe("splitMarkdownSections — sections by thematic break", () => {
 
     it("sections are stripped separately", () => {
         expect(splitMarkdownSections("**a**\n\n---\n\n[b](https://x)")).toEqual(["a", "b"]);
+    });
+});
+
+describe("stripMarkdownLinked — links kept as nodes", () => {
+    it("a link is a node with its stripped label; the text around it is stripped as usual", () => {
+        expect(
+            stripMarkdownLinked("**see** [the *docs*](https://x.dev/a) and [run](command:a.b?%5B1%5D) `[no](link)`"),
+        ).toEqual([
+            "see ",
+            { label: "the docs", href: "https://x.dev/a" },
+            " and ",
+            { label: "run", href: "command:a.b?%5B1%5D" },
+            " [no](link)",
+        ]);
+    });
+
+    it("the href is its first word: a title is dropped, `<…>` unwrapped, entities and escapes decoded", () => {
+        expect(
+            stripMarkdownLinked('[a](https://x.dev "Title") [b](<file:///a b.ts>) [c](https://x.dev/?a=1&amp;b=\\_2)'),
+        ).toEqual([
+            { label: "a", href: "https://x.dev" },
+            " ",
+            { label: "b", href: "file:///a b.ts" },
+            " ",
+            { label: "c", href: "https://x.dev/?a=1&b=_2" },
+        ]);
+    });
+
+    it("an image, an escaped bracket and stray control characters are text", () => {
+        expect(stripMarkdownLinked("![alt](https://x.dev/i.png) \\[x](y) a\u0001b\u00030\u0002")).toEqual([
+            "!alt [x](y) ab0",
+        ]);
+    });
+
+    it("plain text is one node, an empty value none", () => {
+        expect(stripMarkdownLinked("just text")).toEqual(["just text"]);
+        expect(stripMarkdownLinked("  ")).toEqual([]);
+    });
+});
+
+describe("splitMarkdownSectionsLinked", () => {
+    it("sections as in splitMarkdownSections, each with its links", () => {
+        expect(splitMarkdownSectionsLinked("[a](https://a)\n\n---\n\ntext [b](https://b)")).toEqual([
+            [{ label: "a", href: "https://a" }],
+            ["text ", { label: "b", href: "https://b" }],
+        ]);
     });
 });

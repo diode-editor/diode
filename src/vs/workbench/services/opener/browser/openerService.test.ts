@@ -75,13 +75,19 @@ describe("OpenerService", () => {
         expect([ran, external, files]).toEqual([[], [], []]);
     });
 
-    it("http(s) links go to the external opener as written, any case of the scheme", () => {
+    it("http(s) and mailto links go to the external opener as written, any case of the scheme", () => {
         const { opener, external, files } = setup();
         opener.open("https://example.com/a?b=1");
         opener.open("http://example.com");
         opener.open("HTTPS://example.com/up");
+        opener.open("mailto:a@example.com");
 
-        expect(external).toEqual(["https://example.com/a?b=1", "http://example.com", "HTTPS://example.com/up"]);
+        expect(external).toEqual([
+            "https://example.com/a?b=1",
+            "http://example.com",
+            "HTTPS://example.com/up",
+            "mailto:a@example.com",
+        ]);
         expect(files).toEqual([]);
     });
 
@@ -96,7 +102,7 @@ describe("OpenerService", () => {
     it("other schemes open nothing", () => {
         const { opener, external, files, ran } = setup();
         opener.open("ftp://example.com/x");
-        opener.open("mailto:a@example.com");
+        opener.open("xmailto:a@example.com");
         opener.open("xhttp://example.com");
         opener.open("httpsx://example.com");
 

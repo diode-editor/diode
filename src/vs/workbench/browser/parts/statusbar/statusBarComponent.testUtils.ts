@@ -21,6 +21,7 @@ import { ContextMenuService } from "../../../../platform/contextview/browser/con
 import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
+import type { OpenerService } from "../../../services/opener/browser/openerService.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
 import { TerminalEnvironmentService } from "../../../services/terminalEnvironment/node/terminalEnvironmentService.ts";
 import { TerminalEnvStatusContribution } from "../../../services/terminalEnvironment/node/terminalEnvStatusContribution.ts";
@@ -176,12 +177,16 @@ export interface StatusBarHarness {
     terminalContribution: TerminalEnvStatusContribution;
 }
 
-/** Mounted on `root`'s overlay layer, with `backend`'s resizes; `configuration` holds `workbench.hover.delay`. */
+/**
+ * Mounted on `root`'s overlay layer, with `backend`'s resizes; `configuration` holds `workbench.hover.delay`,
+ * `opener` gets the clicked links.
+ */
 export function createStatusBarHover(
     root: BodyElement = new BodyElement(),
     backend: MockTerminalBackend = new MockTerminalBackend(),
     configuration: IConfigurationService = createTestConfigurationService(),
     keybindings: KeybindingRegistry = new KeybindingRegistry(),
+    opener: Pick<OpenerService, "open"> = { open: () => {} },
 ): StatusBarHover {
     return new StatusBarHover(
         testLayoutService(root),
@@ -190,6 +195,7 @@ export function createStatusBarHover(
         keybindings,
         new ContextKeyService(),
         backend,
+        opener,
     );
 }
 

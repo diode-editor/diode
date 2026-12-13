@@ -34,6 +34,15 @@ exports.activate = function activate(context) {
         tooltip.appendMarkdown("Second line with a [link](https://example.com)\n\n---\n\nClick to count");
         demo.tooltip = tooltip;
     });
+    // A trusted link to a command: the mouse moves onto the popup and clicks it.
+    register("statusBarDemo.setLinkTooltip", () => {
+        const tooltip = new vscode.MarkdownString("[Run](command:statusBarDemo.linkRun) · [Docs](https://example.com)");
+        tooltip.isTrusted = true;
+        demo.tooltip = tooltip;
+    });
+    register("statusBarDemo.linkRun", () => {
+        demo.text = "Demo · link ran";
+    });
     // The rightmost item, so its popup has to move left to stay on screen.
     register("statusBarDemo.createEdge", () => {
         const edge = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, -1000);
