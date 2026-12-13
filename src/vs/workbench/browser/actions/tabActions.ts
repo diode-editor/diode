@@ -4,8 +4,10 @@ import type { ServiceAccessor } from "../../../platform/instantiation/common/diC
 import { parseChord, parseKeybinding } from "../../../platform/keybinding/common/keybindingRegistry.ts";
 import { KeybindingWeight } from "../../../platform/keybinding/common/keybindingResolver.ts";
 import { ModifierReleaseArmoryDIToken } from "../../../platform/keybinding/common/modifierReleaseArmory.ts";
+import { ILogServiceDIToken } from "../../../platform/log/common/iLogServiceDIToken.ts";
 import { EditorGroupsServiceDIToken } from "../../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../../services/editor/common/editorService.ts";
+import { isTextEditorPane } from "../parts/editor/textEditorPane.ts";
 
 import { resolveTabTarget } from "./editorTabTarget.ts";
 import { editorTabIsPreview, editorTabTargetArg } from "./menuContexts.ts";
@@ -172,5 +174,35 @@ export const closeActiveEditorAction: CommandAction = {
         // By address, not the focus-aware `getActiveEditor()`: with focus in the panel it would
         // return Output (never modified), and a modified tab would close silently.
         void service.closeEditor(target.group, target.index);
+    },
+};
+
+/**
+ * Upstream `RevertAndCloseEditorAction` (vim `:q!`): the active tab goes back to the disk and closes without asking.
+ * When the revert fails or has nothing to go back to (untitled), a soft revert drops the edits anyway.
+ */
+export const revertAndCloseActiveEditorAction: CommandAction = {
+    id: "workbench.action.revertAndCloseActiveEditor",
+    title: "View: Revert and Close Editor",
+    run(accessor) {
+        const group = accessor.get(EditorGroupsServiceDIToken).activeGroup;
+        const pane = group.activePane;
+        if (isTextEditorPane(pane)) {
+            try {
+                pane.revertToDisk();
+            } catch (error) {
+                accessor
+                    .get(ILogServiceDIToken)
+                    .createLogger("workbench.editor")
+                    .error("Revert failed", {
+                        path: pane.uri.fsPath,
+                        error: String(error),
+                    });
+            }
+            // A no-op after a revert; otherwise the edits are dropped and closing asks nothing.
+            pane.fileModel?.revertSoft();
+        }
+        // By position: an empty group has none, and closing nothing is a no-op.
+        return accessor.get(EditorServiceDIToken).closeEditor(group, group.activeIndex);
     },
 };

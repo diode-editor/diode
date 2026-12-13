@@ -348,6 +348,8 @@ export interface ContextKeyTypes {
     activeEditorGroupIndex: number;
     activeEditorGroupLast: boolean;
     activeEditorGroupLocked: boolean;
+    /** Upstream key: the active tab can go back to the disk (`workbench.action.files.revert`). */
+    activeEditorCanRevert: boolean;
     multipleEditorGroups: boolean;
 
     isLinux: boolean;

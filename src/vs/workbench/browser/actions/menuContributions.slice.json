@@ -461,6 +461,7 @@
             "workbench.action.openSnippets"
         ],
         "5_close": [
+            "workbench.action.files.revert",
             "workbench.action.closeActiveEditor"
         ],
         "5_quit": [

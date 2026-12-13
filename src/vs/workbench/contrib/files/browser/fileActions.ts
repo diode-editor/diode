@@ -21,7 +21,7 @@ import {
     WorkspaceFileError,
 } from "../../../../platform/workspace/common/workspaceFile.ts";
 import { viewMenuVisible } from "../../../browser/actions/menuContexts.ts";
-import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
+import { isTextEditorPane, type TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { WorkbenchContextKeysDIToken } from "../../../browser/workbenchContextKeys.ts";
 import { DialogServiceDIToken } from "../../../services/dialogs/browser/dialogService.ts";
@@ -29,6 +29,7 @@ import { FileDialogServiceDIToken } from "../../../services/dialogs/browser/file
 import type { EditorGroup } from "../../../services/editor/browser/editorGroupModel.ts";
 import { EditorGroupsServiceDIToken } from "../../../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
+import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
 
 import { FileOperationsServiceDIToken } from "./fileOperationsService.ts";
 import { OPEN_EDITORS_VIEW_ID } from "./openEditorsView.ts";
@@ -291,6 +292,34 @@ export const openWorkspaceAction: CommandAction = {
     shortTitle: "Open Workspace from File...",
     menus: [{ menuId: MenuId.MenubarFileMenu, group: "2_open", order: 30 }],
     run: runOpenWorkspace,
+};
+
+/**
+ * Upstream `REVERT_FILE_COMMAND_ID`: the active tab goes back to the file on disk, dropping unsaved edits without
+ * asking (`force: true`). An untitled buffer has nothing to go back to and stays as it is.
+ */
+export const fileRevertAction: CommandAction = {
+    id: "workbench.action.files.revert",
+    title: "File: Revert File",
+    shortTitle: "Revert File",
+    // Before Close Editor in its group, as upstream (order 1 and 2 of `6_close`).
+    menus: [{ menuId: MenuId.MenubarFileMenu, group: "5_close", order: 5, enablement: "activeEditorCanRevert" }],
+    run(accessor) {
+        const pane = accessor.get(EditorGroupsServiceDIToken).activeGroup.activePane;
+        if (!isTextEditorPane(pane)) return;
+        try {
+            pane.revertToDisk();
+        } catch (error) {
+            // A read failure from `node:fs`: always an `Error`.
+            const { message } = error as Error;
+            accessor.get(NotificationServiceDIToken).show({
+                severity: "error",
+                message: `Failed to revert '${pane.label}': ${message}`,
+                modal: false,
+                items: [],
+            });
+        }
+    },
 };
 
 /** Session scope: the flag lives on the editor and never reaches disk or settings. No shortcut, as in VS Code. */

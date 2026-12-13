@@ -316,6 +316,7 @@
             "mac-legacy (tmux) #3": "ctrl+k ctrl+i"
         },
         "editor.action.insertCursorBelow": "ctrl+alt+down",
+        "editor.action.insertLineBefore": "ctrl+shift+enter",
         "editor.action.linkedEditing": "ctrl+shift+f2",
         "editor.action.moveLinesDownAction": "alt+down",
         "editor.action.moveLinesUpAction": "alt+up",

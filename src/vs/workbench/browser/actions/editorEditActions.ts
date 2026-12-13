@@ -1,4 +1,7 @@
+import { createRange } from "../../../editor/common/core/iRange.ts";
 import { createCursorSelection } from "../../../editor/common/core/iSelection.ts";
+import { createTextEdit } from "../../../editor/common/core/iTextEdit.ts";
+import { getLeadingWhitespace } from "../../../editor/common/languages/autoIndent.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import type { ServiceAccessor } from "../../../platform/instantiation/common/diContainer.ts";
@@ -148,6 +151,20 @@ export const indentLinesAction: CommandAction = {
 };
 
 /**
+ * Upstream `ReindentSelectedLinesAction`. Its edits come from the language's `indentationRules`, which are not
+ * honored yet (docs/TODO/Extensions.md): upstream `getReindentEditOperations` returns none without them, so the
+ * command changes nothing. vim runs it for `cc`/`S` with `vim.autoindent`.
+ */
+export const reindentSelectedLinesAction: CommandAction = {
+    id: "editor.action.reindentselectedlines",
+    title: "Reindent Selected Lines",
+    enablement: "!editorReadonly",
+    run() {
+        // No edits without `indentationRules`; see above.
+    },
+};
+
+/**
  * Upstream `InsertLineAfterAction`: a new line below each caret's line, whatever the column.
  * Deviation: no default `ctrl+enter`, so the key keeps doing what it did outside the extensions that bind it.
  */
@@ -164,6 +181,35 @@ export const insertLineAfterAction: CommandAction = {
             createCursorSelection(line, viewState.document.getLineLength(line)),
         );
         editor.insertLineBreak();
+    },
+};
+
+/**
+ * Upstream `InsertLineBeforeAction`: a new line above each caret's line, the caret at its end. Deviation: the new line
+ * takes the indentation of the caret's line (vim `O` with `autoindent`), not Enter at the end of the line above.
+ */
+export const insertLineBeforeAction: CommandAction = {
+    id: "editor.action.insertLineBefore",
+    title: "Insert Line Above",
+    // Without extended keys a terminal sends Ctrl+Shift+Enter as a bare Enter: there the palette and vim `O` remain.
+    keybinding: { keys: parseKeybinding("mod+shift+enter"), when: "tier != 'legacy'" },
+    when: "editorTextFocus && !editorReadonly",
+    run(accessor) {
+        const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
+        if (!editor) return;
+        const { viewState } = editor;
+        const lines = new Set(viewState.selections.map((selection) => selection.active.line));
+        const edits = [...lines].map((line) => {
+            const indent = getLeadingWhitespace(viewState.document.getLineContent(line));
+            return createTextEdit(createRange(line, 0, line, 0), `${indent}\n`);
+        });
+        // The inserted text is the indentation plus the line break: the caret goes before the break.
+        editor.pushUndo(
+            // Stryker disable next-line StringLiteral: the undo step's label is shown nowhere
+            viewState.applyEdits(edits, "insertLineBefore", (inverse) =>
+                inverse.map((edit, i) => createCursorSelection(edit.range.start.line, edits[i].text.length - 1)),
+            ),
+        );
     },
 };
 
