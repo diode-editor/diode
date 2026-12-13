@@ -67,7 +67,6 @@ describe("HoverElement — links", () => {
         click(element, 12, 2);
         click(element, 5, 4);
         expect(clicked).toEqual([docs.href, run.href, run.href, docs.href]);
-        expect(element.links).toEqual([docs, run, docs]);
     });
 
     it("a soft break inside a label is a space: the label stays one link", () => {
@@ -109,6 +108,5 @@ describe("HoverElement — links", () => {
         const { element } = make([["  ", "\n"], [docs]]);
 
         expect(element.linesFor(26)).toEqual(["docs"]);
-        expect(element.links).toEqual([docs]);
     });
 });

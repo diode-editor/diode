@@ -7,14 +7,16 @@ import type { BodyElement } from "@tuidom/elements/body/bodyElement";
 
 import { disposableTimeout } from "../../../../base/common/async.ts";
 import { Disposable, MutableDisposable } from "../../../../base/common/lifecycle.ts";
-import type { LinkedTextNode } from "../../../../base/common/linkedText.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { HOVER_BOX_DEFAULT_MAX_WIDTH } from "../../../../platform/hover/browser/hoverBox.ts";
 import { type HoverBlock, HoverElement } from "../../../../platform/hover/browser/hoverElement.ts";
-import { splitMarkdownSectionsLinked } from "../../../../platform/hover/common/markdownPlainText.ts";
+import {
+    containsMarkdownLink,
+    splitMarkdownSectionsLinked,
+} from "../../../../platform/hover/common/markdownPlainText.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { KeybindingRegistryDIToken } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
@@ -24,16 +26,9 @@ import type { IProductIconService } from "../../../../platform/theme/common/prod
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
 import type { LayoutService } from "../../../services/layout/browser/layoutService.ts";
 import { LayoutServiceDIToken } from "../../../services/layout/browser/layoutService.ts";
-import {
-    linkTargetOf,
-    type OpenerService,
-    OpenerServiceDIToken,
-} from "../../../services/opener/browser/openerService.ts";
-import type {
-    IStatusBarEntry,
-    IStatusBarMarkdownTooltip,
-    StatusBarTooltip,
-} from "../../../services/statusbar/common/statusBarService.ts";
+import type { OpenerService } from "../../../services/opener/browser/openerService.ts";
+import { OpenerServiceDIToken } from "../../../services/opener/browser/openerService.ts";
+import type { IStatusBarEntry, StatusBarTooltip } from "../../../services/statusbar/common/statusBarService.ts";
 
 export const StatusBarHoverDIToken = token<StatusBarHover>("StatusBarHover");
 
@@ -43,29 +38,9 @@ const INSTANT_HOVER_MS = 200;
 const MAX_HEIGHT_RATIO = 0.9;
 /** Upstream `CompositeMouseTracker`'s `_hideDelay`: a popup with links outlives the mouse leaving it by this much. */
 const STICKY_HIDE_MS = 200;
-/** Upstream markdown renderer's `allowedLinkSchemes`, `command` aside: it needs a trusted string. */
-const LINK_SCHEMES = new Set(["http", "https", "mailto", "file"]);
-
-/**
- * Upstream `markdownRenderer`: an `href` the popup will open. `command:` needs `isTrusted` or the command among
- * its `enabledCommands`; any other scheme is not a link at all.
- */
-function isClickable(href: string, trust: IStatusBarMarkdownTooltip["isTrusted"]): boolean {
-    const scheme = /^([a-z][\w+.-]*):/i.exec(href)?.[1].toLowerCase();
-    if (scheme === undefined) return false;
-    if (LINK_SCHEMES.has(scheme)) return true;
-    if (scheme !== "command" || trust === undefined || trust === false) return false;
-    if (trust === true) return true;
-    const target = linkTargetOf(href);
-    return "command" in target && trust.enabledCommands.includes(target.command);
-}
-
-/**
- * Upstream `hideOnHover: !containsLink` (`hoverWidget.ts`): its naive check, any `](` or `</a>` in markdown,
- * lets the mouse move from the entry onto the popup.
- */
+/** A markdown tooltip with links lets the mouse onto the popup. */
 function isSticky(tooltip: StatusBarTooltip | undefined): boolean {
-    return typeof tooltip === "object" && (tooltip.value.includes("](") || tooltip.value.includes("</a>"));
+    return typeof tooltip === "object" && containsMarkdownLink(tooltip.value);
 }
 
 /**
@@ -81,12 +56,7 @@ export function statusBarTooltipBlocks(
     if (tooltip === undefined) return [];
     if (typeof tooltip === "string") return [tooltip];
     const value = tooltip.supportThemeIcons === true ? icons.renderCodicons(tooltip.value) : tooltip.value;
-    return splitMarkdownSectionsLinked(value).map((nodes) =>
-        nodes.map(
-            (node): LinkedTextNode =>
-                typeof node === "string" || isClickable(node.href, tooltip.isTrusted) ? node : node.label,
-        ),
-    );
+    return splitMarkdownSectionsLinked(value, tooltip.isTrusted);
 }
 
 interface IHoverTarget {
@@ -197,6 +167,7 @@ export class StatusBarHover extends Disposable {
             return;
         }
         this.mouseDown();
+        this.target = null;
     }
 
     /** Upstream `mousedown` on the entry (and an unbound key, a resize): the click still runs. */
@@ -204,7 +175,6 @@ export class StatusBarHover extends Disposable {
         this.pending.clear();
         this.pendingHide.clear();
         this.close();
-        if (!this.overLabel) this.target = null;
     }
 
     /**
@@ -230,6 +200,7 @@ export class StatusBarHover extends Disposable {
         if (!this.isOpen()) return;
         this.pendingHide.value = disposableTimeout(() => {
             this.mouseDown();
+            this.target = null;
         }, STICKY_HIDE_MS);
     }
 

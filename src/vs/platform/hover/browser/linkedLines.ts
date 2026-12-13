@@ -1,6 +1,8 @@
 import { DisplayLine } from "@tuidom/core/common/displayLine";
 import { wrapText } from "@tuidom/elements/completionlist/completionDetailsElement";
 
+/** Wrapping text with links in it: the hover frame, toasts and welcome views. */
+
 /** A run of a wrapped line: plain text (`link: -1`) or the label of link number `link`. */
 export interface ILinkedSegment {
     readonly text: string;

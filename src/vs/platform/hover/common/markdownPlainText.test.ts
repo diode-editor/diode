@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    containsMarkdownLink,
     splitMarkdownSections,
     splitMarkdownSectionsLinked,
     stripMarkdown,
@@ -256,9 +257,50 @@ describe("stripMarkdownLinked — links kept as nodes", () => {
 
 describe("splitMarkdownSectionsLinked", () => {
     it("sections as in splitMarkdownSections, each with its links", () => {
-        expect(splitMarkdownSectionsLinked("[a](https://a)\n\n---\n\ntext [b](https://b)")).toEqual([
+        expect(splitMarkdownSectionsLinked("[a](https://a)\n\n---\n\ntext [b](https://b)", undefined)).toEqual([
             [{ label: "a", href: "https://a" }],
             ["text ", { label: "b", href: "https://b" }],
         ]);
+    });
+
+    it.each([
+        [undefined, ["run", " ", "web"]],
+        [false, ["run", " ", "web"]],
+        [true, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
+        [{ enabledCommands: ["a.b"] }, [{ label: "run", href: "command:a.b?%5B1%5D" }, " ", "web"]],
+        [{ enabledCommands: ["a"] }, ["run", " ", "web"]],
+    ])("trust %j: which command links stay links; a link of another scheme never does", (trust, nodes) => {
+        expect(splitMarkdownSectionsLinked("[run](command:a.b?%5B1%5D) [web](ftp://x)", trust)).toEqual([nodes]);
+    });
+
+    it("http(s), mailto and file links stay links whatever the trust; a link without a scheme is text", () => {
+        expect(
+            splitMarkdownSectionsLinked("[a](HTTP://x) [b](https://x) [c](mailto:x@y) [d](file:///x) [e](x.md)", false),
+        ).toEqual([
+            [
+                { label: "a", href: "HTTP://x" },
+                " ",
+                { label: "b", href: "https://x" },
+                " ",
+                { label: "c", href: "mailto:x@y" },
+                " ",
+                { label: "d", href: "file:///x" },
+                " ",
+                "e",
+            ],
+        ]);
+    });
+});
+
+describe("containsMarkdownLink — upstream's naive check", () => {
+    it.each([
+        ["[a](b)", true],
+        ["x](", true],
+        ["<a href='x'>x</a>", true],
+        ["[a] (b)", false],
+        ["<a>", false],
+        ["plain", false],
+    ])("%j → %s", (value, expected) => {
+        expect(containsMarkdownLink(value)).toBe(expected);
     });
 });

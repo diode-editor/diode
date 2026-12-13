@@ -179,9 +179,39 @@ export function splitMarkdownSections(value: string): string[] {
     return sectionSources(value).map(stripMarkdown);
 }
 
-/** {@link splitMarkdownSections} with the links kept, as {@link stripMarkdownLinked} does. */
-export function splitMarkdownSectionsLinked(value: string): LinkedTextNode[][] {
-    return sectionSources(value).map(stripMarkdownLinked);
+/** `vscode.MarkdownString.isTrusted`: every `command:` link runs, only those of `enabledCommands`, or none. */
+export type MarkdownTrust = boolean | { readonly enabledCommands: readonly string[] };
+
+/** Upstream markdown renderer's `allowedLinkSchemes`, `command` aside: it needs trust. */
+const LINK_SCHEMES = new Set(["http", "https", "mailto", "file"]);
+
+/** Upstream `markdownRenderer`: whether a link's `href` stays a link; any other scheme is its label. */
+function isAllowedLink(href: string, trust: MarkdownTrust | undefined): boolean {
+    const scheme = /^([a-z][\w+.-]*):/i.exec(href)?.[1].toLowerCase();
+    if (scheme === undefined) return false;
+    if (LINK_SCHEMES.has(scheme)) return true;
+    if (scheme !== "command" || trust === undefined || trust === false) return false;
+    return trust === true || trust.enabledCommands.includes(href.slice("command:".length).split("?")[0]);
+}
+
+/**
+ * {@link splitMarkdownSections} with the links kept, as {@link stripMarkdownLinked} does; a `command:` link
+ * without `trust` for it, or a link of another scheme than `http(s)`, `mailto` and `file`, is its label.
+ */
+export function splitMarkdownSectionsLinked(value: string, trust: MarkdownTrust | undefined): LinkedTextNode[][] {
+    return sectionSources(value).map((source) =>
+        stripMarkdownLinked(source).map((node) =>
+            typeof node === "string" || isAllowedLink(node.href, trust) ? node : node.label,
+        ),
+    );
+}
+
+/**
+ * Upstream `hideOnHover: !containsLink` (`hoverWidget.ts`): its naive check, any `](` or `</a>`, lets the mouse
+ * onto the popup.
+ */
+export function containsMarkdownLink(value: string): boolean {
+    return value.includes("](") || value.includes("</a>");
 }
 
 function sectionSources(value: string): string[] {

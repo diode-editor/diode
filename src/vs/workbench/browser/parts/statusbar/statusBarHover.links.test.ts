@@ -3,7 +3,7 @@ import type { MouseAction, MouseButton } from "@tuidom/core/input/rawTerminalTok
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
-import type { StatusBarTooltip } from "../../../services/statusbar/common/statusBarService.ts";
+import type { IStatusBarEntryHandle, StatusBarTooltip } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
 
 import { advance, type IHarness, mouse, setup } from "./statusBarHover.testUtils.ts";
@@ -21,17 +21,25 @@ afterEach(() => {
 });
 
 /** Opens the popup of a single entry `lint` with `tooltip`; the entry's command records its runs. */
-function open(tooltip: StatusBarTooltip, size = new Size(60, 12)): IHarness & { ran: unknown[][] } {
+function open(
+    tooltip: StatusBarTooltip,
+    size = new Size(60, 12),
+): IHarness & { ran: unknown[][]; handle: IStatusBarEntryHandle } {
     const h = setup(size);
     const ran: unknown[][] = [];
     h.commands.register("demo.run", (...args: unknown[]) => {
         ran.push(args);
     });
-    h.add({ id: "lint", text: "CSVLint", tooltip });
+    const handle = h.add({ id: "lint", text: "CSVLint", tooltip });
     h.moveTo("lint");
     advance(h, 500);
     expect(h.hover.isOpen()).toBe(true);
-    return Object.assign(h, { ran });
+    return Object.assign(h, { ran, handle });
+}
+
+/** From the entry straight up onto the popup's bottom border. */
+function ontoPopup(h: IHarness): void {
+    at(h, new Point(h.cellsOf("lint")[1], h.size.height - 2));
 }
 
 /** Screen cell of the `nth` occurrence of `text` in the popup. */
@@ -181,12 +189,6 @@ describe("StatusBarHover — links: clicking", () => {
 });
 
 describe("StatusBarHover — links: the mouse can move onto the popup", () => {
-    /** From the entry straight up onto the popup's bottom border, then onto the link. */
-    function ontoPopup(h: IHarness): void {
-        const entry = h.cellsOf("lint")[1];
-        at(h, new Point(entry, h.size.height - 2));
-    }
-
     it("markdown with a link stays open while the mouse is on the popup, and the link is clickable", () => {
         const h = open({ value: TRUSTED, isTrusted: true });
 
@@ -198,19 +200,12 @@ describe("StatusBarHover — links: the mouse can move onto the popup", () => {
         expect(h.ran).toEqual([[]]);
     });
 
-    it("off the popup and the entry it closes after 200 ms, not before", () => {
+    it.each([
+        ["off the popup and the entry", true],
+        ["off the entry onto empty space", false],
+    ])("%s it closes after 200 ms, not before", (_name, viaPopup) => {
         const h = open({ value: TRUSTED, isTrusted: true });
-        ontoPopup(h);
-
-        h.moveAway();
-        advance(h, 199);
-        expect(h.hover.isOpen()).toBe(true);
-        advance(h, 1);
-        expect(h.hover.isOpen()).toBe(false);
-    });
-
-    it("off the entry onto empty space it also closes after 200 ms", () => {
-        const h = open({ value: TRUSTED, isTrusted: true });
+        if (viaPopup) ontoPopup(h);
 
         h.moveAway();
         advance(h, 199);
@@ -289,13 +284,10 @@ describe("StatusBarHover — links: the mouse can move onto the popup", () => {
 
 describe("StatusBarHover — links: live updates", () => {
     it("a new value re-reads the links: a new link is clickable, a removed one is gone", () => {
-        const h = setup();
-        const handle = h.add({ id: "lint", tooltip: { value: "[Docs](https://example.com/old)" } });
-        h.moveTo("lint");
-        advance(h, 500);
-        at(h, new Point(h.cellsOf("lint")[1], h.size.height - 2));
+        const h = open({ value: "[Docs](https://example.com/old)" });
+        ontoPopup(h);
 
-        handle.update({ tooltip: { value: "now [Fresh](https://example.com/new)" } });
+        h.handle.update({ tooltip: { value: "now [Fresh](https://example.com/new)" } });
         h.app.render();
         click(h, cellOf(h, "Fresh"));
 
@@ -304,33 +296,27 @@ describe("StatusBarHover — links: live updates", () => {
     });
 
     it("links gone while the mouse is on the popup close it; on the entry it stays", () => {
-        const h = setup();
-        const handle = h.add({ id: "lint", tooltip: { value: TRUSTED } });
-        h.moveTo("lint");
-        advance(h, 500);
+        const h = open({ value: TRUSTED });
 
-        handle.update({ tooltip: { value: "no links now" } });
+        h.handle.update({ tooltip: { value: "no links now" } });
         h.app.render();
         expect(h.popup().join("\n")).toContain("no links now");
 
-        handle.update({ tooltip: { value: TRUSTED } });
+        h.handle.update({ tooltip: { value: TRUSTED } });
         h.app.render();
-        at(h, new Point(h.cellsOf("lint")[1], h.size.height - 2));
-        handle.update({ tooltip: { value: "no links now" } });
+        ontoPopup(h);
+        h.handle.update({ tooltip: { value: "no links now" } });
         h.app.render();
 
         expect(h.hover.isOpen()).toBe(false);
     });
 
     it("a link added under the mouse makes the popup sticky", () => {
-        const h = setup();
-        const handle = h.add({ id: "lint", tooltip: { value: "plain" } });
-        h.moveTo("lint");
-        advance(h, 500);
+        const h = open({ value: "plain" });
 
-        handle.update({ tooltip: { value: TRUSTED } });
+        h.handle.update({ tooltip: { value: TRUSTED } });
         h.app.render();
-        at(h, new Point(h.cellsOf("lint")[1], h.size.height - 2));
+        ontoPopup(h);
 
         expect(h.hover.isOpen()).toBe(true);
     });

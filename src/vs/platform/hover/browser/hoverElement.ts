@@ -32,6 +32,10 @@ interface IWrappedLines {
 /** Upstream's hover is `white-space: pre-wrap` with the browser's default `tab-size`. */
 const TAB_SIZE = 8;
 
+function nodesText(nodes: readonly (string | { readonly label: string })[]): string {
+    return nodes.map((node) => (typeof node === "string" ? node : node.label)).join("");
+}
+
 /**
  * `wrapText` collapses whitespace, and a code block (a CSS declaration, a nested `if`) would lose its indentation:
  * the indent is kept, and its continuation lines get it too; a tab in it goes to the next tab stop. An indent as
@@ -42,7 +46,7 @@ export function wrapIndentedLinked(
     width: number,
     firstLink = 0,
 ): ILinkedSegment[][] {
-    const text = line.map((node) => (typeof node === "string" ? node : node.label)).join("");
+    const text = nodesText(line);
     const lead = text.slice(0, text.length - text.replace(/^[ \t]+/, "").length);
     let column = 0;
     for (const char of lead) column = char === "\t" ? (Math.floor(column / TAB_SIZE) + 1) * TAB_SIZE : column + 1;
@@ -75,15 +79,13 @@ function blockLines(block: HoverBlock): LinkedTextNode[][] {
 }
 
 function blockText(block: HoverBlock): string {
-    return typeof block === "string"
-        ? block
-        : block.map((node) => (typeof node === "string" ? node : node.label)).join("");
+    return typeof block === "string" ? block : nodesText(block);
 }
 
 /**
  * Markdown never gets here: HoverService strips it. A link is drawn as upstream's hover `a`: `textLink.foreground`,
- * underlined (no hover look, as upstream); a click on its label calls {@link onDidClickLink}. Lives outside tuidom: a per-char render
- * on top of drawBox can't be expressed by composing primitives (like `quickPickFrameElement.ts`).
+ * underlined (no hover look, as upstream); a click on its label calls {@link onDidClickLink}. Lives outside
+ * tuidom: a per-char render on top of drawBox can't be expressed by composing primitives (like `quickPickFrameElement.ts`).
  */
 export class HoverElement extends TUIElement {
     public maxWidth = HOVER_BOX_DEFAULT_MAX_WIDTH;
@@ -94,6 +96,8 @@ export class HoverElement extends TUIElement {
 
     private blocksValue: readonly HoverBlock[] = [];
     private linksValue: readonly ILink[] = [];
+    /** Per block, its widest line: the layout asks for it several times a frame. */
+    private naturalWidths: readonly number[] = [];
     private readonly wrapped = new WidthKeyedCache((textWidth) => this.wrap(textWidth));
 
     public constructor() {
@@ -104,17 +108,13 @@ export class HoverElement extends TUIElement {
         });
     }
 
-    /** The links in the order they are numbered in the rows. */
-    public get links(): readonly ILink[] {
-        return this.linksValue;
-    }
-
     public get isEmpty(): boolean {
         return this.blocksValue.length === 0;
     }
 
     public setBlocks(blocks: readonly HoverBlock[]): void {
         this.blocksValue = blocks.filter((block) => blockText(block).trim() !== "");
+        this.naturalWidths = this.blocksValue.map((block) => naturalWidth(blockText(block)));
         this.linksValue = this.blocksValue.flatMap((block) =>
             typeof block === "string" ? [] : block.filter((node): node is ILink => typeof node !== "string"),
         );
@@ -150,13 +150,8 @@ export class HoverElement extends TUIElement {
     }
 
     private get boxSize(): Size {
-        const textWidth = this.isEmpty
-            ? null
-            : hoverTextWidth(
-                  this.blocksValue.map((block) => naturalWidth(blockText(block))),
-                  this.maxWidth,
-              );
-        return hoverBoxSize(textWidth, (width) => this.linesFor(width).length, this.maxHeight);
+        const textWidth = this.isEmpty ? null : hoverTextWidth(this.naturalWidths, this.maxWidth);
+        return hoverBoxSize(textWidth, (width) => this.rowsFor(width).length, this.maxHeight);
     }
 
     public override getMinIntrinsicWidth(_height: number): number {
@@ -180,7 +175,7 @@ export class HoverElement extends TUIElement {
         const width = Math.min(this.boxSize.width, constraints.maxWidth);
         const wrappedSize = hoverBoxSize(
             this.isEmpty ? null : hoverTextWidthIn(width),
-            (textWidth) => this.linesFor(textWidth).length,
+            (textWidth) => this.rowsFor(textWidth).length,
             this.maxHeight,
         );
         const size = constraints.constrain(wrappedSize);
@@ -205,12 +200,13 @@ export class HoverElement extends TUIElement {
         const textWidth = hoverTextWidthIn(w);
         const { rows, separators } = this.wrapped.get(textWidth);
         const visible = hoverVisibleLineCount(rows.length, h);
-        const text = this.styleVar("editorHoverWidget.foreground");
+        const text = { fg: this.styleVar("editorHoverWidget.foreground"), bg: background };
+        const separator = { fg: border, bg: background };
         const link = { fg: this.styleVar("textLink.foreground"), bg: background, style: StyleFlags.Underline };
         for (let i = 0; i < visible; i++) {
             let x = HOVER_BOX_TEXT_X;
             for (const segment of rows[i]) {
-                const style = segment.link >= 0 ? link : { fg: separators.has(i) ? border : text, bg: background };
+                const style = segment.link >= 0 ? link : separators.has(i) ? separator : text;
                 // No `maxWidth`: rows are already wrapped to textWidth.
                 x += context.drawText(x, BORDER_THICKNESS + i, segment.text, style);
             }
