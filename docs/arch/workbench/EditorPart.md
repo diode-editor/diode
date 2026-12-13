@@ -119,12 +119,14 @@
   (DI; аналог upstream `IEditorGroupsService`, но headless — у upstream его
   реализует view-часть `EditorPart`): полоса групп
   (`groups`/`activeGroup`/`viewColumnOf`/`groupOf`), операции полосы
-  (`newGroup`/`focusGroup`/`notifyGroupFocused`/`moveActiveEditorToGroup`/
+  (`newGroup`/`focusGroup`/`notifyGroupFocused`/`moveActiveEditorToGroup` — в соседа по
+  направлению или в данную группу/
   `joinTwoGroups`/`joinAllGroups`/`moveActiveGroup`, сторона «рядом» —
   `sideGroup`), схлопывание опустевших групп, отказ по месту —
   `canAddGroupHook` + лог. Пер-группная модель — `editorGroupModel.ts`
   (`EditorGroup`: вкладки, активная, MRU-серии Ctrl+Tab,
-  `insertPane`/`detachPane` без dispose, пер-группный дедуп `findPaneIndex`;
+  `insertPane`/`detachPane` без dispose, перестановка `moveTab` — активная вкладка и MRU
+  остаются, пер-группный дедуп `findPaneIndex`;
   контракт порядка событий `onDidChangeEditors` → фокус →
   `onDidChangeActivePane`). Вкладок сам не создаёт: сплит
   (`splitActiveGroup(fill)`) и открытие в группу (`openInGroup(group, fill)`,

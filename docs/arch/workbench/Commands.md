@@ -188,6 +188,22 @@ EOL); экшены фич — `contrib/<f>/browser/*Actions.ts`. Как они �
   неудаче — `revertSoft`, закрытие без диалога) — `browser/actions/tabActions.ts`;
   `editor.action.goToDeclaration` — алиас `revealDefinition` без заголовка, как
   `registerCommandAlias` эталона, — `GoToLocationsCommandContribution`.
+- Команды окон и вкладок, которые vim зовёт на `Ctrl+W …` и вкладочных ex-командах (#1387), —
+  без клавиш по умолчанию:
+  `workbench.action.navigateLeft/Right/Up/Down` («View: Navigate to the View on the Left»…, порт
+  `BaseNavigationAction`: соседняя группа по направлению, за краем полосы — видимая соседняя часть,
+  обратно в редактор — активная группа, если между ней и частью никого, иначе первая/последняя) —
+  `browser/actions/navigationActions.ts`; `workbench.action.splitEditorOrthogonal` (вниз: настройки
+  `workbench.editor.openSideBySideDirection` у нас нет, её дефолт эталона — `right`) и
+  `moveActiveEditor` (`{ to, by: 'tab' | 'group', value }` эталона; не в палитре; `by: 'group'` поперёк
+  выложенной полосы — отказ, как у направленного сплита) — `browser/actions/editorGroupActions.ts`;
+  `workbench.action.openEditorAtIndex` (0-based индекс аргументом, не в палитре) и
+  `workbench.action.lastEditorInGroup` — `browser/actions/tabActions.ts`;
+  `workbench.action.increase/decreaseViewWidth/Height` — `browser/actions/layoutActions.ts`
+  ([Shell.md](Shell.md)). Прежние `increase/decreaseEditorWidth/Height` — не эталонные id с теми же
+  заголовками — удалены. Отступления: у эталона клавиши есть у `splitEditorOrthogonal`
+  (`Ctrl+K Ctrl+\`) и `lastEditorInGroup` (Alt+0, Ctrl+9), у нас пока нет; `openEditorAtIndex1…9`
+  (Alt+цифра) не заведены.
 - `browser/actions/editorActions.ts`, `codelens.showLensesInCurrentLine` — quick pick
   с титулами линз строки каретки, `when: textInputFocus && editorHasCodeLensProvider`,
   без клавиши, как в эталоне; нет линз — пикер не открывается. Выполнение и тост об

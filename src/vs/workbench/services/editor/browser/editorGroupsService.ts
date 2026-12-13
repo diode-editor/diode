@@ -185,12 +185,20 @@ export class EditorGroupsService extends Disposable implements IEditorGroupsServ
     }
 
     /** With a single group, creates a neighbor (US-50). If the resource is already open in the target, merges with it. */
-    public moveActiveEditorToGroup(direction: "next" | "previous", { focus = true }: { focus?: boolean } = {}): void {
+    public moveActiveEditorToGroup(
+        to: "next" | "previous" | EditorGroup,
+        { focus = true }: { focus?: boolean } = {},
+    ): void {
         const source = this.activeGroupValue;
         const index = source.activeIndex;
         if (source.activePane === null) return;
-        const target = this.neighborOrNewGroup(direction);
+        const target = typeof to === "string" ? this.neighborOrNewGroup(to) : to;
         if (target === null) return;
+        // Upstream `moveEditors` into its own group moves nothing; the group still takes focus.
+        if (target === source) {
+            this.focusGroup(source.id, { focus });
+            return;
+        }
 
         // detachPane may collapse the emptied source — the target group is captured by reference beforehand.
         const pane = source.detachPane(index);

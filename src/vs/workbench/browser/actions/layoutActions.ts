@@ -4,8 +4,10 @@ import { parseChord, parseKeybinding } from "../../../platform/keybinding/common
 import { EXPLORER_VIEWLET_ID } from "../../contrib/files/browser/explorerComponent.ts";
 import { ExplorerServiceDIToken } from "../../contrib/files/browser/explorerService.ts";
 import { PROBLEMS_VIEW_ID, ProblemsComponentDIToken } from "../../contrib/markers/browser/problemsComponent.ts";
+import { EditorGroupsServiceDIToken } from "../../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../../services/editor/common/editorService.ts";
 import { LayoutServiceDIToken } from "../../services/layout/browser/layoutService.ts";
+import { EditorPartComponentDIToken } from "../parts/editor/editorPartComponent.ts";
 import { CLOSE_PANEL_COMMAND_ID } from "../parts/panel/panelComponent.ts";
 import { SidebarServiceDIToken } from "../parts/sidebar/sidebarService.ts";
 import { ViewsServiceDIToken } from "../parts/views/viewsService.ts";
@@ -111,6 +113,54 @@ export const decreaseViewSizeAction: CommandAction = {
         accessor.get(LayoutServiceDIToken).resizeFocusedPart(-SIDEBAR_WIDTH_STEP, -PANEL_HEIGHT_STEP);
     },
 };
+
+/**
+ * Upstream `increase/decreaseViewWidth/Height` (vim `Ctrl+W > < + -`): with several groups along the axis the
+ * active group grows at its neighbor's expense; otherwise the whole editor part does, at the side parts' or the
+ * panel's. Steps are those of {@link increaseViewSizeAction}.
+ */
+function resizeEditorAction(id: string, title: string, axis: "columns" | "rows", sign: 1 | -1): CommandAction {
+    return {
+        id,
+        title,
+        run(accessor) {
+            const part = accessor.get(EditorPartComponentDIToken);
+            const step = sign * (axis === "columns" ? SIDEBAR_WIDTH_STEP : PANEL_HEIGHT_STEP);
+            if (accessor.get(EditorGroupsServiceDIToken).groups.length > 1 && part.orientation === axis) {
+                part.nudgeActiveGroup(step);
+            } else if (axis === "columns") {
+                accessor.get(LayoutServiceDIToken).resizeEditorPart(step, 0);
+            } else {
+                accessor.get(LayoutServiceDIToken).resizeEditorPart(0, step);
+            }
+        },
+    };
+}
+
+export const increaseViewWidthAction = resizeEditorAction(
+    "workbench.action.increaseViewWidth",
+    "View: Increase Editor Width",
+    "columns",
+    1,
+);
+export const decreaseViewWidthAction = resizeEditorAction(
+    "workbench.action.decreaseViewWidth",
+    "View: Decrease Editor Width",
+    "columns",
+    -1,
+);
+export const increaseViewHeightAction = resizeEditorAction(
+    "workbench.action.increaseViewHeight",
+    "View: Increase Editor Height",
+    "rows",
+    1,
+);
+export const decreaseViewHeightAction = resizeEditorAction(
+    "workbench.action.decreaseViewHeight",
+    "View: Decrease Editor Height",
+    "rows",
+    -1,
+);
 
 export const togglePanelAction: CommandAction = {
     id: "workbench.action.togglePanel",

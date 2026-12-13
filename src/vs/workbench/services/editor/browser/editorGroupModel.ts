@@ -180,6 +180,19 @@ export class EditorGroup extends Disposable {
         if (this.previewPaneValue === pane) this.previewPaneValue = null;
     }
 
+    /**
+     * Upstream `moveEditor` within the group: the tab changes place, the active tab and MRU stay. The caller
+     * passes valid indices; there are no focus or active-pane events — only the tab strip changes.
+     */
+    public moveTab(from: number, to: number): void {
+        if (from === to) return;
+        const active = this.panes[this.activeIndexValue];
+        const [pane] = this.panes.splice(from, 1);
+        this.panes.splice(to, 0, pane);
+        this.activeIndexValue = this.panes.indexOf(active);
+        this.fireEditorsChanged();
+    }
+
     /** Ownership passes to the caller: insert into another group or dispose. */
     public detachPane(index: number): IEditorPane | null {
         if (index < 0 || index >= this.panes.length) return null;
