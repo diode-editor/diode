@@ -196,8 +196,8 @@ export class StatusBarHover extends Disposable {
         else this.show(target);
     }
 
+    /** Only while open: `leave` checks, and a closed popup gets no mouseleave. */
     private hideLater(): void {
-        if (!this.isOpen()) return;
         this.pendingHide.value = disposableTimeout(() => {
             this.mouseDown();
             this.target = null;

@@ -261,14 +261,26 @@ describe("StatusBarHover — links: the mouse can move onto the popup", () => {
         expect(h.hover.isOpen()).toBe(true);
     });
 
-    it("an unbound key still closes it while the mouse is on the popup", () => {
+    it("an unbound key still closes it while the mouse is on the popup; back on the entry it opens after the delay", () => {
         const h = open({ value: TRUSTED, isTrusted: true });
         ontoPopup(h);
 
         h.app.backend.sendKey("x");
         h.app.render();
-
         expect(h.hover.isOpen()).toBe(false);
+        expect(h.popup()).toEqual([]);
+        expect(h.popupBox()).toBeNull();
+
+        // Off the closed popup onto the entry: nothing left over from the popup cancels the new show.
+        h.moveTo("lint");
+        advance(h, 500);
+        expect(h.hover.isOpen()).toBe(true);
+    });
+
+    it("the harness names a missing entry", () => {
+        const h = open({ value: TRUSTED });
+
+        expect(() => h.cellsOf("missing")).toThrow('no segment for "missing"');
     });
 
     it("another entry's tooltip replaces it at once", () => {

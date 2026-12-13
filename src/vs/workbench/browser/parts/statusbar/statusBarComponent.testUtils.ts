@@ -3,6 +3,7 @@ import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import type { HFlexElement, HFlexLayoutStyle } from "@tuidom/elements/layout/hFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { MockTerminalBackend } from "@tuidom/testing/mockTerminalBackend";
+import { vi } from "vitest";
 
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { testLayoutService } from "../../../../../TestUtils/testLayoutService.ts";
@@ -186,7 +187,7 @@ export function createStatusBarHover(
     backend: MockTerminalBackend = new MockTerminalBackend(),
     configuration: IConfigurationService = createTestConfigurationService(),
     keybindings: KeybindingRegistry = new KeybindingRegistry(),
-    opener: Pick<OpenerService, "open"> = { open: () => undefined },
+    opener: Pick<OpenerService, "open"> = { open: vi.fn() },
 ): StatusBarHover {
     return new StatusBarHover(
         testLayoutService(root),
