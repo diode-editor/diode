@@ -29,6 +29,7 @@ function setup(icons?: IProductIconService): {
     executed: string[];
     publish: (state: unknown) => void;
     texts: () => string[];
+    tooltips: () => unknown[];
     click: (id: string) => void;
 } {
     const commands = new CommandRegistry();
@@ -46,6 +47,7 @@ function setup(icons?: IProductIconService): {
         executed,
         publish: (state) => commands.execute(PUBLISH_REPO_STATE_COMMAND, state),
         texts: () => statusBar.entries().map((e) => e.text),
+        tooltips: () => statusBar.entries().map((e) => e.tooltip),
         click: (id) =>
             statusBar
                 .entries()
@@ -108,5 +110,38 @@ describe("ScmStatusBarContribution", () => {
         h.publish(STATE);
         h.contribution.dispose();
         expect(h.texts()).toEqual([]);
+    });
+
+    it("tooltips as upstream git statusbar: branch name with Checkout Branch/Tag..., sync by ahead/behind", () => {
+        const h = setup();
+        h.publish(STATE);
+        expect(h.tooltips()).toEqual(["main, Checkout Branch/Tag...", "Pull 2 and push 1 commits between origin/main"]);
+
+        h.publish({ ...STATE, ahead: 0 });
+        expect(h.tooltips()[1]).toBe("Pull 2 commits from origin/main");
+
+        h.publish({ ...STATE, behind: 0, ahead: 3 });
+        expect(h.tooltips()[1]).toBe("Push 3 commits to origin/main");
+
+        h.publish({ ...STATE, behind: 0, ahead: 0, upstream: "upstream/dev" });
+        expect(h.tooltips()[1]).toBe("Synchronize Changes");
+
+        h.publish({ ...STATE, upstream: null });
+        expect(h.tooltips()[1]).toBe("Publish Branch");
+    });
+
+    it("the branch tooltip follows the label: detached, unborn, operation suffix, branch switch", () => {
+        const h = setup();
+        h.publish({ ...STATE, state: "rebasing" });
+        expect(h.tooltips()[0]).toBe("main (rebasing), Checkout Branch/Tag...");
+
+        h.publish({ ...STATE, branch: "feature" });
+        expect(h.tooltips()[0]).toBe("feature, Checkout Branch/Tag...");
+
+        h.publish({ ...STATE, branch: null, detached: true });
+        expect(h.tooltips()[0]).toBe("detached, Checkout Branch/Tag...");
+
+        h.publish({ ...STATE, branch: null });
+        expect(h.tooltips()[0]).toBe("unborn, Checkout Branch/Tag...");
     });
 });

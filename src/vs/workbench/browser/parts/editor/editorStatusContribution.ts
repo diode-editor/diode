@@ -33,7 +33,11 @@ export interface IActiveEditorStatusSource {
 export const ActiveEditorStatusSourceDIToken = token<IActiveEditorStatusSource>("ActiveEditorStatusSource");
 export const EditorStatusContributionDIToken = token<EditorStatusContribution>("EditorStatusContribution");
 
-/** Segments in VS Code order: `Ln X, Col Y` · Indentation · Encoding · EOL · Language. */
+/**
+ * Segments in VS Code order: `Ln X, Col Y` · Indentation · Encoding · EOL · Language. As upstream
+ * `editorStatus.ts`, a tooltip promises the click's action, so only clickable segments carry one:
+ * Indentation and Language get theirs with `changeEditorIndentation` / `changeLanguageMode`.
+ */
 export class EditorStatusContribution extends Disposable {
     public static dependencies = [
         StatusBarServiceDIToken,
@@ -117,6 +121,8 @@ export class EditorStatusContribution extends Disposable {
                 text,
                 alignment: "right",
                 priority: 100,
+                tooltip: "Go to Line/Column",
+                onClick: () => void this.commands.execute("workbench.action.gotoLine"),
             }),
         );
         this.indentationHandle = this.setSegment(this.indentationHandle, this.indentationSegment(editor), (text) =>
@@ -135,6 +141,7 @@ export class EditorStatusContribution extends Disposable {
                 text,
                 alignment: "right",
                 priority: 90,
+                tooltip: "Select Encoding",
                 onClick: () => void this.commands.execute("workbench.action.editor.changeEncoding"),
             }),
         );
@@ -145,6 +152,7 @@ export class EditorStatusContribution extends Disposable {
                 text,
                 alignment: "right",
                 priority: 80,
+                tooltip: "Select End of Line Sequence",
                 onClick: () => void this.commands.execute("workbench.action.editor.changeEOL"),
             }),
         );
