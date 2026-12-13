@@ -11,6 +11,15 @@
             "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes (run 46259453512, PR #1289, whose diff is the rename-symbol scenario); together with the bufbuild.vscode-buf marketplace check, as in run 46201872433; main green"
         },
         {
+            "file": "e2e/scenarios/kotlin.scenario.ts",
+            "test": "kotlin",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(screen text predicate) timed out after 180000ms waiting for PAUSED ON BREAKPOINT in the Kotlin debugger, both e2e attempts on ubuntu (run 49088634562, PR #1396, whose diff is completion highlights; main run 49063803589 fails the same way, run 49071808375 too)"
+        },
+        {
             "file": "e2e/scenarios/quickOpenHistory.scenario.ts",
             "test": "quick-open-history",
             "action": "retry",

@@ -47,6 +47,10 @@
   Тот же пустой файл у «writes formatted line per entry» и «appends args separated by tabs» (run 46153049458,
   PR #1279, дифф — разделители quick pick): оба в `test-flakes.json`. Три теста одного файла — повод
   разобрать саму запись `FileSink` в тестах, а не копить повторы.
+- [ ] `kotlin.scenario.ts`, «kotlin» (только Linux): `waitUntil(screen text predicate) timed out after 180000ms` —
+  за 180 с отладчик Kotlin (JVM) не встал на точку останова (`PAUSED ON BREAKPOINT`), hover, completion и F12 до
+  этого прошли. Run 49088634562 (PR #1396, дифф — подсветка совпадений в completion): обе попытки e2e; на `main` так же —
+  run 49063803589 (обе попытки) и 49071808375 (первая).
 - [ ] `buf-lsp.scenario.ts`, «buf-lsp», и marketplace-проверка `bufbuild.vscode-buf` (только Linux): за 180 с нет
   волнистой линии от buf. Run 46259453512 (PR #1289, дифф — сценарий rename-symbol): оба теста, обе попытки e2e;
   run 46201872433 (PR #1282): только проверка, вторая попытка зелёная; `main` зелёный. Как vscode-buf 0.8.19 берёт
