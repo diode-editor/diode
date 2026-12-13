@@ -248,6 +248,7 @@ export class NotificationsComponent extends Component {
 
     /** The toast the focus is in (on a link or a button): the service holds its timer. */
     private focusedToastId(): number | undefined {
+        // Stryker disable next-line ArrayDeclaration: equivalent — any placeholder path holds no toast view, so it finds no toast just like the empty one
         const path = this.focusManager()?.activeElement?.getAncestorPath() ?? [];
         if (this.ask !== null && path.includes(this.ask.element)) return this.ask.id;
         return [...this.passiveToasts].find(([, toast]) => path.includes(toast.view))?.[0];
