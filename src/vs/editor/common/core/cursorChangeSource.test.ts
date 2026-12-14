@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentCursorChangeSource, withCursorChangeSource } from "./cursorChangeSource.ts";
+import { currentCursorChangeSource, overrideCursorChangeSource, withCursorChangeSource } from "./cursorChangeSource.ts";
 
 describe("cursorChangeSource", () => {
     it("no source is declared outside a scope", () => {
@@ -50,5 +50,20 @@ describe("cursorChangeSource", () => {
             afterAwait = currentCursorChangeSource();
         });
         expect(afterAwait).toBeUndefined();
+    });
+
+    it("an override wins over the outer scope and gives it back after, also on an exception: `type` called from an extension is keyboard", () => {
+        const trail: (string | undefined)[] = [];
+        withCursorChangeSource("command", () => {
+            trail.push(overrideCursorChangeSource("keyboard", () => currentCursorChangeSource()));
+            expect(() =>
+                overrideCursorChangeSource("keyboard", () => {
+                    throw new Error("boom");
+                }),
+            ).toThrow("boom");
+            trail.push(currentCursorChangeSource());
+        });
+        trail.push(currentCursorChangeSource());
+        expect(trail).toEqual(["keyboard", "command", undefined]);
     });
 });
