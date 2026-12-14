@@ -30,6 +30,8 @@ let installation: IDisposable | undefined;
  */
 export function installLegacyStreamResumeShim(): IDisposable {
     if (installation !== undefined) return installation;
+    // Called back with `.call(this)` below: taking the method off the prototype is the point.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const original = Readable.prototype.resume;
     Readable.prototype.resume = function (this: Readable): Readable {
         const state = (this as unknown as { _readableState: ILegacyReadableState })._readableState;

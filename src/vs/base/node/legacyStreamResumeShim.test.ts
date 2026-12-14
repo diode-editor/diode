@@ -3,8 +3,8 @@ import { Readable } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runLegacyInflate } from "./__fixtures__/legacyFdSlicerInflate.ts";
-import { installLegacyStreamResumeShim } from "./legacyStreamResumeShim.ts";
 import { legacyDestroyedStream, settle } from "./legacyStreamResumeShim.testUtils.ts";
+import { installLegacyStreamResumeShim } from "./legacyStreamResumeShim.ts";
 
 const originalResume = Readable.prototype.resume;
 
@@ -42,7 +42,11 @@ describe("installLegacyStreamResumeShim", () => {
         // A slow `_destroy` keeps the stream unclosed: only `errored` tells this state from the legacy one.
         const stream = new Readable({
             read: () => undefined,
-            destroy: (error, callback) => setTimeout(() => callback(error), 50),
+            destroy: (error, callback) => {
+                setTimeout(() => {
+                    callback(error);
+                }, 50);
+            },
         });
         stream.push("tail");
         stream.pause();
