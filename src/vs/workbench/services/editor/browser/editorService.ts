@@ -1226,7 +1226,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             (pane) => pane === editor || (pane instanceof DiffEditorPane2 && pane.sidePanes().includes(editor)),
         );
         if (host === undefined) return false;
-        this.editorGroups.revealPane(host);
+        // Already in front: activating again would tell extensions about a change that did not happen.
+        if (this.editorGroups.activeGroup.activePane !== host) this.editorGroups.revealPane(host);
         return true;
     }
 

@@ -89,10 +89,12 @@ describe("Workbench — Save All", () => {
         await run;
         h.testApp.render();
         expect(h.testApp.root.overlayLayer.hasVisibleItems()).toBe(false);
-        expect(h.container.get(EditorServiceDIToken).collectDirty().map((item) => item.name)).toEqual([
-            "Untitled-1",
-            "Untitled-2",
-        ]);
+        expect(
+            h.container
+                .get(EditorServiceDIToken)
+                .collectDirty()
+                .map((item) => item.name),
+        ).toEqual(["Untitled-1", "Untitled-2"]);
     });
 
     it("Save All in Group saves only that group's editors", async () => {

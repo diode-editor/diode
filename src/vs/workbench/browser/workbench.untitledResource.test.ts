@@ -205,9 +205,11 @@ describe("Workbench — untitled buffer under a resource", () => {
         const seen: (string | undefined)[] = [];
         service().onActiveEditorChanged((editor) => seen.push(editor?.uri.toString()));
 
-        // In the background: the buffer is not the active editor, however its resource changed.
+        // In the background: as upstream, saving an untitled buffer brings it to the front first, then its resource changes.
         await service().save(Uri.parse(`untitled:${target}`));
-        expect(seen).toEqual([]);
+        expect(seen).toEqual([`untitled:${target}`, Uri.file(target).toString()]);
+        service().openFile(ws.path("taken.txt"));
+        seen.length = 0;
 
         const active = service().getActiveEditor();
         active?.applyExternalEdits(
