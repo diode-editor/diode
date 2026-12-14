@@ -5699,7 +5699,8 @@
       "class": "ok"
     },
     "TextDocument.save": {
-      "class": "ok"
+      "class": "ok",
+      "note": "An untitled document without a path asks Save As, with or without a tab, as upstream."
     },
     "TextDocument.uri": {
       "class": "ok"

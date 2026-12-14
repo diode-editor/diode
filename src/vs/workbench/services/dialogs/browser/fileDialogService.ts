@@ -26,6 +26,12 @@ export interface IFileDialogService {
 
 export const FileDialogServiceDIToken = token<IFileDialogService>("FileDialogService");
 
+/** No host to ask: every dialog is cancelled, nothing is opened or written to a path nobody chose. */
+export const NULL_FILE_DIALOG_SERVICE: IFileDialogService = {
+    showOpenDialog: () => Promise.resolve(undefined),
+    showSaveDialog: () => Promise.resolve(undefined),
+};
+
 export class FileDialogService implements IFileDialogService {
     public static dependencies = [
         QuickInputServiceDIToken,

@@ -80,6 +80,11 @@ function activate(context) {
     });
 
     register("test.untitledUri.saveAll", async (includeUntitled) => vscode.workspace.saveAll(includeUntitled));
+
+    register("test.untitledUri.workspaceSave", async (uri) => {
+        const saved = await vscode.workspace.save(vscode.Uri.parse(uri));
+        return saved === undefined ? null : saved.toString();
+    });
 }
 
 module.exports = { activate };

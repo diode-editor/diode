@@ -100,6 +100,7 @@ import type { IPreparedRename } from "../vs/workbench/contrib/rename/browser/ren
 import { prepareRename, renameSymbol } from "../vs/workbench/contrib/rename/browser/renameSymbol.ts";
 import { provideCompletions as provideCompletionsFrom } from "../vs/workbench/contrib/suggest/browser/provideCompletions.ts";
 import type { IDecorationsService } from "../vs/workbench/services/decorations/common/decorations.ts";
+import type { IFileDialogService } from "../vs/workbench/services/dialogs/browser/fileDialogService.ts";
 import { EditorService } from "../vs/workbench/services/editor/browser/editorService.ts";
 import { TextEditorPaneBuilder } from "../vs/workbench/services/editor/browser/textEditorPaneBuilder.ts";
 import { ExtensionConfigurationContributor } from "../vs/workbench/services/extensions/common/extensionConfigurationContributor.ts";
@@ -253,6 +254,8 @@ export interface IExtensionHarnessOptions {
     readonly editorLanguageConfigurations?: ILanguageConfigurationService;
     /** `env.clipboard` and `$CLIPBOARD` of a snippet; in-memory by default. */
     readonly clipboard?: IClipboard;
+    /** What Save As of an untitled buffer asks; without it the dialog is cancelled. */
+    readonly fileDialog?: IFileDialogService;
 }
 
 export interface IExtensionHarness {
@@ -289,6 +292,10 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
     const tokenizationRegistry = new TokenizationRegistry();
     const editorLanguageConfigurations = options.editorLanguageConfigurations ?? NULL_LANGUAGE_CONFIGURATION_SERVICE;
     const contextMenuController = createTestEditorContextMenuController();
+    const folderOptions = options.workspaceFolders ?? [tmpDir];
+    const workspaceContext = new WorkspaceContextService();
+    const [firstFolder] = folderOptions;
+    if (typeof firstFolder === "string") workspaceContext.setWorkspaceFolder(firstFolder);
     const group = new EditorService(
         themeService,
         tokenizationRegistry,
@@ -315,6 +322,10 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
             undefined,
             commandRegistry,
         ),
+        undefined,
+        undefined,
+        options.fileDialog,
+        workspaceContext,
     );
     const groupComponent = new EditorGroupComponent(
         group.editorGroups.activeGroup,
@@ -335,13 +346,9 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         files,
     );
     const commandAdapter = new CommandServiceAdapter(commandRegistry);
-    const folderOptions = options.workspaceFolders ?? [tmpDir];
     let folders: readonly IWorkspaceFolderInfo[] = folderOptions.map((folder, index) =>
         typeof folder === "string" ? { uri: Uri.file(folder).toString(), name: path.basename(folder), index } : folder,
     );
-    const workspaceContext = new WorkspaceContextService();
-    const [firstFolder] = folderOptions;
-    if (typeof firstFolder === "string") workspaceContext.setWorkspaceFolder(firstFolder);
     const clipboard = options.clipboard ?? new InMemoryClipboard();
     const adapter = new EditorOptionsServiceAdapter(group, group.editorGroups, workspaceEditService, {
         clipboard,

@@ -1,8 +1,5 @@
-import * as path from "node:path";
-
 import { codicon } from "../../../../base/common/codicons.ts";
 import { Uri } from "../../../../base/common/uri.ts";
-import { encodeStream } from "../../../../editor/common/model/encodingStream.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -10,8 +7,6 @@ import { type IFileService, IFileServiceDIToken, type IFileStat } from "../../..
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
-import { ILogServiceDIToken } from "../../../../platform/log/common/iLogServiceDIToken.ts";
-import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import {
     hasWorkspaceFileExtension,
     type IWorkspaceFileContents,
@@ -110,13 +105,18 @@ async function runSave(accessor: ServiceAccessor): Promise<void> {
 }
 
 /**
- * Upstream `saveDirtyEditorsOfGroups`: each modified buffer goes the Ctrl+S way, one after another — an
- * untitled one through the Save As dialog, a file changed on disk through the Overwrite question.
+ * Upstream `saveDirtyEditorsOfGroups`: files first, the Ctrl+S way (a file changed on disk asks Overwrite), then the
+ * untitled buffers through the service, one Save As at a time — each made active first, Escape stops the rest.
  */
 async function saveDirtyEditorsOfGroups(accessor: ServiceAccessor, groups: readonly EditorGroup[]): Promise<void> {
-    for (const editor of accessor.get(EditorServiceDIToken).getDirtyEditors(groups)) {
-        await saveEditor(accessor, editor);
+    const editorService = accessor.get(EditorServiceDIToken);
+    const untitled: TextEditorPane[] = [];
+    for (const editor of editorService.getDirtyEditors(groups)) {
+        if (editor.uri.scheme === "untitled") untitled.push(editor);
+        else await saveEditor(accessor, editor);
     }
+    await editorService.saveUntitledEditors(untitled);
+    accessor.get(WorkbenchContextKeysDIToken).update();
 }
 
 async function saveEditor(accessor: ServiceAccessor, editor: TextEditorPane): Promise<void> {
@@ -155,43 +155,8 @@ async function runSaveAs(accessor: ServiceAccessor): Promise<void> {
     await saveEditorAs(accessor, editor);
 }
 
-/** The dialog itself asks about overwriting an existing file (upstream's question) — no confirmation here. */
 async function saveEditorAs(accessor: ServiceAccessor, editor: TextEditorPane): Promise<void> {
-    const editorService = accessor.get(EditorServiceDIToken);
-    const files = accessor.get(IFileServiceDIToken);
-
-    // An untitled buffer starts from the workspace folder (or cwd without one) and a suggested name like `Untitled-3.txt`.
-    const folder = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace().folders.at(0)?.uri.fsPath;
-    const seed =
-        editor.uri.scheme === "file"
-            ? editor.uri.fsPath
-            : path.join(folder ?? process.cwd(), editorService.suggestedSaveName(editor));
-    const target = await accessor
-        .get(FileDialogServiceDIToken)
-        .showSaveDialog({ title: "Save As", defaultUri: Uri.file(seed) });
-    if (target === undefined) return;
-
-    const resolved = target.fsPath;
-    try {
-        if (editor.fileModel !== null) {
-            await editor.saveAs(resolved);
-        } else {
-            // A synthetic editor (virtual document, snapshot) has nothing to rebind the buffer to: a copy is
-            // written to disk and opened as a regular file, like upstream's Save As of a non-file resource.
-            await files.writeFile(
-                Uri.file(resolved),
-                encodeStream(editor.model.document.createSnapshot(), editor.encoding),
-            );
-            editorService.openFile(resolved);
-        }
-        accessor.get(WorkbenchContextKeysDIToken).update();
-    } catch (error) {
-        // A write failure (permissions, space) goes to the log; the command doesn't fail.
-        accessor
-            .get(ILogServiceDIToken)
-            .createLogger("input.keybindings")
-            .error("Save As failed", { path: resolved, error: String(error) });
-    }
+    if (await accessor.get(EditorServiceDIToken).saveAs(editor)) accessor.get(WorkbenchContextKeysDIToken).update();
 }
 
 export const fileSaveAction: CommandAction = {

@@ -71,6 +71,30 @@ describe("Workbench — Save All", () => {
         });
     });
 
+    it("Escape on the first untitled stops the series: the second is not asked", async () => {
+        h.commands.execute("workbench.action.files.newUntitledFile");
+        h.activeEditor().viewState.type("one");
+        h.commands.execute("workbench.action.files.newUntitledFile");
+        h.activeEditor().viewState.type("two");
+        edit("alpha.txt");
+        const dialog = fileDialogDriver(h);
+
+        const run = h.commands.execute("workbench.action.files.saveAll") as Promise<void>;
+
+        await dialog.settle({ title: "Save As", query: ws.path("Untitled-1") });
+        // The untitled buffer is in front before its dialog, as upstream.
+        expect(h.activeEditor().label).toBe("Untitled-1");
+        expect(fs.readFileSync(ws.path("alpha.txt"), "utf-8")).toBe("Xalpha");
+        dialog.key("Escape");
+        await run;
+        h.testApp.render();
+        expect(h.testApp.root.overlayLayer.hasVisibleItems()).toBe(false);
+        expect(h.container.get(EditorServiceDIToken).collectDirty().map((item) => item.name)).toEqual([
+            "Untitled-1",
+            "Untitled-2",
+        ]);
+    });
+
     it("Save All in Group saves only that group's editors", async () => {
         // The split copies alpha into the second group (one model): only the first group lacks beta.
         edit("alpha.txt");
