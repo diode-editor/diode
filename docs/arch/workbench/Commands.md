@@ -212,6 +212,18 @@ EOL); экшены фич — `contrib/<f>/browser/*Actions.ts`. Как они �
   `revealCursor` держит каретку на `cursorSurroundingLines` от краёв, как наш reveal, и на
   верхней строке документа без отступа; `by: "editor"` вниз — конец документа (эталон считает
   `lineCount − pageSize` в модельных строках, при переносе это не конец).
+- `cursorMove` (#1386: vim зовёт её на `gj`/`gk`, `M`, `zh`/`zl`/`zH`/`zL`) —
+  `browser/actions/editorActions.ts`, без заголовка в палитре и без клавиш, как в эталоне; разбор
+  `CursorMove.parse` и `constraint` эталона — там же, расчёт — `EditorViewState.cursorMove`.
+  `up`/`down` без `by` — строки документа (перенесённая — одна, каретка в свёрнутой области её
+  разворачивает, как контроллер свёрток эталона), `wrappedLine` — строки экрана, `foldedLine` —
+  свёртка за один шаг; колонка липкая, как у `cursorUp`/`cursorDown`, и у края документа каретка
+  стоит, как у них (эталон уводит её в начало или конец строки). `viewPortTop`/`viewPortBottom`
+  считают от полосы без отступов `cursorSurroundingLines` (у нас по умолчанию 3, в эталоне 0),
+  чтобы шаг не прокручивал окно; `viewPortCenter` — середина всего окна. `prevBlankLine`/
+  `nextBlankLine` с `by: "wrappedLine"` идут по строкам документа, как без него. `noHistory` —
+  `HistoryService.untracked`: текущая запись истории переезжает за кареткой, Go Back её прыжок
+  пропускает.
 - `browser/actions/editorActions.ts`, `codelens.showLensesInCurrentLine` — quick pick
   с титулами линз строки каретки, `when: textInputFocus && editorHasCodeLensProvider`,
   без клавиши, как в эталоне; нет линз — пикер не открывается. Выполнение и тост об

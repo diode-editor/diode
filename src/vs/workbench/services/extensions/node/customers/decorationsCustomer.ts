@@ -579,9 +579,10 @@ class SpawnDecorations {
 
     /**
      * Upstream registers the range's `renderOptions` as a subtype (`.sub.parent::before`): the type, its theme
-     * branch, the range, the range's branch — a later layer wins field by field. Empty or blank `contentText` with a
-     * color (`backgroundColor`, else `borderColor`, else `color`) is a swatch; with no text and no color nothing is
-     * drawn.
+     * branch, the range, the range's branch — a later layer wins field by field. Without `contentText` the pseudo
+     * element has no `content` and draws nothing whatever its colors (Vim's search highlight: `after` with only a
+     * background). Empty or blank `contentText` with a color (`backgroundColor`, else `borderColor`, else `color`) is
+     * a swatch; with no color nothing is drawn.
      */
     private resolveAttachment(
         type: IThemed<IAttachmentLayer>,
@@ -591,7 +592,8 @@ class SpawnDecorations {
         const branch = (layers: IThemed<IAttachmentLayer>) => (dark ? layers.dark : layers.light);
         const layers = [type.base, branch(type), range.base, branch(range)];
         const merged = layers.reduce<IAttachmentLayer>((acc, layer) => ({ ...acc, ...layer }), {});
-        const text = contentTextOf(merged.contentText ?? "");
+        if (merged.contentText === undefined) return undefined;
+        const text = contentTextOf(merged.contentText);
         if (text.trim() === "") {
             const color =
                 this.resolveColor(merged.backgroundColor) ??

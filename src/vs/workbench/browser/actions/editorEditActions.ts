@@ -1,3 +1,4 @@
+import { overrideCursorChangeSource } from "../../../editor/common/core/cursorChangeSource.ts";
 import { createRange } from "../../../editor/common/core/iRange.ts";
 import { createCursorSelection } from "../../../editor/common/core/iSelection.ts";
 import { createTextEdit } from "../../../editor/common/core/iTextEdit.ts";
@@ -12,12 +13,15 @@ import { EditorServiceDIToken } from "../../services/editor/common/editorService
 function typeIntoFocusedEditor(accessor: ServiceAccessor, args: unknown): void {
     const text = (args as { readonly text?: unknown } | null | undefined)?.text;
     if (typeof text !== "string") return;
-    accessor.get(EditorServiceDIToken).getActiveEditor()?.typeText(text);
+    const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
+    overrideCursorChangeSource("keyboard", () => editor?.typeText(text));
 }
 
 /**
  * Upstream `Handler.Type`: acts on the focused editor only, without a `text` does nothing. Typed keys reach it only
- * while an extension overrides it (`typeThroughCommand`); otherwise the editor types them itself, the same way.
+ * while an extension overrides it (`typeThroughCommand`); otherwise the editor types them itself, the same way. The
+ * caret it moves is a `keyboard` change, as upstream's `trigger('keyboard', Handler.Type)`, even when an extension
+ * calls it: the suggest popup keeps filtering while vim types in Insert mode.
  */
 export const typeAction: CommandAction = {
     id: TYPE_COMMAND_ID,

@@ -27,3 +27,17 @@ export function withCursorChangeSource<T>(source: CursorChangeSource, fn: () => 
         currentSource = previous;
     }
 }
+
+/**
+ * The inner source wins, as upstream `editor.trigger(source, …)`: the `type` handler always types as `keyboard`, also
+ * when an extension that overrides `type` calls it back (`default:type`) from inside its `command` scope.
+ */
+export function overrideCursorChangeSource<T>(source: CursorChangeSource, fn: () => T): T {
+    const previous = currentSource;
+    currentSource = source;
+    try {
+        return fn();
+    } finally {
+        currentSource = previous;
+    }
+}

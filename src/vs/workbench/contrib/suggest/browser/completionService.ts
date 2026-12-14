@@ -15,6 +15,7 @@ import {
     toDisposable,
 } from "../../../../base/common/lifecycle.ts";
 import { EditorElement } from "../../../../editor/browser/editorElement.ts";
+import { currentCursorChangeSource } from "../../../../editor/common/core/cursorChangeSource.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { comparePositions } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
@@ -604,7 +605,17 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         if (next) this.showDetailsFor(this.component.view.getSelectedItem());
     }
 
+    /**
+     * Upstream `SuggestModel._onCursorChange`: only the keyboard filters the list; a caret moved by a command (an
+     * extension: vim's Escape) or the mouse cancels the popup and the request. Deviation: an untagged change (undo,
+     * find navigation, `cursorChangeSource.ts`) still filters, where upstream cancels on its `undo`/`api` sources too.
+     */
     private onCaretChanged(editor: TextEditorPane): void {
+        const source = currentCursorChangeSource();
+        if (source === "command" || source === "mouse") {
+            this.close();
+            return;
+        }
         if (!this.isOpen()) {
             this.cancelRequestIfCaretLeft(editor);
             return;

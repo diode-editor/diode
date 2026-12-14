@@ -1,5 +1,9 @@
 import type { CodeLensCommand } from "../../../editor/common/languages/iCodeLensSource.ts";
 import {
+    CURSOR_MOVE_DIRECTIONS,
+    CURSOR_MOVE_UNITS,
+    type CursorMoveDirection,
+    type CursorMoveUnit,
     EDITOR_SCROLL_UNITS,
     type EditorScrollUnit,
     type IEditorScrollArgs,
@@ -11,6 +15,7 @@ import { CommandRegistryDIToken } from "../../../platform/commands/common/comman
 import { parseChord, parseKeybinding } from "../../../platform/keybinding/common/keybindingRegistry.ts";
 import { runCodeLensCommand } from "../../services/editor/browser/codeLensCommand.ts";
 import { EditorServiceDIToken } from "../../services/editor/common/editorService.ts";
+import { HistoryServiceDIToken } from "../../services/history/browser/historyService.ts";
 import { NotificationServiceDIToken } from "../../services/notification/browser/notificationService.ts";
 import { QuickInputServiceDIToken } from "../parts/quickinput/quickInputService.ts";
 
@@ -412,6 +417,58 @@ export const revealLineAction: CommandAction = {
         const line = Math.min(viewState.document.lineCount - 1, Math.max(0, parsed));
         // Stryker disable next-line StringLiteral: any other reveal type scrolls just enough, as `default`
         viewState.revealLineByType(line, REVEAL_LINE_AT.get(raw.at) ?? "default");
+    },
+};
+
+interface IRawCursorMoveArgs {
+    readonly to: string;
+    readonly by?: string;
+    readonly value?: number;
+    readonly select?: boolean;
+    readonly noHistory?: boolean;
+}
+
+/** Upstream `isCursorMoveArgs`, the constraint its command service checks before the command runs. */
+function isCursorMoveArgs(arg: unknown): arg is IRawCursorMoveArgs {
+    const { to, by, value, select, noHistory } = Object(arg) as Record<string, unknown>;
+    return (
+        typeof to === "string" &&
+        (by === undefined || typeof by === "string") &&
+        (value === undefined || typeof value === "number") &&
+        (select === undefined || typeof select === "boolean") &&
+        (noHistory === undefined || typeof noHistory === "boolean")
+    );
+}
+
+const CURSOR_MOVE_TO: ReadonlySet<string> = new Set(CURSOR_MOVE_DIRECTIONS);
+const CURSOR_MOVE_BY: ReadonlySet<string | undefined> = new Set(CURSOR_MOVE_UNITS);
+
+/**
+ * Upstream `cursorMove` (`CursorMove.parse`): an unknown `to`, or none, does nothing; an unknown `by` is the default
+ * for `to`; `value` defaults to 1. `noHistory` keeps the move out of Go Back. Like upstream, no title in the palette
+ * and no default key: for `keybindings.json` and extensions (vim).
+ */
+export const cursorMoveAction: CommandAction = {
+    id: "cursorMove",
+    title: "Move Cursor",
+    menus: HIDDEN_FROM_PALETTE,
+    run(accessor, ...args) {
+        if (args.length > 0 && !isCursorMoveArgs(args[0])) throw illegalArgument();
+        const raw = args[0] as IRawCursorMoveArgs | undefined;
+        if (raw === undefined || !CURSOR_MOVE_TO.has(raw.to)) return;
+        const viewState = accessor.get(EditorServiceDIToken).getActiveViewState();
+        if (viewState === null) return;
+        const move = () => {
+            viewState.cursorMove({
+                to: raw.to as CursorMoveDirection,
+                by: CURSOR_MOVE_BY.has(raw.by) ? (raw.by as CursorMoveUnit) : undefined,
+                // Upstream `args.value || 1`: 0 and NaN mean one. A fraction of a line or a character is cut off.
+                value: Math.trunc(Number(raw.value) || 1),
+                select: raw.select === true,
+            });
+        };
+        if (raw.noHistory === true) accessor.get(HistoryServiceDIToken).untracked(move);
+        else move();
     },
 };
 
