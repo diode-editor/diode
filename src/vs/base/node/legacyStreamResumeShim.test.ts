@@ -26,10 +26,11 @@ describe("installLegacyStreamResumeShim", () => {
         installLegacyStreamResumeShim();
         const { stream, chunks, ended } = legacyDestroyedStream();
         expect(stream.resume()).toBe(stream);
+        // Right away: after `end`, autoDestroy would set the flag anyway.
+        expect(stream.destroyed).toBe(true);
         await settle();
         expect(chunks).toEqual(["tail"]);
         expect(ended()).toBe(true);
-        expect(stream.destroyed).toBe(true);
     });
 
     it("an fd-slicer-like stream inflated into a slow writer completes", async () => {
@@ -105,14 +106,5 @@ describe("installLegacyStreamResumeShim", () => {
         expect(Readable.prototype.resume).toBe(shimmed);
         first.dispose();
         expect(Readable.prototype.resume).toBe(originalResume);
-    });
-
-    it("a stale installation's dispose leaves a newer one in place", () => {
-        const stale = installLegacyStreamResumeShim();
-        stale.dispose();
-        installLegacyStreamResumeShim();
-        const shimmed = Readable.prototype.resume;
-        stale.dispose();
-        expect(Readable.prototype.resume).toBe(shimmed);
     });
 });

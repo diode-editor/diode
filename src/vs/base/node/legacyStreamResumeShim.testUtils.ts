@@ -1,13 +1,14 @@
 import { Readable } from "node:stream";
 
 /**
- * The deterministic fd-slicer state: data in the buffer, paused, `destroyed = true` by hand, then `push(null)`.
+ * The deterministic fd-slicer state: data in the buffer, `destroyed = true` by hand, then `push(null)`; the
+ * `data` listener's own `resume()` is already the no-op.
  * `chunks` collects what `data` delivers; `ended` flips on `end`.
  */
 export function legacyDestroyedStream(): { stream: Readable; chunks: string[]; ended: () => boolean } {
-    const stream = new Readable({ read: () => undefined });
+    // No `_read`: EOF is queued synchronously, so Node never asks for more.
+    const stream = new Readable();
     stream.push("tail");
-    stream.pause();
     stream.destroyed = true;
     stream.push(null);
     const chunks: string[] = [];

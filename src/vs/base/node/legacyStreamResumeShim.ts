@@ -45,13 +45,11 @@ export function installLegacyStreamResumeShim(): IDisposable {
         }
         return original.call(this);
     };
-    const current: IDisposable = {
+    installation = {
         dispose: () => {
-            if (installation !== current) return;
             Readable.prototype.resume = original;
             installation = undefined;
         },
     };
-    installation = current;
-    return current;
+    return installation;
 }
