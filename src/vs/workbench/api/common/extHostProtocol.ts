@@ -245,13 +245,16 @@ import type {
     IWireStatusBarItem,
     IWireStatusBarItemDispose,
     IWireSubscriptions,
+    IWireTerminalActivateLink,
     IWireTerminalActive,
     IWireTerminalClosed,
     IWireTerminalCreate,
     IWireTerminalExecuteCommand,
     IWireTerminalInteraction,
+    IWireTerminalLink,
     IWireTerminalOpened,
     IWireTerminalProfileProvider,
+    IWireTerminalProvideLinks,
     IWireTerminalPtyData,
     IWireTerminalPtyDimensions,
     IWireTerminalPtyExit,
@@ -415,6 +418,11 @@ export interface IHostToSubprocess {
 
         /** Upstream `$createContributedProfileTerminal`: responds once the profile's terminal is created; rejects without a provider or options. */
         readonly "terminal.createContributedProfile": readonly [IWireCreateContributedProfileTerminal, null];
+        /**
+         * Upstream `$provideLinks`: every provider's links for the line, in registration order; `[]` for an unknown
+         * terminal or a request a newer one for the same terminal superseded. Rejects when a provider fails.
+         */
+        readonly "terminal.provideLinks": readonly [IWireTerminalProvideLinks, IWireTerminalLink[]];
 
         /** Upstream `$getChildren`; rejects for a view that is not registered in the subprocess. */
         readonly "treeView.getChildren": readonly [IWireTreeViewGetChildren, IWireTreeItem[]];
@@ -495,6 +503,8 @@ export interface IHostToSubprocess {
         readonly "terminal.pty.input": IWireTerminalPtyInput;
         readonly "terminal.interaction": IWireTerminalInteraction;
         readonly "terminal.titleChanged": IWireTerminalTitleChanged;
+        /** Upstream `$activateLink`: an unknown terminal or link id is ignored. */
+        readonly "terminal.activateLink": IWireTerminalActivateLink;
         readonly "terminal.shellIntegration.changed": IWireTerminalShellIntegration;
         readonly "terminal.shellIntegration.cwd": IWireTerminalShellIntegrationCwd;
         readonly "terminal.shellIntegration.env": IWireTerminalShellIntegrationEnv;
@@ -681,6 +691,10 @@ export interface ISubprocessToHost {
         readonly "terminal.shellIntegration.executeCommand": IWireTerminalExecuteCommand;
         readonly "terminal.registerProfileProvider": IWireTerminalProfileProvider;
         readonly "terminal.unregisterProfileProvider": IWireTerminalProfileProvider;
+        /** Upstream `$startLinkProvider`: the subprocess's first terminal link provider. */
+        readonly "terminal.startLinkProvider": null;
+        /** Upstream `$stopLinkProvider`: its last provider was disposed. */
+        readonly "terminal.stopLinkProvider": null;
 
         readonly "tasks.registerProvider": IWireTaskProviderRegistration;
         readonly "tasks.unregisterProvider": IWireTaskProviderHandle;

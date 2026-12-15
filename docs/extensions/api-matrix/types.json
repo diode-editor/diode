@@ -5246,36 +5246,29 @@
       "class": "ok"
     },
     "TerminalLink": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TerminalLink.length": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TerminalLink.startIndex": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TerminalLink.tooltip": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "A",
+      "note": "carried, not drawn"
     },
     "TerminalLinkContext.line": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TerminalLinkContext.terminal": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TerminalLinkProvider.handleTerminalLink": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TerminalLinkProvider.provideTerminalLinks": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TerminalLocation": {
       "class": "ok"

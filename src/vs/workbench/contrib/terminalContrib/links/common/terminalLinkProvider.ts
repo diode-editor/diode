@@ -46,41 +46,15 @@ export class TerminalLinkProvider {
     public constructor(private readonly options: ITerminalLinkProviderOptions) {}
 
     public async provideLinks(buffer: ITerminalBuffer, row: number): Promise<ITerminalLink[]> {
-        const firstLine = buffer.getLine(row);
-        if (firstLine === undefined) return [];
         const detector = new TerminalLocalLinkDetector(
             buffer,
             this.options.resolver,
             this.options.os,
             this.options.isInWorkspace,
         );
-
-        // Cap the maximum context on either side of the line being provided, by taking the context
-        // around the line being provided for this ensures the line the pointer is on will have
-        // links provided.
-        const maxCharacterContext = Math.max(detector.maxLinkLength, buffer.cols);
-        const maxLineContext = Math.ceil(maxCharacterContext / buffer.cols);
-        const minStartLine = Math.max(row - maxLineContext, 0);
-        // Past the buffer end `getLine` returns nothing and the walk stops there.
-        const maxEndLine = row + maxLineContext;
-
-        const lines: ITerminalBufferLine[] = [firstLine];
-        let startLine = row;
-        while (startLine > minStartLine) {
-            const previous = buffer.getLine(startLine - 1);
-            // Stryker disable next-line ConditionalExpression: rows from 0 up always exist; the check narrows the type.
-            if (!lines[0].isWrapped || previous === undefined) break;
-            lines.unshift(previous);
-            startLine--;
-        }
-        let endLine = row;
-        while (endLine < maxEndLine) {
-            const next = buffer.getLine(endLine + 1);
-            if (next?.isWrapped !== true) break;
-            lines.push(next);
-            endLine++;
-        }
-
+        const wrapped = getWrappedLine(buffer, row, detector.maxLinkLength);
+        if (wrapped === undefined) return [];
+        const { lines, startLine, endLine } = wrapped;
         const detected = await detector.detect(lines, startLine, endLine);
         // Upstream's adapter also trims a trailing colon, for word links: a local link never ends with one.
         return detected.map((link): ITerminalLink => {
@@ -96,4 +70,47 @@ export class TerminalLinkProvider {
             };
         });
     }
+}
+
+/** The rows of a wrapped line around `row`: the buffer lines and their absolute first and last row. */
+export interface IWrappedLine {
+    readonly lines: ITerminalBufferLine[];
+    readonly startLine: number;
+    readonly endLine: number;
+}
+
+/**
+ * Upstream `TerminalLinkDetectorAdapter._provideLinks`: the wrapped line around a buffer row, with no more context
+ * on either side than a detector's longest link needs. `undefined` past the buffer end.
+ */
+export function getWrappedLine(buffer: ITerminalBuffer, row: number, maxLinkLength: number): IWrappedLine | undefined {
+    const firstLine = buffer.getLine(row);
+    if (firstLine === undefined) return undefined;
+
+    // Cap the maximum context on either side of the line being provided, by taking the context
+    // around the line being provided for this ensures the line the pointer is on will have
+    // links provided.
+    const maxCharacterContext = Math.max(maxLinkLength, buffer.cols);
+    const maxLineContext = Math.ceil(maxCharacterContext / buffer.cols);
+    const minStartLine = Math.max(row - maxLineContext, 0);
+    // Past the buffer end `getLine` returns nothing and the walk stops there.
+    const maxEndLine = row + maxLineContext;
+
+    const lines: ITerminalBufferLine[] = [firstLine];
+    let startLine = row;
+    while (startLine > minStartLine) {
+        const previous = buffer.getLine(startLine - 1);
+        // Stryker disable next-line ConditionalExpression: rows from 0 up always exist; the check narrows the type.
+        if (!lines[0].isWrapped || previous === undefined) break;
+        lines.unshift(previous);
+        startLine--;
+    }
+    let endLine = row;
+    while (endLine < maxEndLine) {
+        const next = buffer.getLine(endLine + 1);
+        if (next?.isWrapped !== true) break;
+        lines.push(next);
+        endLine++;
+    }
+    return { lines, startLine, endLine };
 }

@@ -1,6 +1,7 @@
 import type * as vscode from "vscode";
 
 import type { SubprocessRpc } from "./extHostProtocol.ts";
+import { createTerminalLinks } from "./terminalLinks.ts";
 import { createTerminalShellIntegrations } from "./terminalShellIntegration.ts";
 import {
     parseWireTerminalActive,
@@ -44,6 +45,7 @@ export interface ITerminalNamespace {
      * addresses it (the host does not depend on knowing the calling extension).
      */
     registerProfileProvider(id: string, provider: vscode.TerminalProfileProvider): vscode.Disposable;
+    registerLinkProvider(provider: vscode.TerminalLinkProvider): vscode.Disposable;
 }
 
 /** As upstream `TerminalDataBufferer`. */
@@ -312,6 +314,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
     const onDidChangeActiveTerminal = new EventEmitter<vscode.Terminal | undefined>();
     const onDidChangeTerminalState = new EventEmitter<vscode.Terminal>();
     const shellIntegrations = createTerminalShellIntegrations(rpc, (id) => byId.get(id));
+    const links = createTerminalLinks(rpc, (id) => byId.get(id)?.value);
 
     rpc.handleNotification("terminal.opened", (params) => {
         const opened = parseWireTerminalOpened(params);
@@ -356,6 +359,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
         };
         record.pty?.shutdown();
         shellIntegrations.close(closed.id);
+        links.close(closed.id);
         onDidCloseTerminal.fire(record.value);
     });
 
@@ -470,6 +474,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
     return {
         attachPty,
         registerProfileProvider,
+        registerLinkProvider: (provider) => links.registerLinkProvider(provider),
         get terminals(): readonly vscode.Terminal[] {
             return order.map((r) => r.value);
         },

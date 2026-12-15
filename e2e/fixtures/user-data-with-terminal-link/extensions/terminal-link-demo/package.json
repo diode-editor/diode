@@ -1,0 +1,14 @@
+{
+    "name": "terminal-link-demo",
+    "displayName": "Terminal Link Demo",
+    "description": "window.registerTerminalLinkProvider: every TICKET-<n> in terminal output is a link; Ctrl+click shows a message.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onStartupFinished"
+    ]
+}

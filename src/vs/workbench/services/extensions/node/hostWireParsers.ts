@@ -74,6 +74,7 @@ import {
     type IWireStatusBarItemDispose,
     type IWireTerminalCreate,
     type IWireTerminalExecuteCommand,
+    type IWireTerminalLink,
     type IWireTerminalLocation,
     type IWireTerminalProfileProvider,
     type IWireTerminalPtyData,
@@ -608,6 +609,22 @@ export function parseWireTerminalPtyName(raw: unknown): IWireTerminalPtyName | n
 export function parseWireTerminalProfileProvider(raw: unknown): IWireTerminalProfileProvider | null {
     const { id } = (raw ?? {}) as Record<string, unknown>;
     return typeof id === "string" ? { id } : null;
+}
+
+/**
+ * Upstream trusts the extension; here an element is dropped unless `id`, `startIndex` and `length` are integers,
+ * `startIndex >= 0` and `length >= 1` (as `vscode.TerminalLink` checks: a plain object skips its constructor).
+ */
+export function parseWireTerminalLinks(raw: unknown): IWireTerminalLink[] {
+    if (!Array.isArray(raw)) return [];
+    const links: IWireTerminalLink[] = [];
+    for (const item of raw as unknown[]) {
+        const { id, startIndex, length, label } = (item ?? {}) as Record<string, unknown>;
+        if (!isWireHandle(id) || !isWireHandle(startIndex) || !isWireHandle(length)) continue;
+        if (startIndex < 0 || length < 1) continue;
+        links.push({ id, startIndex, length, ...(typeof label === "string" ? { label } : {}) });
+    }
+    return links;
 }
 
 export function parseWireTerminalSendText(raw: unknown): IWireTerminalSendText | null {

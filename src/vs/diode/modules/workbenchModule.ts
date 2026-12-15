@@ -463,6 +463,10 @@ import { EmbeddedTerminalSession } from "../../workbench/contrib/terminal/node/e
 import { ExtensionPtySession } from "../../workbench/contrib/terminal/node/extensionPtySession.ts";
 import { TerminalLinkOpener } from "../../workbench/contrib/terminalContrib/links/browser/terminalLinkOpener.ts";
 import {
+    TerminalLinkProviderService,
+    TerminalLinkProviderServiceDIToken,
+} from "../../workbench/contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
+import {
     TerminalLinkQuickpick,
     TerminalLinkQuickpickDIToken,
 } from "../../workbench/contrib/terminalContrib/links/browser/terminalLinkQuickpick.ts";
@@ -961,6 +965,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TerminalFocusFallbackDIToken, () => container.get(EditorServiceDIToken));
     container.bind(TerminalColorsServiceDIToken, TerminalColorsService);
     container.bind(TerminalLinkOpenerDIToken, TerminalLinkOpener);
+    container.bind(TerminalLinkProviderServiceDIToken, TerminalLinkProviderService);
     container.bind(TerminalLinkServiceDIToken, TerminalLinkService);
     container.bind(TerminalLinkQuickpickDIToken, TerminalLinkQuickpick);
     container.bind(TerminalSelectionServiceDIToken, TerminalSelectionService);

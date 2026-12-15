@@ -8,7 +8,7 @@ import { emulatorWith, fakeLinkProvider, feed } from "../../../../../../TestUtil
 import type { ExtensionPtySession } from "../../../terminal/node/extensionPtySession.ts";
 import type { ITerminalLink } from "../common/terminalLinkProvider.ts";
 
-import { TerminalLinkSurface } from "./terminalLinkSurface.ts";
+import { TerminalLinkSurface, type TerminalSurfaceLink } from "./terminalLinkSurface.ts";
 
 const DISK = { "/ws/src/a.ts": "file", "/ws/b.ts": "file" } as const;
 
@@ -23,7 +23,7 @@ function mouse(
 describe("TerminalLinkSurface", () => {
     let session: ExtensionPtySession;
     let surface: TerminalLinkSurface;
-    let opened: ITerminalLink[];
+    let opened: TerminalSurfaceLink[];
     let updates: number;
 
     async function setup(output: string, cols = 40): Promise<void> {
