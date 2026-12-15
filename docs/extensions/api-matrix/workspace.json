@@ -26,8 +26,7 @@
       "class": "ok"
     },
     "workspace.getWorkspaceFolder": {
-      "class": "ok",
-      "note": "works at runtime, not declared in vscode.d.ts yet"
+      "class": "ok"
     },
     "workspace.isTrusted": {
       "class": "ok"

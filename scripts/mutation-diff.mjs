@@ -88,6 +88,7 @@ const EXCLUDED = [
     /^src\/vs\/base\/common\/(filters|normalization|naturalLanguage\/korean)\.ts$/,
     /^extensions\/merge-conflict\/src\//,
     /^extensions\/html-language-features\/(client|server)\//,
+    /^extensions\/json-language-features\/(client|server)\//,
     /^extensions\/debug-auto-launch\/src\//,
     // Test shims at upstream paths: the same kind of test helpers as src/TestUtils/.
     /^src\/vs\/editor\/test\/common\/testTextModel\.ts$/,

@@ -38,9 +38,13 @@ export function resolveGlobPattern(
     return base === null ? null : { base, pattern: raw.pattern };
 }
 
-/** A string `base` is the legacy form of `RelativePattern`. */
+/**
+ * A string `base` is the legacy form of `RelativePattern`. A `Uri` of another scheme is no place on disk
+ * (`vscode://schemas-associations/` would be `/schemas-associations`): upstream reaches it only through that scheme's
+ * provider (`providerWatchTarget`), without one there is nothing to resolve.
+ */
 function baseFsPath(baseUri: unknown, base: unknown): string | null {
-    if (baseUri instanceof Uri) return baseUri.fsPath;
+    if (baseUri instanceof Uri) return baseUri.scheme === "file" ? baseUri.fsPath : null;
     if (typeof baseUri === "object" && baseUri !== null) {
         const fsPath = (baseUri as { fsPath?: unknown }).fsPath;
         if (typeof fsPath === "string" && fsPath !== "") return fsPath;

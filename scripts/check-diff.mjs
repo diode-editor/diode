@@ -125,16 +125,18 @@ function main() {
             "--tsBuildInfoFile",
             `${CACHE_DIR}/tsc.tsbuildinfo`,
         ]);
-        // The vendored HTML language features compile with their own tsconfig (upstream's compiler options).
-        const htmlOk = run("tsc -p extensions/html-language-features", bin("tsc"), [
-            "--noEmit",
-            "--incremental",
-            "--tsBuildInfoFile",
-            `${CACHE_DIR}/tsc-html.tsbuildinfo`,
-            "-p",
-            "extensions/html-language-features",
-        ]);
-        if (!ok || !htmlOk) failed.push("tsc");
+        // The vendored HTML and JSON language features compile with their own tsconfig (upstream's compiler options).
+        const vendoredOk = ["html", "json"].map((language) =>
+            run(`tsc -p extensions/${language}-language-features`, bin("tsc"), [
+                "--noEmit",
+                "--incremental",
+                "--tsBuildInfoFile",
+                `${CACHE_DIR}/tsc-${language}.tsbuildinfo`,
+                "-p",
+                `extensions/${language}-language-features`,
+            ]),
+        );
+        if (!ok || vendoredOk.includes(false)) failed.push("tsc");
     }
 
     if (!opts.skip.has("lint")) {

@@ -86,6 +86,11 @@ describe("resolveGlobPattern", () => {
         expect(resolveGlobPattern(duck as unknown as never, "/repo")).toEqual({ base: "/legacy", pattern: "*.js" });
     });
 
+    it("a RelativePattern on a Uri of another scheme is no place on disk", () => {
+        const pattern = new RelativePattern(Uri.parse("vscode://schemas-associations/"), "*");
+        expect(resolveGlobPattern(pattern as unknown as never, "/repo")).toBeNull();
+    });
+
     it("garbage does not resolve", () => {
         expect(resolveGlobPattern({ pattern: 1 } as unknown as never, "/repo")).toBeNull();
         expect(resolveGlobPattern({ pattern: "*" } as unknown as never, "/repo")).toBeNull();

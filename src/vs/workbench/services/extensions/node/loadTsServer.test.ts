@@ -73,7 +73,7 @@ describe("bundledTsServerTarget", () => {
         return (await import("./loadTsServer.ts")).bundledTsServerTarget();
     }
 
-    it("from the packaged bundle the HTML server lies in its cache, beside the bundled TypeScript", async () => {
+    it("from the packaged bundle the HTML and JSON servers lie in its cache, beside the bundled TypeScript", async () => {
         assets.cacheDir = "/cache/ts-server/abc";
 
         const target = await loadTarget();
@@ -81,16 +81,22 @@ describe("bundledTsServerTarget", () => {
         expect(target?.htmlServerPath).toBe(
             "/cache/ts-server/abc/html-language-features/server/out/node/htmlServerMain.mjs",
         );
+        expect(target?.jsonServerPath).toBe(
+            "/cache/ts-server/abc/json-language-features/server/out/node/jsonServerMain.mjs",
+        );
         expect(target?.tsserverPath).toBe("/cache/ts-server/abc/node_modules/typescript/lib/tsserver.js");
         expect(target?.typescriptDir).toBe("/cache/ts-server/abc/node_modules/typescript");
     });
 
-    it("in dev the HTML server is the one build-extensions.mjs builds in the repo", async () => {
+    it("in dev the HTML and JSON servers are the ones build-extensions.mjs builds in the repo", async () => {
         const target = await loadTarget();
 
         const repoRoot = fileURLToPath(new URL("../../../../../..", import.meta.url));
         expect(target?.htmlServerPath).toBe(
             path.join(repoRoot, "extensions/html-language-features/server/out/node/htmlServerMain.mjs"),
+        );
+        expect(target?.jsonServerPath).toBe(
+            path.join(repoRoot, "extensions/json-language-features/server/out/node/jsonServerMain.mjs"),
         );
         // The package that holds tsserver; under Stryker's sandbox node_modules is not beside the repo root.
         expect(target?.tsserverPath).toBe(path.join(target?.typescriptDir ?? "", "lib", "tsserver.js"));

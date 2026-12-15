@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "semi": { "type": "boolean", "description": "Print semicolons at the ends of statements." },
+    "quoteProps": {
+      "enum": ["as-needed", "consistent", "preserve"],
+      "description": "When to quote object properties."
+    }
+  }
+}

@@ -842,9 +842,18 @@ async function preloadGrammarsForFiles(
  * out before extraction (which happens in `startExtensions`, after the first frames).
  */
 function builtinConfigInjection(manifestName: string): Record<string, unknown> {
-    if (manifestName === "html-language-features") {
-        const htmlServerPath = bundledTsServerTarget()?.htmlServerPath;
-        return htmlServerPath === undefined ? {} : { "diode.html.bundledServerPath": htmlServerPath };
+    // Vendored language servers that ride in `ts-server.bundle`: where the builtin's client finds its server. Local:
+    // `main()` runs before the declarations at the module bottom.
+    const languageServers: Readonly<
+        Record<string, { readonly path: "htmlServerPath" | "jsonServerPath"; readonly setting: string } | undefined>
+    > = {
+        "html-language-features": { path: "htmlServerPath", setting: "diode.html.bundledServerPath" },
+        "json-language-features": { path: "jsonServerPath", setting: "diode.json.bundledServerPath" },
+    };
+    const languageServer = languageServers[manifestName];
+    if (languageServer !== undefined) {
+        const serverPath = bundledTsServerTarget()?.[languageServer.path];
+        return serverPath === undefined ? {} : { [languageServer.setting]: serverPath };
     }
     if (manifestName !== "diode-lsp-typescript") return {};
     const target = bundledTsServerTarget();

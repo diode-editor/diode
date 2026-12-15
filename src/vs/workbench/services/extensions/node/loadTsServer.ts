@@ -14,6 +14,8 @@ const TYPESCRIPT_ENTRY = "node_modules/typescript";
 const TSSERVER_ENTRY = `${TYPESCRIPT_ENTRY}/lib/tsserver.js`;
 /** The HTML server shares the bundle for its TypeScript (the `<script>` mode); in lockstep with scripts/pack-ts-server.mjs. */
 const HTML_SERVER_ENTRY = "html-language-features/server/out/node/htmlServerMain.mjs";
+/** The JSON server only shares the bundle's unpacking; in lockstep with scripts/pack-ts-server.mjs. */
+const JSON_SERVER_ENTRY = "json-language-features/server/out/node/jsonServerMain.mjs";
 
 export interface ITsServerPaths {
     /** A CJS shim: works both under node and under diode-as-node. */
@@ -23,6 +25,8 @@ export interface ITsServerPaths {
     readonly typescriptDir: string;
     /** The vendored HTML language server (`extensions/html-language-features`), an ESM file. */
     readonly htmlServerPath: string;
+    /** The vendored JSON language server (`extensions/json-language-features`), an ESM file. */
+    readonly jsonServerPath: string;
 }
 
 interface IBundleSource {
@@ -67,6 +71,7 @@ function computeTarget(): ITsServerPaths | null {
             tsserverPath: path.join(source.cacheDir, ...TSSERVER_ENTRY.split("/")),
             typescriptDir: path.join(source.cacheDir, ...TYPESCRIPT_ENTRY.split("/")),
             htmlServerPath: path.join(source.cacheDir, ...HTML_SERVER_ENTRY.split("/")),
+            jsonServerPath: path.join(source.cacheDir, ...JSON_SERVER_ENTRY.split("/")),
         };
     }
     // Dev: real node needs no shim, hand out cli.mjs as is.
@@ -79,6 +84,9 @@ function computeTarget(): ITsServerPaths | null {
             // `npm run build:extensions` (and `prestart`) builds it in the repo.
             htmlServerPath: fileURLToPath(
                 new URL(`../../../../../../extensions/${HTML_SERVER_ENTRY}`, import.meta.url),
+            ),
+            jsonServerPath: fileURLToPath(
+                new URL(`../../../../../../extensions/${JSON_SERVER_ENTRY}`, import.meta.url),
             ),
         };
     } catch {

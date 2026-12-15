@@ -27,8 +27,11 @@
   workspace-сниппеты, `Configure Snippets` (#1297).
 - [x] Tab completion — `editor.tabCompletion` (`onlySnippets`, `on`) (#1296); `insertNextSuggestion`/
   `insertPrevSuggestion` (повторный Tab перебирает альтернативы) — нет.
-- [ ] Surround With, Fill File with Snippet (эпик #1215); JSON-схема файлов сниппетов (механизма схем JSON у нас
-  нет — подсказки ключей есть только у `settings.json`).
+- [ ] Surround With, Fill File with Snippet (эпик #1215); JSON-схема файлов сниппетов (схемы JSON есть с
+  `json-language-features` #1412, но схемы ядра `vscode://schemas/…` — сниппетов, настроек, keybindings — серверу
+  не отдаём, вариант (б) эпика #1377).
+- [x] Встроенный `json-language-features` эталона (#1412): подсказки, hover и диагностика по JSON-схеме, формат,
+  символы, свёртка, цвета, `JSON: Sort Document`, загрузка http-схем с кэшем → [StockExtensions.md](../arch/StockExtensions.md#json-встроенный-vscodejson-language-features).
 - [ ] Запись настройки в секцию языка (`WorkspaceConfiguration.update(…, overrideInLanguage)`) — пока отказ.
 - [ ] `menus.commandPalette` стоковых расширений: фильтр палитры есть, но включён только у встроенных
   (`extensionMenuContributor.ts`). Включить для всех — после ключей, которые читают их `when`

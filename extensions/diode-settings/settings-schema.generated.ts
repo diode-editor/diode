@@ -1281,6 +1281,56 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         description: "Enable/disable suggestions for paths in import statements and require calls.",
     },
     {
+        key: "json.colorDecorators.enable",
+        type: "boolean",
+        default: true,
+        description: "Enables or disables color decorators",
+    },
+    { key: "json.format.enable", type: "boolean", default: true, description: "Enable/disable default JSON formatter" },
+    {
+        key: "json.format.keepLines",
+        type: "boolean",
+        default: false,
+        description: "Keep all existing new lines when formatting.",
+    },
+    {
+        key: "json.maxItemsComputed",
+        type: "number",
+        default: 5000,
+        description:
+            "The maximum number of outline symbols and folding regions computed (limited for performance reasons).",
+    },
+    {
+        key: "json.schemaDownload.enable",
+        type: "boolean",
+        default: true,
+        description: "When enabled, JSON schemas can be fetched from http and https locations.",
+    },
+    {
+        key: "json.schemaDownload.trustedDomains",
+        type: "object",
+        default: {
+            "https://schemastore.azurewebsites.net/": true,
+            "https://raw.githubusercontent.com/microsoft/vscode/": true,
+            "https://raw.githubusercontent.com/devcontainers/spec/": true,
+            "https://www.schemastore.org/": true,
+            "https://json.schemastore.org/": true,
+            "https://json-schema.org/": true,
+            "https://developer.microsoft.com/json-schemas/": true,
+        },
+        description:
+            "List of trusted domains for downloading JSON schemas over http(s). Use `*` to trust all domains. `*` can also be used as a wildcard in domain names.",
+    },
+    { key: "json.schemas", type: "array", description: "Associate schemas to JSON files in the current project." },
+    {
+        key: "json.trace.server",
+        type: "string",
+        default: "off",
+        description: "Traces the communication between VS Code and the JSON language server.",
+        enum: ["off", "messages", "verbose"],
+    },
+    { key: "json.validate.enable", type: "boolean", default: true, description: "Enable/disable JSON validation." },
+    {
         key: "keyboard.platform",
         type: "string",
         default: "auto",

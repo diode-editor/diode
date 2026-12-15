@@ -755,6 +755,48 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
   `vscode.executeCompletionItemProvider`/`vscode.executeHoverProvider`), демо — `e2e/scenarios/html-language-features.scenario.ts`.
   `formulahendry.auto-close-tag` смоук проверяет на `.xml`: на `.html` закрывали бы оба, как и в VS Code.
 
+## JSON: встроенный `vscode.json-language-features`
+
+#1412, по рецепту HTML: клиент и сервер эталона дословно в `extensions/json-language-features/{client,server}/`
+(`scripts/import-vscode-editor.mjs`), своё — `main.ts` вместо эталонного `client/src/node/jsonClientMain.ts` и
+`lib/schemaAssociations.ts`. Активация `onLanguage:json`/`jsonc`/`snippets`, сервер стартует на первом документе.
+
+- **Сборка и поставка.** `build-extensions.mjs` собирает сервер одним ESM-файлом
+  `server/out/node/jsonServerMain.mjs` (≈0.8 МБ), `pack-ts-server.mjs` кладёт его в `ts-server.bundle` рядом с
+  HTML-сервером — своя только строка в списке, распаковка общая. Путь — дефолт `diode.json.bundledServerPath`
+  (`builtinConfigInjection`), клиент ждёт распаковку, запуск `{ module, transport: ipc }`. Языковой сервис эталон
+  собирает против `vscode-languageserver-types@3.17.5` (у нас дедуплицировался бы на 3.18, где `Diagnostic.message`
+  бывает `MarkupContent`, — тип сервера не сходится): версия закреплена `overrides` корневого `package.json`.
+- **Схемы.** `$schema` в файле, `json.schemas` (url, `fileMatch`, встроенная `schema`), `jsonValidation` расширений
+  (клиент сам читает `contributes.jsonValidation` из `extensions.allAcrossExtensionHosts`), метасхемы для
+  `*.schema.json`. `file:`-схемы сервер читает сам, прочие просит у клиента. http(s) — `getSchemaRequestService`
+  эталона в `main.ts` (request-light, `If-None-Match`, кэш `globalStorage/json-schema-cache`, schemastore 48 ч без
+  запроса), `JSON: Clear Schema Cache`. `localhost` эталон доверяет всегда, остальные — по
+  `json.schemaDownload.trustedDomains`; недоверенный домен — маркер и quick fix «Configure Trusted Domains...».
+- **`./`-схемы builtin'ов (отступление).** Клиент превращает `./x.json` в файл внутри `extensionUri`, а корень
+  builtin'а виртуальный (`/extensions/<name>/out`, код из бандла): `package.json` получал бы «Unable to load schema»
+  от схемы `html-language-features`. Middleware `sendNotification` в `main.ts` выбрасывает из
+  `json/schemaAssociations` схемы внутри корней, которых нет на диске, и пишет одну строку в канал
+  `JSON Language Server`. Цена: такие схемы builtin'ов молча не работают (сейчас — подсказки
+  `contributes.html.customData`).
+- **Схемы ядра — нет (решение (а)).** `vscode://schemas/…` и `vscode://schemas-associations` ядро не отдаёт: на
+  `settings.json`/`keybindings.json`/`launch.json`/`tasks.json` сервер работает без схемы — комментарии разрешены
+  (`jsonc`), висячая запятая — предупреждение `Trailing comma` (в эталоне её глушит схема ядра), неизвестные ключи
+  он не трогает; ключи подсказывает `diode-settings`, рядом бессхемный `$schema` сервера. Наблюдатель клиента на
+  `vscode://schemas-associations/` инертный: `createFileSystemWatcher` с не-`file` базой без провайдера ФС ничего не
+  смотрит, как эталон (раньше смотрел `fsPath` на диске).
+- **Сниппеты как `jsonc` (отступление).** Комментарии в файлах сниппетов эталон пропускает схемой сниппетов ядра
+  (`allowComments`), а сервер сам разрешает их только языку `jsonc`. Схем ядра нет, поэтому `main.ts` в `didOpen`
+  называет серверу документ `snippets` языком `jsonc` (`lib/snippetsAsJsonc.ts`): шаблон `Configure Snippets` из
+  одних комментариев без ошибок, висячая запятая — предупреждение, как в `settings.json`. Редактор язык не меняет.
+- **`json.schemaDownload.enable: false`.** Ошибку загрузки клиент эталона убирает из маркеров, поэтому его quick fix
+  «Enable Schema Downloading...» не к чему прицепить; настройку предлагает элемент языкового статуса «Schema download
+  issue» (так и в VS Code).
+- **Тесты** — `extensionHost.jsonLsp*.test.ts` против собранного сервера (`src/TestUtils/JsonLanguageFeaturesHarness.ts`):
+  completion/hover/диагностика по `$schema` и `json.schemas`, `json`/`jsonc`, метасхема, http-схема с локального
+  сервера теста и её кэш после перезапуска, недоверенный домен, формат и `keepLines`, символы, свёртка, цвета,
+  `json.sort`, `package.json` и `settings.json`; демо — `e2e/scenarios/json-language-features.scenario.ts`.
+
 ## TypeScript: встроенный `diode-lsp-typescript` (typescript-language-server)
 
 Не из магазина: builtin, сервер вшит в поставку ([Extensions.md](Extensions.md)). Тесты —

@@ -4124,7 +4124,7 @@
     },
     "QuickPickItem.buttons": {
       "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "note": "declared, not drawn: onDidTriggerItemButton never fires"
     },
     "QuickPickItem.description": {
       "class": "ok"
