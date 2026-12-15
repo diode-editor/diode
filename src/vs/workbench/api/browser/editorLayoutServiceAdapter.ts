@@ -389,7 +389,8 @@ export class EditorLayoutServiceAdapter extends Disposable implements IEditorLay
         const isActive = pane === group.activePane;
         const base = {
             uri: pane.uri.toString(),
-            label: pane.label,
+            // Upstream `Tab.label` is `EditorInput.getName()`: the tab's own name, an extension's label formatter included.
+            label: this.editors.displayName(pane),
             isActive,
             isDirty: pane.isModified,
         };
