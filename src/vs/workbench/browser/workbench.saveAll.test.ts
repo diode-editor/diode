@@ -136,6 +136,25 @@ describe("Workbench — Save All", () => {
         expect(h.container.get(EditorServiceDIToken).getDirtyEditors([group])).toEqual([alpha, sides[1]]);
     });
 
+    it("an untitled side of a diff brings the diff tab forward before its Save As", async () => {
+        const group = h.container.get(EditorGroupsServiceDIToken).activeGroup;
+        h.commands.execute("workbench.files.action.compareNewUntitledTextFiles");
+        await vi.waitFor(() => {
+            expect(group.activePane instanceof DiffEditorPane2).toBe(true);
+        });
+        const diff = group.activePane;
+        (diff as DiffEditorPane2).sidePanes()[1].viewState.type("x");
+        h.commands.execute("workbench.openFile", ws.path("alpha.txt"));
+        const dialog = fileDialogDriver(h);
+
+        const run = h.commands.execute("workbench.action.files.saveAll") as Promise<void>;
+
+        await dialog.settle({ title: "Save As", query: ws.path("Untitled-2") });
+        expect(group.activePane).toBe(diff);
+        dialog.key("Escape");
+        await run;
+    });
+
     it("File menu: Save All right after Save As", () => {
         const labels = h.container
             .get(MenuServiceDIToken)

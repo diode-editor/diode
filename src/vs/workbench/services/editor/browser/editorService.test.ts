@@ -592,7 +592,9 @@ describe("EditorService", () => {
             const dialog = scriptedSaveDialog();
             const ctrl = createEditorService({ fileDialog: dialog });
             const target = path.join(tmpDir, "kept.txt");
-            await ctrl.openUri(ctrl.createUntitled({ uri: Uri.parse(`untitled:${target}`), content: "body", associated: true }));
+            await ctrl.openUri(
+                ctrl.createUntitled({ uri: Uri.parse(`untitled:${target}`), content: "body", associated: true }),
+            );
 
             await expect(ctrl.saveAll({ includeUntitled: true })).resolves.toBe(true);
 
@@ -609,6 +611,35 @@ describe("EditorService", () => {
 
             await expect(ctrl.saveUntitledEditors([closed])).resolves.toBe(true);
             expect(dialog.shown).toEqual([]);
+        });
+
+        it("Save As starts a file from its own path, an untitled buffer from cwd and its name", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            const file = writeFile("a.ts", "a");
+            ctrl.openFile(file);
+            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBe(false);
+            ctrl.newUntitled();
+            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBe(false);
+
+            expect(dialog.shown.map((entry) => entry.options?.defaultUri?.fsPath)).toEqual([
+                file,
+                path.join(process.cwd(), "Untitled-1"),
+            ]);
+        });
+
+        it("saveUntitledEditors passes over an editor that is a file by now: not brought forward, not saved", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            ctrl.openFile(writeFile("a.ts", "a"));
+            const file = ctrl.getActiveEditor()!;
+            file.typeText("X");
+            ctrl.openFile(writeFile("b.ts", "b"));
+
+            await expect(ctrl.saveUntitledEditors([file])).resolves.toBe(true);
+
+            expect(ctrl.getActiveEditor()?.label).toBe("b.ts");
+            expect(fs.readFileSync(path.join(tmpDir, "a.ts"), "utf8")).toBe("a");
         });
 
         it("includeUntitled: a failed write is logged and gives false", async () => {

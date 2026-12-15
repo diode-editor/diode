@@ -51,8 +51,8 @@ import type { ISerializedEditor } from "../../../common/stateKeys.ts";
 import { DialogService, DialogServiceDIToken } from "../../dialogs/browser/dialogService.ts";
 import {
     FileDialogServiceDIToken,
-    type IFileDialogService,
-    NULL_FILE_DIALOG_SERVICE,
+    type ISaveDialogService,
+    NULL_SAVE_DIALOG_SERVICE,
 } from "../../dialogs/browser/fileDialogService.ts";
 import type { IShutdownDirtyItem, IShutdownParticipant } from "../../lifecycle/browser/lifecycleService.ts";
 import { BoundModelReferences } from "../../textfile/common/boundModelReferences.ts";
@@ -273,7 +273,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         editorGroups?: IEditorGroupsService,
         icons: IProductIconService = NERD_FONT_ICONS,
         // Without a host, Save As is cancelled: nothing is written to a path nobody chose.
-        private readonly fileDialog: IFileDialogService = NULL_FILE_DIALOG_SERVICE,
+        private readonly fileDialog: ISaveDialogService = NULL_SAVE_DIALOG_SERVICE,
         private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace"> | null = null,
     ) {
         super();
@@ -1210,7 +1210,6 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     private async saveUntitled(target: TextEditorPane | TextFileModel): Promise<boolean> {
         const outcome = await this.trySave(target);
         if (outcome !== "no-file") return outcome === "saved";
-        if (target instanceof TextEditorPane) return this.saveAs(target);
         return this.saveAsFrom(
             target,
             this.untitledSeed(this.suggestName(path.basename(target.uri.path), target.languageId)),

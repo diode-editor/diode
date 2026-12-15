@@ -100,7 +100,7 @@ import type { IPreparedRename } from "../vs/workbench/contrib/rename/browser/ren
 import { prepareRename, renameSymbol } from "../vs/workbench/contrib/rename/browser/renameSymbol.ts";
 import { provideCompletions as provideCompletionsFrom } from "../vs/workbench/contrib/suggest/browser/provideCompletions.ts";
 import type { IDecorationsService } from "../vs/workbench/services/decorations/common/decorations.ts";
-import type { IFileDialogService } from "../vs/workbench/services/dialogs/browser/fileDialogService.ts";
+import type { ISaveDialogService } from "../vs/workbench/services/dialogs/browser/fileDialogService.ts";
 import { EditorService } from "../vs/workbench/services/editor/browser/editorService.ts";
 import { TextEditorPaneBuilder } from "../vs/workbench/services/editor/browser/textEditorPaneBuilder.ts";
 import { ExtensionConfigurationContributor } from "../vs/workbench/services/extensions/common/extensionConfigurationContributor.ts";
@@ -255,7 +255,7 @@ export interface IExtensionHarnessOptions {
     /** `env.clipboard` and `$CLIPBOARD` of a snippet; in-memory by default. */
     readonly clipboard?: IClipboard;
     /** What Save As of an untitled buffer asks; without it the dialog is cancelled. */
-    readonly fileDialog?: IFileDialogService;
+    readonly fileDialog?: ISaveDialogService;
 }
 
 export interface IExtensionHarness {

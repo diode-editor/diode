@@ -1,11 +1,8 @@
 import { Uri } from "../vs/base/common/uri.ts";
-import {
-    type IFileDialogService,
-    NULL_FILE_DIALOG_SERVICE,
-} from "../vs/workbench/services/dialogs/browser/fileDialogService.ts";
+import type { ISaveDialogService } from "../vs/workbench/services/dialogs/browser/fileDialogService.ts";
 import type { ISaveDialogOptions } from "../vs/workbench/services/dialogs/browser/simpleFileDialog.ts";
 
-export interface IScriptedSaveDialog extends IFileDialogService {
+export interface IScriptedSaveDialog extends ISaveDialogService {
     /** Each Save As shown: its options and what {@link scriptedSaveDialog}'s `active` said at that moment. */
     readonly shown: { readonly options: ISaveDialogOptions | undefined; readonly active: string | undefined }[];
     /** The answers of the next dialogs, in order: a path, or `undefined` for Escape (also when the queue is empty). */
@@ -19,7 +16,6 @@ export function scriptedSaveDialog(active: () => string | undefined = () => unde
     return {
         shown,
         answers,
-        showOpenDialog: (options) => NULL_FILE_DIALOG_SERVICE.showOpenDialog(options),
         showSaveDialog: (options) => {
             shown.push({ options, active: active() });
             const answer = answers.shift();
