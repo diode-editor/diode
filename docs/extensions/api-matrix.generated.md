@@ -46,7 +46,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `StatementCoverage` | C | 7 | 145,960,119 | coverage is not shown: no coverage view or gutter |
 | `window.activeNotebookEditor` | X | 17 | 141,108,243 | notebook |
 | `window.registerTerminalLinkProvider` | A | 9 | 131,566,423 | Ctrl+hover underline only, tooltip not drawn; not in Open Detected Link (as VS Code) |
-| `workspace.registerFileSystemProvider` | A | 16 | 130,014,285 | opens as a tab and a live document; deviations: no onFileSystem: activation on open, no tab restore after restart, no encoding choice |
+| `workspace.registerFileSystemProvider` | A | 16 | 130,014,285 | opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice |
 | `FileCoverage` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `TestCoverageCount` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `window.registerFileDecorationProvider` | A | 11 | 116,361,382 | by request, as upstream: the explorer and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); tooltip is carried but not drawn, codicon badges are not supported |

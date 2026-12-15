@@ -111,7 +111,7 @@
     },
     "workspace.registerFileSystemProvider": {
       "class": "A",
-      "note": "opens as a tab and a live document; deviations: no onFileSystem: activation on open, no tab restore after restart, no encoding choice"
+      "note": "opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice"
     },
     "workspace.registerNotebookSerializer": {
       "class": "X",

@@ -137,7 +137,7 @@ describe("ExtensionHost — content providers for non-disk resources (subprocess
             await harness.group.openUri(Uri.parse(TARGET));
 
             expect(harness.group.editorGroups.activeGroup.editorCount).toBe(0);
-            expect(failures).toEqual(['no content provider is registered for the "jdt:" scheme']);
+            expect(failures).toEqual(['no file system provider for scheme "jdt"']);
         } finally {
             await harness.dispose();
         }

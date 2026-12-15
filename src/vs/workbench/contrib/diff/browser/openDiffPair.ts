@@ -229,9 +229,14 @@ async function readSideText(reader: IDiffSideReader, side: IDiffSideSpec): Promi
     return side.onMissing === "empty" ? "" : null;
 }
 
-/** The file service first, then a content provider: the order of upstream `TextModelResolverService`. */
+/**
+ * The file service first, then a content provider: the order of upstream `TextModelResolverService`. A scheme with
+ * neither waits for `onFileSystem:<scheme>` and is resolved once more.
+ */
 async function readResourceText(reader: IDiffSideReader, uri: Uri): Promise<string | null> {
     const virtual = reader.editors.virtualDocumentSource;
+    if (!reader.files.hasProvider(uri) && !virtual.canProvide(uri.scheme))
+        await reader.files.activateProvider(uri.scheme);
     if (!reader.files.hasProvider(uri) && virtual.canProvide(uri.scheme)) return virtual.provide(uri);
     // A scheme without any provider is also a readFile rejection (Unavailable).
     return new TextDecoder().decode((await reader.files.readFile(uri)).value);

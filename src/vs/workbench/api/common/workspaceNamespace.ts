@@ -616,10 +616,22 @@ export function createWorkspace(
 
         if (contentProviders.has(uri.scheme)) return openVirtualDocument(uri);
 
-        // For non-file schemes `fsPath` is not a path; do not pass it to node:fs.
-        if (uri.scheme !== "file") throw FileSystemError.Unavailable(uri);
+        if (uri.scheme !== "file") return openAfterActivation(uri);
 
         return loadDocument(uri, requestedEncoding);
+    }
+
+    /**
+     * Upstream `TextModelResolverService`: a scheme with neither provider is asked of the main side, which activates
+     * `onFileSystem:<scheme>` and waits for it; then the resource is resolved once more. The provider's registration
+     * arrives before the answer.
+     */
+    async function openAfterActivation(uri: Uri): Promise<vscode.TextDocument> {
+        await rpc.request("workspace.openTextDocument", { uri: uri.toString() });
+        if (fsProviders.get(uri.scheme) !== undefined) return loadDocument(uri, undefined);
+        if (contentProviders.has(uri.scheme)) return openVirtualDocument(uri);
+        // For non-file schemes `fsPath` is not a path; do not pass it to node:fs.
+        throw FileSystemError.Unavailable(uri);
     }
 
     /**

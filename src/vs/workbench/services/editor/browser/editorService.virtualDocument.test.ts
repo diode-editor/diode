@@ -166,7 +166,7 @@ describe("EditorService.openUri — non-disk resources", () => {
 
         expect(service.editorGroups.activeGroup.editorCount).toBe(0);
         expect(failures).toHaveLength(1);
-        expect(failures[0].reason).toContain('no content provider is registered for the "jdt:" scheme');
+        expect(failures[0].reason).toContain('no file system provider for scheme "jdt"');
         service.dispose();
     });
 
@@ -179,7 +179,7 @@ describe("EditorService.openUri — non-disk resources", () => {
         await service.openUri(Uri.parse("class:///Foo.class"));
 
         expect(service.editorGroups.activeGroup.editorCount).toBe(0);
-        expect(failures).toEqual(['no content provider is registered for the "class:" scheme']);
+        expect(failures).toEqual(['no file system provider for scheme "class"']);
         service.dispose();
     });
 
@@ -278,7 +278,7 @@ describe("EditorService.openUri — non-disk resources", () => {
 
         await service.openUri(Uri.parse("jdt:///Foo.java"));
 
-        expect(logged).toEqual(['cannot open jdt:/Foo.java: no content provider is registered for the "jdt:" scheme']);
+        expect(logged).toEqual(['cannot open jdt:/Foo.java: no file system provider for scheme "jdt"']);
         service.dispose();
     });
 

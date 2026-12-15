@@ -859,9 +859,22 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             this.openUntitledWithoutEditor(untitled, options);
             return Promise.resolve();
         }
-        // Upstream `textEditorService.createTextEditor`: a file system provider wins over a content provider.
+        return this.openExtensionUri(uri, options, false);
+    }
+
+    /**
+     * Upstream `TextModelResolverService`: a file system provider wins over a content provider; a scheme with neither
+     * activates `onFileSystem:<scheme>`, waits for it and is resolved once more.
+     */
+    private async openExtensionUri(uri: Uri, options: IOpenUriOptions, activated: boolean): Promise<void> {
         if (this.files.hasProvider(uri)) return this.openProvidedUri(uri, options);
-        return this.openVirtualUri(uri, options);
+        if (this.virtualDocumentSource.canProvide(uri.scheme)) return this.openVirtualUri(uri, options);
+        if (activated) {
+            this.reportOpenFailed(uri, `no file system provider for scheme "${uri.scheme}"`);
+            return;
+        }
+        await this.files.activateProvider(uri.scheme);
+        return this.openExtensionUri(uri, options, true);
     }
 
     /**
@@ -964,16 +977,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         return group !== undefined && group.findPaneIndex(uri) >= 0;
     }
 
-    /**
-     * The scheme may have no provider, or it may refuse or break; in every case the user
-     * must see why nothing opened ({@link onDidFailOpen}).
-     */
+    /** The content provider may refuse or break: the user must see why nothing opened ({@link onDidFailOpen}). */
     private async openVirtualUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
         const source = this.virtualDocumentSource;
-        if (!source.canProvide(uri.scheme)) {
-            this.reportOpenFailed(uri, `no content provider is registered for the "${uri.scheme}:" scheme`);
-            return;
-        }
         let content: string | null;
         try {
             content = await source.provide(uri);

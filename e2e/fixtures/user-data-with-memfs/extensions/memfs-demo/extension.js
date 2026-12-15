@@ -2,8 +2,8 @@
 
 /**
  * Two in-memory file systems after `MemFS` of vscode-extension-samples `fsprovider-sample`, without a workspace
- * folder of their own: `memfs:` is writable, `rofs:` read-only. "MemFS Demo: Open Files" opens `rofs:/readme.md`
- * and `memfs:/folder/a.txt` as two tabs; the status bar shows what the provider last received from a save.
+ * folder of their own: `memfs:` is writable, `rofs:` read-only. Activates only on `onFileSystem:memfs`/`rofs`: the
+ * first open from `memfs-opener` wakes it. The status bar shows what the provider last received from a save.
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -58,9 +58,5 @@ exports.activate = function activate(context) {
             provider(rofs, () => undefined),
             { isReadonly: true },
         ),
-        vscode.commands.registerCommand("memfsDemo.open", async () => {
-            await vscode.window.showTextDocument(vscode.Uri.parse("rofs:/readme.md"), { preview: false });
-            await vscode.window.showTextDocument(vscode.Uri.parse("memfs:/folder/a.txt"), { preview: false });
-        }),
     );
 };

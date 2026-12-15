@@ -66,7 +66,7 @@ describe("FileService — onWillActivateFileSystemProvider (upstream, for onFile
     it("fires the scheme of the first operation on it, once per scheme, also for a scheme without a provider", async () => {
         const { files } = setup();
         const schemes: string[] = [];
-        disposables.add(files.onWillActivateFileSystemProvider((scheme) => schemes.push(scheme)));
+        disposables.add(files.onWillActivateFileSystemProvider((e) => schemes.push(e.scheme)));
 
         await files.writeFile(mem("/a"), bytes("x"));
         await files.readFile(mem("/a"));
@@ -76,6 +76,115 @@ describe("FileService — onWillActivateFileSystemProvider (upstream, for onFile
         await rejection(files.readFile(Uri.from({ scheme: "other", path: "/b" })));
         await rejection(files.stat(Uri.from({ scheme: "other", path: "/b" })));
         expect(schemes).toEqual(["mem", "other"]);
+    });
+});
+
+describe("FileService — an operation on a scheme without a provider waits for its activation (upstream withProvider)", () => {
+    const lazy = (path: string): Uri => Uri.from({ scheme: "lazy", path });
+
+    /** A participant that registers the provider only when the test lets it, like an extension's `activate`. */
+    function lazyActivation(files: FileService): { registered: () => void; seen: string[] } {
+        const seen: string[] = [];
+        let register!: () => void;
+        const activation = new Promise<void>((resolve) => {
+            register = () => {
+                disposables.add(files.registerProvider("lazy", new InMemoryFileSystemProvider()));
+                resolve();
+            };
+        });
+        disposables.add(
+            files.onWillActivateFileSystemProvider((e) => {
+                seen.push(e.scheme);
+                if (e.scheme === "lazy") e.join(activation);
+            }),
+        );
+        return { registered: register, seen };
+    }
+
+    it("an operation waits for the participant that registers the provider, and goes through", async () => {
+        const files = disposables.add(new FileService());
+        const { registered } = lazyActivation(files);
+        let settled = false;
+        const write = files.writeFile(lazy("/a"), bytes("x")).finally(() => (settled = true));
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(settled).toBe(false);
+
+        registered();
+
+        await expect(write).resolves.toMatchObject({ size: 1 });
+        expect(text((await files.readFile(lazy("/a"))).value)).toBe("x");
+    });
+
+    it("every operation waits: stat, resolve, createFolder, del, move, copy", async () => {
+        const files = disposables.add(new FileService());
+        const { registered } = lazyActivation(files);
+        const operations = Promise.all([
+            files.createFolder(lazy("/dir")),
+            files.stat(lazy("/")),
+            files.resolve(lazy("/")),
+        ]);
+        registered();
+        await operations;
+        await files.writeFile(lazy("/a"), bytes("x"));
+        await files.copy(lazy("/a"), lazy("/b"));
+        await files.move(lazy("/b"), lazy("/c"));
+        await files.del(lazy("/c"));
+        expect((await files.resolve(lazy("/"))).children.map((child) => child.name).sort()).toEqual(["a", "dir"]);
+    });
+
+    it("a second call during the activation waits for the same one and doesn't fire the event again", async () => {
+        const files = disposables.add(new FileService());
+        const { registered, seen } = lazyActivation(files);
+        const first = files.stat(lazy("/"));
+        const second = files.readFile(lazy("/none"));
+        const third = files.activateProvider("lazy");
+        registered();
+
+        await expect(first).resolves.toMatchObject({ isDirectory: true });
+        expect(isFileOperationError(await rejection(second), FileOperationResult.NotFound)).toBe(true);
+        await third;
+        expect(seen).toEqual(["lazy"]);
+    });
+
+    it("a participant that registers nothing: Unavailable after the wait; a failed one ends the wait too", async () => {
+        const files = disposables.add(new FileService());
+        let finish!: () => void;
+        let settled = false;
+        disposables.add(
+            files.onWillActivateFileSystemProvider((e) => {
+                e.join(
+                    new Promise<void>((resolve) => {
+                        finish = resolve;
+                    }),
+                );
+                e.join(Promise.reject(new Error("activate() threw")));
+            }),
+        );
+        const read = rejection(files.readFile(lazy("/a"))).finally(() => (settled = true));
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(settled).toBe(false);
+
+        finish();
+
+        const error = await read;
+        expect(isFileOperationError(error, FileOperationResult.Unavailable)).toBe(true);
+        expect((error as Error).message).toBe('no file system provider for scheme "lazy"');
+        // The activation is over: later calls don't wait for anything.
+        await expect(files.activateProvider("lazy")).resolves.toBeUndefined();
+    });
+
+    it("a scheme with a provider doesn't wait for its participants (file)", async () => {
+        const { files } = setup();
+        disposables.add(
+            files.onWillActivateFileSystemProvider((e) => {
+                e.join(new Promise<void>(() => undefined));
+            }),
+        );
+
+        await files.writeFile(mem("/a"), bytes("x"));
+        await expect(files.activateProvider("mem")).resolves.toBeUndefined();
     });
 });
 
