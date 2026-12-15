@@ -8065,5 +8065,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-15-f6edbdb75429.json",
+    "generatedAt": "2026-12-15T11:19:47.356Z",
+    "commit": "f6edbdb75429",
+    "binaryVersion": "nightly-f6edbdb",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
