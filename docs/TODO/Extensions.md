@@ -32,6 +32,8 @@
   не отдаём, вариант (б) эпика #1377).
 - [x] Встроенный `json-language-features` эталона (#1412): подсказки, hover и диагностика по JSON-схеме, формат,
   символы, свёртка, цвета, `JSON: Sort Document`, загрузка http-схем с кэшем → [StockExtensions.md](../arch/StockExtensions.md#json-встроенный-vscodejson-language-features).
+- [x] `contributes.jsonValidation` расширений (#1413): схемы стоковых (Claude Code, prettier, markdownlint,
+  basedpyright) на своих файлах; ключи настроек редактора — только в своих `settings.json`.
 - [ ] Запись настройки в секцию языка (`WorkspaceConfiguration.update(…, overrideInLanguage)`) — пока отказ.
 - [ ] `menus.commandPalette` стоковых расширений: фильтр палитры есть, но включён только у встроенных
   (`extensionMenuContributor.ts`). Включить для всех — после ключей, которые читают их `when`
@@ -46,7 +48,7 @@
 
 - [ ] `colors`
 - [ ] `debuggers`, `breakpoints`, `problemMatchers`, `problemPatterns` — потребители уже есть (отладка, задачи), читают секции как `unknown`
-- [ ] `jsonValidation`
+- [ ] `jsonValidation` — читает клиент json-language-features (#1413); типа и проверки точки вклада с сообщениями эталона нет
 - [ ] `terminal` (`profiles` читает `terminalExtensionPoints.ts`), `walkthroughs`
 - [ ] `notebooks`, `notebookRenderer`
 - [ ] `customEditors`, `authentication`, `resourceLabelFormatters`

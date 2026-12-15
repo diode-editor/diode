@@ -100,6 +100,40 @@ describe("diode-settings — key completion in settings.json", () => {
         }
     });
 
+    it("suggests keys only in the editor's own settings files, not in another tool's settings.json", async () => {
+        const harness = await createExtensionTestHarness({
+            activateEvents: [],
+            extensions: [settingsExtension()],
+        });
+        try {
+            await harness.host.activateByEvent("onLanguage:json");
+            await settle();
+            const keysIn = async (name: string, languageId: string): Promise<boolean> => {
+                const file = await openDocument(harness, name, SETTINGS_TEXT);
+                const { items } = await provideCompletions(harness, { ...file, ...SETTINGS_POSITION, languageId });
+                return items.some((item) => item.label === "editor.tabSize");
+            };
+            const own = [
+                "user-data/User/settings.json",
+                "user-data/User/profiles/work/settings.json",
+                "project/.diode/settings.json",
+                "project/.vscode/settings.json",
+            ];
+            for (const name of own) {
+                expect({ name, json: await keysIn(name, "json"), jsonc: await keysIn(name, "jsonc") }).toEqual({
+                    name,
+                    json: true,
+                    jsonc: true,
+                });
+            }
+            for (const name of ["project/.claude/settings.json", "project/foo/settings.json", "settings.json"]) {
+                expect({ name, keys: await keysIn(name, "jsonc") }).toEqual({ name, keys: false });
+            }
+        } finally {
+            await harness.dispose();
+        }
+    });
+
     it("for non-settings JSON the selector does not match → []", async () => {
         const harness = await createExtensionTestHarness({
             activateEvents: [],
