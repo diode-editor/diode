@@ -629,7 +629,7 @@ export function createWorkspace(
     async function openAfterActivation(uri: Uri): Promise<vscode.TextDocument> {
         const opened = await rpc.request("workspace.openTextDocument", { uri: uri.toString() });
         // The main side already holds the provider's resource: `editor.didOpen` came before the answer.
-        const live = opened === null ? undefined : registry.get(Uri.parse(opened.uri));
+        const live = opened ? registry.get(Uri.parse(opened.uri)) : undefined;
         if (live !== undefined && !live.isClosed) return live;
         // Above the sync limit there is no live document: the usual load reads it through the provider.
         if (fsProviders.get(uri.scheme) !== undefined) return loadDocument(uri, undefined);
