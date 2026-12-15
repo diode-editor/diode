@@ -177,7 +177,8 @@ export class EditorGroupComponent extends Component {
         const editors = this.group.getPanes();
         const labels = computeTabLabels(editors, (editor) => this.editorService.displayName(editor));
         const tabs: TabInfo[] = editors.map((editor, i) => {
-            const fi = this.icons.fileIcon(this.editorService.displayName(editor));
+            // By the resource's own name: a formatted `a.ts (1a2b3c4)` is still a TypeScript file.
+            const fi = this.icons.fileIcon(editor.label);
             return {
                 label: labels[i],
                 // An empty icon drops the column and its gap.

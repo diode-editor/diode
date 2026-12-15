@@ -3,7 +3,8 @@
 Часть архитектуры Diode — обзорная карта в [../ARCHITECTURE.md](../ARCHITECTURE.md).
 
 Загрузка VS Code-совместимых расширений. Сейчас поддержаны `contributes.languages`,
-`contributes.grammars`, `contributes.themes` и
+`contributes.grammars`, `contributes.themes`, `contributes.resourceLabelFormatters` (имя вкладки ресурса чужой
+схемы, «Сервис меток» ниже) и
 `contributes.semanticTokenTypes`/`semanticTokenModifiers`/`semanticTokenScopes` (классификация
 семантических токенов, `registerExtensionSemanticTokens`) для builtin (`extensions/` — 48 языковых
 паков из microsoft/vscode, импорт verbatim скриптом с пином тега) и user-расширений
@@ -826,8 +827,8 @@
   субпроцессе идёт к хосту, как файл (`workspace.openTextDocument` → `openTextDocumentWithoutEditor`
   → `holdProvided`): хост держит модель в `fileModelsWithoutEditor`, `editor.didOpen` уходит до
   ответа, и документ живой; ресурса нет — субпроцесс читает провайдер сам и отказывает его ошибкой.
-  Заголовок вкладки — basename пути (`TextEditorPane.label`), одноимённые различаются хвостом папок,
-  а у не-`file` ресурса в хвосте есть схема (`tabLabels.ts`). `canRestore` знает схемы провайдеров:
+  Заголовок вкладки — basename пути (`TextEditorPane.label`) или имя из `resourceLabelFormatters` расширения
+  (ниже), одноимённые различаются хвостом папок, а у не-`file` ресурса в хвосте есть схема (`tabLabels.ts`). `canRestore` знает схемы провайдеров:
   история и Back возвращают закрытую вкладку, пока провайдер зарегистрирован.
   Ещё один потребитель — сторона диффа (`openDiffPair.resolveSide`: пишущая схема — сторона `shared` под
   настоящим uri, та же модель, что у вкладки, read-only — снимок, как прежде); на этом стоит предложенный дифф Claude Code
@@ -835,6 +836,26 @@
   дифф-вкладки едут в снимке полосы (`IWireTabSnapshot.sideEditors`) и становятся
   `visibleTextEditors` — по ним расширение ставит свой when-ключ. `TextDocument.save()` — тот же
   `workspace.save`, что у `workspace.save(uri)`.
+- **Сервис меток и `contributes.resourceLabelFormatters` (#1410).** `ILabelService`
+  (`platform/label/common/label.ts`) и `LabelService` (`workbench/services/label/common/labelService.ts`) — эталонный
+  `labelService.ts`, только то, что нужно вкладке: `findFormatting` (схема; без `authority` — запасной, `priority`
+  перебивает; glob `authority` без регистра, длиннее шаблон — главнее, при равной длине — с `priority`) и
+  `formatUri` (`${scheme}`, `${authority}`, `${authoritySuffix}`, `${path}` со `stripPathSegments`/
+  `stripPathStartingSeparator`, `${query.<ключ>}` из JSON-`query`; `normalizeDriveLetter`, `tildify`,
+  `authorityPrefix`, `separator`), имя — basename метки по `separator`. Прочие `${…}` остаются в метке как
+  написаны: регулярка эталона их не ловит. Только posix (Windows у diode нет). Без формата `getUriBasenameLabel`
+  отдаёт `undefined`, и имя остаётся своё, поэтому `getPathLabel`, относительных меток и `workspaceSuffix` нет.
+  Регистрирует вклады `registerResourceLabelFormatters` в `workbenchStartup.ts` рядом с остальными точками вклада:
+  элемент без строковых `scheme` или `formatting.label` пропускается с ошибкой в лог расширений (эталон
+  подставил бы `${authority}${path}`, но его схема требует оба поля), `separator` по умолчанию `/`. Вклады на
+  `file` и `untitled` не регистрируются (предупреждение в лог) — вкладки файлов своё имя не меняют. Включение,
+  отключение и удаление расширения перезагружают окно, так что форматы живут столько же. Потребитель один —
+  `EditorService.displayName`: текстовая вкладка без своей метки (`labelOverride`) берёт имя из сервиса. Отсюда
+  же имя берут полоса вкладок, Ctrl+Tab, Open Editors, quick open открытых редакторов и `Tab.label` в
+  `window.tabGroups` — у эталона все они зовут `EditorInput.getName()`. Иконка вкладки — по `pane.label`, то есть
+  по имени файла: `a.ts (1a2b3c4)` остаётся TypeScript. Заголовок окна, breadcrumbs, история quick open и
+  `resourceUri` в `showQuickPick` сервис не зовут ([TODO](../TODO/Extensions.md)). Стоковая приёмка — GitLens
+  ([StockExtensions.md](StockExtensions.md)).
 - **`workspace.fs` на схеме провайдера (#1406):** все девять методов идут провайдеру прямо в
   субпроцессе, **без RPC** — провайдеры всех расширений и диск живут в одном процессе. Эталон
   (`ExtHostConsumerFileSystem`) ходит в main thread за `rename`/`copy` и за операциями read-only

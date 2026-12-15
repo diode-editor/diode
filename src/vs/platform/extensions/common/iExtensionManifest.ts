@@ -105,6 +105,12 @@ export interface IExtensionContributions {
      */
     readonly viewsWelcome?: unknown;
 
+    /**
+     * `[{ scheme, authority?, priority?, formatting }]`: how a scheme's resources are named. Foreign data — the
+     * registrar (`services/label/common/labelService.ts`) validates it.
+     */
+    readonly resourceLabelFormatters?: unknown;
+
     /** `[{ language?, path }]`. Foreign data — `SnippetsService.registerExtensionSnippets` validates it. */
     readonly snippets?: unknown;
 
