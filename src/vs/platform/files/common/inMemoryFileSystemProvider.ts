@@ -23,7 +23,7 @@ const ROOT = "/";
 
 /** Ignores the scheme. Modification time is a monotonic counter: the etag changes on every write, even within a millisecond. */
 export class InMemoryFileSystemProvider implements IFileSystemProvider {
-    public readonly capabilities = FileSystemProviderCapabilities.None;
+    public readonly capabilities: FileSystemProviderCapabilities = FileSystemProviderCapabilities.None;
     public readonly onDidChangeFile: Event<readonly Uri[]> = Event.None;
 
     private readonly entries = new Map<string, IEntry>([[ROOT, directory(0)]]);

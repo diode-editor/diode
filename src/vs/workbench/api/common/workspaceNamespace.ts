@@ -603,21 +603,18 @@ export function createWorkspace(
         if (open !== undefined && !open.isClosed) {
             // Upstream `ensureDocumentData`: another encoding goes to the main side.
             if (requestedEncoding === undefined || open.encoding === requestedEncoding) return open;
-        } else if (uri.scheme === "untitled" || uri.scheme === "file") {
+        } else if (uri.scheme === "untitled" || uri.scheme === "file" || fsProviders.get(uri.scheme) !== undefined) {
             // As upstream's document map: what opens now is a new document, a held closed one stays closed.
             registry.forget(uri);
         }
 
         if (uri.scheme === "untitled") return loadDocument(uri, requestedEncoding);
 
-        const isVirtual = contentProviders.has(uri.scheme);
+        // Upstream: a file system provider wins over a content provider of the same scheme, and its resource is a
+        // live document the main side holds, as a file's. The encoding is the BOM's, otherwise utf-8 (out of scope).
+        if (fsProviders.get(uri.scheme) !== undefined) return loadDocument(uri, undefined);
 
-        if (isVirtual) return openVirtualDocument(uri);
-
-        const fsProvider = fsProviders.get(uri.scheme);
-        if (fsProvider !== undefined) {
-            return ephemeralDocumentOfBytes(uri, Buffer.from(await fsProvider.readFile(uri)), requestedEncoding);
-        }
+        if (contentProviders.has(uri.scheme)) return openVirtualDocument(uri);
 
         // For non-file schemes `fsPath` is not a path; do not pass it to node:fs.
         if (uri.scheme !== "file") throw FileSystemError.Unavailable(uri);
@@ -656,8 +653,13 @@ export function createWorkspace(
         const live = registry.get(opened ? Uri.parse(opened.uri) : uri);
         if (live !== undefined && !live.isClosed) return live;
 
-        // No live document: not a readable file (the read reports why) or above the sync limit.
-        return ephemeralDocumentOfBytes(uri, await ctx.disk.readFile(uri.fsPath), encoding);
+        // No live document: not a readable resource (the read reports why) or above the sync limit.
+        const fsProvider = fsProviders.get(uri.scheme);
+        const bytes =
+            fsProvider === undefined
+                ? await ctx.disk.readFile(uri.fsPath)
+                : Buffer.from(await fsProvider.readFile(uri));
+        return ephemeralDocumentOfBytes(uri, bytes, encoding);
     }
 
     async function ephemeralDocumentOfBytes(

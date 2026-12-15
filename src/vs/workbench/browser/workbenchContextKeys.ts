@@ -28,6 +28,8 @@ import { HistoryServiceDIToken } from "../services/history/browser/historyServic
 import type { KeybindingDispatcher } from "../services/keybinding/browser/keybindingDispatcher.ts";
 import { KeybindingDispatcherDIToken } from "../services/keybinding/browser/keybindingDispatcher.ts";
 
+import { isTextEditorPane } from "./parts/editor/textEditorPane.ts";
+
 export const WorkbenchContextKeysDIToken = token<WorkbenchContextKeys>("WorkbenchContextKeys");
 
 /**
@@ -118,8 +120,14 @@ export class WorkbenchContextKeys extends Disposable {
             this.groups.activeGroup === this.groups.groups[this.groups.groups.length - 1],
         );
         this.contextKeys.set("activeEditorGroupLocked", this.groups.activeGroup.isLocked);
-        // Upstream key: everything but an untitled buffer can be reverted; ours — a tab on a file on disk.
-        this.contextKeys.set("activeEditorCanRevert", this.groups.activeGroup.activePane?.uri.scheme === "file");
+        // Upstream key: everything but an untitled buffer can be reverted; ours — a tab on a file, on disk or of an
+        // extension's file system provider.
+        const activePane = this.groups.activeGroup.activePane;
+        this.contextKeys.set(
+            "activeEditorCanRevert",
+            activePane?.uri.scheme === "file" ||
+                (isTextEditorPane(activePane) && activePane.fileModel?.isProvided === true),
+        );
         this.contextKeys.set("terminalFocus", active instanceof TerminalViewElement);
         // Upstream name. Overlays (palette, dialogs, menus) live outside the part, so they read false.
         this.contextKeys.set(

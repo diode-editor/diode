@@ -1,5 +1,7 @@
 import * as path from "node:path";
 
+import type { Uri } from "../../../../base/common/uri.ts";
+
 import type { IEditorPane } from "./iEditorPane.ts";
 
 /**
@@ -27,21 +29,11 @@ export function computeTabLabels(
     const labels = [...names];
     for (const indices of groups.values()) {
         if (indices.length < 2) continue;
-        const dirs = indices.map((i) => {
-            const uri = editors[i].uri;
-            // Gate on the scheme, not on "path is non-empty": fsPath of a non-file scheme
-            // returns garbage instead of throwing.
-            /* v8 ignore start -- defensive: only files can share a displayName */
-            // Stryker disable next-line ConditionalExpression,ArrayDeclaration: unreachable for the same reason as for coverage
-            if (uri.scheme !== "file") return [];
-            /* v8 ignore stop */
-            // The path is already absolute: Uri.file goes through path.resolve.
-            return path.dirname(uri.fsPath).split(path.sep).filter(Boolean);
-        });
+        const dirs = indices.map((i) => folderSegments(editors[i].uri));
         const maxK = Math.max(0, ...dirs.map((d) => d.length));
         indices.forEach((editorIndex, a) => {
-            // Same-named files always differ by path (openFile dedupes), so the loop finds
-            // a unique tail by k = maxK at the latest.
+            // Same-named resources usually differ by path (a group dedupes by uri), so the loop finds a unique tail
+            // by k = maxK at the latest; ones that differ only past the path (a query) keep the bare name.
             for (let k = 1; k <= maxK; k++) {
                 const mine = dirs[a].slice(-k).join(path.sep);
                 const collision = dirs.some((d, b) => b !== a && d.slice(-k).join(path.sep) === mine);
@@ -54,4 +46,15 @@ export function computeTabLabels(
     }
     // Appended after the distinguishing suffix: same-named files are told apart by path, not by deletion.
     return labels.map((label, i) => (editors[i].isOrphaned === true ? label + DELETED_TAB_SUFFIX : label));
+}
+
+/**
+ * The folders of the resource's path, outermost first. A non-file resource starts with its scheme: when the whole
+ * path matches a file's (`file:///x/a.txt` and `memfs:/x/a.txt`), the scheme is what tells them apart. Gated on the
+ * scheme, not on "path is non-empty": `fsPath` of a non-file scheme returns garbage instead of throwing.
+ */
+function folderSegments(uri: Uri): string[] {
+    // The path is already absolute: Uri.file goes through path.resolve.
+    if (uri.scheme === "file") return path.dirname(uri.fsPath).split(path.sep).filter(Boolean);
+    return [`${uri.scheme}:`, ...uri.path.split("/").slice(0, -1).filter(Boolean)];
 }

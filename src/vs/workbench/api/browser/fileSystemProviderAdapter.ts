@@ -63,7 +63,7 @@ export class FileSystemProviderAdapter extends Disposable {
     private registerScheme(scheme: string, readonly: boolean): IDisposable {
         const provider: IFileSystemProvider = {
             capabilities: readonly ? FileSystemProviderCapabilities.Readonly : FileSystemProviderCapabilities.None,
-            readFile: (uri) => this.bridge.readProvidedFile(uri),
+            readFile: (uri) => this.bridge.readProvidedFile(uri).catch(rethrowAsFileOperationError),
             onDidChangeFile: (cb) =>
                 this.bridge.onDidChangeProvidedFile((uris) => {
                     const mine = uris.filter((uri: Uri) => uri.scheme === scheme);
@@ -80,7 +80,10 @@ export class FileSystemProviderAdapter extends Disposable {
                 }
                 return stat;
             },
-            writeFile: async (uri, content) => this.bridge.writeProvidedFile(uri, await joinFileWriteContent(content)),
+            writeFile: async (uri, content) =>
+                this.bridge
+                    .writeProvidedFile(uri, await joinFileWriteContent(content))
+                    .catch(rethrowAsFileOperationError),
         });
     }
 
@@ -88,4 +91,18 @@ export class FileSystemProviderAdapter extends Disposable {
         for (const entry of this.registrations.values()) entry.registration.dispose();
         this.registrations.clear();
     }
+}
+
+/** Upstream `FileSystemProviderErrorCode` by the `code` of the extension's `FileSystemError`, which the RPC carries. */
+const RESULT_BY_PROVIDER_CODE: ReadonlyMap<unknown, FileOperationResult> = new Map([
+    ["FileNotFound", FileOperationResult.NotFound],
+    ["FileIsADirectory", FileOperationResult.IsDirectory],
+    ["NoPermissions", FileOperationResult.PermissionDenied],
+]);
+
+/** The message stays the provider's: it is the reason the user reads. Any other error goes on as it came. */
+function rethrowAsFileOperationError(error: unknown): never {
+    const result = RESULT_BY_PROVIDER_CODE.get((Object(error) as { code?: unknown }).code);
+    if (result === undefined) throw error;
+    throw new FileOperationError((error as Error).message, result);
 }

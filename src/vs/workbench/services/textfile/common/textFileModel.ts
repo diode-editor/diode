@@ -40,6 +40,7 @@ import {
 import {
     etag,
     FileOperationResult,
+    FileSystemProviderCapabilities,
     type IFileService,
     type IFileStat,
     isFileOperationError,
@@ -598,6 +599,7 @@ export class TextFileModel extends BaseTextEditorModel {
             throw new Error(`TextFileModel.openProvided: expected a provider resource, got ${uri.scheme}:`);
         }
         this.uriValue = uri;
+        this.readonlyFileSystem = this.files.hasCapability(uri, FileSystemProviderCapabilities.Readonly);
         this.applyProvided(bytes);
         this.decideLargeFile();
         this.providedWatch = this.files.onDidFilesChange((uris) => {
@@ -605,7 +607,8 @@ export class TextFileModel extends BaseTextEditorModel {
         });
     }
 
-    private get isProvided(): boolean {
+    /** A resource of an extension's FS provider ({@link openProvided}). */
+    public get isProvided(): boolean {
         return this.providedWatch !== null;
     }
 
@@ -626,15 +629,33 @@ export class TextFileModel extends BaseTextEditorModel {
         let bytes: Uint8Array;
         try {
             bytes = (await this.files.readFile(this.uriValue)).value;
-        } catch {
+        } catch (error) {
+            // Upstream: the model of a resource its provider no longer has is orphaned; the text stays.
+            if (generation === this.loadGeneration && isFileOperationError(error, FileOperationResult.NotFound)) {
+                this.setOrphaned(true);
+            }
             return;
         }
         if (generation !== this.loadGeneration) return;
+        // Back again: the event that brought it reloads the clean buffer as any change does.
+        this.setOrphaned(false);
         if (decodeBufferByBOM(Buffer.from(bytes)).text === this.doc.serialize()) return;
         if (this.isModified) {
             this.setDiskConflict(true);
             return;
         }
+        this.applyProvided(bytes);
+        this.fireDiskStateChange();
+    }
+
+    /** Upstream `TextFileEditorModel.revert`: the resource is read again and replaces the buffer, edits or not. */
+    private async revertProvided(): Promise<void> {
+        // Stryker disable next-line UpdateOperator: see readDiskBytes
+        const generation = ++this.loadGeneration;
+        const bytes = (await this.files.readFile(this.uriValue)).value;
+        if (generation !== this.loadGeneration) return;
+        this.setDiskConflict(false);
+        this.setOrphaned(false);
         this.applyProvided(bytes);
         this.fireDiskStateChange();
     }
@@ -731,12 +752,13 @@ export class TextFileModel extends BaseTextEditorModel {
         // A document on disk cannot be modified, so the file already holds its text: writing it back would
         // stream the whole file through one buffer for nothing.
         if (this.isOnDisk) return "saved";
-        // A provider resource has no snapshot: its conflict is raised by the reload.
         // Stryker disable next-line ConditionalExpression: equivalent, since without a file `diskStat` is empty and a "no file" stat does not differ from it
         if (options?.overwrite !== true && filePath !== null && this.hasExternalChange(filePath)) {
             this.setDiskConflict(true);
             return "conflict";
         }
+        // A provider resource has no snapshot: its conflict is raised by the reload, and only Overwrite writes past it.
+        if (options?.overwrite !== true && this.isProvided && this.diskConflictValue) return "conflict";
         const participation = this.saveParticipant?.participate(this) ?? null;
         if (participation !== null) await participation;
         // The snapshot is the saved state: edits typed while the bytes stream to disk stay unsaved.
@@ -772,6 +794,10 @@ export class TextFileModel extends BaseTextEditorModel {
     }
 
     public revertToDisk(): boolean {
+        if (this.isProvided) {
+            this.revertProvided().catch(onUnexpectedError);
+            return true;
+        }
         if (this.filePath === null) return false;
         this.loadDocumentFromDisk(this.filePath);
         return true;
@@ -834,6 +860,7 @@ export class TextFileModel extends BaseTextEditorModel {
         this.hasAssociatedResource = false;
         this.providedWatch?.dispose();
         this.providedWatch = null;
+        this.readonlyFileSystem = false;
         const participation = this.saveParticipant?.participate(this) ?? null;
         if (participation !== null) await participation;
         const savedAlternativeVersion = this.doc.alternativeVersionId;

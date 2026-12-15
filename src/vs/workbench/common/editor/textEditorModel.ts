@@ -117,6 +117,17 @@ export abstract class BaseTextEditorModel extends Disposable {
         return this.tooLargeForTokenization;
     }
 
+    /**
+     * The resource's file system is read-only (upstream `FileSystemProviderCapabilities.Readonly`): every tab of the
+     * model is read-only, and nothing in the session makes it editable (upstream `filesConfigurationService.isReadonly`).
+     */
+    public get isReadonlyFileSystem(): boolean {
+        return this.readonlyFileSystem;
+    }
+
+    /** Set by a subclass that opens a resource of a file system provider. */
+    protected readonlyFileSystem = false;
+
     /** A subclass decides on load; the mode never turns on later (as upstream). */
     protected markTooLargeForTokenization(): void {
         this.tooLargeForTokenization = true;

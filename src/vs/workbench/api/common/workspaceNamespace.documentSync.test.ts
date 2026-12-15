@@ -488,3 +488,28 @@ describe("WorkspaceNamespace — rootPath", () => {
         expect(workspace.rootPath).toBe(Uri.file("/repo").fsPath);
     });
 });
+
+describe("WorkspaceNamespace — openTextDocument after a close", () => {
+    it("a file system provider's resource reopens as a new document; the extension's old one stays closed", async () => {
+        const { stub, workspace } = makeCtx();
+        workspace.registerFileSystemProvider("memfs", {
+            onDidChangeFile: () => ({ dispose: () => undefined }),
+        } as unknown as vscode.FileSystemProvider);
+        const uri = "memfs:/a.txt";
+        stub.fire("editor.didOpen", openParams({ uri }));
+        const old = workspace.textDocuments[0];
+        stub.fire("editor.didClose", { uri });
+        // The main side opens the resource again before it answers.
+        stub.responder = (method) => {
+            if (method !== "workspace.openTextDocument") return undefined;
+            stub.fire("editor.didOpen", openParams({ uri, version: 2 }));
+            return { uri };
+        };
+
+        const reopened = await workspace.openTextDocument(Uri.parse(uri) as unknown as vscode.Uri);
+
+        expect(reopened).not.toBe(old);
+        expect(reopened.isClosed).toBe(false);
+        expect(old.isClosed).toBe(true);
+    });
+});
