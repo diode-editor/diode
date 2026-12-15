@@ -79,6 +79,7 @@ export class FileService extends Disposable implements IFileService {
     public activateProvider(scheme: string): Promise<void> {
         let activation = this.activations.get(scheme);
         if (activation === undefined) {
+            // Stryker disable next-line ArrayDeclaration: equivalent: allSettled settles a seeded non-promise at once, as it does an empty list
             const joiners: Promise<void>[] = [];
             this.onWillActivateFileSystemProviderEmitter.fire({
                 scheme,
