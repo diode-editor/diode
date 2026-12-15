@@ -33,6 +33,7 @@ import {
     DisposableImpl,
     EndOfLine,
     EventEmitter,
+    FilePermission,
     FileSystemError,
     TextDocumentSaveReason,
     TextEdit,
@@ -221,8 +222,8 @@ export function createWorkspace(
         const p: { uri?: unknown } = params;
         const { uri, provider } = providedResource("workspace.fs.stat", p.uri);
         try {
-            const { type, ctime, mtime, size } = await provider.stat(uri);
-            return { type, ctime, mtime, size };
+            const { type, ctime, mtime, size, permissions } = await provider.stat(uri);
+            return { type, ctime, mtime, size, ...(permissions === FilePermission.Readonly ? { permissions } : {}) };
         } catch (error) {
             if (error instanceof Error && (error as { code?: unknown }).code === "FileNotFound") return null;
             throw error;

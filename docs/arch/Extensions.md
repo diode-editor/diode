@@ -818,6 +818,21 @@
   `WorkspaceEdit` в неё отказывают. Ресурс, которого у провайдера больше нет (`NotFound` при
   перечитывании), помечает модель orphaned — вкладка ` (deleted)`, текст остаётся; успешное чтение
   снимает пометку. «File: Revert File» перечитывает ресурс у провайдера.
+- **Read-only отдельного файла (`FilePermission.Readonly`, #1409).** Пишущая схема помечает один файл
+  `stat.permissions`. В субпроцессе `workspace.fs.stat` отдаёт расширению ровно `1` или `undefined`
+  (маска, `0`, мусор → `undefined`, на `file` всегда `undefined`, как `ExtHostConsumerFileSystem`), а
+  ответ хосту `workspace.fs.stat` везёт `permissions`, только когда оно ровно `1` (`parseWireFileStat`
+  прочее выбрасывает). В ядре `IStat.permissions`, `IFileStat.readonly`; `FileService.writeFile`/`del`
+  такого файла отказывают `PermissionDenied` «Unable to modify read-only file '<uri>'» до провайдера
+  (эталон `throwIfFileIsReadonly`). Модель берёт флаг из `readFile` при открытии и перечитывании
+  (`isReadonlyByStat`, событие только на переходе); вкладка открывается read-only и следует переходам,
+  но, в отличие от read-only схемы, переключатель сессии её снимает, и перечитывание с теми же правами
+  его не сбрасывает (эталон: переключатель главнее stat). `TextDocument.save`/`workspace.save` такой
+  модели ничего не пишут и отдают `false` (без событий сохранения), `WorkspaceEdit` в неё без вкладки
+  отказывает. Ctrl+S во вкладке, снятой переключателем, доходит до `writeFile` и получает отказ:
+  тост «Failed to save '<имя>': <причина>» (эталон `genericSaveError`; так теперь показывается любая
+  ошибка сохранения из Ctrl+S), вкладка остаётся грязной. `workspace.fs.writeFile`/`delete` из
+  расширения права не проверяют, как потребитель эталона.
 - **Вкладка ресурса провайдера (#1407).** `EditorService.openUri`: схема, у которой в `IFileService`
   есть провайдер, открывается через `acquireProvided` обычной вкладкой над общей моделью — раньше
   content provider'а той же схемы, как `textEditorService.createTextEditor` эталона. Отказ чтения —

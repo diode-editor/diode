@@ -64,6 +64,7 @@ export abstract class BaseTextEditorModel extends Disposable {
     private readonly onDidChangeContentEmitter = this.register(new Emitter<void>());
     private readonly onDidChangeTooLargeForTokenizationEmitter = this.register(new Emitter<void>());
     private readonly onDidMarkSavedEmitter = this.register(new Emitter<void>());
+    private readonly onDidChangeReadonlyByStatEmitter = this.register(new Emitter<void>());
     /**
      * Upstream `TextModel._isTooLargeForTokenization`: decided once, when the file is first loaded
      * (`largeFileOptimizations` and the thresholds), and kept through reloads — "permanently respect this
@@ -127,6 +128,25 @@ export abstract class BaseTextEditorModel extends Disposable {
 
     /** Set by a subclass that opens a resource of a file system provider. */
     protected readonlyFileSystem = false;
+
+    /**
+     * The provider's stat marks this one file read-only (upstream `FilePermission.Readonly`): its tabs open read-only,
+     * but unlike {@link isReadonlyFileSystem} the session toggle may make a tab editable (upstream `isReadonly`).
+     */
+    public get isReadonlyByStat(): boolean {
+        return this.readonlyByStat;
+    }
+
+    private readonlyByStat = false;
+
+    /** Only a transition: a reload with the same permissions keeps what the user toggled in the tab. */
+    public readonly onDidChangeReadonlyByStat = this.onDidChangeReadonlyByStatEmitter.event;
+
+    protected setReadonlyByStat(value: boolean): void {
+        if (this.readonlyByStat === value) return;
+        this.readonlyByStat = value;
+        this.onDidChangeReadonlyByStatEmitter.fire();
+    }
 
     /** A subclass decides on load; the mode never turns on later (as upstream). */
     protected markTooLargeForTokenization(): void {

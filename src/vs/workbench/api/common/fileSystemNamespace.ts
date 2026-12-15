@@ -7,7 +7,7 @@ import { UriUtils } from "../../../base/common/uri.ts";
 import type { IDiskFileSystem } from "./extHostDisk.ts";
 import { asFileSystemError, readonlyError, resourceForError } from "./fileSystemErrors.ts";
 import { diskBackend, type IFileSystemBackend, mkdirp, providerBackend, transfer } from "./fileSystemTransfer.ts";
-import { FileSystemError } from "./vscodeTypes.ts";
+import { FilePermission, FileSystemError } from "./vscodeTypes.ts";
 
 /**
  * `file` goes straight to the subprocess disk, no RPC: the file lives on the same machine and
@@ -160,7 +160,14 @@ export function createFileSystemNamespace(
     }
 
     return {
-        stat: async (uri) => await mapErrors(() => backendOf(uri).stat(uri)),
+        // Upstream: only exactly `Readonly` reaches the extension; a mask or an internal flag reads as none.
+        stat: async (uri) => {
+            const stat = await mapErrors(() => backendOf(uri).stat(uri));
+            return {
+                ...stat,
+                permissions: stat.permissions === FilePermission.Readonly ? FilePermission.Readonly : undefined,
+            };
+        },
         readFile: async (uri) => await mapErrors(() => backendOf(uri).readFile(uri)),
         // A copy: the extension may mutate the result, the provider's data must not change.
         readDirectory: async (uri) => await mapErrors(async () => [...(await backendOf(uri).readDirectory(uri))]),

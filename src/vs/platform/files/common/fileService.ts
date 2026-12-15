@@ -8,6 +8,7 @@ import {
     FileOperation,
     FileOperationError,
     FileOperationResult,
+    FilePermission,
     FileSystemProviderCapabilities,
     FileType,
     type FileWriteContent,
@@ -160,6 +161,7 @@ export class FileService extends Disposable implements IFileService {
             } catch (e) {
                 if (!isFileOperationError(e, FileOperationResult.NotFound)) throw e;
             }
+            if (existing !== undefined) throwIfFileIsReadonly(resource, existing);
             if (options.etag !== undefined && existing !== undefined && etag(existing) !== options.etag) {
                 throw new FileOperationError(
                     `'${resource.toString()}' was modified on disk since it was read`,
@@ -189,6 +191,7 @@ export class FileService extends Disposable implements IFileService {
     public async del(resource: Uri, options: IDeleteOptions = {}): Promise<void> {
         const provider = await this.writable(resource, "delete");
         if (provider.delete === undefined) throw unavailable("delete", resource);
+        if (provider.stat !== undefined) throwIfFileIsReadonly(resource, await provider.stat(resource));
         const useTrash = options.useTrash === true;
         if (useTrash && (provider.capabilities & FileSystemProviderCapabilities.Trash) === 0) {
             throw unavailable("trash", resource);
@@ -253,7 +256,22 @@ function toFileStat(resource: Uri, stat: IStat): IFileStat {
         isFile: (stat.type & FileType.File) !== 0,
         isDirectory: (stat.type & FileType.Directory) !== 0,
         isSymbolicLink: (stat.type & FileType.SymbolicLink) !== 0,
+        readonly: isReadonlyStat(stat),
     };
+}
+
+function isReadonlyStat(stat: IStat): boolean {
+    return ((stat.permissions ?? 0) & FilePermission.Readonly) !== 0;
+}
+
+/** Upstream: a file its provider marked read-only is not written or deleted, the provider is not called. */
+function throwIfFileIsReadonly(resource: Uri, stat: IStat): void {
+    if (isReadonlyStat(stat)) {
+        throw new FileOperationError(
+            `Unable to modify read-only file '${resource.toString(true)}'`,
+            FileOperationResult.PermissionDenied,
+        );
+    }
 }
 
 function checkLimit(resource: Uri, size: number, limit: number | undefined): void {

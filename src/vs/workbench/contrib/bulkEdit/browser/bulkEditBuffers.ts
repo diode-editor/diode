@@ -49,7 +49,9 @@ export class BulkEditBuffers implements IBulkEditBuffers {
             }
             const model = this.models.get(uri);
             if (model === null) return null;
-            if (model.isTooLargeForTokenization || model.isReadonlyFileSystem) return "read-only";
+            if (model.isTooLargeForTokenization || model.isReadonlyFileSystem || model.isReadonlyByStat) {
+                return "read-only";
+            }
             // A document extensions opened without a tab is live. Otherwise the model belongs to someone else (a diff
             // side): there is no way to route the edit there, and writing past it is not allowed — buffer and file would diverge.
             return this.editors.getFileModelsWithoutEditor().includes(model) ? this.modelBuffer(model) : "read-only";

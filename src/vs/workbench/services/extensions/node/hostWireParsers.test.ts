@@ -211,6 +211,18 @@ describe("parseWireFileStat", () => {
         expect(parseWireFileStat(null)).toBeNull();
     });
 
+    it("permissions travel only when exactly Readonly; anything else is dropped, the file stays writable", () => {
+        expect(parseWireFileStat({ type: 1, mtime: 7, size: 3, permissions: 1 })).toEqual({
+            type: 1,
+            mtime: 7,
+            size: 3,
+            permissions: 1,
+        });
+        for (const permissions of [0, 5, "1", null, true]) {
+            expect(parseWireFileStat({ type: 1, mtime: 7, size: 3, permissions })).toEqual({ type: 1, mtime: 7, size: 3 });
+        }
+    });
+
     it.each([undefined, 42, "string", { type: 1, mtime: 1 }, { type: "1", mtime: 1, size: 1 }])(
         "foreign shape (%s) throws",
         (raw) => {

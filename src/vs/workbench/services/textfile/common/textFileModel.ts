@@ -41,6 +41,7 @@ import {
     etag,
     FileOperationResult,
     FileSystemProviderCapabilities,
+    type IFileContent,
     type IFileService,
     type IFileStat,
     isFileOperationError,
@@ -594,13 +595,14 @@ export class TextFileModel extends BaseTextEditorModel {
      * a file like upstream. The caller reads the bytes: provider reads are async, while the
      * model is born in the registry synchronously.
      */
-    public openProvided(uri: Uri, bytes: Uint8Array): void {
+    public openProvided(uri: Uri, content: Pick<IFileContent, "value" | "readonly">): void {
         if (uri.scheme === "file" || uri.scheme === "untitled") {
             throw new Error(`TextFileModel.openProvided: expected a provider resource, got ${uri.scheme}:`);
         }
         this.uriValue = uri;
         this.readonlyFileSystem = this.files.hasCapability(uri, FileSystemProviderCapabilities.Readonly);
-        this.applyProvided(bytes);
+        this.setReadonlyByStat(content.readonly);
+        this.applyProvided(content.value);
         this.decideLargeFile();
         this.providedWatch = this.files.onDidFilesChange((uris) => {
             if (uris.some((changed) => changed.toString() === uri.toString())) void this.reloadProvided();
@@ -626,9 +628,9 @@ export class TextFileModel extends BaseTextEditorModel {
     private async reloadProvided(): Promise<void> {
         // Stryker disable next-line UpdateOperator: see readDiskBytes
         const generation = ++this.loadGeneration;
-        let bytes: Uint8Array;
+        let content: IFileContent;
         try {
-            bytes = (await this.files.readFile(this.uriValue)).value;
+            content = await this.files.readFile(this.uriValue);
         } catch (error) {
             // Upstream: the model of a resource its provider no longer has is orphaned; the text stays.
             if (generation === this.loadGeneration && isFileOperationError(error, FileOperationResult.NotFound)) {
@@ -639,6 +641,9 @@ export class TextFileModel extends BaseTextEditorModel {
         if (generation !== this.loadGeneration) return;
         // Back again: the event that brought it reloads the clean buffer as any change does.
         this.setOrphaned(false);
+        // The provider may flip the permissions alone (`Changed` with the same text).
+        this.setReadonlyByStat(content.readonly);
+        const bytes = content.value;
         if (decodeBufferByBOM(Buffer.from(bytes)).text === this.doc.serialize()) return;
         if (this.isModified) {
             this.setDiskConflict(true);

@@ -6,6 +6,7 @@ import {
     DecorationRangeBehavior,
     EndOfLine,
     FileDecoration,
+    FilePermission,
     FileType,
     FoldingRange,
     FoldingRangeKind,
@@ -35,6 +36,10 @@ describe("VscodeTypes — enums", () => {
         expect(FileType.File).toBe(1);
         expect(FileType.Directory).toBe(2);
         expect(FileType.SymbolicLink).toBe(64);
+    });
+
+    it("FilePermission", () => {
+        expect(FilePermission.Readonly).toBe(1);
     });
 
     it("CompletionItemKind spot-check", () => {

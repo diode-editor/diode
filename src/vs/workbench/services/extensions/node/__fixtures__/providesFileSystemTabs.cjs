@@ -8,6 +8,8 @@
  * - `both:` a file system provider and a `TextDocumentContentProvider` of the same scheme, with different texts.
  * `memfs.seed` lays out the files, `memfs.touch`/`memfs.remove` change them behind the editor's back and fire
  * `onDidChangeFile`; the `fsTab.*` commands drive the API an extension would and report what it saw.
+ * `memfs.lock`/`memfs.unlock` (#1409) give one file `FilePermission.Readonly` in its stat, or take it away, and fire
+ * `Changed`; `/locked.txt` is seeded locked.
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -15,7 +17,7 @@ exports.activate = function activate(context) {
         return new TextEncoder().encode(text);
     };
 
-    function memoryProvider(files, emitter) {
+    function memoryProvider(files, emitter, locked) {
         return {
             onDidChangeFile: emitter.event,
             watch: function () {
@@ -24,7 +26,9 @@ exports.activate = function activate(context) {
             stat: function (uri) {
                 const data = files.get(uri.path);
                 if (data === undefined) throw vscode.FileSystemError.FileNotFound(uri);
-                return { type: vscode.FileType.File, ctime: 0, mtime: 0, size: data.length };
+                const stat = { type: vscode.FileType.File, ctime: 0, mtime: 0, size: data.length };
+                if (locked !== undefined && locked.has(uri.path)) stat.permissions = vscode.FilePermission.Readonly;
+                return stat;
             },
             readDirectory: function () {
                 return [];
@@ -39,6 +43,7 @@ exports.activate = function activate(context) {
                 return data;
             },
             writeFile: function (uri, content) {
+                writes.push(uri.path);
                 if (uri.path === "/refuse.txt") throw vscode.FileSystemError.NoPermissions("the provider refuses the write");
                 files.set(uri.path, content);
                 emitter.fire([{ type: vscode.FileChangeType.Changed, uri: uri }]);
@@ -52,6 +57,9 @@ exports.activate = function activate(context) {
 
     const memfs = new Map();
     const memfsChanges = new vscode.EventEmitter();
+    const memfsLocked = new Set();
+    /** Every `writeFile` that reached a provider, by path. */
+    const writes = [];
     const rofs = new Map([["/readme.md", encode("# Read me\n")]]);
     const both = new Map([["/x.txt", encode("from the file system\n")]]);
 
@@ -64,7 +72,7 @@ exports.activate = function activate(context) {
     /** A document the extension keeps a reference to across its close. */
     let kept;
     context.subscriptions.push(
-        vscode.workspace.registerFileSystemProvider("memfs", memoryProvider(memfs, memfsChanges), {
+        vscode.workspace.registerFileSystemProvider("memfs", memoryProvider(memfs, memfsChanges, memfsLocked), {
             isCaseSensitive: true,
         }),
         vscode.workspace.registerFileSystemProvider("rofs", memoryProvider(rofs, new vscode.EventEmitter()), {
@@ -92,6 +100,26 @@ exports.activate = function activate(context) {
             memfs.set("/other/a.txt", encode("other\n"));
             memfs.set("/b.ts", encode("const b = 1;\n"));
             memfs.set("/refuse.txt", encode("keep\n"));
+            memfs.set("/locked.txt", encode("locked\n"));
+            memfsLocked.add("/locked.txt");
+        }),
+        vscode.commands.registerCommand("memfs.lock", function (path) {
+            memfsLocked.add(path);
+            memfsChanges.fire([{ type: vscode.FileChangeType.Changed, uri: at(path) }]);
+        }),
+        vscode.commands.registerCommand("memfs.unlock", function (path) {
+            memfsLocked.delete(path);
+            memfsChanges.fire([{ type: vscode.FileChangeType.Changed, uri: at(path) }]);
+        }),
+        vscode.commands.registerCommand("memfs.writes", function () {
+            return writes.slice();
+        }),
+        vscode.commands.registerCommand("fsTab.writeFs", function (uri, text) {
+            return vscode.workspace.fs.writeFile(vscode.Uri.parse(uri), encode(text));
+        }),
+        vscode.commands.registerCommand("fsTab.stat", async function (uri) {
+            const stat = await vscode.workspace.fs.stat(vscode.Uri.parse(uri));
+            return { permissions: stat.permissions === undefined ? "none" : stat.permissions };
         }),
         vscode.commands.registerCommand("memfs.read", function (path) {
             const data = memfs.get(path);

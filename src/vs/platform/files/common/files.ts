@@ -23,12 +23,18 @@ export enum FileSystemProviderCapabilities {
     FileReadStream = 8,
 }
 
+/** Upstream `FilePermission`: a provider marks one file of a writable scheme read-only. */
+export enum FilePermission {
+    Readonly = 1,
+}
+
 export interface IStat {
     readonly type: FileType;
     /** Milliseconds. */
     readonly mtime: number;
     /** Bytes. */
     readonly size: number;
+    readonly permissions?: FilePermission;
 }
 
 export interface IFileStat extends IStat {
@@ -38,6 +44,8 @@ export interface IFileStat extends IStat {
     readonly isFile: boolean;
     readonly isDirectory: boolean;
     readonly isSymbolicLink: boolean;
+    /** The stat's {@link FilePermission.Readonly}: writing or deleting the file is refused. */
+    readonly readonly: boolean;
 }
 
 export interface IFileStatChild {

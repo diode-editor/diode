@@ -2120,12 +2120,10 @@
       "class": "ok"
     },
     "FilePermission": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FilePermission.Readonly": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FileRenameEvent.files": {
       "class": "ok"
@@ -2137,8 +2135,7 @@
       "class": "ok"
     },
     "FileStat.permissions": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FileStat.size": {
       "class": "ok"

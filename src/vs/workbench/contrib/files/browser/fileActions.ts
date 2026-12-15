@@ -25,6 +25,7 @@ import type { EditorGroup } from "../../../services/editor/browser/editorGroupMo
 import { EditorGroupsServiceDIToken } from "../../../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
+import type { SaveOutcome } from "../../../services/textfile/common/textFileModel.ts";
 
 import { FileOperationsServiceDIToken } from "./fileOperationsService.ts";
 import { OPEN_EDITORS_VIEW_ID } from "./openEditorsView.ts";
@@ -121,7 +122,19 @@ async function saveDirtyEditorsOfGroups(accessor: ServiceAccessor, groups: reado
 
 async function saveEditor(accessor: ServiceAccessor, editor: TextEditorPane): Promise<void> {
     const editorService = accessor.get(EditorServiceDIToken);
-    const outcome = await editor.save();
+    let outcome: SaveOutcome;
+    try {
+        outcome = await editor.save();
+    } catch (error) {
+        // Upstream `genericSaveError`: the tab stays dirty, the reason is the file service's.
+        accessor.get(NotificationServiceDIToken).show({
+            severity: "error",
+            message: `Failed to save '${editor.label}': ${error instanceof Error ? error.message : String(error)}`,
+            modal: false,
+            items: [],
+        });
+        return;
+    }
     if (outcome === "no-file") {
         await saveEditorAs(accessor, editor);
         return;
