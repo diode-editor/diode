@@ -10,6 +10,15 @@ import { MemFsProvider } from "./memFsProviderFixture.ts";
 const u = (p: string) => Uri.parse(`memfs:${p}`) as never;
 const bytes = (s: string) => new TextEncoder().encode(s);
 
+function codeOf(call: () => void): string | undefined {
+    try {
+        call();
+    } catch (err) {
+        return (err as { code?: string }).code;
+    }
+    return undefined;
+}
+
 describe("MemFsProvider", () => {
     it("lists the root and refuses to list a file", () => {
         const mem = new MemFsProvider().seed("/a.txt", "/d/");
@@ -17,18 +26,34 @@ describe("MemFsProvider", () => {
             ["a.txt", FileType.File],
             ["d", FileType.Directory],
         ]);
-        expect(() => mem.readDirectory(u("/a.txt"))).toThrow(expect.objectContaining({ code: "FileNotADirectory" }));
+        expect(
+            codeOf(() => {
+                mem.readDirectory(u("/a.txt"));
+            }),
+        ).toBe("FileNotADirectory");
     });
 
     it("refuses to create an existing folder or one without a parent", () => {
         const mem = new MemFsProvider().seed("/d/");
-        expect(() => mem.createDirectory(u("/d"))).toThrow(expect.objectContaining({ code: "FileExists" }));
-        expect(() => mem.createDirectory(u("/x/y"))).toThrow(expect.objectContaining({ code: "FileNotFound" }));
+        expect(
+            codeOf(() => {
+                mem.createDirectory(u("/d"));
+            }),
+        ).toBe("FileExists");
+        expect(
+            codeOf(() => {
+                mem.createDirectory(u("/x/y"));
+            }),
+        ).toBe("FileNotFound");
     });
 
     it("reads files only, read() of a folder is undefined", () => {
         const mem = new MemFsProvider().seed("/d/");
-        expect(() => mem.readFile(u("/d"))).toThrow(expect.objectContaining({ code: "FileIsADirectory" }));
+        expect(
+            codeOf(() => {
+                mem.readFile(u("/d"));
+            }),
+        ).toBe("FileIsADirectory");
         expect(mem.read("/d")).toBeUndefined();
     });
 
@@ -36,17 +61,27 @@ describe("MemFsProvider", () => {
         const mem = new MemFsProvider().seed("/a.txt");
         const write = (p: string, create: boolean, overwrite: boolean) =>
             mem.writeFile(u(p), bytes("x"), { create, overwrite });
-        expect(() => write("/new.txt", false, true)).toThrow(expect.objectContaining({ code: "FileNotFound" }));
-        expect(() => write("/a.txt", true, false)).toThrow(expect.objectContaining({ code: "FileExists" }));
+        expect(
+            codeOf(() => {
+                write("/new.txt", false, true);
+            }),
+        ).toBe("FileNotFound");
+        expect(
+            codeOf(() => {
+                write("/a.txt", true, false);
+            }),
+        ).toBe("FileExists");
         write("/a.txt", false, true);
         expect(mem.read("/a.txt")).toBe("x");
     });
 
     it("renames onto an existing target only with overwrite", () => {
         const mem = new MemFsProvider().seed("/a.txt", "/b.txt");
-        expect(() => mem.rename(u("/a.txt"), u("/b.txt"), { overwrite: false })).toThrow(
-            expect.objectContaining({ code: "FileExists" }),
-        );
+        expect(
+            codeOf(() => {
+                mem.rename(u("/a.txt"), u("/b.txt"), { overwrite: false });
+            }),
+        ).toBe("FileExists");
         mem.rename(u("/a.txt"), u("/b.txt"), { overwrite: true });
         expect(mem.tree()).toEqual(["/", "/b.txt"]);
         expect(mem.read("/b.txt")).toBe("</a.txt>");
@@ -54,6 +89,9 @@ describe("MemFsProvider", () => {
 
     it("onDidChangeFile subscribes to nothing", () => {
         const mem = new MemFsProvider();
-        expect(() => mem.onDidChangeFile(() => undefined).dispose()).not.toThrow();
+        const subscription = mem.onDidChangeFile(() => undefined);
+        expect(() => {
+            subscription.dispose();
+        }).not.toThrow();
     });
 });
