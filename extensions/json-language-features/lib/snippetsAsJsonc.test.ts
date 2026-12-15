@@ -18,6 +18,6 @@ describe("snippetsAsJsonc", () => {
 
         expect(snippetsAsJsonc(json)).toBe(json);
         expect(snippetsAsJsonc(other)).toBe(other);
-        expect(snippetsAsJsonc(undefined)).toBeUndefined();
+        expect(snippetsAsJsonc<unknown>(null)).toBeNull();
     });
 });
