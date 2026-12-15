@@ -588,6 +588,29 @@ describe("EditorService", () => {
             expect(ctrl.collectDirty()).toHaveLength(2);
         });
 
+        it("includeUntitled: an untitled buffer with a path is written there, no dialog", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            const target = path.join(tmpDir, "kept.txt");
+            await ctrl.openUri(ctrl.createUntitled({ uri: Uri.parse(`untitled:${target}`), content: "body", associated: true }));
+
+            await expect(ctrl.saveAll({ includeUntitled: true })).resolves.toBe(true);
+
+            expect(fs.readFileSync(target, "utf8")).toBe("body");
+            expect(dialog.shown).toEqual([]);
+        });
+
+        it("an untitled editor closed before its turn is skipped: no dialog, nothing to fail", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            ctrl.newUntitled();
+            const closed = ctrl.getActiveEditor()!;
+            await ctrl.closeEditor(ctrl.editorGroups.activeGroup, closed);
+
+            await expect(ctrl.saveUntitledEditors([closed])).resolves.toBe(true);
+            expect(dialog.shown).toEqual([]);
+        });
+
         it("includeUntitled: a failed write is logged and gives false", async () => {
             const logger = createLoggerSpy();
             const target = path.join(tmpDir, "missing", "one.txt");

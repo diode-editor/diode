@@ -7,6 +7,7 @@ import { fileDialogDriver } from "../../../TestUtils/fileDialogDriver.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { MenuId } from "../../platform/actions/common/menuId.ts";
 import { MenuServiceDIToken } from "../../platform/actions/common/menuService.ts";
+import { ContextKeyServiceDIToken } from "../../platform/contextkey/common/contextKeyService.ts";
 import { EditorGroupsServiceDIToken } from "../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
 
@@ -68,6 +69,10 @@ describe("Workbench — Save All", () => {
         dialog.key("Enter");
         await vi.waitFor(() => {
             expect(fs.readFileSync(target, "utf-8")).toBe("draft");
+        });
+        // The tab is a file now: keys like `activeEditorCanRevert` are recomputed after the write, not only on focus.
+        await vi.waitFor(() => {
+            expect(h.container.get(ContextKeyServiceDIToken).get("activeEditorCanRevert")).toBe(true);
         });
     });
 
