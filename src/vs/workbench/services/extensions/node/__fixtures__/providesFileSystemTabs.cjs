@@ -61,6 +61,8 @@ exports.activate = function activate(context) {
 
     const saveEvents = [];
     const openedDocuments = [];
+    /** A document the extension keeps a reference to across its close. */
+    let kept;
     context.subscriptions.push(
         vscode.workspace.registerFileSystemProvider("memfs", memoryProvider(memfs, memfsChanges), {
             isCaseSensitive: true,
@@ -146,6 +148,16 @@ exports.activate = function activate(context) {
                 return candidate.uri.toString() === uri;
             });
             return document === undefined ? null : { text: document.getText(), isDirty: document.isDirty };
+        }),
+        vscode.commands.registerCommand("fsTab.keep", function (uri) {
+            kept = vscode.workspace.textDocuments.find(function (candidate) {
+                return candidate.uri.toString() === uri;
+            });
+            return kept !== undefined;
+        }),
+        vscode.commands.registerCommand("fsTab.reopenKept", async function () {
+            const document = await vscode.workspace.openTextDocument(kept.uri);
+            return { same: document === kept, keptClosed: kept.isClosed, isClosed: document.isClosed };
         }),
         vscode.commands.registerCommand("fsTab.insert", function (uri, text) {
             const edit = new vscode.WorkspaceEdit();

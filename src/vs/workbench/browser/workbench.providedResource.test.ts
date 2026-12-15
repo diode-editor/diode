@@ -139,6 +139,21 @@ describe("Workbench — a resource of an extension's file system provider opens 
         expect(h.container.get(TextFileModelServiceDIToken).get(uri)).toBeNull();
     });
 
+    it("an extension's document without a tab holds the model; an unreadable or unserved resource is refused", async () => {
+        await expect(editors().openTextDocumentWithoutEditor(memfs("/folder/a.txt"))).resolves.toBe(true);
+        await expect(editors().openTextDocumentWithoutEditor(memfs("/missing.txt"))).resolves.toBe(false);
+        await expect(
+            editors().openTextDocumentWithoutEditor(Uri.from({ scheme: "nofs", path: "/a.txt" })),
+        ).resolves.toBe(false);
+
+        expect(
+            editors()
+                .getFileModelsWithoutEditor()
+                .map((model) => model.uri.toString()),
+        ).toEqual(["memfs:/folder/a.txt"]);
+        expect(editors().editorGroups.activeGroup.editorCount).toBe(0);
+    });
+
     it("same-named tabs are told apart by their folders", async () => {
         await open(memfs("/folder/a.txt"));
         await open(memfs("/other/a.txt"));

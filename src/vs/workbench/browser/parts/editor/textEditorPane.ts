@@ -132,9 +132,9 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
     public get label(): string {
         if (this.labelOverride !== null) return this.labelOverride;
         const uri = this.model.uri;
-        // Any other scheme (an untitled buffer with a whole path, an extension's provider resource) is named by the
+        // Any scheme (a file, an untitled buffer with a whole path, an extension's provider resource) is named by the
         // basename of its path, as upstream `labelService.getUriBasenameLabel`.
-        return uri.scheme === "file" ? path.basename(uri.fsPath) : path.posix.basename(uri.path);
+        return path.posix.basename(uri.path);
     }
 
     public get fileName(): string | null {

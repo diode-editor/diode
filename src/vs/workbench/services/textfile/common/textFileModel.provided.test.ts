@@ -4,7 +4,7 @@ import { settle } from "../../../../../TestUtils/timing.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
-import type { IProviderWriteOptions } from "../../../../platform/files/common/files.ts";
+import { FileSystemProviderCapabilities, type IProviderWriteOptions } from "../../../../platform/files/common/files.ts";
 import { FileService } from "../../../../platform/files/common/fileService.ts";
 import { NULL_FILE_WATCHER } from "../../../../platform/files/common/iFileWatcher.ts";
 import { InMemoryFileSystemProvider } from "../../../../platform/files/common/inMemoryFileSystemProvider.ts";
@@ -23,6 +23,7 @@ class ChangeFiringProvider extends InMemoryFileSystemProvider {
     public writes = 0;
     public failReads = false;
     public hold: Promise<void> | null = null;
+    public statHold: Promise<void> | null = null;
 
     public override async writeFile(resource: Uri, content: Uint8Array, options?: IProviderWriteOptions) {
         this.writes++;
@@ -45,6 +46,20 @@ class ChangeFiringProvider extends InMemoryFileSystemProvider {
         if (hold !== null) await hold;
         return bytes;
     }
+
+    /** A held stat looks at once and answers, the stat or the failure, on release. */
+    public override async stat(resource: Uri) {
+        const hold = this.statHold;
+        try {
+            return await super.stat(resource);
+        } finally {
+            if (hold !== null) await hold;
+        }
+    }
+}
+
+class ReadonlyProvider extends InMemoryFileSystemProvider {
+    public override readonly capabilities: FileSystemProviderCapabilities = FileSystemProviderCapabilities.Readonly;
 }
 
 const SCHEME = "_claude_fs_right";
@@ -217,6 +232,41 @@ describe("TextFileModel — file system provider resource", () => {
         expect(rejections).toEqual([]);
         expect(model.getText()).toBe("proposed\n");
         expect(model.hasDiskConflict).toBe(false);
+        // Only NotFound means the provider lost it.
+        expect(model.isOrphaned).toBe(false);
+    });
+
+    it("a slow reread that found nothing does not orphan the model a later reread found", async () => {
+        const model = await open();
+        let release = () => {};
+        provider.statHold = new Promise((resolve) => (release = resolve));
+        await provider.delete(right, { recursive: false });
+        provider.fireChange([right]);
+        await settle();
+        provider.statHold = null;
+
+        await provider.writeFile(right, encode("back\n"));
+        await settle();
+        release();
+        await settle();
+
+        expect(model.getText()).toBe("back\n");
+        expect(model.isOrphaned).toBe(false);
+    });
+
+    it("Save As to disk makes a read-only provider's resource an editable file", async () => {
+        const rofs = new ReadonlyProvider();
+        files.registerProvider("rofs", rofs);
+        files.registerProvider("file", new InMemoryFileSystemProvider());
+        const uri = Uri.from({ scheme: "rofs", path: "/a.ts" });
+        await rofs.writeFile(uri, encode("locked\n"));
+        const { model } = await service.acquireProvided(uri);
+        expect(model.isReadonlyFileSystem).toBe(true);
+
+        await model.saveAs("/copy.ts");
+
+        expect(model.uri.toString()).toBe("file:///copy.ts");
+        expect(model.isReadonlyFileSystem).toBe(false);
     });
 
     it("a slow reread does not overwrite a later one", async () => {
@@ -242,7 +292,7 @@ describe("TextFileModel — file system provider resource", () => {
         let diskEvents = 0;
         model.onDidChangeDiskState(() => diskEvents++);
 
-        model.revertToDisk();
+        expect(model.revertToDisk()).toBe(true);
         model.revertToDisk();
         await settle();
 

@@ -110,6 +110,19 @@ describe("ExtensionHost — a resource of an extension's file system provider as
         await expect(run("fsTab.saveEvents")).resolves.toEqual(["will memfs:/folder/a.txt", "did memfs:/folder/a.txt"]);
     });
 
+    it("after its tab closes, openTextDocument gives a new document; the extension's old one stays closed", async () => {
+        await run("fsTab.open", "memfs:/folder/a.txt");
+        await vi.waitFor(async () => {
+            await expect(run("fsTab.keep", "memfs:/folder/a.txt")).resolves.toBe(true);
+        });
+        await harness.group.closeAllEditors(harness.group.editorGroups.activeGroup);
+        await vi.waitFor(async () => {
+            await expect(run("fsTab.document", "memfs:/folder/a.txt")).resolves.toBeNull();
+        });
+
+        await expect(run("fsTab.reopenKept")).resolves.toEqual({ same: false, keptClosed: true, isClosed: false });
+    });
+
     it("the tab and the extension's document are one: an edit in the tab is the document's text", async () => {
         await run("fsTab.open", "memfs:/folder/a.txt");
         active()?.typeText("Z");

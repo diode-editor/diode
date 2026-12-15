@@ -750,9 +750,11 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         return uri.scheme === "file" ? this.holdFile(uri) : null;
     }
 
-    /** Upstream `$tryOpenDocument` on a provider scheme: the model the tabs share, held like a file's; unreadable — `false`. */
+    /**
+     * Upstream `$tryOpenDocument` on a provider scheme: the model the tabs share, held like a file's; unreadable or
+     * without a provider — `false`.
+     */
     private async holdProvided(uri: Uri): Promise<boolean> {
-        if (!this.files.hasProvider(uri)) return false;
         let reference: ITextFileModelReference;
         try {
             reference = await this.textFileModels.acquireProvided(uri);
