@@ -1248,7 +1248,9 @@
   канарейки `legacyStreamResumeShim.canary.test.ts` (Node починил сам): шим, обе установки,
   канарейки и интеграционные тесты `extensionHost.legacyStreamResumeShim.test.ts` /
   `runAsNode.legacyStreamResumeShim.test.ts` (они краснеют, `hang`, если убрать установку из своей
-  точки входа).
+  точки входа). Граница: у `worker_threads` Worker свой `Readable.prototype`, распаковка внутри
+  воркера по-прежнему виснет (проверил тестировщик #1376). Среди расширений из исследования никто не
+  распаковывает в воркере; появится такое — ставить шим и в воркер (`--require` в его `execArgv`).
 - **Каталоги хранения (`ExtensionContext.globalStorageUri` / `storageUri` / `logUri` +
   депрекейтнутые строковые близнецы):** корни даёт ХОСТ — раскладку user-data знает приложение, и
   субпроцессу её не выдумывать. Опция `ExtensionHost.storageHomes` — **ленивый** провайдер
