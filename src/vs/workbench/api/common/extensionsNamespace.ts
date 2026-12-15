@@ -28,9 +28,9 @@ const EXTENSION_ID_ALIASES: ReadonlyMap<string, string> = new Map([
     ["vscode.typescript-language-features", "diode.diode-lsp-typescript"],
 ]);
 
-/** Everything an extension reads about another except whether it is active. */
+/** An update changes the version and the install folder (`<id>-<version>`); activity is not part of it. */
 function identityOf(description: IWireExtensionDescription): string {
-    return JSON.stringify([description.id, description.extensionPath, description.packageJSON]);
+    return JSON.stringify([description.id, description.extensionPath, description.packageJSON.version]);
 }
 
 export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamespace {

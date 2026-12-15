@@ -181,24 +181,18 @@ describe("extensionsNamespace", () => {
         });
         expect(fired).toBe(2);
         expect(extensions.getExtension("pub.one")?.packageJSON).toEqual({ name: "pub.one", version: "2.0.0" });
-        stub.fire("extensions.catalog", {
+        const moved = {
             extensions: [
                 description("pub.one", {
                     extensionPath: "/ext/pub.one-2.0.0",
                     packageJSON: { name: "pub.one", version: "2.0.0" },
                 }),
             ],
-        });
+        };
+        stub.fire("extensions.catalog", moved);
         expect(fired).toBe(3);
         // The same catalog again is no change.
-        stub.fire("extensions.catalog", {
-            extensions: [
-                description("pub.one", {
-                    extensionPath: "/ext/pub.one-2.0.0",
-                    packageJSON: { name: "pub.one", version: "2.0.0" },
-                }),
-            ],
-        });
+        stub.fire("extensions.catalog", moved);
         expect(fired).toBe(3);
     });
 

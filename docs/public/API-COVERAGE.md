@@ -204,7 +204,7 @@ unless a selection touches it; the test items of the line come first, as in VS C
 | --- | :-: | --- |
 | `getExtension` | ✅ | the real catalog entry (id, `extensionUri`/`extensionPath`, `packageJSON`, a live `isActive`, the `exports` of an active extension); ids are compared case-insensitively; correct already in `activate()`. `vscode.typescript-language-features` answers with Diode's built-in TypeScript extension (`id` stays `diode.diode-lsp-typescript`, `all` has no second entry), unless the real one is installed |
 | `all` | ✅ | every installed extension, declarative ones (language packs without `main`) included; the proposed `allAcrossExtensionHosts` is the same list (one extension host), `isFromDifferentExtensionHost` is `false` |
-| `onDidChange` | ✅ | fires when an extension is added or removed, and when one is updated in place (another manifest or folder under the same id), as in VS Code; not on activation |
+| `onDidChange` | ✅ | fires when an extension is added or removed, and when one is updated in place (another version or folder under the same id), as in VS Code; not on activation |
 
 ## vscode.tasks
 

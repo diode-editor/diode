@@ -4,18 +4,19 @@ import * as path from "node:path";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { provideCompletions } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { BASEDPYRIGHT_ID } from "../../../../../TestUtils/basedpyrightFixture.ts";
+import { registrationFromInstalled } from "../../../../../TestUtils/installedExtensionRegistration.ts";
 import {
     buildJsonLanguageFeatures,
+    completesOnce,
     type IJsonDocument,
     markerMessagesOnce,
     openJsonDocument,
-    until,
 } from "../../../../../TestUtils/JsonLanguageFeaturesHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { PRETTIER_ID } from "../../../../../TestUtils/prettierFixture.ts";
 import { fetchStockVsix } from "../../../../../TestUtils/stockVsix.ts";
 import { installVsix } from "../../../../platform/extensionManagement/node/extensionInstaller.ts";
-import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
 
 import type { IExtensionRegistration } from "./iExtensionEntry.ts";
 
@@ -24,8 +25,6 @@ import type { IExtensionRegistration } from "./iExtensionEntry.ts";
 // The extensions are never activated: their schemas don't need their code.
 
 const MARKDOWNLINT_ID = "DavidAnson.vscode-markdownlint";
-const PRETTIER_ID = "esbenp.prettier-vscode";
-const BASEDPYRIGHT_ID = "detachhead.basedpyright";
 
 describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — jsonValidation of stock extensions", () => {
     const extensionsDir = fs.mkdtempSync(path.join(os.tmpdir(), "diode-vsix-"));
@@ -35,20 +34,13 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — jsonValidation of stock 
     beforeAll(buildJsonLanguageFeatures, 120_000);
 
     beforeAll(async () => {
-        for (const stockId of [MARKDOWNLINT_ID, PRETTIER_ID, BASEDPYRIGHT_ID]) {
-            const { id, version } = await installVsix((await fetchStockVsix(stockId)).vsixPath, extensionsDir);
-            const installRoot = path.join(extensionsDir, `${id}-${version}`);
-            const manifest = JSON.parse(
-                fs.readFileSync(path.join(installRoot, "package.json"), "utf8"),
-            ) as IExtensionManifest;
-            installed.set(stockId, {
-                id,
-                manifest,
-                mainPath: path.resolve(installRoot, manifest.main ?? "extension.js"),
-                extensionPath: installRoot,
-                activationEvents: [],
-            });
-        }
+        await Promise.all(
+            [MARKDOWNLINT_ID, PRETTIER_ID, BASEDPYRIGHT_ID].map(async (stockId) => {
+                const { id, version } = await installVsix((await fetchStockVsix(stockId)).vsixPath, extensionsDir);
+                const registration = await registrationFromInstalled(extensionsDir, id, version);
+                installed.set(stockId, { ...registration, activationEvents: [] });
+            }),
+        );
     }, 300_000);
 
     afterAll(() => {
@@ -65,13 +57,6 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — jsonValidation of stock 
             beforeActivation: (harness) => harness.host.registerExtension(installed.get(stockId)!),
         });
         return json;
-    }
-
-    async function completesOnce(doc: IJsonDocument, line: number, character: number, label: string): Promise<void> {
-        await until(`completion of ${label}`, async () => {
-            const { items } = await provideCompletions(doc.harness, doc.at(line, character));
-            return items.some((item) => item.label === label);
-        });
     }
 
     it("markdownlint: `.markdownlint.json` completes rules and marks a wrong value", { timeout: 60_000 }, async () => {

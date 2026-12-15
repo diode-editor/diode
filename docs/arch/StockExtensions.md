@@ -781,7 +781,7 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
   `contributes.html.customData`).
 - **`contributes.jsonValidation` расширений** (#1413). Механизм — клиент эталона: ассоциации из
   `extensions.allAcrossExtensionHosts[].packageJSON`, пересчёт на `extensions.onDidChange`. Наша часть —
-  `onDidChange` стреляет на любую дельту каталога (id, корень, манифест — `extensionsNamespace.ts`), как эталонный
+  `onDidChange` стреляет на любую дельту каталога (id, корень, версия — `extensionsNamespace.ts`), как эталонный
   `deltaExtensions`: обновление тем же id подменяет схему. Установка и удаление в приложении, как у любого
   расширения, вступают после Reload Window; в хосте регистрация на лету схему приносит и уносит (герметичный тест).
   Проверены на стоке (`extensionHost.jsonLsp.stockJsonValidation.test.ts`, скип в оффлайне):

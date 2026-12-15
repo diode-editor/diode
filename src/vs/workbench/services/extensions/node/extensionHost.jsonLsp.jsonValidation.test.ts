@@ -9,8 +9,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { provideCompletions } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import {
     buildJsonLanguageFeatures,
+    completesOnce,
     type IJsonDocument,
     type IOpenJsonOptions,
+    labelsAt,
     markerMessagesOnce,
     openJsonDocument,
     until,
@@ -86,15 +88,6 @@ describe("ExtensionHost — built-in JSON language features: contributes.jsonVal
         return json;
     }
 
-    async function labelsAt(doc: IJsonDocument, line: number, character: number): Promise<string[]> {
-        const { items } = await provideCompletions(doc.harness, doc.at(line, character));
-        return items.map((item) => item.label);
-    }
-
-    async function completesOnce(doc: IJsonDocument, line: number, character: number, label: string): Promise<void> {
-        await until(`completion of ${label}`, async () => (await labelsAt(doc, line, character)).includes(label));
-    }
-
     it(
         "installing an extension brings its schema to the open file, uninstalling takes it away",
         { timeout: 90_000 },
@@ -161,10 +154,11 @@ describe("ExtensionHost — built-in JSON language features: contributes.jsonVal
         expect(await markerMessagesOnce(doc, "Incorrect type")).toEqual(['Incorrect type. Expected "boolean".']);
         expect(requests).toEqual(["/remote-schema.json"]);
         await until("the schema status", () =>
-            Promise.resolve([...items.values()].some((item) => item.text === "Schema validated")),
-        );
-        expect([...items.values()].find((item) => item.text === "Schema validated")?.detail).toBe(
-            "JSON schema configured",
+            Promise.resolve(
+                [...items.values()].some(
+                    (item) => item.text === "Schema validated" && item.detail === "JSON schema configured",
+                ),
+            ),
         );
     });
 
