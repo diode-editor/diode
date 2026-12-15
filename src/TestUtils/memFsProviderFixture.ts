@@ -81,7 +81,7 @@ export class MemFsProvider implements vscode.FileSystemProvider {
         this.entries.set(uri.path, { type: FileType.Directory });
     }
 
-    public readFile(uri: vscode.Uri): Uint8Array {
+    public readFile(uri: vscode.Uri): Uint8Array | Thenable<Uint8Array> {
         this.calls.push(`readFile ${uri.path}`);
         const e = this.get(uri);
         if (e.type !== FileType.File) throw FileSystemError.FileIsADirectory(uri);
