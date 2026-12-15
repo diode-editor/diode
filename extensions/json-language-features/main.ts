@@ -20,6 +20,7 @@ import {
 } from "./client/src/jsonClient.ts";
 import { JSONSchemaCache } from "./client/src/node/schemaCache.ts";
 import { dropSchemasUnder, SCHEMA_ASSOCIATIONS_METHOD } from "./lib/schemaAssociations.ts";
+import { DID_OPEN_METHOD, snippetsAsJsonc } from "./lib/snippetsAsJsonc.ts";
 
 /** The bundle is unpacked when extensions start; the first json document can activate the client before that ends. */
 const BUNDLED_WAIT_MS = 5_000;
@@ -44,6 +45,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
                 ...clientOptions.middleware,
                 sendNotification: (type, next, params) => {
                     const method = typeof type === "string" ? type : type.method;
+                    if (method === DID_OPEN_METHOD) return next(type, snippetsAsJsonc(params));
                     if (method !== SCHEMA_ASSOCIATIONS_METHOD || !Array.isArray(params)) return next(type, params);
                     const { kept, dropped } = dropSchemasUnder(params as ISchemaAssociation[], missingExtensionRoots());
                     if (dropped.length > 0) {

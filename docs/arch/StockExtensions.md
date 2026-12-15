@@ -785,6 +785,10 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
   он не трогает; ключи подсказывает `diode-settings`, рядом бессхемный `$schema` сервера. Наблюдатель клиента на
   `vscode://schemas-associations/` инертный: `createFileSystemWatcher` с не-`file` базой без провайдера ФС ничего не
   смотрит, как эталон (раньше смотрел `fsPath` на диске).
+- **Сниппеты как `jsonc` (отступление).** Комментарии в файлах сниппетов эталон пропускает схемой сниппетов ядра
+  (`allowComments`), а сервер сам разрешает их только языку `jsonc`. Схем ядра нет, поэтому `main.ts` в `didOpen`
+  называет серверу документ `snippets` языком `jsonc` (`lib/snippetsAsJsonc.ts`): шаблон `Configure Snippets` из
+  одних комментариев без ошибок, висячая запятая — предупреждение, как в `settings.json`. Редактор язык не меняет.
 - **`json.schemaDownload.enable: false`.** Ошибку загрузки клиент эталона убирает из маркеров, поэтому его quick fix
   «Enable Schema Downloading...» не к чему прицепить; настройку предлагает элемент языкового статуса «Schema download
   issue» (так и в VS Code).
