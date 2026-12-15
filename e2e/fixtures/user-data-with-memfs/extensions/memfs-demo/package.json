@@ -1,7 +1,7 @@
 {
     "name": "memfs-demo",
     "displayName": "MemFS Demo",
-    "description": "In-memory file system providers after vscode-extension-samples fsprovider-sample: a writable memfs: and a read-only rofs:, whose resources open as ordinary tabs.",
+    "description": "In-memory file system providers after vscode-extension-samples fsprovider-sample: a writable memfs: and a read-only rofs:, active only once one of their resources is opened (onFileSystem:<scheme>).",
     "version": "0.0.1",
     "publisher": "test",
     "main": "./extension.js",
@@ -9,14 +9,7 @@
         "vscode": "^1.0.0"
     },
     "activationEvents": [
-        "*"
-    ],
-    "contributes": {
-        "commands": [
-            {
-                "command": "memfsDemo.open",
-                "title": "MemFS Demo: Open Files"
-            }
-        ]
-    }
+        "onFileSystem:memfs",
+        "onFileSystem:rofs"
+    ]
 }

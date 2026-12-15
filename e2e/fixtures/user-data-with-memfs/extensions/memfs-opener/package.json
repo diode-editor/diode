@@ -1,0 +1,22 @@
+{
+    "name": "memfs-opener",
+    "displayName": "MemFS Opener",
+    "description": "Opens resources of memfs-demo's schemes before memfs-demo is active: the open activates it and waits.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "*"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "memfsDemo.open",
+                "title": "MemFS Demo: Open Files"
+            }
+        ]
+    }
+}
