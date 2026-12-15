@@ -88,3 +88,19 @@ describe("createNodeFindFilesScanner", () => {
         await expect(scanner.readDirectory(path.join(import.meta.dirname, "no-such-directory"))).resolves.toEqual([]);
     });
 });
+
+describe("createNodeExtHostDisk — createDirectory", () => {
+    it("a file at the path → FileExists naming the path (workspace.fs stats first, the disk still answers on its own)", async () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "diode-disk-mkdir-"));
+        try {
+            const file = path.join(dir, "occupied");
+            writeFileSync(file, "x");
+            await expect(createNodeExtHostDisk().fs.createDirectory(uri(file))).rejects.toMatchObject({
+                code: "FileExists",
+                message: Uri.file(file).toString(),
+            });
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});

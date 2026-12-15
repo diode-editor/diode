@@ -122,11 +122,23 @@ export async function mkdirp(backend: IFileSystemBackend, directory: vscode.Uri)
     }
 }
 
-/** Case-sensitive: `isCaseSensitive` of the registration is ignored (API-COVERAGE). */
-function isEqualOrParent(resource: vscode.Uri, candidate: vscode.Uri): boolean {
+/**
+ * `candidate` is a folder above `resource` (upstream `extUri.isEqualOrParent`; equal uris never get here,
+ * `transfer` returns first). By path only, case-sensitive: `isCaseSensitive` is ignored (API-COVERAGE).
+ */
+function isInside(resource: vscode.Uri, candidate: vscode.Uri): boolean {
     if (resource.authority !== candidate.authority) return false;
     const prefix = candidate.path.endsWith("/") ? candidate.path : `${candidate.path}/`;
-    return resource.path === candidate.path || resource.path.startsWith(prefix);
+    return resource.path.startsWith(prefix);
+}
+
+async function exists(backend: IFileSystemBackend, uri: vscode.Uri): Promise<boolean> {
+    try {
+        await backend.stat(uri);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -146,20 +158,16 @@ export async function transfer(
     const sameBackend = source.scheme === target.scheme;
     const s = resourceForError(source);
     const d = resourceForError(target);
-    if (sameBackend && isEqualOrParent(target, source)) {
+    if (sameBackend && isInside(target, source)) {
         throw new FileSystemError(`Unable to move/copy when source '${s}' is parent of target '${d}'.`);
     }
-    const exists = await to.stat(target).then(
-        () => true,
-        () => false,
-    );
-    if (exists) {
+    if (await exists(to, target)) {
         if (!overwrite) {
             throw FileSystemError.FileExists(
                 `Unable to move/copy '${s}' because target '${d}' already exists at destination.`,
             );
         }
-        if (sameBackend && isEqualOrParent(source, target)) {
+        if (sameBackend && isInside(source, target)) {
             throw new FileSystemError(
                 `Unable to move/copy '${s}' into '${d}' since a file would replace the folder it is contained in.`,
             );

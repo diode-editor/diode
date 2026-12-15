@@ -53,9 +53,11 @@ export class MemFsProvider implements vscode.FileSystemProvider {
         return [...this.entries.keys()].sort();
     }
 
+    /* v8 ignore start -- test helper: the contract requires `watch`, workspace.fs never calls it */
     public watch(): vscode.Disposable {
         return { dispose: () => undefined };
     }
+    /* v8 ignore stop */
 
     public stat(uri: vscode.Uri): vscode.FileStat {
         this.calls.push(`stat ${uri.path}`);

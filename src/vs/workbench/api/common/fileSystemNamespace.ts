@@ -165,10 +165,6 @@ export function createFileSystemNamespace(
         // A copy: the extension may mutate the result, the provider's data must not change.
         readDirectory: async (uri) => await mapErrors(async () => [...(await backendOf(uri).readDirectory(uri))]),
         writeFile: async (uri, content) => {
-            if (uri.scheme === "file") {
-                await disk.writeFile(uri, content);
-                return;
-            }
             await mapErrors(async () => {
                 const backend = writableBackendOf(uri);
                 await writeQueue.queueFor(uri.toString(), async () => {

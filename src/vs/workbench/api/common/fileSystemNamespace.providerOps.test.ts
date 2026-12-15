@@ -607,3 +607,32 @@ describe("workspace.fs between two file uris stays on the disk as before", () =>
         expect(fs.existsSync(file)).toBe(false);
     });
 });
+
+describe("workspace.fs on a provider scheme — more edges", () => {
+    it("error texts show the uri unencoded, as upstream `resourceForError`", async () => {
+        const err = await failure(wfs.createDirectory(ro("/new folder")));
+        expect(err.message).toBe("Unable to modify read-only file 'romem:/new folder'");
+    });
+
+    it("memfs → file copy with overwrite replaces a non-empty disk folder", async () => {
+        mem.seed("/a.txt");
+        const target = path.join(tmpDir, "full");
+        fs.mkdirSync(path.join(target, "deep"), { recursive: true });
+        fs.writeFileSync(path.join(target, "deep", "x.txt"), "x");
+        await wfs.copy(m("/a.txt"), Uri.file(target) as never, { overwrite: true });
+        expect(fs.readFileSync(target, "utf8")).toBe("</a.txt>");
+    });
+
+    it("an equal path with another query is not 'inside' the source: the target exists → FileExists", async () => {
+        mem.seed("/d/");
+        const err = await failure(wfs.rename(m("/d"), Uri.parse("memfs:/d?v=1") as never));
+        expect(err.code).toBe("FileExists");
+        expect(err.message).toContain("already exists at destination");
+    });
+
+    it("writeFile on file creates parents and writes, through the same path as a provider", async () => {
+        const target = path.join(tmpDir, "p", "q", "w.txt");
+        await wfs.writeFile(Uri.file(target) as never, new TextEncoder().encode("w"));
+        expect(fs.readFileSync(target, "utf8")).toBe("w");
+    });
+});
