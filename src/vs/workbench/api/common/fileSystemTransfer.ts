@@ -46,10 +46,18 @@ export function diskBackend(disk: IDiskFileSystem): IFileSystemBackend {
         stat: async (uri) => await disk.stat(uri),
         readFile: async (uri) => await disk.readFile(uri),
         readDirectory: async (uri) => await disk.readDirectory(uri),
-        writeFile: async (uri, content) => await disk.writeFile(uri, content),
-        createDirectory: async (uri) => await disk.createDirectory(uri),
-        mkdirp: async (uri) => await disk.createDirectory(uri),
-        delete: async (uri, recursive) => await disk.delete(uri, { recursive }),
+        writeFile: async (uri, content) => {
+            await disk.writeFile(uri, content);
+        },
+        createDirectory: async (uri) => {
+            await disk.createDirectory(uri);
+        },
+        mkdirp: async (uri) => {
+            await disk.createDirectory(uri);
+        },
+        delete: async (uri, recursive) => {
+            await disk.delete(uri, { recursive });
+        },
     };
 }
 
@@ -62,12 +70,16 @@ export function providerBackend(provider: vscode.FileSystemProvider, writable: b
             assertProviderHas(provider, "readDirectory", uri);
             return await provider.readDirectory(uri);
         },
-        writeFile: async (uri, content) => await provider.writeFile(uri, content, { create: true, overwrite: true }),
+        writeFile: async (uri, content) => {
+            await provider.writeFile(uri, content, { create: true, overwrite: true });
+        },
         createDirectory: async (uri) => {
             assertProviderHas(provider, "createDirectory", uri);
             await provider.createDirectory(uri);
         },
-        mkdirp: async (uri) => await mkdirp(provider, uri),
+        mkdirp: async (uri) => {
+            await mkdirp(provider, uri);
+        },
         delete: async (uri, recursive) => {
             assertProviderHas(provider, "delete", uri);
             await provider.delete(uri, { recursive });

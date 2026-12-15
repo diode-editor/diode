@@ -1,7 +1,6 @@
 import type * as vscode from "vscode";
 
 import { Emitter } from "../../../base/common/event.ts";
-
 import { UriUtils } from "../../../base/common/uri.ts";
 
 import type { IDiskFileSystem } from "./extHostDisk.ts";
@@ -232,8 +231,12 @@ export function createFileSystemNamespace(
                 await backend.delete(uri, options?.recursive ?? false);
             });
         },
-        rename: async (source, target, options) => await transferOrDisk("move", source, target, options),
-        copy: async (source, target, options) => await transferOrDisk("copy", source, target, options),
+        rename: async (source, target, options) => {
+            await transferOrDisk("move", source, target, options);
+        },
+        copy: async (source, target, options) => {
+            await transferOrDisk("copy", source, target, options);
+        },
         // Unknown scheme: `undefined` ("the editor doesn't know such an FS"), as upstream.
         isWritableFileSystem: (scheme: string): boolean | undefined =>
             scheme === "file" ? true : providers?.isWritable(scheme),

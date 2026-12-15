@@ -31,8 +31,8 @@ function build(withCopy: boolean): void {
     wfs = createFileSystemNamespace(createNodeExtHostDisk().fs, providers);
 }
 
-async function failure(p: Promise<unknown>): Promise<FileSystemError> {
-    return await p.then(
+async function failure(p: Thenable<unknown>): Promise<FileSystemError> {
+    return await Promise.resolve(p).then(
         () => {
             throw new Error("expected a rejection");
         },
@@ -52,7 +52,7 @@ afterEach(() => {
 describe("workspace.fs on a provider scheme — readDirectory", () => {
     it("returns the provider's entries in its order, as a new array", async () => {
         mem.seed("/d/b.txt", "/d/a/");
-        const fromProvider = mem.readDirectory(m("/d") as never);
+        const fromProvider = mem.readDirectory(m("/d"));
         const listed = await wfs.readDirectory(m("/d"));
 
         expect(listed).toEqual([
@@ -60,7 +60,7 @@ describe("workspace.fs on a provider scheme — readDirectory", () => {
             ["a", FileType.Directory],
         ]);
         listed.pop();
-        expect(mem.readDirectory(m("/d") as never)).toEqual(fromProvider);
+        expect(mem.readDirectory(m("/d"))).toEqual(fromProvider);
     });
 
     it("the result is not the provider's own array", async () => {
@@ -230,7 +230,9 @@ describe("workspace.fs on a provider scheme — delete", () => {
         const err = await failure(wfs.delete(m("/t.txt"), { useTrash: true }));
         expect(err).toBeInstanceOf(FileSystemError);
         expect(err.code).toBe("Unknown");
-        expect(err.message).toBe("Unable to delete file 'memfs:/t.txt' via trash because provider does not support it.");
+        expect(err.message).toBe(
+            "Unable to delete file 'memfs:/t.txt' via trash because provider does not support it.",
+        );
         expect(mem.calls).toEqual([]);
         expect(mem.read("/t.txt")).toBeDefined();
     });
@@ -561,7 +563,9 @@ describe("workspace.fs on a provider scheme — a JS provider without the method
             watch: () => ({ dispose: () => undefined }),
             stat: (u: never) => full.stat(u),
             readFile: (u: never) => full.readFile(u),
-            writeFile: (u: never, c: Uint8Array, o: never) => full.writeFile(u, c, o),
+            writeFile: (u: never, c: Uint8Array, o: never) => {
+                full.writeFile(u, c, o);
+            },
         } as never);
         return registry;
     }

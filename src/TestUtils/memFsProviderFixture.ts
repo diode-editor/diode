@@ -90,7 +90,7 @@ export class MemFsProvider implements vscode.FileSystemProvider {
         uri: vscode.Uri,
         content: Uint8Array,
         options: { readonly create: boolean; readonly overwrite: boolean },
-    ): void {
+    ): void | Thenable<void> {
         this.calls.push(`writeFile ${uri.path} create=${options.create} overwrite=${options.overwrite}`);
         const e = this.entries.get(uri.path);
         if (e?.type === FileType.Directory) throw FileSystemError.FileIsADirectory(uri);
