@@ -276,7 +276,10 @@ describe("registerResourceLabelFormatters — the contribution point", () => {
         registerResourceLabelFormatters(
             [
                 extension({ scheme: "a" }),
-                { id: "pub.none", manifest: { name: "none", publisher: "pub", version: "1", engines: { vscode: "*" } } },
+                {
+                    id: "pub.none",
+                    manifest: { name: "none", publisher: "pub", version: "1", engines: { vscode: "*" } },
+                },
             ],
             labels,
             log,
