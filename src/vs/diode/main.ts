@@ -846,6 +846,10 @@ function builtinConfigInjection(manifestName: string): Record<string, unknown> {
         const htmlServerPath = bundledTsServerTarget()?.htmlServerPath;
         return htmlServerPath === undefined ? {} : { "diode.html.bundledServerPath": htmlServerPath };
     }
+    if (manifestName === "json-language-features") {
+        const jsonServerPath = bundledTsServerTarget()?.jsonServerPath;
+        return jsonServerPath === undefined ? {} : { "diode.json.bundledServerPath": jsonServerPath };
+    }
     if (manifestName !== "diode-lsp-typescript") return {};
     const target = bundledTsServerTarget();
     if (target === null) return {};

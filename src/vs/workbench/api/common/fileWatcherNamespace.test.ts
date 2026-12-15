@@ -4,6 +4,7 @@ import type * as vscode from "vscode";
 import { Uri } from "../../../base/common/uri.ts";
 
 import {
+    hasNonFileBase,
     type IWatcherTransport,
     providerWatchTarget,
     resolveGlobPattern,
@@ -50,6 +51,19 @@ describe("providerWatchTarget", () => {
         expect(providerWatchTarget(new RelativePattern(Uri.file("/a"), "*"), anyScheme)).toBeNull();
         expect(providerWatchTarget({ baseUri: { scheme: "memfs", path: "/a" }, pattern: "*" }, anyScheme)).toBeNull();
         expect(providerWatchTarget({ baseUri: base, pattern: 1 }, anyScheme)).toBeNull();
+    });
+});
+
+describe("hasNonFileBase", () => {
+    it("a RelativePattern on a Uri of another scheme has a non-file base", () => {
+        expect(hasNonFileBase(new RelativePattern(Uri.parse("vscode://schemas-associations/"), "*"))).toBe(true);
+    });
+
+    it("a file base, a string, a duck-typed base and garbage do not", () => {
+        expect(hasNonFileBase(new RelativePattern(Uri.file("/repo"), "*"))).toBe(false);
+        expect(hasNonFileBase("**/*.json")).toBe(false);
+        expect(hasNonFileBase({ baseUri: { scheme: "vscode", fsPath: "/x" }, pattern: "*" })).toBe(false);
+        expect(hasNonFileBase(null)).toBe(false);
     });
 });
 

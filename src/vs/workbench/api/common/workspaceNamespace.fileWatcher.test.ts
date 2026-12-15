@@ -303,13 +303,33 @@ describe("workspace.createFileSystemWatcher — on an extension FileSystemProvid
         }).not.toThrow();
     });
 
-    it("a non-file base without a registered provider stays a disk watcher, as before", () => {
+    it("a non-file base without a registered provider watches nothing, as upstream: the host is not bothered", () => {
+        const { stub, workspace } = makeWorkspace();
+
+        // The JSON client's watcher on `vscode://schemas-associations/`: its `fsPath` is no place on disk.
+        const watcher = workspace.createFileSystemWatcher(
+            new RelativePattern(
+                Uri.parse("vscode://schemas-associations/"),
+                "**/schemas-associations.json",
+            ) as unknown as vscode.GlobPattern,
+        );
+
+        expect(stub.notifies.filter((n) => n.method === "workspace.watcher.create")).toEqual([]);
+        expect(record(watcher)).toEqual([]);
+        expect(() => {
+            watcher.dispose();
+        }).not.toThrow();
+    });
+
+    it("a file base without a provider is still a disk watcher", () => {
         const { stub, workspace } = makeWorkspace();
 
         workspace.createFileSystemWatcher(
-            new RelativePattern(Uri.from({ scheme: "nobody", path: "/x" }), "*") as unknown as vscode.GlobPattern,
+            new RelativePattern(Uri.file("/elsewhere"), "*") as unknown as vscode.GlobPattern,
         );
 
-        expect(stub.notifies.filter((n) => n.method === "workspace.watcher.create")).toHaveLength(1);
+        expect(stub.notifies.filter((n) => n.method === "workspace.watcher.create")).toMatchObject([
+            { params: { base: "/elsewhere", pattern: "*" } },
+        ]);
     });
 });

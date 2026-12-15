@@ -30,7 +30,7 @@
     "test:mutation": "node scripts/mutation-diff.mjs --ignoreStatic --incremental",
     "ci:run": "node scripts/ci-run.mjs",
     "test:scripts": "node --test scripts/*.test.mjs scripts/agent-loop/*.test.mjs .claude/hooks/*.test.mjs e2e/api-conformance/*.test.mjs",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p extensions/html-language-features",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p extensions/html-language-features && tsc --noEmit -p extensions/json-language-features",
     "lint": "eslint src/ extensions/ tools/",
     "lint:fix": "eslint src/ extensions/ tools/ --fix",
     "check:diff": "node scripts/check-diff.mjs",
@@ -72,6 +72,7 @@
     "jiti": "^2.6.1",
     "mocha": "^11.8.0",
     "prettier": "^3.8.1",
+    "request-light": "^0.8.0",
     "tsup": "^8.5.1",
     "tsx": "^4.21.0",
     "typescript": "^5.8",
@@ -80,6 +81,7 @@
     "vitest": "^4.0.18",
     "vscode-css-languageservice": "7.0.0-next.1",
     "vscode-html-languageservice": "6.0.0-next.1",
+    "vscode-json-languageservice": "^6.0.0-next.1",
     "vscode-languageclient": "^10.1.0",
     "vscode-languageserver": "10.0.0-next.16",
     "vscode-languageserver-textdocument": "1.0.12",
@@ -105,5 +107,10 @@
     "vscode-textmate": "^9.3.2",
     "vscode-uri": "^3.1.0",
     "yauzl": "^3.4.0"
+  },
+  "overrides": {
+    "vscode-json-languageservice": {
+      "vscode-languageserver-types": "3.17.5"
+    }
   }
 }

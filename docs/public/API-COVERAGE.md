@@ -115,7 +115,7 @@ surface does not.
 | `registerTextDocumentContentProvider` | ✅ | non-disk resources open in a read-only tab; `onDidChange` re-reads an open one; `openTextDocument` on such a scheme asks the provider |
 | `isTrusted`, `onDidGrantWorkspaceTrust` | 🟡 | no trust model: always `true`, the event never fires; `requestWorkspaceTrust` of the proposed `workspaceTrust` API (js-debug asks it before attaching in its JavaScript Debug Terminal) is there at runtime and answers `true` without a prompt |
 | `registerPortAttributesProvider` (proposed `portsAttributes`) | 🟡 | not declared; at runtime a no-op returning a `Disposable`: Diode forwards no ports, so the provider is never asked. debugpy registers one when it activates |
-| `getWorkspaceFolder` | ✅ | works at runtime (matches on a path segment boundary, a file outside the workspace gives `undefined`); not declared in `vscode.d.ts` yet |
+| `getWorkspaceFolder` | ✅ | matches on a path segment boundary, a file outside the workspace gives `undefined` |
 | `onDidChangeWorkspaceFolders` | ✅ | never fires, as in VS Code outside a multi-root workspace: the event is for folders changing in place in a multi-root workspace, while Diode opens one folder at a time and every folder change (File: Open Folder, `updateWorkspaceFolders`) restarts extensions, which read the new `workspaceFolders` in `activate()` |
 | `onWill/onDid{Create,Delete,Rename}Files` | ✅ | fired by `applyEdit` and the explorer, for files and folders; a run of one kind is one event with all its files; a copy is a create. `waitUntil(WorkspaceEdit)` is applied before the operation and joins its undo step; `did` also fires on undo and redo with the reverse operation. `files.participants.timeout` bounds the wait (`0` disables). Deviations: no "wants to make refactoring changes" prompt (there is no preview mode, so the edit is applied as with "OK"); the wait shows in the status bar and can't be cancelled by hand; operations on virtual files are refused, so they fire nothing |
 | notebook surface (8 members: `notebookDocuments`, `openNotebookDocument`, `registerNotebookSerializer`, events) | 🕐 | |
@@ -447,7 +447,7 @@ reason: everything is declared and implemented, but `save` is a 🟡 stub.
 | `FileSystemProvider` | 5/10 | `readDirectory`, `createDirectory`, `delete`, `rename`, `copy` |
 | `DocumentFilter` | 3/4 | `notebookType` |
 | `CompletionItem` | 16/16 | — (everything is declared). A `range` of `{ inserting, replacing }` follows `editor.suggest.insertMode` (`insert` by default keeps the text right of the cursor); Shift+Enter / Shift+Tab accept with the other mode. Lines 2+ of a multi-line insert text get the indentation of the current line, unless `keepWhitespace`. A commit character of the selected item accepts it and is typed after it, unless `editor.acceptSuggestionOnCommitCharacter` is off. A `Deprecated` tag strikes the label through; `preselect` selects the item among the best matches; the old `textEdit` inserts its text on its range. `additionalTextEdits` works both in the list and when loaded by resolve |
-| `QuickPickItem` | 7/9 | `iconPath`, `buttons` |
+| `QuickPickItem` | 8/9 | `iconPath`. `buttons` is declared but not drawn: `onDidTriggerItemButton` never fires |
 | `QuickPickOptions` | 4/8 | `matchOnDescription`, `matchOnDetail`, `prompt`, `ignoreFocusOut` |
 | `InputBoxOptions` | 7/8 | `ignoreFocusOut` |
 | `DocumentRangeFormattingEditProvider` | 1/2 | `provideDocumentRangesFormattingEdits` |
@@ -476,7 +476,7 @@ The type matches VS Code, the meaning differs:
 | `SecretStorage` | **unencrypted**: there is no OS keychain, secrets are stored in plain text in `<profileDir>/secrets.json` with `0600` permissions. Everything else follows the contract: `get`/`store`/`delete`/`keys`, `onDidChange` on writes and deletes, values survive a restart, one compartment per extension |
 | `Extension.extensionKind` | always `ExtensionKind.UI`, as VS Code prescribes when there is no remote extension host |
 | `Extension.activate()` | for an already active extension returns its `exports`; for an inactive one rejects with an explanation (activation is driven by activation events only) |
-| namespaces / value types | the runtime may be ahead of the declaration (see `languages.match`, `workspace.getWorkspaceFolder`) |
+| namespaces / value types | the runtime may be ahead of the declaration (see `languages.match`) |
 
 ## How to read "partial"
 

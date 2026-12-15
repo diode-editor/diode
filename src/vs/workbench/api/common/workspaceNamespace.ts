@@ -20,6 +20,7 @@ import { ExtHostFileOperations } from "./extHostFileOperations.ts";
 import { serializeWillSaveTextEdit, serializeWorkspaceEdit } from "./extHostTypeConverters.ts";
 import { createFileSystemNamespace, SubprocessFileSystemProviders } from "./fileSystemNamespace.ts";
 import {
+    hasNonFileBase,
     providerWatchTarget,
     resolveGlobPattern,
     SubprocessFileSystemWatchers,
@@ -877,8 +878,11 @@ export function createWorkspace(
                     watcherExcludeGlobs(configStore),
                 );
             }
-            const resolved = resolveGlobPattern(globPattern, workspaceFolders[0]?.uri.fsPath);
-            // Empty window or a garbage pattern gives a silent watcher: the extension does not have to check for this.
+            const resolved = hasNonFileBase(globPattern)
+                ? null
+                : resolveGlobPattern(globPattern, workspaceFolders[0]?.uri.fsPath);
+            // Empty window, a scheme without a provider or a garbage pattern gives a silent watcher: the extension
+            // does not have to check for this.
             if (resolved === null) {
                 return fsWatchers.createInert(ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents);
             }

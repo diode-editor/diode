@@ -135,6 +135,8 @@ export default defineConfig({
         "extensions/merge-conflict/src/**", // vendored upstream (scripts/import-vscode-editor.mjs), runs in a subprocess; gate: e2e/mergeConflict.test.ts
         "extensions/html-language-features/main.ts", // extension entry (starts the vendored client); settings shim in lib/* (units), integration: extensionHost.htmlLsp.*.test
         "extensions/html-language-features/{client,server}/**", // vendored upstream (scripts/import-vscode-editor.mjs), runs in the extension host and a server process; gate: extensionHost.htmlLsp.*.test
+        "extensions/json-language-features/main.ts", // extension entry (starts the vendored client, upstream's schema request service); association filter in lib/* (units), integration: extensionHost.jsonLsp.*.test
+        "extensions/json-language-features/{client,server}/**", // vendored upstream (scripts/import-vscode-editor.mjs), runs in the extension host and a server process; gate: extensionHost.jsonLsp.*.test
         "extensions/debug-auto-launch/main.ts", // extension entry (re-export, loaded in a subprocess)
         "extensions/debug-auto-launch/src/**", // vendored upstream (scripts/import-vscode-editor.mjs), runs in a subprocess; gate: e2e/scenarios/jsDebug.scenario.ts
         "extensions/diode-settings/main.ts", // extension entry (loaded in a subprocess); behavior: ExtensionHost.SettingsCompletion.test.ts + e2e

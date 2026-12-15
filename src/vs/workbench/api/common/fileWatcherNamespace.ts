@@ -66,6 +66,15 @@ export function providerWatchTarget(
     return provider === undefined ? null : { provider, base: baseUri, pattern };
 }
 
+/**
+ * A `RelativePattern` on a `Uri` of another scheme: upstream watches it only through that scheme's provider, without
+ * one nothing is watched (its `fsPath` is no place on disk: `vscode://schemas-associations/` is `/schemas-associations`).
+ */
+export function hasNonFileBase(globPattern: unknown): boolean {
+    const { baseUri } = Object(globPattern) as { baseUri?: unknown };
+    return baseUri instanceof Uri && baseUri.scheme !== "file";
+}
+
 export interface IWatcherIgnoreFlags {
     readonly ignoreCreateEvents: boolean;
     readonly ignoreChangeEvents: boolean;
