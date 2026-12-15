@@ -752,12 +752,13 @@ export class TextFileModel extends BaseTextEditorModel {
         // A document on disk cannot be modified, so the file already holds its text: writing it back would
         // stream the whole file through one buffer for nothing.
         if (this.isOnDisk) return "saved";
-        // A provider resource has no snapshot: its conflict is raised by the reload.
         // Stryker disable next-line ConditionalExpression: equivalent, since without a file `diskStat` is empty and a "no file" stat does not differ from it
         if (options?.overwrite !== true && filePath !== null && this.hasExternalChange(filePath)) {
             this.setDiskConflict(true);
             return "conflict";
         }
+        // A provider resource has no snapshot: its conflict is raised by the reload, and only Overwrite writes past it.
+        if (options?.overwrite !== true && this.isProvided && this.diskConflictValue) return "conflict";
         const participation = this.saveParticipant?.participate(this) ?? null;
         if (participation !== null) await participation;
         // The snapshot is the saved state: edits typed while the bytes stream to disk stay unsaved.

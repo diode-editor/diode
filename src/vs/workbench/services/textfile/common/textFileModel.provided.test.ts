@@ -147,7 +147,7 @@ describe("TextFileModel — file system provider resource", () => {
         expect(diskEvents).toBe(1);
     });
 
-    it("a dirty buffer is left alone and a conflict is raised; save writes and clears it", async () => {
+    it("a dirty buffer is left alone and a conflict is raised; a save asks, only Overwrite writes and clears it", async () => {
         const model = await open();
         model.restoreUnsavedContents("mine\n");
 
@@ -156,7 +156,9 @@ describe("TextFileModel — file system provider resource", () => {
 
         expect(model.getText()).toBe("mine\n");
         expect(model.hasDiskConflict).toBe(true);
-        await expect(model.save()).resolves.toBe("saved");
+        await expect(model.save()).resolves.toBe("conflict");
+        expect(new TextDecoder().decode(await provider.readFile(right))).toBe("theirs\n");
+        await expect(model.save({ overwrite: true })).resolves.toBe("saved");
         expect(new TextDecoder().decode(await provider.readFile(right))).toBe("mine\n");
         expect(model.hasDiskConflict).toBe(false);
     });
