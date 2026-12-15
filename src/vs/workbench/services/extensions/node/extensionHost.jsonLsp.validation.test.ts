@@ -11,8 +11,10 @@ import {
     buildJsonLanguageFeatures,
     type IJsonDocument,
     type IOpenJsonOptions,
+    markerMessagesOnce,
     openJsonDocument,
     until,
+    whenServerReady,
 } from "../../../../../TestUtils/JsonLanguageFeaturesHarness.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
@@ -75,38 +77,24 @@ describe("ExtensionHost — built-in JSON language features: validation", () => 
         return json;
     }
 
-    async function messagesOnceSettled(doc: IJsonDocument, expected: string): Promise<string[]> {
-        await until(`a marker "${expected}"`, () =>
-            Promise.resolve(doc.markers().some((marker) => marker.message.includes(expected))),
-        );
-        return doc.markers().map((marker) => marker.message);
-    }
-
-    /** The server validates on open; a marker that would come comes within this. */
-    async function noMarkersAfterValidation(doc: IJsonDocument, probe: string): Promise<void> {
-        await until(`the server answers for ${probe}`, async () => {
-            await settle(500);
-            return true;
-        });
-        expect(doc.markers()).toEqual([]);
-    }
-
     it("`json`: comments and a trailing comma are errors", { timeout: 60_000 }, async () => {
         const doc = await open("a.json", '{\n  // note\n  "a": 1,\n}\n');
-        const messages = await messagesOnceSettled(doc, "Trailing comma");
+        const messages = await markerMessagesOnce(doc, "Trailing comma");
         expect(messages).toEqual(expect.arrayContaining(["Comments are not permitted in JSON.", "Trailing comma"]));
         expect(doc.markers().every((marker) => marker.severity === 0)).toBe(true);
     });
 
     it("`jsonc`: comments are allowed, a trailing comma is a warning", { timeout: 60_000 }, async () => {
         const doc = await open("a.jsonc", '{\n  // note\n  "a": 1,\n}\n');
-        expect(await messagesOnceSettled(doc, "Trailing comma")).toEqual(["Trailing comma"]);
+        expect(await markerMessagesOnce(doc, "Trailing comma")).toEqual(["Trailing comma"]);
         expect(doc.markers()[0].severity).toBe(1);
     });
 
     it("`json.validate.enable: false` takes every marker away", { timeout: 60_000 }, async () => {
         const doc = await open("a.json", '{ "a": 1, }\n', { configuration: { json: { validate: { enable: false } } } });
-        await noMarkersAfterValidation(doc, "a.json");
+        await whenServerReady(doc);
+        await settle(500);
+        expect(doc.markers()).toEqual([]);
     });
 
     it("a `*.schema.json` is validated by the meta-schema, without the network", { timeout: 60_000 }, async () => {
@@ -114,7 +102,7 @@ describe("ExtensionHost — built-in JSON language features: validation", () => 
             "my.schema.json",
             '{ "$schema": "http://json-schema.org/draft-07/schema#", "type": 1 }\n',
         );
-        expect(await messagesOnceSettled(doc, "Value is not accepted")).toEqual(
+        expect(await markerMessagesOnce(doc, "Value is not accepted")).toEqual(
             expect.arrayContaining([expect.stringContaining('Valid values: "array", "boolean"')]),
         );
         expect(requests).toEqual([]);
@@ -138,7 +126,7 @@ describe("ExtensionHost — built-in JSON language features: validation", () => 
             const content = `{ "$schema": "${origin}/schema.json", "semi": 1 }\n`;
             try {
                 const first = await open("a.json", content, restartable);
-                expect(await messagesOnceSettled(first, "Incorrect type")).toContain(
+                expect(await markerMessagesOnce(first, "Incorrect type")).toContain(
                     'Incorrect type. Expected "boolean".',
                 );
                 expect(requests[0]).toBe("/schema.json");
@@ -147,7 +135,7 @@ describe("ExtensionHost — built-in JSON language features: validation", () => 
                 requests = [];
 
                 const second = await open("a.json", content, restartable);
-                expect(await messagesOnceSettled(second, "Incorrect type")).toContain(
+                expect(await markerMessagesOnce(second, "Incorrect type")).toContain(
                     'Incorrect type. Expected "boolean".',
                 );
                 expect(requests.length).toBeGreaterThan(0);
@@ -160,13 +148,13 @@ describe("ExtensionHost — built-in JSON language features: validation", () => 
 
     it("a network error is a marker on the schema", { timeout: 60_000 }, async () => {
         const doc = await open("a.json", `{ "$schema": "${origin}/missing.json" }\n`);
-        const messages = await messagesOnceSettled(doc, "Unable to load schema");
+        const messages = await markerMessagesOnce(doc, "Unable to load schema");
         expect(messages.join("\n")).toContain(`Unable to load schema from '${origin}/missing.json'`);
     });
 
     it("an untrusted domain is marked and offers to configure trusted domains", { timeout: 60_000 }, async () => {
         const doc = await open("a.json", `{ "$schema": "${UNTRUSTED_SCHEMA}" }\n`);
-        const messages = await messagesOnceSettled(doc, "is untrusted");
+        const messages = await markerMessagesOnce(doc, "is untrusted");
         expect(messages.join("\n")).toContain(`Location ${UNTRUSTED_SCHEMA} is untrusted`);
         await until("the quick fix", async () => {
             const actions = await provideCodeActions(doc.harness, {

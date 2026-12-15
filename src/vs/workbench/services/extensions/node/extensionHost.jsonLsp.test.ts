@@ -1,16 +1,14 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import {
-    provideCompletions,
-    provideDocumentSymbols,
-    provideHovers,
-} from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { provideCompletions, provideHovers } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import {
     buildJsonLanguageFeatures,
     type IJsonDocument,
     type IOpenJsonOptions,
+    markerMessagesOnce,
     openJsonDocument,
     until,
+    whenServerReady,
 } from "../../../../../TestUtils/JsonLanguageFeaturesHarness.ts";
 import type { ICoreCompletionItem } from "../../../../editor/common/languages/iCompletionSource.ts";
 
@@ -64,13 +62,6 @@ describe("ExtensionHost — built-in JSON language features: schema completion, 
         return text;
     }
 
-    async function messages(doc: IJsonDocument, expected: string): Promise<string[]> {
-        await until(`a marker "${expected}"`, () =>
-            Promise.resolve(doc.markers().some((marker) => marker.message.includes(expected))),
-        );
-        return doc.markers().map((marker) => marker.message);
-    }
-
     it("`$schema` on a file next to the document: keys with their description", { timeout: 60_000 }, async () => {
         const doc = await open("a.json", '{\n  "$schema": "./schema.json",\n  ""\n}\n', {
             files: { "schema.json": SCHEMA },
@@ -103,7 +94,7 @@ describe("ExtensionHost — built-in JSON language features: schema completion, 
         const doc = await open("a.json", '{ "$schema": "./schema.json", "semi": 1 }\n', {
             files: { "schema.json": SCHEMA },
         });
-        expect(await messages(doc, "Incorrect type")).toContain('Incorrect type. Expected "boolean".');
+        expect(await markerMessagesOnce(doc, "Incorrect type")).toContain('Incorrect type. Expected "boolean".');
         const marker = doc.markers().find((m) => m.message.startsWith("Incorrect type"));
         // A schema violation is a warning, as in VS Code.
         expect(marker).toMatchObject({
@@ -115,16 +106,13 @@ describe("ExtensionHost — built-in JSON language features: schema completion, 
     it("editing `json.schemas` revalidates the open document without a restart", { timeout: 60_000 }, async () => {
         const doc = await open("prettier.json", '{ "semi": 1 }\n');
         // No schema yet: `semi` is just a key, its value is no error.
-        await until(
-            "the server up",
-            async () => (await provideDocumentSymbols(doc.harness, doc.document())).length > 0,
-        );
+        await whenServerReady(doc);
         expect(doc.markers()).toEqual([]);
 
         await doc.harness.extensionConfiguration.updateValue("json.schemas", [
             { fileMatch: ["prettier.json"], schema: SCHEMA_OBJECT },
         ]);
 
-        expect(await messages(doc, "Incorrect type")).toEqual(['Incorrect type. Expected "boolean".']);
+        expect(await markerMessagesOnce(doc, "Incorrect type")).toEqual(['Incorrect type. Expected "boolean".']);
     });
 });

@@ -1,7 +1,3 @@
-import { readFileSync } from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -12,39 +8,21 @@ import {
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import {
     buildJsonLanguageFeatures,
+    builtinRegistration,
+    declarativeBuiltin,
     type IJsonDocument,
     type IOpenJsonOptions,
+    markerMessagesOnce,
     openJsonDocument,
     until,
+    whenServerReady,
 } from "../../../../../TestUtils/JsonLanguageFeaturesHarness.ts";
-import { settle } from "../../../../../TestUtils/timing.ts";
 import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import type { IColorInformation } from "../../../../editor/common/languages/iColorSource.ts";
 import type { ICoreDocumentSymbol } from "../../../../editor/common/languages/iDocumentSymbolSource.ts";
 
-import type { IDeclarativeExtension } from "./extensionRegistration.ts";
-import type { IExtensionRegistration } from "./iExtensionEntry.ts";
-
 // Formatting, outline, folding, colors, sorting and the editor's own config files with the built-in JSON language
 // features.
-
-const REPO_ROOT = fileURLToPath(new URL("../../../../../..", import.meta.url));
-
-function declarative(name: string): IDeclarativeExtension {
-    const dir = path.join(REPO_ROOT, "extensions", name);
-    const manifest = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as Record<string, unknown>;
-    return {
-        id: `${String(manifest.publisher)}.${String(manifest.name)}`,
-        manifest: manifest as IDeclarativeExtension["manifest"],
-        extensionPath: dir,
-    };
-}
-
-/** A builtin with code as the app registers it: its manifest, its compiled main. */
-function builtin(name: string, activationEvents: readonly string[]): IExtensionRegistration {
-    const { id, manifest, extensionPath } = declarative(name);
-    return { id, manifest, mainPath: path.join(extensionPath, "out/extension.cjs"), activationEvents };
-}
 
 describe("ExtensionHost — built-in JSON language features: document features", () => {
     let json: IJsonDocument | undefined;
@@ -88,7 +66,7 @@ describe("ExtensionHost — built-in JSON language features: document features",
     it("`json.format.enable: false` registers no formatter", { timeout: 60_000 }, async () => {
         const doc = await open("a.json", '{"a":1}', { configuration: { json: { format: { enable: false } } } });
         // The client is up once it answers the outline.
-        await until("the outline", async () => (await provideDocumentSymbols(doc.harness, doc.document())).length > 0);
+        await whenServerReady(doc);
         expect(await formatDocumentFor(doc.harness, { ...doc.document(), tabSize: 2, insertSpaces: true })).toBeNull();
     });
 
@@ -134,7 +112,7 @@ describe("ExtensionHost — built-in JSON language features: document features",
         await until("document colors", async () => {
             const providers = doc.harness.languageFeatures.colorProvider.ordered({
                 uri: doc.editor.uri,
-                languageId: doc.languageId,
+                languageId: doc.document().languageId,
             });
             const all = await Promise.all(
                 providers.map((provider) =>
@@ -157,12 +135,11 @@ describe("ExtensionHost — built-in JSON language features: document features",
 
     it("JSON: Sort Document sorts the keys of the active editor", { timeout: 60_000 }, async () => {
         const doc = await open("a.json", '{\n  "b": 1,\n  "a": { "d": 1, "c": 2 }\n}\n');
-        await until("the outline", async () => (await provideDocumentSymbols(doc.harness, doc.document())).length > 0);
-        await until("the sorted document", async () => {
-            await doc.harness.commandRegistry.execute("json.sort");
-            await settle(200);
-            return doc.editor.model.document.getText().startsWith('{\n  "a"');
-        });
+        await whenServerReady(doc);
+        await doc.harness.commandRegistry.execute("json.sort");
+        await until("the sorted document", () =>
+            Promise.resolve(doc.editor.model.document.getText().startsWith('{\n  "a"')),
+        );
         expect(doc.editor.model.document.getText()).toBe('{\n  "a": {\n    "c": 2,\n    "d": 1\n  },\n  "b": 1\n}');
     });
 
@@ -177,7 +154,7 @@ describe("ExtensionHost — built-in JSON language features: document features",
                 outputSink: { append: (_channel, _label, _level, value) => log.push(value), show: () => undefined },
                 beforeActivation: (harness) => {
                     harness.host.registerDeclarativeExtension({
-                        ...declarative("html-language-features"),
+                        ...declarativeBuiltin("html-language-features"),
                         // A builtin's root in the app: virtual, its code comes from the bundle.
                         extensionPath: "/extensions/html-language-features/out",
                     });
@@ -190,22 +167,16 @@ describe("ExtensionHost — built-in JSON language features: document features",
             );
             // Associations go to the server before the trailing comma is reported: the document was validated
             // with them.
-            await until("validation", () =>
-                Promise.resolve(doc.markers().some((marker) => marker.message === "Trailing comma")),
-            );
-            expect(doc.markers().map((marker) => marker.message)).toEqual(["Trailing comma"]);
+            expect(await markerMessagesOnce(doc, "Trailing comma")).toEqual(["Trailing comma"]);
         },
     );
 
     it("settings.json: comments are fine, diode-settings still completes the keys", { timeout: 60_000 }, async () => {
         const doc = await open("settings.json", '{\n  // my settings\n  "editor.tabSize": 2,\n  \n}\n', {
-            extensions: [builtin("diode-settings", ["onLanguage:json", "onLanguage:jsonc"])],
+            extensions: [builtinRegistration("diode-settings", ["onLanguage:json", "onLanguage:jsonc"])],
         });
         await doc.harness.host.activateByEvent("onLanguage:jsonc");
-        await until("the trailing comma warning", () =>
-            Promise.resolve(doc.markers().some((marker) => marker.message === "Trailing comma")),
-        );
-        expect(doc.markers().map((marker) => marker.message)).toEqual(["Trailing comma"]);
+        expect(await markerMessagesOnce(doc, "Trailing comma")).toEqual(["Trailing comma"]);
         await until("a setting key", async () => {
             const { items } = await provideCompletions(doc.harness, doc.at(3, 2));
             // The JSON server, schemaless here, adds its `$schema` beside them.

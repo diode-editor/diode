@@ -4,7 +4,6 @@ import type * as vscode from "vscode";
 import { Uri } from "../../../base/common/uri.ts";
 
 import {
-    hasNonFileBase,
     type IWatcherTransport,
     providerWatchTarget,
     resolveGlobPattern,
@@ -54,19 +53,6 @@ describe("providerWatchTarget", () => {
     });
 });
 
-describe("hasNonFileBase", () => {
-    it("a RelativePattern on a Uri of another scheme has a non-file base", () => {
-        expect(hasNonFileBase(new RelativePattern(Uri.parse("vscode://schemas-associations/"), "*"))).toBe(true);
-    });
-
-    it("a file base, a string, a duck-typed base and garbage do not", () => {
-        expect(hasNonFileBase(new RelativePattern(Uri.file("/repo"), "*"))).toBe(false);
-        expect(hasNonFileBase("**/*.json")).toBe(false);
-        expect(hasNonFileBase({ baseUri: { scheme: "vscode", fsPath: "/x" }, pattern: "*" })).toBe(false);
-        expect(hasNonFileBase(null)).toBe(false);
-    });
-});
-
 describe("resolveGlobPattern", () => {
     it("string pattern binds to the workspace folder", () => {
         expect(resolveGlobPattern("**/*.ts", "/repo")).toEqual({ base: "/repo", pattern: "**/*.ts" });
@@ -98,6 +84,11 @@ describe("resolveGlobPattern", () => {
     it("legacy string base is the fallback", () => {
         const duck = { base: "/legacy", pattern: "*.js" };
         expect(resolveGlobPattern(duck as unknown as never, "/repo")).toEqual({ base: "/legacy", pattern: "*.js" });
+    });
+
+    it("a RelativePattern on a Uri of another scheme is no place on disk", () => {
+        const pattern = new RelativePattern(Uri.parse("vscode://schemas-associations/"), "*");
+        expect(resolveGlobPattern(pattern as unknown as never, "/repo")).toBeNull();
     });
 
     it("garbage does not resolve", () => {
