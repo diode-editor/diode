@@ -1539,8 +1539,13 @@
   `ExtensionService.start()` после регистрации, когда файлы открыты), `onLanguage:<id>`,
   `onCommand:<id>`, `workspaceContains:<паттерн>`, `onUri:<id>` (фаерит обработчик URL — см.
   «Обработчики URI расширений»), `onFileSystem:<scheme>` (`FileService.onWillActivateFileSystemProvider` — первая
-  операция над схемой, один раз на схему; `extensionHostModule.ts` переводит в `activateByEvent`, как
-  `AbstractExtensionService` эталона; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
+  операция над схемой, один раз на схему; `extensionHostModule.ts` переводит в `activateByEvent` и отдаёт обещание
+  в `join`, как `AbstractExtensionService` эталона. `FileService.activateProvider(scheme)` — `withProvider` эталона:
+  каждая операция над схемой без провайдера ждёт эту активацию (вторая — ту же, событие не повторяется) и спрашивает
+  провайдер ещё раз; схема с провайдером не ждёт ничего. До старта хоста ожидание держит барьер `ExtensionService`.
+  Открытие ресурса (`EditorService.openUri`, `openDiffPair`, `workspace.openTextDocument` субпроцесса через
+  `workspace.openTextDocument` главной стороны) идёт порядком `TextModelResolverService`: провайдер ФС → content
+  provider → активация и одна повторная попытка; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
   `workspaceContains:**/.git/HEAD` прячет `files.exclude`, как и в эталоне). `onLanguage:<id>` — владелец сигнала сервис языков (как
   `requestRichLanguageFeatures` эталона): `TextFileModel` зовёт
   `ILanguageService.requestLanguageFeatures(id)`, когда у документа появляется язык (новая модель,

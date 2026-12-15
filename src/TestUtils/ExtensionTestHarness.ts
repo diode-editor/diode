@@ -484,6 +484,11 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
             void host.activateByEvent("onLanguage");
         },
     );
+    // As the app: the first use of a scheme activates `onFileSystem:<scheme>`, and an operation on a scheme without a
+    // provider waits for it.
+    const fileSystemActivations = files.onWillActivateFileSystemProvider((event) => {
+        event.join(host.activateByEvent(`onFileSystem:${event.scheme}`));
+    });
     for (const event of options.activateEvents ?? ["*"]) {
         await host.activateByEvent(event);
     }
@@ -498,6 +503,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         // Wait for the subprocess to exit, not a fixed window: while alive it writes to `tmpDir`, and removal
         // either fails or its `mkdir` resurrects the directory — that is how gigabytes of `diode-ext-*` piled up.
         languageRequests.dispose();
+        fileSystemActivations.dispose();
         await host.shutdown();
         fileSystemProviders.dispose();
         groupComponent.dispose();

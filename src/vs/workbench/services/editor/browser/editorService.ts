@@ -74,7 +74,7 @@ import type { IEditorGroupsService } from "../common/editorGroupsService.ts";
 import { EditorGroupsServiceDIToken } from "../common/editorGroupsService.ts";
 import type { IEditorSavedMeta, IEditorService, IOpenUriOptions, IUntitledOptions } from "../common/editorService.ts";
 import type { IVirtualDocumentSource } from "../common/iVirtualDocumentSource.ts";
-import { NULL_VIRTUAL_DOCUMENT_SOURCE } from "../common/iVirtualDocumentSource.ts";
+import { activateUnlessProvided, NULL_VIRTUAL_DOCUMENT_SOURCE } from "../common/iVirtualDocumentSource.ts";
 
 import { EditorCloseHandler } from "./editorCloseHandler.ts";
 import type { EditorGroup } from "./editorGroupModel.ts";
@@ -865,9 +865,18 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             this.openUntitledWithoutEditor(untitled, options);
             return Promise.resolve();
         }
-        // Upstream `textEditorService.createTextEditor`: a file system provider wins over a content provider.
+        return this.openExtensionUri(uri, options);
+    }
+
+    /**
+     * Upstream `TextModelResolverService`: a file system provider wins over a content provider; a scheme with neither
+     * activates `onFileSystem:<scheme>`, waits for it and is resolved once more.
+     */
+    private async openExtensionUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
+        await activateUnlessProvided(this.files, this.virtualDocumentSource, uri);
         if (this.files.hasProvider(uri)) return this.openProvidedUri(uri, options);
-        return this.openVirtualUri(uri, options);
+        if (this.virtualDocumentSource.canProvide(uri.scheme)) return this.openVirtualUri(uri, options);
+        this.reportOpenFailed(uri, `no file system provider for scheme "${uri.scheme}"`);
     }
 
     /**
@@ -970,16 +979,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         return group !== undefined && group.findPaneIndex(uri) >= 0;
     }
 
-    /**
-     * The scheme may have no provider, or it may refuse or break; in every case the user
-     * must see why nothing opened ({@link onDidFailOpen}).
-     */
+    /** The content provider may refuse or break: the user must see why nothing opened ({@link onDidFailOpen}). */
     private async openVirtualUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
         const source = this.virtualDocumentSource;
-        if (!source.canProvide(uri.scheme)) {
-            this.reportOpenFailed(uri, `no content provider is registered for the "${uri.scheme}:" scheme`);
-            return;
-        }
         let content: string | null;
         try {
             content = await source.provide(uri);

@@ -4,7 +4,8 @@ import type { ScenarioDriver } from "./framework.ts";
 import { defineScenario, repoRoot } from "./framework.ts";
 
 // Resources of an extension's file system provider (`registerFileSystemProvider`) open as ordinary tabs: the
-// writable `memfs:` is edited and saved through the provider, the read-only `rofs:` refuses typing.
+// writable `memfs:` is edited and saved through the provider, the read-only `rofs:` refuses typing. The provider's
+// extension activates only on `onFileSystem:memfs`/`rofs`: the first open from another extension wakes it and waits.
 
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-memfs");
 
@@ -22,18 +23,25 @@ async function runCommand(editor: ScenarioDriver, title: string): Promise<void> 
 
 export default defineScenario({
     name: "extension-file-system-tab",
-    title: "Extension file system provider: memfs: and rofs: resources as tabs, save through the provider",
+    title: "Extension file system provider: memfs: and rofs: resources as tabs on first open, save through the provider",
     seedUserData: userData,
     cols: 100,
     rows: 16,
     async run(editor) {
-        await editor.waitForText((t) => t.includes("memfs:-"), { timeoutMs: 20_000 });
         await editor.waitForReady();
+        // The provider's extension is not active: its status bar item isn't there yet.
+        await editor.waitForText((t) => !t.includes("memfs:-"));
 
-        // Two tabs named by their basename: the read-only one and the writable, active one.
+        // The first open activates it and shows the provider's text at once, in two tabs named by their basename:
+        // the read-only one and the writable, active one.
         await runCommand(editor, "MemFS Demo: Open Files");
         await editor.waitForText(
-            (t) => tabRow(t).includes("readme.md") && tabRow(t).includes("a.txt") && t.includes("gamma"),
+            (t) =>
+                tabRow(t).includes("readme.md") &&
+                tabRow(t).includes("a.txt") &&
+                t.includes("gamma") &&
+                t.includes("memfs:-"),
+            { timeoutMs: 20_000 },
         );
         await editor.capture("tabs");
 

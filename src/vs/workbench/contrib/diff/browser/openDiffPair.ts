@@ -17,6 +17,7 @@ import { typeThroughCommand } from "../../../services/editor/browser/typeThrough
 import { EditorGroupsServiceDIToken } from "../../../services/editor/common/editorGroupsService.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
+import { activateUnlessProvided } from "../../../services/editor/common/iVirtualDocumentSource.ts";
 import { StatusBarServiceDIToken } from "../../../services/statusbar/common/statusBarService.ts";
 import { showTransientNotice, TRANSIENT_NOTICE_MS } from "../../../services/statusbar/common/transientNotice.ts";
 import type { TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
@@ -229,9 +230,13 @@ async function readSideText(reader: IDiffSideReader, side: IDiffSideSpec): Promi
     return side.onMissing === "empty" ? "" : null;
 }
 
-/** The file service first, then a content provider: the order of upstream `TextModelResolverService`. */
+/**
+ * The file service first, then a content provider: the order of upstream `TextModelResolverService`. A scheme with
+ * neither waits for `onFileSystem:<scheme>` and is resolved once more.
+ */
 async function readResourceText(reader: IDiffSideReader, uri: Uri): Promise<string | null> {
     const virtual = reader.editors.virtualDocumentSource;
+    await activateUnlessProvided(reader.files, virtual, uri);
     if (!reader.files.hasProvider(uri) && virtual.canProvide(uri.scheme)) return virtual.provide(uri);
     // A scheme without any provider is also a readFile rejection (Unavailable).
     return new TextDecoder().decode((await reader.files.readFile(uri)).value);

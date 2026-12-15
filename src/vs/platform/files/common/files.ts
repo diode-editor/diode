@@ -122,6 +122,12 @@ export interface IFileSystemProviderRegistrationEvent {
     readonly added: boolean;
 }
 
+/** Upstream `IFileSystemProviderActivationEvent`: a participant joins the activation with its promise. */
+export interface IFileSystemProviderActivationEvent {
+    readonly scheme: string;
+    join(promise: Promise<void>): void;
+}
+
 export enum FileOperationResult {
     NotFound = "NOT_FOUND",
     IsDirectory = "IS_DIRECTORY",
@@ -161,9 +167,14 @@ export interface IFileService {
     readonly onDidChangeFileSystemProviderRegistrations: Event<IFileSystemProviderRegistrationEvent>;
     /**
      * Upstream `onWillActivateFileSystemProvider`, which the extension service turns into `onFileSystem:<scheme>`:
-     * the scheme of the first operation on it, once per scheme.
+     * the scheme of the first operation on it, once per scheme (unlike upstream, which fires on every operation).
      */
-    readonly onWillActivateFileSystemProvider: Event<string>;
+    readonly onWillActivateFileSystemProvider: Event<IFileSystemProviderActivationEvent>;
+    /**
+     * Upstream `activateProvider`: without a provider of the scheme, waits for the activation its participants joined;
+     * a later call during that activation waits for the same one. Never rejects.
+     */
+    activateProvider(scheme: string): Promise<void>;
 
     stat(resource: Uri): Promise<IFileStat>;
     exists(resource: Uri): Promise<boolean>;

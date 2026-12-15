@@ -20,6 +20,24 @@
             "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes (run 46259453512, PR #1289, whose diff is the rename-symbol scenario); together with the bufbuild.vscode-buf marketplace check, as in run 46201872433; main green"
         },
         {
+            "file": "e2e/marketplace/marketplace.test.ts",
+            "test": "bufbuild.vscode-buf@0.8.19 installs from the marketplace and works in the editor",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes on ubuntu (run 49637624449, PR #1424, whose diff is onFileSystem: activation on open); the buf-lsp sibling's cause (anonymous GitHub release lookup); main green"
+        },
+        {
+            "file": "e2e/sea-extensions.test.ts",
+            "test": "env.appRoot holds rg at VS Code's path, unpacked from rg.bundle (Todo Tree looks there in activate())",
+            "action": "retry",
+            "platforms": [
+                "win32"
+            ],
+            "note": "waitFor timed out after 20000ms with an empty workbench, both e2e passes on windows-latest (run 49649925337, PR #1424); the previous run of the same code (only a comment differs) was green on windows"
+        },
+        {
             "file": "e2e/scenarios/kotlin.scenario.ts",
             "test": "kotlin",
             "action": "retry",
