@@ -112,7 +112,7 @@
     },
     "workspace.registerFileSystemProvider": {
       "class": "B",
-      "note": "opens only as a diff side; directory operations are never called"
+      "note": "opens only as a diff side, not as a tab; folders work through workspace.fs"
     },
     "workspace.registerNotebookSerializer": {
       "class": "X",

@@ -185,6 +185,19 @@ class GitDecorations {
                     writeFile: (uri) => {
                         throw vscode.FileSystemError.NoPermissions(uri);
                     },
+                    // As upstream `GitFileSystemProvider`: revisions are files, never listed or changed.
+                    readDirectory: () => {
+                        throw new Error("Method not implemented.");
+                    },
+                    createDirectory: () => {
+                        throw new Error("Method not implemented.");
+                    },
+                    delete: () => {
+                        throw new Error("Method not implemented.");
+                    },
+                    rename: () => {
+                        throw new Error("Method not implemented.");
+                    },
                 },
                 { isReadonly: true },
             ),

@@ -815,6 +815,23 @@
   дифф-вкладки едут в снимке полосы (`IWireTabSnapshot.sideEditors`) и становятся
   `visibleTextEditors` — по ним расширение ставит свой when-ключ. `TextDocument.save()` — тот же
   `workspace.save`, что у `workspace.save(uri)`.
+- **`workspace.fs` на схеме провайдера (#1406):** все девять методов идут провайдеру прямо в
+  субпроцессе, **без RPC** — провайдеры всех расширений и диск живут в одном процессе. Эталон
+  (`ExtHostConsumerFileSystem`) ходит в main thread за `rename`/`copy` и за операциями read-only
+  схемы, потому что его провайдер может жить в другом процессе; у нас механика другая, поведение то
+  же. `fileSystemTransfer.ts` — сторона операции (`IFileSystemBackend`: диск или провайдер) и
+  перенос из `FileService.doMoveCopy` эталона: проверки read-only, «цель внутри источника», занятая
+  цель без `overwrite`, «файл заменил бы папку, где лежит источник» — в его порядке и с его текстами;
+  одна схема — `provider.rename`/`provider.copy`, провайдер без `copy` или разные схемы (`file` ↔
+  провайдер, провайдер ↔ провайдер) — обход дерева `readFile` → `writeFile`, перенос затем удаляет
+  источник. `mkdirp` (`createDirectory`, родитель `writeFile`, родитель цели переноса) — эталонный:
+  вверх по `stat` до существующей папки, вниз `createDirectory`, `FileExists` гонки терпится.
+  Записи в один ресурс идут очередью в порядке вызова (`ResourceQueue` эталона); в очереди и
+  `mkdirp` родителя, чтобы две записи без `await` не обгоняли друг друга. Ошибки провайдера
+  приводятся к `FileSystemError` (`fileSystemErrors.ts`, эталонный `_handleError`). Метод, которого
+  у JS-провайдера нет, — `Unavailable`, а не `TypeError`. Схема `file` с обеих сторон идёт на диск,
+  как раньше. `IFileService` ядра этих операций не знает: файловые операции `WorkspaceEdit` на схеме
+  провайдера по-прежнему отказывают (решение человека).
 - **Webview как честный no-op (`webviewNoop.ts`):** четыре члена `window` (`createWebviewPanel`,
   `registerWebviewViewProvider`, `registerWebviewPanelSerializer`, `registerCustomEditorProvider`)
   существуют и ничего не делают. Webview в TUI не будет **by design**, но ОТСУТСТВИЕ члена убивало

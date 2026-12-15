@@ -2,7 +2,11 @@ import type * as vscode from "vscode";
 
 import { Emitter } from "../../../base/common/event.ts";
 
+import { UriUtils } from "../../../base/common/uri.ts";
+
 import type { IDiskFileSystem } from "./extHostDisk.ts";
+import { readonlyError, resourceForError, toFileSystemError } from "./fileSystemErrors.ts";
+import { diskBackend, type IFileSystemBackend, providerBackend, transfer } from "./fileSystemTransfer.ts";
 import { FileSystemError } from "./vscodeTypes.ts";
 
 /**
@@ -22,14 +26,6 @@ export type IFileSystemNamespace = Pick<
     | "copy"
     | "isWritableFileSystem"
 >;
-
-/**
- * `fsPath` of a non-file scheme doesn't throw (`untitled:Untitled-1` → `"Untitled-1"`):
- * without the gate `writeFile` would create `$CWD/Untitled-1` instead of failing (#107).
- */
-function assertFileScheme(uri: vscode.Uri): void {
-    if (uri.scheme !== "file") throw FileSystemError.Unavailable(uri);
-}
 
 /** Here rather than in `workspaceNamespace`: scheme routing is tested without RPC. */
 export class SubprocessFileSystemProviders {
@@ -107,14 +103,31 @@ export class SubprocessFileSystemProviders {
     }
 }
 
+/**
+ * Writes to one resource reach the provider one at a time, in call order (upstream `ResourceQueue`).
+ * The queue holds the parent `mkdirp` too, so two unawaited writes can't overtake each other.
+ */
+class ResourceWriteQueue {
+    private readonly tails = new Map<string, Promise<void>>();
+
+    public async queueFor(uri: vscode.Uri, task: () => Promise<void>): Promise<void> {
+        const key = uri.toString();
+        const run = (this.tails.get(key) ?? Promise.resolve()).then(task);
+        const tail = run.catch(() => undefined);
+        this.tails.set(key, tail);
+        try {
+            await run;
+        } finally {
+            if (this.tails.get(key) === tail) this.tails.delete(key);
+        }
+    }
+}
+
 export function createFileSystemNamespace(
     disk: IDiskFileSystem,
     providers?: SubprocessFileSystemProviders,
 ): IFileSystemNamespace {
-    async function readFile(uri: vscode.Uri): Promise<Uint8Array> {
-        if (uri.scheme !== "file") return await providerOf(uri).readFile(uri);
-        return disk.readFile(uri);
-    }
+    const writeQueue = new ResourceWriteQueue();
 
     function providerOf(uri: vscode.Uri): vscode.FileSystemProvider {
         const provider = providers?.get(uri.scheme);
@@ -122,45 +135,105 @@ export function createFileSystemNamespace(
         return provider;
     }
 
+    function backendOf(uri: vscode.Uri): IFileSystemBackend {
+        if (uri.scheme === "file") return diskBackend(disk);
+        // Stryker disable next-line OptionalChaining: equivalent — without a registry `providerOf` has already refused with `Unavailable`
+        return providerBackend(providerOf(uri), providers?.isWritable(uri.scheme) === true);
+    }
+
+    /** Upstream: writing to a read-only FS is NoPermissions, the provider is not called. */
+    function writableBackendOf(uri: vscode.Uri): IFileSystemBackend {
+        const backend = backendOf(uri);
+        if (!backend.writable) throw readonlyError(uri);
+        return backend;
+    }
+
+    /** Upstream `_handleError`: whatever the provider throws reaches the extension as a `FileSystemError`. */
+    async function onProvider<T>(op: () => T | Thenable<T>): Promise<T> {
+        try {
+            return await op();
+        } catch (err) {
+            throw toFileSystemError(err);
+        }
+    }
+
+    async function transferOrDisk(
+        mode: "move" | "copy",
+        source: vscode.Uri,
+        target: vscode.Uri,
+        options: { readonly overwrite?: boolean } | undefined,
+    ): Promise<void> {
+        if (source.scheme === "file" && target.scheme === "file") {
+            await (mode === "move" ? disk.rename(source, target, options) : disk.copy(source, target, options));
+            return;
+        }
+        await onProvider(async () => {
+            const sourceBackend = backendOf(source);
+            const targetBackend = backendOf(target);
+            await transfer({
+                mode,
+                source,
+                sourceBackend,
+                target,
+                targetBackend,
+                sameProvider: source.scheme === target.scheme ? providerOf(source) : undefined,
+                overwrite: options?.overwrite ?? false,
+            });
+        });
+    }
+
     return {
         stat: async (uri) => {
-            if (uri.scheme !== "file") return await providerOf(uri).stat(uri);
+            if (uri.scheme !== "file") return await onProvider(() => providerOf(uri).stat(uri));
             return await disk.stat(uri);
         },
-        readFile,
+        readFile: async (uri) => {
+            if (uri.scheme !== "file") return await onProvider(() => providerOf(uri).readFile(uri));
+            return await disk.readFile(uri);
+        },
         writeFile: async (uri, content) => {
-            if (uri.scheme !== "file") {
-                const provider = providerOf(uri);
-                // Upstream (`ExtHostConsumerFileSystem`): writing to a read-only FS is NoPermissions.
-                // Stryker disable next-line OptionalChaining: equivalent — without a registry `providerOf` on the line above has already refused with `Unavailable`
-                if (providers?.isWritable(uri.scheme) !== true) throw FileSystemError.NoPermissions(uri);
-                await provider.writeFile(uri, content, { create: true, overwrite: true });
+            if (uri.scheme === "file") {
+                await disk.writeFile(uri, content);
                 return;
             }
-            await disk.writeFile(uri, content);
+            await onProvider(async () => {
+                const backend = writableBackendOf(uri);
+                await writeQueue.queueFor(uri, async () => {
+                    await backend.mkdirp(UriUtils.dirname(uri));
+                    await backend.writeFile(uri, content);
+                });
+            });
         },
         createDirectory: async (uri) => {
-            assertFileScheme(uri);
-            await disk.createDirectory(uri);
+            if (uri.scheme === "file") {
+                await disk.createDirectory(uri);
+                return;
+            }
+            await onProvider(() => writableBackendOf(uri).mkdirp(uri));
         },
         readDirectory: async (uri) => {
-            assertFileScheme(uri);
-            return await disk.readDirectory(uri);
+            if (uri.scheme === "file") return await disk.readDirectory(uri);
+            // A copy: the extension may mutate the result, the provider's data must not change.
+            return await onProvider(async () => [...(await backendOf(uri).readDirectory(uri))]);
         },
         delete: async (uri, options) => {
-            assertFileScheme(uri);
-            await disk.delete(uri, options);
+            if (uri.scheme === "file") {
+                await disk.delete(uri, options);
+                return;
+            }
+            await onProvider(async () => {
+                const backend = writableBackendOf(uri);
+                // Upstream `FileService.doValidateDelete`: extension providers have no trash.
+                if (options?.useTrash === true) {
+                    throw new FileSystemError(
+                        `Unable to delete file '${resourceForError(uri)}' via trash because provider does not support it.`,
+                    );
+                }
+                await backend.delete(uri, options?.recursive ?? false);
+            });
         },
-        rename: async (source, target, options) => {
-            assertFileScheme(source);
-            assertFileScheme(target);
-            await disk.rename(source, target, options);
-        },
-        copy: async (source, target, options) => {
-            assertFileScheme(source);
-            assertFileScheme(target);
-            await disk.copy(source, target, options);
-        },
+        rename: async (source, target, options) => await transferOrDisk("move", source, target, options),
+        copy: async (source, target, options) => await transferOrDisk("copy", source, target, options),
         // Unknown scheme: `undefined` ("the editor doesn't know such an FS"), as upstream.
         isWritableFileSystem: (scheme: string): boolean | undefined =>
             scheme === "file" ? true : providers?.isWritable(scheme),
