@@ -1,10 +1,12 @@
 import {
+    type IWireTerminalActivateLink,
     type IWireTerminalActive,
     type IWireTerminalClosed,
     type IWireTerminalCommandLine,
     type IWireTerminalInteraction,
     type IWireTerminalLaunch,
     type IWireTerminalOpened,
+    type IWireTerminalProvideLinks,
     type IWireTerminalPtyDimensions,
     type IWireTerminalPtyInput,
     type IWireTerminalShellExecutionData,
@@ -156,4 +158,16 @@ export function parseWireTerminalShellExecutionEnd(raw: unknown): IWireTerminalS
     const commandLine = parseWireTerminalCommandLine(p?.commandLine);
     if (typeof p?.id !== "number" || commandLine === null) return null;
     return { id: p.id, commandLine, ...(typeof p.exitCode === "number" ? { exitCode: p.exitCode } : {}) };
+}
+
+export function parseWireTerminalProvideLinks(raw: unknown): IWireTerminalProvideLinks | null {
+    const p = raw as WireEnvelope;
+    if (typeof p?.id !== "number" || typeof p.line !== "string") return null;
+    return { id: p.id, line: p.line };
+}
+
+export function parseWireTerminalActivateLink(raw: unknown): IWireTerminalActivateLink | null {
+    const p = raw as WireEnvelope;
+    if (typeof p?.id !== "number" || typeof p.linkId !== "number") return null;
+    return { id: p.id, linkId: p.linkId };
 }

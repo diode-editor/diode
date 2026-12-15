@@ -1011,6 +1011,28 @@ export interface IWireCreateContributedProfileTerminal {
     readonly location: 1 | 2;
 }
 
+/** Upstream `$provideLinks`: the host asks the extensions for the links of a terminal's wrapped line. */
+export interface IWireTerminalProvideLinks {
+    /** The host id of the terminal instance. */
+    readonly id: number;
+    readonly line: string;
+}
+
+/** Upstream `ITerminalLinkDto`: `id` addresses the provider's link object until the next request for the terminal. */
+export interface IWireTerminalLink {
+    readonly id: number;
+    readonly startIndex: number;
+    readonly length: number;
+    /** The link's `tooltip`. */
+    readonly label?: string;
+}
+
+/** Upstream `$activateLink`: Ctrl+click on a link the last `terminal.provideLinks` of the terminal returned. */
+export interface IWireTerminalActivateLink {
+    readonly id: number;
+    readonly linkId: number;
+}
+
 export interface IWireTerminalPtyData {
     readonly terminal: IWireTerminalRef;
     readonly data: string;

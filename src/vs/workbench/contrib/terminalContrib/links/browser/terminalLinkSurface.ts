@@ -9,13 +9,19 @@ import type { ITerminalDecoratedSurface } from "../../../terminal/browser/termin
 import type { ITerminalBuffer } from "../../../terminal/common/terminalBuffer.ts";
 import { isInCellRange, type ITerminalLink } from "../common/terminalLinkProvider.ts";
 
+import type { ITerminalExternalLink } from "./terminalExternalLinkProvider.ts";
+
+/** A file or folder link the editor opens, or a link an extension handles. */
+export type TerminalSurfaceLink = ITerminalLink | ITerminalExternalLink;
+
+/** On overlapping links the first one under the pointer wins. */
 export interface ITerminalLinkSource {
-    provideLinks(buffer: ITerminalBuffer, row: number): Promise<ITerminalLink[]>;
+    provideLinks(buffer: ITerminalBuffer, row: number): Promise<TerminalSurfaceLink[]>;
 }
 
 /**
- * The session as the terminal widget sees it, plus file links (upstream `TerminalLinkManager` over xterm's link
- * provider API): with Ctrl held, the link under the pointer is underlined, and Ctrl+click opens it: on release,
+ * The session as the terminal widget sees it, plus links — the extensions' and files (upstream `TerminalLinkManager`
+ * over xterm's link provider API): with Ctrl held, the link under the pointer is underlined, and Ctrl+click opens it: on release,
  * when the press and the release are on the same link (xterm's `Linkifier._handleMouseUp`). A program that
  * turned mouse tracking on (vim `mouse=a`, htop) owns the mouse — then there are no links.
  *
@@ -23,7 +29,7 @@ export interface ITerminalLinkSource {
  * other tiers the underline follows the Ctrl bit of the next pointer move.
  */
 export class TerminalLinkSurface implements ITerminalDecoratedSurface {
-    private hovered: ITerminalLink | undefined;
+    private hovered: TerminalSurfaceLink | undefined;
     /** The link the quick pick points at; unlike the hover, the pointer and new output don't clear it. */
     private revealed: ITerminalLink | undefined;
     /** Viewport cell of the last pointer move; `undefined` after the pointer left the widget. */
@@ -37,11 +43,11 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     public constructor(
         private readonly session: ITerminalDecoratedSurface,
         private readonly links: ITerminalLinkSource,
-        private readonly open: (link: ITerminalLink) => Promise<void>,
+        private readonly open: (link: TerminalSurfaceLink) => Promise<void>,
     ) {}
 
     /** For tests and the frame: the underlined link. */
-    public get hoveredLink(): ITerminalLink | undefined {
+    public get hoveredLink(): TerminalSurfaceLink | undefined {
         return this.hovered;
     }
 
@@ -194,12 +200,12 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     }
 
     /** `null` — a newer lookup superseded this one. */
-    private async linkAt(col: number, row: number): Promise<ITerminalLink | undefined | null> {
+    private async linkAt(col: number, row: number): Promise<TerminalSurfaceLink | undefined | null> {
         const request = ++this.request;
         const buffer = this.session.buffer;
         if (buffer === undefined) return undefined;
         const y = buffer.viewportY + row;
-        let links: ITerminalLink[];
+        let links: TerminalSurfaceLink[];
         try {
             links = await this.links.provideLinks(buffer, y);
         } catch (error) {
@@ -210,7 +216,7 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         return links.find((link) => isInCellRange(link, col, y));
     }
 
-    private setHover(link: ITerminalLink | undefined): void {
+    private setHover(link: TerminalSurfaceLink | undefined): void {
         if (linkKey(this.hovered) === linkKey(link)) return;
         this.hovered = link;
         this.onDidChangeHoverEmitter.fire();
@@ -218,7 +224,7 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
 }
 
 /** The same for the same link found again: new output re-checks the hover without a redraw. */
-function linkKey(link: ITerminalLink | undefined): string | undefined {
+function linkKey(link: TerminalSurfaceLink | undefined): string | undefined {
     return (
         link &&
         `${link.text}@${String(link.start.x)},${String(link.start.y)}-${String(link.end.x)},${String(link.end.y)}`

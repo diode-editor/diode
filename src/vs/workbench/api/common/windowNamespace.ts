@@ -986,9 +986,7 @@ export function createWindowNamespace(
         onDidCloseTerminal: terminals.onDidCloseTerminal,
         onDidChangeActiveTerminal: terminals.onDidChangeActiveTerminal,
         onDidChangeTerminalState: terminals.onDidChangeTerminalState,
-        // Not declared: there are no terminal links to ask for yet. Without the member js-debug's `activate()` failed
-        // halfway, and its JavaScript Debug Terminal profile never answered.
-        registerTerminalLinkProvider: (): vscode.Disposable => new DisposableImpl(() => undefined),
+        registerTerminalLinkProvider: terminals.registerLinkProvider.bind(terminals),
         registerTerminalProfileProvider: terminals.registerProfileProvider.bind(terminals),
         onDidChangeTerminalShellIntegration: terminals.onDidChangeTerminalShellIntegration,
         onDidStartTerminalShellExecution: terminals.onDidStartTerminalShellExecution,

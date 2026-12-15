@@ -1,9 +1,17 @@
+import { Point } from "@tuidom/core/common/geometryPromitives";
+import { StyleFlags } from "@tuidom/core/common/styleFlags";
+import type { MouseToken } from "@tuidom/core/input/rawTerminalToken";
+import { TerminalViewElement } from "@tuidom/elements/terminal/terminalViewElement";
+import { expect } from "vitest";
+
 import { OperatingSystem } from "../vs/base/common/platform.ts";
 import type { Uri } from "../vs/base/common/uri.ts";
 import type { IFileService, IFileStat } from "../vs/platform/files/common/files.ts";
 import { ExtensionPtySession } from "../vs/workbench/contrib/terminal/node/extensionPtySession.ts";
 import { TerminalLinkProvider } from "../vs/workbench/contrib/terminalContrib/links/common/terminalLinkProvider.ts";
 import { TerminalLinkResolver } from "../vs/workbench/contrib/terminalContrib/links/common/terminalLinkResolver.ts";
+
+import type { IAppHarness } from "./AppTestHarness.ts";
 
 /** Paths that exist: `"file"` or `"dir"`; everything else fails `stat` like a missing file. */
 export type FakeDisk = Readonly<Record<string, "file" | "dir">>;
@@ -62,4 +70,62 @@ export function feed(session: ExtensionPtySession, output: string): Promise<void
         });
         session.feed(output);
     });
+}
+
+export interface ITerminalWidgetDriver {
+    /** The last terminal widget on screen, after a render. */
+    widget(): TerminalViewElement;
+    /** A pointer event at a widget cell; Ctrl is held unless told otherwise. */
+    mouse(
+        view: TerminalViewElement,
+        x: number,
+        y: number,
+        action: MouseToken["action"],
+        options?: { ctrlKey?: boolean; button?: MouseToken["button"] },
+    ): void;
+    ctrlClick(view: TerminalViewElement, x: number, y: number): void;
+    /** `_` per underlined cell of the widget row, trailing blanks trimmed. */
+    underlined(view: TerminalViewElement, y: number): string;
+}
+
+/** The mouse and the frame of the app's terminal widgets, as the person sees them. */
+export function terminalWidgetDriver(h: IAppHarness): ITerminalWidgetDriver {
+    const mouse: ITerminalWidgetDriver["mouse"] = (view, x, y, action, { ctrlKey = true, button = "none" } = {}) => {
+        const origin = view.globalPosition;
+        h.testApp.backend.simulateMouse({
+            kind: "mouse",
+            button,
+            action,
+            x: origin.x + x + 1,
+            y: origin.y + y + 1,
+            shiftKey: false,
+            altKey: false,
+            ctrlKey,
+            raw: "",
+        });
+    };
+    return {
+        widget: () => {
+            h.testApp.render();
+            const found = h.testApp.querySelectorAll("TerminalViewElement").at(-1);
+            expect(found).toBeInstanceOf(TerminalViewElement);
+            return found as TerminalViewElement;
+        },
+        mouse,
+        ctrlClick: (view, x, y) => {
+            mouse(view, x, y, "press", { button: "left" });
+            mouse(view, x, y, "release", { button: "left" });
+        },
+        underlined: (view, y) => {
+            h.testApp.render();
+            const origin = view.globalPosition;
+            const screen = h.testApp.app.screen;
+            let row = "";
+            for (let x = 0; x < view.layoutSize.width; x++) {
+                const style = screen.getCell(new Point(origin.x + x, origin.y + y)).style;
+                row += (style & StyleFlags.Underline) !== 0 ? "_" : " ";
+            }
+            return row.trimEnd();
+        },
+    };
 }

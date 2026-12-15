@@ -53,6 +53,7 @@ import {
 import { QuickInputButtonLocation, QuickInputButtons } from "./quickInputButtons.ts";
 import { createTasksNamespace } from "./tasksNamespace.ts";
 import { createTelemetryLogger } from "./telemetryLogger.ts";
+import { TerminalLink } from "./terminalLinks.ts";
 import { createTerminalNamespace } from "./terminalNamespace.ts";
 import {
     BranchCoverage,
@@ -450,6 +451,7 @@ export function buildVscodeNamespace(
         StatusBarAlignment,
         TerminalExitReason,
         TerminalLocation,
+        TerminalLink,
         TerminalProfile,
         TerminalShellExecutionCommandLineConfidence,
         EnvironmentVariableMutatorType,
