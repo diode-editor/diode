@@ -191,11 +191,11 @@ export class FileService extends Disposable implements IFileService {
     public async del(resource: Uri, options: IDeleteOptions = {}): Promise<void> {
         const provider = await this.writable(resource, "delete");
         if (provider.delete === undefined) throw unavailable("delete", resource);
-        if (provider.stat !== undefined) throwIfFileIsReadonly(resource, await provider.stat(resource));
         const useTrash = options.useTrash === true;
         if (useTrash && (provider.capabilities & FileSystemProviderCapabilities.Trash) === 0) {
             throw unavailable("trash", resource);
         }
+        if (provider.stat !== undefined) throwIfFileIsReadonly(resource, await provider.stat(resource));
         await provider.delete(resource, { recursive: options.recursive === true, useTrash });
         this.onDidRunOperationEmitter.fire({ operation: FileOperation.Delete, resource });
     }
