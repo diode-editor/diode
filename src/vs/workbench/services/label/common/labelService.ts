@@ -78,25 +78,23 @@ export class LabelService implements ILabelService {
 
     /** Upstream `formatUri`. */
     public formatUri(resource: Uri, formatting: IResourceLabelFormatting): string {
-        let label = formatting.label.replace(
-            LABEL_TOKEN,
-            (_match, token: string, queryToken?: string, key?: string) => {
-                switch (token) {
-                    case "scheme":
-                        return resource.scheme;
-                    case "authority":
-                        return resource.authority;
-                    case "authoritySuffix": {
-                        const plus = resource.authority.indexOf("+");
-                        return plus === -1 ? resource.authority : resource.authority.slice(plus + 1);
-                    }
-                    case "path":
-                        return pathOf(resource.path, formatting);
-                    default:
-                        return queryToken === "query" && key !== undefined ? queryValue(resource.query, key) : "";
+        let label = formatting.label.replace(LABEL_TOKEN, (_match, token: string, _query: string, key: string) => {
+            switch (token) {
+                case "scheme":
+                    return resource.scheme;
+                case "authority":
+                    return resource.authority;
+                case "authoritySuffix": {
+                    const plus = resource.authority.indexOf("+");
+                    return plus === -1 ? resource.authority : resource.authority.slice(plus + 1);
                 }
-            },
-        );
+                case "path":
+                    return pathOf(resource.path, formatting);
+                default:
+                    // The pattern lets nothing else through: `query.<key>`.
+                    return queryValue(resource.query, key);
+            }
+        });
         // `/c:/x` → `C:/x`.
         if (formatting.normalizeDriveLetter === true && label[2] === ":") {
             label = label.charAt(1).toUpperCase() + label.slice(2);
