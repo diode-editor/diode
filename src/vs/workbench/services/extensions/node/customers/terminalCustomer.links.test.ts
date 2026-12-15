@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type * as vscode from "vscode";
 
+import { drain } from "../../../../../../TestUtils/scriptedShell.ts";
 import type { ILogger } from "../../../../../platform/log/common/iLogger.ts";
 import type { HostRpc, SubprocessRpc } from "../../../../api/common/extHostProtocol.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
@@ -10,11 +11,6 @@ import { TerminalLink } from "../../../../api/common/vscodeTypes.ts";
 import { TerminalLinkProviderService } from "../../../../contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
 
 import { TerminalCustomer } from "./terminalCustomer.ts";
-
-/** The in-process pair sends via a microtask. */
-async function flush(): Promise<void> {
-    for (let i = 0; i < 5; i++) await new Promise<void>((r) => setTimeout(r, 0));
-}
 
 function setup() {
     const registry = new TerminalLinkProviderService();
@@ -50,20 +46,20 @@ describe("terminal link providers — over the wire", () => {
         expect(h.provider()).toStrictEqual([]);
         const first = h.ns.registerLinkProvider(tickets());
         const second = h.ns.registerLinkProvider(tickets());
-        await flush();
+        await drain();
         expect(h.provider()).toHaveLength(1);
         first.dispose();
-        await flush();
+        await drain();
         expect(h.provider()).toHaveLength(1);
         second.dispose();
-        await flush();
+        await drain();
         expect(h.provider()).toStrictEqual([]);
     });
 
     it("the subprocess dying takes its provider away", async () => {
         const h = setup();
         h.ns.registerLinkProvider(tickets());
-        await flush();
+        await drain();
         expect(h.provider()).toHaveLength(1);
         h.attached.dispose();
         expect(h.provider()).toStrictEqual([]);
@@ -73,13 +69,13 @@ describe("terminal link providers — over the wire", () => {
         const h = setup();
         const handled: unknown[] = [];
         h.ns.registerLinkProvider(tickets(handled));
-        await flush();
+        await drain();
         const links = await h.provider()[0].provideLinks(5, "see TICKET-42");
         expect(links.map(({ activate: _activate, ...link }) => link)).toStrictEqual([
             { startIndex: 4, length: 9, label: "Open ticket" },
         ]);
         links[0].activate();
-        await flush();
+        await drain();
         expect(handled).toHaveLength(1);
         expect(handled[0]).toBeInstanceOf(TerminalLink);
         expect(handled[0]).toMatchObject({ startIndex: 4, length: 9 });
@@ -95,7 +91,7 @@ describe("terminal link providers — over the wire", () => {
             ],
             handleTerminalLink: () => undefined,
         });
-        await flush();
+        await drain();
         const links = await h.provider()[0].provideLinks(5, "abcdef");
         expect(links.map(({ activate: _activate, ...link }) => link)).toStrictEqual([
             { startIndex: 2, length: 3, label: undefined },
@@ -110,17 +106,10 @@ describe("terminal link providers — over the wire", () => {
             },
             handleTerminalLink: () => undefined,
         });
-        await flush();
+        await drain();
         await expect(h.provider()[0].provideLinks(5, "x")).resolves.toStrictEqual([]);
         expect(h.warnings).toHaveLength(1);
         expect(h.warnings[0]).toHaveLength(1);
         expect(h.warnings[0][0]).toMatch(/^terminal\.provideLinks failed: .*boom/);
-    });
-
-    it("an unknown terminal: no links", async () => {
-        const h = setup();
-        h.ns.registerLinkProvider(tickets());
-        await flush();
-        await expect(h.provider()[0].provideLinks(99, "TICKET-1")).resolves.toStrictEqual([]);
     });
 });

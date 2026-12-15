@@ -474,7 +474,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
     return {
         attachPty,
         registerProfileProvider,
-        registerLinkProvider: links.registerLinkProvider,
+        registerLinkProvider: (provider) => links.registerLinkProvider(provider),
         get terminals(): readonly vscode.Terminal[] {
             return order.map((r) => r.value);
         },

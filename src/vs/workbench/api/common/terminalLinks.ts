@@ -29,6 +29,7 @@ export function createTerminalLinks(
 ): ITerminalLinks {
     const providers = new Set<vscode.TerminalLinkProvider>();
     const cache = new Map<number, Map<number, ICachedLink>>();
+    /** Per terminal: a newer request cancels the pending one. */
     const pending = new Map<number, CancellationTokenSource>();
     let nextLinkId = 1;
 
@@ -79,6 +80,8 @@ export function createTerminalLinks(
             return result;
         } finally {
             subscription.dispose();
+            if (pending.get(id) === source) pending.delete(id);
+            source.dispose();
         }
     });
 
@@ -87,11 +90,11 @@ export function createTerminalLinks(
         const cached = request === null ? undefined : cache.get(request.id)?.get(request.linkId);
         if (cached === undefined) return;
         // A throw and a rejection alike: the subprocess logs them and goes on.
-        void (async (): Promise<void> => {
-            await cached.provider.handleTerminalLink(cached.link);
-        })().catch((error: unknown) => {
-            console.error(`[ext-host] handleTerminalLink failed: ${describeRejection(error)}`);
-        });
+        void Promise.resolve()
+            .then(() => cached.provider.handleTerminalLink(cached.link))
+            .catch((error: unknown) => {
+                console.error(`[ext-host] handleTerminalLink failed: ${describeRejection(error)}`);
+            });
     });
 
     return {
@@ -107,7 +110,6 @@ export function createTerminalLinks(
         close(id: number): void {
             cache.delete(id);
             pending.get(id)?.cancel();
-            pending.delete(id);
         },
     };
 }

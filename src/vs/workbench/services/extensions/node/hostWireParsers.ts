@@ -620,14 +620,9 @@ export function parseWireTerminalLinks(raw: unknown): IWireTerminalLink[] {
     const links: IWireTerminalLink[] = [];
     for (const item of raw as unknown[]) {
         const { id, startIndex, length, label } = (item ?? {}) as Record<string, unknown>;
-        if (!Number.isInteger(id) || !Number.isInteger(startIndex) || !Number.isInteger(length)) continue;
-        if ((startIndex as number) < 0 || (length as number) < 1) continue;
-        links.push({
-            id: id as number,
-            startIndex: startIndex as number,
-            length: length as number,
-            ...(typeof label === "string" ? { label } : {}),
-        });
+        if (!isWireHandle(id) || !isWireHandle(startIndex) || !isWireHandle(length)) continue;
+        if (startIndex < 0 || length < 1) continue;
+        links.push({ id, startIndex, length, ...(typeof label === "string" ? { label } : {}) });
     }
     return links;
 }

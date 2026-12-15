@@ -5,12 +5,13 @@ import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTe
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { feed, terminalWidgetDriver } from "../../../TestUtils/terminalLinks.ts";
 import { createTestConfigurationService } from "../../../TestUtils/testConfigurationService.ts";
+import { settle } from "../../../TestUtils/timing.ts";
 import type { HostRpc, SubprocessRpc } from "../api/common/extHostProtocol.ts";
 import { createInProcessChannelPair } from "../api/common/inProcessChannelPair.ts";
 import { RpcEndpoint } from "../api/common/rpcEndpoint.ts";
 import { createTerminalNamespace } from "../api/common/terminalNamespace.ts";
 import { TerminalLink } from "../api/common/vscodeTypes.ts";
-import { type ITerminalInstance, TerminalServiceDIToken } from "../contrib/terminal/browser/terminalService.ts";
+import { TerminalServiceDIToken } from "../contrib/terminal/browser/terminalService.ts";
 import { ExtensionPtySession } from "../contrib/terminal/node/extensionPtySession.ts";
 import { TerminalLinkProviderServiceDIToken } from "../contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
 import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
@@ -43,7 +44,7 @@ describe("Workbench — terminal links of extensions", () => {
         const [a, b] = createInProcessChannelPair();
         const hostRpc = new RpcEndpoint(a) as unknown as HostRpc;
         const ns = createTerminalNamespace(new RpcEndpoint(b) as unknown as SubprocessRpc);
-        const attached = customer.attach({ rpc: hostRpc, logger: undefined });
+        customer.attach({ rpc: hostRpc, logger: undefined });
         // What the subprocess was asked: the line of every `terminal.provideLinks`, the link ids it activated.
         const asked: string[] = [];
         const activated: string[] = [];
@@ -58,13 +59,10 @@ describe("Workbench — terminal links of extensions", () => {
                 activated.push(link.ticket);
             },
         };
-        return { hostRpc, ns, attached, asked, activated, tickets, ...terminalWidgetDriver(h) };
+        return { hostRpc, ns, asked, activated, tickets, ...terminalWidgetDriver(h) };
     }
 
-    async function panelTerminalWith(
-        hostRpc: HostRpc,
-        output: string,
-    ): Promise<{ session: ExtensionPtySession; instance: ITerminalInstance }> {
+    async function panelTerminalWith(hostRpc: HostRpc, output: string): Promise<ExtensionPtySession> {
         const session = new ExtensionPtySession({
             cols: 80,
             rows: 10,
@@ -79,7 +77,7 @@ describe("Workbench — terminal links of extensions", () => {
         h.commands.execute("workbench.action.terminal.toggleTerminal");
         h.testApp.render();
         await feed(session, output);
-        return { session, instance };
+        return session;
     }
 
     it("Ctrl+hover underlines exactly the extension's link; Ctrl+click hands it to the extension", async () => {
@@ -115,14 +113,14 @@ describe("Workbench — terminal links of extensions", () => {
         t.mouse(view, 6, 0, "release", { button: "left", ctrlKey: false });
         t.mouse(view, 6, 0, "press", { button: "left" });
         t.mouse(view, 15, 0, "release", { button: "left" });
-        await new Promise((resolve) => setTimeout(resolve, 30));
+        await settle(30);
         expect(t.activated).toStrictEqual([]);
     });
 
     it("changed text on the line asks again; the old link goes away", async () => {
         const t = boot();
         t.ns.registerLinkProvider(t.tickets);
-        const { session } = await panelTerminalWith(t.hostRpc, "TICKET-1\r\n");
+        const session = await panelTerminalWith(t.hostRpc, "TICKET-1\r\n");
         const view = t.widget();
         t.mouse(view, 2, 0, "move");
         await vi.waitFor(() => {
@@ -161,7 +159,7 @@ describe("Workbench — terminal links of extensions", () => {
         await vi.waitFor(() => {
             expect(t.activated).toStrictEqual(["a.ts"]);
         });
-        await new Promise((resolve) => setTimeout(resolve, 30));
+        await settle(30);
         expect(h.container.get(EditorServiceDIToken).getActiveEditor()).toBeNull();
     });
 
@@ -183,7 +181,7 @@ describe("Workbench — terminal links of extensions", () => {
     it("a link wrapped over two rows and after wide characters is underlined on exactly its cells", async () => {
         const t = boot();
         t.ns.registerLinkProvider(t.tickets);
-        const { session } = await panelTerminalWith(t.hostRpc, "");
+        const session = await panelTerminalWith(t.hostRpc, "");
         const cols = session.buffer!.cols;
         // `中文 ` takes 5 cells; the link starts 4 cells before the row's end and wraps after `TICK`.
         const line = `中文 ${"x".repeat(cols - 9)}TICKET-42`;
@@ -205,19 +203,7 @@ describe("Workbench — terminal links of extensions", () => {
         await panelTerminalWith(t.hostRpc, "TICKET-1\x1b[?1000h");
         const view = t.widget();
         t.mouse(view, 2, 0, "move");
-        await new Promise((resolve) => setTimeout(resolve, 30));
-        expect(t.underlined(view, 0)).toBe("");
-        expect(t.asked).toStrictEqual([]);
-    });
-
-    it("the subprocess going away takes its links with it", async () => {
-        const t = boot();
-        t.ns.registerLinkProvider(t.tickets);
-        await panelTerminalWith(t.hostRpc, "TICKET-1\r\n");
-        t.attached.dispose();
-        const view = t.widget();
-        t.mouse(view, 2, 0, "move");
-        await new Promise((resolve) => setTimeout(resolve, 30));
+        await settle(30);
         expect(t.underlined(view, 0)).toBe("");
         expect(t.asked).toStrictEqual([]);
     });

@@ -1,3 +1,4 @@
+import { StyleFlags } from "@tuidom/core/common/styleFlags";
 import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
 
 /** One frame row by index (untrimmed). */
@@ -46,4 +47,11 @@ export function fgAfterText(frame: GridSnapshot, needle: string, dx = 0): number
     const at = findTextCell(frame, needle);
     if (at === null) throw new Error(`${JSON.stringify(needle)} is not on the frame`);
     return frame.cells[at.y * frame.cols + at.x + dx].fg;
+}
+
+/** Whether exactly the `length` cells from `at` in its row are underlined, and not the cells on either side. */
+export function isRunUnderlined(frame: GridSnapshot, at: { x: number; y: number }, length: number): boolean {
+    const underlined = (x: number): boolean => (frame.cells[at.y * frame.cols + x].style & StyleFlags.Underline) !== 0;
+    for (let x = at.x; x < at.x + length; x++) if (!underlined(x)) return false;
+    return !underlined(at.x - 1) && !underlined(at.x + length);
 }

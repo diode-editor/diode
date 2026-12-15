@@ -2,10 +2,8 @@ import { chmodSync, cpSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { StyleFlags } from "@tuidom/core/common/styleFlags";
-
-import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
-import { findTextCell } from "../helpers/frame.ts";
+import { findTextCell, isRunUnderlined } from "../helpers/frame.ts";
+import { waitUntil } from "../helpers/waitFor.ts";
 
 import type { ScenarioDriver } from "./framework.ts";
 import { defineScenario, palette, repoRoot } from "./framework.ts";
@@ -32,11 +30,6 @@ async function echoUrl(editor: ScenarioDriver): Promise<{ x: number; y: number }
     const at = findTextCell(printed, URL);
     if (at === null) throw new Error("the URL is not on screen");
     return at;
-}
-
-function urlUnderlined(frame: GridSnapshot, at: { x: number; y: number }): boolean {
-    const style = (x: number): number => frame.cells[at.y * frame.cols + x].style;
-    return Array.from({ length: URL.length }, (_, i) => style(at.x + i)).every((s) => (s & StyleFlags.Underline) !== 0);
 }
 
 export default defineScenario({
@@ -70,19 +63,19 @@ export default defineScenario({
         await palette(editor, "Debug: JavaScript Debug Terminal");
         const at = await echoUrl(editor);
         await editor.sendMouse({ action: "move", x: at.x + 3, y: at.y, ctrlKey: true });
-        const deadline = Date.now() + 20_000;
-        while (!urlUnderlined(await editor.captureFrame(), at)) {
-            if (Date.now() > deadline) throw new Error("the URL in the JavaScript Debug Terminal is not underlined");
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
+        await waitUntil(
+            () => editor.captureFrame(),
+            (frame) => isRunUnderlined(frame, at, URL.length),
+            { describe: "the URL in the JavaScript Debug Terminal underlined", timeoutMs: 20_000 },
+        );
         await editor.capture("debug-terminal-ctrl-hover");
 
         await editor.click(at.x + 3, at.y, { ctrlKey: true });
-        const launched = Date.now() + 60_000;
-        while (!existsSync(marker)) {
-            if (Date.now() > launched) throw new Error("js-debug did not launch the browser for the link");
-            await new Promise((resolve) => setTimeout(resolve, 200));
-        }
+        await waitUntil(
+            () => existsSync(marker),
+            (launched) => launched,
+            { describe: "js-debug launching the browser for the link", timeoutMs: 60_000 },
+        );
         // The stub is no browser: js-debug reports it in a modal error, which is dismissed.
         await editor.waitForText((t) => t.includes("Unable to launch browser"), { timeoutMs: 30_000 });
         await editor.capture("debug-url-launched");
@@ -93,7 +86,7 @@ export default defineScenario({
         const plain = await echoUrl(editor);
         await editor.sendMouse({ action: "move", x: plain.x + 3, y: plain.y, ctrlKey: true });
         await new Promise((resolve) => setTimeout(resolve, 2_000));
-        if (urlUnderlined(await editor.captureFrame(), plain)) throw new Error("a plain terminal's URL is a link");
+        if (isRunUnderlined(await editor.captureFrame(), plain, URL.length)) throw new Error("a plain terminal's URL is a link");
         await editor.capture("plain-terminal-no-link");
     },
 });

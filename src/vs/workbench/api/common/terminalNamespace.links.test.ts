@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 
+import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { CancellationTokenSource as HostCancellationTokenSource } from "../../../base/common/cancellation.ts";
 
 import { createTerminalNamespace } from "./terminalNamespace.ts";
@@ -184,7 +185,7 @@ describe("terminal.activateLink — Ctrl+click on a link", () => {
         ns.registerLinkProvider(provider);
         await provide(1, "TICKET-1 TICKET-2");
         activate(1, 2);
-        await Promise.resolve();
+        await flushMicrotasks();
         expect(handled).toHaveLength(1);
         expect(handled[0]).toBe(provided[1]);
         expect(handled[0]).toMatchObject({ ticket: "TICKET-2" });
@@ -202,10 +203,10 @@ describe("terminal.activateLink — Ctrl+click on a link", () => {
         stub.fire("terminal.activateLink", { id: 1, linkId: "1" });
         await provide(1, "TICKET-2");
         activate(1, 1);
-        await Promise.resolve();
+        await flushMicrotasks();
         expect(handled).toStrictEqual([]);
         activate(1, 2);
-        await Promise.resolve();
+        await flushMicrotasks();
         expect(handled).toHaveLength(1);
     });
 
@@ -258,7 +259,7 @@ describe("terminal.closed", () => {
         expect(tokens[1].isCancellationRequested).toBe(true);
         await expect(slow).resolves.toStrictEqual([]);
         activate(1, 1);
-        await Promise.resolve();
+        await flushMicrotasks();
         expect(handled).toStrictEqual([]);
     });
 });

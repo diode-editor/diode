@@ -87,10 +87,10 @@ import {
     TerminalProfileServiceDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalProfileService.ts";
 import { TerminalServiceDIToken } from "../../workbench/contrib/terminal/browser/terminalService.ts";
-import { TerminalLinkProviderServiceDIToken } from "../../workbench/contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
 import { DefaultShellResolverDIToken } from "../../workbench/contrib/terminal/common/defaultShell.ts";
 import { EnvironmentVariableServiceDIToken } from "../../workbench/contrib/terminal/common/environmentVariableService.ts";
 import { ExtensionPtySessionFactoryDIToken } from "../../workbench/contrib/terminal/common/terminalSessionFactory.ts";
+import { TerminalLinkProviderServiceDIToken } from "../../workbench/contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
 import { ExtensionTestingAdapter } from "../../workbench/contrib/testing/browser/extensionTestingAdapter.ts";
 import { TestProfileServiceDIToken } from "../../workbench/contrib/testing/common/testProfileService.ts";
 import { TestResultServiceDIToken } from "../../workbench/contrib/testing/common/testResultService.ts";

@@ -1,3 +1,4 @@
+import { equals } from "../../../../../base/common/arrays.ts";
 import type { IExtensionTerminalLinkProvider } from "../../../../api/common/iExtensionWindowSinks.ts";
 import type { ITerminalBuffer } from "../../../terminal/common/terminalBuffer.ts";
 import { convertLinkRangeToBuffer, getXtermLineContent } from "../common/terminalLinkHelpers.ts";
@@ -53,7 +54,7 @@ export class TerminalExternalLinkProvider {
             cached?.startLine === startLine &&
             cached.cols === cols &&
             cached.text === text &&
-            sameProviders(cached.providers, providers)
+            equals(cached.providers, providers)
         ) {
             return cached.links;
         }
@@ -87,11 +88,4 @@ export class TerminalExternalLinkProvider {
         this.cached = { providers, startLine, cols, text, links };
         return links;
     }
-}
-
-function sameProviders(
-    a: readonly IExtensionTerminalLinkProvider[],
-    b: readonly IExtensionTerminalLinkProvider[],
-): boolean {
-    return a.length === b.length && a.every((provider, index) => provider === b[index]);
 }
