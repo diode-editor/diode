@@ -436,6 +436,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
 
     const writeFile = (name: string, content: string): string => {
         const fp = path.join(tmpDir, name);
+        fs.mkdirSync(path.dirname(fp), { recursive: true });
         fs.writeFileSync(fp, content, "utf-8");
         return fp;
     };

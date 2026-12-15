@@ -121,7 +121,7 @@ describe("extensionsNamespace", () => {
         expect(extensions.getExtension("pub.one")?.isActive).toBe(false);
     });
 
-    it("onDidChange is about the set: fires on add and remove, silent on activation", () => {
+    it("onDidChange fires on add and remove, silent on activation", () => {
         const stub = makeStubRpc();
         const { extensions } = createExtensionsNamespace(stub.rpc);
         let fired = 0;
@@ -165,6 +165,41 @@ describe("extensionsNamespace", () => {
         expect(fired).toBe(1);
         stub.fire("extensions.catalog", { extensions: [description("pub.one"), description("pub.three")] });
         expect(fired).toBe(2);
+    });
+
+    it("an update under the same id fires: a new manifest or a new root, as upstream's deltaExtensions", () => {
+        const stub = makeStubRpc();
+        const { extensions } = createExtensionsNamespace(stub.rpc);
+        let fired = 0;
+        extensions.onDidChange(() => {
+            fired += 1;
+        });
+        stub.fire("extensions.catalog", { extensions: [description("pub.one")] });
+        expect(fired).toBe(1);
+        stub.fire("extensions.catalog", {
+            extensions: [description("pub.one", { packageJSON: { name: "pub.one", version: "2.0.0" } })],
+        });
+        expect(fired).toBe(2);
+        expect(extensions.getExtension("pub.one")?.packageJSON).toEqual({ name: "pub.one", version: "2.0.0" });
+        stub.fire("extensions.catalog", {
+            extensions: [
+                description("pub.one", {
+                    extensionPath: "/ext/pub.one-2.0.0",
+                    packageJSON: { name: "pub.one", version: "2.0.0" },
+                }),
+            ],
+        });
+        expect(fired).toBe(3);
+        // The same catalog again is no change.
+        stub.fire("extensions.catalog", {
+            extensions: [
+                description("pub.one", {
+                    extensionPath: "/ext/pub.one-2.0.0",
+                    packageJSON: { name: "pub.one", version: "2.0.0" },
+                }),
+            ],
+        });
+        expect(fired).toBe(3);
     });
 
     it("exports are read from the subprocess shared map, not from the wire", () => {

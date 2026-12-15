@@ -779,6 +779,20 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
   `json/schemaAssociations` схемы внутри корней, которых нет на диске, и пишет одну строку в канал
   `JSON Language Server`. Цена: такие схемы builtin'ов молча не работают (сейчас — подсказки
   `contributes.html.customData`).
+- **`contributes.jsonValidation` расширений** (#1413). Механизм — клиент эталона: ассоциации из
+  `extensions.allAcrossExtensionHosts[].packageJSON`, пересчёт на `extensions.onDidChange`. Наша часть —
+  `onDidChange` стреляет на любую дельту каталога (id, корень, манифест — `extensionsNamespace.ts`), как эталонный
+  `deltaExtensions`: обновление тем же id подменяет схему. Установка и удаление в приложении, как у любого
+  расширения, вступают после Reload Window; в хосте регистрация на лету схему приносит и уносит (герметичный тест).
+  Проверены на стоке (`extensionHost.jsonLsp.stockJsonValidation.test.ts`, скип в оффлайне):
+  `DavidAnson.vscode-markdownlint` (`.markdownlint.json`, `./`-схема), `esbenp.prettier-vscode` (`.prettierrc`,
+  схема со schemastore), `detachhead.basedpyright` (`pyrightconfig.json`); `Anthropic.claude-code`
+  (`.claude/settings.json`) — кейс в `e2e/claudeCode.test.ts`.
+- **Ключи настроек редактора — только в своих файлах.** `diode-settings` подсказывает их (и launch-ключи внутри
+  настроек) в `**/User/settings.json`, `**/User/profiles/*/settings.json`, `**/.diode/settings.json`,
+  `**/.vscode/settings.json` (как схема ядра эталона из `configuration-editing`) и `**/*.code-workspace`. Чужой
+  `settings.json` (`.claude/settings.json`) получает только схему своего расширения; `Unknown Configuration
+  Setting` ядро и так ставит только своим файлам (`diagnosticsService.ts`, точное сравнение ресурса).
 - **Схемы ядра — нет (решение (а)).** `vscode://schemas/…` и `vscode://schemas-associations` ядро не отдаёт: на
   `settings.json`/`keybindings.json`/`launch.json`/`tasks.json` сервер работает без схемы — комментарии разрешены
   (`jsonc`), висячая запятая — предупреждение `Trailing comma` (в эталоне её глушит схема ядра), неизвестные ключи
@@ -795,7 +809,8 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
 - **Тесты** — `extensionHost.jsonLsp*.test.ts` против собранного сервера (`src/TestUtils/JsonLanguageFeaturesHarness.ts`):
   completion/hover/диагностика по `$schema` и `json.schemas`, `json`/`jsonc`, метасхема, http-схема с локального
   сервера теста и её кэш после перезапуска, недоверенный домен, формат и `keepLines`, символы, свёртка, цвета,
-  `json.sort`, `package.json` и `settings.json`; демо — `e2e/scenarios/json-language-features.scenario.ts`.
+  `json.sort`, `package.json` и `settings.json`, `jsonValidation` расширения-фикстуры (`./` и http-схема,
+  `fileMatch` с `**/` и `!`, установка/удаление/обновление на лету); демо — `e2e/scenarios/json-language-features.scenario.ts`.
 
 ## TypeScript: встроенный `diode-lsp-typescript` (typescript-language-server)
 
