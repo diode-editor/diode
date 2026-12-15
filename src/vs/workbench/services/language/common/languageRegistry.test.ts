@@ -96,6 +96,26 @@ describe("LanguageRegistry", () => {
         expect(registry.getLanguageIdForResource("/proj/.gitignore")).toBeUndefined();
     });
 
+    it("an extensions entry matches as a name suffix across dots; the longest one wins, as in VS Code", () => {
+        const registry = new LanguageRegistry();
+        registry.register(
+            makeExt("long", [{ id: "jsonc", extensions: ["language-configuration.json", "-theme.json"] }]),
+        );
+        registry.register(makeExt("short", [{ id: "json", extensions: [".json"] }]));
+
+        expect(registry.getLanguageIdForResource("/ext/language-configuration.json")).toBe("jsonc");
+        expect(registry.getLanguageIdForResource("/ext/LANGUAGE-CONFIGURATION.JSON")).toBe("jsonc");
+        expect(registry.getLanguageIdForResource("/ext/dark-theme.json")).toBe("jsonc");
+        expect(registry.getLanguageIdForResource("/ext/configuration.json")).toBe("json");
+    });
+
+    it("an empty extensions entry matches nothing", () => {
+        const registry = new LanguageRegistry();
+        registry.register(makeExt("empty", [{ id: "empty", extensions: [""] }]));
+
+        expect(registry.getLanguageIdForResource("/p/anything.zzz")).toBeUndefined();
+    });
+
     it("priority filenames > filenamePatterns > extensions", () => {
         const registry = new LanguageRegistry();
         registry.register(makeExt("a", [{ id: "byext", extensions: [".json"] }]));

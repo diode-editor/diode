@@ -1,0 +1,4 @@
+{
+  // Comments are fine in editor config files
+  "files.enableTrash": true
+}
