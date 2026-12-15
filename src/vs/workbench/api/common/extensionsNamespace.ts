@@ -29,8 +29,8 @@ const EXTENSION_ID_ALIASES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** An update changes the version and the install folder (`<id>-<version>`); activity is not part of it. */
-function identityOf(description: IWireExtensionDescription): string {
-    return JSON.stringify([description.id, description.extensionPath, description.packageJSON.version]);
+function identityOf(description: IWireExtensionDescription): readonly unknown[] {
+    return [description.id, description.extensionPath, description.packageJSON.version];
 }
 
 export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamespace {
@@ -42,7 +42,7 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
     let known: readonly vscode.Extension<unknown>[] = [];
     let byLowerId = new Map<string, vscode.Extension<unknown>>();
     /** What `onDidChange` compares: an update keeps the id but brings another manifest and root. */
-    let signature = "";
+    let signature = "[]";
     const activeIds = new Set<string>();
     const changeEmitter = new EventEmitter<void>();
     const catalogEmitter = new EventEmitter<readonly IWireExtensionDescription[]>();
@@ -74,7 +74,7 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
         const parsed = parseWireExtensionCatalog(params);
         if (parsed === null) return;
         const before = signature;
-        signature = parsed.extensions.map(identityOf).join("\n");
+        signature = JSON.stringify(parsed.extensions.map(identityOf));
         known = parsed.extensions.map(toExtension);
         byLowerId = new Map(known.map((e) => [e.id.toLowerCase(), e]));
         // Plus those already seen activated: the catalog may have arrived before `extensions.activated`.

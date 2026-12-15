@@ -128,6 +128,9 @@ describe("extensionsNamespace", () => {
         extensions.onDidChange(() => {
             fired += 1;
         });
+        // An empty catalog before any extension is no change.
+        stub.fire("extensions.catalog", { extensions: [] });
+        expect(fired).toBe(0);
         stub.fire("extensions.catalog", { extensions: [description("pub.one")] });
         expect(fired).toBe(1);
         stub.fire("extensions.catalog", { extensions: [description("pub.one", { isActive: true })] });
