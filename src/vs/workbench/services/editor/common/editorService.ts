@@ -95,16 +95,22 @@ export interface IEditorService extends IShutdownParticipant, IActivatable, IDis
     holdFileModel(uri: Uri): TextFileModel | null;
     /** In tab order, without untitled and non-disk ones. */
     getOpenFilePaths(): string[];
-    /** Doesn't overwrite files changed on disk. `true` means everything was saved. */
+    /** Doesn't overwrite files changed on disk; `includeUntitled` asks Save As. `true` means everything was saved. */
     saveAll(options?: { includeUntitled?: boolean }): Promise<boolean>;
     /** Modified buffers of these groups, one per model: tabs in strip order, then diff sides. */
     getDirtyEditors(groups: readonly EditorGroup[]): readonly TextEditorPane[];
-    /** `undefined`: not open or not saved. */
+    /**
+     * Each one becomes active in its group, then writes to its associated path or asks Save As; a cancel or a
+     * failure stops the series with `false`. Calls queue up: one dialog at a time.
+     */
+    saveUntitledEditors(editors: readonly TextEditorPane[]): Promise<boolean>;
+    /** `undefined`: not open or not saved (an untitled buffer: Save As cancelled). */
     save(resource: Uri): Promise<Uri | undefined>;
+    /** The Save As dialog and the write; `false`: cancelled or failed (logged). */
+    saveAs(editor: TextEditorPane): Promise<boolean>;
     readonly onDidChangeEditors: Event<void>;
     readonly onEditorSaved: Event<IEditorSavedMeta>;
     displayName(editor: IEditorPane): string;
-    suggestedSaveName(editor: TextEditorPane): string;
 
     openFile(filePath: string, options?: IOpenUriOptions): void;
     openUri(uri: Uri, options?: IOpenUriOptions): Promise<void>;

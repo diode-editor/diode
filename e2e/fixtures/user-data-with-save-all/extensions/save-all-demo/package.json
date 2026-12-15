@@ -8,8 +8,14 @@
     "engines": {
         "vscode": "^1.0.0"
     },
-    "activationEvents": ["onCommand:saveAllDemo.run"],
+    "activationEvents": ["onCommand:saveAllDemo.run", "onCommand:saveAllDemo.runIncludingUntitled"],
     "contributes": {
-        "commands": [{ "command": "saveAllDemo.run", "title": "Save All Demo: Save Everything" }]
+        "commands": [
+            { "command": "saveAllDemo.run", "title": "Save All Demo: Save Everything" },
+            {
+                "command": "saveAllDemo.runIncludingUntitled",
+                "title": "Save All Demo: Save Everything Including Untitled"
+            }
+        ]
     }
 }

@@ -15,6 +15,7 @@ import { TokenStyleResolverDIToken } from "../../../../editor/common/languages/i
 import type { TokenizationRegistry } from "../../../../editor/common/languages/tokenizationRegistry.ts";
 import { TokenizationRegistryDIToken } from "../../../../editor/common/languages/tokenizationRegistry.ts";
 import { validateEncoding } from "../../../../editor/common/model/encoding.ts";
+import { encodeStream } from "../../../../editor/common/model/encodingStream.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
@@ -38,6 +39,8 @@ import {
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
 import { UndoRedoService, UndoRedoServiceDIToken } from "../../../../platform/undoRedo/common/undoRedoService.ts";
+import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { IActivatable } from "../../../browser/iActivatable.ts";
 import { DiffEditorPane2 } from "../../../browser/parts/editor/diffEditorPane2.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
@@ -46,6 +49,11 @@ import { SyntheticTextModel } from "../../../common/editor/syntheticTextModel.ts
 import type { BaseTextEditorModel } from "../../../common/editor/textEditorModel.ts";
 import type { ISerializedEditor } from "../../../common/stateKeys.ts";
 import { DialogService, DialogServiceDIToken } from "../../dialogs/browser/dialogService.ts";
+import {
+    FileDialogServiceDIToken,
+    type ISaveDialogService,
+    NULL_SAVE_DIALOG_SERVICE,
+} from "../../dialogs/browser/fileDialogService.ts";
 import type { IShutdownDirtyItem, IShutdownParticipant } from "../../lifecycle/browser/lifecycleService.ts";
 import { BoundModelReferences } from "../../textfile/common/boundModelReferences.ts";
 import type { SaveParticipant } from "../../textfile/common/iSaveParticipant.ts";
@@ -138,6 +146,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         TextEditorPaneBuilderDIToken,
         EditorGroupsServiceDIToken,
         ProductIconServiceDIToken,
+        FileDialogServiceDIToken,
+        IWorkspaceContextServiceDIToken,
     ] as const;
 
     public readonly editorGroups: IEditorGroupsService;
@@ -218,6 +228,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     );
 
     private readonly files: IFileService;
+    /** Untitled saves one after another: a second Save As on the shared quick input would cancel the first. */
+    private untitledSaves: Promise<unknown> = Promise.resolve();
 
     /** Read at save time, so an assignment also reaches already open editors. */
     public get saveParticipant(): SaveParticipant | undefined {
@@ -260,6 +272,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         paneBuilder?: TextEditorPaneBuilder,
         editorGroups?: IEditorGroupsService,
         icons: IProductIconService = NERD_FONT_ICONS,
+        // Without a host, Save As is cancelled: nothing is written to a path nobody chose.
+        private readonly fileDialog: ISaveDialogService = NULL_SAVE_DIALOG_SERVICE,
+        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace"> | null = null,
     ) {
         super();
         this.register(
@@ -1123,42 +1138,137 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     }
 
     /**
-     * Upstream `saveAll`. An untitled buffer is skipped (we don't open Save As in the middle of a task run),
-     * a file changed on disk is not overwritten. With `includeUntitled` upstream asks for a path in a dialog;
-     * we have none, so a remaining untitled buffer yields an honest `false`.
+     * Upstream `saveAll`: files and documents without a tab first (a file changed on disk is not overwritten), then
+     * with `includeUntitled` the untitled tabs one by one ({@link saveUntitledEditors}). Without it an untitled
+     * buffer is skipped (no Save As in the middle of a task run); an untitled document without a tab never counts,
+     * as upstream.
      */
     public async saveAll(options?: { includeUntitled?: boolean }): Promise<boolean> {
         let success = true;
+        const untitled: TextEditorPane[] = [];
         for (const editor of this.getDirtyEditors(this.editorGroups.groups)) {
             // Checked before saving: an untitled buffer with a path would write itself.
-            if (editor.uri.scheme === "untitled" && options?.includeUntitled !== true) continue;
-            if ((await this.trySave(editor)) !== "saved") success = false;
+            if (editor.uri.scheme === "untitled") untitled.push(editor);
+            else if ((await this.trySave(editor)) !== "saved") success = false;
         }
         for (const model of this.dirtyHeldModels()) {
             if ((await this.trySave(model)) !== "saved") success = false;
         }
+        if (options?.includeUntitled === true && !(await this.saveUntitledEditors(untitled))) success = false;
         return success;
     }
 
-    /** Upstream `$save` without Save As: a clean buffer is written too (`force`). */
+    /**
+     * Upstream `editorService.save` of untitled editors: each one becomes active in its group, then writes to its
+     * associated path or asks Save As. A cancel or a failure stops the series. Editors closed or saved while an
+     * earlier call held the dialog are skipped.
+     */
+    public saveUntitledEditors(editors: readonly TextEditorPane[]): Promise<boolean> {
+        return this.inTurn(async () => {
+            for (const editor of editors) {
+                if (editor.uri.scheme !== "untitled" || !this.revealEditor(editor)) continue;
+                if (!(await this.saveUntitled(editor))) return false;
+            }
+            return true;
+        });
+    }
+
+    /** After the previous untitled save, whatever its outcome. */
+    private inTurn<T>(task: () => Promise<T>): Promise<T> {
+        const run = this.untitledSaves.then(task, task);
+        this.untitledSaves = run;
+        return run;
+    }
+
+    /** Upstream `$save`: a clean buffer is written too (`force`), an untitled one may ask Save As. */
     public async save(resource: Uri): Promise<Uri | undefined> {
         const key = resource.toString();
         const untitled = this.untitledWithoutEditor.get(key);
         if (untitled !== undefined) return this.saveUntitledWithoutEditor(key, untitled);
         const editor = this.getTextSurfaces().find((pane) => pane.uri.toString() === key);
+        if (editor?.uri.scheme === "untitled")
+            return (await this.saveUntitledEditors([editor])) ? editor.uri : undefined;
         const target = editor ?? this.fileModelsWithoutEditor.models().find((model) => model.uri.toString() === key);
         if (target === undefined) return undefined;
         return (await this.trySave(target)) === "saved" ? target.uri : undefined;
     }
 
-    /** Saved, the untitled document is over (upstream closes it on save); the file has no tab to live in. */
+    /**
+     * Upstream `textFileService.save` (`$trySaveDocument`): Save As even without a tab. Saved, the untitled document
+     * is over (upstream closes it on save); the file has no tab to live in.
+     */
     private async saveUntitledWithoutEditor(key: string, model: TextFileModel): Promise<Uri | undefined> {
-        if ((await this.trySave(model)) !== "saved") return undefined;
+        if (!(await this.inTurn(() => this.saveUntitled(model)))) return undefined;
         const saved = model.uri;
         this.untitledWithoutEditor.delete(key);
         this.fireEditorsChanged();
         model.dispose();
         return saved;
+    }
+
+    /** An associated path is written without asking; without one, Save As. */
+    private async saveUntitled(target: TextEditorPane | TextFileModel): Promise<boolean> {
+        const outcome = await this.trySave(target);
+        if (outcome !== "no-file") return outcome === "saved";
+        return this.saveAsFrom(
+            target,
+            this.untitledSeed(this.suggestName(path.basename(target.uri.path), target.languageId)),
+        );
+    }
+
+    /**
+     * Upstream opens the editor before saving it: the user sees what the dialog is about. A diff side brings its
+     * diff tab forward. `false`: no tab holds the editor any more.
+     */
+    private revealEditor(editor: TextEditorPane): boolean {
+        const host = this.allPanes().find(
+            (pane) => pane === editor || (pane instanceof DiffEditorPane2 && pane.sidePanes().includes(editor)),
+        );
+        if (host === undefined) return false;
+        // Already in front: activating again would tell extensions about a change that did not happen.
+        if (this.editorGroups.activeGroup.activePane !== host) this.editorGroups.revealPane(host);
+        return true;
+    }
+
+    /**
+     * File: Save As. A file starts from its own path; an untitled buffer from the workspace folder (or cwd without
+     * one) and a suggested name like `Untitled-3.txt`. The dialog itself asks about overwriting an existing file
+     * (upstream's question). `false`: cancelled, or the write failed (logged, not thrown).
+     */
+    public saveAs(editor: TextEditorPane): Promise<boolean> {
+        return this.saveAsFrom(
+            editor,
+            editor.uri.scheme === "file" ? editor.uri : this.untitledSeed(this.suggestedSaveName(editor)),
+        );
+    }
+
+    private untitledSeed(name: string): Uri {
+        const folder = this.workspace?.getWorkspace().folders.at(0)?.uri.fsPath ?? process.cwd();
+        return Uri.file(path.join(folder, name));
+    }
+
+    private async saveAsFrom(target: TextEditorPane | TextFileModel, defaultUri: Uri): Promise<boolean> {
+        const picked = await this.fileDialog.showSaveDialog({ title: "Save As", defaultUri });
+        if (picked === undefined) return false;
+        const resolved = picked.fsPath;
+        try {
+            if (target instanceof TextEditorPane && target.fileModel === null) {
+                // A synthetic editor (virtual document, snapshot) has nothing to rebind the buffer to: a copy is
+                // written to disk and opened as a regular file, like upstream's Save As of a non-file resource.
+                await this.files.writeFile(
+                    Uri.file(resolved),
+                    encodeStream(target.model.document.createSnapshot(), target.encoding),
+                );
+                this.openFile(resolved);
+            } else {
+                await target.saveAs(resolved);
+            }
+            return true;
+        } catch (error) {
+            // A write failure (permissions, space) goes to the log; nothing throws.
+            this.logger.error("Save As failed", { path: resolved, error: String(error) });
+            return false;
+        }
     }
 
     private async trySave(target: TextEditorPane | TextFileModel): Promise<SaveOutcome | undefined> {
@@ -1220,10 +1330,13 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
 
     /** The extension comes from the buffer's current language: change the language and the suggestion follows. */
     public suggestedSaveName(editor: TextEditorPane): string {
-        const name = this.displayName(editor);
+        return this.suggestName(this.displayName(editor), editor.languageId);
+    }
+
+    private suggestName(name: string, languageId: string): string {
         // Upstream `suggestFilename`: a name that already fits the language stays (`untitled:new.txt`).
-        if (this.languageService.getLanguageIdForResource(name) === editor.languageId) return name;
-        const extension = this.languageService.getExtensionForLanguage(editor.languageId);
+        if (this.languageService.getLanguageIdForResource(name) === languageId) return name;
+        const extension = this.languageService.getExtensionForLanguage(languageId);
         if (extension === undefined) return name;
         return `${name.slice(0, name.length - path.extname(name).length)}${extension}`;
     }

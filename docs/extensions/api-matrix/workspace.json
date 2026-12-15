@@ -108,7 +108,7 @@
     },
     "workspace.openTextDocument": {
       "class": "ok",
-      "note": "A file is a live model without a tab; an explicit encoding rereads that model in it (a dirty one refuses, as upstream). untitled: uris as upstream, except that a relative or host uri has no path to write to: Ctrl+S asks through Save As, TextDocument.save gives false."
+      "note": "A file is a live model without a tab; an explicit encoding rereads that model in it (a dirty one refuses, as upstream). untitled: uris as upstream, except that a relative or host uri has no path to write to: Ctrl+S and TextDocument.save ask through Save As."
     },
     "workspace.registerFileSystemProvider": {
       "class": "B",
@@ -128,11 +128,11 @@
       "class": "ok"
     },
     "workspace.save": {
-      "class": "ok"
+      "class": "ok",
+      "note": "An untitled buffer without a path asks Save As, also one without a tab (upstream gives undefined there)."
     },
     "workspace.saveAll": {
-      "class": "B",
-      "note": "includeUntitled does not open Save As"
+      "class": "ok"
     },
     "workspace.saveAs": {
       "class": "B",

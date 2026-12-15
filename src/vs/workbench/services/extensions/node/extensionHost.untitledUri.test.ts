@@ -152,7 +152,7 @@ describe("ExtensionHost — untitled documents by uri (subprocess)", () => {
         expect(fs.readFileSync(target, "utf8")).toBe("theirs");
     });
 
-    it("[api:TextDocument.save] a relative uri has no path to write to: it stays unsaved", async () => {
+    it("[api:TextDocument.save] a relative uri has no path to write to: Save As, cancelled, it stays unsaved", async () => {
         expect(await execute(harness, "saveShown", "untitled:new.txt", true)).toMatchObject({
             saved: false,
             isDirty: true,
