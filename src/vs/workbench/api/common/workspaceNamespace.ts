@@ -223,7 +223,9 @@ export function createWorkspace(
         const { uri, provider } = providedResource("workspace.fs.stat", p.uri);
         try {
             const { type, ctime, mtime, size, permissions } = await provider.stat(uri);
-            return { type, ctime, mtime, size, ...(permissions === FilePermission.Readonly ? { permissions } : {}) };
+            // The provider's JS may give anything here: only exactly `Readonly` travels (upstream `_asIStat`).
+            const readonly = (permissions as unknown) === FilePermission.Readonly;
+            return { type, ctime, mtime, size, ...(readonly ? { permissions: FilePermission.Readonly } : {}) };
         } catch (error) {
             if (error instanceof Error && (error as { code?: unknown }).code === "FileNotFound") return null;
             throw error;

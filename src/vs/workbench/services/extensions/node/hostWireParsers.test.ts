@@ -219,7 +219,11 @@ describe("parseWireFileStat", () => {
             permissions: 1,
         });
         for (const permissions of [0, 5, "1", null, true]) {
-            expect(parseWireFileStat({ type: 1, mtime: 7, size: 3, permissions })).toEqual({ type: 1, mtime: 7, size: 3 });
+            expect(parseWireFileStat({ type: 1, mtime: 7, size: 3, permissions })).toEqual({
+                type: 1,
+                mtime: 7,
+                size: 3,
+            });
         }
     });
 

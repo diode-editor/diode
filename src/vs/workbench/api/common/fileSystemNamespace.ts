@@ -163,9 +163,11 @@ export function createFileSystemNamespace(
         // Upstream: only exactly `Readonly` reaches the extension; a mask or an internal flag reads as none.
         stat: async (uri) => {
             const stat = await mapErrors(() => backendOf(uri).stat(uri));
+            // The provider's JS may give anything here.
+            const permissions: unknown = stat.permissions;
             return {
                 ...stat,
-                permissions: stat.permissions === FilePermission.Readonly ? FilePermission.Readonly : undefined,
+                permissions: permissions === FilePermission.Readonly ? FilePermission.Readonly : undefined,
             };
         },
         readFile: async (uri) => await mapErrors(() => backendOf(uri).readFile(uri)),

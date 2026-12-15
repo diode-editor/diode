@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ensureNoDisposablesAreLeakedInTestSuite } from "../../../../TestUtils/disposableLeaks.ts";
 import { Uri } from "../../../base/common/uri.ts";
 
-import { FileOperationResult, FilePermission, type IStat, isFileOperationError } from "./files.ts";
+import { FileOperationResult, FilePermission, isFileOperationError, type IStat } from "./files.ts";
 import { FileService } from "./fileService.ts";
 import { InMemoryFileSystemProvider } from "./inMemoryFileSystemProvider.ts";
 

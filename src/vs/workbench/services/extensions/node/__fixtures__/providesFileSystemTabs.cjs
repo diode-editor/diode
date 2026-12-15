@@ -35,7 +35,8 @@ exports.activate = function activate(context) {
             },
             createDirectory: function () {},
             readFile: function (uri) {
-                if (uri.path === "/denied.txt") throw vscode.FileSystemError.NoPermissions("access to /denied.txt is denied");
+                if (uri.path === "/denied.txt")
+                    throw vscode.FileSystemError.NoPermissions("access to /denied.txt is denied");
                 if (uri.path === "/folder") throw vscode.FileSystemError.FileIsADirectory(uri);
                 if (uri.path === "/unavailable.txt") throw vscode.FileSystemError.Unavailable(uri);
                 const data = files.get(uri.path);
@@ -44,7 +45,8 @@ exports.activate = function activate(context) {
             },
             writeFile: function (uri, content) {
                 writes.push(uri.path);
-                if (uri.path === "/refuse.txt") throw vscode.FileSystemError.NoPermissions("the provider refuses the write");
+                if (uri.path === "/refuse.txt")
+                    throw vscode.FileSystemError.NoPermissions("the provider refuses the write");
                 files.set(uri.path, content);
                 emitter.fire([{ type: vscode.FileChangeType.Changed, uri: uri }]);
             },

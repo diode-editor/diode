@@ -54,9 +54,13 @@ exports.activate = function activate(context) {
     context.subscriptions.push(
         vscode.workspace.registerFileSystemProvider(
             "memfs",
-            provider(memfs, (text) => {
-                status.text = "memfs:saved:" + text.split("\n")[0].split(" ")[0];
-            }, new Set(["/locked.txt"])),
+            provider(
+                memfs,
+                (text) => {
+                    status.text = "memfs:saved:" + text.split("\n")[0].split(" ")[0];
+                },
+                new Set(["/locked.txt"]),
+            ),
             { isCaseSensitive: true },
         ),
         vscode.workspace.registerFileSystemProvider(
