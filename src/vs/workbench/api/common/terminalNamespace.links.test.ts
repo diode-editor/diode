@@ -193,6 +193,7 @@ describe("terminal.activateLink — Ctrl+click on a link", () => {
 
     it("an unknown link, another terminal's link, a link of a replaced answer or a malformed message: nothing", async () => {
         const { stub, ns, provide, activate } = setup();
+        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
         stub.fire("terminal.opened", { id: 1, name: "bash", launch: {} });
         stub.fire("terminal.opened", { id: 2, name: "zsh", launch: {} });
         const handled: unknown[] = [];
@@ -205,9 +206,28 @@ describe("terminal.activateLink — Ctrl+click on a link", () => {
         activate(1, 1);
         await flushMicrotasks();
         expect(handled).toStrictEqual([]);
+        expect(logged).not.toHaveBeenCalled();
         activate(1, 2);
         await flushMicrotasks();
         expect(handled).toHaveLength(1);
+    });
+
+    it("a failed answer drops the previous answer's links too", async () => {
+        const { stub, ns, provide, activate } = setup();
+        stub.fire("terminal.opened", { id: 1, name: "bash", launch: {} });
+        const handled: unknown[] = [];
+        ns.registerLinkProvider({
+            provideTerminalLinks: (context) =>
+                context.line === "boom" ? Promise.reject(new Error("boom")) : [new TerminalLink(0, 1)],
+            handleTerminalLink: (link) => {
+                handled.push(link);
+            },
+        });
+        await expect(provide(1, "x")).resolves.toStrictEqual([{ id: 1, startIndex: 0, length: 1 }]);
+        await expect(provide(1, "boom")).rejects.toThrow("boom");
+        activate(1, 1);
+        await flushMicrotasks();
+        expect(handled).toStrictEqual([]);
     });
 
     it("a throwing or rejecting handler goes to the log, not out of the subprocess", async () => {

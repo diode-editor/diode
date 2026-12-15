@@ -149,6 +149,21 @@ describe("TerminalExternalLinkProvider", () => {
         await provider.provideLinks(buf, 0);
         expect(asked).toHaveLength(6);
     });
+
+    it("a resize that rewraps the same line asks again: the cells moved", async () => {
+        const registry = new TerminalLinkProviderService();
+        const asked: [number, string][] = [];
+        registry.registerLinkProvider(ticketProvider(asked));
+        const provider = new TerminalExternalLinkProvider(registry, 1);
+        const session = await emulatorWith("see the ticket TICKET-42 now", 20, 5);
+        sessions.push(session);
+        const before = await provider.provideLinks(session.buffer!, 0);
+        expect(before.map((link) => link.end)).toStrictEqual([{ x: 3, y: 1 }]);
+        session.resize(30, 5);
+        const after = await provider.provideLinks(session.buffer!, 0);
+        expect(asked).toHaveLength(2);
+        expect(after.map((link) => link.end)).toStrictEqual([{ x: 23, y: 0 }]);
+    });
 });
 
 describe("TerminalLinkProviderService", () => {

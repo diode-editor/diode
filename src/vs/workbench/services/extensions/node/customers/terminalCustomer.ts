@@ -235,7 +235,7 @@ function attachLinkProvider(rpc: HostRpc, links: IExtensionTerminalLinkSink, log
                     try {
                         raw = await rpc.request("terminal.provideLinks", { id: terminalId, line });
                     } catch (error) {
-                        logger?.warn(`terminal.provideLinks failed: ${errorMessage(error)}`);
+                        logger?.warn(`terminal.provideLinks failed: ${String(error)}`);
                         return [];
                     }
                     return parseWireTerminalLinks(raw).map((link) => ({
@@ -256,8 +256,4 @@ function attachLinkProvider(rpc: HostRpc, links: IExtensionTerminalLinkSink, log
         }),
     );
     return store;
-}
-
-function errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
 }

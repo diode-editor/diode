@@ -46,8 +46,6 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
 
     /** Per instance: the setting at creation and the resolver whose cache survives moving the terminal. */
     private readonly links = new WeakMap<ITerminalInstance, TerminalLinkProvider | null>();
-    /** Per instance, not per widget: the extensions' cached answer outlives a move between hosts. */
-    private readonly externalLinks = new WeakMap<ITerminalInstance, TerminalExternalLinkProvider>();
     /** The surface of the instance's current widget: the one on screen after a move between hosts. */
     private readonly surfaces = new WeakMap<ITerminalInstance, TerminalLinkSurface>();
 
@@ -63,7 +61,7 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
     public decorate(instance: ITerminalInstance, inner: ITerminalDecoratedSurface): ITerminalSurfaceDecoration {
         // The setting is read now: the terminal keeps the value it was created with.
         const local = this.providerFor(instance);
-        const external = this.externalProviderFor(instance);
+        const external = new TerminalExternalLinkProvider(this.linkProviders, instance.id);
         const source = {
             provideLinks: async (buffer: ITerminalBuffer, row: number): Promise<TerminalSurfaceLink[]> => {
                 const [extensionLinks, localLinks] = await Promise.all([
@@ -127,15 +125,6 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
         if (link.start.y >= top && link.start.y < top + buffer.rows) return;
         const target = Math.max(link.start.y - Math.floor(buffer.rows / 4), 0);
         instance.session.scrollLines(target - top);
-    }
-
-    private externalProviderFor(instance: ITerminalInstance): TerminalExternalLinkProvider {
-        let external = this.externalLinks.get(instance);
-        if (external === undefined) {
-            external = new TerminalExternalLinkProvider(this.linkProviders, instance.id);
-            this.externalLinks.set(instance, external);
-        }
-        return external;
     }
 
     private async open(link: TerminalSurfaceLink): Promise<void> {

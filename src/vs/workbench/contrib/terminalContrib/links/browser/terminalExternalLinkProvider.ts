@@ -42,7 +42,6 @@ export class TerminalExternalLinkProvider {
 
     public provideLinks(buffer: ITerminalBuffer, row: number): Promise<ITerminalExternalLink[]> {
         const providers = [...this.registry.linkProviders];
-        if (providers.length === 0) return Promise.resolve([]);
         const wrapped = getWrappedLine(buffer, row, MAX_LINK_LENGTH);
         if (wrapped === undefined) return Promise.resolve([]);
         const { lines, startLine, endLine } = wrapped;

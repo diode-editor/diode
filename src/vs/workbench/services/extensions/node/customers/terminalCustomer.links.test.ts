@@ -56,6 +56,20 @@ describe("terminal link providers — over the wire", () => {
         expect(h.provider()).toStrictEqual([]);
     });
 
+    it("a host without the link registry leaves the extension's provider unanswered, not throwing", async () => {
+        const [a, b] = createInProcessChannelPair();
+        const warnings: unknown[][] = [];
+        const logger = {
+            trace: () => undefined,
+            warn: (...args: unknown[]) => warnings.push(args),
+        } as unknown as ILogger;
+        const hostRpc = new RpcEndpoint(a, logger) as unknown as HostRpc;
+        new TerminalCustomer(undefined).attach({ rpc: hostRpc, logger });
+        createTerminalNamespace(new RpcEndpoint(b) as unknown as SubprocessRpc).registerLinkProvider(tickets());
+        await drain();
+        expect(warnings).toStrictEqual([['no handler for notification "terminal.startLinkProvider"']]);
+    });
+
     it("the subprocess dying takes its provider away", async () => {
         const h = setup();
         h.ns.registerLinkProvider(tickets());
