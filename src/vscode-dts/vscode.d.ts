@@ -4675,6 +4675,16 @@ declare module "vscode" {
 		export const workspaceFolders: readonly WorkspaceFolder[] | undefined;
 
 		/**
+		 * Returns the {@link WorkspaceFolder workspace folder} that contains a given uri.
+		 * * returns `undefined` when the given uri doesn't match any workspace folder
+		 * * returns the *input* when the given uri is a workspace folder itself
+		 *
+		 * @param uri An uri.
+		 * @returns A workspace folder or `undefined`
+		 */
+		export function getWorkspaceFolder(uri: Uri): WorkspaceFolder | undefined;
+
+		/**
 		 * The name of the workspace. `undefined` when no workspace
 		 * has been opened.
 		 *
@@ -5506,6 +5516,18 @@ declare module "vscode" {
 		 * {@link QuickPickItemKind.Separator}.
 		 */
 		alwaysShow?: boolean;
+
+		/**
+		 * Optional buttons that will be rendered on this particular item.
+		 *
+		 * These buttons will trigger an {@link QuickPickItemButtonEvent} when pressed. Buttons are only rendered
+		 * when using a quick pick created by the {@link window.createQuickPick createQuickPick} API. Buttons are
+		 * not rendered when using the {@link window.showQuickPick showQuickPick} API.
+		 *
+		 * **Note:** This property is ignored when {@link QuickPickItem.kind kind} is set to
+		 * {@link QuickPickItemKind.Separator}.
+		 */
+		buttons?: readonly QuickInputButton[];
 	}
 
 	/**

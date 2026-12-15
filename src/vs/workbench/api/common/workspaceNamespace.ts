@@ -878,7 +878,8 @@ export function createWorkspace(
                 );
             }
             const resolved = resolveGlobPattern(globPattern, workspaceFolders[0]?.uri.fsPath);
-            // Empty window or a garbage pattern gives a silent watcher: the extension does not have to check for this.
+            // Empty window, a scheme without a provider or a garbage pattern gives a silent watcher: the extension
+            // does not have to check for this.
             if (resolved === null) {
                 return fsWatchers.createInert(ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents);
             }

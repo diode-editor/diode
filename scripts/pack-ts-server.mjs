@@ -37,9 +37,10 @@ import(pathToFileURL(join(__dirname, "cli.mjs")).href).catch((err) => {
 `;
 
 /** Under `extensions/` in the repo, at the same path in the bundle; in lockstep with `loadTsServer.ts`. */
-const HTML_SERVER_FILES = [
+const LANGUAGE_SERVER_FILES = [
     "html-language-features/server/out/node/htmlServerMain.mjs",
     "html-language-features/server/lib/jquery.d.ts",
+    "json-language-features/server/out/node/jsonServerMain.mjs",
 ];
 
 const TYPESCRIPT_STDLIB_RE = /^lib(\..+)?\.d\.ts$/;
@@ -73,8 +74,9 @@ export function buildTsServerBundle({ repoRoot }) {
         { virtualPath: "node_modules/typescript/package.json", data: readFileSync(typescriptPackageJson) },
     ];
     // The HTML language server (built by build-extensions.mjs) beside TypeScript: its `<script>` mode resolves
-    // `typescript` and the `lib.*.d.ts` from `node_modules/typescript`, and `jquery.d.ts` from `../../lib`.
-    for (const file of HTML_SERVER_FILES) {
+    // `typescript` and the `lib.*.d.ts` from `node_modules/typescript`, and `jquery.d.ts` from `../../lib`. The JSON
+    // one shares the bundle and its unpacking, it needs nothing else.
+    for (const file of LANGUAGE_SERVER_FILES) {
         const from = join(repoRoot, "extensions", file);
         try {
             inputs.push({ virtualPath: file, data: readFileSync(from) });

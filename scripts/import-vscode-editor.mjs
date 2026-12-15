@@ -158,6 +158,21 @@ const FILES = [
         "utils/strings",
         "utils/validation",
     ].map((name) => `extensions/html-language-features/server/src/${name}.ts`),
+    // Built-in JSON language features: upstream's `vscode.json-language-features`, client and server (its manifest is
+    // in MANIFESTS). `extensions/json-language-features/main.ts` replaces upstream's `client/src/node/jsonClientMain.ts`
+    // for the same reason as HTML's; `build-extensions.mjs` bundles the server from `server/src/node/jsonServerNodeMain.ts`.
+    ...["jsonClient", "languageParticipants", "languageStatus", "node/schemaCache", "utils/hash", "utils/urlMatch"].map(
+        (name) => `extensions/json-language-features/client/src/${name}.ts`,
+    ),
+    ...[
+        "jsonServer",
+        "languageModelCache",
+        "node/jsonServerMain",
+        "node/jsonServerNodeMain",
+        "utils/runner",
+        "utils/strings",
+        "utils/validation",
+    ].map((name) => `extensions/json-language-features/server/src/${name}.ts`),
     // Built-in Node Debug Auto-attach: upstream's `vscode.debug-auto-launch`, the status bar item and the toggle of
     // js-debug's auto attach (its manifest is in MANIFESTS; `extensions/debug-auto-launch/main.ts` is the entry).
     "extensions/debug-auto-launch/src/extension.ts",
@@ -179,7 +194,12 @@ const AS_IS = [
  * Manifests of vendored builtin extensions with code. `package.nls.json` is copied as is, `package.json` goes through
  * `builtinManifest`. Upstream path == our path.
  */
-const MANIFESTS = ["extensions/merge-conflict", "extensions/html-language-features", "extensions/debug-auto-launch"];
+const MANIFESTS = [
+    "extensions/merge-conflict",
+    "extensions/html-language-features",
+    "extensions/json-language-features",
+    "extensions/debug-auto-launch",
+];
 
 /**
  * Upstream's manifest turned into a builtin one: `main` points at what `build-extensions.mjs` compiles, and the fields
@@ -236,6 +256,7 @@ const SPARSE_PATHS = [
     "/src/vs/base/test/common/filters.test.ts",
     "extensions/merge-conflict",
     "extensions/html-language-features",
+    "extensions/json-language-features",
     "/src/vscode-dts/vscode.proposed.extensionsAny.d.ts",
     "extensions/debug-auto-launch",
     FIXTURES_FROM,

@@ -45,19 +45,7 @@
           ".code-profile"
         ]
       }
-    ],
-    "configurationDefaults": {
-      "[json]": {
-        "editor.quickSuggestions": {
-          "strings": true
-        }
-      },
-      "[jsonc]": {
-        "editor.quickSuggestions": {
-          "strings": true
-        }
-      }
-    }
+    ]
   },
   "main": "./out/extension.cjs"
 }

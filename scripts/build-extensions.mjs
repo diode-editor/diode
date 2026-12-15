@@ -24,16 +24,21 @@ export const COMPILED_BUILTIN_ENTRY = "out/extension.cjs";
 const SOURCE_ENTRY = "main.ts";
 
 /**
- * The HTML language server (vendored upstream sources) runs as a separate node process: a single ESM file next to the
- * HTML builtin. `typescript` stays external: the server resolves it from where it lies, the repo's `node_modules` in
+ * Builtins whose vendored upstream language server runs as a separate node process: a single ESM file
+ * `server/out/node/<name>.mjs` next to the builtin, bundled from `server/src/node/<name>NodeMain.ts`.
+ */
+const LANGUAGE_SERVERS = { "html-language-features": "htmlServer", "json-language-features": "jsonServer" };
+
+/**
+ * A vendored language server (HTML, JSON) as one ESM file. `typescript` stays external: the server resolves it from where it lies, the repo's `node_modules` in
  * dev and the unpacked `ts-server.bundle` in the binary (`pack-ts-server.mjs` packs the server next to TypeScript).
  * `@vscode/l10n` is bundled as CommonJS and still calls `require("fs")`: the banner gives the ESM output a `require`,
  * as upstream's `esbuild.mts` does.
  */
-async function buildHtmlServer(dir) {
+async function buildLanguageServer(dir, name) {
     await build({
-        entryPoints: [join(dir, "server/src/node/htmlServerNodeMain.ts")],
-        outfile: join(dir, "server/out/node/htmlServerMain.mjs"),
+        entryPoints: [join(dir, `server/src/node/${name}NodeMain.ts`)],
+        outfile: join(dir, `server/out/node/${name}Main.mjs`),
         platform: "node",
         format: "esm",
         bundle: true,
@@ -108,7 +113,8 @@ export async function buildExtensions({ repoRoot }) {
         });
         assertSelfContained(outfile, entry.name);
         built.push({ id: entry.name, entryPoint, outfile });
-        if (entry.name === "html-language-features") await buildHtmlServer(dir);
+        const server = LANGUAGE_SERVERS[entry.name];
+        if (server !== undefined) await buildLanguageServer(dir, server);
     }
     return built;
 }
