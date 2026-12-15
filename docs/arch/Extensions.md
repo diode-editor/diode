@@ -801,7 +801,10 @@
   (`!!isReadonly`, как `Readonly` в capabilities эталона) и, сверх эталона, провайдер без
   `writeFile`. Хост (`FileSystemCustomer`) ходит к провайдеру запросами
   `workspace.fs.readFile`/`stat`/`writeFile` (байты — base64; отсутствие ресурса у `stat` — `null`,
-  а не отказ: по проводу едет только текст ошибки, а ядру нужен код `FileNotFound`).
+  а не отказ). Отказ провайдера едет по проводу с `name`/`code` (`RpcEndpoint`), и адаптер переводит
+  код `FileSystemError` в результат ядра: `FileNotFound` → `FileOperationError(NotFound)`,
+  `NoPermissions` → `PermissionDenied`, `FileIsADirectory` → `IsDirectory`, текст — провайдера;
+  прочие коды идут как пришли.
   `FileSystemProviderAdapter` (`api/browser`) регистрирует схему в `IFileService`: read-only —
   только чтение (без `stat`, чтобы не платить кругом RPC перед каждым чтением `git:`), пишущая — со
   `stat`/`writeFile`; смена записываемости перерегистрирует схему. Ресурс пишущей схемы — как файл у
@@ -810,8 +813,24 @@
   (`openProvided`), сохранение идёт через save-участников (`onWillSaveTextDocument`) в
   `IFileService.writeFile` → провайдера, чистый буфер перечитывается по `onDidChangeFile`, а своя же
   запись (провайдер о ней тоже сообщает) отличается по тексту и историю отмены не стирает.
-  Потребитель — сторона диффа (`openDiffPair.resolveSide`: пишущая схема — сторона `shared` под
-  настоящим uri, read-only — снимок, как прежде); на этом стоит предложенный дифф Claude Code
+  Модель read-only схемы помнит это (`isReadonlyFileSystem`): все её вкладки только для чтения, и
+  переключатель сессии их не снимает (эталон `filesConfigurationService.isReadonly`); правки
+  `WorkspaceEdit` в неё отказывают. Ресурс, которого у провайдера больше нет (`NotFound` при
+  перечитывании), помечает модель orphaned — вкладка ` (deleted)`, текст остаётся; успешное чтение
+  снимает пометку. «File: Revert File» перечитывает ресурс у провайдера.
+- **Вкладка ресурса провайдера (#1407).** `EditorService.openUri`: схема, у которой в `IFileService`
+  есть провайдер, открывается через `acquireProvided` обычной вкладкой над общей моделью — раньше
+  content provider'а той же схемы, как `textEditorService.createTextEditor` эталона. Отказ чтения —
+  без вкладки, причина в `onDidFailOpen` (для `NotFound` — текст эталона «The editor could not be
+  opened because the file was not found.»). `workspace.openTextDocument` на схеме провайдера в
+  субпроцессе идёт к хосту, как файл (`workspace.openTextDocument` → `openTextDocumentWithoutEditor`
+  → `holdProvided`): хост держит модель в `fileModelsWithoutEditor`, `editor.didOpen` уходит до
+  ответа, и документ живой; ресурса нет — субпроцесс читает провайдер сам и отказывает его ошибкой.
+  Заголовок вкладки — basename пути (`TextEditorPane.label`), одноимённые различаются хвостом папок,
+  а у не-`file` ресурса в хвосте есть схема (`tabLabels.ts`). `canRestore` знает схемы провайдеров:
+  история и Back возвращают закрытую вкладку, пока провайдер зарегистрирован.
+  Ещё один потребитель — сторона диффа (`openDiffPair.resolveSide`: пишущая схема — сторона `shared` под
+  настоящим uri, та же модель, что у вкладки, read-only — снимок, как прежде); на этом стоит предложенный дифф Claude Code
   ([StockExtensions.md](StockExtensions.md#claude-code-anthropicclaude-code-в-терминальном-режиме), «Протокол предложенного диффа»). Стороны-модели видимой
   дифф-вкладки едут в снимке полосы (`IWireTabSnapshot.sideEditors`) и становятся
   `visibleTextEditors` — по ним расширение ставит свой when-ключ. `TextDocument.save()` — тот же

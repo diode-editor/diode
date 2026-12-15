@@ -22,7 +22,6 @@
     "src/vs/workbench/api/common/taskIdentity.ts": 1,
     "src/vs/workbench/api/common/workspaceConfigStore.ts": 1,
     "src/vs/workbench/browser/parts/editor/editorGroupComponent.ts": 1,
-    "src/vs/workbench/browser/parts/editor/tabLabels.ts": 1,
     "src/vs/workbench/browser/parts/editor/tabSwitcherComponent.ts": 1,
     "src/vs/workbench/browser/parts/paneCompositePartComponent.ts": 1,
     "src/vs/workbench/browser/parts/quickinput/quickPickElement.ts": 2,

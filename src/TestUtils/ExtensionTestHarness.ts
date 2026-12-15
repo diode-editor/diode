@@ -54,6 +54,7 @@ import { ConfigurationRegistry } from "../vs/platform/configuration/common/confi
 import type { IConfigurationService } from "../vs/platform/configuration/common/iConfigurationService.ts";
 import { InMemoryConfigurationService } from "../vs/platform/configuration/common/inMemoryConfigurationService.ts";
 import { NULL_CONFIGURATION_SERVICE } from "../vs/platform/configuration/common/nullConfigurationService.ts";
+import type { IFileService } from "../vs/platform/files/common/files.ts";
 import { NULL_FILE_WATCHER } from "../vs/platform/files/common/iFileWatcher.ts";
 import { TrashService } from "../vs/platform/files/node/trashService.ts";
 import type { ILogger } from "../vs/platform/log/common/iLogger.ts";
@@ -65,6 +66,7 @@ import { CommandServiceAdapter } from "../vs/workbench/api/browser/commandServic
 import { openDocumentSyncSources } from "../vs/workbench/api/browser/documentSyncAdapter.ts";
 import { EditorLayoutServiceAdapter } from "../vs/workbench/api/browser/editorLayoutServiceAdapter.ts";
 import { EditorOptionsServiceAdapter } from "../vs/workbench/api/browser/editorOptionsServiceAdapter.ts";
+import { FileSystemProviderAdapter } from "../vs/workbench/api/browser/fileSystemProviderAdapter.ts";
 import { ThemeColorResolverAdapter } from "../vs/workbench/api/browser/themeColorResolverAdapter.ts";
 import type { IEditorDecorationsService } from "../vs/workbench/api/common/iEditorDecorationsService.ts";
 import type { IExtensionDebugSink } from "../vs/workbench/api/common/iExtensionDebugSink.ts";
@@ -269,6 +271,8 @@ export interface IExtensionHarness {
     readonly extensionConfiguration: IConfigurationService;
     readonly tmpDir: string;
     readonly workspaceEditService: WorkspaceEditService;
+    /** The editors' file service: disk, and the subprocess's file system providers as the app wires them. */
+    readonly fileService: IFileService;
     writeFile(name: string, content: string): string;
     /** Open Folder as the workbench does it: the workspace switches and the subprocess restarts (extensionHostModule). */
     openFolder(folder: string): Promise<void>;
@@ -429,6 +433,8 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
             : {}),
     });
 
+    // As the app (`extensionHostModule.ts`): the subprocess's file system providers serve the editors' file service.
+    const fileSystemProviders = new FileSystemProviderAdapter(host, files);
     bindExtensionHostToEditors(host, group, group.editorGroups, languageFeatures);
     bindFileOperationParticipant(host, workspaceEditService, harnessConfiguration, {
         withProgress: (_options, task) => task(),
@@ -483,6 +489,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         // either fails or its `mkdir` resurrects the directory — that is how gigabytes of `diode-ext-*` piled up.
         languageRequests.dispose();
         await host.shutdown();
+        fileSystemProviders.dispose();
         groupComponent.dispose();
         group.dispose();
         removeDirLoud(tmpDir, "ExtensionTestHarness");
@@ -498,6 +505,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         extensionConfiguration: extensionConfigurationService,
         tmpDir,
         workspaceEditService,
+        fileService: files,
         writeFile,
         openFolder,
         flushRpc,

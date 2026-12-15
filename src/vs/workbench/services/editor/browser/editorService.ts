@@ -25,7 +25,13 @@ import { ContextMenuControllerDIToken } from "../../../../editor/contrib/context
 import { hasDocumentFormatter } from "../../../../editor/contrib/format/format.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import { FileOperation, type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
+import {
+    FileOperation,
+    FileOperationResult,
+    type IFileService,
+    IFileServiceDIToken,
+    isFileOperationError,
+} from "../../../../platform/files/common/files.ts";
 import { FileService } from "../../../../platform/files/common/fileService.ts";
 import type { IFileWatcher } from "../../../../platform/files/common/iFileWatcher.ts";
 import { IFileWatcherDIToken } from "../../../../platform/files/common/iFileWatcherDIToken.ts";
@@ -102,6 +108,16 @@ const CLOSE_ON_FILE_DELETE_SETTING_KEY = "workbench.editor.closeOnFileDelete";
 function describeError(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
+
+/** Upstream `textFileEditor.ts` names a missing resource in its own words; any other refusal speaks for itself. */
+function providedOpenFailure(error: unknown): string {
+    return isFileOperationError(error, FileOperationResult.NotFound)
+        ? "The editor could not be opened because the file was not found."
+        : describeError(error);
+}
+
+/** What a tab opens over: see {@link EditorService.openResolvedUri}. */
+type ResolvedContent = string | ITextFileModelReference | null;
 
 /** No reveal: the position comes from a tab where it was already visible. */
 function applyViewState(editor: TextEditorPane, viewState: ITextEditorViewState): void {
@@ -711,7 +727,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     }
 
     public async openTextDocumentWithoutEditor(uri: Uri, encoding?: string): Promise<boolean> {
-        if (uri.scheme !== "file") return false;
+        // Out of scope: an explicit encoding for a provider resource (BOM, otherwise utf-8, as `openProvided`).
+        if (uri.scheme !== "file") return this.holdProvided(uri);
         try {
             if (!(await this.files.stat(uri)).isFile) return false;
         } catch {
@@ -731,6 +748,20 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
 
     public holdFileModel(uri: Uri): TextFileModel | null {
         return uri.scheme === "file" ? this.holdFile(uri) : null;
+    }
+
+    /** Upstream `$tryOpenDocument` on a provider scheme: the model the tabs share, held like a file's; unreadable — `false`. */
+    private async holdProvided(uri: Uri): Promise<boolean> {
+        if (!this.files.hasProvider(uri)) return false;
+        let reference: ITextFileModelReference;
+        try {
+            reference = await this.textFileModels.acquireProvided(uri);
+        } catch {
+            return false;
+        }
+        this.fileModelsWithoutEditor.add(reference);
+        this.fireEditorsChanged();
+        return true;
     }
 
     private holdFile(uri: Uri): TextFileModel {
@@ -826,13 +857,33 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             this.openUntitledWithoutEditor(untitled, options);
             return Promise.resolve();
         }
+        // Upstream `textEditorService.createTextEditor`: a file system provider wins over a content provider.
+        if (this.files.hasProvider(uri)) return this.openProvidedUri(uri, options);
         return this.openVirtualUri(uri, options);
     }
 
-    /** `content`: `null` for a file from disk or an already open tab, a string for a fresh non-disk resource. */
+    /**
+     * A resource of an extension's file system provider opens as a file (upstream `FileEditorInput`), over the model
+     * that diff sides and `openTextDocument` share. Unreadable means no tab: the user gets the reason.
+     */
+    private async openProvidedUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
+        let reference: ITextFileModelReference;
+        try {
+            reference = await this.textFileModels.acquireProvided(uri);
+        } catch (error) {
+            this.reportOpenFailed(uri, providedOpenFailure(error));
+            return;
+        }
+        this.openResolvedUri(uri, reference, options);
+    }
+
+    /**
+     * `content`: `null` for a file from disk or an already open tab, a string for a fresh non-disk resource, a model
+     * reference for a provider resource (handed over to the tab, or released when the tab is already there).
+     */
     private openResolvedUri(
         uri: Uri,
-        content: string | null,
+        content: ResolvedContent,
         { focus = true, group: where, viewState, preview = false }: IOpenUriOptions,
     ): void {
         // Identity is the whole resource within the group, not the basename.
@@ -845,7 +896,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     private openInResolvedGroup(
         group: EditorGroup,
         uri: Uri,
-        content: string | null,
+        content: ResolvedContent,
         {
             focus,
             viewState,
@@ -857,16 +908,18 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         const asPreview = preview && this.isPreviewEnabled();
         const existingIndex = group.findPaneIndex(uri);
         if (existingIndex >= 0) {
+            // Opened by another call while this one was reading the resource: the tab holds its own reference.
+            if (content !== null && typeof content !== "string") content.dispose();
             // A repeat non-preview open pins the tab (upstream: doOpenEditor).
             if (!asPreview) group.pinPane(group.getPanes()[existingIndex]);
             group.activateTab(existingIndex, { focus });
         } else {
             // The tab owns a reference to the model, not the model itself.
             let editor: TextEditorPane;
-            if (content !== null) {
+            if (typeof content === "string") {
                 editor = this.createVirtualPane(uri, content);
             } else {
-                const ref = this.textFileModels.acquire(uri);
+                const ref = content ?? this.textFileModels.acquire(uri);
                 editor = this.paneBuilder.build(
                     ref.model,
                     ref,
@@ -939,7 +992,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
      */
     public canRestore(uri: Uri): boolean {
         if (uri.scheme === "file" || uri.scheme === "untitled") return true;
-        return this.extensionDocumentSource.canProvide(uri.scheme);
+        return this.files.hasProvider(uri) || this.extensionDocumentSource.canProvide(uri.scheme);
     }
 
     /** A resource that isn't open gets no tab: the user didn't ask for one. A provider failure only goes to the log: the refresh is in the background. */

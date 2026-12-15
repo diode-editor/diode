@@ -83,7 +83,7 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         // The large-file mode (docs/arch/Editor.md): a deviation from upstream, where the file stays editable.
         // Every tab of the model opens read-only; "Enable Editing" releases them all through the model event,
         // whose only transition is true → false.
-        if (model.isTooLargeForTokenization) component.viewState.readOnly = true;
+        if (model.isTooLargeForTokenization || model.isReadonlyFileSystem) component.viewState.readOnly = true;
         this.register(
             model.onDidChangeTooLargeForTokenization(() => {
                 this.readOnly = false;
@@ -132,9 +132,9 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
     public get label(): string {
         if (this.labelOverride !== null) return this.labelOverride;
         const uri = this.model.uri;
-        // An untitled buffer can carry a whole path: upstream names the tab by its basename too.
-        if (uri.scheme === "untitled") return path.posix.basename(uri.path);
-        return uri.scheme === "file" ? path.basename(uri.fsPath) : uri.path;
+        // Any other scheme (an untitled buffer with a whole path, an extension's provider resource) is named by the
+        // basename of its path, as upstream `labelService.getUriBasenameLabel`.
+        return uri.scheme === "file" ? path.basename(uri.fsPath) : path.posix.basename(uri.path);
     }
 
     public get fileName(): string | null {
@@ -340,8 +340,9 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         return this.component.viewState.readOnly;
     }
 
+    /** A read-only file system wins over everything, the session toggle included (upstream `isReadonly`). */
     public set readOnly(value: boolean) {
-        if (this.component.viewState.readOnly === value) return;
+        if (this.component.viewState.readOnly === value || (!value && this.model.isReadonlyFileSystem)) return;
         this.component.viewState.readOnly = value;
         this.onDidChangeReadOnlyEmitter.fire();
     }
