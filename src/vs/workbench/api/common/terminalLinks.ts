@@ -7,6 +7,19 @@ import { parseWireTerminalActivateLink, parseWireTerminalProvideLinks } from "./
 import { CancellationTokenSource, DisposableImpl } from "./vscodeTypes.ts";
 import type { IWireTerminalLink } from "./wireTypes.ts";
 
+/** Upstream `TerminalLink` (here, not in `vscodeTypes.ts`: that module is shared with the core bundle); a bad argument throws upstream's `illegalArgument` error. */
+export class TerminalLink implements vscode.TerminalLink {
+    public constructor(
+        public startIndex: number,
+        public length: number,
+        public tooltip?: string,
+    ) {
+        if (typeof startIndex !== "number" || startIndex < 0) throw new Error("Illegal argument: startIndex");
+        if (typeof length !== "number" || length < 1) throw new Error("Illegal argument: length");
+        if (tooltip !== undefined && typeof tooltip !== "string") throw new Error("Illegal argument: tooltip");
+    }
+}
+
 /** The link object the provider returned, kept for `handleTerminalLink`: extensions read their own fields off it. */
 interface ICachedLink {
     readonly provider: vscode.TerminalLinkProvider;

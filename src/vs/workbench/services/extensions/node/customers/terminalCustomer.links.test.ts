@@ -6,8 +6,8 @@ import type { ILogger } from "../../../../../platform/log/common/iLogger.ts";
 import type { HostRpc, SubprocessRpc } from "../../../../api/common/extHostProtocol.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
 import { RpcEndpoint } from "../../../../api/common/rpcEndpoint.ts";
+import { TerminalLink } from "../../../../api/common/terminalLinks.ts";
 import { createTerminalNamespace } from "../../../../api/common/terminalNamespace.ts";
-import { TerminalLink } from "../../../../api/common/vscodeTypes.ts";
 import { TerminalLinkProviderService } from "../../../../contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
 
 import { TerminalCustomer } from "./terminalCustomer.ts";

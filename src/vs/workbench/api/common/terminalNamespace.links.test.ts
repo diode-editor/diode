@@ -4,9 +4,9 @@ import type * as vscode from "vscode";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { CancellationTokenSource as HostCancellationTokenSource } from "../../../base/common/cancellation.ts";
 
+import { TerminalLink } from "./terminalLinks.ts";
 import { createTerminalNamespace } from "./terminalNamespace.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
-import { TerminalLink } from "./vscodeTypes.ts";
 
 function setup() {
     const stub = makeStubRpc();
