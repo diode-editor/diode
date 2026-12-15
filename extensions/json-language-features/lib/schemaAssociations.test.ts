@@ -21,4 +21,10 @@ describe("dropSchemasUnder", () => {
 
         expect(dropSchemasUnder([sibling], [BUILTIN_ROOT]).kept).toEqual([sibling]);
     });
+
+    it("one missing root among several is enough", () => {
+        const builtin = { fileMatch: ["/package.json"], uri: `${BUILTIN_ROOT}/schemas/package.schema.json` };
+
+        expect(dropSchemasUnder([builtin], ["file:///extensions/other/out", BUILTIN_ROOT]).dropped).toEqual([builtin]);
+    });
 });
