@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
+import { scriptedSaveDialog } from "../../../../../TestUtils/scriptedSaveDialog.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { createTestEditorContextMenuController } from "../../../../../TestUtils/testEditorContextMenu.ts";
@@ -35,6 +36,7 @@ function createEditorService(
         configurationService?: IConfigurationService;
         themeService?: ThemeService;
         logService?: ILogService;
+        fileDialog?: ReturnType<typeof scriptedSaveDialog>;
     } = {},
 ): EditorService {
     const themeService = overrides.themeService ?? new ThemeService(WorkbenchTheme.fromThemeFile(darkPlusTheme));
@@ -53,6 +55,11 @@ function createEditorService(
         undefined,
         undefined,
         diskFileService(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        overrides.fileDialog,
     );
 }
 
@@ -532,7 +539,7 @@ describe("EditorService", () => {
             );
         });
 
-        it("an untitled buffer is skipped; with includeUntitled it is not saved, so false", async () => {
+        it("an untitled buffer is skipped; with includeUntitled a cancelled Save As gives false", async () => {
             const ctrl = createEditorService();
             const file = writeFile("a.ts", "a\nb");
             ctrl.newUntitled();
@@ -545,6 +552,116 @@ describe("EditorService", () => {
             await expect(ctrl.saveAll()).resolves.toBe(true);
             await expect(ctrl.saveAll({ includeUntitled: false })).resolves.toBe(true);
             expect(ctrl.collectDirty()).toHaveLength(1);
+        });
+
+        it("includeUntitled: each untitled becomes active before its Save As and turns into the file", async () => {
+            const dialog = scriptedSaveDialog(() => ctrl.getActiveEditor()?.label);
+            dialog.answers.push(path.join(tmpDir, "one.txt"), path.join(tmpDir, "two.txt"));
+            const ctrl = createEditorService({ fileDialog: dialog });
+            ctrl.newUntitled();
+            ctrl.getActiveEditor()!.typeText("one");
+            ctrl.newUntitled();
+            ctrl.getActiveEditor()!.typeText("two");
+            ctrl.openFile(writeFile("a.ts", "a"));
+
+            await expect(ctrl.saveAll({ includeUntitled: true })).resolves.toBe(true);
+
+            expect(dialog.shown.map((entry) => entry.active)).toEqual(["Untitled-1", "Untitled-2"]);
+            expect(fs.readFileSync(path.join(tmpDir, "one.txt"), "utf8")).toBe("one");
+            expect(fs.readFileSync(path.join(tmpDir, "two.txt"), "utf8")).toBe("two");
+            expect(ctrl.getEditors().map((editor) => editor.label)).toEqual(["one.txt", "two.txt", "a.ts"]);
+            expect(ctrl.collectDirty()).toStrictEqual([]);
+        });
+
+        it("includeUntitled: Escape on the first untitled does not ask about the second", async () => {
+            const dialog = scriptedSaveDialog();
+            dialog.answers.push(undefined, path.join(tmpDir, "two.txt"));
+            const ctrl = createEditorService({ fileDialog: dialog });
+            ctrl.newUntitled();
+            ctrl.getActiveEditor()!.typeText("one");
+            ctrl.newUntitled();
+            ctrl.getActiveEditor()!.typeText("two");
+
+            await expect(ctrl.saveAll({ includeUntitled: true })).resolves.toBe(false);
+
+            expect(dialog.shown).toHaveLength(1);
+            expect(ctrl.collectDirty()).toHaveLength(2);
+        });
+
+        it("includeUntitled: an untitled buffer with a path is written there, no dialog", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            const target = path.join(tmpDir, "kept.txt");
+            await ctrl.openUri(
+                ctrl.createUntitled({ uri: Uri.parse(`untitled:${target}`), content: "body", associated: true }),
+            );
+
+            await expect(ctrl.saveAll({ includeUntitled: true })).resolves.toBe(true);
+
+            expect(fs.readFileSync(target, "utf8")).toBe("body");
+            expect(dialog.shown).toEqual([]);
+        });
+
+        it("an untitled editor closed before its turn is skipped: no dialog, nothing to fail", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            ctrl.newUntitled();
+            const closed = ctrl.getActiveEditor()!;
+            await ctrl.closeEditor(ctrl.editorGroups.activeGroup, closed);
+
+            await expect(ctrl.saveUntitledEditors([closed])).resolves.toBe(true);
+            expect(dialog.shown).toEqual([]);
+        });
+
+        it("Save As starts a file from its own path, an untitled buffer from cwd and its name", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            const file = writeFile("a.ts", "a");
+            ctrl.openFile(file);
+            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBe(false);
+            ctrl.newUntitled();
+            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBe(false);
+
+            expect(dialog.shown.map((entry) => entry.options?.defaultUri?.fsPath)).toEqual([
+                file,
+                path.join(process.cwd(), "Untitled-1"),
+            ]);
+        });
+
+        it("saveUntitledEditors passes over an editor that is a file by now: not brought forward, not saved", async () => {
+            const dialog = scriptedSaveDialog();
+            const ctrl = createEditorService({ fileDialog: dialog });
+            ctrl.openFile(writeFile("a.ts", "a"));
+            const file = ctrl.getActiveEditor()!;
+            file.typeText("X");
+            ctrl.openFile(writeFile("b.ts", "b"));
+
+            await expect(ctrl.saveUntitledEditors([file])).resolves.toBe(true);
+
+            expect(ctrl.getActiveEditor()?.label).toBe("b.ts");
+            expect(fs.readFileSync(path.join(tmpDir, "a.ts"), "utf8")).toBe("a");
+        });
+
+        it("includeUntitled: a failed write is logged and gives false", async () => {
+            const logger = createLoggerSpy();
+            const target = path.join(tmpDir, "missing", "one.txt");
+            const dialog = scriptedSaveDialog();
+            dialog.answers.push(target);
+            const ctrl = createEditorService({
+                fileDialog: dialog,
+                logService: { createLogger: () => logger } as unknown as ILogService,
+            });
+            ctrl.newUntitled();
+            ctrl.getActiveEditor()!.typeText("one");
+            fs.chmodSync(tmpDir, 0o500);
+            try {
+                await expect(ctrl.saveAll({ includeUntitled: true })).resolves.toBe(false);
+            } finally {
+                fs.chmodSync(tmpDir, 0o700);
+            }
+
+            expect(logger.error).toHaveBeenCalledWith("Save As failed", expect.objectContaining({ path: target }));
+            expect(ctrl.getActiveEditor()!.uri.scheme).toBe("untitled");
         });
     });
 

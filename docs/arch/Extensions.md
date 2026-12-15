@@ -1235,6 +1235,24 @@
   SEA execArgv бинаря не наш (прецедент эталона — `cliProcessMain.ts`). Отступление: дети
   субпроцесса (`cp.fork` из расширения) порядок не наследуют — в VS Code он уезжает вместе с
   execArgv. Тест — `extensionHost.localhost.test.ts` на синтетическом расширении.
+- **Шим `Readable.prototype.resume` для старого fd-slicer (#1376):** Node 26.1 сделал `resume()` на
+  destroyed-потоке no-op (nodejs/node#62557; для 24.x откатили, для 26 — нет). `fd-slicer@1.1.0`,
+  который вшивают в бандл расширения `yauzl@2`, `yauzl` 3.0–3.3.0 и `extract-zip@2`, на последнем
+  куске руками ставит `destroyed = true` и сразу `push(null)`, не вычитав буфер; пауза по
+  backpressure становится вечной, распаковка стоит без ошибки и без лога (`fwcd.kotlin` — вечное
+  *Unpacking Kotlin Language Server…*, TabNine, `redhat.vscode-xml` без JDK). Патч модуля
+  `fd-slicer` или хук `require` не помогают: отдельного модуля нет, он внутри `extension.js`.
+  `installLegacyStreamResumeShim` (`base/node/legacyStreamResumeShim.ts`) ставится первой строкой
+  `runExtensionHostSubprocess` и `runAsNode` (языковые серверы и CLI расширений), в процесс редактора
+  — нет. Трогает ровно одно состояние `_readableState`: `destroyed && ended && !endEmitted &&
+  !closed && errored === null` — на время вызова снимает `destroyed` и ставит обратно, то есть
+  возвращает поведение Node ≤ 26.0; всё остальное идёт в оригинал. Удалять, когда покраснеют
+  канарейки `legacyStreamResumeShim.canary.test.ts` (Node починил сам): шим, обе установки,
+  канарейки и интеграционные тесты `extensionHost.legacyStreamResumeShim.test.ts` /
+  `runAsNode.legacyStreamResumeShim.test.ts` (они краснеют, `hang`, если убрать установку из своей
+  точки входа). Граница: у `worker_threads` Worker свой `Readable.prototype`, распаковка внутри
+  воркера по-прежнему виснет (проверил тестировщик #1376). Среди расширений из исследования никто не
+  распаковывает в воркере; появится такое — ставить шим и в воркер (`--require` в его `execArgv`).
 - **Каталоги хранения (`ExtensionContext.globalStorageUri` / `storageUri` / `logUri` +
   депрекейтнутые строковые близнецы):** корни даёт ХОСТ — раскладку user-data знает приложение, и
   субпроцессу её не выдумывать. Опция `ExtensionHost.storageHomes` — **ленивый** провайдер

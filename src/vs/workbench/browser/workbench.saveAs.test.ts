@@ -213,23 +213,30 @@ describe("Workbench — Save As", () => {
     });
 
     it("a write failure goes to the log, not to a command rejection", async () => {
+        // The service makes its logger at construction: the spy goes in before the container resolves it.
+        const errors: unknown[][] = [];
+        h.dispose();
+        h = createAppTestHarness({
+            workspaceFolder: ws.dir,
+            containerOverrides: (container) => {
+                const logs = container.get(ILogServiceDIToken);
+                const createLogger = logs.createLogger.bind(logs);
+                vi.spyOn(logs, "createLogger").mockImplementation((channel, options) => {
+                    const logger = createLogger(channel, options);
+                    return {
+                        ...logger,
+                        error: (...args: unknown[]) => {
+                            errors.push([channel, ...args]);
+                        },
+                    } as ILogger;
+                });
+            },
+        });
         h.commands.execute("workbench.openFile", ws.path("alpha.txt"));
         h.testApp.render();
         const editor = h.container.get(EditorServiceDIToken).getActiveTabEditor();
         if (editor === null) throw new Error("no active editor");
         vi.spyOn(editor, "saveAs").mockRejectedValueOnce(new Error("disk full"));
-        const errors: unknown[][] = [];
-        const logs = h.container.get(ILogServiceDIToken);
-        const createLogger = logs.createLogger.bind(logs);
-        vi.spyOn(logs, "createLogger").mockImplementation((channel, options) => {
-            const logger = createLogger(channel, options);
-            return {
-                ...logger,
-                error: (...args: unknown[]) => {
-                    errors.push([channel, ...args]);
-                },
-            } as ILogger;
-        });
 
         const dialog = fileDialogDriver(h);
         const run = h.commands.execute("workbench.action.files.saveAs") as Promise<void>;
@@ -239,7 +246,9 @@ describe("Workbench — Save As", () => {
         await dialog.settle({ query: newPath });
         dialog.key("Enter");
         await expect(run).resolves.toBeUndefined();
-        expect(errors).toEqual([["input.keybindings", "Save As failed", { path: newPath, error: "Error: disk full" }]]);
+        expect(errors).toEqual([
+            ["workbench.editorGroups", "Save As failed", { path: newPath, error: "Error: disk full" }],
+        ]);
     });
 
     it("no active editor: the command shows nothing", () => {

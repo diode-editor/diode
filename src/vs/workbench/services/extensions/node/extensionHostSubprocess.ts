@@ -9,6 +9,7 @@ import { describeRejection } from "../../../../base/common/describeRejection.ts"
 import { isSigPipeError, setUnexpectedErrorHandler } from "../../../../base/common/errors.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import { importModule } from "../../../../base/node/importModule.ts";
+import { installLegacyStreamResumeShim } from "../../../../base/node/legacyStreamResumeShim.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import type { ExtHostEnvironmentVariableCollections } from "../../../api/common/environmentVariableCollection.ts";
 import { ExtensionApiFactory, VSCODE_GLOBAL_KEY_NAME } from "../../../api/common/extensionApiFactory.ts";
@@ -80,6 +81,9 @@ export function runExtensionHostSubprocess(): void {
         console.error("[ext-host] subprocess started without IPC channel; exiting");
         process.exit(2);
     }
+
+    // Before any extension code: bundled fd-slicer unzipping hangs on Node 26 without it (#1376).
+    installLegacyStreamResumeShim();
 
     // `localhost` → 127.0.0.1 first, like the VS Code extension host (issue #189805): with `verbatim`
     // an extension's TCP server binds `::1` while its Java server connects to 127.0.0.1:
