@@ -6,7 +6,8 @@ import { defineScenario, repoRoot } from "./framework.ts";
 // not the word-based fallback. The key is typed inside the object: outside it there is no key position and no
 // suggestions.
 
-const sampleFile = resolve(repoRoot, "e2e", "fixtures", "settings.json");
+// Under `.diode/`: diode-settings completes only the editor's own settings files.
+const sampleFile = resolve(repoRoot, "e2e", "fixtures", "settingsSample", ".diode", "settings.json");
 
 export default defineScenario({
     name: "settings-completion",
