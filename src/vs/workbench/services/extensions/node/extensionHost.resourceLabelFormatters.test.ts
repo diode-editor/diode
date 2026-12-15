@@ -5,6 +5,7 @@ import {
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { settle } from "../../../../../TestUtils/timing.ts";
 import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
 
 import type { IExtensionRegistration } from "./iExtensionEntry.ts";
@@ -35,8 +36,8 @@ describe("ExtensionHost — contributes.resourceLabelFormatters names the tabs o
         await harness.dispose();
     });
 
-    async function start(registration: IExtensionRegistration): Promise<void> {
-        harness = await createExtensionTestHarness({ extensions: [registration] });
+    async function start(registration: IExtensionRegistration, ...others: IExtensionRegistration[]): Promise<void> {
+        harness = await createExtensionTestHarness({ extensions: [registration, ...others] });
         await harness.flushRpc(6);
         await harness.commandRegistry.execute("memfs.seed");
     }
@@ -95,5 +96,16 @@ describe("ExtensionHost — contributes.resourceLabelFormatters names the tabs o
 
         expect(harness.group.displayName(harness.group.getActiveEditor()!)).toBe("a.txt");
         expect(tabStrip()).not.toContain("(r1)");
+    });
+
+    it("an extension reads the formatted name as Tab.label of window.tabGroups, as upstream's getName()", async () => {
+        await start(FORMATTED, extensionFixture("test.tabs", "tabGroupsWatcher.cjs"));
+        await open(revision("r1"));
+        await settle();
+
+        const snapshot = (await harness.commandRegistry.execute("test.tabs.snapshot")) as {
+            groups: { tabs: { label: string }[] }[];
+        };
+        expect(snapshot.groups.flatMap((group) => group.tabs.map((tab) => tab.label))).toEqual(["a.txt (r1)"]);
     });
 });
