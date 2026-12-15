@@ -83,12 +83,14 @@ export const LAZY_CHUNKS = [
     // argument builder are the core's too (pickers, text search), 190 for `TextEditor.visibleRanges`: the editor
     // properties message and the visible ranges of the layout snapshot are parsed in wireTypes (#1226, 187.0 KB),
     // 192 for base/common/marshalling.ts: the host marshals a `Uri` in a command's arguments and the subprocess
-    // revives it with the same walker, as upstream's shared marshalling (#1374, 190.8 KB).
+    // revives it with the same walker, as upstream's shared marshalling (#1374, 190.8 KB), 193 for `ResourceQueue`
+    // of base/common/async.ts: `workspace.fs` writes to a provider and the core FileService share one write
+    // queue, as upstream's `ResourceQueue` (#1406, 192.2 KB).
     {
         id: "roles/extension-host",
         reason: "extension host role: vscode API implementation",
         entry: "src/vs/diode/roles/extensionHostRole.ts",
-        sharedBudgetKb: 192,
+        sharedBudgetKb: 193,
     },
     // Shared with the core (63 KB of 75): chokidar, which the core keeps for settings file subscriptions.
     {

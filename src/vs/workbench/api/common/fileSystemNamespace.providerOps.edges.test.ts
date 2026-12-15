@@ -164,7 +164,7 @@ describe("workspace.fs on a provider scheme — symlink-typed entries", () => {
 });
 
 describe("workspace.fs between file and a provider scheme — names and bytes", () => {
-    const names = ["файл ü.txt", "with space.txt", "hash#1.txt", "pct%20.txt", "emoji-😀.txt", "q?.txt"];
+    const names = ["\u0444\u0430\u0439\u043b \u00fc.txt", "with space.txt", "hash#1.txt", "pct%20.txt", "emoji-😀.txt", "q?.txt"];
 
     it("file → memfs copy keeps non-ASCII and URI-special names", async () => {
         const src = path.join(tmpDir, "src");
