@@ -526,7 +526,7 @@ export { Uri };
  * `name` uses the VS Code format `"${providerCode} (FileSystemError)"`: editorconfig-vscode
  * matches on `err.name === "EntryNotFound (FileSystemError)"`, not on `code`.
  */
-const PROVIDER_CODE_NAME: Record<string, string> = {
+export const PROVIDER_CODE_NAME: Readonly<Record<string, string>> = {
     FileNotFound: "EntryNotFound",
     FileExists: "EntryExists",
     FileNotADirectory: "EntryNotADirectory",

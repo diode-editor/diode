@@ -20,7 +20,7 @@ export class MemFsProvider implements vscode.FileSystemProvider {
             this.copy = (source, target, opts) => {
                 this.calls.push(`copy ${source.path} ${target.path} overwrite=${opts.overwrite}`);
                 for (const [p, e] of [...this.entries]) {
-                    if (p === source.path || p.startsWith(`${source.path}/`)) {
+                    if (under(p, source.path)) {
                         this.entries.set(target.path + p.slice(source.path.length), clone(e));
                     }
                 }
@@ -113,7 +113,7 @@ export class MemFsProvider implements vscode.FileSystemProvider {
         this.get(oldUri);
         if (this.entries.has(newUri.path) && !options.overwrite) throw FileSystemError.FileExists(newUri);
         for (const [p, e] of [...this.entries]) {
-            if (p === oldUri.path || p.startsWith(`${oldUri.path}/`)) {
+            if (under(p, oldUri.path)) {
                 this.entries.delete(p);
                 this.entries.set(newUri.path + p.slice(oldUri.path.length), e);
             }
@@ -130,6 +130,10 @@ export class MemFsProvider implements vscode.FileSystemProvider {
         const parent = uri.path.slice(0, uri.path.lastIndexOf("/")) || "/";
         if (this.entries.get(parent)?.type !== FileType.Directory) throw FileSystemError.FileNotFound(parent);
     }
+}
+
+function under(path: string, root: string): boolean {
+    return path === root || path.startsWith(`${root}/`);
 }
 
 function clone(e: Entry): Entry {

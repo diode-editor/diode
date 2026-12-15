@@ -47,6 +47,10 @@ function log(message: string): void {
     console.log(`[git] ${message}`);
 }
 
+function notImplemented(): never {
+    throw new Error("Method not implemented.");
+}
+
 // Core command ids are duplicated as strings: no shared imports across the process boundary.
 const PUBLISH_CHANGES_COMMAND = "diode.scm.publishChanges";
 
@@ -186,18 +190,10 @@ class GitDecorations {
                         throw vscode.FileSystemError.NoPermissions(uri);
                     },
                     // As upstream `GitFileSystemProvider`: revisions are files, never listed or changed.
-                    readDirectory: () => {
-                        throw new Error("Method not implemented.");
-                    },
-                    createDirectory: () => {
-                        throw new Error("Method not implemented.");
-                    },
-                    delete: () => {
-                        throw new Error("Method not implemented.");
-                    },
-                    rename: () => {
-                        throw new Error("Method not implemented.");
-                    },
+                    readDirectory: notImplemented,
+                    createDirectory: notImplemented,
+                    delete: notImplemented,
+                    rename: notImplemented,
                 },
                 { isReadonly: true },
             ),
