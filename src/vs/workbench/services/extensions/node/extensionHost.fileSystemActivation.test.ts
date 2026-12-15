@@ -51,7 +51,7 @@ const MEMFS = onFileSystem(
     }, { isReadonly: true }));
     `,
 );
-const NOTHING = onFileSystem("nothing", "nothing", "globalThis.nothingActivated = true;");
+const NOTHING = onFileSystem("nothing", "nothing", "");
 const BROKEN = onFileSystem("broken", "broken", 'throw new Error("broken on purpose");');
 const CONTENT = onFileSystem(
     "content",

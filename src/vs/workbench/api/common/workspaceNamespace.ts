@@ -627,7 +627,11 @@ export function createWorkspace(
      * arrives before the answer.
      */
     async function openAfterActivation(uri: Uri): Promise<vscode.TextDocument> {
-        await rpc.request("workspace.openTextDocument", { uri: uri.toString() });
+        const opened = await rpc.request("workspace.openTextDocument", { uri: uri.toString() });
+        // The main side already holds the provider's resource: `editor.didOpen` came before the answer.
+        const live = opened === null ? undefined : registry.get(Uri.parse(opened.uri));
+        if (live !== undefined && !live.isClosed) return live;
+        // Above the sync limit there is no live document: the usual load reads it through the provider.
         if (fsProviders.get(uri.scheme) !== undefined) return loadDocument(uri, undefined);
         if (contentProviders.has(uri.scheme)) return openVirtualDocument(uri);
         // For non-file schemes `fsPath` is not a path; do not pass it to node:fs.

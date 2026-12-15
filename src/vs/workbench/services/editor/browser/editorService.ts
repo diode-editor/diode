@@ -73,7 +73,7 @@ import type { IEditorGroupsService } from "../common/editorGroupsService.ts";
 import { EditorGroupsServiceDIToken } from "../common/editorGroupsService.ts";
 import type { IEditorSavedMeta, IEditorService, IOpenUriOptions, IUntitledOptions } from "../common/editorService.ts";
 import type { IVirtualDocumentSource } from "../common/iVirtualDocumentSource.ts";
-import { NULL_VIRTUAL_DOCUMENT_SOURCE } from "../common/iVirtualDocumentSource.ts";
+import { activateUnlessProvided, NULL_VIRTUAL_DOCUMENT_SOURCE } from "../common/iVirtualDocumentSource.ts";
 
 import { EditorCloseHandler } from "./editorCloseHandler.ts";
 import type { EditorGroup } from "./editorGroupModel.ts";
@@ -859,22 +859,18 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             this.openUntitledWithoutEditor(untitled, options);
             return Promise.resolve();
         }
-        return this.openExtensionUri(uri, options, false);
+        return this.openExtensionUri(uri, options);
     }
 
     /**
      * Upstream `TextModelResolverService`: a file system provider wins over a content provider; a scheme with neither
      * activates `onFileSystem:<scheme>`, waits for it and is resolved once more.
      */
-    private async openExtensionUri(uri: Uri, options: IOpenUriOptions, activated: boolean): Promise<void> {
+    private async openExtensionUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
+        await activateUnlessProvided(this.files, this.virtualDocumentSource, uri);
         if (this.files.hasProvider(uri)) return this.openProvidedUri(uri, options);
         if (this.virtualDocumentSource.canProvide(uri.scheme)) return this.openVirtualUri(uri, options);
-        if (activated) {
-            this.reportOpenFailed(uri, `no file system provider for scheme "${uri.scheme}"`);
-            return;
-        }
-        await this.files.activateProvider(uri.scheme);
-        return this.openExtensionUri(uri, options, true);
+        this.reportOpenFailed(uri, `no file system provider for scheme "${uri.scheme}"`);
     }
 
     /**
