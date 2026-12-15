@@ -30,7 +30,8 @@
   работает с физическими каталогами, мимо `IAssetAccess`.
 - **`LanguageRegistry implements ILanguageService`** — собирает `contributes.languages`, резолвит
   language по пути файла. Неочевидное правило разрешения: приоритет `filenames` → `filenamePatterns`
-  (мини-glob) → `extensions`; при конфликте одного `.ext` побеждает **зарегистрированный позже**
+  (мини-glob) → `extensions`; `extensions` — суффикс имени, а не `extname` (`language-configuration.json`,
+  `.h.in`, `.editorconfig`), побеждает самый длинный, при равной длине — **зарегистрированный позже**
   (user поверх builtin, как в VS Code). Seed'ит core-язык `plaintext` как fallback.
 - **`ExtensionThemeContributor`** — регистрирует цветовые темы из `contributes.themes` в
   `ThemeRegistry`. В отличие от грамматик — **eager**: `await apply()` в `main.ts` идёт после
