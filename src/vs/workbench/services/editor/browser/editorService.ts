@@ -142,9 +142,9 @@ function holdsFocus(view: IEditorPane["view"]): boolean {
     return active?.getAncestorPath().includes(view) === true;
 }
 
-/** Counterpart of upstream `EditorService`. Knows nothing of `EditorGroupComponent`: it subscribes to its own group. */
 const NO_LABELS: Pick<ILabelService, "getUriBasenameLabel"> = { getUriBasenameLabel: () => undefined };
 
+/** Counterpart of upstream `EditorService`. Knows nothing of `EditorGroupComponent`: it subscribes to its own group. */
 export class EditorService extends Disposable implements IEditorService, IShutdownParticipant, IActivatable {
     public static dependencies = [
         ThemeServiceDIToken,
