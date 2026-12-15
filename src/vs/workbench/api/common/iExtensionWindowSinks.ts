@@ -109,6 +109,25 @@ export interface IExtensionTerminalProfileSink {
 
 export type ContributedProfileCreator = (target: "panel" | "editor") => Promise<void>;
 
+/** Upstream `ITerminalExternalLinkProvider`'s link: `startIndex`/`length` are string indices on the asked line. */
+export interface IExtensionTerminalLink {
+    readonly startIndex: number;
+    readonly length: number;
+    /** The extension's `tooltip`: carried, not drawn. */
+    readonly label: string | undefined;
+    activate(): void;
+}
+
+/** Upstream `ITerminalExternalLinkProvider`; a failure answers no links, never rejects. */
+export interface IExtensionTerminalLinkProvider {
+    provideLinks(terminalId: number, line: string): Promise<readonly IExtensionTerminalLink[]>;
+}
+
+/** Upstream `ITerminalLinkProviderService` as `MainThreadTerminalService` uses it: one provider per subprocess. */
+export interface IExtensionTerminalLinkSink {
+    registerLinkProvider(provider: IExtensionTerminalLinkProvider): IDisposable;
+}
+
 /** Upstream `MainThreadTerminalShellIntegration`: `$shellIntegrationChange` and the rest, in the order they happen. */
 export interface IExtensionTerminalShellIntegrationEvents {
     shellIntegrationChanged(event: IWireTerminalShellIntegration): void;

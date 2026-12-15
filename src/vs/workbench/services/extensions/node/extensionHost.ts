@@ -121,6 +121,7 @@ import type { IExtensionTestingSink } from "../../../api/common/iExtensionTestin
 import type { IExtensionTreeViewsSink } from "../../../api/common/iExtensionTreeViewsSink.ts";
 import type {
     DiagnosticsSink,
+    IExtensionTerminalLinkSink,
     IExtensionTerminalProfileSink,
     IExtensionTerminalSink,
     IFileDialogSink,
@@ -281,6 +282,8 @@ export interface IExtensionHostOptions {
     readonly languageStatusSink?: ILanguageStatusSink;
     readonly terminalSink?: IExtensionTerminalSink;
     readonly terminalProfileSink?: IExtensionTerminalProfileSink;
+    /** The extensions' terminal link providers; the subprocess's registration dies with it. */
+    readonly terminalLinkSink?: IExtensionTerminalLinkSink;
     readonly environmentVariableCollections?: IEnvironmentVariableCollectionStore;
     readonly taskSink?: IExtensionTaskSink;
     /** Configuration providers and `startDebugging`/`stopDebugging`; without it nothing starts. */
@@ -418,7 +421,11 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             options.icons,
         );
         this.fileSystem = this.register(new FileSystemCustomer(options.fileWatcher ?? NULL_EXTENSION_FILE_WATCHER));
-        this.terminals = new TerminalCustomer(options.terminalSink, options.terminalProfileSink);
+        this.terminals = new TerminalCustomer(
+            options.terminalSink,
+            options.terminalProfileSink,
+            options.terminalLinkSink,
+        );
         this.environmentVariableCollections = new EnvironmentVariableCollectionsCustomer(
             options.environmentVariableCollections ?? createInMemoryEnvironmentVariableCollectionStore(),
         );

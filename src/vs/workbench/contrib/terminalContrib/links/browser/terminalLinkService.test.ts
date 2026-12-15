@@ -10,6 +10,7 @@ import type { ExtensionPtySession } from "../../../terminal/node/extensionPtySes
 import type { ITerminalLink } from "../common/terminalLinkProvider.ts";
 
 import type { TerminalLinkOpener } from "./terminalLinkOpener.ts";
+import { TerminalLinkProviderService } from "./terminalLinkProviderService.ts";
 import { TerminalLinkService } from "./terminalLinkService.ts";
 
 const ROWS = 8;
@@ -44,6 +45,7 @@ describe("TerminalLinkService", () => {
             workspace,
             { userHome: "/home/user" } as IEnvironmentService,
             opener,
+            new TerminalLinkProviderService(),
         );
     }
 

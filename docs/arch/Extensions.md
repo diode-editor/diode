@@ -1905,9 +1905,34 @@ Workbench** (адаптеры над `EditorService`) и **→ Theme**
 область редактора по `terminal.integrated.defaultLocation`) перекрывает `location` самого профиля, как
 внутренние опции эталона. Отказ (нет провайдера, нет опций) — тост ошибки. Своих профилей
 (`terminal.integrated.profiles.*`) у нас нет: «встроенный» профиль один — шелл по умолчанию.
-`window.registerTerminalLinkProvider` не объявлен, но в рантайме есть как null-объект: без него
-`activate()` js-debug падал раньше регистрации своих сервисов, и запрос профиля
-«JavaScript Debug Terminal» висел без ответа.
+
+**Ссылки терминала от расширений (`window.registerTerminalLinkProvider`).** Устроено как
+`ExtHostTerminalService.registerLinkProvider` ↔ `MainThreadTerminalService` + `TerminalExternalLinkDetector`
+эталона, четыре сообщения. Субпроцесс (`api/common/terminalLinks.ts`) держит провайдеры в порядке регистрации:
+первый шлёт `terminal.startLinkProvider`, `dispose()` последнего — `terminal.stopLinkProvider` (повторный
+`dispose()` молчит — отступление: эталон шлёт stop ещё раз). Хост (`TerminalCustomer`) на start регистрирует
+один провайдер субпроцесса в `TerminalLinkProviderService` (сток `IExtensionTerminalLinkSink`), на stop и со
+смертью спавна снимает его. Запрос `terminal.provideLinks { id, line }` — по эталону `$provideLinks`: неизвестный
+терминал — `[]`; новый запрос к терминалу сбрасывает кэш его ссылок и отменяет прошлый (тот отвечает `[]`);
+провайдеры опрашиваются параллельно с `{ terminal, line }`, где `terminal` — тот же объект `vscode.Terminal`, что
+видит расширение (js-debug узнаёт свои терминалы по нему в `WeakSet`); каждая ссылка получает глобальный id, а
+сам объект ссылки ложится в кэш терминала. Отказ любого провайдера роняет весь запрос, как у эталона; хост
+разбирает ответ защитно (`parseWireTerminalLinks`), а отказ запроса — одна строка в лог и нет ссылок
+расширений на строке. `terminal.activateLink { id, linkId }` отдаёт `handleTerminalLink` тот же объект, что
+вернул провайдер; неизвестный id — ничего, ошибка обработчика — в лог субпроцесса. `terminal.closed` чистит
+кэш и отменяет запрос закрытого терминала.
+
+В поверхности ссылок (`TerminalLinkService` → `TerminalLinkSurface`) источник — ссылки расширений
+**первыми**, затем локальные, как порядок провайдеров xterm у эталона: на пересечении побеждает ссылка
+расширения. Поверхность ставится на каждый терминал и при `enableFileLinks: "off"` — тогда только ссылки
+расширений. `TerminalExternalLinkProvider` (на инстанс терминала) берёт перенесённую строку вокруг ряда
+(`getWrappedLine`, `getXtermLineContent`; пустая или длиннее 2000 — без запроса), переводит индексы строки в
+клетки через `convertLinkRangeToBuffer` и держит однослотовый кэш ответа по (первый ряд, ширина, текст, набор
+провайдеров) — аналог кэша строки xterm `Linkifier`. Он же держит id ссылок валидными: Ctrl+клик идёт через тот
+же кэш, а субпроцесс сбрасывает id терминала только на следующем запросе к нему. Ссылка расширения — тип
+`External`, opener файлов, quick pick «Open Detected Link» и «Open Last Local File Link» её не видят (как у
+эталона). Отступления — как у файловых ссылок: подчёркивание только с Ctrl, `tooltip` доезжает до хоста, но не
+рисуется, модификатор всегда Ctrl.
 
 **Обработчики URI расширений (`window.registerUriHandler`).** Устроено как `ExtHostUrls` ↔
 `MainThreadUrls` + `ExtensionUrlHandler` эталона. Субпроцесс (`api/common/uriHandlers.ts`) держит по

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
-import { feed } from "../../../TestUtils/terminalLinks.ts";
+import { feed, type ITerminalWidgetDriver, terminalWidgetDriver } from "../../../TestUtils/terminalLinks.ts";
 import { createTestConfigurationService } from "../../../TestUtils/testConfigurationService.ts";
 import type { InMemoryConfigurationService } from "../../platform/configuration/common/inMemoryConfigurationService.ts";
 import { EXPLORER_VIEWLET_ID } from "../contrib/files/browser/explorerComponent.ts";
@@ -32,12 +32,17 @@ describe("Workbench — terminal file links", () => {
     let h: IAppHarness;
     let terminal: TerminalService;
     let configuration: InMemoryConfigurationService;
+    let widget: ITerminalWidgetDriver["widget"];
+    let mouse: ITerminalWidgetDriver["mouse"];
+    let ctrlClick: ITerminalWidgetDriver["ctrlClick"];
+    let underlined: ITerminalWidgetDriver["underlined"];
 
     function boot(settings: Record<string, unknown> = {}): void {
         ws = createTempWorkspace({ prefix: "diode-terminal-links-", files: FILES });
         configuration = createTestConfigurationService(settings);
         h = createAppTestHarness({ workspaceFolder: ws.dir, configurationService: configuration });
         terminal = h.container.get(TerminalServiceDIToken);
+        ({ widget, mouse, ctrlClick, underlined } = terminalWidgetDriver(h));
     }
 
     afterEach(() => {
@@ -65,52 +70,6 @@ describe("Workbench — terminal file links", () => {
         h.testApp.render();
         await feed(session, output);
         return widget();
-    }
-
-    function widget(): TerminalViewElement {
-        h.testApp.render();
-        const found = h.testApp.querySelectorAll("TerminalViewElement").at(-1);
-        expect(found).toBeInstanceOf(TerminalViewElement);
-        return found as TerminalViewElement;
-    }
-
-    function mouse(
-        view: TerminalViewElement,
-        x: number,
-        y: number,
-        action: MouseToken["action"],
-        { ctrlKey = true, button = "none" }: { ctrlKey?: boolean; button?: MouseToken["button"] } = {},
-    ): void {
-        const origin = view.globalPosition;
-        h.testApp.backend.simulateMouse({
-            kind: "mouse",
-            button,
-            action,
-            x: origin.x + x + 1,
-            y: origin.y + y + 1,
-            shiftKey: false,
-            altKey: false,
-            ctrlKey,
-            raw: "",
-        });
-    }
-
-    function ctrlClick(view: TerminalViewElement, x: number, y: number): void {
-        mouse(view, x, y, "press", { button: "left" });
-        mouse(view, x, y, "release", { button: "left" });
-    }
-
-    /** `_` per underlined cell of the widget row, trailing blanks trimmed. */
-    function underlined(view: TerminalViewElement, y: number): string {
-        h.testApp.render();
-        const origin = view.globalPosition;
-        const screen = h.testApp.app.screen;
-        let row = "";
-        for (let x = 0; x < view.layoutSize.width; x++) {
-            const style = screen.getCell(new Point(origin.x + x, origin.y + y)).style;
-            row += (style & StyleFlags.Underline) !== 0 ? "_" : " ";
-        }
-        return row.trimEnd();
     }
 
     it("Ctrl+hover underlines exactly the link in the frame; Ctrl+click opens the file at line:col", async () => {

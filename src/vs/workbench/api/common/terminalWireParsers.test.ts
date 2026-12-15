@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    parseWireTerminalActivateLink,
     parseWireTerminalActive,
     parseWireTerminalClosed,
     parseWireTerminalInteraction,
     parseWireTerminalOpened,
+    parseWireTerminalProvideLinks,
     parseWireTerminalPtyDimensions,
     parseWireTerminalPtyInput,
     parseWireTerminalShellExecutionData,
@@ -233,5 +235,18 @@ describe("shell integration messages", () => {
         expect(parseWireTerminalShellExecutionEnd(null)).toBeNull();
         expect(parseWireTerminalShellExecutionEnd({ id: "1", commandLine: line })).toBeNull();
         expect(parseWireTerminalShellExecutionEnd({ id: 1 })).toBeNull();
+    });
+});
+
+describe("parseWireTerminalProvideLinks / parseWireTerminalActivateLink", () => {
+    it("need a numeric terminal id and a string line (a numeric link id); anything else is null", () => {
+        expect(parseWireTerminalProvideLinks(null)).toBeNull();
+        expect(parseWireTerminalProvideLinks({ id: "1", line: "a" })).toBeNull();
+        expect(parseWireTerminalProvideLinks({ id: 1, line: 2 })).toBeNull();
+        expect(parseWireTerminalProvideLinks({ id: 1, line: "a", extra: 1 })).toStrictEqual({ id: 1, line: "a" });
+        expect(parseWireTerminalActivateLink(null)).toBeNull();
+        expect(parseWireTerminalActivateLink({ id: "1", linkId: 2 })).toBeNull();
+        expect(parseWireTerminalActivateLink({ id: 1, linkId: "2" })).toBeNull();
+        expect(parseWireTerminalActivateLink({ id: 1, linkId: 2, extra: 1 })).toStrictEqual({ id: 1, linkId: 2 });
     });
 });

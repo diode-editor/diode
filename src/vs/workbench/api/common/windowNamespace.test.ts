@@ -35,16 +35,17 @@ function makeCtx() {
 }
 
 describe("WindowNamespace", () => {
-    it("registerTerminalLinkProvider is an inert no-op: a disposable, nothing sent to the host", () => {
+    it("registerTerminalLinkProvider starts the host's link provider and stops it on dispose", () => {
         const { stub, window } = makeCtx();
-        const register = (window as unknown as { registerTerminalLinkProvider: (p: unknown) => vscode.Disposable })
-            .registerTerminalLinkProvider;
-        const registration = register({ provideTerminalLinks: () => [] });
-        expect(() => {
-            registration.dispose();
-        }).not.toThrow();
-        expect(stub.notifies).toStrictEqual([]);
-        expect(stub.requests).toStrictEqual([]);
+        const registration = window.registerTerminalLinkProvider({
+            provideTerminalLinks: () => [],
+            handleTerminalLink: () => undefined,
+        });
+        registration.dispose();
+        expect(stub.notifies).toStrictEqual([
+            { method: "terminal.startLinkProvider", params: null },
+            { method: "terminal.stopLinkProvider", params: null },
+        ]);
     });
 
     // On Windows the profile of an extension whose identity the subprocess did not resolve was never found.

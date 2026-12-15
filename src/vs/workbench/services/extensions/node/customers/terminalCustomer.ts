@@ -1,6 +1,13 @@
-import { DisposableMap, DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
+import {
+    DisposableMap,
+    DisposableStore,
+    type IDisposable,
+    MutableDisposable,
+} from "../../../../../base/common/lifecycle.ts";
+import type { ILogger } from "../../../../../platform/log/common/iLogger.ts";
 import type { HostRpc, IHostToSubprocess } from "../../../../api/common/extHostProtocol.ts";
 import {
+    type IExtensionTerminalLinkSink,
     type IExtensionTerminalProfileSink,
     type IExtensionTerminalShellIntegrationEvents,
     type IExtensionTerminalSink,
@@ -10,6 +17,7 @@ import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common
 import {
     parseWireTerminalCreate,
     parseWireTerminalExecuteCommand,
+    parseWireTerminalLinks,
     parseWireTerminalProfileProvider,
     parseWireTerminalPtyData,
     parseWireTerminalPtyExit,
@@ -40,11 +48,13 @@ export class TerminalCustomer implements IExtensionHostCustomer {
     public constructor(
         private readonly sink: IExtensionTerminalSink | undefined,
         private readonly profiles?: IExtensionTerminalProfileSink,
+        private readonly links?: IExtensionTerminalLinkSink,
     ) {}
 
-    public attach({ rpc }: IExtensionHostContext): IDisposable {
+    public attach({ rpc, logger }: IExtensionHostContext): IDisposable {
         const store = new DisposableStore();
         if (this.profiles !== undefined) store.add(attachProfileProviders(rpc, this.profiles));
+        if (this.links !== undefined) store.add(attachLinkProvider(rpc, this.links, logger));
         const sink = this.sink;
         if (sink === undefined) return store;
         const spawn = { rpc, sink, ready: false, alive: true };
@@ -208,4 +218,46 @@ function attachProfileProviders(rpc: HostRpc, profiles: IExtensionTerminalProfil
         }),
     );
     return store;
+}
+
+/**
+ * Upstream `$startLinkProvider`/`$stopLinkProvider` with its `ExtensionTerminalLinkProvider`; the registration dies
+ * with the spawn. A failed request (a provider threw, the subprocess died) is one log line and no links.
+ */
+function attachLinkProvider(rpc: HostRpc, links: IExtensionTerminalLinkSink, logger: ILogger | undefined): IDisposable {
+    const store = new DisposableStore();
+    const registration = store.add(new MutableDisposable());
+    store.add(
+        rpc.handleNotification("terminal.startLinkProvider", () => {
+            registration.value = links.registerLinkProvider({
+                provideLinks: async (terminalId, line) => {
+                    let raw: unknown;
+                    try {
+                        raw = await rpc.request("terminal.provideLinks", { id: terminalId, line });
+                    } catch (error) {
+                        logger?.warn(`terminal.provideLinks failed: ${errorMessage(error)}`);
+                        return [];
+                    }
+                    return parseWireTerminalLinks(raw).map((link) => ({
+                        startIndex: link.startIndex,
+                        length: link.length,
+                        label: link.label,
+                        activate: (): void => {
+                            rpc.notify("terminal.activateLink", { id: terminalId, linkId: link.id });
+                        },
+                    }));
+                },
+            });
+        }),
+    );
+    store.add(
+        rpc.handleNotification("terminal.stopLinkProvider", () => {
+            registration.clear();
+        }),
+    );
+    return store;
+}
+
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
 }

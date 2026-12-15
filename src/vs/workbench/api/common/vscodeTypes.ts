@@ -896,6 +896,19 @@ export enum TerminalLocation {
     Editor = 2,
 }
 
+/** Upstream `TerminalLink`; a bad argument throws upstream's `illegalArgument` error. */
+export class TerminalLink implements vscode.TerminalLink {
+    public constructor(
+        public startIndex: number,
+        public length: number,
+        public tooltip?: string,
+    ) {
+        if (typeof startIndex !== "number" || startIndex < 0) throw new Error("Illegal argument: startIndex");
+        if (typeof length !== "number" || length < 1) throw new Error("Illegal argument: length");
+        if (tooltip !== undefined && typeof tooltip !== "string") throw new Error("Illegal argument: tooltip");
+    }
+}
+
 export class TerminalProfile implements vscode.TerminalProfile {
     public constructor(public options: vscode.TerminalOptions | vscode.ExtensionTerminalOptions) {
         if (typeof options !== "object") throw new Error("Illegal argument: options");

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     parseWireTerminalCreate,
     parseWireTerminalExecuteCommand,
+    parseWireTerminalLinks,
     parseWireTerminalPtyData,
     parseWireTerminalPtyExit,
     parseWireTerminalSendText,
@@ -179,5 +180,32 @@ describe("shell integration: nonce and executeCommand", () => {
         expect(parseWireTerminalExecuteCommand(null)).toBeNull();
         expect(parseWireTerminalExecuteCommand({ id: Number.NaN, commandLine: "ls" })).toBeNull();
         expect(parseWireTerminalExecuteCommand({ id: 2, commandLine: 1 })).toBeNull();
+    });
+});
+
+describe("parseWireTerminalLinks", () => {
+    it("not an array: no links", () => {
+        expect(parseWireTerminalLinks(null)).toStrictEqual([]);
+        expect(parseWireTerminalLinks({ id: 1, startIndex: 0, length: 1 })).toStrictEqual([]);
+    });
+
+    it("keeps well-formed links with a string label; drops the rest one by one", () => {
+        expect(
+            parseWireTerminalLinks([
+                { id: 1, startIndex: 0, length: 1, label: "Debug URL" },
+                { id: 2, startIndex: 3, length: 4, label: 5 },
+                null,
+                { id: "3", startIndex: 0, length: 1 },
+                { id: 4, startIndex: 0.5, length: 1 },
+                { id: 5, startIndex: 0, length: "1" },
+                { id: 6, startIndex: -1, length: 1 },
+                { id: 7, startIndex: 0, length: 0 },
+                { id: 8, startIndex: 2, length: 1 },
+            ]),
+        ).toStrictEqual([
+            { id: 1, startIndex: 0, length: 1, label: "Debug URL" },
+            { id: 2, startIndex: 3, length: 4 },
+            { id: 8, startIndex: 2, length: 1 },
+        ]);
     });
 });

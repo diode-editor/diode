@@ -14,21 +14,25 @@ import type {
     ITerminalSurfaceDecoration,
     ITerminalSurfaceDecorator,
 } from "../../../terminal/browser/terminalWidgetFactory.ts";
+import type { ITerminalBuffer } from "../../../terminal/common/terminalBuffer.ts";
 import { getDetectedLinks, getRecentFileLink, type IDetectedLinks } from "../common/terminalDetectedLinks.ts";
 import { type ITerminalLink, TerminalLinkProvider } from "../common/terminalLinkProvider.ts";
 import { TerminalLinkResolver } from "../common/terminalLinkResolver.ts";
 
+import { TerminalExternalLinkProvider } from "./terminalExternalLinkProvider.ts";
 import type { TerminalLinkOpener } from "./terminalLinkOpener.ts";
-import { TerminalLinkSurface } from "./terminalLinkSurface.ts";
+import { type TerminalLinkProviderService, TerminalLinkProviderServiceDIToken } from "./terminalLinkProviderService.ts";
+import { TerminalLinkSurface, type TerminalSurfaceLink } from "./terminalLinkSurface.ts";
 
 export const TerminalLinkOpenerDIToken = token<TerminalLinkOpener>("TerminalLinkOpener");
 
 export const TerminalLinkServiceDIToken = token<TerminalLinkService>("TerminalLinkService");
 
 /**
- * Upstream `TerminalLinkContribution`: file links for every terminal widget — the panel, editor tabs, extension
- * and task terminals alike. The `enableFileLinks` value is read once per instance, so a change applies to new
- * terminals only, as in upstream.
+ * Upstream `TerminalLinkContribution`: links for every terminal widget — the panel, editor tabs, extension and task
+ * terminals alike. The extensions' links come first, as upstream registers their detector before the local ones,
+ * and they are there whatever `enableFileLinks` says. Its value is read once per instance, so a change applies to
+ * new terminals only, as in upstream.
  */
 export class TerminalLinkService implements ITerminalSurfaceDecorator {
     public static dependencies = [
@@ -37,10 +41,13 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
         IWorkspaceContextServiceDIToken,
         IEnvironmentServiceDIToken,
         TerminalLinkOpenerDIToken,
+        TerminalLinkProviderServiceDIToken,
     ] as const;
 
     /** Per instance: the setting at creation and the resolver whose cache survives moving the terminal. */
     private readonly links = new WeakMap<ITerminalInstance, TerminalLinkProvider | null>();
+    /** Per instance, not per widget: the extensions' cached answer outlives a move between hosts. */
+    private readonly externalLinks = new WeakMap<ITerminalInstance, TerminalExternalLinkProvider>();
     /** The surface of the instance's current widget: the one on screen after a move between hosts. */
     private readonly surfaces = new WeakMap<ITerminalInstance, TerminalLinkSurface>();
 
@@ -50,12 +57,16 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
         private readonly workspace: IWorkspaceContextService,
         private readonly environment: IEnvironmentService,
         private readonly opener: TerminalLinkOpener,
+        private readonly linkProviders: TerminalLinkProviderService,
     ) {}
 
     public decorate(instance: ITerminalInstance, inner: ITerminalDecoratedSurface): ITerminalSurfaceDecoration {
-        const provider = this.providerFor(instance);
-        if (provider === null) return { surface: inner, attach: () => undefined };
-        const surface = new TerminalLinkSurface(inner, provider, (link) => this.opener.open(link));
+        // The setting is read now: the terminal keeps the value it was created with.
+        const local = this.providerFor(instance);
+        const source = {
+            provideLinks: (buffer: ITerminalBuffer, row: number) => this.linksAt(instance, local, buffer, row),
+        };
+        const surface = new TerminalLinkSurface(inner, source, (link) => this.open(link));
         this.surfaces.set(instance, surface);
         return {
             surface,
@@ -109,6 +120,29 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
         if (link.start.y >= top && link.start.y < top + buffer.rows) return;
         const target = Math.max(link.start.y - Math.floor(buffer.rows / 4), 0);
         instance.session.scrollLines(target - top);
+    }
+
+    private async linksAt(
+        instance: ITerminalInstance,
+        local: TerminalLinkProvider | null,
+        buffer: ITerminalBuffer,
+        row: number,
+    ): Promise<TerminalSurfaceLink[]> {
+        let external = this.externalLinks.get(instance);
+        if (external === undefined) {
+            external = new TerminalExternalLinkProvider(this.linkProviders, instance.id);
+            this.externalLinks.set(instance, external);
+        }
+        const [extensionLinks, localLinks] = await Promise.all([
+            external.provideLinks(buffer, row),
+            local?.provideLinks(buffer, row) ?? [],
+        ]);
+        return [...extensionLinks, ...localLinks];
+    }
+
+    private async open(link: TerminalSurfaceLink): Promise<void> {
+        if (link.type === "External") link.activate();
+        else await this.opener.open(link);
     }
 
     private providerFor(instance: ITerminalInstance): TerminalLinkProvider | null {

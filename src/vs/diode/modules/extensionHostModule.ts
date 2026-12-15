@@ -87,6 +87,7 @@ import {
     TerminalProfileServiceDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalProfileService.ts";
 import { TerminalServiceDIToken } from "../../workbench/contrib/terminal/browser/terminalService.ts";
+import { TerminalLinkProviderServiceDIToken } from "../../workbench/contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
 import { DefaultShellResolverDIToken } from "../../workbench/contrib/terminal/common/defaultShell.ts";
 import { EnvironmentVariableServiceDIToken } from "../../workbench/contrib/terminal/common/environmentVariableService.ts";
 import { ExtensionPtySessionFactoryDIToken } from "../../workbench/contrib/terminal/common/terminalSessionFactory.ts";
@@ -425,6 +426,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             ),
             terminalSink: terminals(),
             terminalProfileSink: container.get(TerminalProfileServiceDIToken),
+            terminalLinkSink: container.get(TerminalLinkProviderServiceDIToken),
             environmentVariableCollections: container.get(EnvironmentVariableServiceDIToken),
             // Stryker disable ObjectLiteral,ArrowFunction,BlockStatement,StringLiteral,BooleanLiteral,ArrayDeclaration,CallExpression: production module wiring — the decisions live in ExtensionTreeViewsAdapter/ExtensionTreeView, covered by unit tests; end-to-end — e2e scenario extension-tree-view
             treeViewsSink: new ExtensionTreeViewsAdapter({
