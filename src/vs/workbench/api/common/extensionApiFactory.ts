@@ -71,6 +71,8 @@ export const OWNED_MEMBERS = {
     lm: ["registerTool", "registerMcpServerDefinitionProvider", "registerLanguageModelChatProvider"],
     // Only the extension that defines a debugger registers its adapter descriptor factory, as upstream.
     debug: ["registerDebugConfigurationProvider", "registerDebugAdapterDescriptorFactory"],
+    // The consent prompt names the extension that asks, and its access is stored under its id.
+    authentication: ["getSession"],
 } as const satisfies {
     readonly window: readonly (keyof typeof vscode.window)[];
     readonly languages: readonly (keyof typeof vscode.languages)[];
@@ -79,6 +81,7 @@ export const OWNED_MEMBERS = {
     readonly workspace: readonly (keyof typeof vscode.workspace)[];
     readonly lm: readonly (keyof typeof vscode.lm)[];
     readonly debug: readonly (keyof typeof vscode.debug)[];
+    readonly authentication: readonly (keyof typeof vscode.authentication)[];
 };
 
 export const VSCODE_ESM_URL = "diode-vscode:api";
@@ -129,6 +132,7 @@ export function createExtensionApi(
         workspace: { value: ownedNamespace(shared.workspace, OWNED_MEMBERS.workspace, owner, id) },
         lm: { value: ownedNamespace(shared.lm, OWNED_MEMBERS.lm, owner, id) },
         debug: { value: ownedNamespace(shared.debug, OWNED_MEMBERS.debug, owner, id) },
+        authentication: { value: ownedNamespace(shared.authentication, OWNED_MEMBERS.authentication, owner, id) },
     });
     if (trace !== undefined) traceNamespaces(api, id, trace);
     return api;

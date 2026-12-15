@@ -1,0 +1,15 @@
+{
+    "name": "auth-consumer-demo",
+    "displayName": "Auth Consumer Demo",
+    "description": "vscode.authentication demo: asks Demo Cloud for a session and greets the account.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": ["onCommand:authConsumerDemo.signIn"],
+    "contributes": {
+        "commands": [{ "command": "authConsumerDemo.signIn", "title": "Auth Demo: Sign In" }]
+    }
+}

@@ -131,6 +131,7 @@ import type {
     IQuickInputSink,
     IStatusBarItemSink,
 } from "../../../api/common/iExtensionWindowSinks.ts";
+import type { IExtensionAuthenticationSink } from "../../../api/common/iExtensionAuthenticationSink.ts";
 import type { ILanguageStatusSink } from "../../../api/common/iLanguageStatusSink.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../../../api/common/iThemeColorResolver.ts";
 import type { IWorkspaceFoldersSink } from "../../../api/common/iWorkspaceFoldersSink.ts";
@@ -186,6 +187,7 @@ import { LanguageConfigurationCustomer } from "./customers/languageConfiguration
 import { LanguageFeaturesCustomer } from "./customers/languageFeaturesCustomer.ts";
 import { LanguageStatusCustomer } from "./customers/languageStatusCustomer.ts";
 import { SearchCustomer } from "./customers/searchCustomer.ts";
+import { AuthenticationCustomer } from "./customers/authenticationCustomer.ts";
 import { SecretsCustomer } from "./customers/secretsCustomer.ts";
 import { TasksCustomer } from "./customers/tasksCustomer.ts";
 import { TerminalCustomer } from "./customers/terminalCustomer.ts";
@@ -282,6 +284,8 @@ export interface IExtensionHostOptions {
     readonly languageStatusSink?: ILanguageStatusSink;
     readonly terminalSink?: IExtensionTerminalSink;
     readonly terminalProfileSink?: IExtensionTerminalProfileSink;
+    /** `vscode.authentication`: the providers, the consent prompt and the stored access; without it nobody signs in. */
+    readonly authenticationSink?: IExtensionAuthenticationSink;
     /** The extensions' terminal link providers; the subprocess's registration dies with it. */
     readonly terminalLinkSink?: IExtensionTerminalLinkSink;
     readonly environmentVariableCollections?: IEnvironmentVariableCollectionStore;
@@ -477,6 +481,7 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             new WorkspaceFoldersCustomer(options.workspaceFoldersSink),
             new LanguageStatusCustomer(options.languageStatusSink),
             this.uriHandlersCustomer,
+            new AuthenticationCustomer(options.authenticationSink),
             this.fileOperations,
             this.fileSearch,
         ];

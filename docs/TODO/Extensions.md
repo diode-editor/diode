@@ -49,7 +49,8 @@
 - [ ] `jsonValidation`
 - [ ] `terminal` (`profiles` читает `terminalExtensionPoints.ts`), `walkthroughs`
 - [ ] `notebooks`, `notebookRenderer`
-- [ ] `customEditors`, `authentication`, `resourceLabelFormatters`
+- [x] `authentication` — объявленные провайдеры и неявное `onAuthenticationRequest:<id>` (#1414)
+- [ ] `customEditors`, `resourceLabelFormatters`
 - [ ] `typescriptServerPlugins`, `htmlLanguageParticipants`
 
 ## Активация и lifecycle
@@ -61,7 +62,7 @@
 - [ ] `IDisposable`-цепочка: при выгрузке убираются все вклады (TokenizationRegistry, CommandRegistry, …).
 - [~] Горячий reload одного расширения (dispose → re-register) без перезапуска. Грубый ответ есть —
   перезагрузка окна (`workbench.action.reloadWindow`); горячему нужна dispose-цепочка выше.
-- [ ] Остальные события активации (`onFileSystem`, `onWalkthrough`, `onTerminal*`, `onAuthenticationRequest`, …) — по мере
+- [ ] Остальные события активации (`onFileSystem`, `onWalkthrough`, `onTerminal*`, …; `onAuthenticationRequest` — #1414) — по мере
   появления поверхностей; активные — таблица в [API-COVERAGE](../public/API-COVERAGE.md#activation-events-activationevents).
 
 ## Extension host

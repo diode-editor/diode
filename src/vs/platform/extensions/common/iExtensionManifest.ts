@@ -108,6 +108,9 @@ export interface IExtensionContributions {
     /** `[{ language?, path }]`. Foreign data — `SnippetsService.registerExtensionSnippets` validates it. */
     readonly snippets?: unknown;
 
+    /** `[{ id, label }]`. Foreign data — `parseAuthenticationContributions` validates it. */
+    readonly authentication?: unknown;
+
     /** Not strictly typed: the manifest is foreign data, the registrar validates it. */
     readonly semanticTokenTypes?: unknown;
     readonly semanticTokenModifiers?: unknown;

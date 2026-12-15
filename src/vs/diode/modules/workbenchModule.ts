@@ -441,6 +441,10 @@ import {
     TerminalPanelComponentDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalPanelComponent.ts";
 import {
+    AuthenticationService,
+    AuthenticationServiceDIToken,
+} from "../../workbench/services/authentication/common/authenticationService.ts";
+import {
     TerminalProfileService,
     TerminalProfileServiceDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalProfileService.ts";
@@ -819,6 +823,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(ExtensionPtySessionFactoryDIToken, () => (options) => new ExtensionPtySession(options));
     container.bind(TerminalServiceDIToken, TerminalService);
     container.bind(TerminalProfileServiceDIToken, TerminalProfileService);
+    container.bind(AuthenticationServiceDIToken, AuthenticationService);
     // Stryker disable next-line ArrowFunction,CallExpression: DI binding without a unit test (the test profile sets its own shell); end-to-end — e2e scenario tasks
     container.bind(DefaultShellResolverDIToken, () => () => getSystemShell());
     // Stryker disable next-line ArrowFunction,CallExpression: DI binding (the test profile binds a ready registry of its own); end-to-end — e2e scenario tsc-problem-matcher-task

@@ -1,6 +1,18 @@
 import type { IRange } from "../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import type {
+    IWireAuthenticationCreateSession,
+    IWireAuthenticationGetAccounts,
+    IWireAuthenticationGetSession,
+    IWireAuthenticationGetSessions,
+    IWireAuthenticationProviderId,
+    IWireAuthenticationProviderRegistration,
+    IWireAuthenticationRemoveSession,
+    IWireAuthenticationSession,
+    IWireAuthenticationSessionAccount,
+    IWireAuthenticationSessionsChanged,
+} from "./authenticationWireTypes.ts";
+import type {
     ICallHierarchyIncomingCall,
     ICallHierarchyOutgoingCall,
     ICallHierarchySession,
@@ -398,6 +410,11 @@ export interface IHostToSubprocess {
         /** Responds once the handler has finished. */
         readonly "window.handleUri": readonly [IWireHandleUri, null];
 
+        /** Upstream `$getSessions`: the provider's own answer, parsed by the host. */
+        readonly "authentication.getSessions": readonly [IWireAuthenticationGetSessions, IWireAuthenticationSession[]];
+        readonly "authentication.createSession": readonly [IWireAuthenticationCreateSession, IWireAuthenticationSession];
+        readonly "authentication.removeSession": readonly [IWireAuthenticationRemoveSession, null];
+
         readonly "tasks.provideTasks": readonly [IWireTaskProviderHandle, IWireTask[]];
 
         /** Upstream `$provideDebugConfigurations`; rejects without the provider or its method, or with no result. */
@@ -489,6 +506,8 @@ export interface IHostToSubprocess {
         readonly "window.showQuickPick.didSelectItem": IWireQuickPickDidSelectItem;
 
         readonly "secrets.changed": IWireSecretRef;
+        /** Upstream `$onDidChangeAuthenticationSessions`: to every extension of the subprocess. */
+        readonly "authentication.sessionsChanged": IWireAuthenticationSessionsChanged;
 
         readonly "extensions.catalog": IWireExtensionCatalog;
         readonly "extensions.activated": IWireExtensionId;
@@ -597,6 +616,18 @@ export interface ISubprocessToHost {
         readonly "secrets.store": readonly [IWireSecretWrite, null];
         readonly "secrets.delete": readonly [IWireSecretRef, null];
 
+        /** Upstream `$ensureProvider`: activates `onAuthenticationRequest:<id>` and waits for the registration. */
+        readonly "authentication.ensureProvider": readonly [IWireAuthenticationProviderId, null];
+        /** Upstream `$getSession`: `null` is "no session"; the consent prompt and the account pick are the host's. */
+        readonly "authentication.getSession": readonly [
+            IWireAuthenticationGetSession,
+            IWireAuthenticationSession | null,
+        ];
+        readonly "authentication.getAccounts": readonly [
+            IWireAuthenticationGetAccounts,
+            IWireAuthenticationSessionAccount[],
+        ];
+
         readonly "memento.update": readonly [IWireMementoUpdate, null];
 
         /** Responds after the write; the new value arrives before it via `workspace.configurationChanged`. */
@@ -675,6 +706,11 @@ export interface ISubprocessToHost {
         readonly "window.quickPick.dispose": IWireQuickPickDispose;
         readonly "window.registerUriHandler": IWireUriHandlerRegistration;
         readonly "window.unregisterUriHandler": IWireUriHandlerRegistration;
+
+        readonly "authentication.registerProvider": IWireAuthenticationProviderRegistration;
+        readonly "authentication.unregisterProvider": IWireAuthenticationProviderId;
+        /** The provider's own `onDidChangeSessions`. */
+        readonly "authentication.didChangeSessions": IWireAuthenticationProviderId;
 
         readonly "output.append": IWireOutputAppend;
         readonly "output.show": IWireOutputShow;

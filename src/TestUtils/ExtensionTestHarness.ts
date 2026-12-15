@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { CancellationTokenNone, type ICancellationToken } from "../vs/base/common/cancellation.ts";
 import { Emitter } from "../vs/base/common/event.ts";
+import type { IExtensionAuthenticationSink } from "../vs/workbench/api/common/iExtensionAuthenticationSink.ts";
 import type { IDisposable } from "../vs/base/common/lifecycle.ts";
 import { Uri } from "../vs/base/common/uri.ts";
 import { curatedConfigInjection } from "../vs/diode/curatedConfigInjection.ts";
@@ -230,6 +231,8 @@ export interface IExtensionHarnessOptions {
     readonly treeViewsSink?: IExtensionTreeViewsSink;
     readonly testingSink?: IExtensionTestingSink;
     readonly debugSink?: IExtensionDebugSink;
+    /** `vscode.authentication`; without it nobody signs in (`createAuthenticationTestSink`). */
+    readonly authenticationSink?: IExtensionAuthenticationSink;
     /** The workbench's registry, when its menus (a tree row's `view/item/context`) must see the extension's commands. */
     readonly commandRegistry?: CommandRegistry;
     readonly editorDecorations?: IEditorDecorationsService;
@@ -409,6 +412,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         ...(options.treeViewsSink !== undefined ? { treeViewsSink: options.treeViewsSink } : {}),
         ...(options.testingSink !== undefined ? { testingSink: options.testingSink } : {}),
         ...(options.debugSink !== undefined ? { debugSink: options.debugSink } : {}),
+        ...(options.authenticationSink !== undefined ? { authenticationSink: options.authenticationSink } : {}),
         ...(options.editorDecorations !== undefined ? { editorDecorations: options.editorDecorations } : {}),
         ...(options.fileDecorations !== undefined ? { fileDecorations: options.fileDecorations } : {}),
         themeColorResolver: options.themeColorResolver ?? new ThemeColorResolverAdapter(themeService),

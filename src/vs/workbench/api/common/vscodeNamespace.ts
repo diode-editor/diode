@@ -6,7 +6,6 @@ import { UI_LOCALE } from "../../../platform/environment/common/uiLocale.ts";
 
 import { createApiCommands } from "./apiCommands.ts";
 import { implementsApi } from "./apiSurface.ts";
-import { createAuthenticationNoop } from "./authenticationNoop.ts";
 import { buildCommandsNamespace } from "./commandsNamespace.ts";
 import { createCommentsNoop } from "./commentsNoop.ts";
 import { createDebugNamespace } from "./debugNamespace.ts";
@@ -25,6 +24,7 @@ import {
 } from "./debugTypes.ts";
 import { ExtHostEnvironmentVariableCollections } from "./environmentVariableCollection.ts";
 import { parseWireEnvInitialize, parseWireEnvLogLevel } from "./envWire.ts";
+import { createAuthentication } from "./extHostAuthentication.ts";
 import { createExtensionSecretsFactory, type IExtensionSecretsFactory } from "./extensionSecrets.ts";
 import { createExtensionsNamespace } from "./extensionsNamespace.ts";
 import type { ExtHostNodeDebugAdapters } from "./extHostDebugAdapter.ts";
@@ -499,7 +499,7 @@ export function buildVscodeNamespace(
         TelemetryTrustedValue,
         // No notebooks, but Claude Code builds `NotebookCellOutputItem.error(...)` at module load.
         NotebookCellOutputItem,
-        authentication: createAuthenticationNoop(rpc),
+        authentication: createAuthentication(rpc, ctx.owner),
         comments: createCommentsNoop(rpc),
         CommentThreadCollapsibleState,
         CommentMode,
