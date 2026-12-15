@@ -28,6 +28,11 @@ const EXTENSION_ID_ALIASES: ReadonlyMap<string, string> = new Map([
     ["vscode.typescript-language-features", "diode.diode-lsp-typescript"],
 ]);
 
+/** An update changes the version and the install folder (`<id>-<version>`); activity is not part of it. */
+function identityOf(description: IWireExtensionDescription): readonly unknown[] {
+    return [description.id, description.extensionPath, description.packageJSON.version];
+}
+
 export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamespace {
     const exportsById = new Map<string, unknown>();
     /**
@@ -36,6 +41,8 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
      */
     let known: readonly vscode.Extension<unknown>[] = [];
     let byLowerId = new Map<string, vscode.Extension<unknown>>();
+    /** What `onDidChange` compares: an update keeps the id but brings another manifest and root. */
+    let signature = "[]";
     const activeIds = new Set<string>();
     const changeEmitter = new EventEmitter<void>();
     const catalogEmitter = new EventEmitter<readonly IWireExtensionDescription[]>();
@@ -66,7 +73,8 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
     rpc.handleNotification("extensions.catalog", (params) => {
         const parsed = parseWireExtensionCatalog(params);
         if (parsed === null) return;
-        const before = known.map((e) => e.id);
+        const before = signature;
+        signature = JSON.stringify(parsed.extensions.map(identityOf));
         known = parsed.extensions.map(toExtension);
         byLowerId = new Map(known.map((e) => [e.id.toLowerCase(), e]));
         // Plus those already seen activated: the catalog may have arrived before `extensions.activated`.
@@ -76,10 +84,9 @@ export function createExtensionsNamespace(rpc: SubprocessRpc): IExtensionsNamesp
         for (const id of [...activeIds]) {
             if (!parsed.extensions.some((d) => d.id === id)) activeIds.delete(id);
         }
-        // `onDidChange` is about COMPOSITION (install/uninstall/enable/disable), as
-        // upstream; it doesn't fire on activation, so we compare exactly the ids.
-        const after = known.map((e) => e.id);
-        if (before.length !== after.length || before.some((id, i) => id !== after[i])) changeEmitter.fire();
+        // `onDidChange` is about the REGISTRY (install/uninstall/enable/disable/update), as upstream's
+        // `deltaExtensions`; it doesn't fire on activation, so activity is not part of the signature.
+        if (signature !== before) changeEmitter.fire();
         catalogEmitter.fire(parsed.extensions);
     });
 

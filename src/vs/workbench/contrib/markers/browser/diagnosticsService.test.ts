@@ -282,10 +282,12 @@ describe("DiagnosticsService — workspace settings.json", () => {
         h.service.dispose();
     });
 
-    it("settings.json of a foreign folder and .vscode/settings.json are not validated; neither without a folder", () => {
+    it("settings.json of a foreign folder, .vscode/ and .claude/settings.json are not validated; neither without a folder", () => {
         const h = createWorkspaceHarness();
         h.source.open(new FakeEditor("/ws/other/.diode/settings.json", `{ "nope.key": 1 }`));
         h.source.open(new FakeEditor("/ws/project/.vscode/settings.json", `{ "nope.key": 1 }`));
+        // Another tool's settings inside the folder: its schema comes from the tool's extension (`jsonValidation`).
+        h.source.open(new FakeEditor("/ws/project/.claude/settings.json", `{ "nope.key": 1 }`));
         expect(h.markerService.read()).toEqual([]);
         h.service.dispose();
 

@@ -12,12 +12,8 @@ import { SETTINGS_SCHEMA } from "./settings-schema.generated.ts";
  * of builtin extensions; there is no runtime API behind the schema.
  */
 export function activate(context: { readonly subscriptions: { dispose(): unknown }[] }): void {
-    // Activate on any JSON, but suggest only in settings files.
-    const selector = [
-        { language: "json", pattern: "**/settings.json" },
-        { language: "jsonc", pattern: "**/settings.json" },
-        { language: "jsonc", pattern: "**/*.code-workspace" },
-    ];
+    // Activate on any JSON, but suggest only in the editor's own settings files.
+    const selector = SETTINGS_FILES.flatMap((pattern) => ["json", "jsonc"].map((language) => ({ language, pattern })));
 
     context.subscriptions.push(
         vscode.languages.registerCompletionItemProvider(
@@ -71,6 +67,19 @@ export function activate(context: { readonly subscriptions: { dispose(): unknown
         ),
     );
 }
+
+/**
+ * Upstream's configuration-editing gives the settings schema to `%APP_SETTINGS_HOME%/settings.json`, its profiles,
+ * `.vscode/settings.json` and `*.code-workspace` (`jsonValidation`); Diode's folder settings are `.diode/settings.json`.
+ * Any other `settings.json` (`.claude/settings.json`) belongs to whoever declares a schema for it.
+ */
+const SETTINGS_FILES = [
+    "**/User/settings.json",
+    "**/User/profiles/*/settings.json",
+    "**/.diode/settings.json",
+    "**/.vscode/settings.json",
+    "**/*.code-workspace",
+];
 
 /** Upstream `.vscode/launch.json`; Diode keeps it in `.diode/`. */
 const LAUNCH_FILES = ["**/.diode/launch.json", "**/.vscode/launch.json"];

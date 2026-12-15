@@ -172,7 +172,7 @@ describe("ExtensionHost — built-in JSON language features: document features",
     );
 
     it("settings.json: comments are fine, diode-settings still completes the keys", { timeout: 60_000 }, async () => {
-        const doc = await open("settings.json", '{\n  // my settings\n  "editor.tabSize": 2,\n  \n}\n', {
+        const doc = await open(".diode/settings.json", '{\n  // my settings\n  "editor.tabSize": 2,\n  \n}\n', {
             extensions: [builtinRegistration("diode-settings", ["onLanguage:json", "onLanguage:jsonc"])],
         });
         await doc.harness.host.activateByEvent("onLanguage:jsonc");
