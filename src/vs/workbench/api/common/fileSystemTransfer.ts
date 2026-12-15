@@ -173,24 +173,26 @@ export async function transfer(
         await native(source, target, overwrite);
         return;
     }
-    await copyTree(from, source, to, target, (await from.stat(source)).type);
+    await copyTree(from, source, to, target);
     if (move) await from.delete(source, true);
 }
 
-/** `type` comes from the parent's `readDirectory`, so only the root is `stat`-ed. */
+/**
+ * Each node is `stat`-ed, as upstream `doCopyFolder` resolves each child: `stat` follows a symlink, while
+ * `readDirectory` of the disk lists a symlinked folder as `SymbolicLink` alone.
+ */
 async function copyTree(
     from: IFileSystemBackend,
     source: vscode.Uri,
     to: IFileSystemBackend,
     target: vscode.Uri,
-    type: vscode.FileType,
 ): Promise<void> {
-    if ((type & FileType.Directory) === 0) {
+    if (((await from.stat(source)).type & FileType.Directory) === 0) {
         await to.writeFile(target, await from.readFile(source));
         return;
     }
     await to.createDirectory(target);
-    for (const [name, childType] of await from.readDirectory(source)) {
-        await copyTree(from, Uri.joinPath(source, name), to, Uri.joinPath(target, name), childType);
+    for (const [name] of await from.readDirectory(source)) {
+        await copyTree(from, Uri.joinPath(source, name), to, Uri.joinPath(target, name));
     }
 }
