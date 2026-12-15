@@ -236,6 +236,21 @@ describe("TextFileModel — file system provider resource", () => {
         expect(model.getText()).toBe("newer\n");
     });
 
+    it("of two Reverts in a row only the later one applies", async () => {
+        const model = await open();
+        model.restoreUnsavedContents("mine\n");
+        let diskEvents = 0;
+        model.onDidChangeDiskState(() => diskEvents++);
+
+        model.revertToDisk();
+        model.revertToDisk();
+        await settle();
+
+        expect(model.getText()).toBe("proposed\n");
+        expect(model.isModified).toBe(false);
+        expect(diskEvents).toBe(1);
+    });
+
     it("after a reread, save is not blocked by the snapshot of the previous write", async () => {
         const model = await open();
         model.restoreUnsavedContents("first\n");

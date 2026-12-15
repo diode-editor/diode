@@ -94,16 +94,15 @@ export class FileSystemProviderAdapter extends Disposable {
 }
 
 /** Upstream `FileSystemProviderErrorCode` by the `code` of the extension's `FileSystemError`, which the RPC carries. */
-const RESULT_BY_PROVIDER_CODE: Readonly<Record<string, FileOperationResult>> = {
-    FileNotFound: FileOperationResult.NotFound,
-    FileIsADirectory: FileOperationResult.IsDirectory,
-    NoPermissions: FileOperationResult.PermissionDenied,
-};
+const RESULT_BY_PROVIDER_CODE: ReadonlyMap<unknown, FileOperationResult> = new Map([
+    ["FileNotFound", FileOperationResult.NotFound],
+    ["FileIsADirectory", FileOperationResult.IsDirectory],
+    ["NoPermissions", FileOperationResult.PermissionDenied],
+]);
 
 /** The message stays the provider's: it is the reason the user reads. Any other error goes on as it came. */
 function rethrowAsFileOperationError(error: unknown): never {
-    const code = (error as { code?: unknown } | null)?.code;
-    const result = typeof code === "string" ? RESULT_BY_PROVIDER_CODE[code] : undefined;
+    const result = RESULT_BY_PROVIDER_CODE.get((Object(error) as { code?: unknown }).code);
     if (result === undefined) throw error;
     throw new FileOperationError((error as Error).message, result);
 }

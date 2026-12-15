@@ -129,6 +129,16 @@ describe("Workbench — a resource of an extension's file system provider opens 
         expect(failures).toEqual([]);
     });
 
+    it("two opens racing over one resource give one tab, and closing it releases the model", async () => {
+        const uri = memfs("/folder/a.txt");
+        await Promise.all([editors().openUri(uri), editors().openUri(uri)]);
+
+        expect(editors().editorGroups.activeGroup.editorCount).toBe(1);
+        h.commands.execute("workbench.action.closeActiveEditor");
+        await settle();
+        expect(h.container.get(TextFileModelServiceDIToken).get(uri)).toBeNull();
+    });
+
     it("same-named tabs are told apart by their folders", async () => {
         await open(memfs("/folder/a.txt"));
         await open(memfs("/other/a.txt"));
