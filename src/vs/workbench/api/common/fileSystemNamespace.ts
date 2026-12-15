@@ -1,5 +1,6 @@
 import type * as vscode from "vscode";
 
+import { ResourceQueue } from "../../../base/common/async.ts";
 import { Emitter } from "../../../base/common/event.ts";
 import { UriUtils } from "../../../base/common/uri.ts";
 
@@ -102,31 +103,15 @@ export class SubprocessFileSystemProviders {
     }
 }
 
-/**
- * Writes to one resource reach the provider one at a time, in call order (upstream `ResourceQueue`).
- * The queue holds the parent `mkdirp` too, so two unawaited writes can't overtake each other.
- */
-class ResourceWriteQueue {
-    private readonly tails = new Map<string, Promise<void>>();
-
-    public async queueFor(uri: vscode.Uri, task: () => Promise<void>): Promise<void> {
-        const key = uri.toString();
-        const run = (this.tails.get(key) ?? Promise.resolve()).then(task);
-        const tail = run.catch(() => undefined);
-        this.tails.set(key, tail);
-        try {
-            await run;
-        } finally {
-            if (this.tails.get(key) === tail) this.tails.delete(key);
-        }
-    }
-}
-
 export function createFileSystemNamespace(
     disk: IDiskFileSystem,
     providers?: SubprocessFileSystemProviders,
 ): IFileSystemNamespace {
-    const writeQueue = new ResourceWriteQueue();
+    /**
+     * Writes to one resource reach the provider one at a time, in call order (upstream `_writeQueue`).
+     * The queue holds the parent `mkdirp` too, so two unawaited writes can't overtake each other.
+     */
+    const writeQueue = new ResourceQueue();
     const onDisk = diskBackend(disk);
 
     /** `file` is the disk; any other scheme needs a provider, or it is `Unavailable`. */
@@ -158,19 +143,19 @@ export function createFileSystemNamespace(
     }
 
     async function moveOrCopy(
-        mode: "move" | "copy",
+        move: boolean,
         source: vscode.Uri,
         target: vscode.Uri,
         options: { readonly overwrite?: boolean } | undefined,
     ): Promise<void> {
         if (source.scheme === "file" && target.scheme === "file") {
-            await (mode === "move" ? disk.rename(source, target, options) : disk.copy(source, target, options));
+            await (move ? disk.rename(source, target, options) : disk.copy(source, target, options));
             return;
         }
         await mapErrors(async () => {
             const from = backendOf(source);
             const to = backendOf(target);
-            await transfer(mode, [source, from], [target, to], options?.overwrite ?? false);
+            await transfer(move, [source, from], [target, to], options?.overwrite ?? false);
         });
     }
 
@@ -186,17 +171,13 @@ export function createFileSystemNamespace(
             }
             await mapErrors(async () => {
                 const backend = writableBackendOf(uri);
-                await writeQueue.queueFor(uri, async () => {
+                await writeQueue.queueFor(uri.toString(), async () => {
                     await mkdirp(backend, UriUtils.dirname(uri));
                     await backend.writeFile(uri, content);
                 });
             });
         },
         createDirectory: async (uri) => {
-            if (uri.scheme === "file") {
-                await disk.createDirectory(uri);
-                return;
-            }
             await mapErrors(async () => {
                 await mkdirp(writableBackendOf(uri), uri);
             });
@@ -218,10 +199,10 @@ export function createFileSystemNamespace(
             });
         },
         rename: async (source, target, options) => {
-            await moveOrCopy("move", source, target, options);
+            await moveOrCopy(true, source, target, options);
         },
         copy: async (source, target, options) => {
-            await moveOrCopy("copy", source, target, options);
+            await moveOrCopy(false, source, target, options);
         },
         // Unknown scheme: `undefined` ("the editor doesn't know such an FS"), as upstream.
         isWritableFileSystem: (scheme: string): boolean | undefined =>

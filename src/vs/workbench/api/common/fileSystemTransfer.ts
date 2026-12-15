@@ -134,12 +134,12 @@ function isEqualOrParent(resource: vscode.Uri, candidate: vscode.Uri): boolean {
  * One scheme means one backend: its own `rename`/`copy`; otherwise a walk, and a move deletes the source.
  */
 export async function transfer(
-    mode: "move" | "copy",
+    move: boolean,
     [source, from]: readonly [vscode.Uri, IFileSystemBackend],
     [target, to]: readonly [vscode.Uri, IFileSystemBackend],
     overwrite: boolean,
 ): Promise<void> {
-    if (mode === "move" && !from.writable) throw readonlyError(source);
+    if (move && !from.writable) throw readonlyError(source);
     if (!to.writable) throw readonlyError(target);
     if (source.toString() === target.toString()) return;
 
@@ -168,13 +168,13 @@ export async function transfer(
     }
     await mkdirp(to, UriUtils.dirname(target));
 
-    const native = sameBackend ? (mode === "move" ? to.rename : to.copy) : undefined;
+    const native = sameBackend ? (move ? to.rename : to.copy) : undefined;
     if (native !== undefined) {
         await native(source, target, overwrite);
         return;
     }
     await copyTree(from, source, to, target, (await from.stat(source)).type);
-    if (mode === "move") await from.delete(source, true);
+    if (move) await from.delete(source, true);
 }
 
 /** `type` comes from the parent's `readDirectory`, so only the root is `stat`-ed. */

@@ -579,3 +579,31 @@ describe("workspace.fs on a provider scheme — a JS provider without the method
         expect(new TextDecoder().decode(await ns.readFile(b("/d/c.txt")))).toBe("</d/a.txt>");
     });
 });
+
+describe("workspace.fs between two file uris stays on the disk as before", () => {
+    it("rename onto a taken target answers with the disk's own FileExists, not the provider-path text", async () => {
+        const from = path.join(tmpDir, "a.txt");
+        const to = path.join(tmpDir, "b.txt");
+        fs.writeFileSync(from, "a");
+        fs.writeFileSync(to, "b");
+        const err = await failure(wfs.rename(Uri.file(from) as never, Uri.file(to) as never));
+        expect(err.code).toBe("FileExists");
+        expect(err.message).toBe(Uri.file(to).toString());
+    });
+
+    it("copy onto a taken target too", async () => {
+        const from = path.join(tmpDir, "a.txt");
+        const to = path.join(tmpDir, "b.txt");
+        fs.writeFileSync(from, "a");
+        fs.writeFileSync(to, "b");
+        const err = await failure(wfs.copy(Uri.file(from) as never, Uri.file(to) as never));
+        expect(err.message).toBe(Uri.file(to).toString());
+    });
+
+    it("delete with useTrash on file deletes (trash is ignored there, not refused)", async () => {
+        const file = path.join(tmpDir, "t.txt");
+        fs.writeFileSync(file, "t");
+        await wfs.delete(Uri.file(file) as never, { useTrash: true });
+        expect(fs.existsSync(file)).toBe(false);
+    });
+});

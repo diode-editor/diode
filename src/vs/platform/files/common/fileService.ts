@@ -1,3 +1,4 @@
+import { ResourceQueue } from "../../../base/common/async.ts";
 import { Emitter } from "../../../base/common/event.ts";
 import { Disposable, type IDisposable, toDisposable } from "../../../base/common/lifecycle.ts";
 import { Uri } from "../../../base/common/uri.ts";
@@ -32,8 +33,8 @@ export class FileService extends Disposable implements IFileService {
     public static dependencies = [] as const;
 
     private readonly providers = new Map<string, IFileSystemProvider>();
-    /** Keyed by `uri.toString()`. */
-    private readonly writeQueues = new Map<string, Promise<unknown>>();
+    /** Keyed by `uri.toString()`: a write to a resource runs strictly after the previous one (successful or not). */
+    private readonly writeQueue = new ResourceQueue();
 
     private readonly onDidChangeFileSystemProviderRegistrationsEmitter = this.register(
         new Emitter<IFileSystemProviderRegistrationEvent>(),
@@ -125,7 +126,7 @@ export class FileService extends Disposable implements IFileService {
     }
 
     public writeFile(resource: Uri, value: FileWriteContent, options: IWriteFileOptions = {}): Promise<IFileStat> {
-        return this.queue(resource, async () => {
+        return this.writeQueue.queueFor(resource.toString(), async () => {
             const provider = this.writable(resource, "writeFile");
             if (provider.writeFile === undefined || provider.stat === undefined) {
                 throw unavailable("writeFile", resource);
@@ -217,23 +218,6 @@ export class FileService extends Disposable implements IFileService {
     private sameProvider(source: Uri, target: Uri, operation: string): IFileSystemProvider {
         if (source.scheme !== target.scheme) throw unavailable(operation, target);
         return this.writable(source, operation);
-    }
-
-    /** A write to a resource runs strictly after the previous one (successful or not). */
-    private queue<T>(resource: Uri, task: () => Promise<T>): Promise<T> {
-        const key = resource.toString();
-        const previous = this.writeQueues.get(key) ?? Promise.resolve();
-        const next = previous.then(task, task);
-        const tail = next.catch(() => undefined);
-        this.writeQueues.set(key, tail);
-        // Cleaning up a finished tail is only about memory: write order is kept by
-        // the promise chain, not by the key being in the map.
-        // Stryker disable next-line all: unobservable from outside, see above
-        void tail.then(() => {
-            // Stryker disable next-line all: unobservable from outside, see above
-            if (this.writeQueues.get(key) === tail) this.writeQueues.delete(key);
-        });
-        return next;
     }
 }
 
