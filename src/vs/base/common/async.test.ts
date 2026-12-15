@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DeferredPromise, disposableTimeout, RunOnceScheduler, runWhenGlobalIdle, timeout } from "./async.ts";
+import {
+    DeferredPromise,
+    disposableTimeout,
+    ResourceQueue,
+    RunOnceScheduler,
+    runWhenGlobalIdle,
+    timeout,
+} from "./async.ts";
 import { setUnexpectedErrorHandler } from "./errors.ts";
 import { setTimeout0 } from "./platform.ts";
 
@@ -188,5 +195,37 @@ describe("DeferredPromise", () => {
         deferred.complete(1);
         deferred.complete(2);
         await expect(deferred.p).resolves.toBe(1);
+    });
+});
+
+describe("ResourceQueue", () => {
+    it("tasks of one key run one at a time in call order, a failure does not stop the next", async () => {
+        const queue = new ResourceQueue();
+        const log: string[] = [];
+        const first = new DeferredPromise<void>();
+        const a = queue.queueFor("k", async () => {
+            log.push("a start");
+            await first.p;
+            log.push("a end");
+            throw new Error("a failed");
+        });
+        const b = queue.queueFor("k", () => {
+            log.push("b");
+            return Promise.resolve("b result");
+        });
+        await Promise.resolve();
+        expect(log).toEqual(["a start"]);
+
+        first.complete();
+        await expect(a).rejects.toThrow("a failed");
+        await expect(b).resolves.toBe("b result");
+        expect(log).toEqual(["a start", "a end", "b"]);
+    });
+
+    it("another key does not wait", async () => {
+        const queue = new ResourceQueue();
+        const never = new DeferredPromise<void>();
+        void queue.queueFor("slow", () => never.p);
+        await expect(queue.queueFor("fast", () => Promise.resolve(1))).resolves.toBe(1);
     });
 });

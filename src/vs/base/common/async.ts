@@ -100,3 +100,26 @@ export class DeferredPromise<T> {
         this.complete = resolve;
     }
 }
+
+/**
+ * Upstream `ResourceQueue`, narrowed to string keys: a task for a key runs strictly after the previous one
+ * for the same key (successful or not); different keys don't wait for each other.
+ */
+export class ResourceQueue {
+    private readonly tails = new Map<string, Promise<unknown>>();
+
+    public queueFor<T>(key: string, task: () => Promise<T>): Promise<T> {
+        const previous = this.tails.get(key) ?? Promise.resolve();
+        const next = previous.then(task, task);
+        const tail = next.catch(() => undefined);
+        this.tails.set(key, tail);
+        // Cleaning up a finished tail is only about memory: the order is kept by
+        // the promise chain, not by the key being in the map.
+        // Stryker disable next-line all: unobservable from outside, see above
+        void tail.then(() => {
+            // Stryker disable next-line all: unobservable from outside, see above
+            if (this.tails.get(key) === tail) this.tails.delete(key);
+        });
+        return next;
+    }
+}

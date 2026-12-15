@@ -14,9 +14,9 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1488 |
+| ok | 1493 |
 | A | 12 |
-| B | 147 |
+| B | 142 |
 | C | 334 |
 | X | 234 |
 
@@ -46,7 +46,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `StatementCoverage` | C | 7 | 145,960,119 | coverage is not shown: no coverage view or gutter |
 | `window.activeNotebookEditor` | X | 17 | 141,108,243 | notebook |
 | `window.registerTerminalLinkProvider` | A | 9 | 131,566,423 | Ctrl+hover underline only, tooltip not drawn; not in Open Detected Link (as VS Code) |
-| `workspace.registerFileSystemProvider` | B | 16 | 130,014,285 | opens only as a diff side; directory operations are never called |
+| `workspace.registerFileSystemProvider` | B | 16 | 130,014,285 | opens only as a diff side, not as a tab; folders work through workspace.fs |
 | `FileCoverage` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `TestCoverageCount` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `window.registerFileDecorationProvider` | A | 11 | 116,361,382 | by request, as upstream: the explorer and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); tooltip is carried but not drawn, codicon badges are not supported |
@@ -1110,13 +1110,13 @@ Proposed API or a false hit: class X when real.
 | `FileSystemError.FileNotFound` | ok |  | 14 | 181,633,819 |  |
 | `FileSystemError.NoPermissions` | ok |  | 10 | 107,876,227 |  |
 | `FileSystemError.Unavailable` | ok |  | 4 | 88,886,428 |  |
-| `FileSystemProvider.copy` | B |  | 0 | 0 |  |
-| `FileSystemProvider.createDirectory` | B |  | 0 | 0 |  |
-| `FileSystemProvider.delete` | B |  | 0 | 0 |  |
+| `FileSystemProvider.copy` | ok |  | 0 | 0 |  |
+| `FileSystemProvider.createDirectory` | ok |  | 0 | 0 |  |
+| `FileSystemProvider.delete` | ok |  | 0 | 0 |  |
 | `FileSystemProvider.onDidChangeFile` | ok |  | 0 | 0 |  |
-| `FileSystemProvider.readDirectory` | B |  | 0 | 0 |  |
+| `FileSystemProvider.readDirectory` | ok |  | 0 | 0 |  |
 | `FileSystemProvider.readFile` | ok |  | 0 | 0 |  |
-| `FileSystemProvider.rename` | B |  | 0 | 0 |  |
+| `FileSystemProvider.rename` | ok |  | 0 | 0 |  |
 | `FileSystemProvider.stat` | ok |  | 0 | 0 |  |
 | `FileSystemProvider.watch` | ok |  | 0 | 0 |  |
 | `FileSystemProvider.writeFile` | ok |  | 0 | 0 |  |

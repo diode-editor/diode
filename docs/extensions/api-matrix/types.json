@@ -2198,30 +2198,25 @@
       "class": "ok"
     },
     "FileSystemProvider.copy": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FileSystemProvider.createDirectory": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FileSystemProvider.delete": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FileSystemProvider.onDidChangeFile": {
       "class": "ok"
     },
     "FileSystemProvider.readDirectory": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FileSystemProvider.readFile": {
       "class": "ok"
     },
     "FileSystemProvider.rename": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "FileSystemProvider.stat": {
       "class": "ok"

@@ -1,3 +1,7 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
@@ -140,6 +144,41 @@ describe("ExtensionHost — extension file system providers", () => {
         } finally {
             adapter.dispose();
             await harness.dispose();
+        }
+    });
+});
+
+describe("ExtensionHost — workspace.fs on an extension's provider scheme", () => {
+    it("folders are created, listed, copied, renamed and deleted through the subprocess; a disk file is copied in", async () => {
+        const harness = await createExtensionTestHarness({
+            extensions: [extensionFixture("diode.memfs", "providesMemFs.cjs")],
+        });
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "diode-memfs-host-"));
+        const diskFile = path.join(dir, "notes.txt");
+        fs.writeFileSync(diskFile, "from disk");
+        try {
+            await harness.flushRpc(6);
+            await expect(harness.commandRegistry.execute("memfs.roundtrip", diskFile)).resolves.toEqual({
+                listed: [
+                    ["src", 2],
+                    ["docs", 2],
+                ],
+                tree: [
+                    "/project/",
+                    "/project/src/",
+                    "/backup/",
+                    "/backup/src/",
+                    "/backup/src/main.ts = main",
+                    "/archive/",
+                    "/archive/docs/",
+                    "/archive/docs/readme.md = readme",
+                    "/imported/",
+                    "/imported/notes.txt = from disk",
+                ],
+            });
+        } finally {
+            await harness.dispose();
+            fs.rmSync(dir, { recursive: true, force: true });
         }
     });
 });

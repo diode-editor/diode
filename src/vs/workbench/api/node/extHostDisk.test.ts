@@ -88,3 +88,40 @@ describe("createNodeFindFilesScanner", () => {
         await expect(scanner.readDirectory(path.join(import.meta.dirname, "no-such-directory"))).resolves.toEqual([]);
     });
 });
+
+describe("createNodeExtHostDisk — createDirectory", () => {
+    it("a file at the path → FileExists naming the path (workspace.fs stats first, the disk still answers on its own)", async () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "diode-disk-mkdir-"));
+        try {
+            const file = path.join(dir, "occupied");
+            writeFileSync(file, "x");
+            await expect(createNodeExtHostDisk().fs.createDirectory(uri(file))).rejects.toMatchObject({
+                code: "FileExists",
+                message: Uri.file(file).toString(),
+            });
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe("createNodeExtHostDisk — writeFile", () => {
+    it("under a file (the parent is not a folder) → a FileSystemError naming the target", async () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "diode-disk-write-"));
+        try {
+            const file = path.join(dir, "afile");
+            writeFileSync(file, "x");
+            const target = path.join(file, "child.txt");
+            const err = await createNodeExtHostDisk()
+                .fs.writeFile(uri(target), new Uint8Array())
+                .then(
+                    () => null,
+                    (e: unknown) => e,
+                );
+            expect(err).toBeInstanceOf(FileSystemError);
+            expect((err as FileSystemError).message).toBe(Uri.file(target).toString());
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
