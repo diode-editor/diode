@@ -251,9 +251,12 @@ describe.skipIf(process.platform === "win32" || process.platform === "darwin" ||
                 await app.session.key("ArrowUp");
                 await app.session.key("ArrowUp");
                 await app.session.key("End");
-                await app.session.sendText(",\r");
-                await app.session.sendText('"permi');
+                await app.session.sendText(",");
+                await app.session.key("Enter");
+                // `"` opens the completion at a key position, as the user types it.
+                await app.session.key('"');
                 await app.session.waitForNode("#suggestWidget", { timeoutMs: 20_000 });
+                await app.session.sendText("permi");
                 await app.session.waitForText((t) => t.includes("permissions"), { timeoutMs: 20_000 });
                 await app.session.key("Escape");
                 for (let i = 0; i < "permi".length; i++) await app.session.key("Backspace");

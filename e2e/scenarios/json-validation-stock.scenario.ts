@@ -45,8 +45,9 @@ export default defineScenario({
         await editor.sendKey("End");
         await editor.sendText(",");
         await editor.sendKey("Enter");
-        await editor.sendText('"MD04');
+        await editor.sendKey('"');
         await editor.waitForNode("#suggestWidget", { timeoutMs: 20_000 });
+        await editor.sendText("MD04");
         await editor.waitForText((t) => t.includes("MD041"));
         await editor.capture("rule-completion");
     },
