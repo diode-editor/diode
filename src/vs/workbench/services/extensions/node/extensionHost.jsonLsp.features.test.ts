@@ -183,6 +183,22 @@ describe("ExtensionHost — built-in JSON language features: document features",
             return ["workbench.colorTheme", "$schema"].every((key) => items.some((item) => item.label === key));
         });
     });
+
+    it(
+        "a snippets file: its comments are no errors, as the template of Configure Snippets is all comments",
+        { timeout: 60_000 },
+        async () => {
+            // Upstream validates snippets files with the core snippets schema (`allowComments`); without it the
+            // server reports every comment of the template as `Comments are not permitted in JSON.`
+            const doc = await open(
+                "my.code-snippets",
+                '{\n  // Place your snippets here.\n  "log": { "prefix": "log", "body": "x" },\n  "log": {}\n}\n',
+            );
+            // The duplicate key is reported once the server validated the document.
+            const messages = await markerMessagesOnce(doc, "Duplicate object key");
+            expect(messages.filter((message) => message.includes("Comments are not permitted"))).toEqual([]);
+        },
+    );
 });
 
 function applyEdits(
