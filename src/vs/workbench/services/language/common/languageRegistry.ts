@@ -114,18 +114,16 @@ export class LanguageRegistry implements ILanguageService {
             }
         }
 
-        // Several languages claim the same `.ext`: the one registered later wins, as in VS Code
-        // (a user extension after builtin: `editorconfig` beats `properties`). Hence the last one is taken.
-        const ext = path.extname(baseName).toLowerCase();
+        // As in VS Code: the longest `extensions` entry the name ends with; a tie goes to the language
+        // registered later (a user extension after builtin: `editorconfig` beats `properties`). An entry
+        // may span several dots (`language-configuration.json`) or be a dotfile's whole name (`.editorconfig`).
         let match: string | undefined;
+        let matchLength = 1; // an empty entry matches nothing, as in VS Code
         for (const entry of this.languages.values()) {
             for (const candidate of entry.extensions) {
-                const cand = candidate.toLowerCase();
-                // A regular extension (foo.ts -> ".ts") or a dotfile whose whole name
-                // matches the "extension" (.editorconfig): their `path.extname`
-                // is empty, but VS Code matches them by name suffix.
-                if ((ext.length > 0 && cand === ext) || (ext.length === 0 && cand === baseNameLower)) {
+                if (candidate.length >= matchLength && baseNameLower.endsWith(candidate.toLowerCase())) {
                     match = entry.id;
+                    matchLength = candidate.length;
                 }
             }
         }

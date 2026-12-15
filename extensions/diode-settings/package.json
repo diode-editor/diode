@@ -21,7 +21,28 @@
       {
         "id": "jsonc",
         "extensions": [
-          ".code-workspace"
+          ".code-workspace",
+          "language-configuration.json",
+          "icon-theme.json",
+          "color-theme.json"
+        ],
+        "filenames": [
+          "settings.json",
+          "launch.json",
+          "tasks.json",
+          "mcp.json",
+          "keybindings.json",
+          "extensions.json",
+          "argv.json",
+          "profiles.json",
+          "devcontainer.json",
+          ".devcontainer.json"
+        ]
+      },
+      {
+        "id": "json",
+        "extensions": [
+          ".code-profile"
         ]
       }
     ]
