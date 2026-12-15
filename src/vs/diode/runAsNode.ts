@@ -2,6 +2,7 @@ import { createRequire, Module } from "node:module";
 import * as path from "node:path";
 
 import { importModule } from "../base/node/importModule.ts";
+import { installLegacyStreamResumeShim } from "../base/node/legacyStreamResumeShim.ts";
 
 /**
  * Counterpart of `ELECTRON_RUN_AS_NODE`: under SEA `process.execPath` is diode itself, and language servers with
@@ -12,6 +13,8 @@ import { importModule } from "../base/node/importModule.ts";
  * needed, translate them to NODE_OPTIONS). The exception is `-e`/`--eval`.
  */
 export function runAsNode(): void {
+    // Language servers and CLIs that extensions run here unzip with bundled fd-slicer too (#1376).
+    installLegacyStreamResumeShim();
     // Under SEA argv[1] is the placeholder of the embedded main.
     const args = process.argv.slice(2);
     let scriptIndex = 0;
