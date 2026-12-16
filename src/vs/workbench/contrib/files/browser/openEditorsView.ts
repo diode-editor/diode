@@ -265,7 +265,7 @@ export class OpenEditorsView extends Component implements IContextKeyContributor
         }
         const { pane, group } = element;
         const label = this.editors.displayName(pane);
-        const fileIcon = this.icons.fileIcon(label);
+        const fileIcon = this.icons.fileIcon(pane.label);
         return {
             label,
             icon: fileIcon?.icon,

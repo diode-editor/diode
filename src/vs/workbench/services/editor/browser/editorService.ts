@@ -36,6 +36,7 @@ import { FileService } from "../../../../platform/files/common/fileService.ts";
 import type { IFileWatcher } from "../../../../platform/files/common/iFileWatcher.ts";
 import { IFileWatcherDIToken } from "../../../../platform/files/common/iFileWatcherDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import { type ILabelService, LabelServiceDIToken } from "../../../../platform/label/common/label.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import type { ILogService } from "../../../../platform/log/common/iLogService.ts";
 import { ILogServiceDIToken } from "../../../../platform/log/common/iLogServiceDIToken.ts";
@@ -141,6 +142,8 @@ function holdsFocus(view: IEditorPane["view"]): boolean {
     return active?.getAncestorPath().includes(view) === true;
 }
 
+const NO_LABELS: Pick<ILabelService, "getUriBasenameLabel"> = { getUriBasenameLabel: () => undefined };
+
 /** Counterpart of upstream `EditorService`. Knows nothing of `EditorGroupComponent`: it subscribes to its own group. */
 export class EditorService extends Disposable implements IEditorService, IShutdownParticipant, IActivatable {
     public static dependencies = [
@@ -164,6 +167,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         ProductIconServiceDIToken,
         FileDialogServiceDIToken,
         IWorkspaceContextServiceDIToken,
+        LabelServiceDIToken,
     ] as const;
 
     public readonly editorGroups: IEditorGroupsService;
@@ -291,6 +295,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         // Without a host, Save As is cancelled: nothing is written to a path nobody chose.
         private readonly fileDialog: ISaveDialogService = NULL_SAVE_DIALOG_SERVICE,
         private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace"> | null = null,
+        // Without one, every tab keeps its own name.
+        private readonly labels: Pick<ILabelService, "getUriBasenameLabel"> = NO_LABELS,
     ) {
         super();
         this.register(
@@ -1381,7 +1387,15 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         return this.closeEditors(group, [...group.getPanes()].reverse());
     }
 
+    /**
+     * Upstream `FileEditorInput.getName` → `labelService.getUriBasenameLabel`: an extension's
+     * `resourceLabelFormatters` name the text tabs of its scheme (GitLens: `a.ts (1a2b3c4)`). A label the pane was
+     * given (a side of a `git:` diff) stands.
+     */
     public displayName(editor: IEditorPane): string {
+        if (isTextEditorPane(editor) && editor.labelOverride === null) {
+            return this.labels.getUriBasenameLabel(editor.uri) ?? editor.label;
+        }
         return editor.label;
     }
 
