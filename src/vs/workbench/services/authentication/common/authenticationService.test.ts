@@ -67,7 +67,10 @@ describe("AuthenticationService — the registry of the extensions' providers", 
     it("a declared provider registering during the grace period after activation is still taken", async () => {
         vi.useFakeTimers();
         const service = new AuthenticationService();
-        service.setDeclaredProviders([{ id: "p", label: "P" }]);
+        service.setDeclaredProviders([
+            { id: "q", label: "Q" },
+            { id: "p", label: "P" },
+        ]);
         service.setActivator(() => Promise.resolve());
         const pending = service.ensureProvider("p");
         await vi.advanceTimersByTimeAsync(1);
