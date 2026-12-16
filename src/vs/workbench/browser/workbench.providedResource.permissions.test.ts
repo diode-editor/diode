@@ -42,8 +42,13 @@ class PermissionsProvider implements IFileSystemProvider {
         return this.locked.has(uri.path) ? { ...stat, permissions: FilePermission.Readonly } : stat;
     }
 
+    /** What the next write rejects with, as an extension's JS may throw anything. */
+    public writeFailure: unknown = null;
+
     public writeFile(uri: Uri, content: Uint8Array) {
         this.writes++;
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- an extension's JS may reject with a non-Error
+        if (this.writeFailure !== null) return Promise.reject(this.writeFailure);
         return this.memory.writeFile(uri, content);
     }
 
@@ -159,5 +164,18 @@ describe("Workbench — a file its provider's stat marks read-only (FilePermissi
         expect(pane.isModified).toBe(true);
         expect(provider.writes).toBe(0);
         expect(decode(await provider.memory.readFile(memfs("/locked.txt")))).toBe("locked\n");
+    });
+
+    it("a write the provider rejects with a non-Error is still named in the toast", async () => {
+        const pane = await open("/a.txt");
+        provider.writeFailure = "disk quota exceeded";
+        h.testApp.sendKey("X");
+
+        h.testApp.sendKey("Ctrl+S");
+
+        await vi.waitFor(() => {
+            expect(screen().replace(/[\s│]+/gu, " ")).toContain("Failed to save 'a.txt': disk quota exceeded");
+        });
+        expect(pane.isModified).toBe(true);
     });
 });

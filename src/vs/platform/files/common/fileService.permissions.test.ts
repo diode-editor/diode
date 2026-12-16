@@ -99,6 +99,26 @@ describe("FileService — a file its provider's stat marks read-only (FilePermis
         expect((await files.readFile(mem("/a.txt"))).readonly).toBe(false);
     });
 
+    it("a provider without stat deletes without the permissions check", async () => {
+        const files = disposables.add(new FileService());
+        const deleted: string[] = [];
+        disposables.add(
+            files.registerProvider("mem", {
+                capabilities: 0,
+                onDidChangeFile: () => ({ dispose: () => undefined }),
+                readFile: () => Promise.resolve(bytes("")),
+                delete: (resource) => {
+                    deleted.push(resource.path);
+                    return Promise.resolve();
+                },
+            }),
+        );
+
+        await files.del(mem("/a.txt"));
+
+        expect(deleted).toEqual(["/a.txt"]);
+    });
+
     it("a mask holding Readonly is read-only too, as upstream's bit test", async () => {
         const files = disposables.add(new FileService());
         const provider = new InMemoryFileSystemProvider();
