@@ -95,8 +95,8 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
             SESSION,
         );
         expect(provider.createSession).toHaveBeenCalledWith(["x"], { account: undefined });
-        await expect(stub.callRequest("authentication.removeSession", { id: "p", sessionId: "s" })).resolves.toBeNull();
-        expect(provider.removeSession).toHaveBeenCalledWith("s");
+        await stub.callRequest("authentication.createSession", { id: "p", scopes: ["y"], account });
+        expect(provider.createSession).toHaveBeenLastCalledWith(["y"], { account });
 
         await expect(stub.callRequest("authentication.createSession", { id: "x", scopes: [] })).rejects.toThrow(
             "Unable to find authentication provider with handle: x",
@@ -107,12 +107,9 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         await expect(stub.callRequest("authentication.createSession", {})).rejects.toThrow(
             "authentication.createSession: malformed request",
         );
-        await expect(stub.callRequest("authentication.removeSession", { id: "p" })).rejects.toThrow(
-            "authentication.removeSession: malformed request",
-        );
     });
 
-    it("getSession: ensureProvider first, then the request with the caller's id and the options on the wire", async () => {
+    it("getSession: one request with the caller's id and the options on the wire", async () => {
         const { stub, owner, auth } = setup();
         stub.responder = (method) => (method === "authentication.getSession" ? SESSION : null);
         const session = await owner.runAs("Pub.Ext", () =>
@@ -125,8 +122,7 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
             }),
         );
         expect(session).toEqual(SESSION);
-        expect(stub.requests).toEqual([
-            { method: "authentication.ensureProvider", params: { id: "p" } },
+        expect(stub.requests).toStrictEqual([
             {
                 method: "authentication.getSession",
                 params: {
@@ -152,7 +148,9 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
             owner.runAs("e", () => auth.getSession("p", [], { forceNewSession: {} })),
         ).resolves.toBeUndefined();
         await expect(owner.runAs("e", () => auth.getSession("p", []))).resolves.toBeUndefined();
-        expect(stub.requests.filter((r) => r.method === "authentication.getSession").map((r) => r.params)).toEqual([
+        expect(
+            stub.requests.filter((r) => r.method === "authentication.getSession").map((r) => r.params),
+        ).toStrictEqual([
             { providerId: "p", scopes: [], extensionId: "e", options: { forceNewSession: {} } },
             { providerId: "p", scopes: [], extensionId: "e", options: {} },
         ]);
@@ -179,6 +177,37 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         expect(stub.requests.filter((r) => r.method === "authentication.getSession")).toHaveLength(7);
     });
 
+    it.each<
+        [string, vscode.AuthenticationGetSessionOptions, string[], vscode.AuthenticationGetSessionOptions, string[]]
+    >([
+        ["createIfNone true and false", { createIfNone: true }, ["a"], { createIfNone: false }, ["a"]],
+        ["createIfNone and forceNewSession", { createIfNone: true }, ["a"], { forceNewSession: true }, ["a"]],
+        ["true and presentation options", { createIfNone: true }, ["a"], { createIfNone: {} }, ["a"]],
+        ["two details", { createIfNone: { detail: "d" } }, ["a"], { createIfNone: { detail: "e" } }, ["a"]],
+        [
+            "two learnMore links",
+            { createIfNone: { learnMore: Uri.parse("https://x.test/a") } as never },
+            ["a"],
+            { createIfNone: { learnMore: Uri.parse("https://x.test/b") } as never },
+            ["a"],
+        ],
+        ["two account ids", { account: { id: "1", label: "x" } }, ["a"], { account: { id: "2", label: "x" } }, ["a"]],
+        ["silent and not", { silent: true }, ["a"], { silent: false }, ["a"]],
+        ["clearSessionPreference", { clearSessionPreference: true }, ["a"], {}, ["a"]],
+        ["two scopes", {}, ["a"], {}, ["b"]],
+        ["joined scopes", {}, ["ab"], {}, ["a", "b"]],
+    ])(
+        "concurrent requests that differ in %s are not merged",
+        async (_name, first, firstScopes, second, secondScopes) => {
+            const { stub, owner, auth } = setup();
+            stub.responder = (method) => (method === "authentication.getSession" ? SESSION : null);
+            await owner.runAs("e", () =>
+                Promise.all([auth.getSession("p", firstScopes, first), auth.getSession("p", secondScopes, second)]),
+            );
+            expect(stub.requests.filter((r) => r.method === "authentication.getSession")).toHaveLength(2);
+        },
+    );
+
     it("outside of an extension, or with a challenge, getSession rejects without asking the host", async () => {
         const { stub, owner, auth } = setup();
         await expect(auth.getSession("p", [])).rejects.toThrow(
@@ -190,15 +219,11 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         expect(stub.requests).toEqual([]);
     });
 
-    it("getAccounts ensures the provider first", async () => {
+    it("getAccounts is one request to the host", async () => {
         const { stub, auth } = setup();
         stub.responder = (method) => (method === "authentication.getAccounts" ? [SESSION.account] : null);
         await expect(auth.getAccounts("p")).resolves.toEqual([SESSION.account]);
-        expect(stub.requests.map((r) => r.method)).toEqual([
-            "authentication.ensureProvider",
-            "authentication.getAccounts",
-        ]);
-        expect(stub.requests[1].params).toEqual({ id: "p" });
+        expect(stub.requests).toStrictEqual([{ method: "authentication.getAccounts", params: { id: "p" } }]);
     });
 
     it("the host's sessionsChanged reaches every listener; malformed ones don't", () => {

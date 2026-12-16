@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createAuthenticationTestSink } from "../../../../TestUtils/authentication.ts";
-import { CancellationTokenNone } from "../../../base/common/cancellation.ts";
+import { CancellationTokenNone, CancellationTokenSource } from "../../../base/common/cancellation.ts";
 import type { AuthenticationSession } from "../../services/authentication/common/authentication.ts";
 import type {
     IWireAuthenticationGetSessionOptions,
@@ -35,7 +35,6 @@ function memoryProvider(initial: AuthenticationSession[] = []) {
             sessions.push(created);
             return Promise.resolve(created);
         }),
-        removeSession: vi.fn(() => Promise.resolve()),
     };
     return { proxy, sessions, state };
 }
@@ -180,9 +179,96 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
         expect(ui.prompts[0].message).toBe("The extension 'x.y' wants to sign in using P.");
     });
 
-    it("ensureProvider and getAccounts go to the registry", async () => {
+    it("an allowed session of the requested account comes without a question, whatever the preference", async () => {
+        const { get, ui, access } = setup({ multi: true, sessions: [session("alice"), session("bob")] });
+        access.updateAccountPreference(EXT, "p", "alice");
+        access.updateAllowedExtensions("p", "bob", [{ id: EXT, name: "The Ext", allowed: true }]);
+        await expect(get({ createIfNone: true, account: { id: "bob", label: "bob" } })).resolves.toEqual(
+            session("bob"),
+        );
+        expect(ui.prompts).toEqual([]);
+    });
+
+    it("single-account provider: an allowed session comes without a question even with no preference", async () => {
+        const { get, ui, access } = setup({ sessions: [session("alice")] });
+        access.updateAllowedExtensions("p", "alice", [{ id: EXT, name: "The Ext", allowed: true }]);
+        await expect(get({ createIfNone: true })).resolves.toEqual(session("alice"));
+        expect(ui.prompts).toEqual([]);
+    });
+
+    it("'sign in again' only when forceNewSession meets existing sessions", async () => {
+        const { get, ui } = setup({ sessions: [] });
+        await get({ forceNewSession: true });
+        await get({ forceNewSession: true });
+        const denied = setup({ sessions: [session("alice")] });
+        denied.access.updateAllowedExtensions("p", "alice", [{ id: EXT, name: "The Ext", allowed: false }]);
+        await denied.get({ createIfNone: true });
+        expect([...ui.prompts, ...denied.ui.prompts].map((prompt) => prompt.message)).toEqual([
+            "The extension 'The Ext' wants to sign in using P.",
+            "The extension 'The Ext' wants you to sign in again using P.",
+            "The extension 'The Ext' wants to sign in using P.",
+        ]);
+    });
+
+    it("silent with a preferred account the extension may not use is undefined, not another account", async () => {
+        const { get, access } = setup({ multi: true, sessions: [session("alice"), session("bob")] });
+        access.updateAccountPreference(EXT, "p", "alice");
+        access.updateAllowedExtensions("p", "bob", [{ id: EXT, name: "The Ext", allowed: true }]);
+        await expect(get({ silent: true })).resolves.toBeUndefined();
+    });
+
+    it("a cancelled request closes the login question with a cancellation, not a refusal", async () => {
+        const auth = setup();
+        const source = new CancellationTokenSource();
+        auth.ui.onPrompt = () => new Promise<never>(() => undefined);
+        const pending = auth.sink.getSession(
+            { providerId: "p", scopes: [], extensionId: EXT, options: { createIfNone: true } },
+            source.token,
+        );
+        await vi.waitFor(() => {
+            expect(auth.ui.prompts).toHaveLength(1);
+        });
+        source.cancel();
+        await expect(pending).rejects.toThrow("Canceled");
+    });
+
+    it("with a Learn more link, Allow consents and Escape refuses without opening it", async () => {
+        const { get, ui } = setup();
+        ui.onPrompt = () => 0;
+        await expect(get({ createIfNone: { learnMore: "https://x.test/" } })).resolves.toEqual(session("new"));
+        ui.onPrompt = () => undefined;
+        await expect(get({ forceNewSession: { learnMore: "https://x.test/" } })).rejects.toThrow(
+            "User did not consent to login.",
+        );
+        expect(ui.opened).toEqual([]);
+    });
+
+    it("Cancel without a Learn more link refuses and opens nothing", async () => {
+        const { get, ui } = setup();
+        ui.onPrompt = () => 1;
+        await expect(get({ createIfNone: true })).rejects.toThrow("User did not consent to login.");
+        expect(ui.opened).toEqual([]);
+    });
+
+    it("Keep on 'Incorrect account detected' takes the account the provider signed in to", async () => {
+        const { get, ui } = setup({ sessions: [] });
+        const answers = [0, 0];
+        ui.onPrompt = () => answers.shift();
+        await expect(get({ createIfNone: true, account: { id: "alice", label: "alice" } })).resolves.toEqual(
+            session("new"),
+        );
+        expect(ui.prompts).toHaveLength(2);
+    });
+
+    it("Escape on 'Incorrect account detected' is a cancellation", async () => {
+        const { get, ui } = setup({ sessions: [] });
+        const answers = [0, undefined];
+        ui.onPrompt = () => answers.shift();
+        await expect(get({ createIfNone: true, account: { id: "alice", label: "alice" } })).rejects.toThrow("Canceled");
+    });
+
+    it("getAccounts goes to the registry", async () => {
         const { sink } = setup({ sessions: [session("alice")] });
-        await expect(sink.ensureProvider("p", CancellationTokenNone)).resolves.toBeUndefined();
         await expect(sink.getAccounts("p", CancellationTokenNone)).resolves.toEqual([{ id: "alice", label: "alice" }]);
     });
 });

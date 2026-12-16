@@ -34,7 +34,6 @@ import type {
     IWireAuthenticationGetSessions,
     IWireAuthenticationProviderId,
     IWireAuthenticationProviderRegistration,
-    IWireAuthenticationRemoveSession,
     IWireAuthenticationSession,
     IWireAuthenticationSessionAccount,
     IWireAuthenticationSessionsChanged,
@@ -415,7 +414,6 @@ export interface IHostToSubprocess {
             IWireAuthenticationCreateSession,
             IWireAuthenticationSession,
         ];
-        readonly "authentication.removeSession": readonly [IWireAuthenticationRemoveSession, null];
 
         readonly "tasks.provideTasks": readonly [IWireTaskProviderHandle, IWireTask[]];
 
@@ -618,8 +616,6 @@ export interface ISubprocessToHost {
         readonly "secrets.store": readonly [IWireSecretWrite, null];
         readonly "secrets.delete": readonly [IWireSecretRef, null];
 
-        /** Upstream `$ensureProvider`: activates `onAuthenticationRequest:<id>` and waits for the registration. */
-        readonly "authentication.ensureProvider": readonly [IWireAuthenticationProviderId, null];
         /** Upstream `$getSession`: `null` is "no session"; the consent prompt and the account pick are the host's. */
         readonly "authentication.getSession": readonly [
             IWireAuthenticationGetSession,

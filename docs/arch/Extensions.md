@@ -993,8 +993,10 @@
   (`api/common/extHostAuthentication.ts`, эталонный `ExtHostAuthentication` без динамических MCP-провайдеров и
   challenges), согласие, выбор аккаунта и память о доступе — на хосте. Провод — `authenticationWireTypes.ts`:
   субпроцесс шлёт `authentication.registerProvider`/`unregisterProvider`/`didChangeSessions` и спрашивает
-  `ensureProvider`/`getSession`/`getAccounts`; хост зовёт провайдер `authentication.getSessions`/`createSession`/
-  `removeSession` и рассылает `authentication.sessionsChanged` всем расширениям. На хосте:
+  `getSession`/`getAccounts`; хост зовёт провайдер `authentication.getSessions`/`createSession` и рассылает
+  `authentication.sessionsChanged` всем расширениям. Отдельного `$ensureProvider` эталона на проводе нет: хост
+  активирует недостающий провайдер сам внутри `getSession`/`getAccounts` — один круг вместо двух. `removeSession`
+  провайдера придёт с командами аккаунтов (Sign Out). На хосте:
   `AuthenticationCustomer` (провайдеры одного спауна: смерть субпроцесса снимает их, висящий `getSession`
   получает отменённый токен и закрывает вопрос) → `MainThreadAuthentication` (`api/browser/`, эталонный
   `doGetSession` целиком: `loginPrompt`, `selectSession`, «Incorrect account detected») → `AuthenticationService`

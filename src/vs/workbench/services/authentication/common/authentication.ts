@@ -24,7 +24,6 @@ export interface IAuthenticationProvider {
         account: AuthenticationSessionAccount | undefined,
         token: ICancellationToken,
     ): Promise<AuthenticationSession>;
-    removeSession(sessionId: string): Promise<void>;
 }
 
 /** Upstream `AuthenticationProviderInformation` of `contributes.authentication`. */

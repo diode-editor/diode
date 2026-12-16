@@ -21,7 +21,6 @@ function provider(id: string, sessions: AuthenticationSession[] = [], label = id
         supportsMultipleAccounts: false,
         getSessions: vi.fn(() => Promise.resolve(sessions)),
         createSession: vi.fn((_scopes: readonly string[]) => Promise.resolve(session("new"))),
-        removeSession: vi.fn(() => Promise.resolve()),
     };
 }
 
@@ -70,7 +69,10 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         const service = new AuthenticationService();
         service.setActivator(() => Promise.resolve());
         const pending = service.ensureProvider("p");
-        await vi.advanceTimersByTimeAsync(PROVIDER_REGISTRATION_TIMEOUT_MS - 1);
+        await vi.advanceTimersByTimeAsync(1);
+        // Another provider does not end the wait.
+        service.registerAuthenticationProvider(provider("q"));
+        await vi.advanceTimersByTimeAsync(PROVIDER_REGISTRATION_TIMEOUT_MS - 2);
         const late = provider("p");
         service.registerAuthenticationProvider(late);
         await expect(pending).resolves.toBe(late);
@@ -93,6 +95,19 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         expect(settled).toBe(false);
         await vi.advanceTimersByTimeAsync(1);
         await outcome;
+    });
+
+    it("the wait lets go of the cancellation token once the provider is there", async () => {
+        const service = new AuthenticationService();
+        expect(service.declaredProviders).toEqual([]);
+        service.setActivator(() => {
+            service.registerAuthenticationProvider(provider("p"));
+            return Promise.resolve();
+        });
+        const dispose = vi.fn();
+        const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose }) };
+        await service.ensureProvider("p", token as never);
+        expect(dispose).toHaveBeenCalledOnce();
     });
 
     it("a cancelled request stops waiting for the provider", async () => {
@@ -153,18 +168,31 @@ describe("bindExtensionAuthentication — contributes.authentication of the mani
                     id: "a.ext",
                     authentication: [{ id: "one", label: "One" }, { label: "No id" }, { id: " ", label: "x" }],
                 },
-                { id: "b.ext", authentication: [{ id: "two" }, { id: "one", label: "Again" }, null] },
+                {
+                    id: "b.ext",
+                    authentication: [
+                        { id: "two" },
+                        { id: "one", label: "Again" },
+                        null,
+                        { id: "three", label: " " },
+                        { id: "four", label: "Four" },
+                    ],
+                },
                 { id: "c.ext", authentication: { id: "not-an-array", label: "x" } },
             ]),
             { warn } as never,
         );
-        expect(service.declaredProviders).toEqual([{ id: "one", label: "One" }]);
+        expect(service.declaredProviders).toEqual([
+            { id: "one", label: "One" },
+            { id: "four", label: "Four" },
+        ]);
         expect(warn.mock.calls.map(([message]) => message as string)).toEqual([
             "a.ext: An authentication contribution must specify an id.",
             "a.ext: An authentication contribution must specify an id.",
             "b.ext: An authentication contribution must specify a label.",
             "b.ext: This authentication id 'one' has already been registered",
             "b.ext: An authentication contribution must specify an id.",
+            "b.ext: An authentication contribution must specify a label.",
         ]);
     });
 

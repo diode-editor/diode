@@ -8,7 +8,6 @@ import type {
 import {
     parseWireAuthenticationCreateSession,
     parseWireAuthenticationGetSessions,
-    parseWireAuthenticationRemoveSession,
     parseWireAuthenticationSessionsChanged,
 } from "./authenticationWireTypes.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
@@ -47,35 +46,7 @@ class TaskSingler<T> {
 }
 
 function isChallengeRequest(value: unknown): value is vscode.AuthenticationWwwAuthenticateRequest {
-    return !Array.isArray(value) && typeof (value as { wwwAuthenticate?: unknown }).wwwAuthenticate === "string";
-}
-
-function interactiveKey(value: boolean | PresentationOptions | undefined): string {
-    return typeof value === "boolean" ? `${value}` : `'${value?.detail}/${value?.learnMore?.toString()}'`;
-}
-
-/** Upstream's key: the extension, the provider, the sorted scopes and the options. */
-function singlerKey(
-    extensionId: string,
-    providerId: string,
-    scopes: readonly string[],
-    options: vscode.AuthenticationGetSessionOptions,
-): string {
-    const optionsStr = (Object.keys(options) as (keyof vscode.AuthenticationGetSessionOptions)[])
-        .map((key) => {
-            switch (key) {
-                case "account":
-                    return `${key}:${options.account?.id}`;
-                case "createIfNone":
-                case "forceNewSession":
-                    return `${key}:${interactiveKey(options[key])}`;
-                default:
-                    return `${key}:${!!options[key]}`;
-            }
-        })
-        .sort()
-        .join(", ");
-    return `${extensionId} ${providerId} ${[...scopes].sort().join(" ")} ${optionsStr}`;
+    return typeof (value as { wwwAuthenticate?: unknown }).wwwAuthenticate === "string";
 }
 
 function toWireInteractive(
@@ -102,6 +73,21 @@ function toWireOptions(options: vscode.AuthenticationGetSessionOptions): IWireAu
     };
 }
 
+/**
+ * Upstream's key: the extension, the provider, the sorted scopes and the options; an account counts by its id, as
+ * upstream's.
+ */
+function singlerKey(
+    extensionId: string,
+    providerId: string,
+    scopes: readonly string[],
+    options: vscode.AuthenticationGetSessionOptions,
+): string {
+    const wire = { ...toWireOptions(options), account: options.account?.id };
+    // Stryker disable next-line MethodExpression: equivalent — any case folding makes `Pub.Ext` and `pub.ext` one key
+    return JSON.stringify([extensionId.toLowerCase(), providerId, [...scopes].sort(), wire]);
+}
+
 export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner): typeof vscode.authentication {
     const providers = new Map<string, IRegisteredProvider>();
     const singler = new TaskSingler<vscode.AuthenticationSession | undefined>();
@@ -125,12 +111,6 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
         if (request === null) throw new Error("authentication.createSession: malformed request");
         const provider = requireProvider(request.id);
         return await provider.createSession(request.scopes, { account: request.account });
-    });
-    rpc.handleRequest("authentication.removeSession", async (params): Promise<null> => {
-        const request = parseWireAuthenticationRemoveSession(params);
-        if (request === null) throw new Error("authentication.removeSession: malformed request");
-        await requireProvider(request.id).removeSession(request.sessionId);
-        return null;
     });
     rpc.handleNotification("authentication.sessionsChanged", (params) => {
         const change = parseWireAuthenticationSessionsChanged(params);
@@ -156,9 +136,10 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
             );
         }
         const scopes = [...scopesOrRequest];
-        const key = singlerKey(extensionId.toLowerCase(), providerId, scopes, options);
+        const key = singlerKey(extensionId, providerId, scopes, options);
+        // The host activates a missing provider (`onAuthenticationRequest:<id>`) before asking it, as upstream's
+        // `$ensureProvider` does: one round trip instead of two.
         return singler.getOrCreate(key, async () => {
-            await rpc.request("authentication.ensureProvider", { id: providerId });
             const session = await rpc.request("authentication.getSession", {
                 providerId,
                 scopes,
@@ -172,10 +153,8 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
     return {
         // One implementation behind the overloads, as upstream's.
         getSession: getSession as typeof vscode.authentication.getSession,
-        getAccounts: async (providerId: string): Promise<readonly vscode.AuthenticationSessionAccountInformation[]> => {
-            await rpc.request("authentication.ensureProvider", { id: providerId });
-            return await rpc.request("authentication.getAccounts", { id: providerId });
-        },
+        getAccounts: async (providerId: string): Promise<readonly vscode.AuthenticationSessionAccountInformation[]> =>
+            await rpc.request("authentication.getAccounts", { id: providerId }),
         onDidChangeSessions: onDidChangeSessions.event,
         registerAuthenticationProvider: (
             id: string,

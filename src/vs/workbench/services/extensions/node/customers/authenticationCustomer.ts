@@ -24,7 +24,6 @@ export const NULL_EXTENSION_AUTHENTICATION_SINK: IExtensionAuthenticationSink = 
     registerProvider: () => Disposable.None,
     didChangeSessions: () => undefined,
     onDidChangeSessions: Event.None,
-    ensureProvider: (providerId) => Promise.reject(noProvider(providerId)),
     getSession: (request) => Promise.reject(noProvider(request.providerId)),
     getAccounts: (providerId) => Promise.reject(noProvider(providerId)),
 };
@@ -53,6 +52,7 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
         store.add(
             rpc.handleNotification("authentication.unregisterProvider", (params) => {
                 const id = parseWireAuthenticationProviderId(params);
+                // Stryker disable next-line ConditionalExpression: equivalent — no registration is keyed by null
                 if (id !== null) providers.deleteAndDispose(id);
             }),
         );
@@ -65,15 +65,6 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
         store.add(
             sink.onDidChangeSessions((change) => {
                 rpc.notify("authentication.sessionsChanged", change);
-            }),
-        );
-        store.add(
-            rpc.handleRequest("authentication.ensureProvider", async (params, token): Promise<null> => {
-                const id = parseWireAuthenticationProviderId(params);
-                if (id === null)
-                    throw new Error("authentication.ensureProvider: expected { id } of a non-empty string");
-                await sink.ensureProvider(id, token);
-                return null;
             }),
         );
         store.add(
@@ -114,9 +105,6 @@ function providerProxy(rpc: HostRpc, id: string): IExtensionAuthenticationProvid
             );
             if (session === null) throw new Error(`The authentication provider '${id}' returned an invalid session.`);
             return session;
-        },
-        removeSession: async (sessionId) => {
-            await rpc.request("authentication.removeSession", { id, sessionId });
         },
     };
 }

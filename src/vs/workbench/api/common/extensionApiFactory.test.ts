@@ -158,6 +158,7 @@ describe("createExtensionApi — overlay over the shared namespace", () => {
             ["commands", OWNED_MEMBERS.commands],
             ["lm", OWNED_MEMBERS.lm],
             ["debug", OWNED_MEMBERS.debug],
+            ["authentication", OWNED_MEMBERS.authentication],
         ] as const;
         for (const [ns, members] of groups) {
             const overlay = api[ns] as unknown as Record<string, (...args: unknown[]) => unknown>;

@@ -44,11 +44,6 @@ export interface IWireAuthenticationCreateSession {
     readonly account?: IWireAuthenticationSessionAccount;
 }
 
-export interface IWireAuthenticationRemoveSession {
-    readonly id: string;
-    readonly sessionId: string;
-}
-
 /** `learnMore` is a URI string. */
 export interface IWireAuthenticationInteractiveOptions {
     readonly detail?: string;
@@ -164,11 +159,6 @@ export function parseWireAuthenticationCreateSession(raw: unknown): IWireAuthent
     if (typeof id !== "string" || !isStringArray(scopes)) return null;
     const parsedAccount = parseWireAuthenticationAccount(account);
     return { id, scopes, ...(parsedAccount !== null ? { account: parsedAccount } : {}) };
-}
-
-export function parseWireAuthenticationRemoveSession(raw: unknown): IWireAuthenticationRemoveSession | null {
-    const { id, sessionId } = record(raw);
-    return typeof id === "string" && typeof sessionId === "string" ? { id, sessionId } : null;
 }
 
 export function parseWireAuthenticationSessionsChanged(raw: unknown): IWireAuthenticationSessionsChanged | null {

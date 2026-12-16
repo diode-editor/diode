@@ -132,23 +132,23 @@ export class AuthenticationService extends Disposable {
         if (existing !== undefined) return existing;
         const subscriptions: IDisposable[] = [];
         try {
-            const registered = new Promise<true>((resolve) => {
+            const registered = new Promise<void>((resolve) => {
                 subscriptions.push(
                     this.onDidRegisterEmitter.event((registeredId) => {
-                        if (registeredId === id) resolve(true);
+                        if (registeredId === id) resolve();
                     }),
                 );
             });
             const cancelled = whenCancelled(cancellation, subscriptions);
             const activation = this.activate(`${ON_AUTHENTICATION_REQUEST_PREFIX}${id}`);
             await Promise.race([activation, registered, cancelled]);
-            const afterActivation = this.providers.get(id);
-            if (afterActivation !== undefined) return afterActivation;
-            const result = await Promise.race([raceTimeout(registered, PROVIDER_REGISTRATION_TIMEOUT_MS), cancelled]);
-            if (result === undefined) {
+            // Settled at once when the activation already registered it.
+            await Promise.race([raceTimeout(registered, PROVIDER_REGISTRATION_TIMEOUT_MS), cancelled]);
+            const provider = this.providers.get(id);
+            if (provider === undefined) {
                 throw new Error(`Timed out waiting for authentication provider '${id}' to register.`);
             }
-            return this.getProvider(id);
+            return provider;
         } finally {
             for (const subscription of subscriptions) subscription.dispose();
         }

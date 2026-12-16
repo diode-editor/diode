@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { flushMicrotasks } from "../../../../../../TestUtils/timing.ts";
-import { CancellationTokenNone, type ICancellationToken } from "../../../../../base/common/cancellation.ts";
+import {
+    CancellationTokenNone,
+    CancellationTokenSource,
+    type ICancellationToken,
+} from "../../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../../base/common/event.ts";
 import type { IWireAuthenticationSessionsChanged } from "../../../../api/common/authenticationWireTypes.ts";
 import type {
@@ -31,10 +35,6 @@ function recordingSink() {
         }),
         didChangeSessions: vi.fn(),
         onDidChangeSessions: changes.event,
-        ensureProvider: vi.fn((_id: string, token: ICancellationToken) => {
-            tokens.push(token);
-            return Promise.resolve();
-        }),
         getSession: vi.fn(
             (_request: unknown, token: ICancellationToken) =>
                 new Promise<typeof SESSION | undefined>((resolve) => {
@@ -49,22 +49,24 @@ function recordingSink() {
 
 function setup(sink: IExtensionAuthenticationSink = recordingSink().sink) {
     const [a, b] = createInProcessChannelPair();
-    const host = new RpcEndpoint(a);
+    const warnings: string[] = [];
+    const host = new RpcEndpoint(a, {
+        warn: (message: string) => warnings.push(message),
+        trace: () => undefined,
+    } as never);
     const peer = new RpcEndpoint(b);
     const spawn = new AuthenticationCustomer(sink).attach({ rpc: host as never, logger: undefined });
-    return { host, peer, spawn };
+    return { host, peer, spawn, warnings };
 }
 
 describe("AuthenticationCustomer — vscode.authentication over the subprocess RPC", () => {
     it("registerProvider: the sink gets the registration and a proxy over the provider's requests", async () => {
         const rec = recordingSink();
-        const { peer } = setup(rec.sink);
+        const { peer, warnings } = setup(rec.sink);
         const getSessions = vi.fn(() => [SESSION, { garbage: true }]);
         const createSession = vi.fn(() => SESSION);
-        const removeSession = vi.fn(() => null);
         peer.handleRequest("authentication.getSessions", getSessions);
         peer.handleRequest("authentication.createSession", createSession);
-        peer.handleRequest("authentication.removeSession", removeSession);
 
         peer.notify("authentication.registerProvider", { id: "p", label: "P", supportsMultipleAccounts: true });
         peer.notify("authentication.registerProvider", { id: "", label: "bad" });
@@ -84,8 +86,8 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
             { id: "p", scopes: ["x"], account: { id: "a", label: "alice" } },
             expect.anything(),
         );
-        await proxy?.removeSession("s1");
-        expect(removeSession).toHaveBeenCalledWith({ id: "p", sessionId: "s1" }, expect.anything());
+        expect(getSessions.mock.calls[0]).toStrictEqual([{ id: "p", scopes: null }, expect.anything()]);
+        expect(warnings).toStrictEqual([]);
         await proxy?.getSessions(["y"], { id: "b", label: "bob" }, CancellationTokenNone);
         expect(getSessions).toHaveBeenLastCalledWith(
             { id: "p", scopes: ["y"], account: { id: "b", label: "bob" } },
@@ -102,6 +104,32 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         await expect(rec.proxies.get("p")?.createSession([], undefined, CancellationTokenNone)).rejects.toThrow(
             "The authentication provider 'p' returned an invalid session.",
         );
+    });
+
+    it("the provider's requests carry the host's cancellation; without an account none goes on the wire", async () => {
+        const rec = recordingSink();
+        const { peer } = setup(rec.sink);
+        const seen: { params: unknown; token: ICancellationToken }[] = [];
+        const pending = (params: unknown, token: ICancellationToken) => {
+            seen.push({ params, token });
+            return new Promise<never>(() => undefined);
+        };
+        peer.handleRequest("authentication.getSessions", pending as never);
+        peer.handleRequest("authentication.createSession", pending as never);
+        peer.notify("authentication.registerProvider", { id: "p", label: "P", supportsMultipleAccounts: false });
+        await flushMicrotasks();
+        const proxy = rec.proxies.get("p");
+        const source = new CancellationTokenSource();
+        void proxy?.getSessions(["x"], undefined, source.token).catch(() => undefined);
+        void proxy?.createSession(["x"], undefined, source.token).catch(() => undefined);
+        await flushMicrotasks();
+        expect(seen.map((s) => s.params)).toStrictEqual([
+            { id: "p", scopes: ["x"] },
+            { id: "p", scopes: ["x"] },
+        ]);
+        source.cancel();
+        await flushMicrotasks();
+        expect(seen.map((s) => s.token.isCancellationRequested)).toEqual([true, true]);
     });
 
     it("unregisterProvider and the spawn's end dispose the registrations", async () => {
@@ -132,11 +160,9 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         expect(received).toHaveBeenCalledExactlyOnceWith({ id: "p", label: "P" });
     });
 
-    it("ensureProvider, getSession and getAccounts are answered by the sink; malformed requests are rejected", async () => {
+    it("getSession and getAccounts are answered by the sink; malformed requests are rejected", async () => {
         const rec = recordingSink();
         const { peer } = setup(rec.sink);
-        await expect(peer.request("authentication.ensureProvider", { id: "p" })).resolves.toBeNull();
-        expect(rec.sink.ensureProvider).toHaveBeenCalledWith("p", expect.anything());
         await expect(
             peer.request("authentication.getSession", {
                 providerId: "p",
@@ -151,9 +177,6 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         );
         await expect(peer.request("authentication.getAccounts", { id: "p" })).resolves.toEqual([SESSION.account]);
 
-        await expect(peer.request("authentication.ensureProvider", { id: "" })).rejects.toThrow(
-            "authentication.ensureProvider: expected { id } of a non-empty string",
-        );
         await expect(peer.request("authentication.getSession", { providerId: "p" } as never)).rejects.toThrow(
             "authentication.getSession: malformed request",
         );
@@ -197,7 +220,6 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         peer.notify("authentication.registerProvider", { id: "p", label: "P", supportsMultipleAccounts: false });
         peer.notify("authentication.didChangeSessions", { id: "p" });
         const message = "No authentication provider 'p' is currently registered.";
-        await expect(peer.request("authentication.ensureProvider", { id: "p" })).rejects.toThrow(message);
         await expect(
             peer.request("authentication.getSession", { providerId: "p", scopes: [], extensionId: "e", options: {} }),
         ).rejects.toThrow(message);

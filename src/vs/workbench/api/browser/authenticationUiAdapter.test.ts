@@ -58,6 +58,16 @@ describe("AuthenticationUiAdapter — the prompt, the pick and the link of the s
         await expect(answer).resolves.toBe(0);
     });
 
+    it("an answered prompt lets go of the cancellation token", async () => {
+        const { notifications, ui } = setup();
+        const dispose = vi.fn();
+        const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose }) };
+        const answer = ui.prompt({ severity: "info", message: "m", buttons: ["Allow", "Cancel"] }, token as never);
+        notifications.answer(notifications.current()?.id ?? -1, 1);
+        await expect(answer).resolves.toBe(1);
+        expect(dispose).toHaveBeenCalledOnce();
+    });
+
     it("a prompt without detail carries none; a cancelled token dismisses it without an answer", async () => {
         const { notifications, ui } = setup();
         const source = new CancellationTokenSource();

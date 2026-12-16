@@ -63,6 +63,7 @@ function interactiveOptions(
     options: IWireAuthenticationGetSessionOptions,
 ): IWireAuthenticationInteractiveOptions | undefined {
     if (typeof options.forceNewSession === "object") return options.forceNewSession;
+    // Stryker disable next-line ConditionalExpression: equivalent — `true` has no `detail` or `learnMore` either
     if (typeof options.createIfNone === "object") return options.createIfNone;
     return undefined;
 }
@@ -119,7 +120,6 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             supportsMultipleAccounts,
             getSessions: (scopes, account, token) => proxy.getSessions(scopes, account, token),
             createSession: (scopes, account, token) => proxy.createSession(scopes, account, token),
-            removeSession: (sessionId) => proxy.removeSession(sessionId),
         });
     }
 
@@ -127,10 +127,6 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
         const { service } = this.options;
         if (!service.isAuthenticationProviderRegistered(providerId)) return;
         service.fireSessionsChanged(providerId, service.getProvider(providerId).label);
-    }
-
-    public async ensureProvider(providerId: string, token: ICancellationToken): Promise<void> {
-        await this.options.service.ensureProvider(providerId, token);
     }
 
     public getAccounts(
@@ -237,7 +233,7 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
         sessions: readonly AuthenticationSession[],
     ): AuthenticationSession | undefined {
         const preference = this.options.access.getAccountPreference(extensionId, providerId);
-        return preference === undefined ? undefined : sessions.find((session) => session.account.label === preference);
+        return sessions.find((session) => session.account.label === preference);
     }
 
     private async loginPrompt(
@@ -259,7 +255,8 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
                 token,
             );
             if (token.isCancellationRequested) throw new CancellationError();
-            if (learnMore === undefined || buttons[choice ?? -1] !== LEARN_MORE_LABEL) return choice === 0;
+            // Index 1 is Learn more when there is a link, Cancel otherwise.
+            if (learnMore === undefined || choice !== 1) return choice === 0;
             // Upstream opens the link and asks again.
             this.options.ui.openExternal(learnMore);
         }
@@ -279,8 +276,9 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             },
             token,
         );
-        if (choice === undefined || choice === 2) throw new CancellationError();
-        return choice === 0;
+        if (choice === 0) return true;
+        if (choice === 1) return false;
+        throw new CancellationError();
     }
 
     /** Upstream `AuthenticationExtensionsService.selectSession`: only when there are sessions to choose from. */

@@ -22,7 +22,6 @@ export interface IExtensionAuthenticationProviderProxy {
         account: IWireAuthenticationSessionAccount | undefined,
         token: ICancellationToken,
     ): Promise<IWireAuthenticationSession>;
-    removeSession(sessionId: string): Promise<void>;
 }
 
 /** Upstream `MainThreadAuthenticationShape`; `token` is cancelled when the asking subprocess dies. */
@@ -34,7 +33,6 @@ export interface IExtensionAuthenticationSink {
     didChangeSessions(providerId: string): void;
     /** To every extension of the subprocess. */
     readonly onDidChangeSessions: Event<IWireAuthenticationSessionsChanged>;
-    ensureProvider(providerId: string, token: ICancellationToken): Promise<void>;
     getSession(
         request: IWireAuthenticationGetSession,
         token: ICancellationToken,
