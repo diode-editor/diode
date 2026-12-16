@@ -60,6 +60,7 @@ function makeShared(owner: ExtensionOwner): {
         commands: withMembers(OWNED_MEMBERS.commands, { executeCommand: recorder("executeCommand") }),
         lm: withMembers(OWNED_MEMBERS.lm, { tools: [] }),
         debug: withMembers(OWNED_MEMBERS.debug, { activeDebugSession: undefined }),
+        authentication: withMembers(OWNED_MEMBERS.authentication, { getAccounts: recorder("getAccounts") }),
     } as unknown as typeof vscode;
     return {
         shared,
