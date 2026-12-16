@@ -33,6 +33,10 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionHost.yaml.test.ts`, «anchors and aliases: symbols, Go to Definition, rename, a `$ref` link and Format
+  Document»: в initial test run мутационного гейта ассерт получил `undefined` вместо строки («the given combination of
+  arguments (undefined and string) is invalid»). Run 49794115888, PR #1427, дифф — `vscode.authentication`, YAML-сервера
+  не касается; в юнит-джобе зелёный.
 - [ ] `e2e/marketplace/marketplace.test.ts`, «mvllow.rose-pine@2.15.2 installs from the marketplace» (только Windows):
   таймаут 30000 мс на установке темы. Run 49104361112, PR #1397, дифф — набор через команду `type`, установки
   расширений и сети не касается; проверка только ставит тему, ввода в редактор нет.
