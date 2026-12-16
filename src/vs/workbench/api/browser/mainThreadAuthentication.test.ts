@@ -59,6 +59,14 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
             "Authentication provider p was not declared in the Extension Manifest.",
         );
         expect(setup({ declared: true }).logger.warn).not.toHaveBeenCalled();
+
+        const warn = vi.fn();
+        const other = createAuthenticationTestSink({ logger: { warn } as never });
+        other.service.setDeclaredProviders([{ id: "q", label: "Q" }]);
+        other.sink.registerProvider({ id: "p", label: "P", supportsMultipleAccounts: false }, memoryProvider().proxy);
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+            "Authentication provider p was not declared in the Extension Manifest.",
+        );
     });
 
     it("single-account provider: an existing session needs consent once, then comes silently", async () => {
