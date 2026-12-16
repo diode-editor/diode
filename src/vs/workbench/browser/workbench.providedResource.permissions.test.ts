@@ -16,6 +16,7 @@ import {
 } from "../../platform/files/common/files.ts";
 import { InMemoryFileSystemProvider } from "../../platform/files/common/inMemoryFileSystemProvider.ts";
 import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
+import { NotificationServiceDIToken } from "../services/notification/browser/notificationService.ts";
 
 import type { TextEditorPane } from "./parts/editor/textEditorPane.ts";
 
@@ -161,6 +162,13 @@ describe("Workbench — a file its provider's stat marks read-only (FilePermissi
                 "Failed to save 'locked.txt': Unable to modify read-only file 'memfs:/locked.txt'",
             );
         });
+        // A passive toast, as upstream's notification: no buttons, nothing to answer.
+        expect(
+            h.container
+                .get(NotificationServiceDIToken)
+                .passive()
+                .map((n) => n.message),
+        ).toEqual(["Failed to save 'locked.txt': Unable to modify read-only file 'memfs:/locked.txt'"]);
         expect(pane.isModified).toBe(true);
         expect(provider.writes).toBe(0);
         expect(decode(await provider.memory.readFile(memfs("/locked.txt")))).toBe("locked\n");
