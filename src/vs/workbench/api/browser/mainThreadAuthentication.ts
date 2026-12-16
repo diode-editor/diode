@@ -1,5 +1,5 @@
 import { distinct } from "../../../base/common/arrays.ts";
-import type { ICancellationToken } from "../../../base/common/cancellation.ts";
+import { CancellationTokenNone, type ICancellationToken } from "../../../base/common/cancellation.ts";
 import { CancellationError } from "../../../base/common/errorSerialization.ts";
 import { Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
@@ -8,18 +8,22 @@ import type {
     AuthenticationSessionAccount,
 } from "../../services/authentication/common/authentication.ts";
 import type { AuthenticationAccessService } from "../../services/authentication/common/authenticationAccessService.ts";
+import type { AuthenticationRequestsService } from "../../services/authentication/common/authenticationRequestsService.ts";
 import type { AuthenticationService } from "../../services/authentication/common/authenticationService.ts";
 import type {
     IWireAuthenticationGetSession,
     IWireAuthenticationGetSessionOptions,
     IWireAuthenticationInteractiveOptions,
     IWireAuthenticationProviderRegistration,
+    IWireAuthenticationProviderSessionsChanged,
     IWireAuthenticationSessionsChanged,
 } from "../common/authenticationWireTypes.ts";
 import type {
     IExtensionAuthenticationProviderProxy,
     IExtensionAuthenticationSink,
 } from "../common/iExtensionAuthenticationSink.ts";
+
+import { AuthenticationExtensionRequests } from "./authenticationExtensionRequests.ts";
 
 export interface IAuthenticationPrompt {
     readonly severity: "info" | "warn";
@@ -47,6 +51,8 @@ export interface IAuthenticationUi {
 export interface IMainThreadAuthenticationOptions {
     readonly service: AuthenticationService;
     readonly access: AuthenticationAccessService;
+    /** Where a passive `getSession` leaves its sign-in or access request (the status bar shows them). */
+    readonly requests: AuthenticationRequestsService;
     readonly ui: IAuthenticationUi;
     /** The manifest's display name; the id when the extension is unknown. */
     readonly extensionDisplayName: (extensionId: string) => string | undefined;
@@ -90,10 +96,30 @@ function validateOptions(options: IWireAuthenticationGetSessionOptions): void {
  */
 export class MainThreadAuthentication extends Disposable implements IExtensionAuthenticationSink {
     public readonly onDidChangeSessions;
+    private readonly requests: AuthenticationExtensionRequests;
 
     public constructor(private readonly options: IMainThreadAuthenticationOptions) {
         super();
         const { service, access } = options;
+        this.requests = this.register(
+            new AuthenticationExtensionRequests({
+                service,
+                access,
+                requests: options.requests,
+                ui: options.ui,
+                logger: options.logger,
+                selectSession: (providerId, extensionId, extensionName, scopes, sessions) =>
+                    this.selectSession(
+                        providerId,
+                        service.getProvider(providerId).label,
+                        extensionId,
+                        extensionName,
+                        scopes,
+                        sessions,
+                        CancellationTokenNone,
+                    ),
+            }),
+        );
         this.onDidChangeSessions = (listener: (e: IWireAuthenticationSessionsChanged) => unknown): IDisposable =>
             service.onDidChangeSessions((e) => listener({ id: e.providerId, label: e.label }));
         // Upstream `authenticationService.ts:121-133`: extensions wait for the event to learn they got access.
@@ -123,10 +149,10 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
         });
     }
 
-    public didChangeSessions(providerId: string): void {
+    public didChangeSessions({ id, added, removed }: IWireAuthenticationProviderSessionsChanged): void {
         const { service } = this.options;
-        if (!service.isAuthenticationProviderRegistered(providerId)) return;
-        service.fireSessionsChanged(providerId, service.getProvider(providerId).label);
+        if (!service.isAuthenticationProviderRegistered(id)) return;
+        service.fireSessionsChanged(id, service.getProvider(id).label, { added, removed });
     }
 
     public getAccounts(
@@ -202,6 +228,7 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
                 );
             }
             this.remember(providerId, extensionId, extensionName, session);
+            this.requests.updateNewSessionRequests(providerId, [session]);
             return session;
         }
 
@@ -210,7 +237,14 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             const valid = sessions.filter(allowed);
             if (valid.length === 1) return valid[0];
         }
-        // Passive requests (the Accounts badge) come with 02-auth-requests-statusbar.
+        // Passive flows: a request in the status bar's Accounts entry instead of a question.
+        if (options.silent !== true) {
+            if (sessions.length > 0) {
+                this.requests.requestSessionAccess(providerId, scopes, extensionId, extensionName, sessions);
+            } else {
+                this.requests.requestNewSession(providerId, scopes, extensionId, extensionName);
+            }
+        }
         return undefined;
     }
 

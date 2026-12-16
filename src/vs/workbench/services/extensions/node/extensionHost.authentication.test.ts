@@ -282,4 +282,55 @@ describe("ExtensionHost — vscode.authentication between a provider extension a
         });
         await pending;
     });
+
+    it("a passive getSession leaves a sign-in request; signing in through it reaches the consumer", async () => {
+        const { harness, auth } = await start();
+        await expect(getSession(harness, "test.auth", ["read"])).resolves.toBeNull();
+        await expect(getSession(harness, "test.auth", ["read"])).resolves.toBeNull();
+        expect(auth.requests.requests.map((r) => r.label)).toEqual(["Sign in with Test Auth to use Auth Consumer (1)"]);
+
+        await auth.requests.requests[0]?.run();
+        // The provider's own `added` event settles the request.
+        await vi.waitFor(() => {
+            expect(auth.requests.requests).toEqual([]);
+        });
+        await vi.waitFor(async () => {
+            expect(await harness.commandRegistry.execute(`${CONSUMER}.events`)).toContain("test.auth/Test Auth");
+        });
+        await expect(getSession(harness, "test.auth", ["read"])).resolves.toEqual({
+            account: "alice",
+            token: "token-alice",
+        });
+        expect(auth.ui.prompts).toEqual([]);
+    });
+
+    it("a session the consumer may not use: Grant access asks, Allow hands it over", async () => {
+        const { harness, auth } = await start();
+        await harness.host.activateByEvent("onAuthenticationRequest:test.auth");
+        await harness.commandRegistry.execute(`${PROVIDER}.seed`, "test.auth", "demo", ["read"]);
+        await expect(getSession(harness, "test.auth", ["read"])).resolves.toBeNull();
+        expect(auth.requests.requests.map((r) => r.label)).toEqual([
+            "Grant access to Test Auth for Auth Consumer... (1)",
+        ]);
+
+        await auth.requests.requests[0]?.run();
+        expect(auth.ui.prompts.map((p) => p.message)).toEqual([
+            "The extension 'Auth Consumer' wants to access the Test Auth account 'demo'.",
+        ]);
+        expect(auth.requests.requests).toEqual([]);
+        await expect(getSession(harness, "test.auth", ["read"])).resolves.toEqual({
+            account: "demo",
+            token: "token-demo",
+        });
+    });
+
+    it("the subprocess dying takes the requests of its providers away", async () => {
+        const { harness, auth } = await start();
+        await getSession(harness, "test.auth", ["read"]);
+        expect(auth.requests.requests).toHaveLength(1);
+        void Promise.resolve(harness.commandRegistry.execute(`${CONSUMER}.exit`)).catch(() => undefined);
+        await vi.waitFor(() => {
+            expect(auth.requests.requests).toEqual([]);
+        });
+    });
 });

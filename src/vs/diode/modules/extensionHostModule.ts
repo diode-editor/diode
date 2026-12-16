@@ -98,6 +98,7 @@ import { TestProfileServiceDIToken } from "../../workbench/contrib/testing/commo
 import { TestResultServiceDIToken } from "../../workbench/contrib/testing/common/testResultService.ts";
 import { TestServiceDIToken } from "../../workbench/contrib/testing/common/testService.ts";
 import { AuthenticationAccessService } from "../../workbench/services/authentication/common/authenticationAccessService.ts";
+import { AuthenticationRequestsServiceDIToken } from "../../workbench/services/authentication/common/authenticationRequestsService.ts";
 import {
     AuthenticationServiceDIToken,
     bindExtensionAuthentication,
@@ -352,6 +353,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
         const authenticationSink = new MainThreadAuthentication({
             service: container.get(AuthenticationServiceDIToken),
             access: new AuthenticationAccessService(container.get(StateServiceDIToken)),
+            requests: container.get(AuthenticationRequestsServiceDIToken),
             ui: new AuthenticationUiAdapter(
                 container.get(NotificationServiceDIToken),
                 container.get(QuickInputServiceDIToken),

@@ -42,7 +42,9 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
             supportsMultipleAccounts: true,
         });
         auth.registerAuthenticationProvider("q", "Q", fakeProvider().provider);
-        changes.fire({ added: [], removed: [], changed: [] });
+        const session = { id: "s", accessToken: "t", account: { id: "a", label: "a" }, scopes: [] };
+        changes.fire({ added: [session], removed: undefined, changed: [] });
+        changes.fire({ added: undefined, removed: [session], changed: undefined });
         registration.dispose();
         registration.dispose();
         changes.fire({ added: [], removed: [], changed: [] });
@@ -55,7 +57,8 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
                 method: "authentication.registerProvider",
                 params: { id: "q", label: "Q", supportsMultipleAccounts: false },
             },
-            { method: "authentication.didChangeSessions", params: { id: "p" } },
+            { method: "authentication.didChangeSessions", params: { id: "p", added: [session], removed: [] } },
+            { method: "authentication.didChangeSessions", params: { id: "p", added: [], removed: [session] } },
             { method: "authentication.unregisterProvider", params: { id: "p" } },
         ]);
     });

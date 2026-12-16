@@ -130,6 +130,10 @@ import {
     WorkbenchContributionsRegistry,
     WorkbenchContributionsRegistryDIToken,
 } from "../../workbench/common/workbenchContributionsRegistry.ts";
+import {
+    AccountsStatusBarContribution,
+    AccountsStatusBarContributionDIToken,
+} from "../../workbench/contrib/authentication/browser/accountsStatusBarContribution.ts";
 import { BulkEditBuffers } from "../../workbench/contrib/bulkEdit/browser/bulkEditBuffers.ts";
 import { IBulkEditBuffersDIToken } from "../../workbench/contrib/bulkEdit/common/iBulkEditBuffers.ts";
 import {
@@ -530,6 +534,10 @@ import {
 } from "../../workbench/contrib/themes/browser/themeConfigContribution.ts";
 import { UserDataProfileWorkspaceOpener } from "../../workbench/contrib/userDataProfile/browser/userDataProfileWorkspaceOpener.ts";
 import {
+    AuthenticationRequestsService,
+    AuthenticationRequestsServiceDIToken,
+} from "../../workbench/services/authentication/common/authenticationRequestsService.ts";
+import {
     AuthenticationService,
     AuthenticationServiceDIToken,
 } from "../../workbench/services/authentication/common/authenticationService.ts";
@@ -827,6 +835,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TerminalServiceDIToken, TerminalService);
     container.bind(TerminalProfileServiceDIToken, TerminalProfileService);
     container.bind(AuthenticationServiceDIToken, AuthenticationService);
+    container.bind(AuthenticationRequestsServiceDIToken, AuthenticationRequestsService);
     // Stryker disable next-line ArrowFunction,CallExpression: DI binding without a unit test (the test profile sets its own shell); end-to-end — e2e scenario tasks
     container.bind(DefaultShellResolverDIToken, () => () => getSystemShell());
     // Stryker disable next-line ArrowFunction,CallExpression: DI binding (the test profile binds a ready registry of its own); end-to-end — e2e scenario tsc-problem-matcher-task
@@ -970,6 +979,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TestingActiveEditorSourceDIToken, () => container.get(EditorServiceDIToken));
     container.bind(TestingEditorContextKeysDIToken, TestingEditorContextKeys);
     container.bind(TaskStatusBarContributionDIToken, TaskStatusBarContribution);
+    container.bind(AccountsStatusBarContributionDIToken, AccountsStatusBarContribution);
     container.bind(TerminalFocusFallbackDIToken, () => container.get(EditorServiceDIToken));
     container.bind(TerminalColorsServiceDIToken, TerminalColorsService);
     container.bind(TerminalLinkOpenerDIToken, TerminalLinkOpener);

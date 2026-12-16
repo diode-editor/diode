@@ -160,13 +160,20 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
         expect(ui.opened).toEqual(["https://x.test/", "https://x.test/"]);
     });
 
-    it("didChangeSessions of a known provider fires with its label; an unknown one is ignored", () => {
-        const { sink } = setup();
+    it("didChangeSessions of a known provider fires with its label and the provider's event; an unknown one is ignored", () => {
+        const { sink, service } = setup();
         const listener = vi.fn();
+        const serviceListener = vi.fn();
         sink.onDidChangeSessions(listener);
-        sink.didChangeSessions("p");
-        sink.didChangeSessions("unknown");
+        service.onDidChangeSessions(serviceListener);
+        sink.didChangeSessions({ id: "p", added: [session("a")], removed: [] });
+        sink.didChangeSessions({ id: "unknown", added: [], removed: [] });
         expect(listener).toHaveBeenCalledExactlyOnceWith({ id: "p", label: "P" });
+        expect(serviceListener).toHaveBeenCalledExactlyOnceWith({
+            providerId: "p",
+            label: "P",
+            event: { added: [session("a")], removed: [] },
+        });
     });
 
     it("an access change fires with the provider's label, or the account when the provider is gone", () => {

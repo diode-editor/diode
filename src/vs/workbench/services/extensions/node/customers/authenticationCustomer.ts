@@ -5,6 +5,7 @@ import {
     parseWireAuthenticationGetSession,
     parseWireAuthenticationProviderId,
     parseWireAuthenticationProviderRegistration,
+    parseWireAuthenticationProviderSessionsChanged,
     parseWireAuthenticationSession,
     parseWireAuthenticationSessions,
 } from "../../../../api/common/authenticationWireTypes.ts";
@@ -58,8 +59,8 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
         );
         store.add(
             rpc.handleNotification("authentication.didChangeSessions", (params) => {
-                const id = parseWireAuthenticationProviderId(params);
-                if (id !== null) sink.didChangeSessions(id);
+                const change = parseWireAuthenticationProviderSessionsChanged(params);
+                if (change !== null) sink.didChangeSessions(change);
             }),
         );
         store.add(
