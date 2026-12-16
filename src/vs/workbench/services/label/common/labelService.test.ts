@@ -109,6 +109,7 @@ describe("LabelService.formatUri — upstream's substitution", () => {
         // Valid JSON that is not between braces is not read either.
         expect(format("[${query.0}]", uri("a", "", "/x", '["x"]'))).toBe("[]");
         expect(format("[${query.ref}]", uri("a", "", "/x", '{"ref":"r"} '))).toBe("[]");
+        expect(format("[${query.ref}]", uri("a", "", "/x", ' {"ref":"r"}'))).toBe("[]");
     });
 
     it("leaves any other token as written, as upstream's pattern does not match it", () => {
