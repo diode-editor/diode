@@ -25,6 +25,7 @@ import type { EditorGroup } from "../../../services/editor/browser/editorGroupMo
 import { EditorGroupsServiceDIToken } from "../../../services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
+import type { SaveOutcome } from "../../../services/textfile/common/textFileModel.ts";
 
 import { FileOperationsServiceDIToken } from "./fileOperationsService.ts";
 import { OPEN_EDITORS_VIEW_ID } from "./openEditorsView.ts";
@@ -119,9 +120,27 @@ async function saveDirtyEditorsOfGroups(accessor: ServiceAccessor, groups: reado
     accessor.get(WorkbenchContextKeysDIToken).update();
 }
 
-async function saveEditor(accessor: ServiceAccessor, editor: TextEditorPane): Promise<void> {
+async function saveEditor(
+    accessor: ServiceAccessor,
+    editor: TextEditorPane,
+    options?: { overwrite?: boolean },
+): Promise<void> {
+    // Upstream `TextFileEditorModel.save`: a read-only editor writes nothing and asks nothing.
+    if (editor.readOnly) return;
     const editorService = accessor.get(EditorServiceDIToken);
-    const outcome = await editor.save();
+    let outcome: SaveOutcome;
+    try {
+        outcome = await editor.save(options);
+    } catch (error) {
+        // Upstream `genericSaveError`: the tab stays dirty, the reason is the file service's.
+        accessor.get(NotificationServiceDIToken).show({
+            severity: "error",
+            message: `Failed to save '${editor.label}': ${error instanceof Error ? error.message : String(error)}`,
+            modal: false,
+            items: [],
+        });
+        return;
+    }
     if (outcome === "no-file") {
         await saveEditorAs(accessor, editor);
         return;
@@ -140,8 +159,9 @@ async function saveEditor(accessor: ServiceAccessor, editor: TextEditorPane): Pr
                 defaultButton: "cancel",
             },
             {
+                // The same path: a refused write is shown, not lost.
                 onConfirm: () => {
-                    void editor.save({ overwrite: true });
+                    void saveEditor(accessor, editor, { overwrite: true });
                 },
             },
         );

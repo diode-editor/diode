@@ -99,7 +99,10 @@ describe("TextFileModel — the large-file mode", () => {
 
     it("a provider resource is decided the same way", () => {
         const provided = model(TINY);
-        provided.openProvided(Uri.parse("memfs:/a.txt"), new TextEncoder().encode("1\n2\n3"));
+        provided.openProvided(Uri.parse("memfs:/a.txt"), {
+            value: new TextEncoder().encode("1\n2\n3"),
+            readonly: false,
+        });
         expect(provided.isTooLargeForTokenization).toBe(true);
     });
 

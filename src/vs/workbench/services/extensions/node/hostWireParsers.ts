@@ -6,7 +6,7 @@ import type {
     ISemanticTokensEdits,
 } from "../../../../editor/common/languages/iSemanticTokensSource.ts";
 import { createFoldingRegion, type IFoldingRegion } from "../../../../editor/contrib/folding/iFoldingRegion.ts";
-import type { IStat } from "../../../../platform/files/common/files.ts";
+import { FilePermission, type IStat } from "../../../../platform/files/common/files.ts";
 import type {
     IEnvironmentVariableCollectionDescription,
     IEnvironmentVariableMutator,
@@ -850,11 +850,17 @@ export function parseWireFileDecorationReply(raw: unknown): Map<number, IWireFil
 export function parseWireFileStat(raw: unknown): IStat | null {
     if (raw === null) return null;
     if (typeof raw !== "object") throw new Error("workspace.fs.stat: result must be an object");
-    const { type, mtime, size } = raw as { type?: unknown; mtime?: unknown; size?: unknown };
+    const { type, mtime, size, permissions } = raw as {
+        type?: unknown;
+        mtime?: unknown;
+        size?: unknown;
+        permissions?: unknown;
+    };
     if (!isFiniteNumber(type) || !isFiniteNumber(mtime) || !isFiniteNumber(size)) {
         throw new Error("workspace.fs.stat: type, mtime and size must be numbers");
     }
-    return { type, mtime, size };
+    // Any other value is dropped, as a foreign field elsewhere: the file stays writable.
+    return { type, mtime, size, ...(permissions === FilePermission.Readonly ? { permissions } : {}) };
 }
 
 export function parseWireReadFileResult(raw: unknown): Uint8Array {

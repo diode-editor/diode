@@ -83,10 +83,17 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         // The large-file mode (docs/arch/Editor.md): a deviation from upstream, where the file stays editable.
         // Every tab of the model opens read-only; "Enable Editing" releases them all through the model event,
         // whose only transition is true → false.
-        if (model.isTooLargeForTokenization || model.isReadonlyFileSystem) component.viewState.readOnly = true;
+        if (model.isTooLargeForTokenization || model.isReadonlyFileSystem || model.isReadonlyByStat) {
+            component.viewState.readOnly = true;
+        }
         this.register(
             model.onDidChangeTooLargeForTokenization(() => {
                 this.readOnly = false;
+            }),
+        );
+        this.register(
+            model.onDidChangeReadonlyByStat(() => {
+                this.readOnly = model.isReadonlyByStat;
             }),
         );
     }

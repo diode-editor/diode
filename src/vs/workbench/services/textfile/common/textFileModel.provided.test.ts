@@ -336,10 +336,10 @@ describe("TextFileModel — file system provider resource", () => {
     it("openProvided rejects file: and untitled:, they have their own paths", () => {
         const model = service.createUntitledModel();
         expect(() => {
-            model.openProvided(Uri.file("/a.ts"), encode(""));
+            model.openProvided(Uri.file("/a.ts"), { value: encode(""), readonly: false });
         }).toThrow(/expected a provider resource, got file:/);
         expect(() => {
-            model.openProvided(Uri.from({ scheme: "untitled", path: "x" }), encode(""));
+            model.openProvided(Uri.from({ scheme: "untitled", path: "x" }), { value: encode(""), readonly: false });
         }).toThrow(/got untitled:/);
         model.dispose();
     });

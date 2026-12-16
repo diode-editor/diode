@@ -1514,12 +1514,13 @@ export interface IWireWriteFileParams {
     readonly content: string;
 }
 
-/** `vscode.FileStat` without `permissions`. */
+/** `vscode.FileStat`; `permissions` only when it is exactly `FilePermission.Readonly`. */
 export interface IWireFileStat {
     readonly type: number;
     readonly ctime: number;
     readonly mtime: number;
     readonly size: number;
+    readonly permissions?: 1;
 }
 
 /** `readonly` is the subset of `schemes` without write support (`isReadonly` or no `writeFile`). */

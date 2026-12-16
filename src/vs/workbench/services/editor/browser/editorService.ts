@@ -1253,6 +1253,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             return (await this.saveUntitledEditors([editor])) ? editor.uri : undefined;
         const target = editor ?? this.fileModelsWithoutEditor.models().find((model) => model.uri.toString() === key);
         if (target === undefined) return undefined;
+        // Upstream: saving a read-only model writes nothing and reports `false`.
+        const model = target instanceof TextEditorPane ? target.model : target;
+        if (model.isReadonlyByStat) return undefined;
         return (await this.trySave(target)) === "saved" ? target.uri : undefined;
     }
 
