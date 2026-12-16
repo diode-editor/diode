@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { ensureNoDisposablesAreLeakedInTestSuite } from "../../../../TestUtils/disposableLeaks.ts";
+import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
+import { DeferredPromise } from "../../../base/common/async.ts";
 import { Emitter, Event } from "../../../base/common/event.ts";
 import { Uri } from "../../../base/common/uri.ts";
 
@@ -66,7 +68,7 @@ describe("FileService — onWillActivateFileSystemProvider (upstream, for onFile
     it("fires the scheme of the first operation on it, once per scheme, also for a scheme without a provider", async () => {
         const { files } = setup();
         const schemes: string[] = [];
-        disposables.add(files.onWillActivateFileSystemProvider((scheme) => schemes.push(scheme)));
+        disposables.add(files.onWillActivateFileSystemProvider((e) => schemes.push(e.scheme)));
 
         await files.writeFile(mem("/a"), bytes("x"));
         await files.readFile(mem("/a"));
@@ -76,6 +78,121 @@ describe("FileService — onWillActivateFileSystemProvider (upstream, for onFile
         await rejection(files.readFile(Uri.from({ scheme: "other", path: "/b" })));
         await rejection(files.stat(Uri.from({ scheme: "other", path: "/b" })));
         expect(schemes).toEqual(["mem", "other"]);
+    });
+});
+
+describe("FileService — an operation on a scheme without a provider waits for its activation (upstream withProvider)", () => {
+    const lazy = (path: string): Uri => Uri.from({ scheme: "lazy", path });
+
+    /** A participant that registers the provider only when the test lets it, like an extension's `activate`. */
+    function lazyActivation(
+        files: FileService,
+        provider = new InMemoryFileSystemProvider(),
+    ): {
+        registered: () => void;
+        seen: string[];
+    } {
+        const seen: string[] = [];
+        const activation = new DeferredPromise<void>();
+        disposables.add(
+            files.onWillActivateFileSystemProvider((e) => {
+                seen.push(e.scheme);
+                if (e.scheme === "lazy") e.join(activation.p);
+            }),
+        );
+        const registered = () => {
+            disposables.add(files.registerProvider("lazy", provider));
+            activation.complete();
+        };
+        return { registered, seen };
+    }
+
+    it("an operation waits for the participant that registers the provider, and goes through", async () => {
+        const files = disposables.add(new FileService());
+        const { registered } = lazyActivation(files);
+        let settled = false;
+        const write = files.writeFile(lazy("/a"), bytes("x")).finally(() => (settled = true));
+        await flushMicrotasks();
+        expect(settled).toBe(false);
+
+        registered();
+
+        await expect(write).resolves.toMatchObject({ size: 1 });
+        expect(text((await files.readFile(lazy("/a"))).value)).toBe("x");
+    });
+
+    it("every operation waits: stat, resolve, createFolder, del, move, copy", async () => {
+        const provider = new InMemoryFileSystemProvider();
+        await provider.writeFile(lazy("/a"), bytes("a"));
+        await provider.writeFile(lazy("/b"), bytes("b"));
+        await provider.writeFile(lazy("/gone"), bytes("x"));
+        const files = disposables.add(new FileService());
+        const { registered } = lazyActivation(files, provider);
+        const operations = Promise.all([
+            files.createFolder(lazy("/dir")),
+            files.stat(lazy("/a")),
+            files.resolve(lazy("/")),
+            files.copy(lazy("/a"), lazy("/a2")),
+            files.move(lazy("/b"), lazy("/b2")),
+            files.del(lazy("/gone")),
+        ]);
+        registered();
+        await operations;
+        expect((await files.resolve(lazy("/"))).children.map((child) => child.name).sort()).toEqual([
+            "a",
+            "a2",
+            "b2",
+            "dir",
+        ]);
+    });
+
+    it("a second call during the activation waits for the same one and doesn't fire the event again", async () => {
+        const files = disposables.add(new FileService());
+        const { registered, seen } = lazyActivation(files);
+        const first = files.stat(lazy("/"));
+        const second = files.readFile(lazy("/none"));
+        const third = files.activateProvider("lazy");
+        registered();
+
+        await expect(first).resolves.toMatchObject({ isDirectory: true });
+        expect(isFileOperationError(await rejection(second), FileOperationResult.NotFound)).toBe(true);
+        await third;
+        expect(seen).toEqual(["lazy"]);
+    });
+
+    it("a participant that registers nothing: Unavailable after the wait; a failed one ends the wait too", async () => {
+        const files = disposables.add(new FileService());
+        const pending = new DeferredPromise<void>();
+        disposables.add(
+            files.onWillActivateFileSystemProvider((e) => {
+                e.join(pending.p);
+                e.join(Promise.reject(new Error("activate() threw")));
+            }),
+        );
+        let settled = false;
+        const read = rejection(files.readFile(lazy("/a"))).finally(() => (settled = true));
+        await flushMicrotasks();
+        expect(settled).toBe(false);
+
+        pending.complete();
+
+        const error = await read;
+        expect(isFileOperationError(error, FileOperationResult.Unavailable)).toBe(true);
+        expect((error as Error).message).toBe('no file system provider for scheme "lazy"');
+        // The activation is over: later calls don't wait for anything.
+        await expect(files.activateProvider("lazy")).resolves.toBeUndefined();
+    });
+
+    it("a scheme that already has a provider (as file does) doesn't wait for its participants", async () => {
+        const { files } = setup();
+        disposables.add(
+            files.onWillActivateFileSystemProvider((e) => {
+                e.join(new Promise<void>(() => undefined));
+            }),
+        );
+
+        await files.writeFile(mem("/a"), bytes("x"));
+        await expect(files.activateProvider("mem")).resolves.toBeUndefined();
     });
 });
 

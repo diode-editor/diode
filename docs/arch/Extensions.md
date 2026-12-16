@@ -3,7 +3,8 @@
 Часть архитектуры Diode — обзорная карта в [../ARCHITECTURE.md](../ARCHITECTURE.md).
 
 Загрузка VS Code-совместимых расширений. Сейчас поддержаны `contributes.languages`,
-`contributes.grammars`, `contributes.themes` и
+`contributes.grammars`, `contributes.themes`, `contributes.resourceLabelFormatters` (имя вкладки ресурса чужой
+схемы, «Сервис меток» ниже) и
 `contributes.semanticTokenTypes`/`semanticTokenModifiers`/`semanticTokenScopes` (классификация
 семантических токенов, `registerExtensionSemanticTokens`) для builtin (`extensions/` — 48 языковых
 паков из microsoft/vscode, импорт verbatim скриптом с пином тега) и user-расширений
@@ -801,7 +802,10 @@
   (`!!isReadonly`, как `Readonly` в capabilities эталона) и, сверх эталона, провайдер без
   `writeFile`. Хост (`FileSystemCustomer`) ходит к провайдеру запросами
   `workspace.fs.readFile`/`stat`/`writeFile` (байты — base64; отсутствие ресурса у `stat` — `null`,
-  а не отказ: по проводу едет только текст ошибки, а ядру нужен код `FileNotFound`).
+  а не отказ). Отказ провайдера едет по проводу с `name`/`code` (`RpcEndpoint`), и адаптер переводит
+  код `FileSystemError` в результат ядра: `FileNotFound` → `FileOperationError(NotFound)`,
+  `NoPermissions` → `PermissionDenied`, `FileIsADirectory` → `IsDirectory`, текст — провайдера;
+  прочие коды идут как пришли.
   `FileSystemProviderAdapter` (`api/browser`) регистрирует схему в `IFileService`: read-only —
   только чтение (без `stat`, чтобы не платить кругом RPC перед каждым чтением `git:`), пишущая — со
   `stat`/`writeFile`; смена записываемости перерегистрирует схему. Ресурс пишущей схемы — как файл у
@@ -810,12 +814,65 @@
   (`openProvided`), сохранение идёт через save-участников (`onWillSaveTextDocument`) в
   `IFileService.writeFile` → провайдера, чистый буфер перечитывается по `onDidChangeFile`, а своя же
   запись (провайдер о ней тоже сообщает) отличается по тексту и историю отмены не стирает.
-  Потребитель — сторона диффа (`openDiffPair.resolveSide`: пишущая схема — сторона `shared` под
-  настоящим uri, read-only — снимок, как прежде); на этом стоит предложенный дифф Claude Code
+  Модель read-only схемы помнит это (`isReadonlyFileSystem`): все её вкладки только для чтения, и
+  переключатель сессии их не снимает (эталон `filesConfigurationService.isReadonly`); правки
+  `WorkspaceEdit` в неё отказывают. Ресурс, которого у провайдера больше нет (`NotFound` при
+  перечитывании), помечает модель orphaned — вкладка ` (deleted)`, текст остаётся; успешное чтение
+  снимает пометку. «File: Revert File» перечитывает ресурс у провайдера.
+- **Read-only отдельного файла (`FilePermission.Readonly`, #1409).** Пишущая схема помечает один файл
+  `stat.permissions`. В субпроцессе `workspace.fs.stat` отдаёт расширению ровно `1` или `undefined`
+  (маска, `0`, мусор → `undefined`, на `file` всегда `undefined`, как `ExtHostConsumerFileSystem`), а
+  ответ хосту `workspace.fs.stat` везёт `permissions`, только когда оно ровно `1` (`parseWireFileStat`
+  прочее выбрасывает). В ядре `IStat.permissions`, `IFileStat.readonly`; `FileService.writeFile`/`del`
+  такого файла отказывают `PermissionDenied` «Unable to modify read-only file '<uri>'» до провайдера
+  (эталон `throwIfFileIsReadonly`). Модель берёт флаг из `readFile` при открытии и перечитывании
+  (`isReadonlyByStat`, событие только на переходе); вкладка открывается read-only и следует переходам,
+  но, в отличие от read-only схемы, переключатель сессии её снимает, и перечитывание с теми же правами
+  его не сбрасывает (эталон: переключатель главнее stat). `TextDocument.save`/`workspace.save` такой
+  модели ничего не пишут и отдают `false` (без событий сохранения), `WorkspaceEdit` в неё без вкладки
+  отказывает. Ctrl+S/Save All во вкладке только для чтения ничего не делают и ни о чём не спрашивают
+  (эталон `TextFileEditorModel.save`). Во вкладке, снятой переключателем, Ctrl+S (и «Overwrite» после
+  вопроса о внешнем изменении) доходит до `writeFile` и получает отказ: тост «Failed to save '<имя>':
+  <причина>» (эталон `genericSaveError`; так теперь показывается любая ошибка сохранения из Ctrl+S),
+  вкладка остаётся грязной. `workspace.fs.writeFile`/`delete` из
+  расширения права не проверяют, как потребитель эталона.
+- **Вкладка ресурса провайдера (#1407).** `EditorService.openUri`: схема, у которой в `IFileService`
+  есть провайдер, открывается через `acquireProvided` обычной вкладкой над общей моделью — раньше
+  content provider'а той же схемы, как `textEditorService.createTextEditor` эталона. Отказ чтения —
+  без вкладки, причина в `onDidFailOpen` (для `NotFound` — текст эталона «The editor could not be
+  opened because the file was not found.»). `workspace.openTextDocument` на схеме провайдера в
+  субпроцессе идёт к хосту, как файл (`workspace.openTextDocument` → `openTextDocumentWithoutEditor`
+  → `holdProvided`): хост держит модель в `fileModelsWithoutEditor`, `editor.didOpen` уходит до
+  ответа, и документ живой; ресурса нет — субпроцесс читает провайдер сам и отказывает его ошибкой.
+  Заголовок вкладки — basename пути (`TextEditorPane.label`) или имя из `resourceLabelFormatters` расширения
+  (ниже), одноимённые различаются хвостом папок, а у не-`file` ресурса в хвосте есть схема (`tabLabels.ts`). `canRestore` знает схемы провайдеров:
+  история и Back возвращают закрытую вкладку, пока провайдер зарегистрирован.
+  Ещё один потребитель — сторона диффа (`openDiffPair.resolveSide`: пишущая схема — сторона `shared` под
+  настоящим uri, та же модель, что у вкладки, read-only — снимок, как прежде); на этом стоит предложенный дифф Claude Code
   ([StockExtensions.md](StockExtensions.md#claude-code-anthropicclaude-code-в-терминальном-режиме), «Протокол предложенного диффа»). Стороны-модели видимой
   дифф-вкладки едут в снимке полосы (`IWireTabSnapshot.sideEditors`) и становятся
   `visibleTextEditors` — по ним расширение ставит свой when-ключ. `TextDocument.save()` — тот же
   `workspace.save`, что у `workspace.save(uri)`.
+- **Сервис меток и `contributes.resourceLabelFormatters` (#1410).** `ILabelService`
+  (`platform/label/common/label.ts`) и `LabelService` (`workbench/services/label/common/labelService.ts`) — эталонный
+  `labelService.ts`, только то, что нужно вкладке: `findFormatting` (схема; без `authority` — запасной, `priority`
+  перебивает; glob `authority` без регистра, длиннее шаблон — главнее, при равной длине — с `priority`) и
+  `formatUri` (`${scheme}`, `${authority}`, `${authoritySuffix}`, `${path}` со `stripPathSegments`/
+  `stripPathStartingSeparator`, `${query.<ключ>}` из JSON-`query`; `normalizeDriveLetter`, `tildify`,
+  `authorityPrefix`, `separator`), имя — basename метки по `separator`. Прочие `${…}` остаются в метке как
+  написаны: регулярка эталона их не ловит. Только posix (Windows у diode нет). Без формата `getUriBasenameLabel`
+  отдаёт `undefined`, и имя остаётся своё, поэтому `getPathLabel`, относительных меток и `workspaceSuffix` нет.
+  Регистрирует вклады `registerResourceLabelFormatters` в `workbenchStartup.ts` рядом с остальными точками вклада:
+  элемент без строковых `scheme` или `formatting.label` пропускается с ошибкой в лог расширений (эталон
+  подставил бы `${authority}${path}`, но его схема требует оба поля), `separator` по умолчанию `/`. Вклады на
+  `file` и `untitled` не регистрируются (предупреждение в лог) — вкладки файлов своё имя не меняют. Включение,
+  отключение и удаление расширения перезагружают окно, так что форматы живут столько же. Потребитель один —
+  `EditorService.displayName`: текстовая вкладка без своей метки (`labelOverride`) берёт имя из сервиса. Отсюда
+  же имя берут полоса вкладок, Ctrl+Tab, Open Editors, quick open открытых редакторов и `Tab.label` в
+  `window.tabGroups` — у эталона все они зовут `EditorInput.getName()`. Иконка вкладки — по `pane.label`, то есть
+  по имени файла: `a.ts (1a2b3c4)` остаётся TypeScript. Заголовок окна, breadcrumbs, история quick open и
+  `resourceUri` в `showQuickPick` сервис не зовут ([TODO](../TODO/Extensions.md)). Стоковая приёмка — GitLens
+  ([StockExtensions.md](StockExtensions.md)).
 - **`workspace.fs` на схеме провайдера (#1406):** все девять методов идут провайдеру прямо в
   субпроцессе, **без RPC** — провайдеры всех расширений и диск живут в одном процессе. Эталон
   (`ExtHostConsumerFileSystem`) ходит в main thread за `rename`/`copy` и за операциями read-only
@@ -1516,8 +1573,13 @@
   `ExtensionService.start()` после регистрации, когда файлы открыты), `onLanguage:<id>`,
   `onCommand:<id>`, `workspaceContains:<паттерн>`, `onUri:<id>` (фаерит обработчик URL — см.
   «Обработчики URI расширений»), `onFileSystem:<scheme>` (`FileService.onWillActivateFileSystemProvider` — первая
-  операция над схемой, один раз на схему; `extensionHostModule.ts` переводит в `activateByEvent`, как
-  `AbstractExtensionService` эталона; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
+  операция над схемой, один раз на схему; `extensionHostModule.ts` переводит в `activateByEvent` и отдаёт обещание
+  в `join`, как `AbstractExtensionService` эталона. `FileService.activateProvider(scheme)` — `withProvider` эталона:
+  каждая операция над схемой без провайдера ждёт эту активацию (вторая — ту же, событие не повторяется) и спрашивает
+  провайдер ещё раз; схема с провайдером не ждёт ничего. До старта хоста ожидание держит барьер `ExtensionService`.
+  Открытие ресурса (`EditorService.openUri`, `openDiffPair`, `workspace.openTextDocument` субпроцесса через
+  `workspace.openTextDocument` главной стороны) идёт порядком `TextModelResolverService`: провайдер ФС → content
+  provider → активация и одна повторная попытка; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
   `workspaceContains:**/.git/HEAD` прячет `files.exclude`, как и в эталоне). `onLanguage:<id>` — владелец сигнала сервис языков (как
   `requestRichLanguageFeatures` эталона): `TextFileModel` зовёт
   `ILanguageService.requestLanguageFeatures(id)`, когда у документа появляется язык (новая модель,

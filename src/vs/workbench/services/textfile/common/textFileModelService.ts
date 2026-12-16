@@ -9,7 +9,7 @@ import {
 } from "../../../../editor/common/model/largeFileOptions.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import { type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
+import { type IFileContent, type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
 import type { IFileWatcher } from "../../../../platform/files/common/iFileWatcher.ts";
 import { IFileWatcherDIToken } from "../../../../platform/files/common/iFileWatcherDIToken.ts";
 import {
@@ -123,9 +123,9 @@ export class TextFileModelService extends Disposable {
     /** The first open reads the resource through the file service (provider reads are async). */
     public async acquireProvided(uri: Uri): Promise<ITextFileModelReference> {
         if (this.registry.get(uri) === null) {
-            const { value } = await this.files.readFile(uri);
+            const content = await this.files.readFile(uri);
             // Someone else may have opened the model during the read; then take it, not what was read.
-            return this.registry.acquire(uri, () => this.createProvidedModel(uri, value));
+            return this.registry.acquire(uri, () => this.createProvidedModel(uri, content));
         }
         return this.registry.acquire(uri);
     }
@@ -162,10 +162,10 @@ export class TextFileModelService extends Disposable {
         return model;
     }
 
-    private createProvidedModel(uri: Uri, bytes: Uint8Array): TextFileModel {
+    private createProvidedModel(uri: Uri, content: IFileContent): TextFileModel {
         const model = new TextFileModel(this.languageService, this.undoRedoService, this.files);
         this.wireModel(model);
-        model.openProvided(uri, bytes);
+        model.openProvided(uri, content);
         return model;
     }
 

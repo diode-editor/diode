@@ -8,6 +8,7 @@ import {
     FileOperation,
     FileOperationError,
     FileOperationResult,
+    FilePermission,
     FileSystemProviderCapabilities,
     FileType,
     type FileWriteContent,
@@ -18,6 +19,7 @@ import {
     type IFileStat,
     type IFileStatWithChildren,
     type IFileSystemProvider,
+    type IFileSystemProviderActivationEvent,
     type IFileSystemProviderRegistrationEvent,
     type IReadFileOptions,
     isFileOperationError,
@@ -42,8 +44,11 @@ export class FileService extends Disposable implements IFileService {
     public readonly onDidChangeFileSystemProviderRegistrations =
         this.onDidChangeFileSystemProviderRegistrationsEmitter.event;
 
-    private readonly activatedSchemes = new Set<string>();
-    private readonly onWillActivateFileSystemProviderEmitter = this.register(new Emitter<string>());
+    /** Per scheme, once: the participants' promises, settled. */
+    private readonly activations = new Map<string, Promise<void>>();
+    private readonly onWillActivateFileSystemProviderEmitter = this.register(
+        new Emitter<IFileSystemProviderActivationEvent>(),
+    );
     public readonly onWillActivateFileSystemProvider = this.onWillActivateFileSystemProviderEmitter.event;
 
     private readonly onDidRunOperationEmitter = this.register(new Emitter<IFileOperationEvent>());
@@ -72,6 +77,25 @@ export class FileService extends Disposable implements IFileService {
         });
     }
 
+    public activateProvider(scheme: string): Promise<void> {
+        let activation = this.activations.get(scheme);
+        if (activation === undefined) {
+            // Stryker disable next-line ArrayDeclaration: equivalent: allSettled settles a seeded non-promise at once, as it does an empty list
+            const joiners: Promise<void>[] = [];
+            this.onWillActivateFileSystemProviderEmitter.fire({
+                scheme,
+                join: (promise) => {
+                    joiners.push(promise);
+                },
+            });
+            // A failed participant (an extension's `activate` threw) ends the wait like a successful one.
+            activation = Promise.allSettled(joiners).then(() => undefined);
+            this.activations.set(scheme, activation);
+        }
+        // Upstream: a provider already here is not waited for, so `file` never waits for extensions.
+        return this.providers.has(scheme) ? Promise.resolve() : activation;
+    }
+
     public hasProvider(resource: Uri): boolean {
         return this.providers.has(resource.scheme);
     }
@@ -82,7 +106,7 @@ export class FileService extends Disposable implements IFileService {
     }
 
     public async stat(resource: Uri): Promise<IFileStat> {
-        const provider = this.provider(resource);
+        const provider = await this.provider(resource);
         if (provider.stat === undefined) throw unavailable("stat", resource);
         return toFileStat(resource, await provider.stat(resource));
     }
@@ -99,7 +123,7 @@ export class FileService extends Disposable implements IFileService {
     public async resolve(resource: Uri): Promise<IFileStatWithChildren> {
         const stat = await this.stat(resource);
         if (!stat.isDirectory) return { ...stat, children: [] };
-        const provider = this.provider(resource);
+        const provider = await this.provider(resource);
         if (provider.readdir === undefined) throw unavailable("readdir", resource);
         const entries = await provider.readdir(resource);
         return {
@@ -109,7 +133,7 @@ export class FileService extends Disposable implements IFileService {
     }
 
     public async readFile(resource: Uri, options: IReadFileOptions = {}): Promise<IFileContent> {
-        const provider = this.provider(resource);
+        const provider = await this.provider(resource);
         if (provider.stat === undefined) {
             // A provider without stat (extension): metadata comes from the content itself.
             const value = await provider.readFile(resource);
@@ -127,7 +151,7 @@ export class FileService extends Disposable implements IFileService {
 
     public writeFile(resource: Uri, value: FileWriteContent, options: IWriteFileOptions = {}): Promise<IFileStat> {
         return this.writeQueue.queueFor(resource.toString(), async () => {
-            const provider = this.writable(resource, "writeFile");
+            const provider = await this.writable(resource, "writeFile");
             if (provider.writeFile === undefined || provider.stat === undefined) {
                 throw unavailable("writeFile", resource);
             }
@@ -137,6 +161,7 @@ export class FileService extends Disposable implements IFileService {
             } catch (e) {
                 if (!isFileOperationError(e, FileOperationResult.NotFound)) throw e;
             }
+            if (existing !== undefined) throwIfFileIsReadonly(resource, existing);
             if (options.etag !== undefined && existing !== undefined && etag(existing) !== options.etag) {
                 throw new FileOperationError(
                     `'${resource.toString()}' was modified on disk since it was read`,
@@ -157,42 +182,41 @@ export class FileService extends Disposable implements IFileService {
     }
 
     public async createFolder(resource: Uri): Promise<void> {
-        const provider = this.writable(resource, "mkdir");
+        const provider = await this.writable(resource, "mkdir");
         if (provider.mkdir === undefined) throw unavailable("mkdir", resource);
         await provider.mkdir(resource);
         this.onDidRunOperationEmitter.fire({ operation: FileOperation.Create, resource });
     }
 
     public async del(resource: Uri, options: IDeleteOptions = {}): Promise<void> {
-        const provider = this.writable(resource, "delete");
+        const provider = await this.writable(resource, "delete");
         if (provider.delete === undefined) throw unavailable("delete", resource);
         const useTrash = options.useTrash === true;
         if (useTrash && (provider.capabilities & FileSystemProviderCapabilities.Trash) === 0) {
             throw unavailable("trash", resource);
         }
+        if (provider.stat !== undefined) throwIfFileIsReadonly(resource, await provider.stat(resource));
         await provider.delete(resource, { recursive: options.recursive === true, useTrash });
         this.onDidRunOperationEmitter.fire({ operation: FileOperation.Delete, resource });
     }
 
     public async move(source: Uri, target: Uri, overwrite = false): Promise<void> {
-        const provider = this.sameProvider(source, target, "rename");
+        const provider = await this.sameProvider(source, target, "rename");
         if (provider.rename === undefined) throw unavailable("rename", source);
         await provider.rename(source, target, { overwrite });
         this.onDidRunOperationEmitter.fire({ operation: FileOperation.Move, resource: source, target });
     }
 
     public async copy(source: Uri, target: Uri, overwrite = false): Promise<void> {
-        const provider = this.sameProvider(source, target, "copy");
+        const provider = await this.sameProvider(source, target, "copy");
         if (provider.copy === undefined) throw unavailable("copy", source);
         await provider.copy(source, target, { overwrite });
         this.onDidRunOperationEmitter.fire({ operation: FileOperation.Copy, resource: source, target });
     }
 
-    private provider(resource: Uri): IFileSystemProvider {
-        if (!this.activatedSchemes.has(resource.scheme)) {
-            this.activatedSchemes.add(resource.scheme);
-            this.onWillActivateFileSystemProviderEmitter.fire(resource.scheme);
-        }
+    /** Upstream `withProvider`: every operation first waits for the activation of its scheme, then asks once. */
+    private async provider(resource: Uri): Promise<IFileSystemProvider> {
+        await this.activateProvider(resource.scheme);
         const provider = this.providers.get(resource.scheme);
         if (provider === undefined) {
             throw new FileOperationError(
@@ -203,8 +227,8 @@ export class FileService extends Disposable implements IFileService {
         return provider;
     }
 
-    private writable(resource: Uri, operation: string): IFileSystemProvider {
-        const provider = this.provider(resource);
+    private async writable(resource: Uri, operation: string): Promise<IFileSystemProvider> {
+        const provider = await this.provider(resource);
         if ((provider.capabilities & FileSystemProviderCapabilities.Readonly) !== 0) {
             throw new FileOperationError(
                 `cannot ${operation} '${resource.toString()}': the file system is read-only`,
@@ -215,7 +239,7 @@ export class FileService extends Disposable implements IFileService {
     }
 
     /** Move and copy stay within one provider: there are no cross-scheme consumers. */
-    private sameProvider(source: Uri, target: Uri, operation: string): IFileSystemProvider {
+    private async sameProvider(source: Uri, target: Uri, operation: string): Promise<IFileSystemProvider> {
         if (source.scheme !== target.scheme) throw unavailable(operation, target);
         return this.writable(source, operation);
     }
@@ -232,7 +256,22 @@ function toFileStat(resource: Uri, stat: IStat): IFileStat {
         isFile: (stat.type & FileType.File) !== 0,
         isDirectory: (stat.type & FileType.Directory) !== 0,
         isSymbolicLink: (stat.type & FileType.SymbolicLink) !== 0,
+        readonly: isReadonlyStat(stat),
     };
+}
+
+function isReadonlyStat(stat: IStat): boolean {
+    return ((stat.permissions ?? 0) & FilePermission.Readonly) !== 0;
+}
+
+/** Upstream: a file its provider marked read-only is not written or deleted, the provider is not called. */
+function throwIfFileIsReadonly(resource: Uri, stat: IStat): void {
+    if (isReadonlyStat(stat)) {
+        throw new FileOperationError(
+            `Unable to modify read-only file '${resource.toString(true)}'`,
+            FileOperationResult.PermissionDenied,
+        );
+    }
 }
 
 function checkLimit(resource: Uri, size: number, limit: number | undefined): void {

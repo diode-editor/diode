@@ -32,6 +32,13 @@
   не отдаём, вариант (б) эпика #1377).
 - [x] Встроенный `json-language-features` эталона (#1412): подсказки, hover и диагностика по JSON-схеме, формат,
   символы, свёртка, цвета, `JSON: Sort Document`, загрузка http-схем с кэшем → [StockExtensions.md](../arch/StockExtensions.md#json-встроенный-vscodejson-language-features).
+- [x] `contributes.jsonValidation` расширений (#1413): схемы стоковых (Claude Code, prettier, markdownlint,
+  basedpyright) на своих файлах; ключи настроек редактора — только в своих `settings.json`.
+- [x] `contributes.resourceLabelFormatters` (#1410): имя вкладки и пункта Ctrl+Tab ресурса чужой схемы (GitLens —
+  `a.ts (1a2b3c4)`), `services/label/common/labelService.ts`.
+- [ ] Остальные потребители `resourceLabelFormatters`: заголовок окна (с `workspaceSuffix`), breadcrumbs, история quick
+  open, подпись `resourceUri` в `showQuickPick`, hover вкладки — у эталона всё через `ILabelService.getUriLabel`, у нас
+  отформатирован только basename вкладки.
 - [ ] Запись настройки в секцию языка (`WorkspaceConfiguration.update(…, overrideInLanguage)`) — пока отказ.
 - [ ] `menus.commandPalette` стоковых расширений: фильтр палитры есть, но включён только у встроенных
   (`extensionMenuContributor.ts`). Включить для всех — после ключей, которые читают их `when`
@@ -46,15 +53,18 @@
 
 - [ ] `colors`
 - [ ] `debuggers`, `breakpoints`, `problemMatchers`, `problemPatterns` — потребители уже есть (отладка, задачи), читают секции как `unknown`
-- [ ] `jsonValidation`
+- [ ] `jsonValidation` — читает клиент json-language-features (#1413); типа и проверки точки вклада с сообщениями эталона нет
 - [ ] `terminal` (`profiles` читает `terminalExtensionPoints.ts`), `walkthroughs`
 - [ ] `notebooks`, `notebookRenderer`
 - [x] `authentication` — объявленные провайдеры и неявное `onAuthenticationRequest:<id>` (#1414)
-- [ ] `customEditors`, `resourceLabelFormatters`
+- [ ] `customEditors`
 - [ ] `typescriptServerPlugins`, `htmlLanguageParticipants`
 
 ## Активация и lifecycle
 
+- [ ] Восстановление вкладок ресурсов провайдера ФС расширения (`memfs:`, `gitlens:`) после перезапуска: эталон
+  восстанавливает `FileEditorInput` любой схемы и ждёт активацию `onFileSystem:`; у нас на старте провайдера
+  нет, и такие вкладки пропадают (развилка 4 эпика #1377, решение — не делать в #1407).
 - [ ] Кнопки на тосте неудовлетворённой зависимости, как у эталона (`mainThreadExtensionService`):
   «Install and Reload» (зависимость есть в магазине), «Reload Window» (установлена, но не загружена).
 - [ ] `extensionPack`: члены пака ставятся вместе с ним (несовместимый член — пропуск с логом, как у

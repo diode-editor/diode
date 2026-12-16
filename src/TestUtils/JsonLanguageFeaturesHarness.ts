@@ -15,6 +15,7 @@ import {
     documentVersion,
     type IExtensionHarness,
     type IExtensionHarnessOptions,
+    provideCompletions,
     provideDocumentSymbols,
 } from "./ExtensionTestHarness.ts";
 import { buildHtmlLanguageFeatures, until } from "./HtmlLanguageFeaturesHarness.ts";
@@ -142,4 +143,15 @@ export async function markerMessagesOnce(doc: IJsonDocument, expected: string): 
         Promise.resolve(doc.markers().some((marker) => marker.message.includes(expected))),
     );
     return doc.markers().map((marker) => marker.message);
+}
+
+/** The labels the completion offers at a position. */
+export async function labelsAt(doc: IJsonDocument, line: number, character: number): Promise<string[]> {
+    const { items } = await provideCompletions(doc.harness, doc.at(line, character));
+    return items.map((item) => item.label);
+}
+
+/** Waits until the completion at a position offers `label`. */
+export async function completesOnce(doc: IJsonDocument, line: number, character: number, label: string): Promise<void> {
+    await until(`completion of ${label}`, async () => (await labelsAt(doc, line, character)).includes(label));
 }

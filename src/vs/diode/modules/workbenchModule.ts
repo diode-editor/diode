@@ -22,6 +22,7 @@ import {
     ContextMenuServiceDIToken,
 } from "../../platform/contextview/browser/contextMenuService.ts";
 import { type ContainerModule, ServiceAccessorDIToken } from "../../platform/instantiation/common/diContainer.ts";
+import { LabelServiceDIToken } from "../../platform/label/common/label.ts";
 import { ILogServiceDIToken } from "../../platform/log/common/iLogServiceDIToken.ts";
 import { ProgressService, ProgressServiceDIToken } from "../../platform/progress/common/progressService.ts";
 import { StateServiceDIToken } from "../../platform/state/common/iStateService.ts";
@@ -577,6 +578,7 @@ import {
     KeybindingDispatcher,
     KeybindingDispatcherDIToken,
 } from "../../workbench/services/keybinding/browser/keybindingDispatcher.ts";
+import { LabelService } from "../../workbench/services/label/common/labelService.ts";
 import {
     LanguageStatusService,
     LanguageStatusServiceDIToken,
@@ -731,6 +733,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TextEditorPaneBuilderDIToken, TextEditorPaneBuilder);
     container.bind(DocumentSemanticTokensFeatureDIToken, DocumentSemanticTokensFeature);
     container.bind(EditorGroupsServiceDIToken, EditorGroupsService);
+    container.bind(LabelServiceDIToken, LabelService);
     container.bind(EditorServiceDIToken, EditorService);
     container.bind(EditorPaneFactoriesDIToken, () => EDITOR_PANE_FACTORIES.map((create) => create(container)));
     // Edits to an open resource go through the buffer, not disk (or buffer and file diverge), as one undo step in the tab's bucket.

@@ -488,3 +488,97 @@ describe("WorkspaceNamespace — rootPath", () => {
         expect(workspace.rootPath).toBe(Uri.file("/repo").fsPath);
     });
 });
+
+describe("WorkspaceNamespace — openTextDocument after a close", () => {
+    it("a file system provider's resource reopens as a new document; the extension's old one stays closed", async () => {
+        const { stub, workspace } = makeCtx();
+        workspace.registerFileSystemProvider("memfs", {
+            onDidChangeFile: () => ({ dispose: () => undefined }),
+        } as unknown as vscode.FileSystemProvider);
+        const uri = "memfs:/a.txt";
+        stub.fire("editor.didOpen", openParams({ uri }));
+        const old = workspace.textDocuments[0];
+        stub.fire("editor.didClose", { uri });
+        // The main side opens the resource again before it answers.
+        stub.responder = (method) => {
+            if (method !== "workspace.openTextDocument") return undefined;
+            stub.fire("editor.didOpen", openParams({ uri, version: 2 }));
+            return { uri };
+        };
+
+        const reopened = await workspace.openTextDocument(Uri.parse(uri) as unknown as vscode.Uri);
+
+        expect(reopened).not.toBe(old);
+        expect(reopened.isClosed).toBe(false);
+        expect(old.isClosed).toBe(true);
+    });
+});
+
+describe("WorkspaceNamespace — openTextDocument of a scheme nobody provides yet (onFileSystem: activation)", () => {
+    const memfs = (readFile: (uri: vscode.Uri) => Uint8Array): vscode.FileSystemProvider =>
+        ({ onDidChangeFile: () => ({ dispose: () => undefined }), readFile }) as unknown as vscode.FileSystemProvider;
+
+    it("asks the main side once and returns the live document it opened after the activation", async () => {
+        const { stub, workspace } = makeCtx();
+        const uri = "memfs:/a.txt";
+        stub.responder = (method) => {
+            if (method !== "workspace.openTextDocument") return undefined;
+            // The activated extension registers its provider, the main side opens the resource before it answers.
+            workspace.registerFileSystemProvider(
+                "memfs",
+                memfs(() => new Uint8Array()),
+            );
+            stub.fire("editor.didOpen", openParams({ uri, text: "from A\n" }));
+            return { uri };
+        };
+
+        const document = await workspace.openTextDocument(Uri.parse(uri) as unknown as vscode.Uri);
+
+        expect(document.getText()).toBe("from A\n");
+        expect(workspace.textDocuments).toContain(document);
+        expect(stub.requests.filter((r) => r.method === "workspace.openTextDocument")).toEqual([
+            { method: "workspace.openTextDocument", params: { uri } },
+        ]);
+    });
+
+    it("above the sync limit (no live document) the provider registered by the activation reads it", async () => {
+        const { stub, workspace } = makeCtx();
+        let activated = false;
+        stub.responder = (method) => {
+            if (method !== "workspace.openTextDocument") return undefined;
+            if (!activated)
+                workspace.registerFileSystemProvider(
+                    "memfs",
+                    memfs(() => new TextEncoder().encode("big\n")),
+                );
+            activated = true;
+            return null;
+        };
+
+        const document = await workspace.openTextDocument(Uri.parse("memfs:/big.txt") as unknown as vscode.Uri);
+
+        expect(document.getText()).toBe("big\n");
+    });
+
+    it("a content provider registered by the activation gives a virtual document", async () => {
+        const { stub, workspace } = makeCtx();
+        stub.responder = (method) => {
+            if (method !== "workspace.openTextDocument") return undefined;
+            workspace.registerTextDocumentContentProvider("virt", { provideTextDocumentContent: () => "virtual\n" });
+            return null;
+        };
+
+        const document = await workspace.openTextDocument(Uri.parse("virt:/v.txt") as unknown as vscode.Uri);
+
+        expect(document.getText()).toBe("virtual\n");
+    });
+
+    it("still no provider after the activation: Unavailable", async () => {
+        const { stub, workspace } = makeCtx();
+        stub.responder = () => null;
+
+        await expect(
+            workspace.openTextDocument(Uri.parse("nothing:/x.txt") as unknown as vscode.Uri),
+        ).rejects.toMatchObject({ code: "Unavailable" });
+    });
+});

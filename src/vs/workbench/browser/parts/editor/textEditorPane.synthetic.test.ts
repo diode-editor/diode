@@ -37,10 +37,10 @@ describe("TextEditorPane over a synthetic model", () => {
         pane.dispose();
     });
 
-    it("without an override the label is the whole path; only an untitled buffer is named by its basename", () => {
+    it("without an override a non-file resource is named by the basename of its path, as upstream", () => {
         const pane = syntheticPane();
 
-        expect(pane.label).toBe("/lib.jar/Lib.java");
+        expect(pane.label).toBe("Lib.java");
         pane.dispose();
     });
 

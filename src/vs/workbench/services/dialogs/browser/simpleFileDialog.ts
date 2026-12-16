@@ -73,6 +73,8 @@ export interface ISimpleFileDialogEnvironment {
 const FOLDER_ICON = codicon("folder");
 const FILE_ICON = codicon("file");
 
+const PATH_DOES_NOT_EXIST = "The path does not exist. Use ~ to go to your home directory.";
+
 /**
  * Port of upstream `SimpleFileDialog` (its terminal dialog, `files.simpleDialog.enable`).
  * Single-use: one show per instance, so state lives in fields without a reset.
@@ -243,8 +245,12 @@ export class SimpleFileDialog {
     private async handleValueChange(value: string): Promise<void> {
         try {
             // Typing further along a nonexistent path: no stat per keystroke
-            // (there is no highlight there, as the path leads to no row).
-            if (this.isBadSubpath(value) && !this.canTildaEscapeHatch(value)) return;
+            // (there is no highlight there, as the path leads to no row). The hint is shown again: a shorter
+            // value typed in between may have cleared it before its stat came back.
+            if (this.isBadSubpath(value) && !this.canTildaEscapeHatch(value)) {
+                this.update({ validationMessage: PATH_DOES_NOT_EXIST });
+                return;
+            }
             this.update({ validationMessage: undefined });
             // Highlight by the query line as it is now: text typed during the path check
             // is accounted for both here and in the handler of its own change.
@@ -327,7 +333,7 @@ export class SimpleFileDialog {
                 // No such directory. Remember the bad prefix: a user who typed a
                 // nonexistent path usually keeps typing it, and a stat per keystroke
                 // would be expensive.
-                this.update({ validationMessage: "The path does not exist. Use ~ to go to your home directory." });
+                this.update({ validationMessage: PATH_DOES_NOT_EXIST });
                 this.badPath = value;
                 return UpdateResult.InvalidPath;
             } else {

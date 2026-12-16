@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
 import { createFileSystemNamespace, SubprocessFileSystemProviders } from "./fileSystemNamespace.ts";
-import { FileSystemError, FileType, Uri } from "./vscodeTypes.ts";
+import { FilePermission, FileSystemError, FileType, Uri } from "./vscodeTypes.ts";
 
 const disk = (): ReturnType<typeof createNodeExtHostDisk>["fs"] => createNodeExtHostDisk().fs;
 let wfs: ReturnType<typeof createFileSystemNamespace>;
@@ -38,6 +38,42 @@ describe("FileSystemNamespace — writeFile", () => {
         await wfs.writeFile(uri(target), bytes);
         const read = await wfs.readFile(uri(target));
         expect(Buffer.from(read).equals(bytes)).toBe(true);
+    });
+});
+
+describe("FileSystemNamespace — stat permissions (upstream ExtHostConsumerFileSystem.stat)", () => {
+    function statWith(permissions: unknown) {
+        const providers = new SubprocessFileSystemProviders();
+        providers.register("memfs", {
+            onDidChangeFile: () => ({ dispose: () => undefined }),
+            stat: () => ({ type: FileType.File, ctime: 1, mtime: 2, size: 3, permissions }),
+        } as never);
+        return createFileSystemNamespace(disk(), providers).stat(Uri.parse("memfs:/a.txt") as never);
+    }
+
+    it("exactly Readonly reaches the extension, the other fields as the provider gave them", async () => {
+        await expect(statWith(FilePermission.Readonly)).resolves.toEqual({
+            type: FileType.File,
+            ctime: 1,
+            mtime: 2,
+            size: 3,
+            permissions: 1,
+        });
+    });
+
+    it.each([undefined, 0, 1 | 4, 2, "1"])("anything else (%s) reads as no permissions", async (permissions) => {
+        expect((await statWith(permissions)).permissions).toBeUndefined();
+    });
+
+    it("on file: no permissions, even for a file the OS won't let us write", async () => {
+        const target = path.join(tmpDir, "ro.txt");
+        fs.writeFileSync(target, "x");
+        fs.chmodSync(target, 0o444);
+
+        const s = await wfs.stat(uri(target));
+
+        expect(s.permissions).toBeUndefined();
+        expect(s.size).toBe(1);
     });
 });
 

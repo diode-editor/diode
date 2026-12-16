@@ -110,8 +110,8 @@
       "note": "A file is a live model without a tab; an explicit encoding rereads that model in it (a dirty one refuses, as upstream). untitled: uris as upstream, except that a relative or host uri has no path to write to: Ctrl+S and TextDocument.save ask through Save As."
     },
     "workspace.registerFileSystemProvider": {
-      "class": "B",
-      "note": "opens only as a diff side, not as a tab; folders work through workspace.fs"
+      "class": "A",
+      "note": "opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice"
     },
     "workspace.registerNotebookSerializer": {
       "class": "X",

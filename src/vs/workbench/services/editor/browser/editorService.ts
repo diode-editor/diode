@@ -25,11 +25,18 @@ import { ContextMenuControllerDIToken } from "../../../../editor/contrib/context
 import { hasDocumentFormatter } from "../../../../editor/contrib/format/format.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import { FileOperation, type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
+import {
+    FileOperation,
+    FileOperationResult,
+    type IFileService,
+    IFileServiceDIToken,
+    isFileOperationError,
+} from "../../../../platform/files/common/files.ts";
 import { FileService } from "../../../../platform/files/common/fileService.ts";
 import type { IFileWatcher } from "../../../../platform/files/common/iFileWatcher.ts";
 import { IFileWatcherDIToken } from "../../../../platform/files/common/iFileWatcherDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import { type ILabelService, LabelServiceDIToken } from "../../../../platform/label/common/label.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import type { ILogService } from "../../../../platform/log/common/iLogService.ts";
 import { ILogServiceDIToken } from "../../../../platform/log/common/iLogServiceDIToken.ts";
@@ -67,7 +74,7 @@ import type { IEditorGroupsService } from "../common/editorGroupsService.ts";
 import { EditorGroupsServiceDIToken } from "../common/editorGroupsService.ts";
 import type { IEditorSavedMeta, IEditorService, IOpenUriOptions, IUntitledOptions } from "../common/editorService.ts";
 import type { IVirtualDocumentSource } from "../common/iVirtualDocumentSource.ts";
-import { NULL_VIRTUAL_DOCUMENT_SOURCE } from "../common/iVirtualDocumentSource.ts";
+import { activateUnlessProvided, NULL_VIRTUAL_DOCUMENT_SOURCE } from "../common/iVirtualDocumentSource.ts";
 
 import { EditorCloseHandler } from "./editorCloseHandler.ts";
 import type { EditorGroup } from "./editorGroupModel.ts";
@@ -103,6 +110,16 @@ function describeError(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
 
+/** Upstream `textFileEditor.ts` names a missing resource in its own words; any other refusal speaks for itself. */
+function providedOpenFailure(error: unknown): string {
+    return isFileOperationError(error, FileOperationResult.NotFound)
+        ? "The editor could not be opened because the file was not found."
+        : describeError(error);
+}
+
+/** What a tab opens over: see {@link EditorService.openResolvedUri}. */
+type ResolvedContent = string | ITextFileModelReference | null;
+
 /** No reveal: the position comes from a tab where it was already visible. */
 function applyViewState(editor: TextEditorPane, viewState: ITextEditorViewState): void {
     editor.viewState.selections = [...viewState.selections];
@@ -124,6 +141,8 @@ function holdsFocus(view: IEditorPane["view"]): boolean {
     const active = view.getRoot()?.focusManager?.activeElement ?? null;
     return active?.getAncestorPath().includes(view) === true;
 }
+
+const NO_LABELS: Pick<ILabelService, "getUriBasenameLabel"> = { getUriBasenameLabel: () => undefined };
 
 /** Counterpart of upstream `EditorService`. Knows nothing of `EditorGroupComponent`: it subscribes to its own group. */
 export class EditorService extends Disposable implements IEditorService, IShutdownParticipant, IActivatable {
@@ -148,6 +167,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         ProductIconServiceDIToken,
         FileDialogServiceDIToken,
         IWorkspaceContextServiceDIToken,
+        LabelServiceDIToken,
     ] as const;
 
     public readonly editorGroups: IEditorGroupsService;
@@ -275,6 +295,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         // Without a host, Save As is cancelled: nothing is written to a path nobody chose.
         private readonly fileDialog: ISaveDialogService = NULL_SAVE_DIALOG_SERVICE,
         private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace"> | null = null,
+        // Without one, every tab keeps its own name.
+        private readonly labels: Pick<ILabelService, "getUriBasenameLabel"> = NO_LABELS,
     ) {
         super();
         this.register(
@@ -711,7 +733,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     }
 
     public async openTextDocumentWithoutEditor(uri: Uri, encoding?: string): Promise<boolean> {
-        if (uri.scheme !== "file") return false;
+        // Out of scope: an explicit encoding for a provider resource (BOM, otherwise utf-8, as `openProvided`).
+        if (uri.scheme !== "file") return this.holdProvided(uri);
         try {
             if (!(await this.files.stat(uri)).isFile) return false;
         } catch {
@@ -731,6 +754,22 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
 
     public holdFileModel(uri: Uri): TextFileModel | null {
         return uri.scheme === "file" ? this.holdFile(uri) : null;
+    }
+
+    /**
+     * Upstream `$tryOpenDocument` on a provider scheme: the model the tabs share, held like a file's; unreadable or
+     * without a provider — `false`.
+     */
+    private async holdProvided(uri: Uri): Promise<boolean> {
+        let reference: ITextFileModelReference;
+        try {
+            reference = await this.textFileModels.acquireProvided(uri);
+        } catch {
+            return false;
+        }
+        this.fileModelsWithoutEditor.add(reference);
+        this.fireEditorsChanged();
+        return true;
     }
 
     private holdFile(uri: Uri): TextFileModel {
@@ -826,13 +865,42 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             this.openUntitledWithoutEditor(untitled, options);
             return Promise.resolve();
         }
-        return this.openVirtualUri(uri, options);
+        return this.openExtensionUri(uri, options);
     }
 
-    /** `content`: `null` for a file from disk or an already open tab, a string for a fresh non-disk resource. */
+    /**
+     * Upstream `TextModelResolverService`: a file system provider wins over a content provider; a scheme with neither
+     * activates `onFileSystem:<scheme>`, waits for it and is resolved once more.
+     */
+    private async openExtensionUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
+        await activateUnlessProvided(this.files, this.virtualDocumentSource, uri);
+        if (this.files.hasProvider(uri)) return this.openProvidedUri(uri, options);
+        if (this.virtualDocumentSource.canProvide(uri.scheme)) return this.openVirtualUri(uri, options);
+        this.reportOpenFailed(uri, `no file system provider for scheme "${uri.scheme}"`);
+    }
+
+    /**
+     * A resource of an extension's file system provider opens as a file (upstream `FileEditorInput`), over the model
+     * that diff sides and `openTextDocument` share. Unreadable means no tab: the user gets the reason.
+     */
+    private async openProvidedUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
+        let reference: ITextFileModelReference;
+        try {
+            reference = await this.textFileModels.acquireProvided(uri);
+        } catch (error) {
+            this.reportOpenFailed(uri, providedOpenFailure(error));
+            return;
+        }
+        this.openResolvedUri(uri, reference, options);
+    }
+
+    /**
+     * `content`: `null` for a file from disk or an already open tab, a string for a fresh non-disk resource, a model
+     * reference for a provider resource (handed over to the tab, or released when the tab is already there).
+     */
     private openResolvedUri(
         uri: Uri,
-        content: string | null,
+        content: ResolvedContent,
         { focus = true, group: where, viewState, preview = false }: IOpenUriOptions,
     ): void {
         // Identity is the whole resource within the group, not the basename.
@@ -845,7 +913,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     private openInResolvedGroup(
         group: EditorGroup,
         uri: Uri,
-        content: string | null,
+        content: ResolvedContent,
         {
             focus,
             viewState,
@@ -857,16 +925,18 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         const asPreview = preview && this.isPreviewEnabled();
         const existingIndex = group.findPaneIndex(uri);
         if (existingIndex >= 0) {
+            // Opened by another call while this one was reading the resource: the tab holds its own reference.
+            if (content !== null && typeof content !== "string") content.dispose();
             // A repeat non-preview open pins the tab (upstream: doOpenEditor).
             if (!asPreview) group.pinPane(group.getPanes()[existingIndex]);
             group.activateTab(existingIndex, { focus });
         } else {
             // The tab owns a reference to the model, not the model itself.
             let editor: TextEditorPane;
-            if (content !== null) {
+            if (typeof content === "string") {
                 editor = this.createVirtualPane(uri, content);
             } else {
-                const ref = this.textFileModels.acquire(uri);
+                const ref = content ?? this.textFileModels.acquire(uri);
                 editor = this.paneBuilder.build(
                     ref.model,
                     ref,
@@ -909,16 +979,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         return group !== undefined && group.findPaneIndex(uri) >= 0;
     }
 
-    /**
-     * The scheme may have no provider, or it may refuse or break; in every case the user
-     * must see why nothing opened ({@link onDidFailOpen}).
-     */
+    /** The content provider may refuse or break: the user must see why nothing opened ({@link onDidFailOpen}). */
     private async openVirtualUri(uri: Uri, options: IOpenUriOptions): Promise<void> {
         const source = this.virtualDocumentSource;
-        if (!source.canProvide(uri.scheme)) {
-            this.reportOpenFailed(uri, `no content provider is registered for the "${uri.scheme}:" scheme`);
-            return;
-        }
         let content: string | null;
         try {
             content = await source.provide(uri);
@@ -939,7 +1002,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
      */
     public canRestore(uri: Uri): boolean {
         if (uri.scheme === "file" || uri.scheme === "untitled") return true;
-        return this.extensionDocumentSource.canProvide(uri.scheme);
+        return this.files.hasProvider(uri) || this.extensionDocumentSource.canProvide(uri.scheme);
     }
 
     /** A resource that isn't open gets no tab: the user didn't ask for one. A provider failure only goes to the log: the refresh is in the background. */
@@ -1190,6 +1253,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             return (await this.saveUntitledEditors([editor])) ? editor.uri : undefined;
         const target = editor ?? this.fileModelsWithoutEditor.models().find((model) => model.uri.toString() === key);
         if (target === undefined) return undefined;
+        // Upstream: saving a read-only model writes nothing and reports `false`.
+        const model = target instanceof TextEditorPane ? target.model : target;
+        if (model.isReadonlyByStat) return undefined;
         return (await this.trySave(target)) === "saved" ? target.uri : undefined;
     }
 
@@ -1324,7 +1390,15 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         return this.closeEditors(group, [...group.getPanes()].reverse());
     }
 
+    /**
+     * Upstream `FileEditorInput.getName` → `labelService.getUriBasenameLabel`: an extension's
+     * `resourceLabelFormatters` name the text tabs of its scheme (GitLens: `a.ts (1a2b3c4)`). A label the pane was
+     * given (a side of a `git:` diff) stands.
+     */
     public displayName(editor: IEditorPane): string {
+        if (isTextEditorPane(editor) && editor.labelOverride === null) {
+            return this.labels.getUriBasenameLabel(editor.uri) ?? editor.label;
+        }
         return editor.label;
     }
 

@@ -916,14 +916,24 @@ describe("WorkspaceNamespace — registerFileSystemProvider", () => {
     it("host stat request: provider metadata; FileNotFound gives null, other errors reject", async () => {
         const { stub, workspace } = makeCtx();
         let failure: Error | null = null;
+        let permissions: unknown = 1;
         workspace.registerFileSystemProvider("rw", {
             ...provider("x"),
             stat: () => {
                 if (failure !== null) throw failure;
-                return { type: 1, ctime: 2, mtime: 3, size: 4, permissions: 1 };
+                return { type: 1, ctime: 2, mtime: 3, size: 4, permissions, extra: true };
             },
         } as never);
 
+        // Upstream `_asIStat`: Readonly reaches the core, so the tab of the file opens read-only.
+        await expect(stub.callRequest("workspace.fs.stat", { uri: "rw:/a" })).resolves.toEqual({
+            type: 1,
+            ctime: 2,
+            mtime: 3,
+            size: 4,
+            permissions: 1,
+        });
+        permissions = 1 | 4;
         await expect(stub.callRequest("workspace.fs.stat", { uri: "rw:/a" })).resolves.toEqual({
             type: 1,
             ctime: 2,

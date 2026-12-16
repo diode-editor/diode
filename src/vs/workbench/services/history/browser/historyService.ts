@@ -24,8 +24,8 @@ export interface IHistoryEditorSource {
     getActiveEditor(): IHistoryEditor | null;
     openUri(uri: Uri, options?: { focus?: boolean }): void;
     /**
-     * A non-disk resource only while a content provider serves its scheme
-     * (`jdt:`); history records nothing else, since it could not go back there.
+     * A non-disk resource only while a provider serves its scheme (a content provider's `jdt:`, a file system
+     * provider's `memfs:`); history records nothing else, since it could not go back there.
      */
     canRestore(uri: Uri): boolean;
     onActiveEditorChanged(listener: (editor: IHistoryEditor | null) => void): IDisposable;
@@ -308,12 +308,13 @@ export class HistoryService extends Disposable implements IWorkbenchContribution
     }
 
     /**
-     * A closed file tab stays in history: Back reopens it, as in VS Code.
-     * Drops a file deleted from disk (it would open an empty buffer) and a closed
+     * A closed tab stays in history while something can open it again (a file, a provider's resource): Back reopens
+     * it, as in VS Code. Drops a file deleted from disk (it would open an empty buffer) and a closed
      * `untitled:`, on which `openUri` throws.
      */
     private isReachable(entry: IHistoryEntry): boolean {
         if (entry.uri.scheme === "file") return fs.existsSync(entry.uri.fsPath);
+        if (entry.uri.scheme !== "untitled" && this.source.canRestore(entry.uri)) return true;
         return this.groups.groups.some((group) =>
             group.getPanes().some((pane) => pane.uri.toString() === entry.uri.toString()),
         );

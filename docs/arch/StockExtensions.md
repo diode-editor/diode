@@ -636,6 +636,17 @@
 
 - **`timonwong.shellcheck`** (#970) — прокси на сток Open VSX 0.48.4. Гейт `engines.diode: ">=0.12.8"`: нужны ссылки в редакторе (#953) и правки этой задачи из коммитов после тега 0.12.7. `shellcheck.runtime: "auto"` на десктопе — это `native`, сам на wasm не падает: без бинаря расширение пишет `The shellcheck program was not found`, кнопка `Try experimental WebAssembly` тоста переключает настройку. При первом запуске этот тост стоит в очереди за `What's New` (тосты идут по одному), редактор живёт. `Apply fix` расширение отдаёт, только если запрошенный диапазон лежит внутри диагностики, поэтому `Ctrl+.` шлёт точное выделение, как `CodeActionOracle`, а если под кареткой исправлений нет, они добираются запросом `only: quickfix` с конца ближайшего маркера строки (`includeNearbyQuickFixes` эталона, но он спрашивает у всех маркеров, и настройки у нас нет). `support: partial`: нет walkthrough (сниппеты предлагаются в попапе, #1293) — кнопка `See What's New` только пишет в лог `command "workbench.action.openWalkthrough" not found`. С `shellcheck.markdownDiagnostics` hover под диагностикой показывает и блок расширения: `stripMarkdown` срезает HTML-теги (`supportHtml` до UI не доходит и не нужен), иконки `codicon` и цвета не рисуются (#1021). `Show wiki` и ссылка в `# shellcheck disable=` идут через внешний открыватель: браузер, а без графической сессии тост с адресом. Клика по коду в Problems нет: `Diagnostic.code.target` до панели не доезжает. Hover открывается командой (`Ctrl+K Ctrl+U`), наведения мышью в редакторе нет. Смоук — wasm, без внешнего инструмента: undercurl, код в Problems, hover с `markdownDiagnostics` без тегов, `Apply fix`, диагностика при наборе, `Disable`, ссылка, модальный диалог.
 - **`waderyan.gitblame`** (#1234, сайт#61) — прокси на сток Open VSX 13.1.0: 14.0 требует `vscode >=1.138`, последний совместимый с нашим 1.127 — 13.1. Гейт `engines.diode: ">=0.19.1"`. Расширение встаёт по `onFileSystem:file` (его `workspaceContains:**/.git/HEAD` прячет дефолтный `files.exclude`, в эталоне так же) и ищет git через `git.path`: дефолт обязан быть `null`, как в эталоне — на пустой строке `?? "git"` не срабатывал, и расширение звало пустую команду («Not in a git repository»). С `gitblame.inlineMessageEnabled` blame текущей строки стоит после неё (пустой диапазон на столбце `MAX_SAFE_INTEGER`, `after` + MarkdownString `hoverMessage`); Show Hover (`Ctrl+K Ctrl+U`) с кареткой в конце строки показывает ховер — по умолчанию строку `git blame`, с `gitblame.extendedHoverInformation: "inline"` — коммит, автора и время. `<br>` между строками ховера срезается вместе с тегами, и строки склеиваются (рендеринга markdown нет). Мышиного ховера нет. Сьют — `e2e/gitBlameStock.test.ts`.
+- **`eamodio.gitlens`** (#1410, сайт#99) — прокси на сток Open VSX 19.7.0: сборки `2026.12.*` там — pre-release, 19.7.0 —
+  последний релиз. Гейт `engines.diode: ">=0.22.2"`: нужны вкладка ресурса провайдера (#1407) и имя из
+  `resourceLabelFormatters` (#1410). `support: partial`. Работают blame текущей строки после неё и в статус-баре,
+  полосы и blame в гуттере и «GitLens: Open File at Revision...»: quick pick коммитов файла, выбор открывает
+  `gitlens:` ресурс (провайдер `isReadonly`) вкладкой только для чтения рядом с рабочей копией. Имя вкладки
+  `a.ts (1a2b3c4)` — из `contributes.resourceLabelFormatters` (`${path} (${query.ref})`, `tildify`), иконка — по
+  имени файла. Не работают webview: Commit Graph, Home, Launchpad, Commit Details, Inspect, Visual File History —
+  на открытии тост «webviews can't be shown in the terminal». GitLens CLI (`gk`) не ставится («CLI is not
+  installed» в логе), на редактор это не влияет. Смоук и сценарий-демо `gitlensRevisionTab` — палитрой, как
+  пользователь: Open File at Revision → первый коммит → вкладка `a.ts (<sha7>)` с текстом первого коммита, набор в
+  ней отказан; общий ход — `e2e/helpers/gitlensFixture.ts`.
 - **`maptz.regionfolder`** — на Open VSX не опубликован, немодифицированный vsix перевыложен в
   `artifacts/` реестра (`kind: "proxy-hosted"`, MIT).
 
@@ -779,6 +790,20 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
   `json/schemaAssociations` схемы внутри корней, которых нет на диске, и пишет одну строку в канал
   `JSON Language Server`. Цена: такие схемы builtin'ов молча не работают (сейчас — подсказки
   `contributes.html.customData`).
+- **`contributes.jsonValidation` расширений** (#1413). Механизм — клиент эталона: ассоциации из
+  `extensions.allAcrossExtensionHosts[].packageJSON`, пересчёт на `extensions.onDidChange`. Наша часть —
+  `onDidChange` стреляет на любую дельту каталога (id, корень, версия — `extensionsNamespace.ts`), как эталонный
+  `deltaExtensions`: обновление тем же id подменяет схему. Установка и удаление в приложении, как у любого
+  расширения, вступают после Reload Window; в хосте регистрация на лету схему приносит и уносит (герметичный тест).
+  Проверены на стоке (`extensionHost.jsonLsp.stockJsonValidation.test.ts`, скип в оффлайне):
+  `DavidAnson.vscode-markdownlint` (`.markdownlint.json`, `./`-схема), `esbenp.prettier-vscode` (`.prettierrc`,
+  схема со schemastore), `detachhead.basedpyright` (`pyrightconfig.json`); `Anthropic.claude-code`
+  (`.claude/settings.json`) — кейс в `e2e/claudeCode.test.ts`.
+- **Ключи настроек редактора — только в своих файлах.** `diode-settings` подсказывает их (и launch-ключи внутри
+  настроек) в `**/User/settings.json`, `**/User/profiles/*/settings.json`, `**/.diode/settings.json`,
+  `**/.vscode/settings.json` (как схема ядра эталона из `configuration-editing`) и `**/*.code-workspace`. Чужой
+  `settings.json` (`.claude/settings.json`) получает только схему своего расширения; `Unknown Configuration
+  Setting` ядро и так ставит только своим файлам (`diagnosticsService.ts`, точное сравнение ресурса).
 - **Схемы ядра — нет (решение (а)).** `vscode://schemas/…` и `vscode://schemas-associations` ядро не отдаёт: на
   `settings.json`/`keybindings.json`/`launch.json`/`tasks.json` сервер работает без схемы — комментарии разрешены
   (`jsonc`), висячая запятая — предупреждение `Trailing comma` (в эталоне её глушит схема ядра), неизвестные ключи
@@ -795,7 +820,8 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
 - **Тесты** — `extensionHost.jsonLsp*.test.ts` против собранного сервера (`src/TestUtils/JsonLanguageFeaturesHarness.ts`):
   completion/hover/диагностика по `$schema` и `json.schemas`, `json`/`jsonc`, метасхема, http-схема с локального
   сервера теста и её кэш после перезапуска, недоверенный домен, формат и `keepLines`, символы, свёртка, цвета,
-  `json.sort`, `package.json` и `settings.json`; демо — `e2e/scenarios/json-language-features.scenario.ts`.
+  `json.sort`, `package.json` и `settings.json`, `jsonValidation` расширения-фикстуры (`./` и http-схема,
+  `fileMatch` с `**/` и `!`, установка/удаление/обновление на лету); демо — `e2e/scenarios/json-language-features.scenario.ts`.
 
 ## TypeScript: встроенный `diode-lsp-typescript` (typescript-language-server)
 

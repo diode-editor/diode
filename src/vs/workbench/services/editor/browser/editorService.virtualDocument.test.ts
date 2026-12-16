@@ -125,6 +125,17 @@ describe("EditorService.openUri — non-disk resources", () => {
         service.dispose();
     });
 
+    it("two opens racing over one resource give one tab, and neither rejects", async () => {
+        const service = createEditorService();
+        service.virtualDocumentSource = makeSource("demo", () => Promise.resolve("x\n"));
+        const uri = Uri.parse("demo:///a");
+
+        await Promise.all([service.openUri(uri), service.openUri(uri)]);
+
+        expect(service.editorGroups.activeGroup.editorCount).toBe(1);
+        service.dispose();
+    });
+
     it("a tab of the resource in another group is not reused: the new group asks the provider itself", async () => {
         const service = createEditorService();
         const provide = vi
@@ -155,7 +166,7 @@ describe("EditorService.openUri — non-disk resources", () => {
 
         expect(service.editorGroups.activeGroup.editorCount).toBe(0);
         expect(failures).toHaveLength(1);
-        expect(failures[0].reason).toContain('no content provider is registered for the "jdt:" scheme');
+        expect(failures[0].reason).toContain('no file system provider for scheme "jdt"');
         service.dispose();
     });
 
@@ -168,7 +179,7 @@ describe("EditorService.openUri — non-disk resources", () => {
         await service.openUri(Uri.parse("class:///Foo.class"));
 
         expect(service.editorGroups.activeGroup.editorCount).toBe(0);
-        expect(failures).toEqual(['no content provider is registered for the "class:" scheme']);
+        expect(failures).toEqual(['no file system provider for scheme "class"']);
         service.dispose();
     });
 
@@ -267,7 +278,7 @@ describe("EditorService.openUri — non-disk resources", () => {
 
         await service.openUri(Uri.parse("jdt:///Foo.java"));
 
-        expect(logged).toEqual(['cannot open jdt:/Foo.java: no content provider is registered for the "jdt:" scheme']);
+        expect(logged).toEqual(['cannot open jdt:/Foo.java: no file system provider for scheme "jdt"']);
         service.dispose();
     });
 

@@ -61,6 +61,13 @@ import {
     writeTailwindProject,
 } from "../helpers/tailwindFixture.ts";
 import { GRAPHQL_ID, GRAPHQL_SAMPLE_DIR } from "../helpers/graphqlFixture.ts";
+import {
+    expectRevisionReadOnly,
+    GITLENS_ID,
+    openFirstRevision,
+    SECOND_TEXT,
+    writeGitlensRepo,
+} from "../helpers/gitlensFixture.ts";
 import { ASTRO_ID, ASTRO_SAMPLE_DIR } from "../helpers/astroFixture.ts";
 import { MDX_ID, MDX_SAMPLE_DIR } from "../helpers/mdxFixture.ts";
 import { HARDHAT_SOLIDITY_ID, writeHardhatProject } from "../helpers/hardhatFixture.ts";
@@ -2620,6 +2627,34 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await session.key("Enter");
                 await typeVimKeys(session, "n");
                 await session.waitForText((t) => t.includes("match 2 of 2"));
+            } finally {
+                await app.dispose();
+            }
+        },
+    },
+    {
+        // kind: "proxy-openvsx": stock GitLens. "Open File at Revision..." opens the file at a commit as a read-only
+        // tab of its `gitlens:` file system provider, named by its `contributes.resourceLabelFormatters`.
+        id: GITLENS_ID,
+        expectFiles: ["package.json", "dist/gitlens.js"],
+        timeoutMs: 180_000,
+        run: async (ctx) => {
+            const repo = join(ctx.root, "gitlens-repo");
+            const firstSha = writeGitlensRepo(repo);
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [repo, join(repo, "a.ts")],
+                cols: 120,
+            });
+            const { session } = app;
+            try {
+                await session.waitForText((t) => t.includes(SECOND_TEXT), { timeoutMs: 40_000 });
+                await session.waitForReady();
+                await openFirstRevision(session, firstSha);
+                // The working copy keeps its own tab and name.
+                await session.waitForText((t) => /\ba\.ts ×/.test(t));
+                await expectRevisionReadOnly(session);
             } finally {
                 await app.dispose();
             }

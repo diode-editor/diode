@@ -122,7 +122,7 @@ describe("TextFileModel.openFile — scheme gate", () => {
         await expect(service.openUri(REVISION_URI)).resolves.toBeUndefined();
 
         expect(service.editorGroups.activeGroup.editorCount).toBe(0);
-        expect(failures).toEqual(['git: no content provider is registered for the "git:" scheme']);
+        expect(failures).toEqual(['git: no file system provider for scheme "git"']);
         service.dispose();
     });
 });

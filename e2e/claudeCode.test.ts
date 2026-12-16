@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { StyleFlags } from "@tuidom/core/common/styleFlags";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { MARKETPLACE_OFFLINE } from "../src/TestUtils/marketplaceEnv.ts";
@@ -27,6 +28,8 @@ import { waitUntil } from "./helpers/waitFor.ts";
 
 const MAIN_TS = 'const reply: number = "hi";\nexport { reply };\n';
 const PROPOSED_TS = 'const reply: string = "hello";\nexport { reply };\n';
+/** A boolean in the extension's settings schema: `1` is a schema error. */
+const CLAUDE_SETTINGS = '{\n  "respectGitignore": 1\n}\n';
 const CHECK = "\u{eab2}";
 const DISCARD = "\u{eae2}";
 
@@ -41,7 +44,11 @@ describe.skipIf(process.platform === "win32" || process.platform === "darwin" ||
         beforeAll(async () => {
             await getBinaryPath();
             app = await startHeadlessApp({
-                files: { "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }), "main.ts": MAIN_TS },
+                files: {
+                    "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }),
+                    "main.ts": MAIN_TS,
+                    ".claude/settings.json": CLAUDE_SETTINGS,
+                },
                 installVsix: [CLAUDE_CODE_ID],
                 // A workspace folder and a file in it — like a project where `claude` is run.
                 open: [".", "main.ts"],
@@ -216,6 +223,50 @@ describe.skipIf(process.platform === "win32" || process.platform === "darwin" ||
                 // Typing before the prompt isn't lost: the pty buffers it, the shell reads it once it starts.
                 await app.session.sendText('echo "sse=$CLAUDE_CODE_SSE_PORT"\r');
                 await app.session.waitForText((t) => t.includes(`sse=${String(lock.port)}`), { timeoutMs: 15_000 });
+            },
+        );
+
+        it(
+            ".claude/settings.json: the extension's jsonValidation schema completes and marks, editor keys stay out",
+            { timeout: 120_000 },
+            async () => {
+                await app.session.executeCommand("workbench.action.quickOpen", ".claude/settings.json");
+                await app.session.waitForText((t) => t.includes("settings.json"));
+                await app.session.sendKey("Enter");
+                await app.session.waitForText((t) => t.includes('"respectGitignore": 1'));
+
+                // `1` against `"type": "boolean"` of claude-code-settings.schema.json.
+                const marked = await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => frame.cells.some((cell) => (cell.style & StyleFlags.Undercurl) !== 0),
+                    { describe: "undercurl from the Claude Code settings schema", timeoutMs: 60_000, intervalMs: 500 },
+                );
+                const squiggle = marked.cells.findIndex((cell) => (cell.style & StyleFlags.Undercurl) !== 0);
+                expect(frameToText(marked).split("\n")[Math.floor(squiggle / marked.cols)]).toContain(
+                    '"respectGitignore": 1',
+                );
+
+                // A new key: the schema's `permissions`, none of the editor's settings.
+                await app.session.key("Ctrl+End");
+                await app.session.key("ArrowUp");
+                await app.session.key("ArrowUp");
+                await app.session.key("End");
+                await app.session.sendText(",");
+                await app.session.key("Enter");
+                // `"` opens the completion at a key position, as the user types it.
+                await app.session.key('"');
+                await app.session.waitForNode("#suggestWidget", { timeoutMs: 20_000 });
+                await app.session.sendText("permi");
+                await app.session.waitForText((t) => t.includes("permissions"), { timeoutMs: 20_000 });
+                await app.session.key("Escape");
+                for (let i = 0; i < "permi".length; i++) await app.session.key("Backspace");
+                // `editorMode` is the schema's; diode-settings' `editor.*` would match the same prefix just as well.
+                await app.session.sendText("editor");
+                await app.session.key("Ctrl+Space");
+                const frame = frameToText(
+                    await app.session.waitForText((t) => t.includes("editorMode"), { timeoutMs: 20_000 }),
+                );
+                expect(frame).not.toContain("editor.");
             },
         );
     },

@@ -99,7 +99,7 @@ export class TabSwitcherComponent extends Component implements IContextKeyContri
     private show(state: MruCycleState): void {
         const labels = computeTabLabels(state.panes, (pane) => this.editorService.displayName(pane));
         const items: TabSwitcherItem[] = state.panes.map((pane, index) => {
-            const fi = this.icons.fileIcon(this.editorService.displayName(pane));
+            const fi = this.icons.fileIcon(pane.label);
             return {
                 icon: fi?.icon,
                 iconColor: fi?.color,

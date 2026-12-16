@@ -7,10 +7,12 @@ import { Uri } from "../../../../base/common/uri.ts";
 import type { IEditorPane } from "./iEditorPane.ts";
 import { computeTabLabels, DELETED_TAB_SUFFIX } from "./tabLabels.ts";
 
+/** A path is a file; anything with a scheme (`memfs:/x/a.ts`) is that resource. */
 function pane(uriPath: string): IEditorPane {
+    const uri = uriPath.startsWith("/") ? Uri.file(uriPath) : Uri.parse(uriPath);
     return {
-        uri: Uri.file(uriPath),
-        label: uriPath.split("/").pop() ?? uriPath,
+        uri,
+        label: uri.path.split("/").pop() ?? uriPath,
         view: {} as TUIElement,
         isModified: false,
         readOnly: false,
@@ -46,6 +48,20 @@ describe("computeTabLabels — disambiguating same-name files by the minimal pat
         // Without filter(Boolean), dirname("/") would yield [""] and "/m/n" ["", "m", "n"],
         // giving the suffixes a leading separator.
         expect(labels("/n/a.ts", "/m/n/a.ts")).toEqual(["a.ts — n", "a.ts — m/n"]);
+    });
+});
+
+describe("computeTabLabels — resources of other schemes", () => {
+    it("same-named resources of an extension's file system are told apart by their folders, like files", () => {
+        expect(labels("memfs:/folder/a.txt", "memfs:/other/a.txt")).toEqual(["a.txt — folder", "a.txt — other"]);
+    });
+
+    it("a resource whose whole path matches a file's carries its scheme in the suffix", () => {
+        expect(labels("/x/a.txt", "memfs:/x/a.txt")).toEqual(["a.txt — x", "a.txt — memfs:/x"]);
+    });
+
+    it("same-named untitled buffers without folders keep the bare name", () => {
+        expect(labels("untitled:a.txt", "untitled:a.txt")).toEqual(["a.txt", "a.txt"]);
     });
 });
 

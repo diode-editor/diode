@@ -1,4 +1,5 @@
 import type { Uri } from "../../../../base/common/uri.ts";
+import type { IFileService } from "../../../../platform/files/common/files.ts";
 
 /**
  * Non-disk resources whose text comes from an extension provider
@@ -20,3 +21,15 @@ export const NULL_VIRTUAL_DOCUMENT_SOURCE: IVirtualDocumentSource = {
     canProvide: () => false,
     provide: () => Promise.resolve(null),
 };
+
+/**
+ * Upstream `TextModelResolverService`: a scheme with neither a file system provider nor a content provider activates
+ * `onFileSystem:<scheme>` and waits for it, so the caller resolves the resource once more after it.
+ */
+export async function activateUnlessProvided(
+    files: IFileService,
+    virtual: IVirtualDocumentSource,
+    uri: Uri,
+): Promise<void> {
+    if (!files.hasProvider(uri) && !virtual.canProvide(uri.scheme)) await files.activateProvider(uri.scheme);
+}

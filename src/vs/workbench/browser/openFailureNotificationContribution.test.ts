@@ -25,15 +25,13 @@ describe("OpenFailureNotificationContribution", () => {
 
         editors.failures.fire({
             uri: Uri.parse("jdt:///Foo.java"),
-            reason: 'no content provider is registered for the "jdt:" scheme',
+            reason: 'no file system provider for scheme "jdt"',
         });
 
         const shown = notifications.passive();
         expect(shown).toHaveLength(1);
         expect(shown[0].severity).toBe("error");
-        expect(shown[0].message).toBe(
-            `Unable to open 'jdt:/Foo.java': no content provider is registered for the "jdt:" scheme`,
-        );
+        expect(shown[0].message).toBe(`Unable to open 'jdt:/Foo.java': no file system provider for scheme "jdt"`);
         expect(shown[0].items).toEqual([]);
         expect(shown[0].modal).toBe(false);
 
