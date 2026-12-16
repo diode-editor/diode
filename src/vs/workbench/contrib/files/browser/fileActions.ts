@@ -120,11 +120,17 @@ async function saveDirtyEditorsOfGroups(accessor: ServiceAccessor, groups: reado
     accessor.get(WorkbenchContextKeysDIToken).update();
 }
 
-async function saveEditor(accessor: ServiceAccessor, editor: TextEditorPane): Promise<void> {
+async function saveEditor(
+    accessor: ServiceAccessor,
+    editor: TextEditorPane,
+    options?: { overwrite?: boolean },
+): Promise<void> {
+    // Upstream `TextFileEditorModel.save`: a read-only editor writes nothing and asks nothing.
+    if (editor.readOnly) return;
     const editorService = accessor.get(EditorServiceDIToken);
     let outcome: SaveOutcome;
     try {
-        outcome = await editor.save();
+        outcome = await editor.save(options);
     } catch (error) {
         // Upstream `genericSaveError`: the tab stays dirty, the reason is the file service's.
         accessor.get(NotificationServiceDIToken).show({
@@ -153,8 +159,9 @@ async function saveEditor(accessor: ServiceAccessor, editor: TextEditorPane): Pr
                 defaultButton: "cancel",
             },
             {
+                // The same path: a refused write is shown, not lost.
                 onConfirm: () => {
-                    void editor.save({ overwrite: true });
+                    void saveEditor(accessor, editor, { overwrite: true });
                 },
             },
         );
