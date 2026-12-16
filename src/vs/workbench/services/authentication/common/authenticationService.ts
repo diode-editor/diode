@@ -7,7 +7,7 @@ import { Disposable, type IDisposable, toDisposable } from "../../../../base/com
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import { ON_AUTHENTICATION_REQUEST_PREFIX } from "../../extensions/common/activationEvents.ts";
-import type { IExtensionService } from "../../extensions/common/extensions.ts";
+import { ActivationKind, type IExtensionService } from "../../extensions/common/extensions.ts";
 
 import {
     type AuthenticationSession,
@@ -142,6 +142,13 @@ export class AuthenticationService extends Disposable {
             const cancelled = whenCancelled(cancellation, subscriptions);
             const activation = this.activate(`${ON_AUTHENTICATION_REQUEST_PREFIX}${id}`);
             await Promise.race([activation, registered, cancelled]);
+            // Deviation from upstream: upstream ships a built-in `github` provider, Diode doesn't. A silent
+            // `getSession("github")` (vscode-buf before its release download, under its own 5 s fetch
+            // timeout) must not wait for a provider nobody declares: an undeclared one registers in
+            // `activate()`, which has finished here.
+            if (!this.providers.has(id) && !this.declared.some((provider) => provider.id === id)) {
+                throw new Error(`No authentication provider '${id}' is currently registered.`);
+            }
             // Settled at once when the activation already registered it.
             await Promise.race([raceTimeout(registered, PROVIDER_REGISTRATION_TIMEOUT_MS), cancelled]);
             const provider = this.providers.get(id);
@@ -172,5 +179,7 @@ export function bindExtensionAuthentication(
             },
         ),
     );
-    authentication.setActivator((event) => extensions.activateByEvent(event));
+    // Immediate, as upstream `doGetSession`: an extension asks for a session from its own `activate()`, which the
+    // startup activations wait for (vscode-buf in `onLanguage:proto`).
+    authentication.setActivator((event) => extensions.activateByEvent(event, ActivationKind.Immediate));
 }

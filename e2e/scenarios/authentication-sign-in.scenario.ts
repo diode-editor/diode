@@ -18,7 +18,10 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Auth Demo: Sign In"));
         await editor.sendKey("Enter");
 
-        await editor.waitForText((t) => t.includes("wants to sign in using Demo Cloud"), { timeoutMs: 20_000 });
+        // The modal wraps its message: the provider's label lands on the next line.
+        await editor.waitForText((t) => t.includes("wants to sign in using") && t.includes("Demo Cloud."), {
+            timeoutMs: 20_000,
+        });
         await editor.capture("consent");
         await editor.sendKey("Enter");
 

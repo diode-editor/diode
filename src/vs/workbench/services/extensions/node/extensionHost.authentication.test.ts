@@ -203,6 +203,15 @@ describe("ExtensionHost — vscode.authentication between a provider extension a
         });
     });
 
+    it("a provider nobody declares or registers rejects at once: vscode-buf asks `github` under a 5 s fetch timeout", async () => {
+        const { harness } = await start();
+        const begin = performance.now();
+        await expect(getSession(harness, "github", [], { createIfNone: false })).resolves.toEqual({
+            error: "No authentication provider 'github' is currently registered.",
+        });
+        expect(performance.now() - begin).toBeLessThan(2000);
+    });
+
     it("a provider failure reaches the consumer as its own text", async () => {
         const { harness } = await start();
         await harness.host.activateByEvent("onAuthenticationRequest:test.auth");

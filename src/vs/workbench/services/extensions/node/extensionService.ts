@@ -1,7 +1,7 @@
 import { mark } from "../../../../base/common/performance.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
-import type { IExtensionService } from "../common/extensions.ts";
+import { ActivationKind, type IExtensionService } from "../common/extensions.ts";
 
 import type { IDeclarativeExtension, IExtensionRegistrationEnv } from "./extensionRegistration.ts";
 import { toDeclarativeExtension, toExtensionRegistration } from "./extensionRegistration.ts";
@@ -26,6 +26,7 @@ export interface IExtensionActivationHost {
 export class ExtensionService implements IExtensionService {
     private readonly requested: string[] = [];
     private barrierOpen = false;
+    private registered = false;
     private openBarrier!: () => void;
     private readonly barrier = new Promise<void>((resolve) => {
         this.openBarrier = resolve;
@@ -47,8 +48,10 @@ export class ExtensionService implements IExtensionService {
         return this.barrier;
     }
 
-    public activateByEvent(event: string): Promise<void> {
-        if (this.barrierOpen) return this.host.activateByEvent(event);
+    public activateByEvent(event: string, kind = ActivationKind.Normal): Promise<void> {
+        if (this.barrierOpen || (this.registered && kind === ActivationKind.Immediate)) {
+            return this.host.activateByEvent(event);
+        }
         if (!this.requested.includes(event)) this.requested.push(event);
         return this.barrier;
     }
@@ -76,6 +79,7 @@ export class ExtensionService implements IExtensionService {
                 this.logger.error(`${ext.id}: failed to register${ext.isBuiltin ? " (builtin)" : ""}`, err);
             }
         }
+        this.registered = true;
         mark("main:extensions-registered");
         const eager = Promise.all([
             this.activateEager(),

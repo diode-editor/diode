@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { enablePerformanceMarks, getMarks, resetPerformanceMarks } from "../../../../base/common/performance.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
+import { ActivationKind } from "../common/extensions.ts";
 
 import type { IDeclarativeExtension, IExtensionRegistrationEnv } from "./extensionRegistration.ts";
 import type { IExtensionActivationHost } from "./extensionService.ts";
@@ -141,6 +142,41 @@ describe("ExtensionService", () => {
             "onLanguage:json",
             "onStartupFinished",
         ]);
+    });
+
+    it("Immediate after registration goes to the host at once, while a startup activation holds the barrier", async () => {
+        // vscode-buf asks `getSession` in its `activate()` (onLanguage:proto, replayed before the barrier opens):
+        // waiting for the barrier would wait for itself.
+        const host = new FakeHost();
+        const held = deferred();
+        host.held.set("onLanguage:proto", held.promise);
+        const service = new ExtensionService(host, [ext("a", "a.js")], ENV, recordingLogger());
+        void service.activateByEvent("onLanguage:proto");
+
+        // Before registration Immediate waits like Normal: nothing to activate yet.
+        const early = service.activateByEvent("onAuthenticationRequest:early", ActivationKind.Immediate);
+        await Promise.resolve();
+        expect(host.log).toEqual([]);
+
+        const started = service.start();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(host.log.at(-1)).toBe("onLanguage:proto");
+
+        await service.activateByEvent("onAuthenticationRequest:github", ActivationKind.Immediate);
+        expect(host.log.at(-1)).toBe("onAuthenticationRequest:github");
+        let normal = false;
+        void service.activateByEvent("onLanguage:go").then(() => {
+            normal = true;
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(normal).toBe(false);
+        expect(host.log).not.toContain("onLanguage:go");
+
+        held.resolve();
+        await started;
+        await early;
+        expect(normal).toBe(true);
+        expect(host.log.filter((event) => event.startsWith("onAuthenticationRequest:early"))).toHaveLength(1);
     });
 
     it("the barrier opens before onStartupFinished: events during it go to the host immediately", async () => {

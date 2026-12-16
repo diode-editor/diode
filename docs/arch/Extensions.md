@@ -1001,7 +1001,10 @@
   получает отменённый токен и закрывает вопрос) → `MainThreadAuthentication` (`api/browser/`, эталонный
   `doGetSession` целиком: `loginPrompt`, `selectSession`, «Incorrect account detected») → `AuthenticationService`
   (`services/authentication/common/`, реестр + активация `onAuthenticationRequest:<id>` с ожиданием регистрации
-  5000 мс после активации, как `tryActivateProvider`). Вопросы — модальное сообщение `NotificationService` и quick
+  5000 мс после активации, как `tryActivateProvider`; отступление: провайдер, которого не объявляет ни один
+  `contributes.authentication` и не зарегистрировала активация, — отказ сразу, без 5000 мс. У эталона есть
+  встроенный `github`, у Diode нет, а vscode-buf тихо спрашивает `github` перед скачиванием `buf` под своим
+  таймаутом fetch в 5 с). Вопросы — модальное сообщение `NotificationService` и quick
   pick (`AuthenticationUiAdapter`). Владелец вызова (`OWNED_MEMBERS.authentication`: `getSession`) называет
   расширение в вопросе и ключ доступа; вызов мимо оверлея — отказ. Одинаковые параллельные `getSession` одного
   расширения склеиваются (`TaskSingler` эталона).

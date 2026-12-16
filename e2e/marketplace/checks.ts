@@ -977,7 +977,8 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 // The command waits for the session: it settles only after Allow.
                 const login = app.session.executeCommand("terraform.cloud.login");
                 await app.session.waitForText(
-                    (t) => t.includes("wants to sign in using HashiCorp Cloud Platform Terraform"),
+                    // The modal wraps its message: the provider's label lands on the next line.
+                    (t) => t.includes("wants to sign in using") && t.includes("HashiCorp Cloud Platform Terraform."),
                     { timeoutMs: 30_000 },
                 );
                 await app.session.key("Enter");

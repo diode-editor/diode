@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CancellationTokenSource } from "../../../../base/common/cancellation.ts";
-import type { IExtensionService } from "../../extensions/common/extensions.ts";
+import { ActivationKind, type IExtensionService } from "../../extensions/common/extensions.ts";
 
 import type { AuthenticationSession, IAuthenticationProvider } from "./authentication.ts";
 import {
@@ -64,9 +64,10 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         await expect(service.ensureProvider("p")).resolves.toBe(registered);
     });
 
-    it("a registration arriving during the grace period after activation is still taken", async () => {
+    it("a declared provider registering during the grace period after activation is still taken", async () => {
         vi.useFakeTimers();
         const service = new AuthenticationService();
+        service.setDeclaredProviders([{ id: "p", label: "P" }]);
         service.setActivator(() => Promise.resolve());
         const pending = service.ensureProvider("p");
         await vi.advanceTimersByTimeAsync(1);
@@ -78,9 +79,10 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         await expect(pending).resolves.toBe(late);
     });
 
-    it("no registration within 5000 ms after the activation: upstream's timeout text", async () => {
+    it("a declared provider with no registration within 5000 ms after the activation: upstream's timeout text", async () => {
         vi.useFakeTimers();
         const service = new AuthenticationService();
+        service.setDeclaredProviders([{ id: "p", label: "P" }]);
         service.setActivator(() => Promise.resolve());
         const pending = service.ensureProvider("p");
         const outcome = expect(pending).rejects.toThrow(
@@ -110,14 +112,40 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         expect(dispose).toHaveBeenCalledOnce();
     });
 
-    it("without an activator a missing provider is only waited for, then times out", async () => {
+    it("without an activator a declared provider is only waited for, then times out", async () => {
         vi.useFakeTimers();
-        const pending = new AuthenticationService().ensureProvider("p");
+        const service = new AuthenticationService();
+        service.setDeclaredProviders([{ id: "p", label: "P" }]);
+        const pending = service.ensureProvider("p");
         const outcome = expect(pending).rejects.toThrow(
             "Timed out waiting for authentication provider 'p' to register.",
         );
         await vi.advanceTimersByTimeAsync(PROVIDER_REGISTRATION_TIMEOUT_MS);
         await outcome;
+    });
+
+    it("a provider nobody declares and the activation did not register fails at once, without the grace period", async () => {
+        // vscode-buf asks `github` silently under its own 5 s fetch timeout; Diode has no built-in `github`.
+        vi.useFakeTimers();
+        const service = new AuthenticationService();
+        service.setDeclaredProviders([{ id: "q", label: "Q" }]);
+        const activate = vi.fn(() => Promise.resolve());
+        service.setActivator(activate);
+        const pending = service.ensureProvider("github");
+        const outcome = expect(pending).rejects.toThrow("No authentication provider 'github' is currently registered.");
+        await vi.advanceTimersByTimeAsync(0);
+        await outcome;
+        expect(activate).toHaveBeenCalledExactlyOnceWith("onAuthenticationRequest:github");
+    });
+
+    it("an undeclared provider registered by its activation is taken", async () => {
+        const service = new AuthenticationService();
+        const registered = provider("p");
+        service.setActivator(() => {
+            service.registerAuthenticationProvider(registered);
+            return Promise.resolve();
+        });
+        await expect(service.ensureProvider("p")).resolves.toBe(registered);
     });
 
     it("a cancelled request stops waiting for the provider", async () => {
@@ -214,6 +242,7 @@ describe("bindExtensionAuthentication — contributes.authentication of the mani
         });
         bindExtensionAuthentication(service, extensions([], activateByEvent), { warn: vi.fn() } as never);
         await service.ensureProvider("p");
-        expect(activateByEvent).toHaveBeenCalledWith("onAuthenticationRequest:p");
+        // Immediate: the request may come from inside another extension's `activate()`, which the barrier waits for.
+        expect(activateByEvent).toHaveBeenCalledExactlyOnceWith("onAuthenticationRequest:p", ActivationKind.Immediate);
     });
 });
