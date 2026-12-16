@@ -31,8 +31,8 @@ export interface IAuthenticationSessionsChangeEvent {
 export interface IAuthenticationSessionsChange {
     readonly providerId: string;
     readonly label: string;
-    /** The provider's own event; absent when only an extension's access changed. */
-    readonly event?: IAuthenticationSessionsChangeEvent;
+    /** The provider's own event; empty when only an extension's access changed (as upstream). */
+    readonly event: IAuthenticationSessionsChangeEvent;
 }
 
 /** Rejects once the token is cancelled; never resolves. */
@@ -101,8 +101,8 @@ export class AuthenticationService extends Disposable {
         return provider;
     }
 
-    public fireSessionsChanged(providerId: string, label: string, event?: IAuthenticationSessionsChangeEvent): void {
-        this.onDidChangeSessionsEmitter.fire({ providerId, label, ...(event !== undefined ? { event } : {}) });
+    public fireSessionsChanged(providerId: string, label: string, event: IAuthenticationSessionsChangeEvent): void {
+        this.onDidChangeSessionsEmitter.fire({ providerId, label, event });
     }
 
     public async getSessions(

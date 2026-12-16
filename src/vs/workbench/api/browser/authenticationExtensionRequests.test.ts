@@ -14,7 +14,8 @@ function session(label: string, scopes: readonly string[], id = `${label}-${scop
 
 /**
  * A provider over the production sink that announces what it adds, as an extension's provider does over the wire.
- * `next` names the account `createSession` signs in to; `"throw"` fails it.
+ * `next` names the account `createSession` signs in to; `"throw"` fails it. `announce: false` — a provider that
+ * does not fire its event.
  */
 function setup(options: { multi?: boolean; sessions?: AuthenticationSession[] } = {}) {
     const warn = vi.fn();
@@ -23,12 +24,12 @@ function setup(options: { multi?: boolean; sessions?: AuthenticationSession[] } 
         logger: { warn } as never,
     });
     const sessions = [...(options.sessions ?? [])];
-    const state = { next: "alice" };
+    const state = { next: "alice", announce: true };
     const createSession = vi.fn((scopes: readonly string[]) => {
         if (state.next === "throw") return Promise.reject(new Error("the provider failed"));
         const created = session(state.next, scopes);
         sessions.push(created);
-        auth.sink.didChangeSessions({ id: "p", added: [created], removed: [] });
+        if (state.announce) auth.sink.didChangeSessions({ id: "p", added: [created], removed: [] });
         return Promise.resolve(created);
     });
     const registration = auth.sink.registerProvider(
@@ -124,8 +125,9 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
         expect(warn).toHaveBeenCalledWith("Authentication request: Error: the provider failed");
     });
 
-    it("createIfNone through the consent prompt settles the pending sign-in request of those scopes", async () => {
-        const { get, labels } = setup();
+    it("createIfNone through the consent prompt settles the pending sign-in request of those scopes itself", async () => {
+        const { get, labels, state } = setup();
+        state.announce = false;
         await get(A, ["read"]);
         await get(B, ["other"]);
         await expect(get(A, ["read"], { createIfNone: true })).resolves.toEqual(session("alice", ["read"]));

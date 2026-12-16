@@ -128,7 +128,7 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
                 const label = service.isAuthenticationProviderRegistered(e.providerId)
                     ? service.getProvider(e.providerId).label
                     : e.accountName;
-                service.fireSessionsChanged(e.providerId, label);
+                service.fireSessionsChanged(e.providerId, label, { added: [], removed: [] });
             }),
         );
     }

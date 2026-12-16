@@ -23,6 +23,7 @@ import { APP_JAVA, APP_JAVA_PATH, JAVA_ID, POM_XML } from "../../src/TestUtils/j
 import { mavenMissing, writeMavenProject } from "../../src/TestUtils/mavenFixture.ts";
 import { linkSvelteRuntime, SVELTE_ID, SVELTE_SAMPLE_DIR } from "../../src/TestUtils/svelteFixture.ts";
 import { YAML_ID, YAML_SETTINGS } from "../../src/TestUtils/yamlFixture.ts";
+import { computeWorkspaceId } from "../../src/vs/platform/workspace/common/workspaceId.ts";
 import { ANSIBLE_ID, ANSIBLE_SAMPLE_DIR, ANSIBLE_SETTINGS, ansibleToolsMissing } from "../helpers/ansibleFixture.ts";
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { BASH_IDE_ID, BASH_IDE_SAMPLE_DIR, bashToolsMissing } from "../helpers/bashIdeFixture.ts";
@@ -170,6 +171,19 @@ function seedTerraformCloudSession(root: string): void {
         join(profileDir, "secrets.json"),
         JSON.stringify({ "hashicorp.terraform": { HashiCorpTerraformCloudSession: JSON.stringify(session) } }),
         { mode: 0o600 },
+    );
+}
+
+/**
+ * The HCP Terraform organization `hashicorp.terraform` keeps in its `workspaceState` for the folder `workspace`: without
+ * one its trees return before asking for a session.
+ */
+function seedTerraformCloudOrganization(root: string, workspace: string): void {
+    const dir = join(root, "user-data-dir", "user-data", "User", "workspaceStorage", computeWorkspaceId(workspace));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+        join(dir, "state.json"),
+        JSON.stringify({ "extensionState/hashicorp.terraform": { "terraform.cloud.organization": "demo-org" } }),
     );
 }
 
@@ -965,25 +979,47 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             const file = join(ctx.root, "main.tf");
             writeFileSync(file, 'resource "aws_instance" "web" {\n  bogus_attr = 1\n}\n');
             seedTerraformCloudSession(ctx.root);
-            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
+            seedTerraformCloudOrganization(ctx.root, ctx.root);
+            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [ctx.root, file] });
             try {
                 await waitUntil(
                     () => app.session.captureFrame(),
                     (frame) => frame.cells.some((cell) => (cell.style & 8) !== 0),
                     { describe: "undercurl squiggle from terraform-ls", timeoutMs: 180_000, intervalMs: 500 },
                 );
-                // Sign-in (#1414): the provider `HashiCorpTerraformCloud` reads the seeded session from its own
-                // `context.secrets` without the network; Diode asks for consent, Allow hands it to the command.
-                // The command waits for the session: it settles only after Allow.
-                const login = app.session.executeCommand("terraform.cloud.login");
+                // Passive request (#1415): the HCP Terraform trees ask `getSession(…, { createIfNone: false })`.
+                // The provider reads the seeded session from its own `context.secrets` without the network, the
+                // extension may not use it yet: an access request in the Accounts entry of the status bar.
+                await app.session.executeCommand("workbench.view.extension.terraform-cloud");
+                const accounts = await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => (findTextCell(frame, "\ueb99 1") ?? findTextCell(frame, "☺ 1")) !== null,
+                    { describe: "the Accounts entry with one request", timeoutMs: 60_000, intervalMs: 500 },
+                );
+                const entry = findTextCell(accounts, "\ueb99 1") ?? findTextCell(accounts, "☺ 1");
+                if (entry === null) throw new Error("the Accounts entry is not on screen");
+                await app.session.click(entry.x, entry.y);
+                await app.session.waitForText((t) =>
+                    t.includes("Grant access to HashiCorp Cloud Platform Terraform for HashiCorp Terraform"),
+                );
+                await app.session.key("Enter");
                 await app.session.waitForText(
                     // The modal wraps its message: the provider's label lands on the next line.
-                    (t) => t.includes("wants to sign in using") && t.includes("HashiCorp Cloud Platform Terraform."),
+                    (t) =>
+                        t.includes("The extension 'HashiCorp Terraform' wants to access the") &&
+                        t.includes("HashiCorp Cloud Platform Terraform account 'demo'."),
                     { timeoutMs: 30_000 },
                 );
                 await app.session.key("Enter");
+                await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => findTextCell(frame, "\ueb99 1") === null && findTextCell(frame, "☺ 1") === null,
+                    { describe: "the Accounts entry gone after Allow", timeoutMs: 30_000, intervalMs: 500 },
+                );
+                // Sign-in (#1414): the access is granted now, so the login command gets the session without a
+                // question. The command waits for the session.
+                await app.session.executeCommand("terraform.cloud.login");
                 await app.session.waitForText((t) => t.includes("Hello demo"), { timeoutMs: 30_000 });
-                await login;
             } finally {
                 await app.dispose();
             }

@@ -18,8 +18,9 @@ export const AuthenticationRequestsServiceDIToken = token<AuthenticationRequests
 );
 
 /**
- * The pending sign-in and access requests of the extensions: upstream's `AccountsContext` menu items and the badge
- * count over them, with no Accounts activity to hang them on. `MainThreadAuthentication` adds them, the status bar
+ * The pending sign-in and access requests of the extensions: upstream's `MenuId.AccountsContext` items of the request
+ * groups and the badge count over them, with no Accounts activity to hang them on. Diode has no `AccountsContext`
+ * menu yet; once it does, the requests become its items. `MainThreadAuthentication` adds them, the status bar
  * shows them.
  */
 export class AuthenticationRequestsService extends Disposable {

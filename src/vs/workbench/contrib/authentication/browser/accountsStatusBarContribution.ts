@@ -1,4 +1,4 @@
-import { Disposable } from "../../../../base/common/lifecycle.ts";
+import { Disposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
     type IProductIconService,
@@ -60,11 +60,11 @@ export class AccountsStatusBarContribution extends Disposable {
                 this.update();
             }),
         );
-        this.register({
-            dispose: () => {
+        this.register(
+            toDisposable(() => {
                 this.handle?.dispose();
-            },
-        });
+            }),
+        );
         this.update();
     }
 

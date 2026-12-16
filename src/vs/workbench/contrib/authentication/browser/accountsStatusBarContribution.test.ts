@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../../../TestUtils/AppTestHarness.ts";
 import { quickPickByTitle } from "../../../../../TestUtils/domQueries.ts";
+import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { flushMicrotasks } from "../../../../../TestUtils/timing.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { NERD_FONT_SETTING } from "../../../../platform/theme/common/productIconService.ts";
@@ -37,22 +38,8 @@ describe("AccountsStatusBarContribution — the Accounts entry on the frame", ()
         return lines[lines.length - 1] ?? "";
     }
 
-    /** Mouse tokens are 1-based, as the terminal reports them. */
     function clickOnRow(x: number): void {
-        const y = h.testApp.backend.screenToString().split("\n").length;
-        for (const action of ["press", "release"] as const) {
-            h.testApp.backend.simulateMouse({
-                kind: "mouse",
-                button: "left",
-                action,
-                x: x + 1,
-                y,
-                shiftKey: false,
-                altKey: false,
-                ctrlKey: false,
-                raw: "",
-            });
-        }
+        simulateClick(h.testApp, x, h.testApp.backend.screenToString().split("\n").length - 1);
         h.testApp.render();
     }
 

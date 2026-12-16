@@ -186,12 +186,12 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         const service = new AuthenticationService();
         const listener = vi.fn();
         service.onDidChangeSessions(listener);
-        service.fireSessionsChanged("p", "P");
         service.fireSessionsChanged("p", "P", { added: [session("a")], removed: [] });
-        expect(listener.mock.calls).toEqual([
-            [{ providerId: "p", label: "P" }],
-            [{ providerId: "p", label: "P", event: { added: [session("a")], removed: [] } }],
-        ]);
+        expect(listener).toHaveBeenCalledExactlyOnceWith({
+            providerId: "p",
+            label: "P",
+            event: { added: [session("a")], removed: [] },
+        });
     });
 });
 

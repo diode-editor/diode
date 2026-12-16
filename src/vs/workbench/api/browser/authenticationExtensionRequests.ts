@@ -1,5 +1,6 @@
+import { equals } from "../../../base/common/arrays.ts";
 import { CancellationTokenNone } from "../../../base/common/cancellation.ts";
-import { Disposable, dispose, type IDisposable } from "../../../base/common/lifecycle.ts";
+import { Disposable, DisposableMap, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import type { AuthenticationSession } from "../../services/authentication/common/authentication.ts";
 import type { AuthenticationAccessService } from "../../services/authentication/common/authenticationAccessService.ts";
@@ -8,23 +9,20 @@ import type { AuthenticationService } from "../../services/authentication/common
 
 import type { IAuthenticationUi } from "./mainThreadAuthentication.ts";
 
-const SCOPES_SEPARATOR = " ";
-
 /** Upstream `scopesMatch` (`base/common/oauth.ts`): the same scopes in any order. */
 function scopesMatch(a: readonly string[], b: readonly string[]): boolean {
-    if (a.length !== b.length) return false;
-    const sortedB = [...b].sort();
-    return [...a].sort().every((scope, index) => scope === sortedB[index]);
+    return equals([...a].sort(), [...b].sort());
 }
 
-interface ISignInRequest {
-    readonly extensionIds: string[];
-    readonly disposables: IDisposable[];
+/** One key of upstream's `_signInRequestItems`: the menu item of every extension waiting for these scopes. */
+class SignInRequest extends DisposableMap<string> {
+    public constructor(public readonly scopes: readonly string[]) {
+        super();
+    }
 }
 
-interface IAccessRequest {
-    readonly possibleSessions: AuthenticationSession[];
-    readonly disposable: IDisposable;
+interface IAccessRequest extends IDisposable {
+    possibleSessions: readonly AuthenticationSession[];
 }
 
 export interface IAuthenticationExtensionRequestsOptions {
@@ -49,17 +47,16 @@ export interface IAuthenticationExtensionRequestsOptions {
  * {@link AuthenticationRequestsService}; new sessions, removed sessions and a provider going away settle them.
  */
 export class AuthenticationExtensionRequests extends Disposable {
-    /** provider id → scopes joined by a space → the request. */
-    private readonly signIn = new Map<string, Map<string, ISignInRequest>>();
+    /** provider id → scopes joined by a space (upstream's key) → the request. */
+    private readonly signIn = this.register(new DisposableMap<string, DisposableMap<string, SignInRequest>>());
     /** provider id → extension id → the request. */
-    private readonly accessRequests = new Map<string, Map<string, IAccessRequest>>();
+    private readonly accessRequests = this.register(new DisposableMap<string, DisposableMap<string, IAccessRequest>>());
 
     public constructor(private readonly options: IAuthenticationExtensionRequestsOptions) {
         super();
         const { service } = options;
         this.register(
             service.onDidChangeSessions(({ providerId, event }) => {
-                if (event === undefined) return;
                 this.updateNewSessionRequests(providerId, event.added);
                 this.updateAccessRequests(providerId, event.removed);
             }),
@@ -68,23 +65,10 @@ export class AuthenticationExtensionRequests extends Disposable {
         // subprocess died, and the extensions ask again once they activate.
         this.register(
             service.onDidUnregisterAuthenticationProvider((providerId) => {
-                for (const request of this.signIn.get(providerId)?.values() ?? []) dispose(request.disposables);
-                this.signIn.delete(providerId);
-                for (const extensionId of [...(this.accessRequests.get(providerId)?.keys() ?? [])]) {
-                    this.removeAccessRequest(providerId, extensionId);
-                }
+                this.signIn.deleteAndDispose(providerId);
+                this.accessRequests.deleteAndDispose(providerId);
             }),
         );
-        this.register({
-            dispose: () => {
-                for (const requests of this.signIn.values()) {
-                    for (const request of requests.values()) dispose(request.disposables);
-                }
-                for (const requests of this.accessRequests.values()) {
-                    for (const request of requests.values()) request.disposable.dispose();
-                }
-            },
-        });
     }
 
     /** Upstream `updateNewSessionRequests`: a session with the requested scopes settles the sign-in request. */
@@ -92,12 +76,8 @@ export class AuthenticationExtensionRequests extends Disposable {
         const requests = this.signIn.get(providerId);
         if (requests === undefined) return;
         for (const [key, request] of [...requests]) {
-            const scopes = key === "" ? [] : key.split(SCOPES_SEPARATOR);
-            if (!added.some((session) => scopesMatch(session.scopes, scopes))) continue;
-            dispose(request.disposables);
-            requests.delete(key);
+            if (added.some((session) => scopesMatch(session.scopes, request.scopes))) requests.deleteAndDispose(key);
         }
-        if (requests.size === 0) this.signIn.delete(providerId);
     }
 
     /** Upstream `requestNewSession`; the provider is registered: `getSession` has just asked it. */
@@ -107,15 +87,17 @@ export class AuthenticationExtensionRequests extends Disposable {
         extensionId: string,
         extensionName: string,
     ): void {
-        const { service, access, requests } = this.options;
+        const { service, requests } = this.options;
         const provider = service.getProvider(providerId);
-        const providerRequests = this.signIn.get(providerId) ?? new Map<string, ISignInRequest>();
-        const key = scopes.join(SCOPES_SEPARATOR);
-        const request = providerRequests.get(key) ?? { extensionIds: [], disposables: [] };
-        if (request.extensionIds.includes(extensionId)) return;
+        const providerRequests = this.signIn.get(providerId) ?? new DisposableMap<string, SignInRequest>();
+        this.signIn.set(providerId, providerRequests, true);
+        const key = scopes.join(" ");
+        const request = providerRequests.get(key) ?? new SignInRequest(scopes);
+        providerRequests.set(key, request, true);
+        if (request.has(extensionId)) return;
 
-        request.extensionIds.push(extensionId);
-        request.disposables.push(
+        request.set(
+            extensionId,
             requests.add({
                 group: "2_signInRequests",
                 label: `Sign in with ${provider.label} to use ${extensionName} (1)`,
@@ -123,15 +105,10 @@ export class AuthenticationExtensionRequests extends Disposable {
                     this.settle(async () => {
                         // The provider's `added` event settles the request (`updateNewSessionRequests`).
                         const session = await service.createSession(providerId, scopes);
-                        access.updateAllowedExtensions(providerId, session.account.label, [
-                            { id: extensionId, name: extensionName, allowed: true },
-                        ]);
-                        access.updateAccountPreference(extensionId, providerId, session.account.label);
+                        this.grant(providerId, session.account.label, extensionId, extensionName, true);
                     }),
             }),
         );
-        providerRequests.set(key, request);
-        this.signIn.set(providerId, providerRequests);
     }
 
     /** Upstream `requestSessionAccess`: one request per extension and provider. */
@@ -142,34 +119,34 @@ export class AuthenticationExtensionRequests extends Disposable {
         extensionName: string,
         possibleSessions: readonly AuthenticationSession[],
     ): void {
-        const providerRequests = this.accessRequests.get(providerId) ?? new Map<string, IAccessRequest>();
+        const providerRequests = this.accessRequests.get(providerId) ?? new DisposableMap<string, IAccessRequest>();
+        this.accessRequests.set(providerId, providerRequests, true);
         if (providerRequests.has(extensionId)) return;
         const provider = this.options.service.getProvider(providerId);
-        const disposable = this.options.requests.add({
+        const item = this.options.requests.add({
             group: "3_accessRequests",
             label: `Grant access to ${provider.label} for ${extensionName}... (1)`,
             run: () =>
                 this.settle(() => this.completeSessionAccessRequest(providerId, scopes, extensionId, extensionName)),
         });
-        providerRequests.set(extensionId, { possibleSessions: [...possibleSessions], disposable });
-        this.accessRequests.set(providerId, providerRequests);
+        providerRequests.set(extensionId, {
+            possibleSessions,
+            dispose: () => {
+                item.dispose();
+            },
+        });
     }
 
     /** Upstream `updateAccessRequests`; upstream's `if (indexOfSession)` misses the first session, this doesn't. */
     private updateAccessRequests(providerId: string, removed: readonly AuthenticationSession[]): void {
-        for (const [extensionId, request] of [...(this.accessRequests.get(providerId) ?? [])]) {
-            for (const session of removed) {
-                const index = request.possibleSessions.findIndex((possible) => possible.id === session.id);
-                if (index !== -1) request.possibleSessions.splice(index, 1);
-            }
-            if (request.possibleSessions.length === 0) this.removeAccessRequest(providerId, extensionId);
-        }
-    }
-
-    private removeAccessRequest(providerId: string, extensionId: string): void {
         const requests = this.accessRequests.get(providerId);
-        requests?.get(extensionId)?.disposable.dispose();
-        requests?.delete(extensionId);
+        if (requests === undefined) return;
+        for (const [extensionId, request] of [...requests]) {
+            request.possibleSessions = request.possibleSessions.filter(
+                (possible) => !removed.some((session) => session.id === possible.id),
+            );
+            if (request.possibleSessions.length === 0) requests.deleteAndDispose(extensionId);
+        }
     }
 
     /** Upstream `completeSessionAccessRequest` with `showGetSessionPrompt`. */
@@ -179,9 +156,10 @@ export class AuthenticationExtensionRequests extends Disposable {
         extensionId: string,
         extensionName: string,
     ): Promise<void> {
-        const request = this.accessRequests.get(providerId)?.get(extensionId);
-        if (request === undefined) return;
-        const { service, access, ui } = this.options;
+        const requests = this.accessRequests.get(providerId);
+        const request = requests?.get(extensionId);
+        if (requests === undefined || request === undefined) return;
+        const { service, ui } = this.options;
         const provider = service.getProvider(providerId);
         if (provider.supportsMultipleAccounts) {
             const session = await this.options.selectSession(
@@ -191,11 +169,8 @@ export class AuthenticationExtensionRequests extends Disposable {
                 scopes,
                 request.possibleSessions,
             );
-            access.updateAllowedExtensions(providerId, session.account.label, [
-                { id: extensionId, name: extensionName, allowed: true },
-            ]);
-            access.updateAccountPreference(extensionId, providerId, session.account.label);
-            this.removeAccessRequest(providerId, extensionId);
+            this.grant(providerId, session.account.label, extensionId, extensionName, true);
+            requests.deleteAndDispose(extensionId);
             return;
         }
         const accountName = request.possibleSessions[0].account.label;
@@ -208,10 +183,22 @@ export class AuthenticationExtensionRequests extends Disposable {
             CancellationTokenNone,
         );
         if (choice !== 0 && choice !== 1) return;
-        access.updateAllowedExtensions(providerId, accountName, [
-            { id: extensionId, name: extensionName, allowed: choice === 0 },
-        ]);
-        this.removeAccessRequest(providerId, extensionId);
+        // Upstream `showGetSessionPrompt` remembers the answer but not the account preference.
+        this.grant(providerId, accountName, extensionId, extensionName, choice === 0, false);
+        requests.deleteAndDispose(extensionId);
+    }
+
+    private grant(
+        providerId: string,
+        accountName: string,
+        extensionId: string,
+        extensionName: string,
+        allowed: boolean,
+        prefer = allowed,
+    ): void {
+        const { access } = this.options;
+        access.updateAllowedExtensions(providerId, accountName, [{ id: extensionId, name: extensionName, allowed }]);
+        if (prefer) access.updateAccountPreference(extensionId, providerId, accountName);
     }
 
     /** A cancelled or failed sign-in leaves the request in place, as upstream's menu action does. */
