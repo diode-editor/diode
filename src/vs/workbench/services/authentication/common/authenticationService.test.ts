@@ -110,6 +110,16 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         expect(dispose).toHaveBeenCalledOnce();
     });
 
+    it("without an activator a missing provider is only waited for, then times out", async () => {
+        vi.useFakeTimers();
+        const pending = new AuthenticationService().ensureProvider("p");
+        const outcome = expect(pending).rejects.toThrow(
+            "Timed out waiting for authentication provider 'p' to register.",
+        );
+        await vi.advanceTimersByTimeAsync(PROVIDER_REGISTRATION_TIMEOUT_MS);
+        await outcome;
+    });
+
     it("a cancelled request stops waiting for the provider", async () => {
         const service = new AuthenticationService();
         service.setActivator(() => new Promise(() => undefined));
