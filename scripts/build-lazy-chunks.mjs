@@ -85,12 +85,13 @@ export const LAZY_CHUNKS = [
     // 192 for base/common/marshalling.ts: the host marshals a `Uri` in a command's arguments and the subprocess
     // revives it with the same walker, as upstream's shared marshalling (#1374, 190.8 KB), 193 for `ResourceQueue`
     // of base/common/async.ts: `workspace.fs` writes to a provider and the core FileService share one write
-    // queue, as upstream's `ResourceQueue` (#1406, 192.2 KB).
+    // queue, as upstream's `ResourceQueue` (#1406, 192.2 KB), 195 for `vscode.authentication`: the host and the
+    // subprocess parse the same session and account messages of authenticationWireTypes.ts (#1414, 193.9 KB).
     {
         id: "roles/extension-host",
         reason: "extension host role: vscode API implementation",
         entry: "src/vs/diode/roles/extensionHostRole.ts",
-        sharedBudgetKb: 193,
+        sharedBudgetKb: 195,
     },
     // Shared with the core (63 KB of 75): chokidar, which the core keeps for settings file subscriptions.
     {
