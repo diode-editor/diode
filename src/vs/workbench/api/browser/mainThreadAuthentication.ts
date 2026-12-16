@@ -1,3 +1,4 @@
+import { distinct } from "../../../base/common/arrays.ts";
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import { CancellationError } from "../../../base/common/errorSerialization.ts";
 import { Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
@@ -76,12 +77,7 @@ function validateOptions(options: IWireAuthenticationGetSessionOptions): void {
         ["createIfNone", "silent"],
     ];
     for (const [first, second] of conflicts) {
-        if (
-            options[first] !== undefined &&
-            options[first] !== false &&
-            options[second] !== undefined &&
-            options[second] !== false
-        ) {
+        if (!!options[first] && !!options[second]) {
             throw new Error(`Invalid combination of options. Please remove one of the following: ${first}, ${second}`);
         }
     }
@@ -163,8 +159,8 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
         const allowed = (session: AuthenticationSession): boolean =>
             access.isAccessAllowed(providerId, session.account.label, extensionId) === true;
 
-        const forceNewSession = options.forceNewSession !== undefined && options.forceNewSession !== false;
-        const createIfNone = options.createIfNone !== undefined && options.createIfNone !== false;
+        const forceNewSession = !!options.forceNewSession;
+        const createIfNone = !!options.createIfNone;
         if (!forceNewSession && sessions.length > 0) {
             if (preferred !== undefined && allowed(preferred)) return preferred;
             if (!provider.supportsMultipleAccounts && allowed(sessions[0])) return sessions[0];
@@ -303,15 +299,16 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             readonly label: string;
             readonly session?: AuthenticationSession;
             readonly account?: AuthenticationSessionAccount;
-        }[] = [];
-        for (const session of available) {
-            if (!items.some((item) => item.label === session.account.label))
-                items.push({ label: session.account.label, session });
-        }
-        for (const account of allAccounts) {
-            if (!items.some((item) => item.label === account.label)) items.push({ label: account.label, account });
-        }
-        items.push({ label: SIGN_IN_TO_ANOTHER_ACCOUNT });
+        }[] = [
+            ...distinct(
+                [
+                    ...available.map((session) => ({ label: session.account.label, session })),
+                    ...allAccounts.map((account) => ({ label: account.label, account })),
+                ],
+                (item) => item.label,
+            ),
+            { label: SIGN_IN_TO_ANOTHER_ACCOUNT },
+        ];
         const index = await this.options.ui.pick(
             {
                 title: `The extension '${extensionName}' wants to access a ${providerLabel} account`,

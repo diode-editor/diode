@@ -198,7 +198,7 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
             "authentication.ensureProvider",
             "authentication.getAccounts",
         ]);
-        expect(stub.requests[1].params).toEqual({ providerId: "p" });
+        expect(stub.requests[1].params).toEqual({ id: "p" });
     });
 
     it("the host's sessionsChanged reaches every listener; malformed ones don't", () => {

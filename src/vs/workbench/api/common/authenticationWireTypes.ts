@@ -72,10 +72,6 @@ export interface IWireAuthenticationGetSession {
     readonly options: IWireAuthenticationGetSessionOptions;
 }
 
-export interface IWireAuthenticationGetAccounts {
-    readonly providerId: string;
-}
-
 function record(raw: unknown): Record<string, unknown> {
     return typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
 }

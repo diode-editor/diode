@@ -1,4 +1,5 @@
-import { DisposableMap, DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
+import { Event } from "../../../../../base/common/event.ts";
+import { Disposable, DisposableMap, DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
 import {
     type IWireAuthenticationSession,
     parseWireAuthenticationGetSession,
@@ -20,9 +21,9 @@ function noProvider(providerId: string): Error {
 
 /** Without the workbench (unit hosts) nobody registers a provider: there is nobody to ask for consent. */
 export const NULL_EXTENSION_AUTHENTICATION_SINK: IExtensionAuthenticationSink = {
-    registerProvider: () => ({ dispose: () => undefined }),
+    registerProvider: () => Disposable.None,
     didChangeSessions: () => undefined,
-    onDidChangeSessions: () => ({ dispose: () => undefined }),
+    onDidChangeSessions: Event.None,
     ensureProvider: (providerId) => Promise.reject(noProvider(providerId)),
     getSession: (request) => Promise.reject(noProvider(request.providerId)),
     getAccounts: (providerId) => Promise.reject(noProvider(providerId)),
@@ -38,7 +39,7 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
     public attach({ rpc }: IExtensionHostContext): IDisposable {
         const store = new DisposableStore();
         const providers = store.add(new DisposableMap<string>());
-        const sink = this.sink;
+        const { sink } = this;
         store.add(
             rpc.handleNotification("authentication.registerProvider", (params) => {
                 const registration = parseWireAuthenticationProviderRegistration(params);
@@ -84,11 +85,8 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
         );
         store.add(
             rpc.handleRequest("authentication.getAccounts", async (params, token) => {
-                const id = parseWireAuthenticationProviderId({
-                    id: (params as { providerId?: unknown } | null)?.providerId,
-                });
-                if (id === null)
-                    throw new Error("authentication.getAccounts: expected { providerId } of a non-empty string");
+                const id = parseWireAuthenticationProviderId(params);
+                if (id === null) throw new Error("authentication.getAccounts: expected { id } of a non-empty string");
                 return [...(await sink.getAccounts(id, token))];
             }),
         );

@@ -30,7 +30,6 @@ import type {
 
 import type {
     IWireAuthenticationCreateSession,
-    IWireAuthenticationGetAccounts,
     IWireAuthenticationGetSession,
     IWireAuthenticationGetSessions,
     IWireAuthenticationProviderId,
@@ -627,7 +626,7 @@ export interface ISubprocessToHost {
             IWireAuthenticationSession | null,
         ];
         readonly "authentication.getAccounts": readonly [
-            IWireAuthenticationGetAccounts,
+            IWireAuthenticationProviderId,
             IWireAuthenticationSessionAccount[],
         ];
 

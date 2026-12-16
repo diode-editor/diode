@@ -1,3 +1,4 @@
+import { distinct } from "../../../../base/common/arrays.ts";
 import { raceTimeout } from "../../../../base/common/async.ts";
 import { CancellationTokenNone, type ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { CancellationError } from "../../../../base/common/errorSerialization.ts";
@@ -116,11 +117,10 @@ export class AuthenticationService extends Disposable {
         cancellation: ICancellationToken = CancellationTokenNone,
     ): Promise<readonly AuthenticationSessionAccount[]> {
         const sessions = await this.getSessions(id, undefined, undefined, cancellation);
-        const accounts: AuthenticationSessionAccount[] = [];
-        for (const session of sessions) {
-            if (!accounts.some((account) => account.label === session.account.label)) accounts.push(session.account);
-        }
-        return accounts;
+        return distinct(
+            sessions.map((session) => session.account),
+            (account) => account.label,
+        );
     }
 
     /** Upstream `tryActivateProvider`: the activation and the registration race, then a grace period. */

@@ -174,7 +174,7 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
         getSession: getSession as typeof vscode.authentication.getSession,
         getAccounts: async (providerId: string): Promise<readonly vscode.AuthenticationSessionAccountInformation[]> => {
             await rpc.request("authentication.ensureProvider", { id: providerId });
-            return await rpc.request("authentication.getAccounts", { providerId });
+            return await rpc.request("authentication.getAccounts", { id: providerId });
         },
         onDidChangeSessions: onDidChangeSessions.event,
         registerAuthenticationProvider: (

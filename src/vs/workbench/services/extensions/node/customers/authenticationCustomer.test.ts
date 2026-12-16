@@ -149,9 +149,7 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
             { providerId: "p", scopes: ["x"], extensionId: "pub.ext", options: { createIfNone: { detail: "d" } } },
             expect.anything(),
         );
-        await expect(peer.request("authentication.getAccounts", { providerId: "p" })).resolves.toEqual([
-            SESSION.account,
-        ]);
+        await expect(peer.request("authentication.getAccounts", { id: "p" })).resolves.toEqual([SESSION.account]);
 
         await expect(peer.request("authentication.ensureProvider", { id: "" })).rejects.toThrow(
             "authentication.ensureProvider: expected { id } of a non-empty string",
@@ -160,7 +158,7 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
             "authentication.getSession: malformed request",
         );
         await expect(peer.request("authentication.getAccounts", {} as never)).rejects.toThrow(
-            "authentication.getAccounts: expected { providerId } of a non-empty string",
+            "authentication.getAccounts: expected { id } of a non-empty string",
         );
     });
 
@@ -203,6 +201,6 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         await expect(
             peer.request("authentication.getSession", { providerId: "p", scopes: [], extensionId: "e", options: {} }),
         ).rejects.toThrow(message);
-        await expect(peer.request("authentication.getAccounts", { providerId: "p" })).rejects.toThrow(message);
+        await expect(peer.request("authentication.getAccounts", { id: "p" })).rejects.toThrow(message);
     });
 });
