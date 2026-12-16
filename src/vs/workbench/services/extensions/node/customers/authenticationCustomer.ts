@@ -43,7 +43,10 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
             rpc.handleNotification("authentication.registerProvider", (params) => {
                 const registration = parseWireAuthenticationProviderRegistration(params);
                 if (registration === null) return;
-                providers.set(registration.id, sink.registerProvider(registration, providerProxy(rpc, registration.id)));
+                providers.set(
+                    registration.id,
+                    sink.registerProvider(registration, providerProxy(rpc, registration.id)),
+                );
             }),
         );
         store.add(
@@ -66,7 +69,8 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
         store.add(
             rpc.handleRequest("authentication.ensureProvider", async (params, token): Promise<null> => {
                 const id = parseWireAuthenticationProviderId(params);
-                if (id === null) throw new Error("authentication.ensureProvider: expected { id } of a non-empty string");
+                if (id === null)
+                    throw new Error("authentication.ensureProvider: expected { id } of a non-empty string");
                 await sink.ensureProvider(id, token);
                 return null;
             }),
@@ -80,8 +84,11 @@ export class AuthenticationCustomer implements IExtensionHostCustomer {
         );
         store.add(
             rpc.handleRequest("authentication.getAccounts", async (params, token) => {
-                const id = parseWireAuthenticationProviderId({ id: (params as { providerId?: unknown } | null)?.providerId });
-                if (id === null) throw new Error("authentication.getAccounts: expected { providerId } of a non-empty string");
+                const id = parseWireAuthenticationProviderId({
+                    id: (params as { providerId?: unknown } | null)?.providerId,
+                });
+                if (id === null)
+                    throw new Error("authentication.getAccounts: expected { providerId } of a non-empty string");
                 return [...(await sink.getAccounts(id, token))];
             }),
         );

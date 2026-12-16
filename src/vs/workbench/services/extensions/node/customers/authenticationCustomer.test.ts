@@ -77,9 +77,9 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         const proxy = rec.proxies.get("p");
         await expect(proxy?.getSessions(undefined, undefined, CancellationTokenNone)).resolves.toEqual([SESSION]);
         expect(getSessions).toHaveBeenCalledWith({ id: "p", scopes: null }, expect.anything());
-        await expect(
-            proxy?.createSession(["x"], { id: "a", label: "alice" }, CancellationTokenNone),
-        ).resolves.toEqual(SESSION);
+        await expect(proxy?.createSession(["x"], { id: "a", label: "alice" }, CancellationTokenNone)).resolves.toEqual(
+            SESSION,
+        );
         expect(createSession).toHaveBeenCalledWith(
             { id: "p", scopes: ["x"], account: { id: "a", label: "alice" } },
             expect.anything(),

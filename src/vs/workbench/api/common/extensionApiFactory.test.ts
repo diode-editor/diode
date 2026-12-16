@@ -184,6 +184,7 @@ describe("createExtensionApi — overlay over the shared namespace", () => {
             workspace: {},
             lm: {},
             debug: {},
+            authentication: {},
         } as unknown as typeof vscode;
         const api = createExtensionApi(shared, owner, "pub.a");
         owner.runAs("pub.outer", () => {

@@ -112,7 +112,9 @@ export function parseWireAuthenticationSessions(raw: unknown): IWireAuthenticati
         .filter((session): session is IWireAuthenticationSession => session !== null);
 }
 
-export function parseWireAuthenticationProviderRegistration(raw: unknown): IWireAuthenticationProviderRegistration | null {
+export function parseWireAuthenticationProviderRegistration(
+    raw: unknown,
+): IWireAuthenticationProviderRegistration | null {
     const { id, label, supportsMultipleAccounts } = record(raw);
     if (typeof id !== "string" || id === "" || typeof label !== "string") return null;
     return { id, label, supportsMultipleAccounts: supportsMultipleAccounts === true };

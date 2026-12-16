@@ -150,7 +150,9 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
         }
         if (isChallengeRequest(scopesOrRequest)) {
             return Promise.reject(
-                new Error(`The authentication provider '${providerId}' does not support getting sessions from challenges.`),
+                new Error(
+                    `The authentication provider '${providerId}' does not support getting sessions from challenges.`,
+                ),
             );
         }
         const scopes = [...scopesOrRequest];

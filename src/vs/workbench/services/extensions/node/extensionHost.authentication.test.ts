@@ -48,8 +48,13 @@ async function start(state?: IScopedStateStore): Promise<IStarted> {
     return { harness, auth };
 }
 
-function getSession(harness: IExtensionHarness, providerId: string, scopes: string[], options?: object): Promise<unknown> {
-    return harness.commandRegistry.execute(`${CONSUMER}.getSession`, providerId, scopes, options);
+function getSession(
+    harness: IExtensionHarness,
+    providerId: string,
+    scopes: string[],
+    options?: object,
+): Promise<unknown> {
+    return Promise.resolve(harness.commandRegistry.execute(`${CONSUMER}.getSession`, providerId, scopes, options));
 }
 
 describe("ExtensionHost — vscode.authentication between a provider extension and a consumer", () => {
@@ -261,7 +266,7 @@ describe("ExtensionHost — vscode.authentication between a provider extension a
         await vi.waitFor(() => {
             expect(auth.ui.prompts).toHaveLength(1);
         });
-        void harness.commandRegistry.execute(`${CONSUMER}.exit`).catch(() => undefined);
+        void Promise.resolve(harness.commandRegistry.execute(`${CONSUMER}.exit`)).catch(() => undefined);
         await vi.waitFor(() => {
             expect(closed).toBe(true);
             expect(auth.service.isAuthenticationProviderRegistered("test.auth")).toBe(false);

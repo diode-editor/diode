@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 
 import { CancellationTokenNone, type ICancellationToken } from "../vs/base/common/cancellation.ts";
 import { Emitter } from "../vs/base/common/event.ts";
-import type { IExtensionAuthenticationSink } from "../vs/workbench/api/common/iExtensionAuthenticationSink.ts";
 import type { IDisposable } from "../vs/base/common/lifecycle.ts";
 import { Uri } from "../vs/base/common/uri.ts";
 import { curatedConfigInjection } from "../vs/diode/curatedConfigInjection.ts";
@@ -70,6 +69,7 @@ import { EditorOptionsServiceAdapter } from "../vs/workbench/api/browser/editorO
 import { FileSystemProviderAdapter } from "../vs/workbench/api/browser/fileSystemProviderAdapter.ts";
 import { ThemeColorResolverAdapter } from "../vs/workbench/api/browser/themeColorResolverAdapter.ts";
 import type { IEditorDecorationsService } from "../vs/workbench/api/common/iEditorDecorationsService.ts";
+import type { IExtensionAuthenticationSink } from "../vs/workbench/api/common/iExtensionAuthenticationSink.ts";
 import type { IExtensionDebugSink } from "../vs/workbench/api/common/iExtensionDebugSink.ts";
 import type { IExtensionFileWatcher } from "../vs/workbench/api/common/iExtensionFileWatcher.ts";
 import type { IExtensionTestingSink } from "../vs/workbench/api/common/iExtensionTestingSink.ts";

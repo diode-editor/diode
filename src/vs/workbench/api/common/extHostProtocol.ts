@@ -1,18 +1,6 @@
 import type { IRange } from "../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import type {
-    IWireAuthenticationCreateSession,
-    IWireAuthenticationGetAccounts,
-    IWireAuthenticationGetSession,
-    IWireAuthenticationGetSessions,
-    IWireAuthenticationProviderId,
-    IWireAuthenticationProviderRegistration,
-    IWireAuthenticationRemoveSession,
-    IWireAuthenticationSession,
-    IWireAuthenticationSessionAccount,
-    IWireAuthenticationSessionsChanged,
-} from "./authenticationWireTypes.ts";
-import type {
     ICallHierarchyIncomingCall,
     ICallHierarchyOutgoingCall,
     ICallHierarchySession,
@@ -40,6 +28,18 @@ import type {
     IFileQueryResult,
 } from "../../services/search/common/fileSearch.ts";
 
+import type {
+    IWireAuthenticationCreateSession,
+    IWireAuthenticationGetAccounts,
+    IWireAuthenticationGetSession,
+    IWireAuthenticationGetSessions,
+    IWireAuthenticationProviderId,
+    IWireAuthenticationProviderRegistration,
+    IWireAuthenticationRemoveSession,
+    IWireAuthenticationSession,
+    IWireAuthenticationSessionAccount,
+    IWireAuthenticationSessionsChanged,
+} from "./authenticationWireTypes.ts";
 import type {
     IWireDebugActiveSession,
     IWireDebugAdapterError,
@@ -412,7 +412,10 @@ export interface IHostToSubprocess {
 
         /** Upstream `$getSessions`: the provider's own answer, parsed by the host. */
         readonly "authentication.getSessions": readonly [IWireAuthenticationGetSessions, IWireAuthenticationSession[]];
-        readonly "authentication.createSession": readonly [IWireAuthenticationCreateSession, IWireAuthenticationSession];
+        readonly "authentication.createSession": readonly [
+            IWireAuthenticationCreateSession,
+            IWireAuthenticationSession,
+        ];
         readonly "authentication.removeSession": readonly [IWireAuthenticationRemoveSession, null];
 
         readonly "tasks.provideTasks": readonly [IWireTaskProviderHandle, IWireTask[]];

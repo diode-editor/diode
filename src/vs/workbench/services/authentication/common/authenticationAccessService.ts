@@ -61,8 +61,8 @@ export class AuthenticationAccessService extends Disposable {
     }
 
     public readAllowedExtensions(providerId: string, accountName: string): readonly IAllowedExtension[] {
-        const list = this.state.get(AUTHENTICATION_ACCESS_STATE)[`${providerId}-${accountName}`];
-        return Array.isArray(list) ? list : [];
+        const list: unknown = this.state.get(AUTHENTICATION_ACCESS_STATE)[`${providerId}-${accountName}`];
+        return Array.isArray(list) ? (list as readonly IAllowedExtension[]) : [];
     }
 
     public updateAllowedExtensions(

@@ -81,7 +81,9 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         const service = new AuthenticationService();
         service.setActivator(() => Promise.resolve());
         const pending = service.ensureProvider("p");
-        const outcome = expect(pending).rejects.toThrow("Timed out waiting for authentication provider 'p' to register.");
+        const outcome = expect(pending).rejects.toThrow(
+            "Timed out waiting for authentication provider 'p' to register.",
+        );
         await vi.advanceTimersByTimeAsync(PROVIDER_REGISTRATION_TIMEOUT_MS - 1);
         let settled = false;
         void pending.catch(() => {
@@ -147,7 +149,10 @@ describe("bindExtensionAuthentication — contributes.authentication of the mani
         bindExtensionAuthentication(
             service,
             extensions([
-                { id: "a.ext", authentication: [{ id: "one", label: "One" }, { label: "No id" }, { id: " ", label: "x" }] },
+                {
+                    id: "a.ext",
+                    authentication: [{ id: "one", label: "One" }, { label: "No id" }, { id: " ", label: "x" }],
+                },
                 { id: "b.ext", authentication: [{ id: "two" }, { id: "one", label: "Again" }, null] },
                 { id: "c.ext", authentication: { id: "not-an-array", label: "x" } },
             ]),

@@ -58,21 +58,30 @@ const LEARN_MORE_LABEL = "Learn more";
 const CANCEL_LABEL = "Cancel";
 const SIGN_IN_TO_ANOTHER_ACCOUNT = "Sign in to another account";
 
-function interactiveOptions(options: IWireAuthenticationGetSessionOptions): IWireAuthenticationInteractiveOptions | undefined {
+function interactiveOptions(
+    options: IWireAuthenticationGetSessionOptions,
+): IWireAuthenticationInteractiveOptions | undefined {
     if (typeof options.forceNewSession === "object") return options.forceNewSession;
     if (typeof options.createIfNone === "object") return options.createIfNone;
     return undefined;
 }
 
 function validateOptions(options: IWireAuthenticationGetSessionOptions): void {
-    const conflicts: readonly [keyof IWireAuthenticationGetSessionOptions, keyof IWireAuthenticationGetSessionOptions][] =
-        [
-            ["forceNewSession", "createIfNone"],
-            ["forceNewSession", "silent"],
-            ["createIfNone", "silent"],
-        ];
+    const conflicts: readonly [
+        keyof IWireAuthenticationGetSessionOptions,
+        keyof IWireAuthenticationGetSessionOptions,
+    ][] = [
+        ["forceNewSession", "createIfNone"],
+        ["forceNewSession", "silent"],
+        ["createIfNone", "silent"],
+    ];
     for (const [first, second] of conflicts) {
-        if (options[first] !== undefined && options[first] !== false && options[second] !== undefined && options[second] !== false) {
+        if (
+            options[first] !== undefined &&
+            options[first] !== false &&
+            options[second] !== undefined &&
+            options[second] !== false
+        ) {
             throw new Error(`Invalid combination of options. Please remove one of the following: ${first}, ${second}`);
         }
     }
@@ -128,7 +137,10 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
         await this.options.service.ensureProvider(providerId, token);
     }
 
-    public getAccounts(providerId: string, token: ICancellationToken): Promise<readonly AuthenticationSessionAccount[]> {
+    public getAccounts(
+        providerId: string,
+        token: ICancellationToken,
+    ): Promise<readonly AuthenticationSessionAccount[]> {
         return this.options.service.getAccounts(providerId, token);
     }
 
@@ -173,7 +185,15 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             if (sessions.length > 0 && !forceNewSession) {
                 session =
                     provider.supportsMultipleAccounts && options.account === undefined
-                        ? await this.selectSession(providerId, provider.label, extensionId, extensionName, scopes, sessions, token)
+                        ? await this.selectSession(
+                              providerId,
+                              provider.label,
+                              extensionId,
+                              extensionName,
+                              scopes,
+                              sessions,
+                              token,
+                          )
                         : sessions[0];
             } else {
                 const accountToCreate = options.account ?? preferred?.account;
@@ -182,7 +202,11 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
                 } while (
                     accountToCreate !== undefined &&
                     accountToCreate.label !== session.account.label &&
-                    !(await this.continueWithIncorrectAccountPrompt(session.account.label, accountToCreate.label, token))
+                    !(await this.continueWithIncorrectAccountPrompt(
+                        session.account.label,
+                        accountToCreate.label,
+                        token,
+                    ))
                 );
             }
             this.remember(providerId, extensionId, extensionName, session);
@@ -198,7 +222,12 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
         return undefined;
     }
 
-    private remember(providerId: string, extensionId: string, extensionName: string, session: AuthenticationSession): void {
+    private remember(
+        providerId: string,
+        extensionId: string,
+        extensionName: string,
+        session: AuthenticationSession,
+    ): void {
         const { access } = this.options;
         access.updateAllowedExtensions(providerId, session.account.label, [
             { id: extensionId, name: extensionName, allowed: true },
@@ -226,7 +255,8 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             ? `The extension '${extensionName}' wants you to sign in again using ${providerLabel}.`
             : `The extension '${extensionName}' wants to sign in using ${providerLabel}.`;
         const learnMore = interactive?.learnMore;
-        const buttons = learnMore === undefined ? [ALLOW_LABEL, CANCEL_LABEL] : [ALLOW_LABEL, LEARN_MORE_LABEL, CANCEL_LABEL];
+        const buttons =
+            learnMore === undefined ? [ALLOW_LABEL, CANCEL_LABEL] : [ALLOW_LABEL, LEARN_MORE_LABEL, CANCEL_LABEL];
         for (;;) {
             const choice = await this.options.ui.prompt(
                 { severity: "info", message, detail: interactive?.detail, buttons },
@@ -269,9 +299,14 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
     ): Promise<AuthenticationSession> {
         const { service } = this.options;
         const allAccounts = await service.getAccounts(providerId, token);
-        const items: { readonly label: string; readonly session?: AuthenticationSession; readonly account?: AuthenticationSessionAccount }[] = [];
+        const items: {
+            readonly label: string;
+            readonly session?: AuthenticationSession;
+            readonly account?: AuthenticationSessionAccount;
+        }[] = [];
         for (const session of available) {
-            if (!items.some((item) => item.label === session.account.label)) items.push({ label: session.account.label, session });
+            if (!items.some((item) => item.label === session.account.label))
+                items.push({ label: session.account.label, session });
         }
         for (const account of allAccounts) {
             if (!items.some((item) => item.label === account.label)) items.push({ label: account.label, account });

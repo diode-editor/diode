@@ -24,9 +24,9 @@ import {
 } from "./debugTypes.ts";
 import { ExtHostEnvironmentVariableCollections } from "./environmentVariableCollection.ts";
 import { parseWireEnvInitialize, parseWireEnvLogLevel } from "./envWire.ts";
-import { createAuthentication } from "./extHostAuthentication.ts";
 import { createExtensionSecretsFactory, type IExtensionSecretsFactory } from "./extensionSecrets.ts";
 import { createExtensionsNamespace } from "./extensionsNamespace.ts";
+import { createAuthentication } from "./extHostAuthentication.ts";
 import type { ExtHostNodeDebugAdapters } from "./extHostDebugAdapter.ts";
 import type { IExtHostDisk } from "./extHostDisk.ts";
 import { DocumentRegistry, DocumentSyncTracker } from "./extHostDocuments.ts";

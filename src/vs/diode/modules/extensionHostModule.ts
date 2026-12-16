@@ -29,17 +29,11 @@ import {
     ProgressServiceDIToken,
 } from "../../platform/progress/common/progressService.ts";
 import { StateServiceDIToken } from "../../platform/state/common/iStateService.ts";
-import { AuthenticationUiAdapter } from "../../workbench/api/browser/authenticationUiAdapter.ts";
-import { MainThreadAuthentication } from "../../workbench/api/browser/mainThreadAuthentication.ts";
-import { AuthenticationAccessService } from "../../workbench/services/authentication/common/authenticationAccessService.ts";
-import {
-    AuthenticationServiceDIToken,
-    bindExtensionAuthentication,
-} from "../../workbench/services/authentication/common/authenticationService.ts";
 import { ProductIconServiceDIToken } from "../../platform/theme/common/productIconService.ts";
 import { URLServiceDIToken } from "../../platform/url/common/url.ts";
 import type { IWorkspaceContextService } from "../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { AuthenticationUiAdapter } from "../../workbench/api/browser/authenticationUiAdapter.ts";
 import { CommandServiceAdapter } from "../../workbench/api/browser/commandServiceAdapter.ts";
 import { bindDocumentSync, openDocumentSyncSources } from "../../workbench/api/browser/documentSyncAdapter.ts";
 import { EditorDecorationsServiceAdapter } from "../../workbench/api/browser/editorDecorationsServiceAdapter.ts";
@@ -57,6 +51,7 @@ import { FileOperationParticipantAdapter } from "../../workbench/api/browser/fil
 import { FileSystemProviderAdapter } from "../../workbench/api/browser/fileSystemProviderAdapter.ts";
 import { FileWatcherAdapter } from "../../workbench/api/browser/fileWatcherAdapter.ts";
 import { LanguageFeaturesAdapter } from "../../workbench/api/browser/languageFeaturesAdapter.ts";
+import { MainThreadAuthentication } from "../../workbench/api/browser/mainThreadAuthentication.ts";
 import { NotificationExtensionAdapter } from "../../workbench/api/browser/notificationExtensionAdapter.ts";
 import { ProgressStatusBarAdapter } from "../../workbench/api/browser/progressStatusBarAdapter.ts";
 import { QuickInputExtensionAdapter } from "../../workbench/api/browser/quickInputExtensionAdapter.ts";
@@ -102,6 +97,11 @@ import { ExtensionTestingAdapter } from "../../workbench/contrib/testing/browser
 import { TestProfileServiceDIToken } from "../../workbench/contrib/testing/common/testProfileService.ts";
 import { TestResultServiceDIToken } from "../../workbench/contrib/testing/common/testResultService.ts";
 import { TestServiceDIToken } from "../../workbench/contrib/testing/common/testService.ts";
+import { AuthenticationAccessService } from "../../workbench/services/authentication/common/authenticationAccessService.ts";
+import {
+    AuthenticationServiceDIToken,
+    bindExtensionAuthentication,
+} from "../../workbench/services/authentication/common/authenticationService.ts";
 import { ConfigurationResolverServiceDIToken } from "../../workbench/services/configurationResolver/browser/configurationResolverService.ts";
 import { DecorationsServiceDIToken } from "../../workbench/services/decorations/common/decorations.ts";
 import { DialogServiceDIToken } from "../../workbench/services/dialogs/browser/dialogService.ts";

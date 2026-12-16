@@ -38,15 +38,23 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
     it("registering tells the host; the provider's change event follows; dispose unregisters once", () => {
         const { stub, auth } = setup();
         const { provider, changes } = fakeProvider();
-        const registration = auth.registerAuthenticationProvider("p", "P", provider, { supportsMultipleAccounts: true });
+        const registration = auth.registerAuthenticationProvider("p", "P", provider, {
+            supportsMultipleAccounts: true,
+        });
         auth.registerAuthenticationProvider("q", "Q", fakeProvider().provider);
         changes.fire({ added: [], removed: [], changed: [] });
         registration.dispose();
         registration.dispose();
         changes.fire({ added: [], removed: [], changed: [] });
         expect(stub.notifies).toEqual([
-            { method: "authentication.registerProvider", params: { id: "p", label: "P", supportsMultipleAccounts: true } },
-            { method: "authentication.registerProvider", params: { id: "q", label: "Q", supportsMultipleAccounts: false } },
+            {
+                method: "authentication.registerProvider",
+                params: { id: "p", label: "P", supportsMultipleAccounts: true },
+            },
+            {
+                method: "authentication.registerProvider",
+                params: { id: "q", label: "Q", supportsMultipleAccounts: false },
+            },
             { method: "authentication.didChangeSessions", params: { id: "p" } },
             { method: "authentication.unregisterProvider", params: { id: "p" } },
         ]);
@@ -79,11 +87,13 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         auth.registerAuthenticationProvider("p", "P", provider);
         const account = { id: "a", label: "alice" };
 
-        await expect(stub.callRequest("authentication.getSessions", { id: "p", scopes: ["x"], account })).resolves.toEqual([
-            SESSION,
-        ]);
+        await expect(
+            stub.callRequest("authentication.getSessions", { id: "p", scopes: ["x"], account }),
+        ).resolves.toEqual([SESSION]);
         expect(provider.getSessions).toHaveBeenCalledWith(["x"], { account });
-        await expect(stub.callRequest("authentication.createSession", { id: "p", scopes: ["x"] })).resolves.toEqual(SESSION);
+        await expect(stub.callRequest("authentication.createSession", { id: "p", scopes: ["x"] })).resolves.toEqual(
+            SESSION,
+        );
         expect(provider.createSession).toHaveBeenCalledWith(["x"], { account: undefined });
         await expect(stub.callRequest("authentication.removeSession", { id: "p", sessionId: "s" })).resolves.toBeNull();
         expect(provider.removeSession).toHaveBeenCalledWith("s");
@@ -138,7 +148,9 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
     it("no session is undefined; interactive options without fields stay empty objects", async () => {
         const { stub, owner, auth } = setup();
         stub.responder = () => null;
-        await expect(owner.runAs("e", () => auth.getSession("p", [], { forceNewSession: {} }))).resolves.toBeUndefined();
+        await expect(
+            owner.runAs("e", () => auth.getSession("p", [], { forceNewSession: {} })),
+        ).resolves.toBeUndefined();
         await expect(owner.runAs("e", () => auth.getSession("p", []))).resolves.toBeUndefined();
         expect(stub.requests.filter((r) => r.method === "authentication.getSession").map((r) => r.params)).toEqual([
             { providerId: "p", scopes: [], extensionId: "e", options: { forceNewSession: {} } },
@@ -169,10 +181,12 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
 
     it("outside of an extension, or with a challenge, getSession rejects without asking the host", async () => {
         const { stub, owner, auth } = setup();
-        await expect(auth.getSession("p", [])).rejects.toThrow("authentication.getSession: called outside of an extension");
-        await expect(
-            owner.runAs("e", () => auth.getSession("p", { wwwAuthenticate: "Bearer" }, {})),
-        ).rejects.toThrow("The authentication provider 'p' does not support getting sessions from challenges.");
+        await expect(auth.getSession("p", [])).rejects.toThrow(
+            "authentication.getSession: called outside of an extension",
+        );
+        await expect(owner.runAs("e", () => auth.getSession("p", { wwwAuthenticate: "Bearer" }, {}))).rejects.toThrow(
+            "The authentication provider 'p' does not support getting sessions from challenges.",
+        );
         expect(stub.requests).toEqual([]);
     });
 
@@ -180,7 +194,10 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         const { stub, auth } = setup();
         stub.responder = (method) => (method === "authentication.getAccounts" ? [SESSION.account] : null);
         await expect(auth.getAccounts("p")).resolves.toEqual([SESSION.account]);
-        expect(stub.requests.map((r) => r.method)).toEqual(["authentication.ensureProvider", "authentication.getAccounts"]);
+        expect(stub.requests.map((r) => r.method)).toEqual([
+            "authentication.ensureProvider",
+            "authentication.getAccounts",
+        ]);
         expect(stub.requests[1].params).toEqual({ providerId: "p" });
     });
 

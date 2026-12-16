@@ -114,6 +114,7 @@ import {
 } from "../../../api/common/iEditorDecorationsService.ts";
 import { type IEditorLayoutService, NULL_EDITOR_LAYOUT_SERVICE } from "../../../api/common/iEditorLayoutService.ts";
 import type { IEditorOptionsService } from "../../../api/common/iEditorOptionsService.ts";
+import type { IExtensionAuthenticationSink } from "../../../api/common/iExtensionAuthenticationSink.ts";
 import type { IExtensionDebugSink } from "../../../api/common/iExtensionDebugSink.ts";
 import { type IExtensionFileWatcher, NULL_EXTENSION_FILE_WATCHER } from "../../../api/common/iExtensionFileWatcher.ts";
 import type { IExtensionTaskSink } from "../../../api/common/iExtensionTaskSink.ts";
@@ -131,7 +132,6 @@ import type {
     IQuickInputSink,
     IStatusBarItemSink,
 } from "../../../api/common/iExtensionWindowSinks.ts";
-import type { IExtensionAuthenticationSink } from "../../../api/common/iExtensionAuthenticationSink.ts";
 import type { ILanguageStatusSink } from "../../../api/common/iLanguageStatusSink.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../../../api/common/iThemeColorResolver.ts";
 import type { IWorkspaceFoldersSink } from "../../../api/common/iWorkspaceFoldersSink.ts";
@@ -164,6 +164,7 @@ import {
 import type { IExtensionHostCustomer } from "../common/extensionHostCustomer.ts";
 import type { IExtensionUriHandlers } from "../common/extensionUrlHandler.ts";
 
+import { AuthenticationCustomer } from "./customers/authenticationCustomer.ts";
 import { CommandsCustomer } from "./customers/commandsCustomer.ts";
 import { ConfigurationCustomer } from "./customers/configurationCustomer.ts";
 import { DebugCustomer } from "./customers/debugCustomer.ts";
@@ -187,7 +188,6 @@ import { LanguageConfigurationCustomer } from "./customers/languageConfiguration
 import { LanguageFeaturesCustomer } from "./customers/languageFeaturesCustomer.ts";
 import { LanguageStatusCustomer } from "./customers/languageStatusCustomer.ts";
 import { SearchCustomer } from "./customers/searchCustomer.ts";
-import { AuthenticationCustomer } from "./customers/authenticationCustomer.ts";
 import { SecretsCustomer } from "./customers/secretsCustomer.ts";
 import { TasksCustomer } from "./customers/tasksCustomer.ts";
 import { TerminalCustomer } from "./customers/terminalCustomer.ts";

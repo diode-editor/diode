@@ -70,12 +70,13 @@ describe("computeActivationEvents", () => {
 
     it("each contributes.authentication entry adds an IMPLICIT onAuthenticationRequest:<id>; junk yields nothing", () => {
         const events = (authentication: unknown): readonly string[] =>
-            computeActivationEvents({ activationEvents: ["onStartupFinished"], contributes: { authentication } }, "p.e");
-        expect(events([{ id: "github", label: "GitHub" }, null, {}, { id: "" }, { id: 7 }, { id: "noLabel" }])).toEqual([
-            "onStartupFinished",
-            "onAuthenticationRequest:github",
-            "onAuthenticationRequest:noLabel",
-        ]);
+            computeActivationEvents(
+                { activationEvents: ["onStartupFinished"], contributes: { authentication } },
+                "p.e",
+            );
+        expect(events([{ id: "github", label: "GitHub" }, null, {}, { id: "" }, { id: 7 }, { id: "noLabel" }])).toEqual(
+            ["onStartupFinished", "onAuthenticationRequest:github", "onAuthenticationRequest:noLabel"],
+        );
         expect(events({ id: "notAList" })).toEqual(["onStartupFinished"]);
     });
 

@@ -20,14 +20,15 @@ function memoryProvider(initial: AuthenticationSession[] = []) {
     const sessions = [...initial];
     const state = { next: "new" as string | undefined };
     const proxy: IExtensionAuthenticationProviderProxy = {
-        getSessions: vi.fn((scopes: readonly string[] | undefined, account: IWireAuthenticationSessionAccount | undefined) =>
-            Promise.resolve(
-                sessions.filter(
-                    (s) =>
-                        (account === undefined || s.account.label === account.label) &&
-                        (scopes === undefined || scopes.every((scope) => s.scopes.includes(scope))),
+        getSessions: vi.fn(
+            (scopes: readonly string[] | undefined, account: IWireAuthenticationSessionAccount | undefined) =>
+                Promise.resolve(
+                    sessions.filter(
+                        (s) =>
+                            (account === undefined || s.account.label === account.label) &&
+                            (scopes === undefined || scopes.every((scope) => s.scopes.includes(scope))),
+                    ),
                 ),
-            ),
         ),
         createSession: vi.fn((scopes: readonly string[], account: IWireAuthenticationSessionAccount | undefined) => {
             const created = session(state.next ?? account?.label ?? "anon", [...scopes]);
@@ -44,7 +45,10 @@ function setup(options: { multi?: boolean; sessions?: AuthenticationSession[]; d
     const auth = createAuthenticationTestSink({ displayNames: { [EXT]: "The Ext" }, logger: logger as never });
     if (options.declared === true) auth.service.setDeclaredProviders([{ id: "p", label: "P" }]);
     const provider = memoryProvider(options.sessions);
-    auth.sink.registerProvider({ id: "p", label: "P", supportsMultipleAccounts: options.multi === true }, provider.proxy);
+    auth.sink.registerProvider(
+        { id: "p", label: "P", supportsMultipleAccounts: options.multi === true },
+        provider.proxy,
+    );
     const get = (options: IWireAuthenticationGetSessionOptions = {}, scopes: string[] = []) =>
         auth.sink.getSession({ providerId: "p", scopes, extensionId: EXT, options }, CancellationTokenNone);
     return { ...auth, provider, logger, get };
@@ -87,18 +91,31 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
     it("options.account wins over the preference and skips the pick", async () => {
         const { get, ui, access, provider } = setup({ multi: true, sessions: [session("alice"), session("bob")] });
         access.updateAccountPreference(EXT, "p", "alice");
-        await expect(get({ createIfNone: true, account: { id: "bob", label: "bob" } })).resolves.toEqual(session("bob"));
+        await expect(get({ createIfNone: true, account: { id: "bob", label: "bob" } })).resolves.toEqual(
+            session("bob"),
+        );
         expect(ui.picks).toEqual([]);
-        expect(provider.proxy.getSessions).toHaveBeenLastCalledWith([], { id: "bob", label: "bob" }, CancellationTokenNone);
+        expect(provider.proxy.getSessions).toHaveBeenLastCalledWith(
+            [],
+            { id: "bob", label: "bob" },
+            CancellationTokenNone,
+        );
     });
 
     it("the pick offers accounts without a session for these scopes; picking one signs in to it", async () => {
-        const { get, ui, provider } = setup({ multi: true, sessions: [session("alice", ["a"]), session("bob", ["b"])] });
+        const { get, ui, provider } = setup({
+            multi: true,
+            sessions: [session("alice", ["a"]), session("bob", ["b"])],
+        });
         provider.state.next = undefined;
         ui.onPick = () => 1;
         await expect(get({ createIfNone: true }, ["a"])).resolves.toEqual(session("bob", ["a"]));
         expect(ui.picks[0].items).toEqual(["alice", "bob", "Sign in to another account"]);
-        expect(provider.proxy.createSession).toHaveBeenCalledWith(["a"], { id: "bob", label: "bob" }, CancellationTokenNone);
+        expect(provider.proxy.createSession).toHaveBeenCalledWith(
+            ["a"],
+            { id: "bob", label: "bob" },
+            CancellationTokenNone,
+        );
     });
 
     it("Login with the requested account signs in again; Cancel of that question is a cancellation", async () => {
@@ -156,7 +173,10 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
 
     it("an unknown extension is named by its id", async () => {
         const { sink, ui } = setup();
-        await sink.getSession({ providerId: "p", scopes: [], extensionId: "x.y", options: { createIfNone: true } }, CancellationTokenNone);
+        await sink.getSession(
+            { providerId: "p", scopes: [], extensionId: "x.y", options: { createIfNone: true } },
+            CancellationTokenNone,
+        );
         expect(ui.prompts[0].message).toBe("The extension 'x.y' wants to sign in using P.");
     });
 

@@ -18,7 +18,10 @@ const SESSION = { id: "s", accessToken: "t", account: ACCOUNT, scopes: ["a"] };
 
 describe("authenticationWireTypes — parsers of foreign shapes", () => {
     it("a session keeps the known fields only; anything else is null", () => {
-        expect(parseWireAuthenticationSession({ ...SESSION, idToken: "i", extra: 1 })).toEqual({ ...SESSION, idToken: "i" });
+        expect(parseWireAuthenticationSession({ ...SESSION, idToken: "i", extra: 1 })).toEqual({
+            ...SESSION,
+            idToken: "i",
+        });
         expect(parseWireAuthenticationSession({ ...SESSION, idToken: 5 })).toEqual(SESSION);
         expect(parseWireAuthenticationSession({ ...SESSION, id: 1 })).toBeNull();
         expect(parseWireAuthenticationSession({ ...SESSION, accessToken: undefined })).toBeNull();
@@ -33,12 +36,12 @@ describe("authenticationWireTypes — parsers of foreign shapes", () => {
     });
 
     it("a registration needs a non-empty id and a label; multiple accounts only when exactly true", () => {
-        expect(parseWireAuthenticationProviderRegistration({ id: "p", label: "P", supportsMultipleAccounts: true })).toEqual(
-            { id: "p", label: "P", supportsMultipleAccounts: true },
-        );
-        expect(parseWireAuthenticationProviderRegistration({ id: "p", label: "P", supportsMultipleAccounts: 1 })).toEqual(
-            { id: "p", label: "P", supportsMultipleAccounts: false },
-        );
+        expect(
+            parseWireAuthenticationProviderRegistration({ id: "p", label: "P", supportsMultipleAccounts: true }),
+        ).toEqual({ id: "p", label: "P", supportsMultipleAccounts: true });
+        expect(
+            parseWireAuthenticationProviderRegistration({ id: "p", label: "P", supportsMultipleAccounts: 1 }),
+        ).toEqual({ id: "p", label: "P", supportsMultipleAccounts: false });
         expect(parseWireAuthenticationProviderRegistration({ id: "", label: "P" })).toBeNull();
         expect(parseWireAuthenticationProviderRegistration({ id: "p" })).toBeNull();
         expect(parseWireAuthenticationProviderId({ id: "p" })).toBe("p");
@@ -77,7 +80,12 @@ describe("authenticationWireTypes — parsers of foreign shapes", () => {
                 providerId: "p",
                 scopes: [],
                 extensionId: "e",
-                options: { createIfNone: { detail: 1, learnMore: 2 }, forceNewSession: "yes", silent: "yes", account: {} },
+                options: {
+                    createIfNone: { detail: 1, learnMore: 2 },
+                    forceNewSession: "yes",
+                    silent: "yes",
+                    account: {},
+                },
             }),
         ).toEqual({ providerId: "p", scopes: [], extensionId: "e", options: { createIfNone: {} } });
         expect(parseWireAuthenticationGetSession({ providerId: "p", scopes: [], extensionId: "e" })).toEqual({

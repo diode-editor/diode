@@ -442,10 +442,6 @@ import {
     TerminalPanelComponentDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalPanelComponent.ts";
 import {
-    AuthenticationService,
-    AuthenticationServiceDIToken,
-} from "../../workbench/services/authentication/common/authenticationService.ts";
-import {
     TerminalProfileService,
     TerminalProfileServiceDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalProfileService.ts";
@@ -533,6 +529,10 @@ import {
     ThemeConfigContributionDIToken,
 } from "../../workbench/contrib/themes/browser/themeConfigContribution.ts";
 import { UserDataProfileWorkspaceOpener } from "../../workbench/contrib/userDataProfile/browser/userDataProfileWorkspaceOpener.ts";
+import {
+    AuthenticationService,
+    AuthenticationServiceDIToken,
+} from "../../workbench/services/authentication/common/authenticationService.ts";
 import {
     ConfigurationResolverService,
     ConfigurationResolverServiceDIToken,
