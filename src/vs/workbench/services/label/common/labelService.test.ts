@@ -66,6 +66,20 @@ describe("LabelService.findFormatting — upstream's choice among a scheme's for
         );
     });
 
+    it("a shorter glob registered later with priority does not beat a longer one", () => {
+        const long = { scheme: "a", authority: "ho*", formatting: formatting("long") };
+        const shortPrio = { scheme: "a", authority: "h*", priority: true, formatting: formatting("short") };
+        expect(pick([long, shortPrio], uri("a", "host", "/x"))).toBe("long");
+    });
+
+    it("disposing one formatter keeps the others", () => {
+        const labels = service();
+        const gone = labels.registerFormatter({ scheme: "a", formatting: formatting("gone") });
+        labels.registerFormatter({ scheme: "a", formatting: formatting("kept") });
+        gone.dispose();
+        expect(labels.findFormatting(uri("a", "", "/x"))?.label).toBe("kept");
+    });
+
     it("a disposed formatter is gone", () => {
         const labels = service();
         const registration = labels.registerFormatter({ scheme: "a", formatting: formatting("A") });
@@ -92,6 +106,9 @@ describe("LabelService.formatUri — upstream's substitution", () => {
         expect(format("[${query.ref}]", uri("a", "", "/x", "ref=1"))).toBe("[]");
         expect(format("[${query.ref}]", uri("a", "", "/x", "{broken}"))).toBe("[]");
         expect(format("[${query.ref}]", uri("a", "", "/x", '{"ref":1'))).toBe("[]");
+        // Valid JSON that is not between braces is not read either.
+        expect(format("[${query.0}]", uri("a", "", "/x", '["x"]'))).toBe("[]");
+        expect(format("[${query.ref}]", uri("a", "", "/x", '{"ref":"r"} '))).toBe("[]");
     });
 
     it("leaves any other token as written, as upstream's pattern does not match it", () => {
@@ -172,6 +189,9 @@ describe("LabelService.getUriBasenameLabel — the tab name", () => {
         labels.registerFormatter({ scheme: "w", formatting: formatting("${path}", { separator: "\\" }) });
         labels.registerFormatter({ scheme: "n", formatting: formatting("x/${path}", { separator: "" }) });
         expect(labels.getUriBasenameLabel(uri("w", "", "/dir/a.ts"))).toBe("a.ts");
+        // `/` keeps a backslash as part of the name, as on posix.
+        labels.registerFormatter({ scheme: "p", formatting: formatting("${path}") });
+        expect(labels.getUriBasenameLabel(uri("p", "", "/dir/a\\b.ts"))).toBe("a\\b.ts");
         expect(labels.getUriBasenameLabel(uri("n", "", "/dir/a.ts"))).toBe("xdira.ts");
     });
 
@@ -243,6 +263,39 @@ describe("registerResourceLabelFormatters — the contribution point", () => {
         expect(labels.getUriBasenameLabel(uri("a", "host", "/x/y"))).toBe("y");
         expect(labels.findFormatting(uri("a", "host", "/x/y"))?.separator).toBe("\\");
         expect(labels.getUriBasenameLabel(uri("a", "other", "/x/y"))).toBe("fallback");
+    });
+
+    it("a later fallback wins only with priority: true", () => {
+        const pickOf = (priority: unknown) => {
+            const labels = service();
+            registerResourceLabelFormatters(
+                [
+                    extension([
+                        { scheme: "a", formatting: { label: "first" } },
+                        { scheme: "a", priority, formatting: { label: "later" } },
+                    ]),
+                ],
+                labels,
+            );
+            return labels.findFormatting(uri("a", "", "/x"))?.label;
+        };
+        expect(pickOf(true)).toBe("later");
+        expect(pickOf("yes")).toBe("first");
+        expect(pickOf(undefined)).toBe("first");
+    });
+
+    it("without a logger the invalid entries are still skipped", () => {
+        const labels = service();
+        expect(() =>
+            registerResourceLabelFormatters(
+                [
+                    extension({ scheme: "a" }),
+                    extension([{ scheme: "a" }, { scheme: "file", formatting: { label: "F" } }]),
+                ],
+                labels,
+            ),
+        ).not.toThrow();
+        expect(labels.findFormatting(uri("a", "", "/x"))).toBeUndefined();
     });
 
     it("skips an entry without a string scheme or formatting.label, with an error", () => {

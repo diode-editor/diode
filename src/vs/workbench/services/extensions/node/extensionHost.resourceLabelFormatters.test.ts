@@ -6,7 +6,9 @@ import {
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
+import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
 import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
+import { LabelService, registerResourceLabelFormatters } from "../../label/common/labelService.ts";
 
 import type { IExtensionRegistration } from "./iExtensionEntry.ts";
 
@@ -37,7 +39,14 @@ describe("ExtensionHost — contributes.resourceLabelFormatters names the tabs o
     });
 
     async function start(registration: IExtensionRegistration, ...others: IExtensionRegistration[]): Promise<void> {
-        harness = await createExtensionTestHarness({ extensions: [registration, ...others] });
+        const extensions = [registration, ...others];
+        // The manifests' contributions, as workbenchStartup registers them.
+        const labels = new LabelService({ userHome: "" });
+        registerResourceLabelFormatters(
+            extensions.map((reg) => ({ id: reg.id, manifest: reg.manifest as IExtensionManifest })),
+            labels,
+        );
+        harness = await createExtensionTestHarness({ extensions, labels });
         await harness.flushRpc(6);
         await harness.commandRegistry.execute("memfs.seed");
     }

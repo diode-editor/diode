@@ -26,7 +26,8 @@ const LABEL_TOKEN = /\$\{(scheme|authoritySuffix|authority|path|(query)\.(.+?))\
 export class LabelService implements ILabelService {
     public static dependencies = [IEnvironmentServiceDIToken] as const;
 
-    private formatters: IResourceLabelFormatter[] = [];
+    /** In registration order. */
+    private readonly formatters = new Set<IResourceLabelFormatter>();
 
     public constructor(
         private readonly environment: Pick<IEnvironmentService, "userHome">,
@@ -35,10 +36,10 @@ export class LabelService implements ILabelService {
     ) {}
 
     public registerFormatter(formatter: IResourceLabelFormatter): IDisposable {
-        this.formatters.push(formatter);
+        this.formatters.add(formatter);
         return {
             dispose: () => {
-                this.formatters = this.formatters.filter((f) => f !== formatter);
+                this.formatters.delete(formatter);
             },
         };
     }
@@ -56,12 +57,12 @@ export class LabelService implements ILabelService {
                 if (best === undefined || formatter.priority === true) best = formatter;
                 continue;
             }
+            // A fallback has no authority: any glob is longer.
+            const bestLength = best?.authority?.length ?? 0;
             if (
                 matchGlob(formatter.authority.toLowerCase(), resource.authority.toLowerCase()) &&
-                (best?.authority === undefined ||
-                    best.authority === "" ||
-                    formatter.authority.length > best.authority.length ||
-                    (formatter.authority.length === best.authority.length && formatter.priority === true))
+                (formatter.authority.length > bestLength ||
+                    (formatter.authority.length === bestLength && formatter.priority === true))
             ) {
                 best = formatter;
             }
@@ -84,10 +85,9 @@ export class LabelService implements ILabelService {
                     return resource.scheme;
                 case "authority":
                     return resource.authority;
-                case "authoritySuffix": {
-                    const plus = resource.authority.indexOf("+");
-                    return plus === -1 ? resource.authority : resource.authority.slice(plus + 1);
-                }
+                case "authoritySuffix":
+                    // Without a `+` this is the whole authority.
+                    return resource.authority.slice(resource.authority.indexOf("+") + 1);
                 case "path":
                     return pathOf(resource.path, formatting);
                 default:
@@ -120,16 +120,13 @@ export class LabelService implements ILabelService {
 }
 
 function pathOf(resourcePath: string, formatting: IResourceLabelFormatting): string {
-    let value = resourcePath;
-    if (formatting.stripPathSegments !== undefined && formatting.stripPathSegments > 0) {
-        let pos = 0;
-        for (let i = 0; i < formatting.stripPathSegments; i++) {
-            const next = value.indexOf("/", pos + 1);
-            if (next === -1) break;
-            pos = next;
-        }
-        value = value.slice(pos);
+    let pos = 0;
+    for (let i = 0; i < (formatting.stripPathSegments ?? 0); i++) {
+        const next = resourcePath.indexOf("/", pos + 1);
+        if (next === -1) break;
+        pos = next;
     }
+    const value = resourcePath.slice(pos);
     // An empty separator strips nothing: upstream compares the first character with it.
     return formatting.stripPathStartingSeparator === true &&
         formatting.separator !== "" &&

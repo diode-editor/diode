@@ -189,10 +189,9 @@ export async function registerAndActivate(host: ExtensionHost, reg: IExtensionRe
     await host.activateByEvent("*");
     return disposable;
 }
-import type { IExtensionManifest } from "../vs/platform/extensions/common/iExtensionManifest.ts";
+import type { ILabelService } from "../vs/platform/label/common/label.ts";
 import { WorkbenchTheme } from "../vs/platform/theme/common/workbenchTheme.ts";
 import { attachKeyboardInputHold } from "../vs/workbench/services/keybinding/browser/keyboardInputHold.ts";
-import { LabelService, registerResourceLabelFormatters } from "../vs/workbench/services/label/common/labelService.ts";
 import { darkPlusTheme } from "../vs/workbench/services/themes/common/themes/darkPlus.ts";
 import { ThemeService } from "../vs/workbench/services/themes/common/themeService.ts";
 
@@ -260,6 +259,8 @@ export interface IExtensionHarnessOptions {
     readonly clipboard?: IClipboard;
     /** What Save As of an untitled buffer asks; without it the dialog is cancelled. */
     readonly fileDialog?: ISaveDialogService;
+    /** Names tabs by `resourceLabelFormatters`; without it every tab keeps its own name. */
+    readonly labels?: Pick<ILabelService, "getUriBasenameLabel">;
 }
 
 export interface IExtensionHarness {
@@ -302,12 +303,6 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
     const workspaceContext = new WorkspaceContextService();
     const [firstFolder] = folderOptions;
     if (typeof firstFolder === "string") workspaceContext.setWorkspaceFolder(firstFolder);
-    // The manifests' `resourceLabelFormatters`, as workbenchStartup registers them.
-    const labels = new LabelService({ userHome: os.homedir() });
-    const labelFormatters = registerResourceLabelFormatters(
-        (options.extensions ?? []).map((reg) => ({ id: reg.id, manifest: reg.manifest as IExtensionManifest })),
-        labels,
-    );
     const group = new EditorService(
         themeService,
         tokenizationRegistry,
@@ -338,7 +333,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         undefined,
         options.fileDialog,
         workspaceContext,
-        labels,
+        options.labels,
     );
     const groupComponent = new EditorGroupComponent(
         group.editorGroups.activeGroup,
@@ -507,7 +502,6 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         await host.shutdown();
         fileSystemProviders.dispose();
         groupComponent.dispose();
-        labelFormatters.dispose();
         group.dispose();
         removeDirLoud(tmpDir, "ExtensionTestHarness");
     };
