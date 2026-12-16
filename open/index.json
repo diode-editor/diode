@@ -8140,5 +8140,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-16-bb25547d0280.json",
+    "generatedAt": "2026-12-16T03:05:47.100Z",
+    "commit": "bb25547d0280",
+    "binaryVersion": "nightly-bb25547",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
