@@ -36,14 +36,12 @@ export class AuthenticationRequestsService extends Disposable {
         return [...this.entries].sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label));
     }
 
-    /** Disposing it takes the request away. */
+    /** Disposing it (once: `toDisposable` runs only the first time) takes the request away. */
     public add(request: IAuthenticationRequest): IDisposable {
         this.entries.push(request);
         this.onDidChangeEmitter.fire();
         return toDisposable(() => {
-            const index = this.entries.indexOf(request);
-            if (index === -1) return;
-            this.entries.splice(index, 1);
+            this.entries.splice(this.entries.indexOf(request), 1);
             this.onDidChangeEmitter.fire();
         });
     }
