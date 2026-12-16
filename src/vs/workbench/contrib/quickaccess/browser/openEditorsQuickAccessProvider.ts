@@ -111,7 +111,7 @@ export class OpenEditorsQuickAccessProvider implements IQuickAccessProvider {
             searchTextOf(entry).length - entry.label.length,
         );
         return {
-            icon: this.icons.fileIcon(entry.label)?.icon,
+            icon: this.icons.fileIcon(entry.pane.label)?.icon,
             label: entry.label,
             description: entry.description,
             hint: entry.pane.isModified ? MODIFIED_MARKER : undefined,

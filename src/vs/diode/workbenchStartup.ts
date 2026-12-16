@@ -10,6 +10,7 @@ import type { IStartupTargets, IStartupWorkspace } from "../platform/environment
 import type { IExtension } from "../platform/extensions/common/iExtension.ts";
 import type { ServiceAccessor } from "../platform/instantiation/common/diContainer.ts";
 import { KeybindingRegistryDIToken } from "../platform/keybinding/common/keybindingRegistry.ts";
+import { LabelServiceDIToken } from "../platform/label/common/label.ts";
 import type { ILogger } from "../platform/log/common/iLogger.ts";
 import { NULL_LOGGER } from "../platform/log/common/nullLogService.ts";
 import { ExtensionViewWelcomesDIToken } from "../workbench/api/browser/extensionViewWelcomes.ts";
@@ -24,6 +25,7 @@ import {
 import { EditorServiceDIToken } from "../workbench/services/editor/common/editorService.ts";
 import { registerExtensionKeybindings } from "../workbench/services/extensions/common/extensionKeybindingContributor.ts";
 import { registerExtensionMenus } from "../workbench/services/extensions/common/extensionMenuContributor.ts";
+import { registerResourceLabelFormatters } from "../workbench/services/label/common/labelService.ts";
 import { LifecycleServiceDIToken } from "../workbench/services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../workbench/services/notification/browser/notificationService.ts";
 import { TerminalEnvironmentServiceDIToken } from "../workbench/services/terminalEnvironment/node/terminalEnvironmentService.ts";
@@ -86,6 +88,7 @@ export async function startWorkbench(
         notify: (message) => notifications.show({ severity: "warn", message, modal: false, items: [] }),
         logger: options.extensionsLogger,
     });
+    registerResourceLabelFormatters(options.extensions, accessor.get(LabelServiceDIToken), options.extensionsLogger);
     accessor
         .get(ExtensionViewWelcomesDIToken)
         .registerContents(readViewsWelcome(options.extensions, options.extensionsLogger));

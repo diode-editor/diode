@@ -189,6 +189,7 @@ export async function registerAndActivate(host: ExtensionHost, reg: IExtensionRe
     await host.activateByEvent("*");
     return disposable;
 }
+import type { ILabelService } from "../vs/platform/label/common/label.ts";
 import { WorkbenchTheme } from "../vs/platform/theme/common/workbenchTheme.ts";
 import { attachKeyboardInputHold } from "../vs/workbench/services/keybinding/browser/keyboardInputHold.ts";
 import { darkPlusTheme } from "../vs/workbench/services/themes/common/themes/darkPlus.ts";
@@ -258,6 +259,8 @@ export interface IExtensionHarnessOptions {
     readonly clipboard?: IClipboard;
     /** What Save As of an untitled buffer asks; without it the dialog is cancelled. */
     readonly fileDialog?: ISaveDialogService;
+    /** Names tabs by `resourceLabelFormatters`; without it every tab keeps its own name. */
+    readonly labels?: Pick<ILabelService, "getUriBasenameLabel">;
 }
 
 export interface IExtensionHarness {
@@ -330,6 +333,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         undefined,
         options.fileDialog,
         workspaceContext,
+        options.labels,
     );
     const groupComponent = new EditorGroupComponent(
         group.editorGroups.activeGroup,

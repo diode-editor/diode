@@ -8,6 +8,7 @@ import type { ITempWorkspace } from "../../TestUtils/TempWorkspace.ts";
 import { createTempWorkspace } from "../../TestUtils/TempWorkspace.ts";
 import { TestApp } from "../../TestUtils/TestApp.ts";
 import { enablePerformanceMarks, getMarks, resetPerformanceMarks } from "../base/common/performance.ts";
+import { Uri } from "../base/common/uri.ts";
 import { LanguageServiceDIToken, NULL_LANGUAGE_SERVICE } from "../editor/common/languages/iLanguageService.ts";
 import { NULL_STATE } from "../editor/common/languages/iState.ts";
 import { TokenizationRegistryDIToken } from "../editor/common/languages/tokenizationRegistry.ts";
@@ -18,6 +19,7 @@ import type { IStartupTargets, IStartupWorkspace } from "../platform/environment
 import { resolveUserDataPaths } from "../platform/environment/node/userDataPaths.ts";
 import type { IExtension } from "../platform/extensions/common/iExtension.ts";
 import { KeybindingRegistryDIToken } from "../platform/keybinding/common/keybindingRegistry.ts";
+import { LabelServiceDIToken } from "../platform/label/common/label.ts";
 import type { ILogger } from "../platform/log/common/iLogger.ts";
 import type { IStateService } from "../platform/state/common/iStateService.ts";
 import { StateServiceDIToken } from "../platform/state/common/iStateService.ts";
@@ -229,6 +231,32 @@ describe("startWorkbench", () => {
             metaKey: false,
         });
         expect(resolution).toMatchObject({ kind: "command", commandId: "test.keys.open" });
+    });
+
+    it("an extension's resourceLabelFormatters register at startup — the label service names its scheme", async () => {
+        const startup = setup();
+        const gitlens: IExtension = {
+            ...MENU_EXTENSION,
+            id: "test.labels",
+            manifest: {
+                ...MENU_EXTENSION.manifest,
+                contributes: {
+                    resourceLabelFormatters: [
+                        { scheme: "gitlens", authority: "*", formatting: { label: "${path} (${query.ref})" } },
+                    ],
+                },
+            },
+        };
+
+        await startup.run(NO_TARGETS, [gitlens]);
+
+        const revision = Uri.from({
+            scheme: "gitlens",
+            authority: "repo",
+            path: "/src/a.ts",
+            query: '{"ref":"1a2b3c4"}',
+        });
+        expect(startup.container.get(LabelServiceDIToken).getUriBasenameLabel(revision)).toBe("a.ts (1a2b3c4)");
     });
 
     it("extension menu items register at startup — the popup already sees them", async () => {
