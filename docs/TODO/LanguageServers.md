@@ -47,9 +47,9 @@ API (no-op провайдеры и наивные стабы) — [API-COVERAGE]
 
 - [ ] **Деревья.** Панели Providers и Module Calls (данные дают команды `terraform-ls`) — через честное
   TreeView-API ([Extensions](Extensions.md#ui-вклады-viewscontainers--views)).
-- [ ] **HCP Terraform.** Настоящий `vscode.authentication` (провайдеры расширений, `getSession` через
-  провайдер, `onAuthenticationRequest:<id>`), вход по токену в quick input; панели workspaces/runs
-  поверх деревьев.
+- [~] **HCP Terraform.** Вход работает: настоящий `vscode.authentication` (провайдеры расширений, `getSession`
+  с согласием, `onAuthenticationRequest:<id>`, #1414), «Login to HCP Terraform» ведёт вход стокового расширения
+  (инстанс → способ → токен в InputBox). Осталось: панели workspaces/runs поверх деревьев.
 - [x] **Code lens.** Счётчики ссылок `terraform-ls` работают на стоковом расширении (#942,
   [arch/StockExtensions.md](../arch/StockExtensions.md#terraform-hashicorpterraform)).
 - [ ] Не разобрано: при наборе на машинной скорости (строка за ~200 мс) попап автодополнения не

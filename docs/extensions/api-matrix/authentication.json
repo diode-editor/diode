@@ -1,20 +1,18 @@
 {
   "members": {
     "authentication.getAccounts": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "authentication.getSession": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok",
+      "note": "consent prompt, account pick and stored access as in VS Code; a passive request (no flags) does not add an Accounts badge yet, a challenge request is refused"
     },
     "authentication.onDidChangeSessions": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "authentication.registerAuthenticationProvider": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok",
+      "note": "supportedAuthorizationServers and supportsChallenges are accepted and ignored"
     }
   }
 }

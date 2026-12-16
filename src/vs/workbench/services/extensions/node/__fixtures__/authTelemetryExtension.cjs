@@ -6,7 +6,7 @@
  *
  * First comes the telemetry reporter (`@vscode/extension-telemetry` builds a
  * logger via `env.createTelemetryLogger` in its constructor), then its own
- * sign-in provider and a "signed in?" check via a silent `getSession`. Without any of
+ * sign-in provider and a "signed in?" check via a passive `getSession`. Without any of
  * these members `activate()` failed entirely. Only after them is the command
  * `test.authTelemetry` registered: running it is the observable "extension is alive".
  */

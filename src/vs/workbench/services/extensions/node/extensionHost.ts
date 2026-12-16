@@ -114,6 +114,7 @@ import {
 } from "../../../api/common/iEditorDecorationsService.ts";
 import { type IEditorLayoutService, NULL_EDITOR_LAYOUT_SERVICE } from "../../../api/common/iEditorLayoutService.ts";
 import type { IEditorOptionsService } from "../../../api/common/iEditorOptionsService.ts";
+import type { IExtensionAuthenticationSink } from "../../../api/common/iExtensionAuthenticationSink.ts";
 import type { IExtensionDebugSink } from "../../../api/common/iExtensionDebugSink.ts";
 import { type IExtensionFileWatcher, NULL_EXTENSION_FILE_WATCHER } from "../../../api/common/iExtensionFileWatcher.ts";
 import type { IExtensionTaskSink } from "../../../api/common/iExtensionTaskSink.ts";
@@ -163,6 +164,7 @@ import {
 import type { IExtensionHostCustomer } from "../common/extensionHostCustomer.ts";
 import type { IExtensionUriHandlers } from "../common/extensionUrlHandler.ts";
 
+import { AuthenticationCustomer } from "./customers/authenticationCustomer.ts";
 import { CommandsCustomer } from "./customers/commandsCustomer.ts";
 import { ConfigurationCustomer } from "./customers/configurationCustomer.ts";
 import { DebugCustomer } from "./customers/debugCustomer.ts";
@@ -282,6 +284,8 @@ export interface IExtensionHostOptions {
     readonly languageStatusSink?: ILanguageStatusSink;
     readonly terminalSink?: IExtensionTerminalSink;
     readonly terminalProfileSink?: IExtensionTerminalProfileSink;
+    /** `vscode.authentication`: the providers, the consent prompt and the stored access; without it nobody signs in. */
+    readonly authenticationSink?: IExtensionAuthenticationSink;
     /** The extensions' terminal link providers; the subprocess's registration dies with it. */
     readonly terminalLinkSink?: IExtensionTerminalLinkSink;
     readonly environmentVariableCollections?: IEnvironmentVariableCollectionStore;
@@ -477,6 +481,7 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             new WorkspaceFoldersCustomer(options.workspaceFoldersSink),
             new LanguageStatusCustomer(options.languageStatusSink),
             this.uriHandlersCustomer,
+            new AuthenticationCustomer(options.authenticationSink),
             this.fileOperations,
             this.fileSearch,
         ];

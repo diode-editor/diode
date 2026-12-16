@@ -37,7 +37,7 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 | [`vscode.l10n`](#vscodel10n) | 🟡 | 3/3 |
 | [`vscode.env`](#vscodeenv) | 🟡 | 19/21 |
 | [`vscode.tasks`](#vscodetasks) | 🟡 | 8/8 |
-| [`vscode.authentication`](#vscodeauthentication) | 🟡 | 4/4 |
+| [`vscode.authentication`](#vscodeauthentication) | ✅ | 4/4 |
 | [`vscode.comments`](#vscodecomments) | 🟡 | 1/1 |
 | [`vscode.debug`](#vscodedebug) | ✅ | 18/18 |
 | [`vscode.tests`](#vscodetests) | 🟡 | 1/1 |
@@ -284,14 +284,19 @@ threads in the gutter or in a Comments panel yet.
 
 ## vscode.authentication
 
-🟡 **4/4.** Declared, the runtime is a null object: there is no sign-in in Diode yet.
+✅ **4/4.** Declared. Extensions register sign-in providers and ask each other for sessions as in VS Code: the
+first request activates the provider's extension (`onAuthenticationRequest:<id>`), a sign-in asks the user
+"The extension '…' wants to sign in using …" with **Allow**, and an extension's access to an account is remembered
+across restarts. The tokens stay with the provider (`context.secrets`). Not yet: the Accounts menu and its
+commands (Sign Out, Manage Trusted Extensions), the badge for passive requests, the built-in GitHub provider.
+There is no Microsoft provider. There are no dynamic (MCP) providers and no challenge (`WWW-Authenticate`) requests.
 
 | member | status | comment |
 | --- | :-: | --- |
-| `getSession` | 🟡 | without `createIfNone`/`forceNewSession`: `undefined` (not signed in); with them: a rejection saying sign-in is not supported yet (the overload promises a session, so `undefined` would be a `TypeError` in the extension); options incompatible with `silent` give VS Code's errors |
-| `getAccounts` | 🟡 | an empty list |
-| `onDidChangeSessions` | 🟡 | a valid event that never fires |
-| `registerAuthenticationProvider` | 🟡 | a `Disposable`; the provider is never called; one line per provider in Output |
+| `getSession` | ✅ | VS Code's algorithm: the remembered account or the only allowed session comes silently; `createIfNone` / `forceNewSession` ask for consent (`detail`, **Learn more**), several accounts are picked in a quick pick, a wrong account asks "Incorrect account detected"; `clearSessionPreference`, `account`, `silent` and the errors for invalid option combinations are as in VS Code. Deviations: a request without flags only answers `undefined` (no Accounts badge yet); a `WWW-Authenticate` request is refused; no extension is trusted by default (VS Code trusts a list from `product.json`) |
+| `getAccounts` | ✅ | the accounts of the provider's sessions, unique by label |
+| `onDidChangeSessions` | ✅ | fires on the provider's own event and when an extension gains access to an account; every extension gets it |
+| `registerAuthenticationProvider` | ✅ | the first provider with an id wins, a second one is an error line in Output → Extensions; a provider not declared in `contributes.authentication` works with VS Code's warning in the log; `supportedAuthorizationServers` and `supportsChallenges` are ignored |
 
 ## vscode.debug
 
@@ -396,7 +401,7 @@ unsupported ones are grouped by the surface they wait for.
 | `onDebugDynamicConfigurations` | ✅ | as in VS Code: the event (with or without `:<type>`) names the debug types with dynamic configurations without activating anything; the extension is activated when the user opens the type in **Debug: Select and Start Debugging** or in the Run and Debug title |
 | `onTaskType:<type>` | ✅ | Run Task starts the providers before asking for tasks (without a type, all types from `contributes.taskDefinitions`); plus the implicit `onTaskType:<type>` from `contributes.taskDefinitions` |
 | `onNotebook:<type>` | 🕐 | together with `vscode.notebooks` |
-| `onAuthenticationRequest:<id>` | 🕐 | together with real `vscode.authentication` providers |
+| `onAuthenticationRequest:<id>` | ✅ | the first `getSession` / `getAccounts` for a provider that is not registered starts its extension and waits for the registration (5 s after the activation, as VS Code); plus the implicit `onAuthenticationRequest:<id>` from `contributes.authentication` |
 | `onChatParticipant:<id>`, `onChatContextProvider:<id>`, `onLanguageModelChatProvider:<id>`, `onLanguageModelTool:<id>` | 🕐 | together with `vscode.chat` / `vscode.lm` |
 | `onTerminalProfile:<id>` | ✅ | picking the contributed profile in **Terminal: Create New Terminal (With Profile)** starts the extension before its provider is asked; plus the implicit `onTerminalProfile:<id>` from `contributes.terminal.profiles` |
 | `onTerminalShellIntegration:*`, `onTerminalShellIntegration:<shell type>` | ✅ | as in VS Code: when shell integration comes alive in a terminal (its first command sequence), with the shell type guessed from the executable (`bash`, `zsh`, `fish`, `pwsh`, …) |

@@ -14,6 +14,9 @@ const ON_LANGUAGE_PREFIX = "onLanguage:";
 
 export const ON_TERMINAL_PROFILE_PREFIX = "onTerminalProfile:";
 
+/** Upstream `getAuthenticationProviderActivationEvent`. */
+export const ON_AUTHENTICATION_REQUEST_PREFIX = "onAuthenticationRequest:";
+
 /**
  * The full set ({@link computeActivationEvents}): the host only compares strings and knows nothing about
  * `contributes`.
@@ -80,6 +83,18 @@ export const IMPLICIT_ACTIVATION_EVENT_GENERATORS: readonly IImplicitActivationE
             for (const profile of profiles as readonly ({ readonly id?: unknown } | null)[]) {
                 if (typeof profile?.id === "string" && profile.id !== "")
                     yield `${ON_TERMINAL_PROFILE_PREFIX}${profile.id}`;
+            }
+        },
+    },
+    {
+        // Upstream `authenticationExtPoint.activationEventsGenerator`: every entry with an id, valid or not.
+        point: "authentication",
+        *generate(contributes) {
+            const providers = contributes.authentication;
+            if (!Array.isArray(providers)) return;
+            for (const provider of providers as readonly ({ readonly id?: unknown } | null)[]) {
+                if (typeof provider?.id === "string" && provider.id !== "")
+                    yield `${ON_AUTHENTICATION_REQUEST_PREFIX}${provider.id}`;
             }
         },
     },

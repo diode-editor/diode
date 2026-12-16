@@ -984,17 +984,39 @@
   `contrib/languageStatus` (`status.languageStatus`, priority 75 — между EOL и языком); отступление
   от эталона: клик открывает quick pick пунктов вместо hover, нет закрепления (dedicated) и
   `accessibilityInformation`.
-- **Вход как null-объект (`authenticationNoop.ts`) и телеметрия (`telemetryLogger.ts`):**
-  `vscode.authentication` и `env.createTelemetryLogger` нужны расширению ещё до его настоящей работы
-  — `@vscode/extension-telemetry` строит логгер в конструкторе репортера, а `hashicorp.terraform`
-  регистрирует провайдер входа и спрашивает сессию в `activate()`, до старта языкового сервера. Без
-  них расширение умирало целиком. Логгер — полная реализация, а не заглушка: телеметрии в Diode нет
-  навсегда, и эталонный `ExtHostTelemetryLogger` с выключенными флагами тоже не зовёт отправителя
-  (остаётся `flush` на первом `dispose`). `authentication` — временная ступень, как деревья:
-  декларации подняты целиком, `getSession` без `createIfNone`/`forceNewSession` — `undefined`, с
-  ними — отказ с причиной (перегрузка обещает сессию, `undefined` уронил бы расширение невнятным
-  `TypeError`), провайдер принимается и не зовётся, человеку — одна warn-строка в Output на id
-  провайдера. Настоящие провайдеры — [docs/TODO/LanguageServers.md](../TODO/LanguageServers.md#terraform).
+- **Телеметрия (`telemetryLogger.ts`):** `env.createTelemetryLogger` нужен расширению ещё до его настоящей работы
+  — `@vscode/extension-telemetry` строит логгер в конструкторе репортера; без него расширение умирало целиком.
+  Логгер — полная реализация, а не заглушка: телеметрии в Diode нет навсегда, и эталонный
+  `ExtHostTelemetryLogger` с выключенными флагами тоже не зовёт отправителя (остаётся `flush` на первом
+  `dispose`).
+- **Вход (`vscode.authentication`, эпик #1377):** провайдеры живут в субпроцессе
+  (`api/common/extHostAuthentication.ts`, эталонный `ExtHostAuthentication` без динамических MCP-провайдеров и
+  challenges), согласие, выбор аккаунта и память о доступе — на хосте. Провод — `authenticationWireTypes.ts`:
+  субпроцесс шлёт `authentication.registerProvider`/`unregisterProvider`/`didChangeSessions` и спрашивает
+  `getSession`/`getAccounts`; хост зовёт провайдер `authentication.getSessions`/`createSession` и рассылает
+  `authentication.sessionsChanged` всем расширениям. Отдельного `$ensureProvider` эталона на проводе нет: хост
+  активирует недостающий провайдер сам внутри `getSession`/`getAccounts` — один круг вместо двух. `removeSession`
+  провайдера придёт с командами аккаунтов (Sign Out). На хосте:
+  `AuthenticationCustomer` (провайдеры одного спауна: смерть субпроцесса снимает их, висящий `getSession`
+  получает отменённый токен и закрывает вопрос) → `MainThreadAuthentication` (`api/browser/`, эталонный
+  `doGetSession` целиком: `loginPrompt`, `selectSession`, «Incorrect account detected») → `AuthenticationService`
+  (`services/authentication/common/`, реестр + активация `onAuthenticationRequest:<id>` с ожиданием регистрации
+  5000 мс после активации, как `tryActivateProvider`; отступление: провайдер, которого не объявляет ни один
+  `contributes.authentication` и не зарегистрировала активация, — отказ сразу, без 5000 мс. У эталона есть
+  встроенный `github`, у Diode нет, а vscode-buf тихо спрашивает `github` перед скачиванием `buf` под своим
+  таймаутом fetch в 5 с). Вопросы — модальное сообщение `NotificationService` и quick
+  pick (`AuthenticationUiAdapter`). Владелец вызова (`OWNED_MEMBERS.authentication`: `getSession`) называет
+  расширение в вопросе и ключ доступа; вызов мимо оверлея — отказ. Одинаковые параллельные `getSession` одного
+  расширения склеиваются (`TaskSingler` эталона).
+  **Где что хранится** (`AuthenticationAccessService`, `IStateService`): доступ — scope `application` (вне
+  профиля, как `StorageScope.APPLICATION` эталона), дескриптор `authentication.extensionAccess`, внутри ключи
+  эталона `${providerId}-${accountName}` → `[{ id, name, allowed, lastUsed? }]` (id расширения в нижнем
+  регистре); предпочтение аккаунта — `authentication.accountPreferences` в `workspace` и `application`, ключ
+  `${extensionId}-${providerId}` → метка аккаунта, читается сначала `workspace`. Токены здесь не хранятся:
+  провайдеры держат их сами в `context.secrets`. `contributes.authentication` читает
+  `bindExtensionAuthentication` (тексты ошибок эталона), неявное событие — генератор в `activationEvents.ts`.
+  Отступления: нет `trustedExtensionAuthAccess` (согласие спрашивается всегда), пассивный `getSession` без флагов
+  пока только отвечает `undefined` (значок Accounts — следующая задача эпика), команд аккаунтов нет.
 - **Отладка (`debugNamespace.ts`, эпик #1132):** настоящий отладчик через DAP: адаптер приносит расширение,
   ядро ведёт сессию, виды и консоль. Первое расширение, проверенное целиком, — стоковый CodeLLDB (#1149,
   [StockExtensions.md](StockExtensions.md#отладка-cc-vadimcnvscode-lldb-codelldb)); устройство серии и что

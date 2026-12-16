@@ -69,6 +69,7 @@ import { EditorOptionsServiceAdapter } from "../vs/workbench/api/browser/editorO
 import { FileSystemProviderAdapter } from "../vs/workbench/api/browser/fileSystemProviderAdapter.ts";
 import { ThemeColorResolverAdapter } from "../vs/workbench/api/browser/themeColorResolverAdapter.ts";
 import type { IEditorDecorationsService } from "../vs/workbench/api/common/iEditorDecorationsService.ts";
+import type { IExtensionAuthenticationSink } from "../vs/workbench/api/common/iExtensionAuthenticationSink.ts";
 import type { IExtensionDebugSink } from "../vs/workbench/api/common/iExtensionDebugSink.ts";
 import type { IExtensionFileWatcher } from "../vs/workbench/api/common/iExtensionFileWatcher.ts";
 import type { IExtensionTestingSink } from "../vs/workbench/api/common/iExtensionTestingSink.ts";
@@ -233,6 +234,8 @@ export interface IExtensionHarnessOptions {
     readonly treeViewsSink?: IExtensionTreeViewsSink;
     readonly testingSink?: IExtensionTestingSink;
     readonly debugSink?: IExtensionDebugSink;
+    /** `vscode.authentication`; without it nobody signs in (`createAuthenticationTestSink`). */
+    readonly authenticationSink?: IExtensionAuthenticationSink;
     /** The workbench's registry, when its menus (a tree row's `view/item/context`) must see the extension's commands. */
     readonly commandRegistry?: CommandRegistry;
     readonly editorDecorations?: IEditorDecorationsService;
@@ -417,6 +420,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         ...(options.treeViewsSink !== undefined ? { treeViewsSink: options.treeViewsSink } : {}),
         ...(options.testingSink !== undefined ? { testingSink: options.testingSink } : {}),
         ...(options.debugSink !== undefined ? { debugSink: options.debugSink } : {}),
+        ...(options.authenticationSink !== undefined ? { authenticationSink: options.authenticationSink } : {}),
         ...(options.editorDecorations !== undefined ? { editorDecorations: options.editorDecorations } : {}),
         ...(options.fileDecorations !== undefined ? { fileDecorations: options.fileDecorations } : {}),
         themeColorResolver: options.themeColorResolver ?? new ThemeColorResolverAdapter(themeService),

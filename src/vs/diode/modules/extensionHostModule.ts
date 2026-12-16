@@ -33,6 +33,7 @@ import { ProductIconServiceDIToken } from "../../platform/theme/common/productIc
 import { URLServiceDIToken } from "../../platform/url/common/url.ts";
 import type { IWorkspaceContextService } from "../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { AuthenticationUiAdapter } from "../../workbench/api/browser/authenticationUiAdapter.ts";
 import { CommandServiceAdapter } from "../../workbench/api/browser/commandServiceAdapter.ts";
 import { bindDocumentSync, openDocumentSyncSources } from "../../workbench/api/browser/documentSyncAdapter.ts";
 import { EditorDecorationsServiceAdapter } from "../../workbench/api/browser/editorDecorationsServiceAdapter.ts";
@@ -50,6 +51,7 @@ import { FileOperationParticipantAdapter } from "../../workbench/api/browser/fil
 import { FileSystemProviderAdapter } from "../../workbench/api/browser/fileSystemProviderAdapter.ts";
 import { FileWatcherAdapter } from "../../workbench/api/browser/fileWatcherAdapter.ts";
 import { LanguageFeaturesAdapter } from "../../workbench/api/browser/languageFeaturesAdapter.ts";
+import { MainThreadAuthentication } from "../../workbench/api/browser/mainThreadAuthentication.ts";
 import { NotificationExtensionAdapter } from "../../workbench/api/browser/notificationExtensionAdapter.ts";
 import { ProgressStatusBarAdapter } from "../../workbench/api/browser/progressStatusBarAdapter.ts";
 import { QuickInputExtensionAdapter } from "../../workbench/api/browser/quickInputExtensionAdapter.ts";
@@ -95,6 +97,11 @@ import { ExtensionTestingAdapter } from "../../workbench/contrib/testing/browser
 import { TestProfileServiceDIToken } from "../../workbench/contrib/testing/common/testProfileService.ts";
 import { TestResultServiceDIToken } from "../../workbench/contrib/testing/common/testResultService.ts";
 import { TestServiceDIToken } from "../../workbench/contrib/testing/common/testService.ts";
+import { AuthenticationAccessService } from "../../workbench/services/authentication/common/authenticationAccessService.ts";
+import {
+    AuthenticationServiceDIToken,
+    bindExtensionAuthentication,
+} from "../../workbench/services/authentication/common/authenticationService.ts";
 import { ConfigurationResolverServiceDIToken } from "../../workbench/services/configurationResolver/browser/configurationResolverService.ts";
 import { DecorationsServiceDIToken } from "../../workbench/services/decorations/common/decorations.ts";
 import { DialogServiceDIToken } from "../../workbench/services/dialogs/browser/dialogService.ts";
@@ -341,6 +348,19 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
         });
         // Stryker restore BlockStatement,CallExpression
         const extensionState = createExtensionStateStore(container.get(StateServiceDIToken));
+        // Stryker disable ObjectLiteral,ArrowFunction,StringLiteral: production module wiring — the decisions live in MainThreadAuthentication/AuthenticationUiAdapter, covered by unit tests; end-to-end — e2e scenario authentication-sign-in
+        const authenticationSink = new MainThreadAuthentication({
+            service: container.get(AuthenticationServiceDIToken),
+            access: new AuthenticationAccessService(container.get(StateServiceDIToken)),
+            ui: new AuthenticationUiAdapter(
+                container.get(NotificationServiceDIToken),
+                container.get(QuickInputServiceDIToken),
+                container.get(ExternalOpenerDIToken),
+            ),
+            extensionDisplayName: (id) => installedExtensionDisplayName(ctx.extensions, id),
+            logger: logService.createLogger("extensions"),
+        });
+        // Stryker restore ObjectLiteral,ArrowFunction,StringLiteral
 
         const host = new ExtensionHost(adapter, commandAdapter, {
             logger,
@@ -366,6 +386,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             storageHomes,
             secrets,
             extensionState,
+            authenticationSink,
             // The same `files.exclude`/`search.exclude`/ignore files as Quick Open.
             workspaceScanner: createRipgrepWorkspaceScanner(configService),
             diagnosticsSink,
@@ -542,6 +563,8 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
         bindExtensionDebuggers(container.get(DebugServiceDIToken), service.extensions, logger);
         // Stryker disable next-line CallExpression,StringLiteral,ObjectLiteral: production module wiring; behavior is covered by bindExtensionTerminalProfiles unit tests and the extension-terminal-profile e2e scenario
         bindExtensionTerminalProfiles(container.get(TerminalProfileServiceDIToken), service, logger);
+        // Stryker disable next-line CallExpression: production module wiring; behavior is covered by bindExtensionAuthentication unit tests and the authentication-sign-in e2e scenario
+        bindExtensionAuthentication(container.get(AuthenticationServiceDIToken), service, logger);
         // Stryker disable next-line CallExpression,ArrowFunction: production module wiring; `${extensionInstallFolder:…}` is covered by the resolver unit tests
         container.get(ConfigurationResolverServiceDIToken).setExtensions((id) => service.getExtension(id));
 

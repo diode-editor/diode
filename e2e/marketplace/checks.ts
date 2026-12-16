@@ -152,6 +152,27 @@ export interface IMarketplaceCheck {
     run(ctx: ICheckContext): Promise<void>;
 }
 
+/**
+ * What `hashicorp.terraform` stores after a token sign-in (`HashiCorpTerraformCloudSession` in its secrets): with a
+ * host name its provider answers `getSessions` without asking app.terraform.io.
+ */
+function seedTerraformCloudSession(root: string): void {
+    const profileDir = join(root, "user-data-dir", "user-data", "User");
+    mkdirSync(profileDir, { recursive: true });
+    const session = {
+        accessToken: "fake",
+        hostName: "app.terraform.io",
+        account: { label: "demo", id: "user-1" },
+        id: "HashiCorpTerraformCloud",
+        scopes: [],
+    };
+    writeFileSync(
+        join(profileDir, "secrets.json"),
+        JSON.stringify({ "hashicorp.terraform": { HashiCorpTerraformCloudSession: JSON.stringify(session) } }),
+        { mode: 0o600 },
+    );
+}
+
 /** The effect is read via the inspector, with no PTY input, so the check works on all platforms. */
 async function expectTabSize(ctx: ICheckContext, file: string, tabSize: number): Promise<void> {
     const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
@@ -943,6 +964,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             // undercurl (StyleFlags.Undercurl === 8).
             const file = join(ctx.root, "main.tf");
             writeFileSync(file, 'resource "aws_instance" "web" {\n  bogus_attr = 1\n}\n');
+            seedTerraformCloudSession(ctx.root);
             const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [file] });
             try {
                 await waitUntil(
@@ -950,6 +972,18 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     (frame) => frame.cells.some((cell) => (cell.style & 8) !== 0),
                     { describe: "undercurl squiggle from terraform-ls", timeoutMs: 180_000, intervalMs: 500 },
                 );
+                // Sign-in (#1414): the provider `HashiCorpTerraformCloud` reads the seeded session from its own
+                // `context.secrets` without the network; Diode asks for consent, Allow hands it to the command.
+                // The command waits for the session: it settles only after Allow.
+                const login = app.session.executeCommand("terraform.cloud.login");
+                await app.session.waitForText(
+                    // The modal wraps its message: the provider's label lands on the next line.
+                    (t) => t.includes("wants to sign in using") && t.includes("HashiCorp Cloud Platform Terraform."),
+                    { timeoutMs: 30_000 },
+                );
+                await app.session.key("Enter");
+                await app.session.waitForText((t) => t.includes("Hello demo"), { timeoutMs: 30_000 });
+                await login;
             } finally {
                 await app.dispose();
             }

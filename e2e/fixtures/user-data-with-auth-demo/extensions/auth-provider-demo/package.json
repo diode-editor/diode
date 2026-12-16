@@ -1,0 +1,15 @@
+{
+    "name": "auth-provider-demo",
+    "displayName": "Auth Provider Demo",
+    "description": "vscode.authentication demo: a token sign-in provider that starts only when a session is asked for (onAuthenticationRequest).",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": ["onAuthenticationRequest:demo-auth"],
+    "contributes": {
+        "authentication": [{ "id": "demo-auth", "label": "Demo Cloud" }]
+    }
+}
