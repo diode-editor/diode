@@ -67,7 +67,9 @@
   этого прошли. Run 49088634562 (PR #1396, дифф — подсветка совпадений в completion): обе попытки e2e; на `main` так же —
   run 49063803589 (обе попытки) и 49071808375 (первая).
 - [ ] `buf-lsp.scenario.ts`, «buf-lsp», и marketplace-проверка `bufbuild.vscode-buf` (только Linux): за 180 с нет
-  волнистой линии от buf. Run 49637624449 (PR #1424): только проверка магазина, обе попытки; теперь и она в `test-flakes.json`. Run 46259453512 (PR #1289, дифф — сценарий rename-symbol): оба теста, обе попытки e2e;
+  волнистой линии от buf. Run 49876059778, попытка 2 (PR #1427, дифф — vscode.authentication): сценарий, обе
+  попытки, `Failed to install buf: Error: Can't fetch release 'latest':` через 100 мс — ответ GitHub не OK, тихий
+  `getSession("github")` уже отвечает сразу. Run 49637624449 (PR #1424): только проверка магазина, обе попытки; теперь и она в `test-flakes.json`. Run 46259453512 (PR #1289, дифф — сценарий rename-symbol): оба теста, обе попытки e2e;
   run 46201872433 (PR #1282): только проверка, вторая попытка зелёная; `main` зелёный. Как vscode-buf 0.8.19 берёт
   бинарь (`out/src/state.js`, `github.js`): без `buf.commandLine.path` и `buf` в PATH — `GET
   api.github.com/repos/bufbuild/buf/releases/latest` с таймаутом 5 с, токен только из `GITHUB_TOKEN`/`GH_TOKEN`
