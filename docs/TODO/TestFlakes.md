@@ -33,6 +33,10 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `debugContextMenus.app.test.ts`, «a frame: Restart Frame and Copy Call Stack, which copies every frame of the
+  thread»: в буфере одна строка стека вместо всех фреймов («expected 1 to be greater than 2»), под покрытием на CI, все
+  три попытки. Run 49797899391, PR #1427, дифф — `vscode.authentication`, отладки не касается; локально зелёный. Тест
+  ждёт только первую строку буфера, а потом сразу требует весь стек — лечится ожиданием всего стека в `vi.waitFor`.
 - [ ] `extensionHost.yaml.test.ts`, «anchors and aliases: symbols, Go to Definition, rename, a `$ref` link and Format
   Document»: в initial test run мутационного гейта ассерт получил `undefined` вместо строки («the given combination of
   arguments (undefined and string) is invalid»). Run 49794115888, PR #1427, дифф — `vscode.authentication`, YAML-сервера
