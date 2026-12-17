@@ -34,7 +34,10 @@ describe("Accounts: Manage Accounts — upstream's ManageAccountsAction on the f
     });
 
     it("the accounts of every registered provider, the provider's label beside each; the label filters too", async () => {
-        h.registerProvider("p", "Demo Cloud", { multi: true, sessions: [accountSession("alice"), accountSession("bob")] });
+        h.registerProvider("p", "Demo Cloud", {
+            multi: true,
+            sessions: [accountSession("alice"), accountSession("bob")],
+        });
         h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
         await h.run(MANAGE_ACCOUNTS_COMMAND_ID);
         const rows = h.screen().split("\n");
@@ -48,7 +51,10 @@ describe("Accounts: Manage Accounts — upstream's ManageAccountsAction on the f
     });
 
     it("an account opens its actions; Back returns to the list, Escape ends it", async () => {
-        h.registerProvider("p", "Demo Cloud", { multi: true, sessions: [accountSession("alice"), accountSession("bob")] });
+        h.registerProvider("p", "Demo Cloud", {
+            multi: true,
+            sessions: [accountSession("alice"), accountSession("bob")],
+        });
         const { done } = await h.run(MANAGE_ACCOUNTS_COMMAND_ID);
         await h.press("ArrowDown", "Enter");
         expect(h.screen()).toContain("Manage 'bob'");

@@ -24,7 +24,8 @@ export const signOutOfAccountAction: CommandAction = {
     menus: HIDDEN_FROM_PALETTE,
     async run(accessor, rawArgs) {
         const args = parseAccountArgs(rawArgs);
-        if (args === undefined) throw new Error("Invalid arguments. Expected: { providerId: string; accountLabel: string }");
+        if (args === undefined)
+            throw new Error("Invalid arguments. Expected: { providerId: string; accountLabel: string }");
         const { providerId, accountLabel } = args;
         const service = accessor.get(AuthenticationServiceDIToken);
         const usage = accessor.get(AuthenticationUsageServiceDIToken);

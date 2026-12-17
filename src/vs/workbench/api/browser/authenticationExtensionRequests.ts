@@ -171,7 +171,13 @@ export class AuthenticationExtensionRequests extends Disposable {
                 request.possibleSessions,
             );
             this.grant(providerId, session.account.label, extensionId, extensionName, true);
-            this.options.usage.addAccountUsage(providerId, session.account.label, session.scopes, extensionId, extensionName);
+            this.options.usage.addAccountUsage(
+                providerId,
+                session.account.label,
+                session.scopes,
+                extensionId,
+                extensionName,
+            );
             this.deleteAccessRequest(providerId, extensionId);
             return;
         }
@@ -188,7 +194,8 @@ export class AuthenticationExtensionRequests extends Disposable {
         if (choice !== 0 && choice !== 1) return;
         // Upstream `showGetSessionPrompt` remembers the answer but not the account preference.
         this.grant(providerId, accountName, extensionId, extensionName, choice === 0, false);
-        if (choice === 0) this.options.usage.addAccountUsage(providerId, accountName, session.scopes, extensionId, extensionName);
+        if (choice === 0)
+            this.options.usage.addAccountUsage(providerId, accountName, session.scopes, extensionId, extensionName);
         this.deleteAccessRequest(providerId, extensionId);
     }
 

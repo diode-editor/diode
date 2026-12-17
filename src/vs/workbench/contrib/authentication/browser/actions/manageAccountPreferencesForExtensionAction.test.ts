@@ -32,7 +32,12 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
     });
 
     function row(label: string): string {
-        return h.screen().split("\n").find((line) => line.includes(label)) ?? "";
+        return (
+            h
+                .screen()
+                .split("\n")
+                .find((line) => line.includes(label)) ?? ""
+        );
     }
 
     /** A multi-account provider; Ext A signed in to alice (preferred) and may use bob too. */

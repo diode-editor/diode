@@ -92,7 +92,7 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
         expect(ui.prompts).toHaveLength(1);
         await expect(get({ silent: true })).resolves.toEqual(session("alice"));
         expect(usage.readAccountUsages("p", "alice")).toEqual([
-            { extensionId: EXT, extensionName: "The Ext", scopes: [], lastUsed: expect.any(Number) },
+            { extensionId: EXT, extensionName: "The Ext", scopes: [], lastUsed: expect.any(Number) as number },
         ]);
     });
 

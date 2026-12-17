@@ -186,7 +186,7 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
         expect(access.getAccountPreference(A, "p")).toBeUndefined();
         // Upstream `completeSessionAccessRequest`: the granted account counts as used.
         expect(usage.readAccountUsages("p", "demo")).toEqual([
-            { extensionId: A, extensionName: "Ext A", scopes: ["read"], lastUsed: expect.any(Number) },
+            { extensionId: A, extensionName: "Ext A", scopes: ["read"], lastUsed: expect.any(Number) as number },
         ]);
         expect(events).toHaveBeenCalledWith({ id: "p", label: "P" });
         expect(labels()).toEqual([]);

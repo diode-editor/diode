@@ -6,11 +6,11 @@ import type { IAllowedExtension } from "../../../../services/authentication/comm
 import { AuthenticationAccessServiceDIToken } from "../../../../services/authentication/common/authenticationAccessService.ts";
 import { AuthenticationServiceDIToken } from "../../../../services/authentication/common/authenticationService.ts";
 import { AuthenticationUsageServiceDIToken } from "../../../../services/authentication/common/authenticationUsageService.ts";
-import { installedExtensionDisplayName } from "../../../../services/extensions/common/extensionUrlHandler.ts";
 import { ExtensionServiceDIToken } from "../../../../services/extensions/common/extensions.ts";
+import { installedExtensionDisplayName } from "../../../../services/extensions/common/extensionUrlHandler.ts";
 import { NotificationServiceDIToken } from "../../../../services/notification/browser/notificationService.ts";
 
-import { showAccountsPick } from "./accountsQuickPick.ts";
+import { BACK, showAccountsPick } from "./accountsQuickPick.ts";
 import { type IAccountArgs, listAccounts, MANAGE_TRUSTED_EXTENSIONS_COMMAND_ID } from "./manageAccountsAction.ts";
 
 interface ITrustedExtensionItem extends QuickPickSessionItem {
@@ -37,7 +37,7 @@ export const manageTrustedExtensionsForAccountAction: CommandAction = {
                 items: await listAccounts(accessor.get(AuthenticationServiceDIToken)),
                 matchOnDescription: true,
             });
-            const item = Array.isArray(picked) ? picked[0] : undefined;
+            const item = picked === BACK ? undefined : picked?.[0];
             if (item === undefined) return;
             account = { providerId: item.providerId, accountLabel: item.label };
         }
@@ -80,7 +80,7 @@ export const manageTrustedExtensionsForAccountAction: CommandAction = {
             canSelectMany: true,
             selectedItems: items.filter((item) => item.extension.allowed !== false),
         });
-        if (!Array.isArray(checked)) return;
+        if (checked === undefined || checked === BACK) return;
         access.updateAllowedExtensions(
             providerId,
             accountLabel,

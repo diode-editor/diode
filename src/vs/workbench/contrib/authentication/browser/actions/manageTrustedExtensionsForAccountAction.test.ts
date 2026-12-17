@@ -36,7 +36,12 @@ describe("Accounts: Manage Trusted Extensions For Account — upstream's action 
     });
 
     function row(label: string): string {
-        return h.screen().split("\n").find((line) => line.includes(label)) ?? "";
+        return (
+            h
+                .screen()
+                .split("\n")
+                .find((line) => line.includes(label)) ?? ""
+        );
     }
 
     /** A used alice 2 hours ago, B now; C was refused; an uninstalled one was allowed. */

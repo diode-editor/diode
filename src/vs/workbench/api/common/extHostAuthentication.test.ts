@@ -116,9 +116,7 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         const { stub, auth } = setup();
         const { provider } = fakeProvider();
         auth.registerAuthenticationProvider("p", "P", provider);
-        await expect(stub.callRequest("authentication.removeSession", { id: "p", sessionId: "s" })).resolves.toBe(
-            null,
-        );
+        await expect(stub.callRequest("authentication.removeSession", { id: "p", sessionId: "s" })).resolves.toBe(null);
         expect(provider.removeSession).toHaveBeenCalledExactlyOnceWith("s");
 
         provider.removeSession.mockRejectedValueOnce(new Error("revoke failed"));

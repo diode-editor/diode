@@ -8,8 +8,8 @@ import type { AuthenticationSessionAccount } from "../../../../services/authenti
 import { AuthenticationAccessServiceDIToken } from "../../../../services/authentication/common/authenticationAccessService.ts";
 import { AuthenticationServiceDIToken } from "../../../../services/authentication/common/authenticationService.ts";
 import { AuthenticationUsageServiceDIToken } from "../../../../services/authentication/common/authenticationUsageService.ts";
-import { installedExtensionDisplayName } from "../../../../services/extensions/common/extensionUrlHandler.ts";
 import { ExtensionServiceDIToken } from "../../../../services/extensions/common/extensions.ts";
+import { installedExtensionDisplayName } from "../../../../services/extensions/common/extensionUrlHandler.ts";
 import { NotificationServiceDIToken } from "../../../../services/notification/browser/notificationService.ts";
 
 import { BACK, showAccountsPick } from "./accountsQuickPick.ts";

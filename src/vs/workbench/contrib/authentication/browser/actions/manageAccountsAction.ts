@@ -55,10 +55,17 @@ export const manageAccountsAction: CommandAction = {
         for (;;) {
             const accounts = await listAccounts(service);
             if (accounts.length === 0) {
-                await showAccountsPick(quickInput, { placeholder, items: [{ label: "There are no active accounts." }] });
+                await showAccountsPick(quickInput, {
+                    placeholder,
+                    items: [{ label: "There are no active accounts." }],
+                });
                 return;
             }
-            const picked = await showAccountsPick(quickInput, { placeholder, items: accounts, matchOnDescription: true });
+            const picked = await showAccountsPick(quickInput, {
+                placeholder,
+                items: accounts,
+                matchOnDescription: true,
+            });
             const account = picked === BACK ? undefined : picked?.[0];
             if (account === undefined) return;
 

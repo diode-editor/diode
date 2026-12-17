@@ -995,8 +995,8 @@
   субпроцесс шлёт `authentication.registerProvider`/`unregisterProvider`/`didChangeSessions` и спрашивает
   `getSession`/`getAccounts`; хост зовёт провайдер `authentication.getSessions`/`createSession` и рассылает
   `authentication.sessionsChanged` всем расширениям. Отдельного `$ensureProvider` эталона на проводе нет: хост
-  активирует недостающий провайдер сам внутри `getSession`/`getAccounts` — один круг вместо двух. `removeSession`
-  провайдера придёт с командами аккаунтов (Sign Out). На хосте:
+  активирует недостающий провайдер сам внутри `getSession`/`getAccounts` — один круг вместо двух; `removeSession`
+  провайдера — запрос `authentication.removeSession` (ответ — когда провайдер закончил). На хосте:
   `AuthenticationCustomer` (провайдеры одного спауна: смерть субпроцесса снимает их, висящий `getSession`
   получает отменённый токен и закрывает вопрос) → `MainThreadAuthentication` (`api/browser/`, эталонный
   `doGetSession` целиком: `loginPrompt`, `selectSession`, «Incorrect account detected») → `AuthenticationService`
@@ -1005,14 +1005,20 @@
   `contributes.authentication` и не зарегистрировала активация, — отказ сразу, без 5000 мс. У эталона есть
   встроенный `github`, у Diode нет, а vscode-buf тихо спрашивает `github` перед скачиванием `buf` под своим
   таймаутом fetch в 5 с). Вопросы — модальное сообщение `NotificationService` и quick
-  pick (`AuthenticationUiAdapter`). Владелец вызова (`OWNED_MEMBERS.authentication`: `getSession`) называет
-  расширение в вопросе и ключ доступа; вызов мимо оверлея — отказ. Одинаковые параллельные `getSession` одного
+  pick (`AuthenticationUiAdapter`). Владелец вызова (`OWNED_MEMBERS.authentication`: `getSession`,
+  `onDidChangeSessions`) называет расширение в вопросе и ключ доступа; вызов мимо оверлея — отказ. Подписчик
+  `onDidChangeSessions` запоминается при подписке: событие с `extensionIds` (смена предпочтения аккаунта,
+  `extensionIdFilter` эталона) доходит только до этих расширений — namespace общий на субпроцесс, а не на расширение,
+  как у эталона. Одинаковые параллельные `getSession` одного
   расширения склеиваются (`TaskSingler` эталона).
   **Где что хранится** (`AuthenticationAccessService`, `IStateService`): доступ — scope `application` (вне
   профиля, как `StorageScope.APPLICATION` эталона), дескриптор `authentication.extensionAccess`, внутри ключи
   эталона `${providerId}-${accountName}` → `[{ id, name, allowed, lastUsed? }]` (id расширения в нижнем
   регистре); предпочтение аккаунта — `authentication.accountPreferences` в `workspace` и `application`, ключ
-  `${extensionId}-${providerId}` → метка аккаунта, читается сначала `workspace`. Токены здесь не хранятся:
+  `${extensionId}-${providerId}` → метка аккаунта, читается сначала `workspace`; учёт использования
+  (`AuthenticationUsageService`, эталонный `authenticationUsageService.ts`) — `authentication.accountUsages` в
+  `application`, ключи `${providerId}-${accountName}-usages` → `[{ extensionId, extensionName, scopes, lastUsed }]`;
+  пишется на каждую отданную расширению сессию и при выдаче доступа по запросу. Токены здесь не хранятся:
   провайдеры держат их сами в `context.secrets`. `contributes.authentication` читает
   `bindExtensionAuthentication` (тексты ошибок эталона), неявное событие — генератор в `activationEvents.ts`.
   **Пассивные запросы** (#1415): `getSession` без `createIfNone`/`forceNewSession`/`silent` отвечает `undefined` и, как
@@ -1031,7 +1037,17 @@
   `$(account) N`, «Sign in requested», только пока есть запросы), меню — quick pick «Accounts» по клику. Ошибка или
   отмена во входе провайдера оставляет запрос (строка в лог `extensions`). Мимо эталона исправлены две его ошибки:
   `if (indexOfSession)` (не вычёркивал первую сессию) и пустые scopes (ключ `""` не совпадал ни с одной сессией).
-  Отступления: нет `trustedExtensionAuthAccess` (согласие спрашивается всегда), команд аккаунтов нет.
+  Отступление: нет `trustedExtensionAuthAccess` (согласие спрашивается всегда).
+  **Команды аккаунтов** (#1416, `contrib/authentication/browser/actions/`, массив `AUTHENTICATION_ACTIONS`) — действия
+  эталона без MCP: `workbench.action.manageAccounts` (аккаунты всех **зарегистрированных** провайдеров —
+  `getProviderIds()`, как эталон; второй шаг с кнопкой Back), `_signOutOfAccount` (только из Manage Accounts и
+  `executeCommand`: модальный вопрос с перечнем расширений из учёта, `removeSession` по каждой сессии аккаунта, затем
+  стирание учёта и списка доступа — повторный вход спросит согласие снова; отказ провайдера — уведомление об ошибке,
+  учёт и доступ остаются), `_manageTrustedExtensionsForAccount` (мультивыбор, снятая галочка — `allowed: false`,
+  удалённые из системы расширения не показываются), `_manageAccountPreferencesForExtension` (смена предпочтения шлёт
+  `onDidChangeSessions` только этому расширению; «Use a new account...» — вход с последними scopes расширения).
+  Шаги — `QuickPickSession` через `showAccountsPick`. Отступления: у пунктов Manage Trusted Extensions нет кнопок
+  (у quick pick нет кнопок строк), нет группы «Trusted by Microsoft».
 - **Отладка (`debugNamespace.ts`, эпик #1132):** настоящий отладчик через DAP: адаптер приносит расширение,
   ядро ведёт сессию, виды и консоль. Первое расширение, проверенное целиком, — стоковый CodeLLDB (#1149,
   [StockExtensions.md](StockExtensions.md#отладка-cc-vadimcnvscode-lldb-codelldb)); устройство серии и что

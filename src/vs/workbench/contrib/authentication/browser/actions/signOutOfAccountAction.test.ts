@@ -86,14 +86,24 @@ describe("_signOutOfAccount — upstream's SignOutOfAccountAction", () => {
         const { done } = await h.run(SIGN_OUT_OF_ACCOUNT_COMMAND_ID, { providerId: "p", accountLabel: "alice" });
         await h.press("Enter");
         await expect(done).resolves.toBeUndefined();
-        expect(h.notifications.at(-1)).toEqual({ severity: "error", message: "revoke failed", modal: false, items: [] });
+        expect(h.notifications.at(-1)).toEqual({
+            severity: "error",
+            message: "revoke failed",
+            modal: false,
+            items: [],
+        });
         expect(h.container.get(AuthenticationAccessServiceDIToken).isAccessAllowed("p", "alice", A)).toBe(true);
         expect(h.container.get(AuthenticationUsageServiceDIToken).readAccountUsages("p", "alice")).toHaveLength(1);
     });
 
     it("without a provider and an account label: upstream's error", async () => {
         const expected = "Invalid arguments. Expected: { providerId: string; accountLabel: string }";
-        for (const args of [undefined, { providerId: "p" }, { providerId: "", accountLabel: "a" }, { accountLabel: "a" }]) {
+        for (const args of [
+            undefined,
+            { providerId: "p" },
+            { providerId: "", accountLabel: "a" },
+            { accountLabel: "a" },
+        ]) {
             await expect(Promise.resolve(h.commands.execute(SIGN_OUT_OF_ACCOUNT_COMMAND_ID, args))).rejects.toThrow(
                 expected,
             );

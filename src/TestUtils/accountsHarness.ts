@@ -12,8 +12,11 @@ import { AuthenticationAccessServiceDIToken } from "../vs/workbench/services/aut
 import { AuthenticationRequestsServiceDIToken } from "../vs/workbench/services/authentication/common/authenticationRequestsService.ts";
 import { AuthenticationServiceDIToken } from "../vs/workbench/services/authentication/common/authenticationService.ts";
 import { AuthenticationUsageServiceDIToken } from "../vs/workbench/services/authentication/common/authenticationUsageService.ts";
+import {
+    ExtensionServiceDIToken,
+    type IExtensionService,
+} from "../vs/workbench/services/extensions/common/extensions.ts";
 import { installedExtensionDisplayName } from "../vs/workbench/services/extensions/common/extensionUrlHandler.ts";
-import { ExtensionServiceDIToken, type IExtensionService } from "../vs/workbench/services/extensions/common/extensions.ts";
 import {
     type INotificationMessage,
     NotificationServiceDIToken,
