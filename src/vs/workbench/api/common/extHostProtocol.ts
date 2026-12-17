@@ -34,6 +34,7 @@ import type {
     IWireAuthenticationGetSessions,
     IWireAuthenticationProviderId,
     IWireAuthenticationProviderRegistration,
+    IWireAuthenticationProviderSessionsChanged,
     IWireAuthenticationSession,
     IWireAuthenticationSessionAccount,
     IWireAuthenticationSessionsChanged,
@@ -708,7 +709,7 @@ export interface ISubprocessToHost {
         readonly "authentication.registerProvider": IWireAuthenticationProviderRegistration;
         readonly "authentication.unregisterProvider": IWireAuthenticationProviderId;
         /** The provider's own `onDidChangeSessions`. */
-        readonly "authentication.didChangeSessions": IWireAuthenticationProviderId;
+        readonly "authentication.didChangeSessions": IWireAuthenticationProviderSessionsChanged;
 
         readonly "output.append": IWireOutputAppend;
         readonly "output.show": IWireOutputShow;

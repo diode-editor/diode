@@ -287,13 +287,14 @@ threads in the gutter or in a Comments panel yet.
 ✅ **4/4.** Declared. Extensions register sign-in providers and ask each other for sessions as in VS Code: the
 first request activates the provider's extension (`onAuthenticationRequest:<id>`), a sign-in asks the user
 "The extension '…' wants to sign in using …" with **Allow**, and an extension's access to an account is remembered
-across restarts. The tokens stay with the provider (`context.secrets`). Not yet: the Accounts menu and its
-commands (Sign Out, Manage Trusted Extensions), the badge for passive requests, the built-in GitHub provider.
+across restarts. The tokens stay with the provider (`context.secrets`). A request without flags (as HCP Terraform's
+panels ask) waits in the status bar: `$(account) 1`, "Sign in requested"; a click lists the requests, as VS Code's
+Accounts menu does. Not yet: the account commands (Sign Out, Manage Trusted Extensions), the built-in GitHub provider.
 There is no Microsoft provider. There are no dynamic (MCP) providers and no challenge (`WWW-Authenticate`) requests.
 
 | member | status | comment |
 | --- | :-: | --- |
-| `getSession` | ✅ | VS Code's algorithm: the remembered account or the only allowed session comes silently; `createIfNone` / `forceNewSession` ask for consent (`detail`, **Learn more**), several accounts are picked in a quick pick, a wrong account asks "Incorrect account detected"; `clearSessionPreference`, `account`, `silent` and the errors for invalid option combinations are as in VS Code. Deviations: a request without flags only answers `undefined` (no Accounts badge yet); a `WWW-Authenticate` request is refused; no extension is trusted by default (VS Code trusts a list from `product.json`) |
+| `getSession` | ✅ | VS Code's algorithm: the remembered account or the only allowed session comes silently; `createIfNone` / `forceNewSession` ask for consent (`detail`, **Learn more**), several accounts are picked in a quick pick, a wrong account asks "Incorrect account detected"; `clearSessionPreference`, `account`, `silent` and the errors for invalid option combinations are as in VS Code. A request without flags answers `undefined` and leaves a request, as VS Code: "Sign in with … to use … (1)" when the provider has no session with those scopes (choosing it runs the provider's sign-in and grants the access), "Grant access to … for …... (1)" when there are sessions the extension may not use (choosing it asks **Allow** / **Deny**, or picks an account of a multi-account provider). Deviations: no activity bar, so the Accounts badge is the status bar entry `status.accounts` (shown only while there are requests, a click opens the requests in a quick pick); restarting the extension host drops the requests of its providers; a `WWW-Authenticate` request is refused; no extension is trusted by default (VS Code trusts a list from `product.json`) |
 | `getAccounts` | ✅ | the accounts of the provider's sessions, unique by label |
 | `onDidChangeSessions` | ✅ | fires on the provider's own event and when an extension gains access to an account; every extension gets it |
 | `registerAuthenticationProvider` | ✅ | the first provider with an id wins, a second one is an error line in Output → Extensions; a provider not declared in `contributes.authentication` works with VS Code's warning in the log; `supportedAuthorizationServers` and `supportsChallenges` are ignored |

@@ -5,7 +5,7 @@
     },
     "authentication.getSession": {
       "class": "ok",
-      "note": "consent prompt, account pick and stored access as in VS Code; a passive request (no flags) does not add an Accounts badge yet, a challenge request is refused"
+      "note": "consent prompt, account pick and stored access as in VS Code; a passive request (no flags) leaves a sign-in or access request in the status bar Accounts entry (no activity bar), a challenge request is refused"
     },
     "authentication.onDidChangeSessions": {
       "class": "ok"

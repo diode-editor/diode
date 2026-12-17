@@ -9,6 +9,7 @@ import {
     MainThreadAuthentication,
 } from "../vs/workbench/api/browser/mainThreadAuthentication.ts";
 import { AuthenticationAccessService } from "../vs/workbench/services/authentication/common/authenticationAccessService.ts";
+import { AuthenticationRequestsService } from "../vs/workbench/services/authentication/common/authenticationRequestsService.ts";
 import { AuthenticationService } from "../vs/workbench/services/authentication/common/authenticationService.ts";
 
 /** Scope-aware, like the real service: `workspace` and `application` entries with one key don't collide. */
@@ -88,6 +89,7 @@ export function openForever(): Promise<number | undefined> {
 export interface IAuthenticationTestSink {
     readonly service: AuthenticationService;
     readonly access: AuthenticationAccessService;
+    readonly requests: AuthenticationRequestsService;
     readonly sink: MainThreadAuthentication;
     readonly ui: FakeAuthenticationUi;
     readonly state: IScopedStateStore;
@@ -106,13 +108,15 @@ export function createAuthenticationTestSink(
     const service = options.service ?? new AuthenticationService();
     const access = new AuthenticationAccessService(state);
     const ui = new FakeAuthenticationUi();
+    const requests = new AuthenticationRequestsService();
     const sink = new MainThreadAuthentication({
         service,
         access,
+        requests,
         ui,
         extensionDisplayName: (id) =>
             Object.entries(options.displayNames ?? {}).find(([key]) => key.toLowerCase() === id.toLowerCase())?.[1],
         logger: options.logger ?? NULL_LOGGER,
     });
-    return { service, access, sink, ui, state };
+    return { service, access, requests, sink, ui, state };
 }

@@ -7,6 +7,7 @@ import {
     parseWireAuthenticationGetSessions,
     parseWireAuthenticationProviderId,
     parseWireAuthenticationProviderRegistration,
+    parseWireAuthenticationProviderSessionsChanged,
     parseWireAuthenticationSession,
     parseWireAuthenticationSessions,
     parseWireAuthenticationSessionsChanged,
@@ -129,5 +130,18 @@ describe("authenticationWireTypes — parsers of foreign shapes", () => {
         expect(parseWireAuthenticationCreateSession({ scopes: [] })).toBeNull();
         expect(parseWireAuthenticationSessionsChanged({ id: "p", label: "P" })).toStrictEqual({ id: "p", label: "P" });
         expect(parseWireAuthenticationSessionsChanged({ label: "P" })).toBeNull();
+    });
+
+    it("the provider's change event: the sessions that are sessions, missing lists are empty", () => {
+        expect(
+            parseWireAuthenticationProviderSessionsChanged({ id: "p", added: [SESSION, 1], removed: [SESSION] }),
+        ).toStrictEqual({ id: "p", added: [SESSION], removed: [SESSION] });
+        expect(parseWireAuthenticationProviderSessionsChanged({ id: "p" })).toStrictEqual({
+            id: "p",
+            added: [],
+            removed: [],
+        });
+        expect(parseWireAuthenticationProviderSessionsChanged({ added: [SESSION] })).toBeNull();
+        expect(parseWireAuthenticationProviderSessionsChanged(null)).toBeNull();
     });
 });

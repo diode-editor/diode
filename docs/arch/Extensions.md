@@ -1015,8 +1015,23 @@
   `${extensionId}-${providerId}` → метка аккаунта, читается сначала `workspace`. Токены здесь не хранятся:
   провайдеры держат их сами в `context.secrets`. `contributes.authentication` читает
   `bindExtensionAuthentication` (тексты ошибок эталона), неявное событие — генератор в `activationEvents.ts`.
-  Отступления: нет `trustedExtensionAuthAccess` (согласие спрашивается всегда), пассивный `getSession` без флагов
-  пока только отвечает `undefined` (значок Accounts — следующая задача эпика), команд аккаунтов нет.
+  **Пассивные запросы** (#1415): `getSession` без `createIfNone`/`forceNewSession`/`silent` отвечает `undefined` и, как
+  `doGetSession` эталона, оставляет запрос в `AuthenticationExtensionRequests` (`api/browser/`, половина
+  `AuthenticationExtensionsService` эталона): нет сессий с этими scopes — запрос входа на ключ «провайдер + scopes через
+  пробел» (несколько расширений в ключе, у каждого свой пункт, повтор не дублирует; выбор — `createSession` провайдера,
+  доступ и предпочтение выбравшему), есть, но без доступа — запрос доступа, один на расширение и провайдер (выбор —
+  модальный Allow/Deny/отмена или quick pick аккаунта у многоаккаунтного). Снимают их события провайдера: для этого
+  `authentication.didChangeSessions` несёт `added`/`removed` (эталонный `$sendDidChangeSessions(id, e)`), новая сессия
+  с совпадающими scopes (в любом порядке) снимает запрос входа, удалённые вычёркиваются из запросов доступа;
+  `createIfNone` через согласие снимает запрос сразу. Снятие провайдера (смерть субпроцесса) снимает **все** его
+  запросы — эталон только запросы доступа, его провайдеры переживают хост расширений. Пункты лежат в
+  `AuthenticationRequestsService` (`services/authentication/common/`, аналог пунктов `MenuId.AccountsContext` групп
+  `2_signInRequests`/`3_accessRequests`, порядок меню эталона: группа, затем заголовок); отступление — нет activity bar:
+  бейдж Accounts — сегмент статус-бара `status.accounts` (`AccountsStatusBarContribution`, `contrib/authentication/`,
+  `$(account) N`, «Sign in requested», только пока есть запросы), меню — quick pick «Accounts» по клику. Ошибка или
+  отмена во входе провайдера оставляет запрос (строка в лог `extensions`). Мимо эталона исправлены две его ошибки:
+  `if (indexOfSession)` (не вычёркивал первую сессию) и пустые scopes (ключ `""` не совпадал ни с одной сессией).
+  Отступления: нет `trustedExtensionAuthAccess` (согласие спрашивается всегда), команд аккаунтов нет.
 - **Отладка (`debugNamespace.ts`, эпик #1132):** настоящий отладчик через DAP: адаптер приносит расширение,
   ядро ведёт сессию, виды и консоль. Первое расширение, проверенное целиком, — стоковый CodeLLDB (#1149,
   [StockExtensions.md](StockExtensions.md#отладка-cc-vadimcnvscode-lldb-codelldb)); устройство серии и что

@@ -160,22 +160,37 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
         expect(ui.opened).toEqual(["https://x.test/", "https://x.test/"]);
     });
 
-    it("didChangeSessions of a known provider fires with its label; an unknown one is ignored", () => {
-        const { sink } = setup();
+    it("didChangeSessions of a known provider fires with its label and the provider's event; an unknown one is ignored", () => {
+        const { sink, service } = setup();
         const listener = vi.fn();
+        const serviceListener = vi.fn();
         sink.onDidChangeSessions(listener);
-        sink.didChangeSessions("p");
-        sink.didChangeSessions("unknown");
+        service.onDidChangeSessions(serviceListener);
+        sink.didChangeSessions({ id: "p", added: [session("a")], removed: [] });
+        sink.didChangeSessions({ id: "unknown", added: [], removed: [] });
         expect(listener).toHaveBeenCalledExactlyOnceWith({ id: "p", label: "P" });
+        expect(serviceListener).toHaveBeenCalledExactlyOnceWith({
+            providerId: "p",
+            label: "P",
+            event: { added: [session("a")], removed: [] },
+        });
     });
 
     it("an access change fires with the provider's label, or the account when the provider is gone", () => {
-        const { sink, access } = setup();
+        const { sink, access, service } = setup();
         const listener = vi.fn();
+        const serviceListener = vi.fn();
         sink.onDidChangeSessions(listener);
+        service.onDidChangeSessions(serviceListener);
         access.updateAllowedExtensions("p", "alice", [{ id: EXT, name: "The Ext", allowed: true }]);
         access.updateAllowedExtensions("gone", "bob", [{ id: EXT, name: "The Ext", allowed: true }]);
         expect(listener.mock.calls).toEqual([[{ id: "p", label: "P" }], [{ id: "gone", label: "bob" }]]);
+        // As upstream: no session was added or removed.
+        expect(serviceListener).toHaveBeenCalledWith({
+            providerId: "p",
+            label: "P",
+            event: { added: [], removed: [] },
+        });
     });
 
     it("an unknown extension is named by its id", async () => {

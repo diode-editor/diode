@@ -5,6 +5,7 @@ import type { IDisposable } from "../../../base/common/lifecycle.ts";
 import type {
     IWireAuthenticationGetSession,
     IWireAuthenticationProviderRegistration,
+    IWireAuthenticationProviderSessionsChanged,
     IWireAuthenticationSession,
     IWireAuthenticationSessionAccount,
     IWireAuthenticationSessionsChanged,
@@ -30,7 +31,7 @@ export interface IExtensionAuthenticationSink {
         registration: IWireAuthenticationProviderRegistration,
         proxy: IExtensionAuthenticationProviderProxy,
     ): IDisposable;
-    didChangeSessions(providerId: string): void;
+    didChangeSessions(change: IWireAuthenticationProviderSessionsChanged): void;
     /** To every extension of the subprocess. */
     readonly onDidChangeSessions: Event<IWireAuthenticationSessionsChanged>;
     getSession(

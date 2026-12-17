@@ -22,9 +22,17 @@ export const AuthenticationServiceDIToken = token<AuthenticationService>("Authen
 /** Upstream `tryActivateProvider`: how long to wait for the registration after the activation has finished. */
 export const PROVIDER_REGISTRATION_TIMEOUT_MS = 5000;
 
+/** Upstream `AuthenticationSessionsChangeEvent`, without `changed`: nothing on the host reads it. */
+export interface IAuthenticationSessionsChangeEvent {
+    readonly added: readonly AuthenticationSession[];
+    readonly removed: readonly AuthenticationSession[];
+}
+
 export interface IAuthenticationSessionsChange {
     readonly providerId: string;
     readonly label: string;
+    /** The provider's own event; empty when only an extension's access changed (as upstream). */
+    readonly event: IAuthenticationSessionsChangeEvent;
 }
 
 /** Rejects once the token is cancelled; never resolves. */
@@ -51,10 +59,14 @@ export class AuthenticationService extends Disposable {
     private activate: (event: string) => Promise<void> = () => Promise.resolve();
 
     private readonly onDidRegisterEmitter = this.register(new Emitter<string>());
+    private readonly onDidUnregisterEmitter = this.register(new Emitter<string>());
     private readonly onDidChangeSessionsEmitter = this.register(new Emitter<IAuthenticationSessionsChange>());
 
     /** A provider's sessions changed, or an extension's access to an account did (upstream fires both). */
     public readonly onDidChangeSessions = this.onDidChangeSessionsEmitter.event;
+
+    /** The id of a provider that went away (its extension stopped or its subprocess died). */
+    public readonly onDidUnregisterAuthenticationProvider = this.onDidUnregisterEmitter.event;
 
     public get declaredProviders(): readonly IAuthenticationProviderInformation[] {
         return this.declared;
@@ -77,7 +89,9 @@ export class AuthenticationService extends Disposable {
         this.providers.set(provider.id, provider);
         this.onDidRegisterEmitter.fire(provider.id);
         return toDisposable(() => {
-            if (this.providers.get(provider.id) === provider) this.providers.delete(provider.id);
+            if (this.providers.get(provider.id) !== provider) return;
+            this.providers.delete(provider.id);
+            this.onDidUnregisterEmitter.fire(provider.id);
         });
     }
 
@@ -87,8 +101,8 @@ export class AuthenticationService extends Disposable {
         return provider;
     }
 
-    public fireSessionsChanged(providerId: string, label: string): void {
-        this.onDidChangeSessionsEmitter.fire({ providerId, label });
+    public fireSessionsChanged(providerId: string, label: string, event: IAuthenticationSessionsChangeEvent): void {
+        this.onDidChangeSessionsEmitter.fire({ providerId, label, event });
     }
 
     public async getSessions(

@@ -40,10 +40,16 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         expect(first.getSessions).toHaveBeenCalledWith(["s"], undefined, expect.anything());
         expect(activate).not.toHaveBeenCalled();
 
+        const unregistered = vi.fn();
+        service.onDidUnregisterAuthenticationProvider(unregistered);
         const second = provider("p");
-        service.registerAuthenticationProvider(second);
+        const secondRegistration = service.registerAuthenticationProvider(second);
         registration.dispose();
         expect(service.getProvider("p")).toBe(second);
+        expect(unregistered).not.toHaveBeenCalled();
+        secondRegistration.dispose();
+        secondRegistration.dispose();
+        expect(unregistered).toHaveBeenCalledExactlyOnceWith("p");
     });
 
     it("getProvider of an unknown id throws upstream's text", () => {
@@ -180,8 +186,12 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         const service = new AuthenticationService();
         const listener = vi.fn();
         service.onDidChangeSessions(listener);
-        service.fireSessionsChanged("p", "P");
-        expect(listener).toHaveBeenCalledExactlyOnceWith({ providerId: "p", label: "P" });
+        service.fireSessionsChanged("p", "P", { added: [session("a")], removed: [] });
+        expect(listener).toHaveBeenCalledExactlyOnceWith({
+            providerId: "p",
+            label: "P",
+            event: { added: [session("a")], removed: [] },
+        });
     });
 });
 

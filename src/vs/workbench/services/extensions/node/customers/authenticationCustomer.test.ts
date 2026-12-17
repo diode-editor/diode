@@ -153,7 +153,7 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         peer.notify("authentication.didChangeSessions", { id: "p" });
         peer.notify("authentication.didChangeSessions", {});
         await flushMicrotasks();
-        expect(rec.sink.didChangeSessions).toHaveBeenCalledExactlyOnceWith("p");
+        expect(rec.sink.didChangeSessions).toHaveBeenCalledExactlyOnceWith({ id: "p", added: [], removed: [] });
 
         rec.changes.fire({ id: "p", label: "P" });
         await flushMicrotasks();

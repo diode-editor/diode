@@ -158,6 +158,7 @@ import { SetContextCommandContributionDIToken } from "./browser/setContextComman
 import { TerminalRestartNotificationContributionDIToken } from "./browser/terminalRestartNotificationContribution.ts";
 import { UndoRefusalNotificationContributionDIToken } from "./browser/undoRefusalNotificationContribution.ts";
 import type { IWorkbenchContributionRegistration } from "./common/iWorkbenchContribution.ts";
+import { AccountsStatusBarContributionDIToken } from "./contrib/authentication/browser/accountsStatusBarContribution.ts";
 import { CODE_ACTION_ACTIONS } from "./contrib/codeAction/browser/codeActionActions.ts";
 import { EditorLineNumberContextMenuDIToken } from "./contrib/codeEditor/browser/editorLineNumberMenu.ts";
 import { COMMENT_ACTIONS } from "./contrib/comment/browser/commentActions.ts";
@@ -410,6 +411,8 @@ export const WORKBENCH_CONTRIBUTIONS: readonly IWorkbenchContributionRegistratio
     // Stryker disable next-line ObjectLiteral,StringLiteral: see HistoryService above — removing the entry is unobservable in a unit test, the wiring is checked by app startup
     { token: ScmBusyContextContributionDIToken, phase: "ready" },
     { token: TaskStatusBarContributionDIToken, phase: "afterRestored" },
+    // The Accounts entry: extensions ask for sessions from their activation, the requests wait in the model.
+    { token: AccountsStatusBarContributionDIToken, phase: "afterRestored" },
     // The debug context keys (`debugState`, `debuggersAvailable`) hold from the first frame the user acts on.
     { token: DebugServiceDIToken, phase: "afterRestored" },
     // `debug.confirmOnExit`: asks before the window closes with debug sessions.

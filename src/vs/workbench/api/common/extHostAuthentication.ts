@@ -171,8 +171,13 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
                 });
                 return new DisposableImpl(() => undefined);
             }
-            const listener = provider.onDidChangeSessions(() => {
-                rpc.notify("authentication.didChangeSessions", { id });
+            // Upstream `$sendDidChangeSessions(id, e)`: the host settles the sign-in and access requests by it.
+            const listener = provider.onDidChangeSessions((e) => {
+                rpc.notify("authentication.didChangeSessions", {
+                    id,
+                    added: [...(e.added ?? [])],
+                    removed: [...(e.removed ?? [])],
+                });
             });
             const registered: IRegisteredProvider = { provider, listener };
             providers.set(id, registered);

@@ -25,6 +25,13 @@ export interface IWireAuthenticationProviderId {
     readonly id: string;
 }
 
+/** Subprocess → host `$sendDidChangeSessions`: the provider's own event; the host drops the requests it settles. */
+export interface IWireAuthenticationProviderSessionsChanged {
+    readonly id: string;
+    readonly added: readonly IWireAuthenticationSession[];
+    readonly removed: readonly IWireAuthenticationSession[];
+}
+
 /** Host → subprocess `$onDidChangeAuthenticationSessions`. */
 export interface IWireAuthenticationSessionsChanged {
     readonly id: string;
@@ -114,6 +121,16 @@ export function parseWireAuthenticationProviderRegistration(
 export function parseWireAuthenticationProviderId(raw: unknown): string | null {
     const { id } = record(raw);
     return typeof id === "string" && id !== "" ? id : null;
+}
+
+/** Sessions that are not sessions drop out, as in {@link parseWireAuthenticationSessions}. */
+export function parseWireAuthenticationProviderSessionsChanged(
+    raw: unknown,
+): IWireAuthenticationProviderSessionsChanged | null {
+    const { added, removed } = record(raw);
+    const id = parseWireAuthenticationProviderId(raw);
+    if (id === null) return null;
+    return { id, added: parseWireAuthenticationSessions(added), removed: parseWireAuthenticationSessions(removed) };
 }
 
 function parseInteractive(raw: unknown): boolean | IWireAuthenticationInteractiveOptions | undefined {
