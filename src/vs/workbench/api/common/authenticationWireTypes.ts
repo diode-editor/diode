@@ -36,6 +36,14 @@ export interface IWireAuthenticationProviderSessionsChanged {
 export interface IWireAuthenticationSessionsChanged {
     readonly id: string;
     readonly label: string;
+    /** Upstream `extensionIdFilter`, lowercased: only these extensions hear it (an account preference changed). */
+    readonly extensionIds?: readonly string[];
+}
+
+/** Host → subprocess `$removeSession`. */
+export interface IWireAuthenticationRemoveSession {
+    readonly id: string;
+    readonly sessionId: string;
 }
 
 /** Host → subprocess `$getSessions`; `scopes: null` means every session of the provider. */
@@ -179,6 +187,12 @@ export function parseWireAuthenticationCreateSession(raw: unknown): IWireAuthent
 }
 
 export function parseWireAuthenticationSessionsChanged(raw: unknown): IWireAuthenticationSessionsChanged | null {
-    const { id, label } = record(raw);
-    return typeof id === "string" && typeof label === "string" ? { id, label } : null;
+    const { id, label, extensionIds } = record(raw);
+    if (typeof id !== "string" || typeof label !== "string") return null;
+    return { id, label, ...(isStringArray(extensionIds) ? { extensionIds: [...extensionIds] } : {}) };
+}
+
+export function parseWireAuthenticationRemoveSession(raw: unknown): IWireAuthenticationRemoveSession | null {
+    const { id, sessionId } = record(raw);
+    return typeof id === "string" && typeof sessionId === "string" ? { id, sessionId } : null;
 }

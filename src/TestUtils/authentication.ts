@@ -11,6 +11,7 @@ import {
 import { AuthenticationAccessService } from "../vs/workbench/services/authentication/common/authenticationAccessService.ts";
 import { AuthenticationRequestsService } from "../vs/workbench/services/authentication/common/authenticationRequestsService.ts";
 import { AuthenticationService } from "../vs/workbench/services/authentication/common/authenticationService.ts";
+import { AuthenticationUsageService } from "../vs/workbench/services/authentication/common/authenticationUsageService.ts";
 
 /** Scope-aware, like the real service: `workspace` and `application` entries with one key don't collide. */
 export interface IScopedStateStore extends IStateStore {
@@ -89,6 +90,7 @@ export function openForever(): Promise<number | undefined> {
 export interface IAuthenticationTestSink {
     readonly service: AuthenticationService;
     readonly access: AuthenticationAccessService;
+    readonly usage: AuthenticationUsageService;
     readonly requests: AuthenticationRequestsService;
     readonly sink: MainThreadAuthentication;
     readonly ui: FakeAuthenticationUi;
@@ -107,16 +109,18 @@ export function createAuthenticationTestSink(
     const state = options.state ?? scopedStateStore();
     const service = options.service ?? new AuthenticationService();
     const access = new AuthenticationAccessService(state);
+    const usage = new AuthenticationUsageService(state);
     const ui = new FakeAuthenticationUi();
     const requests = new AuthenticationRequestsService();
     const sink = new MainThreadAuthentication({
         service,
         access,
+        usage,
         requests,
         ui,
         extensionDisplayName: (id) =>
             Object.entries(options.displayNames ?? {}).find(([key]) => key.toLowerCase() === id.toLowerCase())?.[1],
         logger: options.logger ?? NULL_LOGGER,
     });
-    return { service, access, requests, sink, ui, state };
+    return { service, access, usage, requests, sink, ui, state };
 }

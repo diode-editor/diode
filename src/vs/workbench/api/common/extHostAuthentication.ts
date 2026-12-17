@@ -8,6 +8,7 @@ import type {
 import {
     parseWireAuthenticationCreateSession,
     parseWireAuthenticationGetSessions,
+    parseWireAuthenticationRemoveSession,
     parseWireAuthenticationSessionsChanged,
 } from "./authenticationWireTypes.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
@@ -91,7 +92,10 @@ function singlerKey(
 export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner): typeof vscode.authentication {
     const providers = new Map<string, IRegisteredProvider>();
     const singler = new TaskSingler<vscode.AuthenticationSession | undefined>();
-    const onDidChangeSessions = new EventEmitter<vscode.AuthenticationSessionsChangeEvent>();
+    const onDidChangeSessions = new EventEmitter<{
+        readonly event: vscode.AuthenticationSessionsChangeEvent;
+        readonly extensionIds?: readonly string[];
+    }>();
 
     function requireProvider(id: string): vscode.AuthenticationProvider {
         const registered = providers.get(id);
@@ -112,10 +116,19 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
         const provider = requireProvider(request.id);
         return await provider.createSession(request.scopes, { account: request.account });
     });
+    rpc.handleRequest("authentication.removeSession", async (params): Promise<null> => {
+        const request = parseWireAuthenticationRemoveSession(params);
+        if (request === null) throw new Error("authentication.removeSession: malformed request");
+        await requireProvider(request.id).removeSession(request.sessionId);
+        return null;
+    });
     rpc.handleNotification("authentication.sessionsChanged", (params) => {
         const change = parseWireAuthenticationSessionsChanged(params);
         if (change === null) return;
-        onDidChangeSessions.fire({ provider: { id: change.id, label: change.label } });
+        onDidChangeSessions.fire({
+            event: { provider: { id: change.id, label: change.label } },
+            extensionIds: change.extensionIds,
+        });
     });
 
     function getSession(
@@ -155,7 +168,19 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
         getSession: getSession as typeof vscode.authentication.getSession,
         getAccounts: async (providerId: string): Promise<readonly vscode.AuthenticationSessionAccountInformation[]> =>
             await rpc.request("authentication.getAccounts", { id: providerId }),
-        onDidChangeSessions: onDidChangeSessions.event,
+        // Upstream filters per extension API object; the namespace here is shared, so by the subscriber.
+        onDidChangeSessions: (listener, thisArgs, disposables) => {
+            const subscriber = owner.current?.toLowerCase();
+            return onDidChangeSessions.event(
+                ({ event, extensionIds }) => {
+                    if (extensionIds === undefined || (subscriber !== undefined && extensionIds.includes(subscriber))) {
+                        listener.call(thisArgs, event);
+                    }
+                },
+                undefined,
+                disposables,
+            );
+        },
         registerAuthenticationProvider: (
             id: string,
             label: string,

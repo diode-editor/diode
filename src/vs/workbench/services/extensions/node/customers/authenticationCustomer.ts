@@ -107,5 +107,8 @@ function providerProxy(rpc: HostRpc, id: string): IExtensionAuthenticationProvid
             if (session === null) throw new Error(`The authentication provider '${id}' returned an invalid session.`);
             return session;
         },
+        removeSession: async (sessionId) => {
+            await rpc.request("authentication.removeSession", { id, sessionId });
+        },
     };
 }

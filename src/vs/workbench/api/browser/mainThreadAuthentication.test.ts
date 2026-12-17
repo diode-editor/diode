@@ -35,6 +35,13 @@ function memoryProvider(initial: AuthenticationSession[] = []) {
             sessions.push(created);
             return Promise.resolve(created);
         }),
+        removeSession: vi.fn((sessionId: string) => {
+            sessions.splice(
+                sessions.findIndex((s) => s.id === sessionId),
+                1,
+            );
+            return Promise.resolve();
+        }),
     };
     return { proxy, sessions, state };
 }
@@ -75,6 +82,33 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
         await expect(get({ createIfNone: true })).resolves.toEqual(session("alice"));
         expect(ui.prompts).toHaveLength(1);
         await expect(get({ silent: true })).resolves.toEqual(session("alice"));
+    });
+
+    it("every session handed out counts as a use of its account, under the extension's name; none, no use", async () => {
+        const { get, usage, ui } = setup({ sessions: [session("alice")] });
+        await expect(get({ silent: true })).resolves.toBeUndefined();
+        expect(usage.readAccountUsages("p", "alice")).toEqual([]);
+        await get({ createIfNone: true });
+        expect(ui.prompts).toHaveLength(1);
+        await expect(get({ silent: true })).resolves.toEqual(session("alice"));
+        expect(usage.readAccountUsages("p", "alice")).toEqual([
+            { extensionId: EXT, extensionName: "The Ext", scopes: [], lastUsed: expect.any(Number) },
+        ]);
+    });
+
+    it("a new account preference reaches only its extension; one of a provider gone meanwhile reaches nobody", () => {
+        const { sink, access } = setup();
+        const listener = vi.fn();
+        sink.onDidChangeSessions(listener);
+        access.updateAccountPreference("Pub.Ext", "p", "alice");
+        access.updateAccountPreference(EXT, "gone", "alice");
+        expect(listener.mock.calls).toEqual([[{ id: "p", label: "P", extensionIds: [EXT] }]]);
+    });
+
+    it("removeSession of a registered provider goes to the extension's provider", async () => {
+        const { service, provider } = setup({ sessions: [session("alice")] });
+        await service.removeSession("p", "alice-");
+        expect(provider.proxy.removeSession).toHaveBeenCalledExactlyOnceWith("alice-");
     });
 
     it("a denied extension is asked again on createIfNone", async () => {

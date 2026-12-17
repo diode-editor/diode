@@ -6,6 +6,7 @@ import type { AuthenticationSession } from "../../services/authentication/common
 import type { AuthenticationAccessService } from "../../services/authentication/common/authenticationAccessService.ts";
 import type { AuthenticationRequestsService } from "../../services/authentication/common/authenticationRequestsService.ts";
 import type { AuthenticationService } from "../../services/authentication/common/authenticationService.ts";
+import type { AuthenticationUsageService } from "../../services/authentication/common/authenticationUsageService.ts";
 
 import type { IAuthenticationUi } from "./mainThreadAuthentication.ts";
 
@@ -28,6 +29,7 @@ interface IAccessRequest extends IDisposable {
 export interface IAuthenticationExtensionRequestsOptions {
     readonly service: AuthenticationService;
     readonly access: AuthenticationAccessService;
+    readonly usage: AuthenticationUsageService;
     readonly requests: AuthenticationRequestsService;
     readonly ui: IAuthenticationUi;
     readonly logger: ILogger;
@@ -169,10 +171,12 @@ export class AuthenticationExtensionRequests extends Disposable {
                 request.possibleSessions,
             );
             this.grant(providerId, session.account.label, extensionId, extensionName, true);
+            this.options.usage.addAccountUsage(providerId, session.account.label, session.scopes, extensionId, extensionName);
             this.deleteAccessRequest(providerId, extensionId);
             return;
         }
-        const accountName = request.possibleSessions[0].account.label;
+        const [session] = request.possibleSessions;
+        const accountName = session.account.label;
         const choice = await ui.prompt(
             {
                 severity: "info",
@@ -184,6 +188,7 @@ export class AuthenticationExtensionRequests extends Disposable {
         if (choice !== 0 && choice !== 1) return;
         // Upstream `showGetSessionPrompt` remembers the answer but not the account preference.
         this.grant(providerId, accountName, extensionId, extensionName, choice === 0, false);
+        if (choice === 0) this.options.usage.addAccountUsage(providerId, accountName, session.scopes, extensionId, extensionName);
         this.deleteAccessRequest(providerId, extensionId);
     }
 

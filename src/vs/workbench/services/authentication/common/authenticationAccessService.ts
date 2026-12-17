@@ -1,6 +1,11 @@
 import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
-import type { IStateDescriptor, IStateStore } from "../../../../platform/state/common/iStateService.ts";
+import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import {
+    type IStateDescriptor,
+    type IStateStore,
+    StateServiceDIToken,
+} from "../../../../platform/state/common/iStateService.ts";
 
 import type { IAllowedExtension } from "./authentication.ts";
 
@@ -32,6 +37,14 @@ export interface IExtensionSessionAccessChange {
     readonly accountName: string;
 }
 
+/** Upstream `onDidChangeAccountPreference`; the ids are lowercased. */
+export interface IAccountPreferenceChange {
+    readonly extensionIds: readonly string[];
+    readonly providerId: string;
+}
+
+export const AuthenticationAccessServiceDIToken = token<AuthenticationAccessService>("AuthenticationAccessService");
+
 function extensionKey(extensionId: string): string {
     return extensionId.toLowerCase();
 }
@@ -41,11 +54,17 @@ function extensionKey(extensionId: string): string {
  * `trustedExtensionAuthAccess`: without a `product.json` every extension is asked.
  */
 export class AuthenticationAccessService extends Disposable {
+    public static dependencies = [StateServiceDIToken] as const;
+
     private readonly onDidChangeExtensionSessionAccessEmitter = this.register(
         new Emitter<IExtensionSessionAccessChange>(),
     );
 
     public readonly onDidChangeExtensionSessionAccess = this.onDidChangeExtensionSessionAccessEmitter.event;
+
+    private readonly onDidChangeAccountPreferenceEmitter = this.register(new Emitter<IAccountPreferenceChange>());
+
+    public readonly onDidChangeAccountPreference = this.onDidChangeAccountPreferenceEmitter.event;
 
     public constructor(private readonly state: IStateStore) {
         super();
@@ -85,6 +104,13 @@ export class AuthenticationAccessService extends Disposable {
         this.onDidChangeExtensionSessionAccessEmitter.fire({ providerId, accountName });
     }
 
+    /** Signing out: every extension is asked again. */
+    public removeAllowedExtensions(providerId: string, accountName: string): void {
+        const { [`${providerId}-${accountName}`]: _removed, ...rest } = this.state.get(AUTHENTICATION_ACCESS_STATE);
+        this.state.store(AUTHENTICATION_ACCESS_STATE, rest);
+        this.onDidChangeExtensionSessionAccessEmitter.fire({ providerId, accountName });
+    }
+
     public getAccountPreference(extensionId: string, providerId: string): string | undefined {
         const key = `${extensionKey(extensionId)}-${providerId}`;
         return (
@@ -101,6 +127,7 @@ export class AuthenticationAccessService extends Disposable {
         ]) {
             this.state.store(descriptor, { ...this.state.get(descriptor), [key]: accountLabel });
         }
+        this.onDidChangeAccountPreferenceEmitter.fire({ extensionIds: [extensionKey(extensionId)], providerId });
     }
 
     public removeAccountPreference(extensionId: string, providerId: string): void {
