@@ -177,12 +177,20 @@ describe("MainThreadAuthentication — upstream's doGetSession", () => {
     });
 
     it("an access change fires with the provider's label, or the account when the provider is gone", () => {
-        const { sink, access } = setup();
+        const { sink, access, service } = setup();
         const listener = vi.fn();
+        const serviceListener = vi.fn();
         sink.onDidChangeSessions(listener);
+        service.onDidChangeSessions(serviceListener);
         access.updateAllowedExtensions("p", "alice", [{ id: EXT, name: "The Ext", allowed: true }]);
         access.updateAllowedExtensions("gone", "bob", [{ id: EXT, name: "The Ext", allowed: true }]);
         expect(listener.mock.calls).toEqual([[{ id: "p", label: "P" }], [{ id: "gone", label: "bob" }]]);
+        // As upstream: no session was added or removed.
+        expect(serviceListener).toHaveBeenCalledWith({
+            providerId: "p",
+            label: "P",
+            event: { added: [], removed: [] },
+        });
     });
 
     it("an unknown extension is named by its id", async () => {

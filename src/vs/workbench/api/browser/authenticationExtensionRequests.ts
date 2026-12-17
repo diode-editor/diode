@@ -156,9 +156,8 @@ export class AuthenticationExtensionRequests extends Disposable {
         extensionId: string,
         extensionName: string,
     ): Promise<void> {
-        const requests = this.accessRequests.get(providerId);
-        const request = requests?.get(extensionId);
-        if (requests === undefined || request === undefined) return;
+        const request = this.accessRequests.get(providerId)?.get(extensionId);
+        if (request === undefined) return;
         const { service, ui } = this.options;
         const provider = service.getProvider(providerId);
         if (provider.supportsMultipleAccounts) {
@@ -170,7 +169,7 @@ export class AuthenticationExtensionRequests extends Disposable {
                 request.possibleSessions,
             );
             this.grant(providerId, session.account.label, extensionId, extensionName, true);
-            requests.deleteAndDispose(extensionId);
+            this.deleteAccessRequest(providerId, extensionId);
             return;
         }
         const accountName = request.possibleSessions[0].account.label;
@@ -185,7 +184,12 @@ export class AuthenticationExtensionRequests extends Disposable {
         if (choice !== 0 && choice !== 1) return;
         // Upstream `showGetSessionPrompt` remembers the answer but not the account preference.
         this.grant(providerId, accountName, extensionId, extensionName, choice === 0, false);
-        requests.deleteAndDispose(extensionId);
+        this.deleteAccessRequest(providerId, extensionId);
+    }
+
+    /** The provider may have gone away while the extension's question was open. */
+    private deleteAccessRequest(providerId: string, extensionId: string): void {
+        this.accessRequests.get(providerId)?.deleteAndDispose(extensionId);
     }
 
     private grant(

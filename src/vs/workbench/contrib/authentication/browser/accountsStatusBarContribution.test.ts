@@ -6,14 +6,19 @@ import { quickPickByTitle } from "../../../../../TestUtils/domQueries.ts";
 import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { flushMicrotasks } from "../../../../../TestUtils/timing.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import { NERD_FONT_SETTING } from "../../../../platform/theme/common/productIconService.ts";
+import { NERD_FONT_SETTING, StaticProductIconService } from "../../../../platform/theme/common/productIconService.ts";
+import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import {
-    type AuthenticationRequestsService,
+    AuthenticationRequestsService,
     AuthenticationRequestsServiceDIToken,
 } from "../../../services/authentication/common/authenticationRequestsService.ts";
 import { StatusBarServiceDIToken } from "../../../services/statusbar/common/statusBarService.ts";
 
-import { ACCOUNTS_STATUS_ID } from "./accountsStatusBarContribution.ts";
+import {
+    ACCOUNTS_STATUS_ID,
+    AccountsStatusBarContribution,
+    AccountsStatusBarContributionDIToken,
+} from "./accountsStatusBarContribution.ts";
 
 const NERD_ACCOUNT = "\ueb99";
 
@@ -112,6 +117,35 @@ describe("AccountsStatusBarContribution — the Accounts entry on the frame", ()
         expect(h.testApp.backend.screenToString()).not.toContain("Sign in with P to use A (1)");
         expect(run).not.toHaveBeenCalled();
         expect(statusRow()).toContain(`${NERD_ACCOUNT} 1`);
+    });
+
+    it("a request made before the contribution starts shows at once", () => {
+        const early = new AuthenticationRequestsService();
+        early.add({ group: "2_signInRequests", label: "Sign in with P to use A (1)", run: vi.fn() });
+        const statusBar = h.container.get(StatusBarServiceDIToken);
+        const contribution = new AccountsStatusBarContribution(
+            statusBar,
+            early,
+            h.container.get(QuickInputServiceDIToken),
+            new StaticProductIconService(true),
+        );
+        expect(statusBar.entries().find((e) => e.id === ACCOUNTS_STATUS_ID)?.text).toBe(`${NERD_ACCOUNT} 1`);
+        contribution.dispose();
+    });
+
+    it("the glyph follows the Nerd Font setting", async () => {
+        requests.add({ group: "2_signInRequests", label: "Sign in with P to use A (1)", run: vi.fn() });
+        await h.container.get(IConfigurationServiceDIToken).updateValue(NERD_FONT_SETTING, "off");
+        expect(statusRow()).toMatch(/☺ 1 *$/u);
+        await h.container.get(IConfigurationServiceDIToken).updateValue(NERD_FONT_SETTING, "on");
+        expect(statusRow()).toMatch(new RegExp(`${NERD_ACCOUNT} 1 *$`, "u"));
+    });
+
+    it("disposing the contribution takes the entry away", () => {
+        requests.add({ group: "2_signInRequests", label: "Sign in with P to use A (1)", run: vi.fn() });
+        expect(statusRow()).toContain(`${NERD_ACCOUNT} 1`);
+        h.container.get(AccountsStatusBarContributionDIToken).dispose();
+        expect(statusRow()).not.toContain(NERD_ACCOUNT);
     });
 
     it("a narrow terminal keeps the status bar one row with the entry", async () => {

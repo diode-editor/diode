@@ -42,6 +42,8 @@ function setup(options: { multi?: boolean; sessions?: AuthenticationSession[] } 
             createSession,
         },
     );
+    // The fake provider is not in a manifest: only the requests' own warnings count.
+    warn.mockClear();
     const get = (extensionId: string, scopes: string[] = ["read"], opts: IWireAuthenticationGetSessionOptions = {}) =>
         auth.sink.getSession({ providerId: "p", scopes, extensionId, options: opts }, CancellationTokenNone);
     const labels = () => auth.requests.requests.map((request) => request.label);
@@ -64,13 +66,17 @@ const GRANT_B = "Grant access to P for Ext B... (1)";
 
 describe("AuthenticationExtensionRequests — upstream's sign-in and access requests", () => {
     it("a passive getSession without sessions leaves one sign-in request; silent leaves none; a repeat adds nothing", async () => {
-        const { get, labels } = setup();
+        const { get, labels, requests } = setup();
         await expect(get(A, ["read"], { silent: true })).resolves.toBeUndefined();
         expect(labels()).toEqual([]);
 
         await expect(get(A)).resolves.toBeUndefined();
+        const changes = vi.fn();
+        requests.onDidChange(changes);
         await expect(get(A)).resolves.toBeUndefined();
         expect(labels()).toEqual([SIGN_IN_A]);
+        expect(requests.requests.map((request) => request.group)).toEqual(["2_signInRequests"]);
+        expect(changes).not.toHaveBeenCalled();
     });
 
     it("two extensions on the same scopes: two entries; signing in through one settles both, access only for it", async () => {
@@ -104,16 +110,24 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
 
     it("a session with other scopes settles nothing; one with the same scopes in another order does", async () => {
         const { get, labels, sink } = setup();
-        await get(A, ["a", "b"]);
+        await get(A, ["b", "a"]);
         await get(B, []);
         sink.didChangeSessions({ id: "p", added: [session("x", ["a"])], removed: [] });
-        sink.didChangeSessions({ id: "q", added: [session("x", ["b", "a"])], removed: [] });
+        sink.didChangeSessions({ id: "q", added: [session("x", ["a", "b"])], removed: [] });
         expect(labels()).toEqual([SIGN_IN_A, SIGN_IN_B]);
 
-        sink.didChangeSessions({ id: "p", added: [session("x", ["b", "a"])], removed: [] });
+        sink.didChangeSessions({ id: "p", added: [session("x", ["a", "b"])], removed: [] });
         expect(labels()).toEqual([SIGN_IN_B]);
         sink.didChangeSessions({ id: "p", added: [session("x", [])], removed: [] });
         expect(labels()).toEqual([]);
+    });
+
+    it("scopes are told apart as a list, not as glued text", async () => {
+        const { get, labels, sink } = setup();
+        await get(A, ["ab"]);
+        await get(B, ["a", "b"]);
+        sink.didChangeSessions({ id: "p", added: [session("x", ["a", "b"])], removed: [] });
+        expect(labels()).toEqual([SIGN_IN_A]);
     });
 
     it("a failed sign-in keeps the request and logs it", async () => {
@@ -135,10 +149,14 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
     });
 
     it("a session without access: Allow grants it and tells the extensions; the request goes away", async () => {
-        const { get, labels, run, ui, access, sink } = setup({ sessions: [session("demo", ["read"])] });
+        const { get, labels, run, ui, access, sink, requests } = setup({ sessions: [session("demo", ["read"])] });
         await expect(get(A)).resolves.toBeUndefined();
+        const changes = vi.fn();
+        requests.onDidChange(changes);
         await get(A);
         expect(labels()).toEqual([GRANT_A]);
+        expect(requests.requests.map((request) => request.group)).toEqual(["3_accessRequests"]);
+        expect(changes).not.toHaveBeenCalled();
 
         const events = vi.fn();
         sink.onDidChangeSessions(events);
@@ -152,6 +170,8 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
             },
         ]);
         expect(access.isAccessAllowed("p", "demo", A)).toBe(true);
+        // Upstream's prompt remembers the answer, not the account preference.
+        expect(access.getAccountPreference(A, "p")).toBeUndefined();
         expect(events).toHaveBeenCalledWith({ id: "p", label: "P" });
         expect(labels()).toEqual([]);
         await expect(get(A)).resolves.toEqual(session("demo", ["read"]));
@@ -214,12 +234,36 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
     });
 
     it("a request settled meanwhile does nothing when chosen from an open list", async () => {
-        const { get, requests, remove, ui } = setup({ sessions: [session("demo", ["read"])] });
+        const { get, requests, remove, ui, warn } = setup({ sessions: [session("demo", ["read"])] });
         await get(A);
         const [stale] = requests.requests;
         remove(session("demo", ["read"]));
         await stale.run();
         expect(ui.prompts).toEqual([]);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("an access request of a provider gone meanwhile does nothing when chosen", async () => {
+        const { get, requests, registration, ui, warn } = setup({ sessions: [session("demo", ["read"])] });
+        await get(A);
+        const [stale] = requests.requests;
+        registration.dispose();
+        await stale.run();
+        expect(ui.prompts).toEqual([]);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("the provider going away while the question is open: the answer is remembered, nothing fails", async () => {
+        const { get, labels, run, ui, access, registration, warn } = setup({ sessions: [session("demo", ["read"])] });
+        await get(A);
+        ui.onPrompt = () => {
+            registration.dispose();
+            return 0;
+        };
+        await run(GRANT_A);
+        expect(access.isAccessAllowed("p", "demo", A)).toBe(true);
+        expect(labels()).toEqual([]);
+        expect(warn).not.toHaveBeenCalled();
     });
 
     it("the provider going away (its subprocess died) takes all its requests away", async () => {
