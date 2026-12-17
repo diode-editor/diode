@@ -1,7 +1,7 @@
 import { fromNow } from "../../../../../base/common/date.ts";
 import type { CommandAction } from "../../../../../platform/actions/common/commandAction.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
-import { BACK, pickOne, showQuickPickFlow } from "../../../../browser/parts/quickinput/quickPickFlow.ts";
+import { pickOne, showQuickPickFlow } from "../../../../browser/parts/quickinput/quickPickFlow.ts";
 import type { QuickPickSessionItem } from "../../../../browser/parts/quickinput/quickPickSession.ts";
 import type { IAllowedExtension } from "../../../../services/authentication/common/authentication.ts";
 import { AuthenticationAccessServiceDIToken } from "../../../../services/authentication/common/authenticationAccessService.ts";
@@ -79,7 +79,8 @@ export const manageTrustedExtensionsForAccountAction: CommandAction = {
             canSelectMany: true,
             selectedItems: items.filter((item) => item.extension.allowed !== false),
         });
-        if (checked === undefined || checked === BACK) return;
+        // Escape, or another picker took over (this pick has no Back).
+        if (typeof checked !== "object") return;
         access.updateAllowedExtensions(
             providerId,
             accountLabel,

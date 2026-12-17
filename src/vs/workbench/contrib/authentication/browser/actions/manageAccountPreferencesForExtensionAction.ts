@@ -42,18 +42,15 @@ async function providersWithAccess(accessor: ServiceAccessor, extensionId: strin
     const service = accessor.get(AuthenticationServiceDIToken);
     const access = accessor.get(AuthenticationAccessServiceDIToken);
     const withAccess = await Promise.all(
-        service.getProviderIds().map(async (providerId) => {
-            try {
-                const accounts = await service.getAccounts(providerId);
-                return accounts.some(
-                    (account) => access.isAccessAllowed(providerId, account.label, extensionId) === true,
-                );
-                // Stryker disable next-line BlockStatement: equivalent, an empty catch yields undefined, which the filter drops as it drops false
-            } catch {
+        service.getProviderIds().map((providerId) =>
+            service.getAccounts(providerId).then(
+                (accounts) =>
+                    accounts.some((account) => access.isAccessAllowed(providerId, account.label, extensionId) === true),
                 // Upstream skips a provider that fails.
-                return false;
-            }
-        }),
+                // Stryker disable next-line ArrowFunction: equivalent, `() => undefined` is dropped by the filter as false is
+                () => false,
+            ),
+        ),
     );
     return service.getProviderIds().filter((_, i) => withAccess[i]);
 }
