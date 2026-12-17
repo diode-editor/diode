@@ -35,9 +35,12 @@ export default defineScenario({
         });
         await editor.sendKey("Enter");
 
-        await editor.waitForText((t) => t.includes("Your Code: DIOD-E123") && t.includes("Copy & Continue to Browser"), {
-            timeoutMs: 20_000,
-        });
+        await editor.waitForText(
+            (t) => t.includes("Your Code: DIOD-E123") && t.includes("Copy & Continue to Browser"),
+            {
+                timeoutMs: 20_000,
+            },
+        );
         await editor.capture("one-time-code");
         await editor.sendKey("Enter");
 
@@ -53,9 +56,12 @@ export default defineScenario({
 
         // Cancel offers upstream's other way: a personal access token.
         await clickButton("Cancel");
-        await editor.waitForText((t) => t.includes("Having trouble logging in?") && t.includes("(personal access token)"), {
-            timeoutMs: 20_000,
-        });
+        await editor.waitForText(
+            (t) => t.includes("Having trouble logging in?") && t.includes("(personal access token)"),
+            {
+                timeoutMs: 20_000,
+            },
+        );
         await editor.capture("another-way");
         await clickButton("Yes");
         await editor.waitForText((t) => t.includes("Continue to GitHub to create a Personal Access Token (PAT)"));

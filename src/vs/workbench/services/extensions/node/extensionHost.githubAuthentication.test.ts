@@ -12,6 +12,7 @@ import {
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { buildHtmlLanguageFeatures as buildBuiltins } from "../../../../../TestUtils/HtmlLanguageFeaturesHarness.ts";
 import type { IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
+import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
 import { Container } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IProgressStartOptions } from "../../../api/common/iExtensionWindowSinks.ts";
 import type { IWireShowMessageRequest } from "../../../api/common/wireTypes.ts";
@@ -28,16 +29,15 @@ import type { IExtensionRegistration } from "./iExtensionEntry.ts";
 const ID = "vscode.github-authentication";
 const CONSUMER = "test.authConsumer";
 const EXTENSION_DIR = fileURLToPath(new URL("../../../../../../extensions/github-authentication", import.meta.url));
-const MANIFEST = JSON.parse(readFileSync(path.join(EXTENSION_DIR, "package.json"), "utf8")) as Record<string, unknown>;
+const MANIFEST = JSON.parse(readFileSync(path.join(EXTENSION_DIR, "package.json"), "utf8")) as IExtensionManifest;
 
 /** As the app registers the builtin: the real manifest and the activation events the app computes for it. */
 function githubAuthentication(): IExtensionRegistration {
-    const manifest = MANIFEST as IExtensionRegistration["manifest"];
     return {
         id: ID,
-        manifest,
+        manifest: MANIFEST,
         mainPath: path.join(EXTENSION_DIR, "out/extension.cjs"),
-        activationEvents: computeActivationEvents(manifest, ID, true),
+        activationEvents: computeActivationEvents(MANIFEST, ID, true),
     };
 }
 
@@ -74,7 +74,7 @@ async function start(answer: Answer, pat?: string): Promise<IStarted> {
         },
     };
     const auth = createAuthenticationTestSink({ displayNames: { [CONSUMER]: "Auth Consumer" } });
-    const providers = (MANIFEST.contributes as { authentication: { id: string; label: string }[] }).authentication;
+    const providers = MANIFEST.contributes?.authentication as { id: string; label: string }[];
     auth.service.setDeclaredProviders(providers.map(({ id, label }) => ({ id, label })));
     const harness = await createExtensionTestHarness({
         extensions: [
@@ -136,7 +136,8 @@ const COPY_AND_CONTINUE = "Copy & Continue to Browser";
 describe("ExtensionHost — the built-in GitHub Authentication (upstream's device code and PAT flows)", () => {
     it("other extensions see it by its id (GitLens checks); it starts only on the first sign-in request", async () => {
         const { harness } = await start(() => undefined);
-        const seen = (): Promise<unknown> => harness.commandRegistry.execute("test.extensions.get", ID) as Promise<unknown>;
+        const seen = (): Promise<unknown> =>
+            harness.commandRegistry.execute("test.extensions.get", ID) as Promise<unknown>;
         await expect(seen()).resolves.toEqual(expect.objectContaining({ id: ID, isActive: false }));
         expect(harness.host.hasExtension("test.githubFetchMock")).toBe(true);
         expect(harness.host.hasExtension(ID)).toBe(false);
@@ -190,11 +191,18 @@ describe("ExtensionHost — the built-in GitHub Authentication (upstream's devic
 
     it("declining the code offers a personal access token; its scopes are checked, the account is its user", async () => {
         const { harness, messages, inputBoxes } = await start(
-            (message) => ({ "Your Code: ABCD-1234": undefined, "Continue to GitHub to create a Personal Access Token (PAT)": "Continue to GitHub" })[message.message] ?? "Yes",
+            (message) =>
+                ({
+                    "Your Code: ABCD-1234": undefined,
+                    "Continue to GitHub to create a Personal Access Token (PAT)": "Continue to GitHub",
+                })[message.message] ?? "Yes",
             "ghp_valid",
         );
 
-        await expect(getSession(harness, "github", ["repo"])).resolves.toEqual({ account: "hubot", token: "ghp_valid" });
+        await expect(getSession(harness, "github", ["repo"])).resolves.toEqual({
+            account: "hubot",
+            token: "ghp_valid",
+        });
 
         expect(messages.map(({ message, modal }) => ({ message, modal }))).toEqual([
             { message: "Your Code: ABCD-1234", modal: true },
@@ -209,7 +217,11 @@ describe("ExtensionHost — the built-in GitHub Authentication (upstream's devic
     });
 
     it("a token GitHub refuses fails the sign-in; No to another way is a plain cancellation", async () => {
-        const bad = await start((message) => (message.modal ? (message.message.startsWith("Your Code") ? undefined : "Continue to GitHub") : "Yes"), "ghp_wrong");
+        const bad = await start(
+            (message) =>
+                message.modal ? (message.message.startsWith("Your Code") ? undefined : "Continue to GitHub") : "Yes",
+            "ghp_wrong",
+        );
         await expect(getSession(bad.harness, "github", ["repo"])).resolves.toEqual({
             error: "No auth flow succeeded.",
         });

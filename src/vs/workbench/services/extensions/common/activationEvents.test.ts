@@ -63,7 +63,11 @@ describe("computeActivationEvents", () => {
 
     it("each contributes.terminal.profiles entry adds an IMPLICIT onTerminalProfile:<id>; junk yields nothing", () => {
         const events = (terminal: unknown): readonly string[] =>
-            computeActivationEvents({ activationEvents: ["onStartupFinished"], contributes: { terminal } }, "pub.ext", false);
+            computeActivationEvents(
+                { activationEvents: ["onStartupFinished"], contributes: { terminal } },
+                "pub.ext",
+                false,
+            );
         expect(
             events({ profiles: [{ id: "debugTerminal" }, null, {}, { id: "" }, { id: 7 }, { id: "second" }] }),
         ).toEqual(["onStartupFinished", "onTerminalProfile:debugTerminal", "onTerminalProfile:second"]);
@@ -151,7 +155,11 @@ describe("computeActivationEvents", () => {
 
     it("bare onUri becomes onUri:<lowercase id>, with an argument — as is", () => {
         expect(
-            computeActivationEvents({ activationEvents: ["onUri", "onUri:other.ext", "onStartupFinished"] }, "Pub.Ext", false),
+            computeActivationEvents(
+                { activationEvents: ["onUri", "onUri:other.ext", "onStartupFinished"] },
+                "Pub.Ext",
+                false,
+            ),
         ).toEqual(["onUri:pub.ext", "onUri:other.ext", "onStartupFinished"]);
     });
 
