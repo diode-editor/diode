@@ -1020,11 +1020,19 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 // question. The command waits for the session.
                 await app.session.executeCommand("terraform.cloud.login");
                 await app.session.waitForText((t) => t.includes("Hello demo"), { timeoutMs: 30_000 });
+                // The HCP panel then asks app.terraform.io with the seeded fake token, is refused and asks to sign
+                // in again (`forceNewSession`): decline it, or the modal takes the keys of the steps below.
+                await app.session.waitForText((t) => t.includes("Your token is invalid or has expired"), {
+                    timeoutMs: 60_000,
+                });
+                await app.session.key("Escape");
+                await app.session.waitForText((t) => !t.includes("Your token is invalid or has expired"));
                 // Sign Out (#1416): Accounts: Manage Accounts → the account → Sign Out → confirm. The provider's
                 // `removeSession` deletes the token from its secrets, and the panel offers to log in again.
                 await app.session.executeCommand("workbench.action.manageAccounts");
                 await app.session.waitForText(
-                    (t) => t.includes("Select an account to manage") && t.includes("HashiCorp Cloud Platform Terraform"),
+                    (t) =>
+                        t.includes("Select an account to manage") && t.includes("HashiCorp Cloud Platform Terraform"),
                 );
                 await app.session.key("Enter");
                 await app.session.waitForText((t) => t.includes("Manage 'demo'") && t.includes("Sign Out"));
@@ -2644,11 +2652,15 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     timeoutMs: 20_000,
                     intervalMs: 200,
                 });
-                await waitUntil(() => session.captureFrame(), (frame) => csvLintColor(frame) === CSV_LINT_ERROR, {
-                    describe: "CSVLint in the status bar painted red",
-                    timeoutMs: 20_000,
-                    intervalMs: 200,
-                });
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => csvLintColor(frame) === CSV_LINT_ERROR,
+                    {
+                        describe: "CSVLint in the status bar painted red",
+                        timeoutMs: 20_000,
+                        intervalMs: 200,
+                    },
+                );
                 await hoverCsvLint(session);
             } finally {
                 await app.dispose();
@@ -2676,10 +2688,14 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await typeVimKeys(session, ":w");
                 await session.key("Enter");
                 const saved = `${VIM_LINES.filter((_, i) => i !== 1).join("\n")}\n`;
-                await waitUntil(() => readFileSync(file, "utf8"), (text) => text === saved, {
-                    describe: "notes.txt written without line 2",
-                    timeoutMs: 20_000,
-                });
+                await waitUntil(
+                    () => readFileSync(file, "utf8"),
+                    (text) => text === saved,
+                    {
+                        describe: "notes.txt written without line 2",
+                        timeoutMs: 20_000,
+                    },
+                );
 
                 await searchFooWithoutSwatch(session);
                 await session.key("Enter");
