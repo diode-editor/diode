@@ -4,14 +4,7 @@ import { AuthenticationServiceDIToken } from "../../../../services/authenticatio
 import { AuthenticationUsageServiceDIToken } from "../../../../services/authentication/common/authenticationUsageService.ts";
 import { NotificationServiceDIToken } from "../../../../services/notification/browser/notificationService.ts";
 
-import { type IAccountArgs, SIGN_OUT_OF_ACCOUNT_COMMAND_ID } from "./manageAccountsAction.ts";
-
-function parseAccountArgs(args: unknown): IAccountArgs | undefined {
-    const { providerId, accountLabel } = (args ?? {}) as Partial<Record<keyof IAccountArgs, unknown>>;
-    if (typeof providerId !== "string" || providerId === "") return undefined;
-    if (typeof accountLabel !== "string" || accountLabel === "") return undefined;
-    return { providerId, accountLabel };
-}
+import { parseAccountArgs, SIGN_OUT_OF_ACCOUNT_COMMAND_ID } from "./manageAccountsAction.ts";
 
 /**
  * Upstream `SignOutOfAccountAction`: the confirmation names the extensions that used the account, then every session

@@ -1,3 +1,4 @@
+import { extensionKey } from "../../../../platform/extensions/common/extensionDependencies.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
     type IStateDescriptor,
@@ -29,6 +30,11 @@ function usageKey(providerId: string, accountName: string): string {
     return `${providerId}-${accountName}-usages`;
 }
 
+function usagesOf(all: Readonly<Record<string, unknown>>, key: string): readonly IAccountUsage[] {
+    const usages = all[key];
+    return Array.isArray(usages) ? (usages as readonly IAccountUsage[]) : [];
+}
+
 /**
  * Upstream `AuthenticationUsageService` without the cache of extensions that use authentication (nothing reads it
  * here): which extensions used an account, with which scopes and when last.
@@ -39,8 +45,7 @@ export class AuthenticationUsageService {
     public constructor(private readonly state: IStateStore) {}
 
     public readAccountUsages(providerId: string, accountName: string): readonly IAccountUsage[] {
-        const usages: unknown = this.state.get(AUTHENTICATION_USAGE_STATE)[usageKey(providerId, accountName)];
-        return Array.isArray(usages) ? (usages as readonly IAccountUsage[]) : [];
+        return usagesOf(this.state.get(AUTHENTICATION_USAGE_STATE), usageKey(providerId, accountName));
     }
 
     public removeAccountUsage(providerId: string, accountName: string): void {
@@ -48,7 +53,7 @@ export class AuthenticationUsageService {
         this.state.store(AUTHENTICATION_USAGE_STATE, rest);
     }
 
-    /** One entry per extension (its id lowercased, as `ExtensionIdentifier.toKey`): a new use replaces it. */
+    /** One entry per extension (its id as `ExtensionIdentifier.toKey`): a new use replaces it. */
     public addAccountUsage(
         providerId: string,
         accountName: string,
@@ -56,15 +61,14 @@ export class AuthenticationUsageService {
         extensionId: string,
         extensionName: string,
     ): void {
-        const key = extensionId.toLowerCase();
+        const key = extensionKey(extensionId);
         const usage: IAccountUsage = { extensionId: key, extensionName, scopes, lastUsed: Date.now() };
-        const usages = [...this.readAccountUsages(providerId, accountName)];
+        const all = this.state.get(AUTHENTICATION_USAGE_STATE);
+        const accountKey = usageKey(providerId, accountName);
+        const usages = [...usagesOf(all, accountKey)];
         const index = usages.findIndex((existing) => existing.extensionId === key);
         if (index === -1) usages.push(usage);
         else usages[index] = usage;
-        this.state.store(AUTHENTICATION_USAGE_STATE, {
-            ...this.state.get(AUTHENTICATION_USAGE_STATE),
-            [usageKey(providerId, accountName)]: usages,
-        });
+        this.state.store(AUTHENTICATION_USAGE_STATE, { ...all, [accountKey]: usages });
     }
 }

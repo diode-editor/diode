@@ -40,10 +40,9 @@ describe("Accounts: Manage Accounts — upstream's ManageAccountsAction on the f
         });
         h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
         await h.run(MANAGE_ACCOUNTS_COMMAND_ID);
-        const rows = h.screen().split("\n");
-        expect(rows.find((row) => row.includes("alice"))).toContain("Demo Cloud");
-        expect(rows.find((row) => row.includes("bob"))).toContain("Demo Cloud");
-        expect(rows.find((row) => row.includes("carol"))).toContain("Other Cloud");
+        expect(h.row("alice")).toContain("Demo Cloud");
+        expect(h.row("bob")).toContain("Demo Cloud");
+        expect(h.row("carol")).toContain("Other Cloud");
 
         await h.type("other");
         expect(h.screen()).toContain("carol");

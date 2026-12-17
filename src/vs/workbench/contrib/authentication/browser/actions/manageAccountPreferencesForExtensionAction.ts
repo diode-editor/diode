@@ -1,8 +1,12 @@
 import type { CommandAction } from "../../../../../platform/actions/common/commandAction.ts";
-import { extensionKey } from "../../../../../platform/extensions/common/extensionDependencies.ts";
+import {
+    extensionFriendlyName,
+    extensionKey,
+} from "../../../../../platform/extensions/common/extensionDependencies.ts";
 import type { ServiceAccessor } from "../../../../../platform/instantiation/common/diContainer.ts";
 import { ILogServiceDIToken } from "../../../../../platform/log/common/iLogServiceDIToken.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
+import { BACK, pickOne, showQuickPickFlow } from "../../../../browser/parts/quickinput/quickPickFlow.ts";
 import type { QuickPickSessionItem } from "../../../../browser/parts/quickinput/quickPickSession.ts";
 import type { AuthenticationSessionAccount } from "../../../../services/authentication/common/authentication.ts";
 import { AuthenticationAccessServiceDIToken } from "../../../../services/authentication/common/authenticationAccessService.ts";
@@ -11,8 +15,6 @@ import { AuthenticationUsageServiceDIToken } from "../../../../services/authenti
 import { ExtensionServiceDIToken } from "../../../../services/extensions/common/extensions.ts";
 import { installedExtensionDisplayName } from "../../../../services/extensions/common/extensionUrlHandler.ts";
 import { NotificationServiceDIToken } from "../../../../services/notification/browser/notificationService.ts";
-
-import { BACK, showAccountsPick } from "./accountsQuickPick.ts";
 
 export const MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID = "_manageAccountPreferencesForExtension";
 
@@ -33,30 +35,28 @@ async function pickId(
     placeholder: string,
     items: readonly IIdItem[],
 ): Promise<string | undefined> {
-    const picked = await showAccountsPick(accessor.get(QuickInputServiceDIToken), {
-        title: PICK_TITLE,
-        placeholder,
-        items,
-    });
-    return picked === BACK ? undefined : picked?.[0]?.id;
+    const picked = await pickOne(accessor.get(QuickInputServiceDIToken), { title: PICK_TITLE, placeholder, items });
+    return picked?.id;
 }
 
 /** Upstream `getProvidersWithAccess`: the providers with an account the extension may use. */
 async function providersWithAccess(accessor: ServiceAccessor, extensionId: string): Promise<string[]> {
     const service = accessor.get(AuthenticationServiceDIToken);
     const access = accessor.get(AuthenticationAccessServiceDIToken);
-    const providers: string[] = [];
-    for (const providerId of service.getProviderIds()) {
-        try {
-            const accounts = await service.getAccounts(providerId);
-            if (accounts.some((account) => access.isAccessAllowed(providerId, account.label, extensionId) === true)) {
-                providers.push(providerId);
+    const withAccess = await Promise.all(
+        service.getProviderIds().map(async (providerId) => {
+            try {
+                const accounts = await service.getAccounts(providerId);
+                return accounts.some(
+                    (account) => access.isAccessAllowed(providerId, account.label, extensionId) === true,
+                );
+            } catch {
+                // Upstream skips a provider that fails.
+                return false;
             }
-        } catch {
-            // Upstream skips a provider that fails.
-        }
-    }
-    return providers;
+        }),
+    );
+    return service.getProviderIds().filter((_, i) => withAccess[i]);
 }
 
 /**
@@ -93,7 +93,7 @@ async function manageAccountPreferences(
                 providerIds.some((providerId) => access.getAccountPreference(extension.id, providerId) !== undefined),
             )
             .map((extension) => ({
-                label: installedExtensionDisplayName(installed, extension.id) ?? extension.id,
+                label: extensionFriendlyName(extension.id, extension.manifest),
                 id: extension.id,
             }))
             .sort((a, b) => a.label.localeCompare(b.label));
@@ -147,7 +147,7 @@ async function manageAccountPreferences(
         }
     }
 
-    const picked = await showAccountsPick(accessor.get(QuickInputServiceDIToken), {
+    const picked = await showQuickPickFlow(accessor.get(QuickInputServiceDIToken), {
         title: `'${extensionName}' Account Preferences For This Workspace`,
         placeholder: `Manage '${extensionName}' account preferences for ${provider.label}...`,
         items,

@@ -1,5 +1,5 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 
 import { CancellationTokenNone } from "../vs/base/common/cancellation.ts";
 import type { IExtension } from "../vs/platform/extensions/common/iExtension.ts";
@@ -48,7 +48,7 @@ export interface IMemoryProvider {
     failRemoval?: string;
     /** `createSession` rejects with it. */
     failSignIn?: string;
-    readonly removeSession: ReturnType<typeof vi.fn>;
+    readonly removeSession: Mock<(sessionId: string) => Promise<void>>;
 }
 
 export interface IAccountsHarness extends IAppHarness {
@@ -71,6 +71,8 @@ export interface IAccountsHarness extends IAppHarness {
         scopes?: readonly string[],
     ): Promise<AuthenticationSession | undefined>;
     screen(): string;
+    /** The first screen line containing `text`, or `""`. */
+    row(text: string): string;
     /** Runs a command and lets its first picker render; `done` settles with the command. */
     run(commandId: string, ...args: unknown[]): Promise<{ readonly done: Promise<unknown> }>;
     press(...keys: string[]): Promise<void>;
@@ -115,6 +117,10 @@ export async function createAccountsHarness(extensions: readonly IExtension[]): 
         return show(message);
     });
 
+    const screen = (): string => {
+        testApp.render();
+        return testApp.backend.screenToString();
+    };
     // A macrotask turn drains every microtask chain: the in-memory providers answer without timers.
     const settle = async (): Promise<void> => {
         await new Promise<void>((resolve) => {
@@ -157,17 +163,18 @@ export async function createAccountsHarness(extensions: readonly IExtension[]): 
                         sink.didChangeSessions({ id, added: [created], removed: [] });
                         return Promise.resolve(created);
                     },
-                    removeSession: provider.removeSession as (sessionId: string) => Promise<void>,
+                    removeSession: provider.removeSession,
                 },
             );
             return provider;
         },
         getSession: (extensionId, providerId, options = {}, scopes = ["read"]) =>
             sink.getSession({ providerId, scopes: [...scopes], extensionId, options }, CancellationTokenNone),
-        screen: () => {
-            testApp.render();
-            return testApp.backend.screenToString();
-        },
+        screen,
+        row: (text) =>
+            screen()
+                .split("\n")
+                .find((line) => line.includes(text)) ?? "",
         async run(commandId, ...args) {
             const done = Promise.resolve(h.commands.execute(commandId, ...args));
             // The pickers are shown after the asynchronous account listing.

@@ -31,15 +31,6 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
         h.dispose();
     });
 
-    function row(label: string): string {
-        return (
-            h
-                .screen()
-                .split("\n")
-                .find((line) => line.includes(label)) ?? ""
-        );
-    }
-
     /** A multi-account provider; Ext A signed in to alice (preferred) and may use bob too. */
     async function twoAccounts() {
         const provider = h.registerProvider("p", "Demo Cloud", {
@@ -67,8 +58,8 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
         await h.press("Enter");
         expect(h.screen()).toContain("'Ext A' Account Preferences For This Workspace");
         expect(h.screen()).toContain("Manage 'Ext A' account preferences for Demo Cloud...");
-        expect(row("alice")).toContain("Current account");
-        expect(row("bob")).not.toContain("Current account");
+        expect(h.row("alice")).toContain("Current account");
+        expect(h.row("bob")).not.toContain("Current account");
         // The last use's scopes are known: a new account can be signed in with them.
         expect(h.screen()).toContain("Use a new account...");
         await h.press("Escape");
@@ -126,7 +117,7 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
         h.ui.onPrompt = () => 0;
         await h.getSession(A, "p", { createIfNone: true });
         await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A);
-        expect(row("alice")).toContain("Current account");
+        expect(h.row("alice")).toContain("Current account");
         expect(h.screen()).not.toContain("Use a new account...");
     });
 
@@ -140,7 +131,7 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
         expect(h.screen()).toContain("Select an authentication provider to manage account preferences for");
         await h.press("ArrowDown", "Enter");
         expect(h.screen()).toContain("Manage 'Ext A' account preferences for Other Cloud...");
-        expect(row("carol")).toContain("Current account");
+        expect(h.row("carol")).toContain("Current account");
         await h.press("Escape");
         await done;
 

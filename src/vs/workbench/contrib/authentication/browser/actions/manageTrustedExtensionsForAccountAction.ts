@@ -1,6 +1,7 @@
 import { fromNow } from "../../../../../base/common/date.ts";
 import type { CommandAction } from "../../../../../platform/actions/common/commandAction.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
+import { BACK, pickOne, showQuickPickFlow } from "../../../../browser/parts/quickinput/quickPickFlow.ts";
 import type { QuickPickSessionItem } from "../../../../browser/parts/quickinput/quickPickSession.ts";
 import type { IAllowedExtension } from "../../../../services/authentication/common/authentication.ts";
 import { AuthenticationAccessServiceDIToken } from "../../../../services/authentication/common/authenticationAccessService.ts";
@@ -10,8 +11,7 @@ import { ExtensionServiceDIToken } from "../../../../services/extensions/common/
 import { installedExtensionDisplayName } from "../../../../services/extensions/common/extensionUrlHandler.ts";
 import { NotificationServiceDIToken } from "../../../../services/notification/browser/notificationService.ts";
 
-import { BACK, showAccountsPick } from "./accountsQuickPick.ts";
-import { type IAccountArgs, listAccounts, MANAGE_TRUSTED_EXTENSIONS_COMMAND_ID } from "./manageAccountsAction.ts";
+import { listAccounts, MANAGE_TRUSTED_EXTENSIONS_COMMAND_ID, parseAccountArgs } from "./manageAccountsAction.ts";
 
 interface ITrustedExtensionItem extends QuickPickSessionItem {
     readonly extension: IAllowedExtension;
@@ -30,18 +30,17 @@ export const manageTrustedExtensionsForAccountAction: CommandAction = {
         const quickInput = accessor.get(QuickInputServiceDIToken);
         const access = accessor.get(AuthenticationAccessServiceDIToken);
         const usage = accessor.get(AuthenticationUsageServiceDIToken);
-        let account = rawArgs as Partial<IAccountArgs> | undefined;
-        if (!account?.providerId || !account.accountLabel) {
-            const picked = await showAccountsPick(quickInput, {
+        let account = parseAccountArgs(rawArgs);
+        if (account === undefined) {
+            const item = await pickOne(quickInput, {
                 placeholder: "Pick an account to manage trusted extensions for",
                 items: await listAccounts(accessor.get(AuthenticationServiceDIToken)),
                 matchOnDescription: true,
             });
-            const item = picked === BACK ? undefined : picked?.[0];
             if (item === undefined) return;
             account = { providerId: item.providerId, accountLabel: item.label };
         }
-        const { providerId, accountLabel } = account as IAccountArgs;
+        const { providerId, accountLabel } = account;
 
         const installed = accessor.get(ExtensionServiceDIToken).extensions;
         const usages = usage.readAccountUsages(providerId, accountLabel);
@@ -49,8 +48,8 @@ export const manageTrustedExtensionsForAccountAction: CommandAction = {
             // An extension removed from the system is not shown.
             const name = installedExtensionDisplayName(installed, extension.id);
             if (name === undefined) return [];
-            const used = usages.filter((use) => use.extensionId === extension.id).map((use) => use.lastUsed);
-            return [{ ...extension, name, lastUsed: used.length > 0 ? Math.max(...used) : extension.lastUsed }];
+            const lastUsed = usages.find((use) => use.extensionId === extension.id)?.lastUsed ?? extension.lastUsed;
+            return [{ ...extension, name, lastUsed }];
         });
         if (extensions.length === 0) {
             accessor.get(NotificationServiceDIToken).show({
@@ -73,7 +72,7 @@ export const manageTrustedExtensionsForAccountAction: CommandAction = {
                         : `Last used this account ${fromNow(extension.lastUsed, now, true)}`,
                 extension,
             }));
-        const checked = await showAccountsPick(quickInput, {
+        const checked = await showQuickPickFlow(quickInput, {
             title: "Manage Trusted Extensions",
             placeholder: "Choose which extensions can access this account",
             items,

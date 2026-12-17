@@ -35,15 +35,6 @@ describe("Accounts: Manage Trusted Extensions For Account — upstream's action 
         vi.useRealTimers();
     });
 
-    function row(label: string): string {
-        return (
-            h
-                .screen()
-                .split("\n")
-                .find((line) => line.includes(label)) ?? ""
-        );
-    }
-
     /** A used alice 2 hours ago, B now; C was refused; an uninstalled one was allowed. */
     async function threeExtensions(): Promise<void> {
         h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
@@ -65,12 +56,12 @@ describe("Accounts: Manage Trusted Extensions For Account — upstream's action 
         expect(screen).not.toContain("Gone");
         expect(screen.indexOf("Ext B")).toBeLessThan(screen.indexOf("Ext A"));
         expect(screen.indexOf("Ext A")).toBeLessThan(screen.indexOf("Ext C"));
-        expect(row("Ext B")).toContain("Last used this account now");
-        expect(row("Ext A")).toContain("Last used this account 2 hrs ago");
-        expect(row("Ext C")).toContain("Has not used this account");
-        expect(row("Ext B")).toContain("[✓] Ext B");
-        expect(row("Ext A")).toContain("[✓] Ext A");
-        expect(row("Ext C")).toContain("[ ] Ext C");
+        expect(h.row("Ext B")).toContain("Last used this account now");
+        expect(h.row("Ext A")).toContain("Last used this account 2 hrs ago");
+        expect(h.row("Ext C")).toContain("Has not used this account");
+        expect(h.row("Ext B")).toContain("[✓] Ext B");
+        expect(h.row("Ext A")).toContain("[✓] Ext A");
+        expect(h.row("Ext C")).toContain("[ ] Ext C");
     });
 
     it("unchecking takes the access away: silent getSession is undefined, a passive one leaves a request", async () => {
@@ -80,8 +71,8 @@ describe("Accounts: Manage Trusted Extensions For Account — upstream's action 
         const { done } = await h.run(MANAGE_TRUSTED_EXTENSIONS_COMMAND_ID, ALICE);
         // Ext B, Ext A, Ext C: uncheck A, check C.
         await h.press("ArrowDown", "ArrowDown", " ", "ArrowDown", " ");
-        expect(row("Ext A")).toContain("[ ] Ext A");
-        expect(row("Ext C")).toContain("[✓] Ext C");
+        expect(h.row("Ext A")).toContain("[ ] Ext A");
+        expect(h.row("Ext C")).toContain("[✓] Ext C");
         await h.press("Enter");
         await done;
         const access = h.container.get(AuthenticationAccessServiceDIToken);
@@ -109,7 +100,7 @@ describe("Accounts: Manage Trusted Extensions For Account — upstream's action 
         h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
         const { done } = await h.run(MANAGE_TRUSTED_EXTENSIONS_COMMAND_ID);
         expect(h.screen()).toContain("Pick an account to manage trusted extensions for");
-        expect(row("carol")).toContain("Other Cloud");
+        expect(h.row("carol")).toContain("Other Cloud");
         await h.type("demo");
         expect(h.screen()).not.toContain("carol");
         await h.press("Enter");
