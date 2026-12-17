@@ -1,7 +1,7 @@
 import { distinct } from "../../../base/common/arrays.ts";
 import { CancellationTokenNone, type ICancellationToken } from "../../../base/common/cancellation.ts";
 import { CancellationError } from "../../../base/common/errorSerialization.ts";
-import { Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
+import { combinedDisposable, Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import type {
     AuthenticationSession,
@@ -10,6 +10,7 @@ import type {
 import type { AuthenticationAccessService } from "../../services/authentication/common/authenticationAccessService.ts";
 import type { AuthenticationRequestsService } from "../../services/authentication/common/authenticationRequestsService.ts";
 import type { AuthenticationService } from "../../services/authentication/common/authenticationService.ts";
+import type { AuthenticationUsageService } from "../../services/authentication/common/authenticationUsageService.ts";
 import type {
     IWireAuthenticationGetSession,
     IWireAuthenticationGetSessionOptions,
@@ -51,6 +52,8 @@ export interface IAuthenticationUi {
 export interface IMainThreadAuthenticationOptions {
     readonly service: AuthenticationService;
     readonly access: AuthenticationAccessService;
+    /** Which extensions used an account: every session handed out (upstream `$getSession`). */
+    readonly usage: AuthenticationUsageService;
     /** Where a passive `getSession` leaves its sign-in or access request (the status bar shows them). */
     readonly requests: AuthenticationRequestsService;
     readonly ui: IAuthenticationUi;
@@ -105,6 +108,7 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             new AuthenticationExtensionRequests({
                 service,
                 access,
+                usage: options.usage,
                 requests: options.requests,
                 ui: options.ui,
                 logger: options.logger,
@@ -120,8 +124,15 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
                     ),
             }),
         );
+        // Upstream `mainThreadAuthentication.ts:152`: a new account preference reaches only its extensions.
         this.onDidChangeSessions = (listener: (e: IWireAuthenticationSessionsChanged) => unknown): IDisposable =>
-            service.onDidChangeSessions((e) => listener({ id: e.providerId, label: e.label }));
+            combinedDisposable(
+                service.onDidChangeSessions((e) => listener({ id: e.providerId, label: e.label })),
+                access.onDidChangeAccountPreference(({ providerId, extensionIds }) => {
+                    if (!service.isAuthenticationProviderRegistered(providerId)) return;
+                    listener({ id: providerId, label: service.getProvider(providerId).label, extensionIds });
+                }),
+            );
         // Upstream `authenticationService.ts:121-133`: extensions wait for the event to learn they got access.
         this.register(
             access.onDidChangeExtensionSessionAccess((e) => {
@@ -146,6 +157,7 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
             supportsMultipleAccounts,
             getSessions: (scopes, account, token) => proxy.getSessions(scopes, account, token),
             createSession: (scopes, account, token) => proxy.createSession(scopes, account, token),
+            removeSession: (sessionId) => proxy.removeSession(sessionId),
         });
     }
 
@@ -162,14 +174,33 @@ export class MainThreadAuthentication extends Disposable implements IExtensionAu
         return this.options.service.getAccounts(providerId, token);
     }
 
-    /** Upstream `doGetSession`, step by step. */
+    /** Upstream `$getSession`: a session handed out counts as a use of its account. */
     public async getSession(
+        request: IWireAuthenticationGetSession,
+        token: ICancellationToken,
+    ): Promise<AuthenticationSession | undefined> {
+        const extensionName = this.options.extensionDisplayName(request.extensionId) ?? request.extensionId;
+        const session = await this.doGetSession(request, extensionName, token);
+        if (session !== undefined) {
+            this.options.usage.addAccountUsage(
+                request.providerId,
+                session.account.label,
+                session.scopes,
+                request.extensionId,
+                extensionName,
+            );
+        }
+        return session;
+    }
+
+    /** Upstream `doGetSession`, step by step. */
+    private async doGetSession(
         { providerId, scopes, extensionId, options }: IWireAuthenticationGetSession,
+        extensionName: string,
         token: ICancellationToken,
     ): Promise<AuthenticationSession | undefined> {
         validateOptions(options);
         const { service, access } = this.options;
-        const extensionName = this.options.extensionDisplayName(extensionId) ?? extensionId;
         const sessions = await service.getSessions(providerId, scopes, options.account, token);
         const provider = service.getProvider(providerId);
 

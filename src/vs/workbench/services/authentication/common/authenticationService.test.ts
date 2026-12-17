@@ -21,6 +21,7 @@ function provider(id: string, sessions: AuthenticationSession[] = [], label = id
         supportsMultipleAccounts: false,
         getSessions: vi.fn(() => Promise.resolve(sessions)),
         createSession: vi.fn((_scopes: readonly string[]) => Promise.resolve(session("new"))),
+        removeSession: vi.fn(() => Promise.resolve()),
     };
 }
 
@@ -180,6 +181,29 @@ describe("AuthenticationService — the registry of the extensions' providers", 
         service.registerAuthenticationProvider(registered);
         await expect(service.createSession("p", ["s"], { id: "a", label: "a" })).resolves.toEqual(session("new"));
         expect(registered.createSession).toHaveBeenCalledWith(["s"], { id: "a", label: "a" }, expect.anything());
+    });
+
+    it("removeSession goes to the registered provider; an unregistered one rejects, declared or not", async () => {
+        const service = new AuthenticationService();
+        const registered = provider("p");
+        service.setDeclaredProviders([{ id: "q", label: "Q" }]);
+        service.registerAuthenticationProvider(registered);
+        await service.removeSession("p", "s1");
+        expect(registered.removeSession).toHaveBeenCalledExactlyOnceWith("s1");
+        await expect(service.removeSession("q", "s1")).rejects.toThrow(
+            "No authentication provider 'q' is currently registered.",
+        );
+    });
+
+    it("getProviderIds: the registered providers only, not the declared ones", () => {
+        const service = new AuthenticationService();
+        service.setDeclaredProviders([{ id: "q", label: "Q" }]);
+        expect(service.getProviderIds()).toEqual([]);
+        service.registerAuthenticationProvider(provider("p"));
+        const registration = service.registerAuthenticationProvider(provider("r"));
+        expect(service.getProviderIds()).toEqual(["p", "r"]);
+        registration.dispose();
+        expect(service.getProviderIds()).toEqual(["p"]);
     });
 
     it("fireSessionsChanged reaches the listeners", () => {

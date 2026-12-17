@@ -95,6 +95,22 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         );
     });
 
+    it("the proxy's removeSession is a request that settles with the provider's", async () => {
+        const rec = recordingSink();
+        const { peer } = setup(rec.sink);
+        const removeSession = vi.fn((params: unknown) => {
+            if ((params as { sessionId: string }).sessionId === "bad") throw new Error("revoke failed");
+            return null;
+        });
+        peer.handleRequest("authentication.removeSession", removeSession);
+        peer.notify("authentication.registerProvider", { id: "p", label: "P" });
+        await flushMicrotasks();
+        const proxy = rec.proxies.get("p");
+        await expect(proxy?.removeSession("s1")).resolves.toBeUndefined();
+        expect(removeSession).toHaveBeenCalledExactlyOnceWith({ id: "p", sessionId: "s1" }, expect.anything());
+        await expect(proxy?.removeSession("bad")).rejects.toThrow("revoke failed");
+    });
+
     it("a provider answering createSession with garbage is an error, not a session", async () => {
         const rec = recordingSink();
         const { peer } = setup(rec.sink);
@@ -156,8 +172,12 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
         expect(rec.sink.didChangeSessions).toHaveBeenCalledExactlyOnceWith({ id: "p", added: [], removed: [] });
 
         rec.changes.fire({ id: "p", label: "P" });
+        rec.changes.fire({ id: "p", label: "P", extensionIds: ["a.b"] });
         await flushMicrotasks();
-        expect(received).toHaveBeenCalledExactlyOnceWith({ id: "p", label: "P" });
+        expect(received.mock.calls.map(([params]: unknown[]) => params)).toEqual([
+            { id: "p", label: "P" },
+            { id: "p", label: "P", extensionIds: ["a.b"] },
+        ]);
     });
 
     it("getSession and getAccounts are answered by the sink; malformed requests are rejected", async () => {

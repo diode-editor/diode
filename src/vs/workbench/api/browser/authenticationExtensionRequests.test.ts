@@ -40,6 +40,7 @@ function setup(options: { multi?: boolean; sessions?: AuthenticationSession[] } 
                     sessions.filter((s) => scopes === undefined || scopes.every((scope) => s.scopes.includes(scope))),
                 ),
             createSession,
+            removeSession: () => Promise.resolve(),
         },
     );
     // The fake provider is not in a manifest: only the requests' own warnings count.
@@ -99,13 +100,17 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
         expect(labels()).toEqual([GRANT_A]);
     });
 
-    it("a sign-in tells the extensions: the provider's event, then the access change", async () => {
+    it("a sign-in tells the extensions: the provider's event, the access change, then the preference to its own", async () => {
         const { get, run, sink } = setup();
         const events = vi.fn();
         sink.onDidChangeSessions(events);
         await get(A);
         await run(SIGN_IN_A);
-        expect(events.mock.calls).toEqual([[{ id: "p", label: "P" }], [{ id: "p", label: "P" }]]);
+        expect(events.mock.calls).toEqual([
+            [{ id: "p", label: "P" }],
+            [{ id: "p", label: "P" }],
+            [{ id: "p", label: "P", extensionIds: ["pub.a"] }],
+        ]);
     });
 
     it("a session with other scopes settles nothing; one with the same scopes in another order does", async () => {
@@ -154,7 +159,9 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
     });
 
     it("a session without access: Allow grants it and tells the extensions; the request goes away", async () => {
-        const { get, labels, run, ui, access, sink, requests } = setup({ sessions: [session("demo", ["read"])] });
+        const { get, labels, run, ui, access, usage, sink, requests } = setup({
+            sessions: [session("demo", ["read"])],
+        });
         await expect(get(A)).resolves.toBeUndefined();
         const changes = vi.fn();
         requests.onDidChange(changes);
@@ -177,17 +184,22 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
         expect(access.isAccessAllowed("p", "demo", A)).toBe(true);
         // Upstream's prompt remembers the answer, not the account preference.
         expect(access.getAccountPreference(A, "p")).toBeUndefined();
+        // Upstream `completeSessionAccessRequest`: the granted account counts as used.
+        expect(usage.readAccountUsages("p", "demo")).toEqual([
+            { extensionId: A, extensionName: "Ext A", scopes: ["read"], lastUsed: expect.any(Number) as number },
+        ]);
         expect(events).toHaveBeenCalledWith({ id: "p", label: "P" });
         expect(labels()).toEqual([]);
         await expect(get(A)).resolves.toEqual(session("demo", ["read"]));
     });
 
     it("Deny remembers the refusal: silent stays undefined, a passive call asks again", async () => {
-        const { get, labels, run, ui, access } = setup({ sessions: [session("demo", ["read"])] });
+        const { get, labels, run, ui, access, usage } = setup({ sessions: [session("demo", ["read"])] });
         await get(A);
         ui.onPrompt = () => 1;
         await run(GRANT_A);
         expect(access.isAccessAllowed("p", "demo", A)).toBe(false);
+        expect(usage.readAccountUsages("p", "demo")).toEqual([]);
         expect(labels()).toEqual([]);
         await expect(get(A, ["read"], { silent: true })).resolves.toBeUndefined();
         expect(labels()).toEqual([]);
@@ -207,7 +219,7 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
     });
 
     it("a multi-account provider asks with the account pick; Escape keeps the request", async () => {
-        const { get, labels, run, ui, access } = setup({
+        const { get, labels, run, ui, access, usage } = setup({
             multi: true,
             sessions: [session("one", ["read"]), session("two", ["read"])],
         });
@@ -223,6 +235,8 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
         await run(GRANT_A);
         expect(access.isAccessAllowed("p", "two", A)).toBe(true);
         expect(access.getAccountPreference(A, "p")).toBe("two");
+        expect(usage.readAccountUsages("p", "two").map((use) => use.extensionId)).toEqual([A]);
+        expect(usage.readAccountUsages("p", "one")).toEqual([]);
         expect(labels()).toEqual([GRANT_B]);
         await expect(get(A)).resolves.toEqual(session("two", ["read"]));
     });

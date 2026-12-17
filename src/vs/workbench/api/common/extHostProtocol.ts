@@ -35,6 +35,7 @@ import type {
     IWireAuthenticationProviderId,
     IWireAuthenticationProviderRegistration,
     IWireAuthenticationProviderSessionsChanged,
+    IWireAuthenticationRemoveSession,
     IWireAuthenticationSession,
     IWireAuthenticationSessionAccount,
     IWireAuthenticationSessionsChanged,
@@ -415,6 +416,8 @@ export interface IHostToSubprocess {
             IWireAuthenticationCreateSession,
             IWireAuthenticationSession,
         ];
+        /** Upstream `$removeSession`: answers once the provider's `removeSession` has settled. */
+        readonly "authentication.removeSession": readonly [IWireAuthenticationRemoveSession, null];
 
         readonly "tasks.provideTasks": readonly [IWireTaskProviderHandle, IWireTask[]];
 

@@ -159,6 +159,7 @@ import { TerminalRestartNotificationContributionDIToken } from "./browser/termin
 import { UndoRefusalNotificationContributionDIToken } from "./browser/undoRefusalNotificationContribution.ts";
 import type { IWorkbenchContributionRegistration } from "./common/iWorkbenchContribution.ts";
 import { AccountsStatusBarContributionDIToken } from "./contrib/authentication/browser/accountsStatusBarContribution.ts";
+import { AUTHENTICATION_ACTIONS } from "./contrib/authentication/browser/authenticationActions.ts";
 import { CODE_ACTION_ACTIONS } from "./contrib/codeAction/browser/codeActionActions.ts";
 import { EditorLineNumberContextMenuDIToken } from "./contrib/codeEditor/browser/editorLineNumberMenu.ts";
 import { COMMENT_ACTIONS } from "./contrib/comment/browser/commentActions.ts";
@@ -515,6 +516,7 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     outdentLinesAction,
     ...LINES_OPERATIONS_ACTIONS,
     ...COMMENT_ACTIONS,
+    ...AUTHENTICATION_ACTIONS,
     convertToLfAction,
     convertToCrlfAction,
     toggleEolAction,

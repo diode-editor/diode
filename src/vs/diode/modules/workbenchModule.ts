@@ -534,6 +534,10 @@ import {
 } from "../../workbench/contrib/themes/browser/themeConfigContribution.ts";
 import { UserDataProfileWorkspaceOpener } from "../../workbench/contrib/userDataProfile/browser/userDataProfileWorkspaceOpener.ts";
 import {
+    AuthenticationAccessService,
+    AuthenticationAccessServiceDIToken,
+} from "../../workbench/services/authentication/common/authenticationAccessService.ts";
+import {
     AuthenticationRequestsService,
     AuthenticationRequestsServiceDIToken,
 } from "../../workbench/services/authentication/common/authenticationRequestsService.ts";
@@ -541,6 +545,10 @@ import {
     AuthenticationService,
     AuthenticationServiceDIToken,
 } from "../../workbench/services/authentication/common/authenticationService.ts";
+import {
+    AuthenticationUsageService,
+    AuthenticationUsageServiceDIToken,
+} from "../../workbench/services/authentication/common/authenticationUsageService.ts";
 import {
     ConfigurationResolverService,
     ConfigurationResolverServiceDIToken,
@@ -836,6 +844,8 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TerminalProfileServiceDIToken, TerminalProfileService);
     container.bind(AuthenticationServiceDIToken, AuthenticationService);
     container.bind(AuthenticationRequestsServiceDIToken, AuthenticationRequestsService);
+    container.bind(AuthenticationAccessServiceDIToken, AuthenticationAccessService);
+    container.bind(AuthenticationUsageServiceDIToken, AuthenticationUsageService);
     // Stryker disable next-line ArrowFunction,CallExpression: DI binding without a unit test (the test profile sets its own shell); end-to-end — e2e scenario tasks
     container.bind(DefaultShellResolverDIToken, () => () => getSystemShell());
     // Stryker disable next-line ArrowFunction,CallExpression: DI binding (the test profile binds a ready registry of its own); end-to-end — e2e scenario tsc-problem-matcher-task

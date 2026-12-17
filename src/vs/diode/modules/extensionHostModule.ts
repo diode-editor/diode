@@ -97,12 +97,13 @@ import { ExtensionTestingAdapter } from "../../workbench/contrib/testing/browser
 import { TestProfileServiceDIToken } from "../../workbench/contrib/testing/common/testProfileService.ts";
 import { TestResultServiceDIToken } from "../../workbench/contrib/testing/common/testResultService.ts";
 import { TestServiceDIToken } from "../../workbench/contrib/testing/common/testService.ts";
-import { AuthenticationAccessService } from "../../workbench/services/authentication/common/authenticationAccessService.ts";
+import { AuthenticationAccessServiceDIToken } from "../../workbench/services/authentication/common/authenticationAccessService.ts";
 import { AuthenticationRequestsServiceDIToken } from "../../workbench/services/authentication/common/authenticationRequestsService.ts";
 import {
     AuthenticationServiceDIToken,
     bindExtensionAuthentication,
 } from "../../workbench/services/authentication/common/authenticationService.ts";
+import { AuthenticationUsageServiceDIToken } from "../../workbench/services/authentication/common/authenticationUsageService.ts";
 import { ConfigurationResolverServiceDIToken } from "../../workbench/services/configurationResolver/browser/configurationResolverService.ts";
 import { DecorationsServiceDIToken } from "../../workbench/services/decorations/common/decorations.ts";
 import { DialogServiceDIToken } from "../../workbench/services/dialogs/browser/dialogService.ts";
@@ -352,7 +353,8 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
         // Stryker disable ObjectLiteral,ArrowFunction,StringLiteral: production module wiring — the decisions live in MainThreadAuthentication/AuthenticationUiAdapter, covered by unit tests; end-to-end — e2e scenario authentication-sign-in
         const authenticationSink = new MainThreadAuthentication({
             service: container.get(AuthenticationServiceDIToken),
-            access: new AuthenticationAccessService(container.get(StateServiceDIToken)),
+            access: container.get(AuthenticationAccessServiceDIToken),
+            usage: container.get(AuthenticationUsageServiceDIToken),
             requests: container.get(AuthenticationRequestsServiceDIToken),
             ui: new AuthenticationUiAdapter(
                 container.get(NotificationServiceDIToken),
