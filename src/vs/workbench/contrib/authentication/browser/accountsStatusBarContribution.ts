@@ -1,3 +1,4 @@
+import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Disposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
@@ -88,7 +89,7 @@ export class AccountsStatusBarContribution extends Disposable {
             alignment: "right",
             priority: ACCOUNTS_PRIORITY,
             onClick: () => {
-                void this.showRequests();
+                this.showRequests().catch(onUnexpectedError);
             },
         });
     }

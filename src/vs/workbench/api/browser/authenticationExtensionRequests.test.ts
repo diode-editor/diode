@@ -120,6 +120,11 @@ describe("AuthenticationExtensionRequests — upstream's sign-in and access requ
         expect(labels()).toEqual([SIGN_IN_B]);
         sink.didChangeSessions({ id: "p", added: [session("x", [])], removed: [] });
         expect(labels()).toEqual([]);
+
+        // The other way round: the request in order, the session's scopes not.
+        await get(A, ["c", "d"]);
+        sink.didChangeSessions({ id: "p", added: [session("x", ["d", "c"])], removed: [] });
+        expect(labels()).toEqual([]);
     });
 
     it("scopes are told apart as a list, not as glued text", async () => {
