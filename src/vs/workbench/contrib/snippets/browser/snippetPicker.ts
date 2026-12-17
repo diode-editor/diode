@@ -1,4 +1,5 @@
 import type { QuickInputService } from "../../../browser/parts/quickinput/quickInputService.ts";
+import { pickOne as pickOneFlow, type QuickPickFlowOptions } from "../../../browser/parts/quickinput/quickPickFlow.ts";
 import type { QuickPickSessionItem } from "../../../browser/parts/quickinput/quickPickSession.ts";
 
 import { type Snippet, SnippetSource } from "./snippetsFile.ts";
@@ -13,37 +14,12 @@ const SOURCE_LABELS: Readonly<Record<SnippetSource, string | undefined>> = {
     [SnippetSource.Extension]: undefined,
 };
 
-/** The row the picker accepted; `undefined` — Escape or another picker took over. */
+/** {@link pickOneFlow} that also matches the description. */
 export function pickOne<T extends QuickPickSessionItem>(
     quickInput: Pick<QuickInputService, "createQuickPick">,
-    options: {
-        readonly placeholder: string;
-        readonly items: readonly T[];
-        readonly matchOnDetail?: boolean;
-        readonly validationMessage?: string;
-    },
+    options: QuickPickFlowOptions<T>,
 ): Promise<T | undefined> {
-    return new Promise((resolve) => {
-        const picker = quickInput.createQuickPick<T>({
-            onDidChangeValue: () => undefined,
-            onDidChangeActive: () => undefined,
-            onDidChangeSelection: () => undefined,
-            onDidAccept: () => {
-                const picked = picker.getState().selectedItems[0] as T | undefined;
-                // Deferred close: the rest of this Enter must not reach the editor that regains focus.
-                queueMicrotask(() => {
-                    // First: the hide that `dispose` brings resolves too.
-                    resolve(picked);
-                    picker.dispose();
-                });
-            },
-            onDidHide: () => {
-                resolve(undefined);
-            },
-        });
-        picker.update({ matchOnDescription: true, ...options });
-        picker.show();
-    });
+    return pickOneFlow(quickInput, { matchOnDescription: true, ...options });
 }
 
 /**

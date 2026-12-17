@@ -242,15 +242,59 @@ describe("ExtensionHost — vscode.authentication between a provider extension a
         await vi.waitFor(async () => {
             expect(await harness.commandRegistry.execute(`${CONSUMER}.events`)).toEqual(["test.multi/Test Multi"]);
         });
-        // Allow grants access to the new account: upstream fires the event for that too.
+        // Allow grants access to the new account and prefers it: upstream fires the event for both.
         await getSession(harness, "test.auth", [], { createIfNone: true });
         await vi.waitFor(async () => {
             expect(await harness.commandRegistry.execute(`${CONSUMER}.events`)).toEqual([
                 "test.multi/Test Multi",
                 "test.auth/Test Auth",
                 "test.auth/Test Auth",
+                "test.auth/Test Auth",
             ]);
         });
+    });
+
+    it("signing out: the host's removeSession reaches the provider, its `removed` reaches the consumer", async () => {
+        const { harness, auth } = await start();
+        await expect(getSession(harness, "test.auth", [], { createIfNone: true })).resolves.toMatchObject({
+            account: "alice",
+        });
+        const [session] = await auth.service.getSessions("test.auth");
+        const before = ((await harness.commandRegistry.execute(`${CONSUMER}.events`)) as string[]).length;
+
+        await auth.service.removeSession("test.auth", session.id);
+        await vi.waitFor(async () => {
+            expect(((await harness.commandRegistry.execute(`${CONSUMER}.events`)) as string[]).length).toBe(before + 1);
+        });
+        await expect(auth.service.getSessions("test.auth")).resolves.toEqual([]);
+        await expect(getSession(harness, "test.auth", [], { silent: true })).resolves.toBeNull();
+
+        await harness.commandRegistry.execute(`${PROVIDER}.setNext`, "throw");
+        await getSession(harness, "test.multi", [], { silent: true });
+        await harness.commandRegistry.execute(`${PROVIDER}.seed`, "test.multi", "bob", []);
+        const [bob] = await auth.service.getSessions("test.multi");
+        await expect(auth.service.removeSession("test.multi", bob.id)).rejects.toThrow(
+            "the provider failed to sign out",
+        );
+    });
+
+    it("a new account preference reaches only the extension it is for", async () => {
+        const { harness, auth } = await start();
+        await harness.host.activateByEvent("onAuthenticationRequest:test.auth");
+        auth.access.updateAccountPreference("other.extension", "test.auth", "alice");
+        auth.access.updateAccountPreference(CONSUMER, "test.auth", "alice");
+        await vi.waitFor(async () => {
+            expect(await harness.commandRegistry.execute(`${CONSUMER}.events`)).toEqual(["test.auth/Test Auth"]);
+        });
+        // Both notifications went out in order: the consumer's arrived, the other one was filtered out.
+        await harness.commandRegistry.execute(`${PROVIDER}.fireChange`, "test.auth");
+        await vi.waitFor(async () => {
+            expect(await harness.commandRegistry.execute(`${CONSUMER}.events`)).toHaveLength(2);
+        });
+        expect(await harness.commandRegistry.execute(`${CONSUMER}.events`)).toEqual([
+            "test.auth/Test Auth",
+            "test.auth/Test Auth",
+        ]);
     });
 
     it("a second provider with the same id does not replace the first", async () => {

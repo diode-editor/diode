@@ -71,8 +71,9 @@ export const OWNED_MEMBERS = {
     lm: ["registerTool", "registerMcpServerDefinitionProvider", "registerLanguageModelChatProvider"],
     // Only the extension that defines a debugger registers its adapter descriptor factory, as upstream.
     debug: ["registerDebugConfigurationProvider", "registerDebugAdapterDescriptorFactory"],
-    // The consent prompt names the extension that asks, and its access is stored under its id.
-    authentication: ["getSession"],
+    // The consent prompt names the extension that asks, and its access is stored under its id; an account preference
+    // change reaches only the extension it is for (upstream `getExtensionScopedSessionsEvent`).
+    authentication: ["getSession", "onDidChangeSessions"],
 } as const satisfies {
     readonly window: readonly (keyof typeof vscode.window)[];
     readonly languages: readonly (keyof typeof vscode.languages)[];

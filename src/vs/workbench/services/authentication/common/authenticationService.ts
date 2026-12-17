@@ -81,6 +81,11 @@ export class AuthenticationService extends Disposable {
         this.activate = activate;
     }
 
+    /** Only the registered providers, as upstream: a declared one that has not started has no accounts to show. */
+    public getProviderIds(): readonly string[] {
+        return [...this.providers.keys()];
+    }
+
     public isAuthenticationProviderRegistered(id: string): boolean {
         return this.providers.has(id);
     }
@@ -123,6 +128,11 @@ export class AuthenticationService extends Disposable {
     ): Promise<AuthenticationSession> {
         const provider = await this.ensureProvider(id, cancellation);
         return await provider.createSession(scopes, account, cancellation);
+    }
+
+    /** Upstream: only a registered provider; it reports the removal by its own `onDidChangeSessions`. */
+    public async removeSession(id: string, sessionId: string): Promise<void> {
+        await this.getProvider(id).removeSession(sessionId);
     }
 
     /** Unique by `label`, in the order of the sessions. */

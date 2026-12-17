@@ -24,7 +24,13 @@ exports.activate = function activate(context) {
                 changes.fire({ added: [session], removed: [], changed: [] });
                 return session;
             },
-            removeSession: function () {
+            removeSession: function (id) {
+                const index = sessions.findIndex(function (session) {
+                    return session.id === id;
+                });
+                if (index === -1) return Promise.resolve();
+                const removed = sessions.splice(index, 1);
+                changes.fire({ added: [], removed: removed, changed: [] });
                 return Promise.resolve();
             },
         }),

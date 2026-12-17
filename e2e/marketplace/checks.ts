@@ -1020,6 +1020,35 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 // question. The command waits for the session.
                 await app.session.executeCommand("terraform.cloud.login");
                 await app.session.waitForText((t) => t.includes("Hello demo"), { timeoutMs: 30_000 });
+                // The HCP panel then asks app.terraform.io with the seeded fake token, is refused and asks to sign
+                // in again (`forceNewSession`): decline it, or the modal takes the keys of the steps below.
+                await app.session.waitForText((t) => t.includes("Your token is invalid or has expired"), {
+                    timeoutMs: 60_000,
+                });
+                await app.session.key("Escape");
+                await app.session.waitForText((t) => !t.includes("Your token is invalid or has expired"));
+                // Sign Out (#1416): Accounts: Manage Accounts → the account → Sign Out → confirm. The provider's
+                // `removeSession` deletes the token from its secrets, and the panel offers to log in again.
+                await app.session.executeCommand("workbench.action.manageAccounts");
+                await app.session.waitForText(
+                    (t) =>
+                        t.includes("Select an account to manage") && t.includes("HashiCorp Cloud Platform Terraform"),
+                );
+                await app.session.key("Enter");
+                await app.session.waitForText((t) => t.includes("Manage 'demo'") && t.includes("Sign Out"));
+                await app.session.key("ArrowDown");
+                await app.session.key("Enter");
+                await app.session.waitForText(
+                    (t) => t.includes("The account 'demo' has been used by:") && t.includes("HashiCorp Terraform"),
+                );
+                await app.session.key("Enter");
+                const secrets = join(ctx.root, "user-data-dir", "user-data", "User", "secrets.json");
+                await waitUntil(
+                    () => readFileSync(secrets, "utf8"),
+                    (text) => !text.includes("HashiCorpTerraformCloudSession"),
+                    { describe: "the session gone from secrets.json", timeoutMs: 30_000, intervalMs: 500 },
+                );
+                await app.session.waitForText((t) => t.includes("Login to HCP Terraform"), { timeoutMs: 30_000 });
             } finally {
                 await app.dispose();
             }
@@ -2623,11 +2652,15 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                     timeoutMs: 20_000,
                     intervalMs: 200,
                 });
-                await waitUntil(() => session.captureFrame(), (frame) => csvLintColor(frame) === CSV_LINT_ERROR, {
-                    describe: "CSVLint in the status bar painted red",
-                    timeoutMs: 20_000,
-                    intervalMs: 200,
-                });
+                await waitUntil(
+                    () => session.captureFrame(),
+                    (frame) => csvLintColor(frame) === CSV_LINT_ERROR,
+                    {
+                        describe: "CSVLint in the status bar painted red",
+                        timeoutMs: 20_000,
+                        intervalMs: 200,
+                    },
+                );
                 await hoverCsvLint(session);
             } finally {
                 await app.dispose();
@@ -2655,10 +2688,14 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await typeVimKeys(session, ":w");
                 await session.key("Enter");
                 const saved = `${VIM_LINES.filter((_, i) => i !== 1).join("\n")}\n`;
-                await waitUntil(() => readFileSync(file, "utf8"), (text) => text === saved, {
-                    describe: "notes.txt written without line 2",
-                    timeoutMs: 20_000,
-                });
+                await waitUntil(
+                    () => readFileSync(file, "utf8"),
+                    (text) => text === saved,
+                    {
+                        describe: "notes.txt written without line 2",
+                        timeoutMs: 20_000,
+                    },
+                );
 
                 await searchFooWithoutSwatch(session);
                 await session.key("Enter");

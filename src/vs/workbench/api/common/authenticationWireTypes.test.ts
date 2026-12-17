@@ -8,6 +8,7 @@ import {
     parseWireAuthenticationProviderId,
     parseWireAuthenticationProviderRegistration,
     parseWireAuthenticationProviderSessionsChanged,
+    parseWireAuthenticationRemoveSession,
     parseWireAuthenticationSession,
     parseWireAuthenticationSessions,
     parseWireAuthenticationSessionsChanged,
@@ -130,6 +131,21 @@ describe("authenticationWireTypes — parsers of foreign shapes", () => {
         expect(parseWireAuthenticationCreateSession({ scopes: [] })).toBeNull();
         expect(parseWireAuthenticationSessionsChanged({ id: "p", label: "P" })).toStrictEqual({ id: "p", label: "P" });
         expect(parseWireAuthenticationSessionsChanged({ label: "P" })).toBeNull();
+        expect(parseWireAuthenticationSessionsChanged({ id: "p", label: "P", extensionIds: ["a.b"] })).toStrictEqual({
+            id: "p",
+            label: "P",
+            extensionIds: ["a.b"],
+        });
+        expect(parseWireAuthenticationSessionsChanged({ id: "p", label: "P", extensionIds: [1] })).toStrictEqual({
+            id: "p",
+            label: "P",
+        });
+        expect(parseWireAuthenticationRemoveSession({ id: "p", sessionId: "s" })).toStrictEqual({
+            id: "p",
+            sessionId: "s",
+        });
+        expect(parseWireAuthenticationRemoveSession({ id: "p", sessionId: 1 })).toBeNull();
+        expect(parseWireAuthenticationRemoveSession({ sessionId: "s" })).toBeNull();
     });
 
     it("the provider's change event: the sessions that are sessions, missing lists are empty", () => {

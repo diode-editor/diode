@@ -23,6 +23,7 @@ export interface IExtensionAuthenticationProviderProxy {
         account: IWireAuthenticationSessionAccount | undefined,
         token: ICancellationToken,
     ): Promise<IWireAuthenticationSession>;
+    removeSession(sessionId: string): Promise<void>;
 }
 
 /** Upstream `MainThreadAuthenticationShape`; `token` is cancelled when the asking subprocess dies. */

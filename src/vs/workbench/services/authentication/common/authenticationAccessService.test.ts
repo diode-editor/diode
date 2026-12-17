@@ -54,12 +54,30 @@ describe("AuthenticationAccessService — which extension may use which account"
         expect(new AuthenticationAccessService(state).readAllowedExtensions("p", "alice")).toEqual([]);
     });
 
+    it("removing an account's list forgets every extension's decision on it, and says so", () => {
+        const state = scopedStateStore();
+        const access = new AuthenticationAccessService(state);
+        access.updateAllowedExtensions("p", "alice", [{ id: "pub.ext", name: "Ext", allowed: true }]);
+        access.updateAllowedExtensions("p", "bob", [{ id: "pub.ext", name: "Ext", allowed: false }]);
+        const changed = vi.fn();
+        access.onDidChangeExtensionSessionAccess(changed);
+        access.removeAllowedExtensions("p", "alice");
+        expect(access.isAccessAllowed("p", "alice", "pub.ext")).toBeUndefined();
+        expect(state.get(AUTHENTICATION_ACCESS_STATE)).toEqual({
+            "p-bob": [{ id: "pub.ext", name: "Ext", allowed: false }],
+        });
+        expect(changed).toHaveBeenCalledExactlyOnceWith({ providerId: "p", accountName: "alice" });
+    });
+
     it("the account preference is written to workspace and application, read from workspace first", () => {
         const state = scopedStateStore();
         const access = new AuthenticationAccessService(state);
+        const changed = vi.fn();
+        access.onDidChangeAccountPreference(changed);
         expect(access.getAccountPreference("Pub.Ext", "p")).toBeUndefined();
 
         access.updateAccountPreference("Pub.Ext", "p", "alice");
+        expect(changed).toHaveBeenCalledExactlyOnceWith({ extensionIds: ["pub.ext"], providerId: "p" });
         expect(state.get(AUTHENTICATION_ACCOUNT_PREFERENCE_WORKSPACE_STATE)).toEqual({ "pub.ext-p": "alice" });
         expect(state.get(AUTHENTICATION_ACCOUNT_PREFERENCE_APPLICATION_STATE)).toEqual({ "pub.ext-p": "alice" });
 

@@ -112,6 +112,25 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         );
     });
 
+    it("the host's removeSession reaches the provider and answers once it has settled", async () => {
+        const { stub, auth } = setup();
+        const { provider } = fakeProvider();
+        auth.registerAuthenticationProvider("p", "P", provider);
+        await expect(stub.callRequest("authentication.removeSession", { id: "p", sessionId: "s" })).resolves.toBe(null);
+        expect(provider.removeSession).toHaveBeenCalledExactlyOnceWith("s");
+
+        provider.removeSession.mockRejectedValueOnce(new Error("revoke failed"));
+        await expect(stub.callRequest("authentication.removeSession", { id: "p", sessionId: "s" })).rejects.toThrow(
+            "revoke failed",
+        );
+        await expect(stub.callRequest("authentication.removeSession", { id: "x", sessionId: "s" })).rejects.toThrow(
+            "Unable to find authentication provider with handle: x",
+        );
+        await expect(stub.callRequest("authentication.removeSession", { id: "p" })).rejects.toThrow(
+            "authentication.removeSession: malformed request",
+        );
+    });
+
     it("getSession: one request with the caller's id and the options on the wire", async () => {
         const { stub, owner, auth } = setup();
         stub.responder = (method) => (method === "authentication.getSession" ? SESSION : null);
@@ -236,5 +255,31 @@ describe("extHostAuthentication — the subprocess half of vscode.authentication
         stub.fire("authentication.sessionsChanged", { id: "p", label: "P" });
         stub.fire("authentication.sessionsChanged", { id: "p" });
         expect(listener).toHaveBeenCalledExactlyOnceWith({ provider: { id: "p", label: "P" } });
+    });
+
+    it("a change for some extensions reaches only the listeners those extensions subscribed, in any id case", () => {
+        const { stub, auth, owner } = setup();
+        const mine = vi.fn();
+        const other = vi.fn();
+        const nobodys = vi.fn();
+        const context = { name: "ctx" };
+        owner.runAs("Pub.Mine", () => auth.onDidChangeSessions(mine, context));
+        owner.runAs("pub.other", () => auth.onDidChangeSessions(other));
+        auth.onDidChangeSessions(nobodys);
+        stub.fire("authentication.sessionsChanged", { id: "p", label: "P", extensionIds: ["pub.mine"] });
+        expect(mine).toHaveBeenCalledExactlyOnceWith({ provider: { id: "p", label: "P" } });
+        expect(mine.mock.contexts[0]).toBe(context);
+        expect(other).not.toHaveBeenCalled();
+        expect(nobodys).not.toHaveBeenCalled();
+
+        stub.fire("authentication.sessionsChanged", { id: "p", label: "P" });
+        expect([mine, other, nobodys].map((listener) => listener.mock.calls.length)).toEqual([2, 1, 1]);
+
+        const disposables: vscode.Disposable[] = [];
+        const late = vi.fn();
+        owner.runAs("pub.other", () => auth.onDidChangeSessions(late, undefined, disposables));
+        disposables[0].dispose();
+        stub.fire("authentication.sessionsChanged", { id: "p", label: "P" });
+        expect(late).not.toHaveBeenCalled();
     });
 });
