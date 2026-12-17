@@ -39,7 +39,7 @@ describe("Accounts: Manage Accounts — upstream's ManageAccountsAction on the f
             sessions: [accountSession("alice"), accountSession("bob")],
         });
         h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
-        await h.run(MANAGE_ACCOUNTS_COMMAND_ID);
+        const { done } = await h.run(MANAGE_ACCOUNTS_COMMAND_ID);
         expect(h.row("alice")).toContain("Demo Cloud");
         expect(h.row("bob")).toContain("Demo Cloud");
         expect(h.row("carol")).toContain("Other Cloud");
@@ -47,6 +47,8 @@ describe("Accounts: Manage Accounts — upstream's ManageAccountsAction on the f
         await h.type("other");
         expect(h.screen()).toContain("carol");
         expect(h.screen()).not.toContain("alice");
+        await h.press("Escape");
+        await expect(done).resolves.toBeUndefined();
     });
 
     it("an account opens its actions; Back returns to the list, Escape ends it", async () => {
@@ -59,9 +61,9 @@ describe("Accounts: Manage Accounts — upstream's ManageAccountsAction on the f
         expect(h.screen()).toContain("Manage 'bob'");
         expect(h.screen()).toContain("Select an action");
         const rows = h.screen().split("\n");
-        expect(rows.findIndex((row) => row.includes("Manage Trusted Extensions"))).toBeLessThan(
-            rows.findIndex((row) => row.includes("Sign Out")),
-        );
+        const trusted = rows.findIndex((row) => row.includes("Manage Trusted Extensions"));
+        expect(trusted).toBeGreaterThan(-1);
+        expect(trusted).toBeLessThan(rows.findIndex((row) => row.includes("Sign Out")));
 
         h.container.get(QuickInputServiceDIToken).backOpen();
         await h.press();
@@ -77,10 +79,12 @@ describe("Accounts: Manage Accounts — upstream's ManageAccountsAction on the f
 
     it("Sign Out runs _signOutOfAccount for the account: its confirmation comes up", async () => {
         h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
-        await h.run(MANAGE_ACCOUNTS_COMMAND_ID);
+        const { done } = await h.run(MANAGE_ACCOUNTS_COMMAND_ID);
         await h.press("Enter", "ArrowDown", "Enter");
         expect(h.notifications.at(-1)).toMatchObject({ message: "Sign out of 'alice'?", modal: true });
         expect(h.screen()).toContain("Sign out of 'alice'?");
+        await h.press("Escape");
+        await expect(done).resolves.toBeUndefined();
     });
 
     it("Manage Trusted Extensions runs _manageTrustedExtensionsForAccount for the account", async () => {

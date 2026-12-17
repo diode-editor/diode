@@ -50,7 +50,10 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
     it("without arguments: the extensions with a preference, by name; then the accounts of its only provider", async () => {
         await twoAccounts();
         h.container.get(AuthenticationAccessServiceDIToken).updateAccountPreference(B, "p", "bob");
-        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID);
+        // A preference for one provider is enough.
+        h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
+        // Arguments that are not ids are no arguments.
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, 1, 2);
         expect(h.screen()).toContain("Manage Extension Account Preferences");
         expect(h.screen()).toContain("Select an extension to manage account preferences for");
         expect(h.screen()).not.toContain("Ext C");
@@ -61,8 +64,9 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
         expect(h.screen()).toContain("Manage 'Ext A' account preferences for Demo Cloud...");
         expect(h.row("alice")).toContain("Current account");
         expect(h.row("bob")).not.toContain("Current account");
-        // The last use's scopes are known: a new account can be signed in with them.
-        expect(h.screen()).toContain("Use a new account...");
+        // The last use's scopes are known: a new account can be signed in with them, under an unlabeled separator.
+        const newAccount = h.row("Use a new account...");
+        expect(newAccount?.replace("Use a new account...", "")).not.toMatch(/[A-Za-z]/);
         await h.press("Escape");
         await done;
     });
@@ -129,12 +133,16 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
     it("a failed new sign-in is logged and changes nothing", async () => {
         const provider = await twoAccounts();
         provider.failSignIn = "sign-in failed";
-        const error = vi.spyOn(h.container.get(ILogServiceDIToken).createLogger("extensions"), "error");
+        const logService = h.container.get(ILogServiceDIToken);
+        const logger = logService.createLogger("extensions");
+        const error = vi.spyOn(logger, "error");
+        const createLogger = vi.spyOn(logService, "createLogger").mockReturnValue(logger);
         const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, "p");
         await h.type("new");
         await h.press("Enter");
         await done;
         expect(error).toHaveBeenCalledWith("Error: sign-in failed");
+        expect(createLogger).toHaveBeenCalledWith("extensions");
         expect(provider.sessions).toHaveLength(2);
         expect(h.container.get(AuthenticationAccessServiceDIToken).getAccountPreference(A, "p")).toBe("alice");
     });
@@ -161,12 +169,17 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
     });
 
     it("two providers with access: the provider is picked by its label first", async () => {
-        h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
+        // Access to one account of a provider is enough.
+        h.registerProvider("p", "Demo Cloud", {
+            multi: true,
+            sessions: [accountSession("alice"), accountSession("dave")],
+        });
         h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
         h.ui.onPrompt = () => 0;
+        h.ui.onPick = () => 0;
         await h.getSession(A, "p", { createIfNone: true });
         await h.getSession(A, "q", { createIfNone: true });
-        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A);
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, 2);
         expect(h.screen()).toContain("Select an authentication provider to manage account preferences for");
         await h.press("ArrowDown", "Enter");
         expect(h.screen()).toContain("Manage 'Ext A' account preferences for Other Cloud...");

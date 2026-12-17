@@ -22,7 +22,7 @@ export function showQuickPickFlow<T extends QuickPickSessionItem>(
             result = value;
             // Deferred close: the rest of this Enter must not reach what regains focus.
             queueMicrotask(() => {
-                picker.hide();
+                picker.dispose();
             });
         };
         const picker = quickInput.createQuickPick<T>({
@@ -36,7 +36,6 @@ export function showQuickPickFlow<T extends QuickPickSessionItem>(
                 close(BACK);
             },
             onDidHide: () => {
-                picker.dispose();
                 resolve(result);
             },
         });

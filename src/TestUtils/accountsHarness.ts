@@ -45,7 +45,7 @@ export interface IMemoryProvider {
     /** The account `createSession` signs in to next. */
     next: string;
     /** `removeSession` rejects with it. */
-    failRemoval?: string;
+    failRemoval?: unknown;
     /** `createSession` rejects with it. */
     failSignIn?: string;
     /** `getSessions` rejects with it. */
@@ -139,7 +139,7 @@ export async function createAccountsHarness(extensions: readonly IExtension[]): 
                 sessions,
                 next: "new",
                 removeSession: vi.fn((sessionId: string) => {
-                    if (provider.failRemoval !== undefined) return Promise.reject(new Error(provider.failRemoval));
+                    if (provider.failRemoval !== undefined) return Promise.reject(provider.failRemoval as Error);
                     const index = sessions.findIndex((session) => session.id === sessionId);
                     const [removed] = sessions.splice(index, 1);
                     sink.didChangeSessions({ id, added: [], removed: [removed] });

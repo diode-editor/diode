@@ -34,6 +34,8 @@ describe("_signOutOfAccount — upstream's SignOutOfAccountAction", () => {
         await h.getSession(A, "p", { createIfNone: true });
         await h.getSession(B, "p", { createIfNone: true });
         await h.getSession(A, "q", { createIfNone: true });
+        // Another account of the provider stays signed in.
+        provider.sessions.push(accountSession("bob"));
         const changes = vi.fn();
         h.sink.onDidChangeSessions(changes);
 
@@ -50,7 +52,8 @@ describe("_signOutOfAccount — upstream's SignOutOfAccountAction", () => {
         await done;
 
         expect(provider.removeSession.mock.calls).toEqual([["alice-read"], ["alice-write"]]);
-        expect(provider.sessions).toEqual([]);
+        expect(provider.sessions).toEqual([accountSession("bob")]);
+        provider.sessions.length = 0;
         // Every extension hears the provider's `removed`, then the forgotten access.
         expect(changes).toHaveBeenCalledWith({ id: "p", label: "Demo Cloud" });
         expect(h.container.get(AuthenticationUsageServiceDIToken).readAccountUsages("p", "alice")).toEqual([]);
@@ -82,7 +85,7 @@ describe("_signOutOfAccount — upstream's SignOutOfAccountAction", () => {
     it("a provider failing the removal: an error notification, the account's access stays", async () => {
         const provider = h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
         await h.getSession(A, "p", { createIfNone: true });
-        provider.failRemoval = "revoke failed";
+        provider.failRemoval = new Error("revoke failed");
         const { done } = await h.run(SIGN_OUT_OF_ACCOUNT_COMMAND_ID, { providerId: "p", accountLabel: "alice" });
         await h.press("Enter");
         await expect(done).resolves.toBeUndefined();
@@ -94,6 +97,13 @@ describe("_signOutOfAccount — upstream's SignOutOfAccountAction", () => {
         });
         expect(h.container.get(AuthenticationAccessServiceDIToken).isAccessAllowed("p", "alice", A)).toBe(true);
         expect(h.container.get(AuthenticationUsageServiceDIToken).readAccountUsages("p", "alice")).toHaveLength(1);
+
+        // A rejection that is not an Error is shown as it is.
+        provider.failRemoval = "offline";
+        const again = await h.run(SIGN_OUT_OF_ACCOUNT_COMMAND_ID, { providerId: "p", accountLabel: "alice" });
+        await h.press("Enter");
+        await again.done;
+        expect(h.notifications.at(-1)?.message).toBe("offline");
     });
 
     it("without a provider and an account label: upstream's error", async () => {
@@ -102,6 +112,7 @@ describe("_signOutOfAccount — upstream's SignOutOfAccountAction", () => {
             undefined,
             { providerId: "p" },
             { providerId: "", accountLabel: "a" },
+            { providerId: "p", accountLabel: "" },
             { accountLabel: "a" },
         ]) {
             await expect(Promise.resolve(h.commands.execute(SIGN_OUT_OF_ACCOUNT_COMMAND_ID, args))).rejects.toThrow(

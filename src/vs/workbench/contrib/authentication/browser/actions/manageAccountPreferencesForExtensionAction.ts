@@ -48,6 +48,7 @@ async function providersWithAccess(accessor: ServiceAccessor, extensionId: strin
                 return accounts.some(
                     (account) => access.isAccessAllowed(providerId, account.label, extensionId) === true,
                 );
+                // Stryker disable next-line BlockStatement: equivalent, an empty catch yields undefined, which the filter drops as it drops false
             } catch {
                 // Upstream skips a provider that fails.
                 return false;

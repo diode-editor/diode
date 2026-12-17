@@ -39,12 +39,13 @@ describe("Accounts: Manage Trusted Extensions For Account — upstream's action 
     async function threeExtensions(): Promise<void> {
         h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
         await h.getSession(A, "p", { createIfNone: true });
-        vi.setSystemTime(12 * HOUR);
-        await h.getSession(B, "p", { createIfNone: true });
+        // Stored between the two uses: the sort meets the never-used one on either side.
         h.container.get(AuthenticationAccessServiceDIToken).updateAllowedExtensions("p", "alice", [
             { id: C, name: "Ext C", allowed: false },
             { id: "pub.gone", name: "Gone", allowed: true },
         ]);
+        vi.setSystemTime(12 * HOUR);
+        await h.getSession(B, "p", { createIfNone: true });
     }
 
     it("the extensions that asked, last used first, checked when allowed; an uninstalled one is not shown", async () => {

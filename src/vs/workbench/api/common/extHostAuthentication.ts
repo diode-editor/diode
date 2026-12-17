@@ -173,7 +173,9 @@ export function createAuthentication(rpc: SubprocessRpc, owner: ExtensionOwner):
             const subscriber = owner.current?.toLowerCase();
             return onDidChangeSessions.event(
                 ({ event, extensionIds }) => {
-                    if (extensionIds === undefined || (subscriber !== undefined && extensionIds.includes(subscriber))) {
+                    // Widened so a subscriber outside any extension (no owner) matches no id.
+                    const targets: readonly (string | undefined)[] | undefined = extensionIds;
+                    if (targets === undefined || targets.includes(subscriber)) {
                         listener.call(thisArgs, event);
                     }
                 },
