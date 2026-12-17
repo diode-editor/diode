@@ -16,8 +16,8 @@ import type { IExtensionManifest } from "../../../../platform/extensions/common/
 import { Container } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IProgressStartOptions } from "../../../api/common/iExtensionWindowSinks.ts";
 import type { IWireShowMessageRequest } from "../../../api/common/wireTypes.ts";
-import type { IAuthenticationProviderInformation } from "../../authentication/common/authentication.ts";
 import { getCodeExchangeProxyEndpointsAction } from "../../../contrib/authentication/browser/actions/getCodeExchangeProxyEndpointsAction.ts";
+import type { IAuthenticationProviderInformation } from "../../authentication/common/authentication.ts";
 import { computeActivationEvents } from "../common/activationEvents.ts";
 
 import type { IExtensionRegistration } from "./iExtensionEntry.ts";

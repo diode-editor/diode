@@ -125,15 +125,15 @@ function main() {
             "--tsBuildInfoFile",
             `${CACHE_DIR}/tsc.tsbuildinfo`,
         ]);
-        // The vendored HTML and JSON language features compile with their own tsconfig (upstream's compiler options).
-        const vendoredOk = ["html", "json"].map((language) =>
-            run(`tsc -p extensions/${language}-language-features`, bin("tsc"), [
+        // The vendored builtins compile with their own tsconfig (upstream's compiler options).
+        const vendoredOk = ["html-language-features", "json-language-features", "github-authentication"].map((name) =>
+            run(`tsc -p extensions/${name}`, bin("tsc"), [
                 "--noEmit",
                 "--incremental",
                 "--tsBuildInfoFile",
-                `${CACHE_DIR}/tsc-${language}.tsbuildinfo`,
+                `${CACHE_DIR}/tsc-${name}.tsbuildinfo`,
                 "-p",
-                `extensions/${language}-language-features`,
+                `extensions/${name}`,
             ]),
         );
         if (!ok || vendoredOk.includes(false)) failed.push("tsc");
@@ -157,11 +157,13 @@ function main() {
     if (!opts.skip.has("ratchet") && files.some((f) => !TEST_RE.test(f))) {
         // Dead code is deleted, not silenced (docs/MUTATION.md): the per-file count of
         // `Stryker disable` markers about unreachable code only goes down.
-        if (!run("stryker-disable ratchet", process.execPath, ["scripts/check-stryker-disable.mjs"])) failed.push("ratchet");
+        if (!run("stryker-disable ratchet", process.execPath, ["scripts/check-stryker-disable.mjs"]))
+            failed.push("ratchet");
     }
     if (!opts.skip.has("ratchet") && files.includes("vitest.config.ts")) {
         // The coverage gate stays at 100: the thresholds are not lowered to green a partial run.
-        if (!run("coverage thresholds", process.execPath, ["scripts/check-coverage-thresholds.mjs"])) failed.push("ratchet");
+        if (!run("coverage thresholds", process.execPath, ["scripts/check-coverage-thresholds.mjs"]))
+            failed.push("ratchet");
     }
 
     if (!opts.skip.has("test")) {
