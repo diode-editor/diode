@@ -2,11 +2,12 @@
 // scripts/import-vscode-editor.mjs). Upstream assigns A/B experiments from Microsoft's service; diode runs none, so
 // the service has no assignments and its initial fetch is already done.
 
+/** Upstream's members; the values reach no service here. */
 export enum TargetPopulation {
-    Team = "team",
-    Internal = "internal",
-    Insiders = "insider",
-    Public = "public",
+    Team,
+    Internal,
+    Insiders,
+    Public,
 }
 
 export interface IExperimentationTelemetry {

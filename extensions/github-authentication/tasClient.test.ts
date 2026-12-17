@@ -14,8 +14,4 @@ describe("tasClient (null experimentation service for the vendored GitHub Authen
         );
         await expect(service.initialFetch).resolves.toBeUndefined();
     });
-
-    it("keeps upstream's population values", () => {
-        expect(TargetPopulation).toEqual({ Team: "team", Internal: "internal", Insiders: "insider", Public: "public" });
-    });
 });

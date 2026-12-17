@@ -11,11 +11,12 @@ import {
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { buildHtmlLanguageFeatures as buildBuiltins } from "../../../../../TestUtils/HtmlLanguageFeaturesHarness.ts";
-import type { IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
+import { InMemoryClipboard } from "../../../../platform/clipboard/common/inMemoryClipboard.ts";
 import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
 import { Container } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IProgressStartOptions } from "../../../api/common/iExtensionWindowSinks.ts";
 import type { IWireShowMessageRequest } from "../../../api/common/wireTypes.ts";
+import type { IAuthenticationProviderInformation } from "../../authentication/common/authentication.ts";
 import { getCodeExchangeProxyEndpointsAction } from "../../../contrib/authentication/browser/actions/getCodeExchangeProxyEndpointsAction.ts";
 import { computeActivationEvents } from "../common/activationEvents.ts";
 
@@ -49,7 +50,7 @@ interface IStarted {
     readonly messages: IWireShowMessageRequest[];
     readonly progress: IProgressStartOptions[];
     readonly inputBoxes: { readonly prompt?: string; readonly placeHolder?: string }[];
-    readonly clipboard: { text: string };
+    readonly clipboard: InMemoryClipboard;
 }
 
 const started: IExtensionHarness[] = [];
@@ -65,17 +66,9 @@ async function start(answer: Answer, pat?: string): Promise<IStarted> {
     const messages: IWireShowMessageRequest[] = [];
     const progress: IProgressStartOptions[] = [];
     const inputBoxes: IStarted["inputBoxes"] = [];
-    const clipboardState = { text: "" };
-    const clipboard: IClipboard = {
-        readText: () => Promise.resolve(clipboardState.text),
-        writeText: (text) => {
-            clipboardState.text = text;
-            return Promise.resolve();
-        },
-    };
+    const clipboard = new InMemoryClipboard();
     const auth = createAuthenticationTestSink({ displayNames: { [CONSUMER]: "Auth Consumer" } });
-    const providers = MANIFEST.contributes?.authentication as { id: string; label: string }[];
-    auth.service.setDeclaredProviders(providers.map(({ id, label }) => ({ id, label })));
+    auth.service.setDeclaredProviders(MANIFEST.contributes?.authentication as IAuthenticationProviderInformation[]);
     const harness = await createExtensionTestHarness({
         extensions: [
             extensionFixture("test.githubFetchMock", "githubFetchMock.cjs"),
@@ -118,7 +111,7 @@ async function start(answer: Answer, pat?: string): Promise<IStarted> {
         getCodeExchangeProxyEndpointsAction.run(new Container()),
     );
     auth.service.setActivator((event) => harness.host.activateByEvent(event));
-    return { harness, auth, messages, progress, inputBoxes, clipboard: clipboardState };
+    return { harness, auth, messages, progress, inputBoxes, clipboard };
 }
 
 function getSession(harness: IExtensionHarness, providerId: string, scopes: string[]): Promise<unknown> {
@@ -127,14 +120,17 @@ function getSession(harness: IExtensionHarness, providerId: string, scopes: stri
     );
 }
 
-async function requests(harness: IExtensionHarness): Promise<unknown> {
-    return harness.commandRegistry.execute("test.githubFetchMock.requests");
-}
+/** Declines the code, takes the other way and continues to GitHub for a PAT. */
+const declineCodeForPat: Answer = (message) =>
+    ({
+        "Your Code: ABCD-1234": undefined,
+        "Continue to GitHub to create a Personal Access Token (PAT)": "Continue to GitHub",
+    })[message.message] ?? "Yes";
 
 const COPY_AND_CONTINUE = "Copy & Continue to Browser";
 
 describe("ExtensionHost — the built-in GitHub Authentication (upstream's device code and PAT flows)", () => {
-    it("other extensions see it by its id (GitLens checks); it starts only on the first sign-in request", async () => {
+    it("other extensions see it by its id (GitLens checks); it starts on the first sign-in request; no GHES uri", async () => {
         const { harness } = await start(() => undefined);
         const seen = (): Promise<unknown> =>
             harness.commandRegistry.execute("test.extensions.get", ID) as Promise<unknown>;
@@ -147,6 +143,11 @@ describe("ExtensionHost — the built-in GitHub Authentication (upstream's devic
         ).resolves.toEqual([]);
         expect(harness.host.hasExtension(ID)).toBe(true);
         await expect(seen()).resolves.toEqual(expect.objectContaining({ id: ID, isActive: true }));
+
+        // github-enterprise without github-enterprise.uri: upstream's NullAuthProvider refuses to sign in.
+        await expect(getSession(harness, "github-enterprise", ["repo"])).resolves.toEqual({
+            error: '"github-enterprise.uri" not set',
+        });
     });
 
     it("device code: the code in a modal and on the clipboard, a cancellable progress with it, then the session", async () => {
@@ -166,7 +167,7 @@ describe("ExtensionHost — the built-in GitHub Authentication (upstream's devic
                 items: [{ title: COPY_AND_CONTINUE, isCloseAffordance: false }],
             }),
         ]);
-        expect(clipboard.text).toBe("ABCD-1234");
+        await expect(clipboard.readText()).resolves.toBe("ABCD-1234");
         expect(progress).toEqual([
             expect.objectContaining({
                 title: "Open [https://github.com/login/device](https://github.com/login/device) in a new tab and paste your one-time code: ABCD-1234",
@@ -174,7 +175,7 @@ describe("ExtensionHost — the built-in GitHub Authentication (upstream's devic
             }),
         ]);
         // Diode's own OAuth App, not upstream's "Visual Studio Code".
-        expect(await requests(harness)).toEqual([
+        expect(await harness.commandRegistry.execute("test.githubFetchMock.requests")).toEqual([
             "POST https://github.com/login/device/code?client_id=Ov23liiJNcIzSUJPHF4M&scope=read:user",
             "POST https://github.com/login/oauth/access_token?client_id=Ov23liiJNcIzSUJPHF4M&device_code=device-1&grant_type=urn:ietf:params:oauth:grant-type:device_code",
             "POST https://github.com/login/oauth/access_token?client_id=Ov23liiJNcIzSUJPHF4M&device_code=device-1&grant_type=urn:ietf:params:oauth:grant-type:device_code",
@@ -190,14 +191,7 @@ describe("ExtensionHost — the built-in GitHub Authentication (upstream's devic
     });
 
     it("declining the code offers a personal access token; its scopes are checked, the account is its user", async () => {
-        const { harness, messages, inputBoxes } = await start(
-            (message) =>
-                ({
-                    "Your Code: ABCD-1234": undefined,
-                    "Continue to GitHub to create a Personal Access Token (PAT)": "Continue to GitHub",
-                })[message.message] ?? "Yes",
-            "ghp_valid",
-        );
+        const { harness, messages, inputBoxes } = await start(declineCodeForPat, "ghp_valid");
 
         await expect(getSession(harness, "github", ["repo"])).resolves.toEqual({
             account: "hubot",
@@ -217,23 +211,12 @@ describe("ExtensionHost — the built-in GitHub Authentication (upstream's devic
     });
 
     it("a token GitHub refuses fails the sign-in; No to another way is a plain cancellation", async () => {
-        const bad = await start(
-            (message) =>
-                message.modal ? (message.message.startsWith("Your Code") ? undefined : "Continue to GitHub") : "Yes",
-            "ghp_wrong",
-        );
+        const bad = await start(declineCodeForPat, "ghp_wrong");
         await expect(getSession(bad.harness, "github", ["repo"])).resolves.toEqual({
             error: "No auth flow succeeded.",
         });
 
         const declined = await start((message) => (message.modal ? undefined : "No"));
         await expect(getSession(declined.harness, "github", ["repo"])).resolves.toEqual({ error: "Cancelled" });
-    });
-
-    it("github-enterprise without github-enterprise.uri refuses to sign in, as upstream's NullAuthProvider", async () => {
-        const { harness } = await start(() => undefined);
-        await expect(getSession(harness, "github-enterprise", ["repo"])).resolves.toEqual({
-            error: '"github-enterprise.uri" not set',
-        });
     });
 });

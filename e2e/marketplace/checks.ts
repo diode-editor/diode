@@ -157,6 +157,11 @@ export interface IMarketplaceCheck {
  * What `hashicorp.terraform` stores after a token sign-in (`HashiCorpTerraformCloudSession` in its secrets): with a
  * host name its provider answers `getSessions` without asking app.terraform.io.
  */
+/** The status bar Accounts entry with one request (`$(account) 1`): the Nerd Font glyph or its Unicode fallback. */
+function accountsEntryWithOneRequest(frame: Parameters<typeof findTextCell>[0]): ReturnType<typeof findTextCell> {
+    return findTextCell(frame, "\ueb99 1") ?? findTextCell(frame, "☺ 1");
+}
+
 function seedTerraformCloudSession(root: string): void {
     const profileDir = join(root, "user-data-dir", "user-data", "User");
     mkdirSync(profileDir, { recursive: true });
@@ -993,10 +998,10 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await app.session.executeCommand("workbench.view.extension.terraform-cloud");
                 const accounts = await waitUntil(
                     () => app.session.captureFrame(),
-                    (frame) => (findTextCell(frame, "\ueb99 1") ?? findTextCell(frame, "☺ 1")) !== null,
+                    (frame) => accountsEntryWithOneRequest(frame) !== null,
                     { describe: "the Accounts entry with one request", timeoutMs: 60_000, intervalMs: 500 },
                 );
-                const entry = findTextCell(accounts, "\ueb99 1") ?? findTextCell(accounts, "☺ 1");
+                const entry = accountsEntryWithOneRequest(accounts);
                 if (entry === null) throw new Error("the Accounts entry is not on screen");
                 await app.session.click(entry.x, entry.y);
                 await app.session.waitForText((t) =>
@@ -1013,7 +1018,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await app.session.key("Enter");
                 await waitUntil(
                     () => app.session.captureFrame(),
-                    (frame) => findTextCell(frame, "\ueb99 1") === null && findTextCell(frame, "☺ 1") === null,
+                    (frame) => accountsEntryWithOneRequest(frame) === null,
                     { describe: "the Accounts entry gone after Allow", timeoutMs: 30_000, intervalMs: 500 },
                 );
                 // Sign-in (#1414): the access is granted now, so the login command gets the session without a
@@ -1121,10 +1126,10 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 // network to GitHub.
                 const accounts = await waitUntil(
                     () => app.session.captureFrame(),
-                    (frame) => (findTextCell(frame, "\ueb99 1") ?? findTextCell(frame, "☺ 1")) !== null,
+                    (frame) => accountsEntryWithOneRequest(frame) !== null,
                     { describe: "the Accounts entry with buf's request", timeoutMs: 60_000, intervalMs: 500 },
                 );
-                const entry = findTextCell(accounts, "\ueb99 1") ?? findTextCell(accounts, "☺ 1");
+                const entry = accountsEntryWithOneRequest(accounts);
                 if (entry === null) throw new Error("the Accounts entry is not on screen");
                 await app.session.click(entry.x, entry.y);
                 await app.session.waitForText((t) => t.includes("Sign in with GitHub to use Buf (1)"));

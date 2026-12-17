@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 
 import { findTextCell } from "../helpers/frame.ts";
 
-import { defineScenario, repoRoot } from "./framework.ts";
+import { defineScenario, palette, repoRoot } from "./framework.ts";
 
 /** A consumer of the `github` provider, and a fake github.com in place of the network (a fixed one-time code). */
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-github-demo");
@@ -24,11 +24,7 @@ export default defineScenario({
             await editor.click(cell.x + 2, cell.y);
         }
 
-        await editor.sendKey("F1");
-        await editor.waitForNode("#quickInput");
-        await editor.sendText("GitHub Demo: Sign In");
-        await editor.waitForText((t) => t.includes("GitHub Demo: Sign In"));
-        await editor.sendKey("Enter");
+        await palette(editor, "GitHub Demo: Sign In");
 
         await editor.waitForText((t) => t.includes("wants to sign in using") && t.includes("GitHub."), {
             timeoutMs: 20_000,
