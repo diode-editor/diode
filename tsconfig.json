@@ -21,5 +21,5 @@
   // (foreign imports, own extensions). There is no reason or way to compile them.
   // TS defaults are listed too: an explicit `exclude` overrides them.
   // The vendored HTML language features compile with their own tsconfig (upstream's compiler options).
-  "exclude": ["node_modules", "dist", "**/__fixtures__/**", "extensions/html-language-features", "extensions/json-language-features"]
+  "exclude": ["node_modules", "dist", "**/__fixtures__/**", "extensions/html-language-features", "extensions/json-language-features", "extensions/github-authentication"]
 }

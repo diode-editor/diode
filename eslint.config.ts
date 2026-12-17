@@ -43,6 +43,7 @@ export default tseslint.config(
             "extensions/html-language-features/{client,server}/**",
             "extensions/json-language-features/{client,server}/**",
             "extensions/debug-auto-launch/src/**",
+            "extensions/github-authentication/src/**",
             // Corpus test DATA: foreign sources, not our code.
             "**/__fixtures__/**",
         ],
