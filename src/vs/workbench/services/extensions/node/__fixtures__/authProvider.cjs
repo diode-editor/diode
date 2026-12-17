@@ -3,7 +3,7 @@
 /**
  * Fixture for extensionHost.authentication.test.ts: two sign-in providers held in memory.
  * `test.auth` has one account, `test.multi` several. `createSession` signs in to the
- * account `test.authProvider.setNext` named (`"throw"` makes it fail, `"wait"` makes it hang);
+ * account `test.authProvider.setNext` named (`"throw"` makes it and `removeSession` fail, `"wait"` makes it hang);
  * `test.authProvider.seed` adds sessions without a sign-in.
  */
 const vscode = require("vscode");
@@ -41,7 +41,10 @@ exports.activate = function activate(context) {
                 return Promise.resolve(session);
             },
             removeSession: function (id) {
+                if (next === "throw") return Promise.reject(new Error("the provider failed to sign out"));
+                const removed = sessions[providerId].filter(function (s) { return s.id === id; });
                 sessions[providerId] = sessions[providerId].filter(function (s) { return s.id !== id; });
+                emitters[providerId].fire({ added: [], removed: removed, changed: [] });
                 return Promise.resolve();
             },
         };

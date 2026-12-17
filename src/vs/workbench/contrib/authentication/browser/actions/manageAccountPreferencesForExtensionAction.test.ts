@@ -1,0 +1,181 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+    accountSession,
+    createAccountsHarness,
+    type IAccountsHarness,
+    installedExtension,
+} from "../../../../../../TestUtils/accountsHarness.ts";
+import { ILogServiceDIToken } from "../../../../../platform/log/common/iLogServiceDIToken.ts";
+import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
+import { AuthenticationAccessServiceDIToken } from "../../../../services/authentication/common/authenticationAccessService.ts";
+
+import { MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID } from "./manageAccountPreferencesForExtensionAction.ts";
+
+const A = "pub.a";
+const B = "pub.b";
+const C = "pub.c";
+
+describe("Accounts: Manage Extension Account Preferences... — upstream's action on the frame", () => {
+    let h: IAccountsHarness;
+
+    beforeEach(async () => {
+        h = await createAccountsHarness([
+            installedExtension(B, "Ext B"),
+            installedExtension(A, "Ext A"),
+            installedExtension(C, "Ext C"),
+        ]);
+    });
+
+    afterEach(() => {
+        h.dispose();
+    });
+
+    function row(label: string): string {
+        return h.screen().split("\n").find((line) => line.includes(label)) ?? "";
+    }
+
+    /** A multi-account provider; Ext A signed in to alice (preferred) and may use bob too. */
+    async function twoAccounts() {
+        const provider = h.registerProvider("p", "Demo Cloud", {
+            multi: true,
+            sessions: [accountSession("alice"), accountSession("bob")],
+        });
+        h.ui.onPrompt = () => 0;
+        h.ui.onPick = () => 0;
+        await h.getSession(A, "p", { createIfNone: true });
+        h.container
+            .get(AuthenticationAccessServiceDIToken)
+            .updateAllowedExtensions("p", "bob", [{ id: A, name: "Ext A", allowed: true }]);
+        return provider;
+    }
+
+    it("without arguments: the extensions with a preference, by name; then the accounts of its only provider", async () => {
+        await twoAccounts();
+        h.container.get(AuthenticationAccessServiceDIToken).updateAccountPreference(B, "p", "bob");
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID);
+        expect(h.screen()).toContain("Manage Extension Account Preferences");
+        expect(h.screen()).toContain("Select an extension to manage account preferences for");
+        expect(h.screen()).not.toContain("Ext C");
+        expect(h.screen().indexOf("Ext A")).toBeLessThan(h.screen().indexOf("Ext B"));
+
+        await h.press("Enter");
+        expect(h.screen()).toContain("'Ext A' Account Preferences For This Workspace");
+        expect(h.screen()).toContain("Manage 'Ext A' account preferences for Demo Cloud...");
+        expect(row("alice")).toContain("Current account");
+        expect(row("bob")).not.toContain("Current account");
+        // The last use's scopes are known: a new account can be signed in with them.
+        expect(h.screen()).toContain("Use a new account...");
+        await h.press("Escape");
+        await done;
+    });
+
+    it("another account: the extension's next getSession without an account gets it; only it hears of the change", async () => {
+        await twoAccounts();
+        const changes = vi.fn();
+        h.sink.onDidChangeSessions(changes);
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, "p");
+        await h.press("ArrowDown", "Enter");
+        await done;
+        expect(h.container.get(AuthenticationAccessServiceDIToken).getAccountPreference(A, "p")).toBe("bob");
+        expect(changes).toHaveBeenCalledExactlyOnceWith({ id: "p", label: "Demo Cloud", extensionIds: [A] });
+        await expect(h.getSession(A, "p", { silent: true })).resolves.toEqual(accountSession("bob"));
+    });
+
+    it("the current account again changes nothing", async () => {
+        await twoAccounts();
+        const changes = vi.fn();
+        h.sink.onDidChangeSessions(changes);
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, "p");
+        await h.press("Enter");
+        await done;
+        expect(changes).not.toHaveBeenCalled();
+    });
+
+    it("Use a new account... signs in with the last used scopes and prefers the new account", async () => {
+        const provider = await twoAccounts();
+        provider.next = "carol";
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, "p");
+        await h.type("new");
+        await h.press("Enter");
+        await done;
+        expect(provider.sessions.at(-1)).toEqual(accountSession("carol", ["read"]));
+        expect(h.container.get(AuthenticationAccessServiceDIToken).getAccountPreference(A, "p")).toBe("carol");
+    });
+
+    it("a failed new sign-in is logged and changes nothing", async () => {
+        const provider = await twoAccounts();
+        provider.failSignIn = "sign-in failed";
+        const error = vi.spyOn(h.container.get(ILogServiceDIToken).createLogger("extensions"), "error");
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, "p");
+        await h.type("new");
+        await h.press("Enter");
+        await done;
+        expect(error).toHaveBeenCalledWith("Error: sign-in failed");
+        expect(provider.sessions).toHaveLength(2);
+        expect(h.container.get(AuthenticationAccessServiceDIToken).getAccountPreference(A, "p")).toBe("alice");
+    });
+
+    it("a single-account provider offers no new account", async () => {
+        h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
+        h.ui.onPrompt = () => 0;
+        await h.getSession(A, "p", { createIfNone: true });
+        await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A);
+        expect(row("alice")).toContain("Current account");
+        expect(h.screen()).not.toContain("Use a new account...");
+    });
+
+    it("two providers with access: the provider is picked by its label first", async () => {
+        h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
+        h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
+        h.ui.onPrompt = () => 0;
+        await h.getSession(A, "p", { createIfNone: true });
+        await h.getSession(A, "q", { createIfNone: true });
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A);
+        expect(h.screen()).toContain("Select an authentication provider to manage account preferences for");
+        await h.press("ArrowDown", "Enter");
+        expect(h.screen()).toContain("Manage 'Ext A' account preferences for Other Cloud...");
+        expect(row("carol")).toContain("Current account");
+        await h.press("Escape");
+        await done;
+
+        const again = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A);
+        await h.press("Escape");
+        await again.done;
+        expect(h.screen()).not.toContain("account preferences for");
+    });
+
+    it("an extension that used no account: upstream's message; an unknown one is an error", async () => {
+        h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, C);
+        await done;
+        expect(h.notifications.at(-1)).toEqual({
+            severity: "info",
+            message: "This extension has not used any accounts yet.",
+            modal: true,
+            items: [],
+        });
+        await expect(
+            Promise.resolve(h.commands.execute(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, "pub.unknown")),
+        ).rejects.toThrow("No extension with id pub.unknown");
+    });
+
+    it("a provider without accounts: upstream's message with Back, which starts over from the extensions", async () => {
+        await twoAccounts();
+        h.registerProvider("empty", "Empty Cloud");
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, "empty");
+        expect(h.screen()).toContain("No accounts are currently used by this extension.");
+        h.container.get(QuickInputServiceDIToken).backOpen();
+        await h.press();
+        expect(h.screen()).toContain("Select an extension to manage account preferences for");
+        await h.press("Escape");
+        await done;
+    });
+
+    it("Escape on the extension pick ends it", async () => {
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID);
+        await h.press("Escape");
+        await expect(done).resolves.toBeUndefined();
+        expect(h.notifications).toEqual([]);
+    });
+});

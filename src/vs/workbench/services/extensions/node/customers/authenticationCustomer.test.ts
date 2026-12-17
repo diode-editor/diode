@@ -98,8 +98,8 @@ describe("AuthenticationCustomer — vscode.authentication over the subprocess R
     it("the proxy's removeSession is a request that settles with the provider's", async () => {
         const rec = recordingSink();
         const { peer } = setup(rec.sink);
-        const removeSession = vi.fn((params: { sessionId: string }) => {
-            if (params.sessionId === "bad") throw new Error("revoke failed");
+        const removeSession = vi.fn((params: unknown) => {
+            if ((params as { sessionId: string }).sessionId === "bad") throw new Error("revoke failed");
             return null;
         });
         peer.handleRequest("authentication.removeSession", removeSession);
