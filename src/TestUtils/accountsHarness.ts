@@ -34,7 +34,7 @@ export function accountSession(label: string, scopes: readonly string[] = ["read
 export function installedExtension(id: string, displayName: string): IExtension {
     return {
         id,
-        manifest: { name: id.split(".")[1] ?? id, displayName } as IExtension["manifest"],
+        manifest: { name: id, displayName } as IExtension["manifest"],
         location: `/ext/${id}`,
         isBuiltin: false,
     };
@@ -48,6 +48,8 @@ export interface IMemoryProvider {
     failRemoval?: string;
     /** `createSession` rejects with it. */
     failSignIn?: string;
+    /** `getSessions` rejects with it. */
+    failListing?: string;
     readonly removeSession: Mock<(sessionId: string) => Promise<void>>;
 }
 
@@ -71,8 +73,8 @@ export interface IAccountsHarness extends IAppHarness {
         scopes?: readonly string[],
     ): Promise<AuthenticationSession | undefined>;
     screen(): string;
-    /** The first screen line containing `text`, or `""`. */
-    row(text: string): string;
+    /** The first screen line containing `text`. */
+    row(text: string): string | undefined;
     /** Runs a command and lets its first picker render; `done` settles with the command. */
     run(commandId: string, ...args: unknown[]): Promise<{ readonly done: Promise<unknown> }>;
     press(...keys: string[]): Promise<void>;
@@ -84,10 +86,7 @@ export interface IAccountsHarness extends IAppHarness {
  * sink are a {@link FakeAuthenticationUi}, the actions' own messages are recorded in {@link IAccountsHarness.notifications}.
  */
 export async function createAccountsHarness(extensions: readonly IExtension[]): Promise<IAccountsHarness> {
-    const extensionService = {
-        extensions,
-        getExtension: (id: string) => extensions.find((extension) => extension.id.toLowerCase() === id.toLowerCase()),
-    } as unknown as IExtensionService;
+    const extensionService = { extensions } as unknown as IExtensionService;
     const state = scopedStateStore();
     const h = createAppTestHarness({
         size: new Size(100, 30),
@@ -151,11 +150,14 @@ export async function createAccountsHarness(extensions: readonly IExtension[]): 
                 { id, label, supportsMultipleAccounts: options.multi === true },
                 {
                     getSessions: (scopes) =>
-                        Promise.resolve(
-                            sessions.filter(
-                                (session) => scopes === undefined || scopes.every((s) => session.scopes.includes(s)),
-                            ),
-                        ),
+                        provider.failListing !== undefined
+                            ? Promise.reject(new Error(provider.failListing))
+                            : Promise.resolve(
+                                  sessions.filter(
+                                      (session) =>
+                                          scopes === undefined || scopes.every((s) => session.scopes.includes(s)),
+                                  ),
+                              ),
                     createSession: (scopes) => {
                         if (provider.failSignIn !== undefined) return Promise.reject(new Error(provider.failSignIn));
                         const created = accountSession(provider.next, scopes);
@@ -174,7 +176,7 @@ export async function createAccountsHarness(extensions: readonly IExtension[]): 
         row: (text) =>
             screen()
                 .split("\n")
-                .find((line) => line.includes(text)) ?? "",
+                .find((line) => line.includes(text)),
         async run(commandId, ...args) {
             const done = Promise.resolve(h.commands.execute(commandId, ...args));
             // The pickers are shown after the asynchronous account listing.

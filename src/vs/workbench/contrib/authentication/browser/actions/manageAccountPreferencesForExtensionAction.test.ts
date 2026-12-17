@@ -9,6 +9,7 @@ import {
 import { ILogServiceDIToken } from "../../../../../platform/log/common/iLogServiceDIToken.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
 import { AuthenticationAccessServiceDIToken } from "../../../../services/authentication/common/authenticationAccessService.ts";
+import { AuthenticationUsageServiceDIToken } from "../../../../services/authentication/common/authenticationUsageService.ts";
 
 import { MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID } from "./manageAccountPreferencesForExtensionAction.ts";
 
@@ -99,6 +100,32 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
         expect(h.container.get(AuthenticationAccessServiceDIToken).getAccountPreference(A, "p")).toBe("carol");
     });
 
+    it("Use a new account... takes the scopes of the extension's latest use among the accounts", async () => {
+        const provider = await twoAccounts();
+        provider.next = "carol";
+        vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+        h.container.get(AuthenticationUsageServiceDIToken).addAccountUsage("p", "bob", ["write"], A, "Ext A");
+        vi.mocked(Date.now).mockRestore();
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A, "p");
+        await h.type("new");
+        await h.press("Enter");
+        await done;
+        expect(provider.sessions.at(-1)).toEqual(accountSession("carol", ["write"]));
+    });
+
+    it("a provider failing to list its accounts is skipped", async () => {
+        h.registerProvider("p", "Demo Cloud", { sessions: [accountSession("alice")] });
+        const failing = h.registerProvider("q", "Other Cloud", { sessions: [accountSession("carol")] });
+        h.ui.onPrompt = () => 0;
+        await h.getSession(A, "p", { createIfNone: true });
+        await h.getSession(A, "q", { createIfNone: true });
+        failing.failListing = "offline";
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, A);
+        expect(h.screen()).toContain("Manage 'Ext A' account preferences for Demo Cloud...");
+        await h.press("Escape");
+        await done;
+    });
+
     it("a failed new sign-in is logged and changes nothing", async () => {
         const provider = await twoAccounts();
         provider.failSignIn = "sign-in failed";
@@ -110,6 +137,18 @@ describe("Accounts: Manage Extension Account Preferences... — upstream's actio
         expect(error).toHaveBeenCalledWith("Error: sign-in failed");
         expect(provider.sessions).toHaveLength(2);
         expect(h.container.get(AuthenticationAccessServiceDIToken).getAccountPreference(A, "p")).toBe("alice");
+    });
+
+    it("an extension trusted without a use of its own offers no new account", async () => {
+        await twoAccounts();
+        h.container
+            .get(AuthenticationAccessServiceDIToken)
+            .updateAllowedExtensions("p", "bob", [{ id: B, name: "Ext B", allowed: true }]);
+        const { done } = await h.run(MANAGE_ACCOUNT_PREFERENCES_COMMAND_ID, B, "p");
+        expect(h.screen()).toContain("bob");
+        expect(h.screen()).not.toContain("Use a new account...");
+        await h.press("Escape");
+        await done;
     });
 
     it("a single-account provider offers no new account", async () => {

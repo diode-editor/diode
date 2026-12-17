@@ -106,7 +106,9 @@ export class AuthenticationAccessService extends Disposable {
 
     /** Signing out: every extension is asked again. */
     public removeAllowedExtensions(providerId: string, accountName: string): void {
-        const { [`${providerId}-${accountName}`]: _removed, ...rest } = this.state.get(AUTHENTICATION_ACCESS_STATE);
+        // A plain key: Stryker's instrumentation of a computed expression here loses `rest`.
+        const key = `${providerId}-${accountName}`;
+        const { [key]: _removed, ...rest } = this.state.get(AUTHENTICATION_ACCESS_STATE);
         this.state.store(AUTHENTICATION_ACCESS_STATE, rest);
         this.onDidChangeExtensionSessionAccessEmitter.fire({ providerId, accountName });
     }

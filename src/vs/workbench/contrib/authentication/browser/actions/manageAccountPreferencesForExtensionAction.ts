@@ -25,10 +25,8 @@ interface IIdItem extends QuickPickSessionItem {
 }
 
 /** An existing account, or "Use a new account..." with the scopes to sign in with. */
-interface IAccountPreferenceItem extends QuickPickSessionItem {
-    readonly account?: AuthenticationSessionAccount;
-    readonly scopes?: readonly string[];
-}
+type IAccountPreferenceItem = QuickPickSessionItem &
+    ({ readonly account: AuthenticationSessionAccount } | { readonly scopes: readonly string[] });
 
 async function pickId(
     accessor: ServiceAccessor,
@@ -162,10 +160,11 @@ async function manageAccountPreferences(
     }
     const item = picked?.[0];
     if (item === undefined) return;
-    let account = item.account;
-    if (account === undefined) {
+    let account: AuthenticationSessionAccount;
+    if ("account" in item) account = item.account;
+    else {
         try {
-            account = (await service.createSession(provider.id, [...(item.scopes ?? [])])).account;
+            account = (await service.createSession(provider.id, [...item.scopes])).account;
         } catch (error) {
             accessor.get(ILogServiceDIToken).createLogger("extensions").error(String(error));
             return;
