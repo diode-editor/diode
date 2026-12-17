@@ -21,6 +21,7 @@
             "default:type",
             "tab",
             "_signOutOfAccount",
+            "workbench.getCodeExchangeProxyEndpoints",
             "insertBestCompletion",
             "jumpToNextSnippetPlaceholder",
             "jumpToPrevSnippetPlaceholder",

@@ -766,6 +766,43 @@ JavaScript…», ответ ищет в магазине `@category:debuggers Ja
   `vscode.executeCompletionItemProvider`/`vscode.executeHoverProvider`), демо — `e2e/scenarios/html-language-features.scenario.ts`.
   `formulahendry.auto-close-tag` смоук проверяет на `.xml`: на `.html` закрывали бы оба, как и в VS Code.
 
+## GitHub: встроенный `vscode.github-authentication`
+
+#1417, по рецепту HTML: код эталона дословно в `extensions/github-authentication/src/` (`scripts/import-vscode-editor.mjs`;
+без `src/browser/` веб-сборки и `src/test/` под mocha), своё — `main.ts` (вход), `tasClient.ts` (null-подмена
+`vscode-tas-client`, экспериментов нет) и общий с Merge Conflict `telemetryReporter.ts`. Провайдеры `github` и
+`github-enterprise` (без `github-enterprise.uri` — `NullAuthProvider` эталона, вход отклоняется). Решения человека
+2026-12-14…17: только device code и PAT; хранение секретов как есть (`secrets.json` профиля, ключ `github.auth`);
+Microsoft-провайдера нет.
+
+- **Потоки — фильтр эталона, без вырезок.** `getFlows` сам оставляет device code и PAT: client secret в исходниках
+  эталона нет («brought in before we publish») → local-server и URL-handler выпадают по `supportsNoClientSecret`, а
+  `diode://` не проходит `isSupportedClient` → PAT для github.com разрешён. `ExtensionKind.UI` → `ExtensionHost.Local`.
+- **Client id — своё OAuth App «Diode»** в организации `diode-editor` (Device Flow включён, токены бессрочные, client
+  secret не создан): единственная вырезка — `Config` в `config.ts` (EXCISION + PRELUDE). С client id эталона человек
+  авторизовал бы на github.com «Visual Studio Code». Выход удаляет токен только локально, как эталон без secret.
+- **`workbench.getCodeExchangeProxyEndpoints`** — команда ядра эталона (`contrib/authentication/browser/actions/`,
+  на десктопе `undefined`): провайдер зовёт её до любого потока, без неё каждый поток падал и вход кончался
+  «No auth flow succeeded.».
+- **Ленивая активация.** У эталона `activationEvents: []`; наше отступление «манифест без событий = `*`» ради
+  опубликованных расширений к встроенным больше не применяется (`computeActivationEvents(…, isBuiltin)`), так что
+  расширение стартует на первом `getSession`/`getAccounts` (`onAuthenticationRequest:github` из
+  `contributes.authentication`). Наш `vscode.references-view` объявил `*` явно.
+- **По SSH буфер обмена.** Эталон кладёт код в буфер, затем `openExternal`; без графики `openExternal` кладёт в буфер
+  ссылку и пишет «Link copied to clipboard» — код в буфере затёрт, его вводят с модалки или тоста прогресса (развилка
+  2026-12-15, дефолт «как есть», вернуться после живого опыта).
+- **Типы.** Код компилируется своим `tsconfig.json` (опции эталона), `flows.ts` и `github.ts` — `@ts-nocheck`: они
+  трогают члены, которых в нашем `vscode.d.ts` нет (`env.isAppPortable` недостижимого local-server потока,
+  `InputBoxOptions.ignoreFocusOut`, опция `supportedAuthorizationServers` proposed `authIssuers`).
+- **Тесты.** `extensionHost.githubAuthentication.test.ts` — настоящий хост, GitHub за подменённым `fetch`
+  (`__fixtures__/githubFetchMock.cjs`: расширение-фикстура с `*` подменяет глобальный `fetch` раньше, чем провайдер
+  его прочитает): ленивая активация и видимость в `extensions.getExtension`, device code до сессии, PAT после отказа,
+  неверный токен, «No» — `Cancelled`, `github-enterprise` без uri. Сток — `bufbuild.vscode-buf` в
+  `e2e/marketplace/checks.ts` (без `GITHUB_TOKEN` его `getSession("github", [], { createIfNone: false })` оставляет
+  запрос «Sign in with GitHub to use Buf (1)»). Демо — `e2e/scenarios/github-authentication-device-code.scenario.ts`
+  (подставной github.com — расширение `github-fake-demo` в `e2e/fixtures/user-data-with-github-demo`). Настоящий
+  вход на github.com проверяет человек руками.
+
 ## JSON: встроенный `vscode.json-language-features`
 
 #1412, по рецепту HTML: клиент и сервер эталона дословно в `extensions/json-language-features/{client,server}/`

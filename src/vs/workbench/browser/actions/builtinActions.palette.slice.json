@@ -148,6 +148,7 @@
     "_signOutOfAccount",
     "_manageTrustedExtensionsForAccount",
     "_manageAccountPreferencesForExtension",
+    "workbench.getCodeExchangeProxyEndpoints",
     "workbench.action.editor.setEOL.lf",
     "workbench.action.editor.setEOL.crlf",
     "workbench.action.editor.toggleEOL",

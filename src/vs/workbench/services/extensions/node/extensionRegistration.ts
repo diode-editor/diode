@@ -60,7 +60,7 @@ export async function toExtensionRegistration(
         commandCategories: commandMeta.categories,
         // The full set, declared plus implicit (`contributes.commands` /
         // `languages`): the host only compares strings from here on.
-        activationEvents: computeActivationEvents(ext.manifest, ext.id),
+        activationEvents: computeActivationEvents(ext.manifest, ext.id, ext.isBuiltin),
     };
     if (ext.isBuiltin) {
         const virtualPath = joinVirtualPath(ext.location, main);

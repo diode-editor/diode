@@ -1,0 +1,20 @@
+{
+    "name": "github-consumer-demo",
+    "displayName": "GitHub Consumer Demo",
+    "description": "vscode.authentication demo: asks the built-in GitHub provider for a session and greets the account.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": ["onCommand:githubConsumerDemo.signIn"],
+    "contributes": {
+        "commands": [
+            {
+                "command": "githubConsumerDemo.signIn",
+                "title": "GitHub Demo: Sign In"
+            }
+        ]
+    }
+}

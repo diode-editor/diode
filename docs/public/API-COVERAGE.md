@@ -293,7 +293,16 @@ Accounts menu does. The account commands are in the palette: **Accounts: Manage 
 started providers → **Manage Trusted Extensions** / **Sign Out**; signing out asks the provider to remove the
 account's sessions and forgets which extensions may use it), **Accounts: Manage Trusted Extensions For Account**
 (checkboxes) and **Accounts: Manage Extension Account Preferences...** (which account an extension gets by default).
-Not yet: the built-in GitHub provider. There is no Microsoft provider. There are no dynamic (MCP) providers and no challenge (`WWW-Authenticate`) requests.
+The built-in GitHub provider (`vscode.github-authentication`, VS Code's own code) signs in to `github` for the
+extensions that ask (Buf, GitLens, GitHub Actions): with a **device code** — a modal shows the one-time code, **Copy &
+Continue to Browser** puts it on the clipboard and opens `https://github.com/login/device` (over SSH, without a
+graphical session, the link is handed over instead: "Link copied to clipboard", so the clipboard then holds the link
+and the code is typed from the modal or the progress notification) — or, after **Cancel**, with a classic **personal
+access token** (fine-grained tokens report no scopes and are refused, as in VS Code). Diode signs in as its own OAuth
+App "Diode", not as "Visual Studio Code". VS Code's local-server and URL-handler flows need a client secret and a
+`vscode://` callback and are not offered; signing out deletes the token locally only. `github-enterprise` works the
+same way with `github-enterprise.uri` set. The provider's extension starts on the first request for a session.
+There is no Microsoft provider. There are no dynamic (MCP) providers and no challenge (`WWW-Authenticate`) requests.
 
 | member | status | comment |
 | --- | :-: | --- |

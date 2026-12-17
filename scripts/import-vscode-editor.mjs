@@ -176,6 +176,27 @@ const FILES = [
     // Built-in Node Debug Auto-attach: upstream's `vscode.debug-auto-launch`, the status bar item and the toggle of
     // js-debug's auto attach (its manifest is in MANIFESTS; `extensions/debug-auto-launch/main.ts` is the entry).
     "extensions/debug-auto-launch/src/extension.ts",
+    // Built-in GitHub Authentication: upstream's `vscode.github-authentication`, the `github` and `github-enterprise`
+    // sign-in providers (its manifest is in MANIFESTS; `extensions/github-authentication/main.ts` is the entry). Only the
+    // node half: `src/browser/` is the web build's, `src/test/` runs under mocha in upstream's harness. Upstream's own
+    // flow filter leaves device code and PAT here (no client secret, `diode://` is not a supported client).
+    ...[
+        "config",
+        "extension",
+        "flows",
+        "github",
+        "githubServer",
+        "common/env",
+        "common/errors",
+        "common/experimentationService",
+        "common/keychain",
+        "common/logger",
+        "common/utils",
+        "node/authServer",
+        "node/buffer",
+        "node/crypto",
+        "node/fetch",
+    ].map((name) => `extensions/github-authentication/src/${name}.ts`),
 
     // The proposed `extensions.allAcrossExtensionHosts` the HTML client reads (`enabledApiProposals` of its manifest).
     "src/vscode-dts/vscode.proposed.extensionsAny.d.ts",
@@ -199,6 +220,7 @@ const MANIFESTS = [
     "extensions/html-language-features",
     "extensions/json-language-features",
     "extensions/debug-auto-launch",
+    "extensions/github-authentication",
 ];
 
 /**
@@ -219,6 +241,9 @@ export function builtinManifest(manifest) {
  */
 const IMPORT_SUBSTITUTES = {
     "@vscode/extension-telemetry": "extensions/merge-conflict/telemetryReporter.ts",
+    // GitHub Authentication's experiments (A/B assignments from Microsoft's service): diode has none, the service is a
+    // null object.
+    "vscode-tas-client": "extensions/github-authentication/tasClient.ts",
 };
 
 /** Fixture corpus, copied as is, without the transform. */
@@ -259,6 +284,9 @@ const SPARSE_PATHS = [
     "extensions/json-language-features",
     "/src/vscode-dts/vscode.proposed.extensionsAny.d.ts",
     "extensions/debug-auto-launch",
+    "/extensions/github-authentication/package.json",
+    "/extensions/github-authentication/package.nls.json",
+    "extensions/github-authentication/src",
     FIXTURES_FROM,
 ];
 
@@ -268,6 +296,15 @@ const SPARSE_PATHS = [
  * Each one carries a justification; the list aims to stay short.
  */
 const EXCISIONS = {
+    "extensions/github-authentication/src/config.ts": [
+        {
+            // Upstream's client id is the "Visual Studio Code" OAuth App of Microsoft: on GitHub the user would authorize
+            // VS Code, not Diode. Diode has its own OAuth App "Diode" (organization `diode-editor`, Device Flow on, no
+            // client secret); the PRELUDE declares `Config` with its client id.
+            from: "export const Config: IConfig = {",
+            to: "};",
+        },
+    ],
     "extensions/html-language-features/server/src/modes/javascriptLibs.ts": [
         {
             // TypeScript's `lib.*.d.ts` are looked for in `../../node_modules` of the server folder: VS Code's own
@@ -342,6 +379,12 @@ const EXCISIONS = {
  * (it also gives the test `this.timeout()`, which the fuzzing cases call).
  */
 const PRELUDES = {
+    "extensions/github-authentication/src/config.ts": [
+        "// diode: see EXCISIONS in scripts/import-vscode-editor.mjs.",
+        "export const Config: IConfig = {",
+        "\tgitHubClientId: 'Ov23liiJNcIzSUJPHF4M'",
+        "};",
+    ],
     "extensions/html-language-features/server/src/modes/javascriptLibs.ts": [
         "// diode: see EXCISIONS in scripts/import-vscode-editor.mjs.",
         "import { createRequire } from 'module';",
@@ -358,6 +401,13 @@ const PRELUDES = {
     // it `string | Buffer`, and the file can't be edited. The bundle is esbuild's, which never type-checks anyway; the price
     // is that its calls into `vscode` are not checked against our vscode.d.ts either.
     "extensions/debug-auto-launch/src/extension.ts": ["// @ts-nocheck"],
+    // Upstream compiles GitHub Authentication against its full vscode.d.ts and the `authIssuers` proposal; ours keeps
+    // the members diode does not implement commented out. `flows.ts` reads `env.isAppPortable` (the local-server flow,
+    // which upstream's own filter drops here: no client secret) and passes `ignoreFocusOut` to `showInputBox` (the PAT
+    // flow), `github.ts` passes the `authIssuers` option `supportedAuthorizationServers`. The bundle is esbuild's,
+    // which never type-checks anyway; the rest of the folder is checked by its tsconfig.json.
+    "extensions/github-authentication/src/flows.ts": ["// @ts-nocheck"],
+    "extensions/github-authentication/src/github.ts": ["// @ts-nocheck"],
 };
 
 /**

@@ -13,7 +13,7 @@ import {
 describe("computeActivationEvents", () => {
     it("declared events are returned as is", () => {
         expect(
-            computeActivationEvents({ activationEvents: ["onStartupFinished", "onLanguage:java"] }, "pub.ext"),
+            computeActivationEvents({ activationEvents: ["onStartupFinished", "onLanguage:java"] }, "pub.ext", false),
         ).toEqual(["onStartupFinished", "onLanguage:java"]);
     });
 
@@ -30,6 +30,7 @@ describe("computeActivationEvents", () => {
                     },
                 },
                 "pub.ext",
+                false,
             ),
         ).toEqual(["onLanguage:python", "onCommand:ruff.restart", "onCommand:ruff.showLogs"]);
     });
@@ -42,6 +43,7 @@ describe("computeActivationEvents", () => {
                     contributes: { languages: [{ id: "toml" }, { id: "ini" }] },
                 },
                 "pub.ext",
+                false,
             ),
         ).toEqual(["onStartupFinished", "onLanguage:toml", "onLanguage:ini"]);
     });
@@ -54,13 +56,18 @@ describe("computeActivationEvents", () => {
                     contributes: { taskDefinitions: [{ type: "bazel" }, {}, { type: "" }, { type: "npm" }] },
                 },
                 "pub.ext",
+                false,
             ),
         ).toEqual(["onStartupFinished", "onTaskType:bazel", "onTaskType:npm"]);
     });
 
     it("each contributes.terminal.profiles entry adds an IMPLICIT onTerminalProfile:<id>; junk yields nothing", () => {
         const events = (terminal: unknown): readonly string[] =>
-            computeActivationEvents({ activationEvents: ["onStartupFinished"], contributes: { terminal } }, "pub.ext");
+            computeActivationEvents(
+                { activationEvents: ["onStartupFinished"], contributes: { terminal } },
+                "pub.ext",
+                false,
+            );
         expect(
             events({ profiles: [{ id: "debugTerminal" }, null, {}, { id: "" }, { id: 7 }, { id: "second" }] }),
         ).toEqual(["onStartupFinished", "onTerminalProfile:debugTerminal", "onTerminalProfile:second"]);
@@ -73,6 +80,7 @@ describe("computeActivationEvents", () => {
             computeActivationEvents(
                 { activationEvents: ["onStartupFinished"], contributes: { authentication } },
                 "p.e",
+                false,
             );
         expect(events([{ id: "github", label: "GitHub" }, null, {}, { id: "" }, { id: 7 }, { id: "noLabel" }])).toEqual(
             ["onStartupFinished", "onAuthenticationRequest:github", "onAuthenticationRequest:noLabel"],
@@ -95,6 +103,7 @@ describe("computeActivationEvents", () => {
                     },
                 },
                 "hashicorp.terraform",
+                false,
             ),
         ).toEqual(["onView:terraform-modules", "onView:terraform.providers", "onView:terraform.modules"]);
     });
@@ -107,6 +116,7 @@ describe("computeActivationEvents", () => {
                     contributes: { commands: [{ command: "a.b", title: "A B" }], languages: [{ id: "x" }] },
                 },
                 "pub.ext",
+                false,
             ),
         ).toEqual(["onCommand:a.b", "onLanguage:x"]);
     });
@@ -119,21 +129,37 @@ describe("computeActivationEvents", () => {
                     contributes: { commands: [{ title: "No id" } as never], languages: [{} as never] },
                 },
                 "pub.ext",
+                false,
             ),
         ).toEqual(["onStartupFinished"]);
     });
 
-    it("manifest without events — eager * (deviation from upstream for published extensions), plus implicit ones", () => {
-        expect(computeActivationEvents({}, "pub.ext")).toEqual(["*"]);
-        expect(computeActivationEvents({ activationEvents: [] }, "pub.ext")).toEqual(["*"]);
+    it("a builtin without events — upstream's rule: only the implicit ones, never eager", () => {
+        expect(computeActivationEvents({ activationEvents: [] }, "vscode.github-authentication", true)).toEqual([]);
         expect(
-            computeActivationEvents({ contributes: { commands: [{ command: "a.b", title: "A" }] } }, "pub.ext"),
+            computeActivationEvents(
+                { activationEvents: [], contributes: { authentication: [{ id: "github", label: "GitHub" }] } },
+                "vscode.github-authentication",
+                true,
+            ),
+        ).toEqual(["onAuthenticationRequest:github"]);
+    });
+
+    it("manifest without events — eager * (deviation from upstream for published extensions), plus implicit ones", () => {
+        expect(computeActivationEvents({}, "pub.ext", false)).toEqual(["*"]);
+        expect(computeActivationEvents({ activationEvents: [] }, "pub.ext", false)).toEqual(["*"]);
+        expect(
+            computeActivationEvents({ contributes: { commands: [{ command: "a.b", title: "A" }] } }, "pub.ext", false),
         ).toEqual(["*", "onCommand:a.b"]);
     });
 
     it("bare onUri becomes onUri:<lowercase id>, with an argument — as is", () => {
         expect(
-            computeActivationEvents({ activationEvents: ["onUri", "onUri:other.ext", "onStartupFinished"] }, "Pub.Ext"),
+            computeActivationEvents(
+                { activationEvents: ["onUri", "onUri:other.ext", "onStartupFinished"] },
+                "Pub.Ext",
+                false,
+            ),
         ).toEqual(["onUri:pub.ext", "onUri:other.ext", "onStartupFinished"]);
     });
 
