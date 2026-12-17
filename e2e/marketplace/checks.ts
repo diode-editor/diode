@@ -1103,13 +1103,31 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             mkdirSync(folder);
             const file = join(folder, "demo.proto");
             writeFileSync(file, 'syntax = "proto3";\npackage demo.v1;\n\nmessage User {\n  Usr broken = 1;\n}\n');
-            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [folder, file] });
+            // Without a token in the environment buf asks the built-in GitHub provider (#1417):
+            // `getSession("github", [], { createIfNone: false })` before downloading its release.
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [folder, file],
+                env: { GITHUB_TOKEN: "", GH_TOKEN: "" },
+            });
             try {
                 await waitUntil(
                     () => app.session.captureFrame(),
                     (frame) => frame.cells.some((cell) => (cell.style & 8) !== 0),
                     { describe: "undercurl squiggle from buf", timeoutMs: 180_000, intervalMs: 500 },
                 );
+                // No session yet: the passive request waits in the Accounts entry of the status bar, without the
+                // network to GitHub.
+                const accounts = await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => (findTextCell(frame, "\ueb99 1") ?? findTextCell(frame, "☺ 1")) !== null,
+                    { describe: "the Accounts entry with buf's request", timeoutMs: 60_000, intervalMs: 500 },
+                );
+                const entry = findTextCell(accounts, "\ueb99 1") ?? findTextCell(accounts, "☺ 1");
+                if (entry === null) throw new Error("the Accounts entry is not on screen");
+                await app.session.click(entry.x, entry.y);
+                await app.session.waitForText((t) => t.includes("Sign in with GitHub to use Buf (1)"));
             } finally {
                 await app.dispose();
             }

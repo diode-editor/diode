@@ -102,18 +102,20 @@ export const IMPLICIT_ACTIVATION_EVENT_GENERATORS: readonly IImplicitActivationE
 
 /**
  * Bare `onUri` → `onUri:<lowercase id>` (upstream `_readActivationEvents`).
- * Deviation: a manifest without events is treated as eager (`*`); published extensions
+ * Deviation: an installed extension's manifest without events is treated as eager (`*`); published extensions
  * (`test.tab-setter`) rely on it; dropped once their registry entries are updated
- * (docs/TODO/VscodeStructureFollowUps.md).
+ * (docs/TODO/VscodeStructureFollowUps.md). A builtin is ours and gets upstream's rule: no events, only the implicit
+ * ones (`vscode.github-authentication` starts on its first sign-in request, as upstream).
  */
 export function computeActivationEvents(
     manifest: Pick<IExtensionManifest, "activationEvents" | "contributes">,
     extensionId: string,
+    isBuiltin: boolean,
 ): readonly string[] {
     const declared = (manifest.activationEvents ?? []).map((event) =>
         event === "onUri" ? `onUri:${extensionId.toLowerCase()}` : event,
     );
-    const events = declared.length > 0 ? [...declared] : ["*"];
+    const events = declared.length > 0 || isBuiltin ? [...declared] : ["*"];
     const contributes = manifest.contributes ?? {};
     for (const generator of IMPLICIT_ACTIVATION_EVENT_GENERATORS) {
         for (const event of generator.generate(contributes)) {

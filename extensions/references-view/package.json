@@ -13,6 +13,9 @@
     "Other"
   ],
   "main": "./out/extension.cjs",
+  "activationEvents": [
+    "*"
+  ],
   "contributes": {
     "configuration": {
       "properties": {

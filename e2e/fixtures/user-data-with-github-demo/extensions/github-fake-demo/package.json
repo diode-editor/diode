@@ -1,0 +1,12 @@
+{
+    "name": "github-fake-demo",
+    "displayName": "GitHub Fake Demo",
+    "description": "Scenario fixture: answers the device code requests of the built-in GitHub provider in place of github.com.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": ["*"]
+}
