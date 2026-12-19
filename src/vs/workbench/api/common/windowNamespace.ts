@@ -9,7 +9,7 @@ import { type IRange, rangesEqual } from "../../../editor/common/core/iRange.ts"
 import { implementsApi } from "./apiSurface.ts";
 import { createFileDecorations } from "./extHostDecorations.ts";
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
-import { createOutputChannelFactory, fixedInfoLogLevel, type IWindowLogLevel } from "./extHostOutputChannel.ts";
+import { createLogOutputChannel, fixedInfoLogLevel, type IWindowLogLevel } from "./extHostOutputChannel.ts";
 import { createProgressApi } from "./extHostProgress.ts";
 import { snippetRanges } from "./extHostSnippetInsert.ts";
 import { applyTextEditorEdit } from "./extHostTextEditorEdit.ts";
@@ -996,7 +996,17 @@ export function createWindowNamespace(
         registerUriHandler: createUriHandlers(rpc, owner),
 
         // vscode-languageclient reports errors ONLY here, so the channel must be real.
-        createOutputChannel: createOutputChannelFactory({ rpc, owner, windowLogLevel, slugify: slugifyChannelName }),
+        // id `extensions.<owner>.<slug>`: same-named channels of different extensions and host loggers do not collide.
+        createOutputChannel: (name: string, languageIdOrOptions?: string | { log: true }): vscode.LogOutputChannel => {
+            const prefix = owner.current === undefined ? "extensions." : `extensions.${owner.current}.`;
+            return createLogOutputChannel({
+                rpc,
+                id: prefix + slugifyChannelName(name),
+                name,
+                isLog: typeof languageIdOrOptions === "object",
+                windowLogLevel,
+            });
+        },
 
         onDidChangeVisibleTextEditors: makeListenerEvent(visibleEditorsListeners),
         onDidChangeTextEditorViewColumn: makeListenerEvent(viewColumnListeners),

@@ -101,8 +101,9 @@ describe("LogOutputChannel — lines as upstream", () => {
         const { vscode, lines } = makeVscode(LogLevel.Trace);
         const error = new Error("deep");
 
-        vscode.window.createOutputChannel("X", { log: true }).trace("t", error);
-        vscode.window.createOutputChannel("X", { log: true }).debug("d", error);
+        const channel = vscode.window.createOutputChannel("X", { log: true });
+        channel.trace("t", error);
+        channel.debug("d", error);
 
         expect(lines()).toEqual([
             { level: "trace", value: `t deep: ${String(error.stack)}` },
