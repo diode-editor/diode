@@ -162,4 +162,17 @@ describe("EditorService.save with saveAs (extensions' workspace.saveAs)", () => 
         await expect(saving).resolves.toBeUndefined();
         expect(dialog.shown).toEqual([]);
     });
+    it("[api:workspace.saveAs] a queued call whose tab an earlier Save As moved to another file: no dialog, undefined", async () => {
+        service.openFile(ws.path("a.txt"));
+        dialog.answers.push(ws.path("b.txt"), ws.path("d.txt"));
+
+        const first = saveAs("a.txt");
+        const second = saveAs("a.txt");
+
+        expect((await first)?.toString()).toBe(Uri.file(ws.path("b.txt")).toString());
+        await expect(second).resolves.toBeUndefined();
+        expect(dialog.shown.map((entry) => entry.active)).toEqual(["a.txt"]);
+        expect(service.getActiveEditor()?.label).toBe("b.txt");
+        expect(fs.existsSync(ws.path("d.txt"))).toBe(false);
+    });
 });
