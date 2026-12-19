@@ -32,7 +32,8 @@ export function formatLogArgs(args: readonly unknown[], verbose = false): string
             const value = arg instanceof Error ? errorMessage(arg, verbose) : arg;
             if (typeof value !== "object") return String(value as string | number | bigint | boolean | undefined);
             try {
-                return JSON.stringify(value);
+                // `toJSON` may answer undefined although the type promises a string: upstream concatenates it as is.
+                return (JSON.stringify(value) as string | undefined) ?? "undefined";
             } catch {
                 // A cyclic object: upstream keeps it as is and concatenates it.
                 return Object.prototype.toString.call(value);
