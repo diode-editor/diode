@@ -181,6 +181,19 @@ describe("LogOutputChannel — the window level", () => {
         ]);
     });
 
+    it("append/appendLine on a `{ log: true }` channel write as info at the Info level", () => {
+        const { vscode, lines } = makeVscode(LogLevel.Info);
+        const log = vscode.window.createOutputChannel("Log", { log: true });
+
+        log.appendLine("line");
+        log.append("part\n");
+
+        expect(lines()).toEqual([
+            { level: "info", value: "line" },
+            { level: "info", value: "part" },
+        ]);
+    });
+
     it("a channel with a language id is a plain one too", () => {
         const { vscode, lines } = makeVscode(LogLevel.Error);
 
