@@ -144,6 +144,18 @@ describe("QuickInputService.quickPick — groups", () => {
         return Array.from({ length: 24 }, (_, y) => testApp.backend.getTextAt(new Point(0, y), 80)).join("\n");
     }
 
+    it("a query of spaces is an empty one, as upstream trims it: the groups and every row stay", async () => {
+        const { service, testApp } = createService();
+        const result = service.quickPick({ items: GROUPED });
+        testApp.sendKey(" ");
+        const shown = frame(testApp);
+        expect(shown).toContain("Fruits");
+        expect(shown).toContain("Vegetables");
+        expect(shown).toContain("leek");
+        testApp.sendKey("Escape");
+        await expect(result).resolves.toBeUndefined();
+    });
+
     it("a query hides the group lines and labels, matches stay in order; an empty query brings them back", async () => {
         const { service, testApp } = createService();
         const result = service.quickPick({ items: GROUPED });
