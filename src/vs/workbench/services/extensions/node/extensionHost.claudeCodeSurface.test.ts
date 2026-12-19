@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 import { ExtensionStatusBarAdapter } from "../../../api/browser/extensionStatusBarAdapter.ts";
@@ -13,14 +14,9 @@ import { fallbackExtensionHostEnvironment } from "./customers/envCustomer.ts";
 async function makeHarness() {
     const bar = new StatusBarService(NULL_STATE_SERVICE);
     const output: { channel: string; level: string; value: string }[] = [];
-    const outputSink: IOutputSink = {
-        append: (channel, _label, level, value) => {
-            output.push({ channel, level, value });
-        },
-        show: () => undefined,
-        clear: () => undefined,
-        hide: () => undefined,
-    };
+    const outputSink: IOutputSink = appendOnlyOutputSink((channel, _label, level, value) => {
+        output.push({ channel, level, value });
+    });
     const harness = await createExtensionTestHarness({
         extensions: [extensionFixture("test.claude", "claudeCodeSurface.cjs")],
         environment: {

@@ -17,6 +17,7 @@ import {
     until,
     whenServerReady,
 } from "../../../../../TestUtils/JsonLanguageFeaturesHarness.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import type { IColorInformation } from "../../../../editor/common/languages/iColorSource.ts";
 import type { ICoreDocumentSymbol } from "../../../../editor/common/languages/iDocumentSymbolSource.ts";
@@ -151,12 +152,7 @@ describe("ExtensionHost — built-in JSON language features: document features",
             // inside its virtual root `/extensions/html-language-features/out`.
             const log: string[] = [];
             const doc = await open("package.json", '{ "name": "x", }\n', {
-                outputSink: {
-                    append: (_channel, _label, _level, value) => log.push(value),
-                    show: () => undefined,
-                    clear: () => undefined,
-                    hide: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => log.push(value)),
                 beforeActivation: (harness) => {
                     harness.host.registerDeclarativeExtension({
                         ...declarativeBuiltin("html-language-features"),

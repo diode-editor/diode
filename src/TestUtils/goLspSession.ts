@@ -22,6 +22,7 @@ import {
     installGo,
 } from "./goFixture.ts";
 import { MARKETPLACE_OFFLINE } from "./marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "./outputSink.ts";
 import { waitUntil } from "./timing.ts";
 
 type GoEditor = NonNullable<ReturnType<IExtensionHarness["group"]["getActiveEditor"]>>;
@@ -54,12 +55,7 @@ async function openGreeter(
         languageService: GO_LANGUAGE_SERVICE,
         activateEvents: [],
         configuration: { go: { alternateTools: { gopls } }, gopls: goplsSettings },
-        outputSink: {
-            append: (_channel, _label, _level, value) => output.push(value),
-            show: () => undefined,
-            clear: () => undefined,
-            hide: () => undefined,
-        },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         extensions: [installed.registration],
     });
     for (const [name, text] of Object.entries(goSampleFiles())) {

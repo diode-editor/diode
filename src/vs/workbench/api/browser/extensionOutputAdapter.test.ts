@@ -5,6 +5,7 @@ import type { ILogService, ILogSink } from "../../../platform/log/common/iLogSer
 import { LogLevel } from "../../../platform/log/common/logLevel.ts";
 import { LogService } from "../../../platform/log/common/logService.ts";
 import { RingBufferSink } from "../../../platform/log/common/ringBufferSink.ts";
+import { OUTPUT_VIEW_ID } from "../../services/output/common/output.ts";
 import { OutputChannelRegistry } from "../../services/output/common/outputChannelRegistry.ts";
 import { OutputService } from "../../services/output/common/outputService.ts";
 
@@ -18,20 +19,21 @@ function makeAdapter() {
     logService.addSink(history as ILogSink);
     const registry = new OutputChannelRegistry();
     const outputService = new OutputService(history, logService as ILogService, registry, new ContextKeyService());
-    const reveals: number[] = [];
-    const view = { shown: false, closes: 0 };
+    const view = { shown: false, opens: 0, closes: 0 };
     const adapter = new ExtensionOutputAdapter(registry, logService as ILogService, outputService, {
-        open: () => {
-            reveals.push(1);
+        openView: (id) => {
+            expect(id).toBe(OUTPUT_VIEW_ID);
+            view.opens++;
             view.shown = true;
         },
-        isShown: () => view.shown,
-        close: () => {
+        isViewShown: (id) => id === OUTPUT_VIEW_ID && view.shown,
+        closeView: (id) => {
+            expect(id).toBe(OUTPUT_VIEW_ID);
             view.closes++;
             view.shown = false;
         },
     });
-    return { adapter, registry, history, logService, outputService, reveals, view };
+    return { adapter, registry, history, logService, outputService, view };
 }
 
 /** Shape of an extension channel id: `extensions.<extension id>.<name slug>`. */
@@ -77,17 +79,17 @@ describe("ExtensionOutputAdapter", () => {
     });
 
     it("show opens the panel and switches the active channel; works before the first line too", () => {
-        const { adapter, registry, outputService, reveals } = makeAdapter();
+        const { adapter, registry, outputService, view } = makeAdapter();
 
         // show before the first line: the channel is registered lazily right here.
         adapter.show(CH, LABEL);
-        expect(reveals).toHaveLength(1);
+        expect(view.opens).toBe(1);
         expect(registry.getChannel(CH)?.label).toBe(LABEL);
         expect(outputService.getActiveChannelId()).toBe(CH);
 
         adapter.append("extensions.go", "Go", "info", "x");
         adapter.show("extensions.go", "Go");
-        expect(reveals).toHaveLength(2);
+        expect(view.opens).toBe(2);
         expect(outputService.getActiveChannelId()).toBe("extensions.go");
     });
 

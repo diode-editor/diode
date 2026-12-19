@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CLIENT_CRASH_PATTERNS, PY_LANGUAGE_SERVICE, until } from "../../../../../TestUtils/basedpyrightFixture.ts";
 import { createExtensionTestHarness, type IExtensionHarness } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { type IInstalledRuff, installRuff, LINT_PY, RUFF_ID } from "../../../../../TestUtils/ruffFixture.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
@@ -31,12 +32,9 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock ruff.vsix (Python 
                 languageService: PY_LANGUAGE_SERVICE,
                 activateEvents: [],
                 diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                    clear: () => undefined,
-                    hide: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [installed.registration],
             });
             try {

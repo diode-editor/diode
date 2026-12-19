@@ -13,6 +13,7 @@ import {
     type IExtensionHarness,
     provideCompletions,
 } from "./ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "./outputSink.ts";
 import { type IInstalledSvelte, linkSvelteRuntime, svelteSampleFiles } from "./svelteFixture.ts";
 import { waitUntil } from "./timing.ts";
 import { typescriptLspRegistration } from "./typescriptLspFixture.ts";
@@ -68,14 +69,7 @@ export async function withSvelteAndTypescript(
         languageService: activatingLanguageService(LANGUAGE_SERVICE),
         activateEvents: [],
         configuration: settings,
-        outputSink: {
-            append: (_channel, _label, _level, value) => output.push(value),
-            /* v8 ignore start -- test helper: nothing asks to reveal a channel here */
-            show: () => undefined,
-            clear: () => undefined,
-            hide: () => undefined,
-            /* v8 ignore stop */
-        },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         notificationSink: {
             showMessage: (request) =>
                 new Promise((resolve) => {

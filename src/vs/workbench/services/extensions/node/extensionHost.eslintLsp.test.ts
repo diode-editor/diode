@@ -13,6 +13,7 @@ import {
 } from "../../../../../TestUtils/eslintFixture.ts";
 import { createExtensionTestHarness, type IExtensionHarness } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
@@ -45,12 +46,9 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vscode-eslint.vsix
                 languageService: JS_LANGUAGE_SERVICE,
                 activateEvents: [],
                 diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                    clear: () => undefined,
-                    hide: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [installed.registration],
             });
             try {

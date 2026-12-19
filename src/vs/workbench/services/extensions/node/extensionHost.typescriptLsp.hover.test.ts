@@ -11,6 +11,7 @@ import {
     type IExtensionHarness,
     provideHovers,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { ICoreHover } from "../../../../editor/common/languages/iHoverSource.ts";
@@ -80,12 +81,9 @@ describe("ExtensionHost — hover from the stock typescript-language-server", ()
                 configuration: {
                     diode: { lsp: { typescript: { serverPath: SERVER_CLI, tsserverPath: TSSERVER_JS } } },
                 },
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                    clear: () => undefined,
-                    hide: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [lspClientRegistration()],
             });
             try {

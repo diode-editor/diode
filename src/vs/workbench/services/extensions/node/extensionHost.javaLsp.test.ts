@@ -12,6 +12,7 @@ import {
     JDK_MISSING,
 } from "../../../../../TestUtils/javaFixture.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
@@ -50,12 +51,9 @@ describe.skipIf(MARKETPLACE_OFFLINE || JDK_MISSING)("ExtensionHost — stock red
                 // so the order "project on disk, then event" matters here.
                 activateEvents: [],
                 diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                    clear: () => undefined,
-                    hide: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [installed!.registration],
             });
             try {

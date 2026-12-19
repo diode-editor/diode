@@ -10,6 +10,7 @@ import {
     provideHovers,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import {
     type IInstalledTerraform,
     installTerraform,
@@ -45,12 +46,9 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock hashicorp.terrafor
                 languageService: TF_LANGUAGE_SERVICE,
                 activateEvents: [],
                 diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                    clear: () => undefined,
-                    hide: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [installed.registration],
             });
             try {

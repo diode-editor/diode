@@ -11,6 +11,7 @@ import {
     until,
 } from "./basedpyrightFixture.ts";
 import { createExtensionTestHarness, type IExtensionHarness } from "./ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "./outputSink.ts";
 import { createTestConfigurationService } from "./testConfigurationService.ts";
 
 export interface IPythonSession {
@@ -36,14 +37,7 @@ export async function withPythonFiles(
         languageService: PY_LANGUAGE_SERVICE,
         activateEvents: [],
         configurationService: configuration,
-        outputSink: {
-            append: (_channel, _label, _level, value) => output.push(value),
-            /* v8 ignore start -- test helper: the server's channel is read here, nothing asks to reveal it */
-            show: () => undefined,
-            clear: () => undefined,
-            hide: () => undefined,
-            /* v8 ignore stop */
-        },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         extensions: [installed.registration],
     });
     try {

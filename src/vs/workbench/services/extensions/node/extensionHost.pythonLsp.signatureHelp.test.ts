@@ -15,6 +15,7 @@ import {
     provideSignatureHelp,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { SignatureHelpTriggerKind } from "../../../../editor/common/languages/iSignatureHelpSource.ts";
 
@@ -37,12 +38,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — signature help from the 
         const harness: IExtensionHarness = await createExtensionTestHarness({
             languageService: PY_LANGUAGE_SERVICE,
             activateEvents: [],
-            outputSink: {
-                append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                show: () => undefined,
-                clear: () => undefined,
-                hide: () => undefined,
-            },
+            outputSink: appendOnlyOutputSink((_channel, _label, level, value) => outputLines.push({ level, value })),
             extensions: [installed.registration],
         });
         try {

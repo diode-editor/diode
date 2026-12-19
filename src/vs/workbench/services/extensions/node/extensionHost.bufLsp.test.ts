@@ -20,6 +20,7 @@ import {
     provideHovers,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IQuickInputSink } from "../../../api/common/iExtensionWindowSinks.ts";
 import type { IWireQuickPickRequest, WireMarker } from "../../../api/common/wireTypes.ts";
@@ -67,12 +68,9 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock bufbuild.vscode-bu
                 configuration: { buf: { commandLine: { path: bufCli } } },
                 diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
                 quickInputSink,
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                    clear: () => undefined,
-                    hide: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [installed.registration],
             });
             try {

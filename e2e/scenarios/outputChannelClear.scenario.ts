@@ -31,15 +31,7 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("[info] only") && !t.includes("[info] next"));
         await editor.capture("replaced");
 
-        await palette(editor, "Output Demo: Show Y");
-        await editor.waitForText((t) => t.includes("other channel"));
-        await palette(editor, "Output Demo: Hide X");
-        // Nothing to wait for when nothing happens: give the notification time to arrive, then Y must still be there.
-        await new Promise((done) => setTimeout(done, 1000));
-        await editor.waitForText((t) => t.includes("other channel"), { timeoutMs: 1000 });
-
-        await palette(editor, "Output Demo: Show X");
-        await editor.waitForText((t) => t.includes("[info] only"));
+        // hide of X while Y is shown does nothing: covered by the ExtensionOutputAdapter unit test, nothing to wait for here.
         await palette(editor, "Output Demo: Hide X");
         await editor.waitForText((t) => !t.includes("[info] only"));
         await editor.capture("hidden");

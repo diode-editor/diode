@@ -5,6 +5,7 @@ import {
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { makeTestingServices } from "../../../../../TestUtils/testingServices.ts";
 import { testTree } from "../../../../../TestUtils/testTree.ts";
 import { settle, waitUntil } from "../../../../../TestUtils/timing.ts";
@@ -32,14 +33,9 @@ describe("ExtensionHost — test controllers reach the TestService", () => {
         harness = await createExtensionTestHarness({
             extensions: [extensionFixture("test.testing", "testControllerExtension.cjs")],
             testingSink: services.adapter,
-            outputSink: {
-                append: (channel, _label, level, value) => {
-                    output.push(`${channel}/${level}: ${value}`);
-                },
-                show: () => undefined,
-                clear: () => undefined,
-                hide: () => undefined,
-            },
+            outputSink: appendOnlyOutputSink((channel, _label, level, value) => {
+                output.push(`${channel}/${level}: ${value}`);
+            }),
         });
         await waitUntil("the controller root", () => tests.rootItems.length === 1);
     });

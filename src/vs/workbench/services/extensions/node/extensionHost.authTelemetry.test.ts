@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createAuthenticationTestSink } from "../../../../../TestUtils/authentication.ts";
 import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
 import type { IOutputSink } from "../../../../workbench/api/common/iExtensionWindowSinks.ts";
 
@@ -12,14 +13,9 @@ import type { IOutputSink } from "../../../../workbench/api/common/iExtensionWin
 describe("ExtensionHost — an extension with telemetry and an auth provider activates fully", () => {
     it("activate() reaches the command; no sessions, a declined sign-in is rejected with a reason, no telemetry is sent", async () => {
         const output: { channel: string; level: string; value: string }[] = [];
-        const outputSink: IOutputSink = {
-            append: (channel, _label, level, value) => {
-                output.push({ channel, level, value });
-            },
-            show: () => undefined,
-            clear: () => undefined,
-            hide: () => undefined,
-        };
+        const outputSink: IOutputSink = appendOnlyOutputSink((channel, _label, level, value) => {
+            output.push({ channel, level, value });
+        });
         const auth = createAuthenticationTestSink();
         auth.ui.onPrompt = () => 1;
         const harness = await createExtensionTestHarness({

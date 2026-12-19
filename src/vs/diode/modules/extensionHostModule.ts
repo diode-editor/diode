@@ -141,7 +141,7 @@ import { HostServiceDIToken } from "../../workbench/services/host/browser/hostSe
 import { LanguageStatusServiceDIToken } from "../../workbench/services/languageStatus/common/languageStatusService.ts";
 import { LifecycleServiceDIToken } from "../../workbench/services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../../workbench/services/notification/browser/notificationService.ts";
-import { OUTPUT_VIEW_ID, OutputChannelRegistryDIToken } from "../../workbench/services/output/common/output.ts";
+import { OutputChannelRegistryDIToken } from "../../workbench/services/output/common/output.ts";
 import { OutputServiceDIToken } from "../../workbench/services/output/common/outputService.ts";
 import { FileSearchServiceDIToken } from "../../workbench/services/search/common/fileSearch.ts";
 import { StatusBarServiceDIToken } from "../../workbench/services/statusbar/common/statusBarService.ts";
@@ -443,17 +443,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 container.get(OutputChannelRegistryDIToken),
                 logService,
                 container.get(OutputServiceDIToken),
-                // Stryker disable ObjectLiteral,BlockStatement,CallExpression,ArrowFunction: production module wiring (like `environment` above) — the decisions live in ExtensionOutputAdapter, covered by its unit tests; the view itself by ViewsService.openView/isViewShown/closeView unit tests
-                {
-                    open: () => {
-                        container.get(ViewsServiceDIToken).openView(OUTPUT_VIEW_ID);
-                    },
-                    isShown: () => container.get(ViewsServiceDIToken).isViewShown(OUTPUT_VIEW_ID),
-                    close: () => {
-                        container.get(ViewsServiceDIToken).closeView(OUTPUT_VIEW_ID);
-                    },
-                },
-                // Stryker restore ObjectLiteral,BlockStatement,CallExpression,ArrowFunction
+                container.get(ViewsServiceDIToken),
                 icons,
             ),
             terminalSink: terminals(),

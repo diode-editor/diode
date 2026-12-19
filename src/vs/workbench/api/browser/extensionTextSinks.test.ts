@@ -264,9 +264,9 @@ function outputSetup(): {
     const registry = new OutputChannelRegistry();
     const outputService = new OutputService(history, logService as ILogService, registry, new ContextKeyService());
     const adapter = new ExtensionOutputAdapter(registry, logService as ILogService, outputService, {
-        open: () => undefined,
-        isShown: () => false,
-        close: () => undefined,
+        openView: () => undefined,
+        isViewShown: () => false,
+        closeView: () => undefined,
     });
     return { adapter, registry, history };
 }
