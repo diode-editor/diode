@@ -7,112 +7,88 @@
       "class": "ok"
     },
     "AuthenticationGetSessionOptions.account": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationGetSessionOptions.clearSessionPreference": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationGetSessionOptions.createIfNone": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationGetSessionOptions.forceNewSession": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationGetSessionOptions.silent": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationGetSessionPresentationOptions.detail": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProvider.createSession": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProvider.getSessions": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProvider.onDidChangeSessions": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProvider.removeSession": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok",
+      "note": "called by Accounts: Manage Accounts > Sign Out for every session of the account"
     },
     "AuthenticationProviderAuthenticationSessionsChangeEvent.added": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProviderAuthenticationSessionsChangeEvent.changed": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProviderAuthenticationSessionsChangeEvent.removed": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProviderInformation.id": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProviderInformation.label": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProviderOptions.supportsMultipleAccounts": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationProviderSessionOptions.account": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSession.accessToken": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSession.account": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSession.id": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSession.idToken": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSession.scopes": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSessionAccountInformation.id": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSessionAccountInformation.label": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationSessionsChangeEvent.provider": {
-      "class": "B",
-      "note": "null object: there is no sign-in"
+      "class": "ok"
     },
     "AuthenticationWwwAuthenticateRequest.fallbackScopes": {
       "class": "B",
-      "note": "null object: there is no sign-in"
+      "note": "a challenge request is refused: getSession rejects it, supportsChallenges of a provider is ignored"
     },
     "AuthenticationWwwAuthenticateRequest.wwwAuthenticate": {
       "class": "B",
-      "note": "null object: there is no sign-in"
+      "note": "a challenge request is refused: getSession rejects it, supportsChallenges of a provider is ignored"
     },
     "AutoClosingPair.close": {
       "class": "ok"
@@ -943,7 +919,7 @@
     },
     "CompletionItem.range": {
       "class": "ok",
-      "note": "of inserting and replacing ranges the replacing one is always used: no editor.suggest.insertMode"
+      "note": "{ inserting, replacing } follows editor.suggest.insertMode; Shift+Enter / Shift+Tab accept with the other mode"
     },
     "CompletionItem.sortText": {
       "class": "ok"
@@ -1881,8 +1857,8 @@
       "class": "ok"
     },
     "EnvironmentVariableMutatorOptions.applyAtShellIntegration": {
-      "class": "B",
-      "note": "no shell integration"
+      "class": "ok",
+      "note": "applied by the injected shell integration script after the rc files (VSCODE_ENV_*), as upstream"
     },
     "EnvironmentVariableMutatorType": {
       "class": "ok"
@@ -2106,15 +2082,15 @@
     },
     "FileDecoration.tooltip": {
       "class": "B",
-      "note": "accepted, not carried over the wire"
+      "note": "carried, not drawn: no hover on explorer or tree rows"
     },
     "FileDecorationProvider.onDidChangeFileDecorations": {
-      "class": "A",
-      "note": "push only: provideFileDecoration runs for the uris fired in onDidChangeFileDecorations (not for undefined); the explorer never asks for the files it shows"
+      "class": "ok",
+      "note": "by request, as upstream: the explorer and extension tree rows with a resourceUri ask about what they show; firing undefined asks again about everything"
     },
     "FileDecorationProvider.provideFileDecoration": {
-      "class": "A",
-      "note": "push only: provideFileDecoration runs for the uris fired in onDidChangeFileDecorations (not for undefined); the explorer never asks for the files it shows"
+      "class": "ok",
+      "note": "by request, as upstream: the explorer and extension tree rows with a resourceUri ask about what they show; firing undefined asks again about everything"
     },
     "FileDeleteEvent.files": {
       "class": "ok"
@@ -2981,7 +2957,7 @@
     },
     "LanguageStatusItem.accessibilityInformation": {
       "class": "B",
-      "note": "stored, not drawn"
+      "note": "not declared in vscode.d.ts; at runtime stored, not drawn"
     },
     "LanguageStatusItem.busy": {
       "class": "ok"
@@ -4134,8 +4110,8 @@
       "note": "not declared in vscode.d.ts"
     },
     "QuickPickItem.kind": {
-      "class": "B",
-      "note": "separators are dropped: the list draws no group headers"
+      "class": "ok",
+      "note": "a separator draws a line above its group and its label on the right of the group's first item; a query hides them, as upstream"
     },
     "QuickPickItem.label": {
       "class": "ok"
@@ -4480,27 +4456,27 @@
     },
     "SnippetString.appendChoice": {
       "class": "ok",
-      "note": "insertSnippet starts a snippet session; in a completion item or a WorkspaceEdit it goes in as plain text"
+      "note": "a snippet session in insertSnippet, a completion item, an inline completion and a SnippetTextEdit in the active editor's file, as upstream; a SnippetTextEdit for another file goes in as its text"
     },
     "SnippetString.appendPlaceholder": {
       "class": "ok",
-      "note": "insertSnippet starts a snippet session; in a completion item or a WorkspaceEdit it goes in as plain text"
+      "note": "a snippet session in insertSnippet, a completion item, an inline completion and a SnippetTextEdit in the active editor's file, as upstream; a SnippetTextEdit for another file goes in as its text"
     },
     "SnippetString.appendTabstop": {
       "class": "ok",
-      "note": "insertSnippet starts a snippet session; in a completion item or a WorkspaceEdit it goes in as plain text"
+      "note": "a snippet session in insertSnippet, a completion item, an inline completion and a SnippetTextEdit in the active editor's file, as upstream; a SnippetTextEdit for another file goes in as its text"
     },
     "SnippetString.appendText": {
       "class": "ok",
-      "note": "insertSnippet starts a snippet session; in a completion item or a WorkspaceEdit it goes in as plain text"
+      "note": "a snippet session in insertSnippet, a completion item, an inline completion and a SnippetTextEdit in the active editor's file, as upstream; a SnippetTextEdit for another file goes in as its text"
     },
     "SnippetString.appendVariable": {
       "class": "ok",
-      "note": "insertSnippet starts a snippet session; in a completion item or a WorkspaceEdit it goes in as plain text"
+      "note": "a snippet session in insertSnippet, a completion item, an inline completion and a SnippetTextEdit in the active editor's file, as upstream; a SnippetTextEdit for another file goes in as its text"
     },
     "SnippetString.value": {
       "class": "ok",
-      "note": "insertSnippet starts a snippet session; in a completion item or a WorkspaceEdit it goes in as plain text"
+      "note": "a snippet session in insertSnippet, a completion item, an inline completion and a SnippetTextEdit in the active editor's file, as upstream; a SnippetTextEdit for another file goes in as its text"
     },
     "SnippetTextEdit": {
       "class": "ok",

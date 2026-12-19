@@ -14,9 +14,9 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1500 |
-| A | 13 |
-| B | 134 |
+| ok | 1529 |
+| A | 11 |
+| B | 107 |
 | C | 334 |
 | X | 234 |
 
@@ -49,7 +49,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `workspace.registerFileSystemProvider` | A | 16 | 130,014,285 | opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice |
 | `FileCoverage` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `TestCoverageCount` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
-| `window.registerFileDecorationProvider` | A | 11 | 116,361,382 | by request, as upstream: the explorer and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); tooltip is carried but not drawn, codicon badges are not supported |
+| `window.registerFileDecorationProvider` | A | 11 | 116,361,382 | by request, as upstream: the explorer and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); not in editor tabs or Open Editors yet; tooltip is carried but not drawn, codicon badges are not supported |
 | `comments.createCommentController` | C | 8 | 106,929,686 | needs the comments surface |
 | `CommentThreadCollapsibleState.Expanded` | C | 8 | 106,929,686 | needs the comments surface |
 | `TabInputWebview` | X | 5 | 102,173,057 | webview |
@@ -406,31 +406,31 @@ Proposed API or a false hit: class X when real.
 | `authentication.getSession` | ok |  | 11 | 54,076,837 |  |
 | `authentication.onDidChangeSessions` | ok |  | 10 | 51,815,411 |  |
 | `authentication.registerAuthenticationProvider` | ok |  | 9 | 14,121,526 |  |
-| `AuthenticationGetSessionOptions.account` | B |  | 0 | 0 |  |
-| `AuthenticationGetSessionOptions.clearSessionPreference` | B |  | 0 | 0 |  |
-| `AuthenticationGetSessionOptions.createIfNone` | B |  | 0 | 0 |  |
-| `AuthenticationGetSessionOptions.forceNewSession` | B |  | 0 | 0 |  |
-| `AuthenticationGetSessionOptions.silent` | B |  | 0 | 0 |  |
-| `AuthenticationGetSessionPresentationOptions.detail` | B |  | 0 | 0 |  |
-| `AuthenticationProvider.createSession` | B |  | 0 | 0 |  |
-| `AuthenticationProvider.getSessions` | B |  | 0 | 0 |  |
-| `AuthenticationProvider.onDidChangeSessions` | B |  | 0 | 0 |  |
-| `AuthenticationProvider.removeSession` | B |  | 0 | 0 |  |
-| `AuthenticationProviderAuthenticationSessionsChangeEvent.added` | B |  | 0 | 0 |  |
-| `AuthenticationProviderAuthenticationSessionsChangeEvent.changed` | B |  | 0 | 0 |  |
-| `AuthenticationProviderAuthenticationSessionsChangeEvent.removed` | B |  | 0 | 0 |  |
-| `AuthenticationProviderInformation.id` | B |  | 0 | 0 |  |
-| `AuthenticationProviderInformation.label` | B |  | 0 | 0 |  |
-| `AuthenticationProviderOptions.supportsMultipleAccounts` | B |  | 0 | 0 |  |
-| `AuthenticationProviderSessionOptions.account` | B |  | 0 | 0 |  |
-| `AuthenticationSession.accessToken` | B |  | 0 | 0 |  |
-| `AuthenticationSession.account` | B |  | 0 | 0 |  |
-| `AuthenticationSession.id` | B |  | 0 | 0 |  |
-| `AuthenticationSession.idToken` | B |  | 0 | 0 |  |
-| `AuthenticationSession.scopes` | B |  | 0 | 0 |  |
-| `AuthenticationSessionAccountInformation.id` | B |  | 0 | 0 |  |
-| `AuthenticationSessionAccountInformation.label` | B |  | 0 | 0 |  |
-| `AuthenticationSessionsChangeEvent.provider` | B |  | 0 | 0 |  |
+| `AuthenticationGetSessionOptions.account` | ok |  | 0 | 0 |  |
+| `AuthenticationGetSessionOptions.clearSessionPreference` | ok |  | 0 | 0 |  |
+| `AuthenticationGetSessionOptions.createIfNone` | ok |  | 0 | 0 |  |
+| `AuthenticationGetSessionOptions.forceNewSession` | ok |  | 0 | 0 |  |
+| `AuthenticationGetSessionOptions.silent` | ok |  | 0 | 0 |  |
+| `AuthenticationGetSessionPresentationOptions.detail` | ok |  | 0 | 0 |  |
+| `AuthenticationProvider.createSession` | ok |  | 0 | 0 |  |
+| `AuthenticationProvider.getSessions` | ok |  | 0 | 0 |  |
+| `AuthenticationProvider.onDidChangeSessions` | ok |  | 0 | 0 |  |
+| `AuthenticationProvider.removeSession` | ok |  | 0 | 0 |  |
+| `AuthenticationProviderAuthenticationSessionsChangeEvent.added` | ok |  | 0 | 0 |  |
+| `AuthenticationProviderAuthenticationSessionsChangeEvent.changed` | ok |  | 0 | 0 |  |
+| `AuthenticationProviderAuthenticationSessionsChangeEvent.removed` | ok |  | 0 | 0 |  |
+| `AuthenticationProviderInformation.id` | ok |  | 0 | 0 |  |
+| `AuthenticationProviderInformation.label` | ok |  | 0 | 0 |  |
+| `AuthenticationProviderOptions.supportsMultipleAccounts` | ok |  | 0 | 0 |  |
+| `AuthenticationProviderSessionOptions.account` | ok |  | 0 | 0 |  |
+| `AuthenticationSession.accessToken` | ok |  | 0 | 0 |  |
+| `AuthenticationSession.account` | ok |  | 0 | 0 |  |
+| `AuthenticationSession.id` | ok |  | 0 | 0 |  |
+| `AuthenticationSession.idToken` | ok |  | 0 | 0 |  |
+| `AuthenticationSession.scopes` | ok |  | 0 | 0 |  |
+| `AuthenticationSessionAccountInformation.id` | ok |  | 0 | 0 |  |
+| `AuthenticationSessionAccountInformation.label` | ok |  | 0 | 0 |  |
+| `AuthenticationSessionsChangeEvent.provider` | ok |  | 0 | 0 |  |
 | `AuthenticationWwwAuthenticateRequest.fallbackScopes` | B |  | 0 | 0 |  |
 | `AuthenticationWwwAuthenticateRequest.wwwAuthenticate` | B |  | 0 | 0 |  |
 | `AutoClosingPair.close` | ok |  | 0 | 0 |  |
@@ -1003,7 +1003,7 @@ Proposed API or a false hit: class X when real.
 | `EnvironmentVariableMutator.type` | ok | yes | 0 | 0 |  |
 | `EnvironmentVariableMutator.value` | ok | yes | 0 | 0 |  |
 | `EnvironmentVariableMutatorOptions.applyAtProcessCreation` | ok |  | 0 | 0 |  |
-| `EnvironmentVariableMutatorOptions.applyAtShellIntegration` | B |  | 0 | 0 |  |
+| `EnvironmentVariableMutatorOptions.applyAtShellIntegration` | ok |  | 0 | 0 |  |
 | `EnvironmentVariableMutatorType` | ok |  | 0 | 0 |  |
 | `EnvironmentVariableMutatorType.Append` | ok |  | 1 | 28,929,299 |  |
 | `EnvironmentVariableMutatorType.Prepend` | ok |  | 0 | 0 |  |
@@ -1078,8 +1078,8 @@ Proposed API or a false hit: class X when real.
 | `FileDecoration.color` | ok |  | 0 | 0 |  |
 | `FileDecoration.propagate` | ok |  | 0 | 0 |  |
 | `FileDecoration.tooltip` | B |  | 0 | 0 |  |
-| `FileDecorationProvider.onDidChangeFileDecorations` | A |  | 0 | 0 |  |
-| `FileDecorationProvider.provideFileDecoration` | A |  | 0 | 0 |  |
+| `FileDecorationProvider.onDidChangeFileDecorations` | ok |  | 0 | 0 |  |
+| `FileDecorationProvider.provideFileDecoration` | ok |  | 0 | 0 |  |
 | `FileDeleteEvent.files` | ok |  | 0 | 0 |  |
 | `FilePermission` | ok |  | 0 | 0 |  |
 | `FilePermission.Readonly` | ok |  | 6 | 17,128,692 |  |
@@ -1709,7 +1709,7 @@ Proposed API or a false hit: class X when real.
 | `QuickPickItem.description` | ok |  | 0 | 0 |  |
 | `QuickPickItem.detail` | ok |  | 0 | 0 |  |
 | `QuickPickItem.iconPath` | B |  | 0 | 0 |  |
-| `QuickPickItem.kind` | B |  | 0 | 0 |  |
+| `QuickPickItem.kind` | ok |  | 0 | 0 |  |
 | `QuickPickItem.label` | ok |  | 0 | 0 |  |
 | `QuickPickItem.picked` | ok |  | 0 | 0 |  |
 | `QuickPickItem.resourceUri` | ok |  | 0 | 0 |  |
