@@ -44,6 +44,8 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — hover from the stock bas
                 outputSink: {
                     append: (_channel, _label, level, value) => outputLines.push({ level, value }),
                     show: () => undefined,
+                    clear: () => undefined,
+                    hide: () => undefined,
                 },
                 extensions: [installed.registration],
             });

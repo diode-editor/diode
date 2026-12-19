@@ -55,7 +55,12 @@ async function withMainTf(
     const harness = await createExtensionTestHarness({
         languageService: TF_LANGUAGE_SERVICE,
         activateEvents: [],
-        outputSink: { append: (_channel, _label, _level, value) => output.push(value), show: () => undefined },
+        outputSink: {
+            append: (_channel, _label, _level, value) => output.push(value),
+            show: () => undefined,
+            clear: () => undefined,
+            hide: () => undefined,
+        },
         extensions: [installed.registration],
     });
     try {

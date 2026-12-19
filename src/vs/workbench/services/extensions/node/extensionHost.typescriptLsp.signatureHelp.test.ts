@@ -84,6 +84,8 @@ describe("ExtensionHost — signature help from the stock typescript-language-se
             outputSink: {
                 append: (_channel, _label, level, value) => outputLines.push({ level, value }),
                 show: () => undefined,
+                clear: () => undefined,
+                hide: () => undefined,
             },
             extensions: [lspClientRegistration()],
         });

@@ -55,6 +55,7 @@ import {
     type IWireOpenDialogRequest,
     type IWireOpenTextDocumentParams,
     type IWireOutputAppend,
+    type IWireOutputChannel,
     type IWireOutputShow,
     type IWireProgressEnd,
     type IWireProgressReport,
@@ -654,6 +655,13 @@ export function parseWireOutputShow(raw: unknown): IWireOutputShow | null {
     if (typeof p.channel !== "string" || p.channel === "") return null;
     if (typeof p.label !== "string" || p.label === "") return null;
     return { channel: p.channel, label: p.label };
+}
+
+export function parseWireOutputChannel(raw: unknown): IWireOutputChannel | null {
+    if (typeof raw !== "object" || raw === null) return null;
+    const p = raw as Record<string, unknown>;
+    if (typeof p.channel !== "string" || p.channel === "") return null;
+    return { channel: p.channel };
 }
 
 function parseWireMarker(raw: unknown): WireMarker | null {

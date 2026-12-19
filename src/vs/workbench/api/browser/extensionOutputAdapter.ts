@@ -6,6 +6,13 @@ import type { OutputService } from "../../services/output/common/outputService.t
 import type { IOutputSink } from "../common/iExtensionWindowSinks.ts";
 import type { WireOutputLevel } from "../common/wireTypes.ts";
 
+/** The Output view where it lives: the panel or wherever it was moved. */
+export interface IOutputViewControl {
+    open(): void;
+    isShown(): boolean;
+    close(): void;
+}
+
 /**
  * The channel name is a label (`Output: Show <name>`, a selector item), so `$(name)` in it is substituted.
  * The content is a log where `$(…)` may be shell substitution: leave it alone.
@@ -17,7 +24,7 @@ export class ExtensionOutputAdapter implements IOutputSink {
         private readonly registry: IOutputChannelRegistry,
         private readonly logService: ILogService,
         private readonly outputService: OutputService,
-        private readonly revealPanel: () => void,
+        private readonly view: IOutputViewControl,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {}
 
@@ -28,8 +35,17 @@ export class ExtensionOutputAdapter implements IOutputSink {
     public show(channel: string, label: string): void {
         // show may arrive before the first line, so the channel is registered here too.
         this.loggerFor(channel, label);
-        this.revealPanel();
+        this.view.open();
         this.outputService.showChannel(channel);
+    }
+
+    public clear(channel: string): void {
+        if (this.loggers.has(channel)) this.outputService.clearChannel(channel);
+    }
+
+    /** Upstream `MainThreadOutputService.$close`. */
+    public hide(channel: string): void {
+        if (this.view.isShown() && this.outputService.getActiveChannelId() === channel) this.view.close();
     }
 
     private loggerFor(channel: string, label: string): ILogger {

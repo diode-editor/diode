@@ -142,6 +142,8 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vitest.explorer (#
                         output.push(`${channel}: ${value}`);
                     },
                     show: () => undefined,
+                    clear: () => undefined,
+                    hide: () => undefined,
                 },
             });
             try {

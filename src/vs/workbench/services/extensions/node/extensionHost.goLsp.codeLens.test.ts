@@ -53,6 +53,8 @@ async function openTestFile(): Promise<ILensSession> {
         outputSink: {
             append: (channel, _label, _level, value) => output.push(`${channel}: ${value}`),
             show: () => undefined,
+            clear: () => undefined,
+            hide: () => undefined,
         },
         extensions: [installed.registration],
     });

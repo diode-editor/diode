@@ -18,6 +18,8 @@ async function makeHarness() {
             output.push({ channel, level, value });
         },
         show: () => undefined,
+        clear: () => undefined,
+        hide: () => undefined,
     };
     const harness = await createExtensionTestHarness({
         extensions: [extensionFixture("test.claude", "claudeCodeSurface.cjs")],

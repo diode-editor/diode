@@ -60,6 +60,8 @@ describe.skipIf(MARKETPLACE_OFFLINE || JDK_MISSING)("ExtensionHost — stock red
             outputSink: {
                 append: (_channel, _label, level, value) => outputLines.push({ level, value }),
                 show: () => undefined,
+                clear: () => undefined,
+                hide: () => undefined,
             },
             statusBarItemSink: {
                 update: (item) => statusBarItems.push(item),

@@ -443,10 +443,17 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 container.get(OutputChannelRegistryDIToken),
                 logService,
                 container.get(OutputServiceDIToken),
-                () => {
-                    // Stryker disable next-line CallExpression: production module wiring (like `environment` above) — the show callback is covered by the ExtensionOutputAdapter unit test, revealing the view in place by ViewsService.openView unit tests
-                    container.get(ViewsServiceDIToken).openView(OUTPUT_VIEW_ID);
+                // Stryker disable ObjectLiteral,BlockStatement,CallExpression,ArrowFunction: production module wiring (like `environment` above) — the decisions live in ExtensionOutputAdapter, covered by its unit tests; the view itself by ViewsService.openView/isViewShown/closeView unit tests
+                {
+                    open: () => {
+                        container.get(ViewsServiceDIToken).openView(OUTPUT_VIEW_ID);
+                    },
+                    isShown: () => container.get(ViewsServiceDIToken).isViewShown(OUTPUT_VIEW_ID),
+                    close: () => {
+                        container.get(ViewsServiceDIToken).closeView(OUTPUT_VIEW_ID);
+                    },
                 },
+                // Stryker restore ObjectLiteral,BlockStatement,CallExpression,ArrowFunction
                 icons,
             ),
             terminalSink: terminals(),

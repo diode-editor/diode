@@ -40,6 +40,8 @@ export async function withPythonFiles(
             append: (_channel, _label, _level, value) => output.push(value),
             /* v8 ignore start -- test helper: the server's channel is read here, nothing asks to reveal it */
             show: () => undefined,
+            clear: () => undefined,
+            hide: () => undefined,
             /* v8 ignore stop */
         },
         extensions: [installed.registration],

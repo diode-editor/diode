@@ -15,6 +15,8 @@ describe("ExtensionHost — an extension with a debugger and the Test API activa
                 output.push({ channel, level, value });
             },
             show: () => undefined,
+            clear: () => undefined,
+            hide: () => undefined,
         };
         // A language without language-configuration.json: everything the core sees comes from the extension layer.
         const languageConfigurations = new LanguageConfigurationService(

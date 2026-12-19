@@ -92,6 +92,20 @@ export function createLogOutputChannel({
         pending = "";
         appendLine(value);
     };
+    const append = (value: string): void => {
+        pending += value;
+        let nl = pending.indexOf("\n");
+        while (nl !== -1) {
+            appendLine(pending.slice(0, nl));
+            pending = pending.slice(nl + 1);
+            nl = pending.indexOf("\n");
+        }
+    };
+    // Upstream `$update(Clear)`: an unfinished `append` goes with the rest.
+    const clear = (): void => {
+        pending = "";
+        rpc.notify("output.clear", { channel: id });
+    };
     const onDidChangeLogLevel = new EventEmitter<LogLevel>();
     const levelListener = windowLogLevel.onDidChange((level) => {
         onDidChangeLogLevel.fire(level);
@@ -112,30 +126,24 @@ export function createLogOutputChannel({
             const head = error instanceof Error ? (error.stack ?? String(error)) : error;
             send(LogLevel.Error, formatLogArgs([head, ...args]));
         },
-        append: (value: string) => {
-            pending += value;
-            let nl = pending.indexOf("\n");
-            while (nl !== -1) {
-                appendLine(pending.slice(0, nl));
-                pending = pending.slice(nl + 1);
-                nl = pending.indexOf("\n");
-            }
-        },
+        append,
         appendLine: (value: string) => {
             flushPending();
             appendLine(value);
         },
-        replace: () => {
-            /* no-op: the log is append-only */
+        // Upstream `$update(Replace)`: only `value` stays; it is flushed at once, the panel shows it without a newline.
+        replace: (value: string) => {
+            clear();
+            append(value);
+            flushPending();
         },
-        clear: () => {
-            /* no-op: the log is append-only */
-        },
+        clear,
         show: () => {
             rpc.notify("output.show", { channel: id, label: name });
         },
+        // Upstream `$close`: the window closes the Output view only while it shows this channel.
         hide: () => {
-            /* no-op */
+            rpc.notify("output.hide", { channel: id });
         },
         dispose: () => {
             flushPending();

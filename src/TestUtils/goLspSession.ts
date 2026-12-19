@@ -54,7 +54,12 @@ async function openGreeter(
         languageService: GO_LANGUAGE_SERVICE,
         activateEvents: [],
         configuration: { go: { alternateTools: { gopls } }, gopls: goplsSettings },
-        outputSink: { append: (_channel, _label, _level, value) => output.push(value), show: () => undefined },
+        outputSink: {
+            append: (_channel, _label, _level, value) => output.push(value),
+            show: () => undefined,
+            clear: () => undefined,
+            hide: () => undefined,
+        },
         extensions: [installed.registration],
     });
     for (const [name, text] of Object.entries(goSampleFiles())) {

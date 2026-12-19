@@ -79,6 +79,8 @@ describe("ExtensionHost — references from the stock typescript-language-server
             outputSink: {
                 append: (_channel, _label, level, value) => outputLines.push({ level, value }),
                 show: () => undefined,
+                clear: () => undefined,
+                hide: () => undefined,
             },
             extensions: [lspClientRegistration()],
         });

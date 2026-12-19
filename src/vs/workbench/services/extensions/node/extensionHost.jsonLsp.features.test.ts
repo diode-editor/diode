@@ -151,7 +151,12 @@ describe("ExtensionHost — built-in JSON language features: document features",
             // inside its virtual root `/extensions/html-language-features/out`.
             const log: string[] = [];
             const doc = await open("package.json", '{ "name": "x", }\n', {
-                outputSink: { append: (_channel, _label, _level, value) => log.push(value), show: () => undefined },
+                outputSink: {
+                    append: (_channel, _label, _level, value) => log.push(value),
+                    show: () => undefined,
+                    clear: () => undefined,
+                    hide: () => undefined,
+                },
                 beforeActivation: (harness) => {
                     harness.host.registerDeclarativeExtension({
                         ...declarativeBuiltin("html-language-features"),

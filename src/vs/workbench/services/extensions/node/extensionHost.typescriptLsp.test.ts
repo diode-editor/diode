@@ -95,6 +95,8 @@ describe("ExtensionHost — stock typescript-language-server (end-to-end)", () =
                 outputSink: {
                     append: (_channel, _label, level, value) => outputLines.push({ level, value }),
                     show: () => undefined,
+                    clear: () => undefined,
+                    hide: () => undefined,
                 },
                 extensions: [
                     extensionFixture("test.noop", "noopExtension.cjs"),
@@ -157,6 +159,8 @@ describe("ExtensionHost — stock typescript-language-server (end-to-end)", () =
             outputSink: {
                 append: (channel, label, level, value) => outputLines.push({ channel, label, level, value }),
                 show: () => undefined,
+                clear: () => undefined,
+                hide: () => undefined,
             },
             extensions: [lspClientRegistration()],
         });

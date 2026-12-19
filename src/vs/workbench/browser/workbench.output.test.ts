@@ -187,6 +187,30 @@ describe("Workbench — Output panel", () => {
 
         expect(outputService().getActiveChannelId()).toBe("bootstrap");
     });
+
+    it("clearing the shown channel blanks the frame; the next line is the only one, after a switch too", () => {
+        h.commands.execute(TOGGLE_OUTPUT);
+        expect(frame()).toContain("diode starting");
+
+        outputService().clearChannel("bootstrap");
+        expect(frame()).not.toContain("diode starting");
+
+        logService.createLogger("bootstrap").info("after clear");
+        outputService().showChannel("configuration");
+        outputService().showChannel("bootstrap");
+
+        const text = frame();
+        expect(text).toContain("after clear");
+        expect(text).not.toContain("diode starting");
+    });
+
+    it("clearing a channel in the background leaves the shown one in the frame", () => {
+        h.commands.execute(TOGGLE_OUTPUT);
+
+        outputService().clearChannel("configuration");
+
+        expect(frame()).toContain("diode starting");
+    });
 });
 
 describe("Workbench: Output channel selector", () => {

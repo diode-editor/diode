@@ -74,6 +74,8 @@ describe.skipIf(MARKETPLACE_OFFLINE || skipReason !== undefined)(
                     outputSink: {
                         append: (_channel, _label, level, value) => outputLines.push({ level, value }),
                         show: () => undefined,
+                        clear: () => undefined,
+                        hide: () => undefined,
                     },
                     languageConfigurations: {
                         register: (languageId, configuration) => {

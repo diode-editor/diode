@@ -37,6 +37,8 @@ describe("ExtensionHost — test controllers reach the TestService", () => {
                     output.push(`${channel}/${level}: ${value}`);
                 },
                 show: () => undefined,
+                clear: () => undefined,
+                hide: () => undefined,
             },
         });
         await waitUntil("the controller root", () => tests.rootItems.length === 1);

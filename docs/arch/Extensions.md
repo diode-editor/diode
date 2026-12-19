@@ -1184,6 +1184,11 @@
   subprocess по эталонному `format` (аргументы, JSON, стек `Error`) и шлёт одним `value`; уровень
   канала — уровень окна (`env.logLevel`, его отдаёт фабрике `vscodeNamespace.ts`), строки ниже него
   по RPC не уходят; `append`/`appendLine` фильтруются только у канала с `{ log: true }`.
+  `clear` — notify `output.clear`: адаптер чистит историю канала (`OutputService.clearChannel`, только канал,
+  созданный этим адаптером, — каналы окна расширению не принадлежат), панель перерисовывает активный канал по
+  `onDidClearActiveChannel`; недописанный `append` пропадает вместе с остальным. `replace(value)` — тот же
+  `clear`, затем `value` построчно, без ожидания `\n`. `hide` — notify `output.hide`: адаптер закрывает вид
+  Output, только если он показан и активен этот канал (эталон `MainThreadOutputService.$close`).
 - **Сообщения человеку:** `window.show{Information,Warning,Error}Message` — **запрос**
   `window.showMessage` (не notify: перегрузка с кнопками обязана вернуть выбранное) → опция
   `ExtensionHost.notificationSink` → `NotificationExtensionAdapter` → `NotificationService`

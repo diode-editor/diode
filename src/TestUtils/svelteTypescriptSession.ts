@@ -72,6 +72,8 @@ export async function withSvelteAndTypescript(
             append: (_channel, _label, _level, value) => output.push(value),
             /* v8 ignore start -- test helper: nothing asks to reveal a channel here */
             show: () => undefined,
+            clear: () => undefined,
+            hide: () => undefined,
             /* v8 ignore stop */
         },
         notificationSink: {

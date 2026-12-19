@@ -17,6 +17,8 @@ describe("ExtensionHost — an extension with telemetry and an auth provider act
                 output.push({ channel, level, value });
             },
             show: () => undefined,
+            clear: () => undefined,
+            hide: () => undefined,
         };
         const auth = createAuthenticationTestSink();
         auth.ui.onPrompt = () => 1;

@@ -40,6 +40,8 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — signature help from the 
             outputSink: {
                 append: (_channel, _label, level, value) => outputLines.push({ level, value }),
                 show: () => undefined,
+                clear: () => undefined,
+                hide: () => undefined,
             },
             extensions: [installed.registration],
         });
