@@ -95,7 +95,8 @@ export default defineScenario({
                 .then(() => true)
                 .catch(() => false);
         }
-        await editor.waitForText((t) => t.includes(RESTART_LINE) && t.includes("Server State: Stopped"));
+        // "Server State: Stopped" is the extension's traceVerbose: below the default Info level, hidden as in VS Code.
+        await editor.waitForText((t) => t.includes(RESTART_LINE) && !t.includes("Server State: Stopped"));
         await editor.capture("restart-server");
     },
 });

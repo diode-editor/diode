@@ -30,6 +30,7 @@ import { createAuthentication } from "./extHostAuthentication.ts";
 import type { ExtHostNodeDebugAdapters } from "./extHostDebugAdapter.ts";
 import type { IExtHostDisk } from "./extHostDisk.ts";
 import { DocumentRegistry, DocumentSyncTracker } from "./extHostDocuments.ts";
+import type { IWindowLogLevel } from "./extHostOutputChannel.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { createExtHostTesting } from "./extHostTesting.ts";
 import { createExtHostTreeViews } from "./extHostTreeViews.ts";
@@ -235,6 +236,27 @@ export function buildVscodeNamespace(
         owner: new ExtensionOwner(),
     };
 
+    // The `env.initialize` seed arrives before the first activation; there are no terminal profiles, so `onDidChangeShell` never fires.
+    let hostEnvironment: IWireEnvInitialize = { machineId: "", shell: "", appRoot: "", logLevel: LogLevel.Info };
+    rpc.handleNotification("env.initialize", (params) => {
+        hostEnvironment = parseWireEnvInitialize(params);
+    });
+    const onDidChangeLogLevel = new EventEmitter<LogLevel>();
+    rpc.handleNotification("env.didChangeLogLevel", (params) => {
+        const { logLevel } = parseWireEnvLogLevel(params);
+        if (logLevel === hostEnvironment.logLevel) return;
+        // The getter answers the new level by the time listeners run, as upstream.
+        hostEnvironment = { ...hostEnvironment, logLevel };
+        onDidChangeLogLevel.fire(logLevel);
+    });
+    // Output channels follow the window level, as upstream `logService.getLevel()`.
+    const windowLogLevel: IWindowLogLevel = {
+        get level(): LogLevel {
+            return hostEnvironment.logLevel;
+        },
+        onDidChange: onDidChangeLogLevel.event,
+    };
+
     // Terminals are shared by `window` and `tasks`: a `CustomExecution` pty attaches to the task's terminal.
     const terminals = createTerminalNamespace(rpc);
     // Deferred call: a row's command may be the extension's own, and `commands` is built after `window`.
@@ -249,6 +271,7 @@ export function buildVscodeNamespace(
         treeViews,
         (uri) => workspace.asRelativePath(uri),
         () => workspace.workspaceFolders,
+        windowLogLevel,
     );
     const showWithoutOpening = window.showTextDocument;
     window.showTextDocument = openBeforeShow(showWithoutOpening, (uri) => workspace.openTextDocument(uri));
@@ -281,20 +304,6 @@ export function buildVscodeNamespace(
         executeCommand: (command, ...args) => commands.executeCommand(command, ...args),
         // API commands are not declared to the host, the extension's own are.
         hasCommand: async (command) => apiCommands.has(command) || (await commands.getCommands()).includes(command),
-    });
-
-    // The `env.initialize` seed arrives before the first activation; there are no terminal profiles, so `onDidChangeShell` never fires.
-    let hostEnvironment: IWireEnvInitialize = { machineId: "", shell: "", appRoot: "", logLevel: LogLevel.Info };
-    rpc.handleNotification("env.initialize", (params) => {
-        hostEnvironment = parseWireEnvInitialize(params);
-    });
-    const onDidChangeLogLevel = new EventEmitter<vscode.LogLevel>();
-    rpc.handleNotification("env.didChangeLogLevel", (params) => {
-        const { logLevel } = parseWireEnvLogLevel(params);
-        if (logLevel === hostEnvironment.logLevel) return;
-        // The getter answers the new level by the time listeners run, as upstream.
-        hostEnvironment = { ...hostEnvironment, logLevel };
-        onDidChangeLogLevel.fire(logLevel);
     });
 
     // Frozen as upstream: assigning `env.language` and the like throws in strict code.

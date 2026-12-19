@@ -1,0 +1,22 @@
+{
+    "name": "log-channel-demo",
+    "displayName": "Log Channel Demo",
+    "description": "window.createOutputChannel(..., { log: true }): extra arguments, Error stacks and the window log level.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "logDemo.write",
+                "title": "Log Demo: Write Lines"
+            }
+        ]
+    }
+}

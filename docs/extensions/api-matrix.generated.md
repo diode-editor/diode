@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1533 |
-| A | 11 |
-| B | 103 |
+| ok | 1540 |
+| A | 6 |
+| B | 101 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 259 |
+| test | 264 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1418,13 +1418,13 @@ Proposed API or a false hit: class X when real.
 | `LogLevel.Off` | ok |  | 14 | 65,958,868 |  |
 | `LogLevel.Trace` | ok |  | 37 | 273,191,445 |  |
 | `LogLevel.Warning` | ok |  | 12 | 45,728,036 |  |
-| `LogOutputChannel.debug` | A |  | 0 | 0 |  |
-| `LogOutputChannel.error` | A |  | 0 | 0 |  |
-| `LogOutputChannel.info` | A |  | 0 | 0 |  |
-| `LogOutputChannel.logLevel` | B |  | 0 | 0 |  |
-| `LogOutputChannel.onDidChangeLogLevel` | B |  | 0 | 0 |  |
-| `LogOutputChannel.trace` | A |  | 0 | 0 |  |
-| `LogOutputChannel.warn` | A |  | 0 | 0 |  |
+| `LogOutputChannel.debug` | ok |  | 0 | 0 |  |
+| `LogOutputChannel.error` | ok | yes | 0 | 0 |  |
+| `LogOutputChannel.info` | ok | yes | 0 | 0 |  |
+| `LogOutputChannel.logLevel` | ok | yes | 0 | 0 |  |
+| `LogOutputChannel.onDidChangeLogLevel` | ok | yes | 0 | 0 |  |
+| `LogOutputChannel.trace` | ok | yes | 0 | 0 |  |
+| `LogOutputChannel.warn` | ok |  | 0 | 0 |  |
 | `MarkdownString` | ok | yes | 116 | 869,790,681 |  |
 | `MarkdownString.appendCodeblock` | ok |  | 0 | 0 |  |
 | `MarkdownString.appendMarkdown` | ok | yes | 0 | 0 |  |
