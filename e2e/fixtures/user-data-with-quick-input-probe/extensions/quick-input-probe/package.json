@@ -20,6 +20,7 @@
             { "command": "diodeProbe.askWithTimeout", "title": "Diode Probe: Ask With Timeout (3s)" },
             { "command": "diodeProbe.pickFruit", "title": "Diode Probe: Pick Fruit" },
             { "command": "diodeProbe.pickFileKind", "title": "Diode Probe: Pick File Kind" },
+            { "command": "diodeProbe.pickBranch", "title": "Diode Probe: Pick Branch" },
             { "command": "diodeProbe.pickMany", "title": "Diode Probe: Pick Many" },
             { "command": "diodeProbe.pickManyPreselected", "title": "Diode Probe: Pick Many (preselected)" },
             { "command": "diodeProbe.pickMany100", "title": "Diode Probe: Pick Many (100)" },

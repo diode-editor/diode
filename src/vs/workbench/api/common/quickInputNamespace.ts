@@ -36,22 +36,17 @@ export interface IQuickInputApi {
 
 export { toWireValidation };
 
-/**
- * Our single-line row cannot show `detail` on a separate line — it takes the place of
- * the description, but only when there is no description (docs/public/API-COVERAGE.md).
- */
+/** The same fields as a `createQuickPick` item: the host decides what a single-line row shows. */
 export function toWireQuickPickItem(
     item: string | vscode.QuickPickItem,
     asRelativePath: AsRelativePath = (uri) => uri.fsPath,
 ): IWireQuickPickItem {
     if (typeof item === "string") return { label: item };
-    const { label, description } = withResourceFields(item, asRelativePath);
-    return { label, description: nonEmpty(description) ?? nonEmpty(item.detail) };
-}
-
-function nonEmpty(text: string | undefined): string | undefined {
-    // Stryker disable next-line ConditionalExpression: the first operand is a fast path; `undefined === ""` is false too, so the second one filters out missing text as well
-    return text === undefined || text === "" ? undefined : text;
+    return {
+        ...withResourceFields(item, asRelativePath),
+        detail: item.detail,
+        alwaysShow: item.alwaysShow === true,
+    };
 }
 
 /** `this` inside `validateInput` must stay the extension's options object. */
@@ -170,6 +165,10 @@ export function createQuickInputApi(
                 handle,
                 title: options?.title,
                 placeHolder: options?.placeHolder,
+                prompt: options?.prompt,
+                // Upstream `showQuickPick` defaults: unlike `createQuickPick`, only the label is searched.
+                matchOnDescription: options?.matchOnDescription === true,
+                matchOnDetail: options?.matchOnDetail === true,
                 canPickMany,
                 items: shown.map(toWire),
                 picked: pickedIndices(resolved, canPickMany),

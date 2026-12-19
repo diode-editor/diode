@@ -53,7 +53,7 @@ import { QuickInputExtensionAdapter } from "./quickInputExtensionAdapter.ts";
 // are text where `$(…)` may be shell substitution, `InputBox.value` goes back to the extension,
 // and `renderCodicons` drops unknown names.
 // No sinks yet: `window.setStatusBarMessage`, `languages.createLanguageStatusItem`,
-// view titles and `contributes.menus`, SCM (no API), `QuickPickItem.detail` (not on the wire),
+// view titles and `contributes.menus`, SCM (no API),
 // `MarkdownString.supportThemeIcons` outside the status bar tooltip.
 
 /**
@@ -81,6 +81,7 @@ const QUICK_PICK_REQUEST: Readonly<Record<TextFields<IWireQuickPickRequest>, IFi
         policy: "icons",
         why: "ghost text of the query line. Upstream uses the HTML `placeholder` attribute, which physically cannot carry markup; ours is text, see title",
     },
+    prompt: { policy: "icons", why: "see `window.quickPick.update.prompt`: the same message under the input box" },
 };
 
 const QUICK_PICK_ITEM: Readonly<Record<TextFields<IWireQuickPickItem>, IFieldPolicy>> = {
@@ -89,6 +90,7 @@ const QUICK_PICK_ITEM: Readonly<Record<TextFields<IWireQuickPickItem>, IFieldPol
         why: "`QuickPickItem.label`: icon support is promised verbatim in `vscode.d.ts`; almost every extension writes labels this way",
     },
     description: { policy: "icons", why: "`QuickPickItem.description`: the same d.ts line" },
+    detail: { policy: "icons", why: "see `window.quickPick.update.item.detail`" },
     separatorLabel: {
         policy: "verbatim",
         why: "the label of a `QuickPickItemKind.Separator`, drawn on the right of the next item. Upstream sets it as `textContent`, so `$(…)` stays as typed",
@@ -285,7 +287,15 @@ function showObjectPick(patch: Partial<IWireQuickPickUpdate>): QuickInputCompone
 }
 
 function pickRequest(patch: Partial<IWireQuickPickRequest> = {}): IWireQuickPickRequest {
-    return { handle: 1, canPickMany: false, items: [{ label: "alpha" }], picked: [], ...patch };
+    return {
+        handle: 1,
+        matchOnDescription: false,
+        matchOnDetail: false,
+        canPickMany: false,
+        items: [{ label: "alpha" }],
+        picked: [],
+        ...patch,
+    };
 }
 
 function channelLabel(registry: OutputChannelRegistry, id: string): string {
@@ -457,6 +467,30 @@ const CASES: readonly ISinkCase[] = [
         shown: async () => {
             const { adapter, component, testApp } = quickInputSetup();
             const pending = adapter.showQuickPick(pickRequest({ items: [{ label: "a", description: FEED }] }));
+            const shown = component.view.items[0].description ?? "";
+            testApp.sendKey("Escape");
+            await pending;
+            return shown;
+        },
+    },
+    {
+        sink: "window.showQuickPick.prompt",
+        feed: FEED,
+        shown: async () => {
+            const { adapter, component, testApp } = quickInputSetup();
+            const pending = adapter.showQuickPick(pickRequest({ prompt: FEED }));
+            const shown = component.view.prompt ?? "";
+            testApp.sendKey("Escape");
+            await pending;
+            return shown;
+        },
+    },
+    {
+        sink: "window.showQuickPick.item.detail",
+        feed: FEED,
+        shown: async () => {
+            const { adapter, component, testApp } = quickInputSetup();
+            const pending = adapter.showQuickPick(pickRequest({ items: [{ label: "a", detail: FEED }] }));
             const shown = component.view.items[0].description ?? "";
             testApp.sendKey("Escape");
             await pending;

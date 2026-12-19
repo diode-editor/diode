@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1529 |
+| ok | 1533 |
 | A | 11 |
-| B | 107 |
+| B | 103 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 255 |
+| test | 259 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1704,7 +1704,7 @@ Proposed API or a false hit: class X when real.
 | `QuickPick.prompt` | ok |  | 0 | 0 |  |
 | `QuickPick.selectedItems` | ok |  | 0 | 0 |  |
 | `QuickPick.value` | ok |  | 0 | 0 |  |
-| `QuickPickItem.alwaysShow` | B |  | 0 | 0 |  |
+| `QuickPickItem.alwaysShow` | ok | yes | 0 | 0 |  |
 | `QuickPickItem.buttons` | B |  | 0 | 0 |  |
 | `QuickPickItem.description` | ok |  | 0 | 0 |  |
 | `QuickPickItem.detail` | ok |  | 0 | 0 |  |
@@ -1720,11 +1720,11 @@ Proposed API or a false hit: class X when real.
 | `QuickPickItemKind.Separator` | ok |  | 51 | 512,951,567 |  |
 | `QuickPickOptions.canPickMany` | ok |  | 0 | 0 |  |
 | `QuickPickOptions.ignoreFocusOut` | B |  | 0 | 0 |  |
-| `QuickPickOptions.matchOnDescription` | B |  | 0 | 0 |  |
-| `QuickPickOptions.matchOnDetail` | B |  | 0 | 0 |  |
+| `QuickPickOptions.matchOnDescription` | ok | yes | 0 | 0 |  |
+| `QuickPickOptions.matchOnDetail` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.onDidSelectItem` | ok |  | 0 | 0 |  |
 | `QuickPickOptions.placeHolder` | ok |  | 0 | 0 |  |
-| `QuickPickOptions.prompt` | B |  | 0 | 0 |  |
+| `QuickPickOptions.prompt` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.title` | ok |  | 0 | 0 |  |
 | `Range` | ok |  | 156 | 1,139,115,212 |  |
 | `Range.contains` | ok |  | 0 | 0 |  |

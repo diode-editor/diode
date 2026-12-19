@@ -233,8 +233,13 @@ describe("ExtensionHost — window.showQuickPick", () => {
         expect(sink.pickRequests[0]).toEqual({
             handle: 2,
             placeHolder: "Pick a fruit",
+            matchOnDescription: false,
+            matchOnDetail: false,
             canPickMany: false,
-            items: [{ label: "apple" }, { label: "banana", description: "yellow" }],
+            items: [
+                { label: "apple", alwaysShow: false },
+                { label: "banana", description: "yellow", alwaysShow: false },
+            ],
             picked: [],
         });
         sink.settlePick([1]);
@@ -303,8 +308,8 @@ describe("ExtensionHost — window.showQuickPick", () => {
             {
                 handle: 3,
                 items: [
-                    { label: "a", description: undefined },
-                    { label: "b", description: undefined },
+                    { label: "a", alwaysShow: false },
+                    { label: "b", alwaysShow: false },
                 ],
                 picked: [1],
             },
