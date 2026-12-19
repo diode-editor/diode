@@ -101,6 +101,17 @@ describe("EditorService.save with saveAs (extensions' workspace.saveAs)", () => 
         expect(dialog.shown).toEqual([]);
     });
 
+    it("[api:workspace.saveAs] no tab: the answer does not wait behind a Save As already queued", async () => {
+        service.openFile(ws.path("a.txt"));
+        const settled: string[] = [];
+        const queued = saveAs("a.txt").then(() => settled.push("queued"));
+        const missing = saveAs("c.txt").then(() => settled.push("no tab"));
+
+        await Promise.all([queued, missing]);
+
+        expect(settled).toEqual(["no tab", "queued"]);
+    });
+
     it("[api:workspace.saveAs] a tab in another group comes forward before the dialog", async () => {
         service.openFile(ws.path("a.txt"));
         service.editorGroups.newGroup("after", { focus: true });
