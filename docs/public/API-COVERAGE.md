@@ -403,7 +403,7 @@ unsupported ones are grouped by the surface they wait for.
 | `onStartupFinished` | ✅ | after the files from the launch arguments are opened |
 | `onLanguage:<id>` | ✅ | when a language first needs its features, for any document (a new file, a language change, a background tab, a diff side); the bare `onLanguage` too |
 | `onCommand:<id>` | ✅ | plus the implicit events from `contributes.commands`, as in VS Code: the command is in the palette before activation and waits for `activate()`; `contributes.languages` produces implicit `onLanguage:<id>` |
-| `workspaceContains:<pattern>` | 🟡 | both forms (a path that exists, a glob search). Deviation: globs are anchored to the workspace-relative path, so `workspaceContains:*.py` matches the root only (in VS Code a pattern without `/` matches at any depth); `**/pyproject.toml` works |
+| `workspaceContains:<pattern>` | ✅ | both forms (a path that exists, a glob search). As in VS Code, a glob is anchored to the workspace root: `workspaceContains:*.py` matches the root only, `**/pyproject.toml` matches at any depth |
 | `onUri` | ✅ | a URL for the extension starts it before delivery; a bare `onUri` becomes `onUri:<id>` |
 | `onOpenExternalUri` | 🕐 | serves `ExternalUriOpener`, a proposed API |
 | `onView:<id>` | ✅ | when the view's container is shown (the view switcher on the sidebar title, `workbench.view.extension.<id>`, `<view>.focus`, or restored with the layout); plus the implicit `onView:<id>` from `contributes.views` |
