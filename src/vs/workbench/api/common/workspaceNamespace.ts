@@ -867,9 +867,12 @@ export function createWorkspace(
             };
             return rpc.request("workspace.applyEdit", params);
         },
-        // `saveAs` is not wired: it needs a Save As dialog for someone else's buffer.
         save: async (uri: vscode.Uri): Promise<vscode.Uri | undefined> => {
             const saved = await rpc.request("workspace.save", { uri: uri.toString() });
+            return saved === null ? undefined : Uri.parse(saved.uri);
+        },
+        saveAs: async (uri: vscode.Uri): Promise<vscode.Uri | undefined> => {
+            const saved = await rpc.request("workspace.save", { uri: uri.toString(), saveAs: true });
             return saved === null ? undefined : Uri.parse(saved.uri);
         },
         saveAll: (includeUntitled?: boolean): Thenable<boolean> =>

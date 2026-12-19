@@ -159,9 +159,9 @@ export class EditorCustomer implements IExtensionHostCustomer {
         );
         store.add(
             rpc.handleRequest("workspace.save", async (params): Promise<IWireSaveResult> => {
-                const p: { uri?: unknown } = params;
+                const p: { uri?: unknown; saveAs?: unknown } = params;
                 if (typeof p.uri !== "string") return null;
-                const saved = await this.editorOptions.save(p.uri);
+                const saved = await this.editorOptions.save(p.uri, { saveAs: p.saveAs === true });
                 return saved === null ? null : { uri: saved };
             }),
         );

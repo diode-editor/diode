@@ -1,0 +1,15 @@
+{
+    "name": "save-as-demo",
+    "displayName": "Save As Demo",
+    "description": "workspace.saveAs demo: the command saves the active document under a name the user picks and shows the result.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": ["onCommand:saveAsDemo.run"],
+    "contributes": {
+        "commands": [{ "command": "saveAsDemo.run", "title": "Save As Demo: Save Active Editor As" }]
+    }
+}

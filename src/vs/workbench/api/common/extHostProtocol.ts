@@ -237,6 +237,7 @@ import type {
     IWireSaveAllParams,
     IWireSaveDialogRequest,
     IWireSaveDialogResult,
+    IWireSaveParams,
     IWireSaveResult,
     IWireSchemes,
     IWireSecretKeys,
@@ -579,7 +580,7 @@ export interface ISubprocessToHost {
         /** `true`: everything was saved. */
         readonly "workspace.saveAll": readonly [IWireSaveAllParams, boolean];
         /** Without Save As. */
-        readonly "workspace.save": readonly [IWireUriParams, IWireSaveResult];
+        readonly "workspace.save": readonly [IWireSaveParams, IWireSaveResult];
 
         readonly "editor.setOptions": readonly [IWireSetEditorOptionsParams, null];
         readonly "editor.applyEdit": readonly [IWireApplyEditParams, boolean];

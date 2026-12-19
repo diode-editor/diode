@@ -30,7 +30,7 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 | surface | status | members |
 | --- | :-: | --- |
 | [`vscode.languages`](#vscodelanguages) | 🟡 | 37/40 |
-| [`vscode.workspace`](#vscodeworkspace) | 🟡 | 35/45 |
+| [`vscode.workspace`](#vscodeworkspace) | 🟡 | 36/45 |
 | [`vscode.window`](#vscodewindow) | 🟡 | 45/57 |
 | [`vscode.commands`](#vscodecommands) | 🟡 | 4/4 |
 | [`vscode.extensions`](#vscodeextensions) | ✅ | 3/3 |
@@ -95,7 +95,7 @@ editor; drag-and-drop and paste edits are not declared, and some providers are p
 
 ## vscode.workspace
 
-🟡 **35/45.** Documents, configuration, saving and its events, file watchers, disk access, file
+🟡 **36/45.** Documents, configuration, saving and its events, file watchers, disk access, file
 search by glob and bulk `applyEdit` (including closed files and file operations) work; the notebook
 surface does not.
 
@@ -125,7 +125,7 @@ surface does not.
 | `save` | ✅ | saves the open document (a clean one too), with or without a tab, and returns its `Uri`; an untitled buffer without a path asks Save As and returns the new file's `Uri`. Not open, a cancelled dialog, a disk conflict or a write failure give `undefined`. Deviation: an untitled document without a tab asks Save As too, where VS Code gives `undefined` |
 | `rootPath` | ✅ | deprecated upstream: the first workspace folder |
 | `decode`, `encode` | ✅ | the encoding is picked as VS Code does: an explicit one, then the BOM or UTF-16 without one (by zero bytes), a guess with `files.autoGuessEncoding`, then `files.encoding` (its language section by the `uri`); any name iconv-lite knows, an unknown one is UTF-8; settings files (`.vscode/`, `.diode/`, the user data folder, `*.code-workspace`) are always UTF-8. Binary content makes `decode` throw; `encode` returns a Node `Buffer` |
-| `saveAs` | 🕐 | |
+| `saveAs` | ✅ | as in VS Code, only a resource open in a tab (or a diff side): its tab comes forward and File: Save As runs on it, clean or dirty, with that command's starting path and overwrite question; the tab then shows the new file and the promise gives its `Uri`. A document without a tab, a cancelled dialog or a write failure give `undefined`. Two calls at once ask one dialog at a time. Deviation: the dialog picks a local file, also for a resource of a file system provider |
 | `updateWorkspaceFolders` | 🟡 | VS Code's checks (duplicates, bounds, "nothing changes" gives `false`). There is no multi-root: an outcome of exactly one folder is carried out like File: Open Folder and restarts extensions (VS Code reloads the window); two or more folders, or none, give `false` and an error toast; the folder `name` is ignored |
 
 ## vscode.window

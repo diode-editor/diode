@@ -261,8 +261,8 @@ export class EditorOptionsServiceAdapter implements IEditorOptionsService {
         return this.group.saveAll({ includeUntitled });
     }
 
-    public async save(uri: string): Promise<string | null> {
-        return (await this.group.save(Uri.parse(uri)))?.toString() ?? null;
+    public async save(uri: string, options?: { saveAs?: boolean }): Promise<string | null> {
+        return (await this.group.save(Uri.parse(uri), options))?.toString() ?? null;
     }
 
     /** Positions are clamped to the content; `null` means the batch has overlaps. */

@@ -1282,6 +1282,11 @@ export interface IWireSaveAllParams {
     readonly includeUntitled?: boolean;
 }
 
+/** Upstream `$save(uri, { saveAs })`: `saveAs` asks the Save As dialog for the resource's open editor. */
+export interface IWireSaveParams extends IWireUriParams {
+    readonly saveAs?: boolean;
+}
+
 /** `null` when not open or not saved (upstream's `undefined`). */
 export type IWireSaveResult = IWireUriParams | null;
 

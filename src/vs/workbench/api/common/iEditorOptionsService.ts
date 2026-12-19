@@ -94,6 +94,6 @@ export interface IEditorOptionsService {
 
     saveAll(includeUntitled: boolean): Promise<boolean>;
 
-    /** `null`: not open or not saved. */
-    save(uri: string): Promise<string | null>;
+    /** `null`: not open or not saved. `saveAs`: the Save As dialog, the reply is the new resource. */
+    save(uri: string, options?: { saveAs?: boolean }): Promise<string | null>;
 }
