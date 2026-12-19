@@ -203,3 +203,49 @@ describe("LogOutputChannel — the window level", () => {
         expect(lines()).toEqual([{ level: "info", value: "{}" }]);
     });
 });
+
+describe("LogOutputChannel — tester edges", () => {
+    it("an object whose JSON is undefined prints `undefined`, as upstream's concatenation", () => {
+        const { vscode, lines } = makeVscode();
+        const channel = vscode.window.createOutputChannel("X", { log: true });
+
+        channel.info("tj", { toJSON: () => undefined });
+
+        expect(lines()).toEqual([{ level: "info", value: "tj undefined" }]);
+    });
+
+    it("strings are not quoted; null, bigint and an object JSON cannot encode print as upstream", () => {
+        const { vscode, lines } = makeVscode();
+        const channel = vscode.window.createOutputChannel("X", { log: true });
+
+        channel.info("a", "b c", null, 10n, { n: 1n });
+
+        expect(lines()).toEqual([{ level: "info", value: "a b c null 10 [object Object]" }]);
+    });
+
+    it("a plain channel writes even at Off", () => {
+        const { vscode, lines } = makeVscode(LogLevel.Off);
+
+        vscode.window.createOutputChannel("Plain").appendLine("x");
+
+        expect(lines()).toEqual([{ level: "info", value: "x" }]);
+    });
+
+    it("Info → Off → Trace: the channel follows every change; disposing one channel keeps another's event", () => {
+        const { vscode, lines, setWindowLevel } = makeVscode();
+        const a = vscode.window.createOutputChannel("A", { log: true });
+        const b = vscode.window.createOutputChannel("B", { log: true });
+        const seen: vscode.LogLevel[] = [];
+        b.onDidChangeLogLevel((level) => seen.push(level));
+
+        setWindowLevel(LogLevel.Off);
+        b.error("dropped");
+        a.dispose();
+        setWindowLevel(LogLevel.Trace);
+        b.trace("kept");
+
+        expect(seen).toEqual([LogLevel.Off, LogLevel.Trace]);
+        expect(b.logLevel).toBe(LogLevel.Trace);
+        expect(lines()).toEqual([{ level: "trace", value: "kept" }]);
+    });
+});
