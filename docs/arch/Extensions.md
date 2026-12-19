@@ -1180,7 +1180,10 @@
   канал принадлежит расширению, как в эталоне, и не сталкивается с логгерами хоста вроде
   `extensions.host`; без владельца — `extensions.<slug(name)>`, строки — логгером `ILogService`,
   `show` — команда `workbench.action.output.show.<id>`). `append` буферизуется в subprocess до `\n`
-  (панель строчная).
+  (панель строчная). Сам канал — `extHostOutputChannel.ts`: строку `trace`…`error` форматирует
+  subprocess по эталонному `format` (аргументы, JSON, стек `Error`) и шлёт одним `value`; уровень
+  канала — уровень окна (`env.logLevel`, его отдаёт фабрике `vscodeNamespace.ts`), строки ниже него
+  по RPC не уходят; `append`/`appendLine` фильтруются только у канала с `{ log: true }`.
 - **Сообщения человеку:** `window.show{Information,Warning,Error}Message` — **запрос**
   `window.showMessage` (не notify: перегрузка с кнопками обязана вернуть выбранное) → опция
   `ExtensionHost.notificationSink` → `NotificationExtensionAdapter` → `NotificationService`

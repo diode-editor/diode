@@ -3083,32 +3083,25 @@
       "class": "ok"
     },
     "LogOutputChannel.debug": {
-      "class": "A",
-      "note": "the ...args are dropped"
+      "class": "ok"
     },
     "LogOutputChannel.error": {
-      "class": "A",
-      "note": "the ...args are dropped; an Error is logged as {}"
+      "class": "ok"
     },
     "LogOutputChannel.info": {
-      "class": "A",
-      "note": "the ...args are dropped"
+      "class": "ok"
     },
     "LogOutputChannel.logLevel": {
-      "class": "B",
-      "note": "the level is fixed at Info"
+      "class": "ok"
     },
     "LogOutputChannel.onDidChangeLogLevel": {
-      "class": "B",
-      "note": "the level is fixed at Info"
+      "class": "ok"
     },
     "LogOutputChannel.trace": {
-      "class": "A",
-      "note": "the ...args are dropped"
+      "class": "ok"
     },
     "LogOutputChannel.warn": {
-      "class": "A",
-      "note": "the ...args are dropped"
+      "class": "ok"
     },
     "MarkdownString": {
       "class": "ok"

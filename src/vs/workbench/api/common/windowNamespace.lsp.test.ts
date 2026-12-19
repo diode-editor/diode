@@ -68,6 +68,7 @@ describe("WindowNamespace — naive LSP surface", () => {
         channel.appendLine("language server started");
         channel.info("converted 3 diagnostics");
         channel.error({ message: "asDiagnostics failed" });
+        // The window level is Info: trace and debug are not sent.
         channel.trace("t");
         channel.debug("d");
         channel.warn("w");
@@ -82,8 +83,6 @@ describe("WindowNamespace — naive LSP surface", () => {
                 level: "error",
                 value: '{"message":"asDiagnostics failed"}',
             },
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "trace", value: "t" },
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "debug", value: "d" },
             { channel: "extensions.ts-diode", label: "TS (Diode)", level: "warn", value: "w" },
         ]);
     });

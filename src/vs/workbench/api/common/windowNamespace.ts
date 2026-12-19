@@ -9,6 +9,7 @@ import { type IRange, rangesEqual } from "../../../editor/common/core/iRange.ts"
 import { implementsApi } from "./apiSurface.ts";
 import { createFileDecorations } from "./extHostDecorations.ts";
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
+import { createOutputChannelFactory, fixedInfoLogLevel, type IWindowLogLevel } from "./extHostOutputChannel.ts";
 import { createProgressApi } from "./extHostProgress.ts";
 import { snippetRanges } from "./extHostSnippetInsert.ts";
 import { applyTextEditorEdit } from "./extHostTextEditorEdit.ts";
@@ -65,7 +66,6 @@ import {
     parseWireSelections,
     parseWireWindowStateFlag,
     type SerializedColor,
-    type WireOutputLevel,
 } from "./wireTypes.ts";
 
 function makeListenerEvent<T>(listeners: ((e: T) => unknown)[]): vscode.Event<T> {
@@ -118,6 +118,7 @@ export function createWindowNamespace(
     }),
     asRelativePath?: AsRelativePath,
     getWorkspaceFolders: () => readonly vscode.WorkspaceFolder[] | undefined = () => undefined,
+    windowLogLevel: IWindowLogLevel = fixedInfoLogLevel,
 ): typeof vscode.window {
     const { rpc, registry, owner } = ctx;
 
@@ -995,70 +996,7 @@ export function createWindowNamespace(
         registerUriHandler: createUriHandlers(rpc, owner),
 
         // vscode-languageclient reports errors ONLY here, so the channel must be real.
-        // id `extensions.<owner>.<slug>`: same-named channels of different extensions and host loggers do not collide.
-        // Every channel is a log channel: `{ log: true }` changes nothing, and extensions call `channel.info(...)` on a
-        // plain channel too.
-        createOutputChannel: (name: string, _languageIdOrOptions?: string | { log: true }): vscode.LogOutputChannel => {
-            const prefix = owner.current === undefined ? "extensions." : `extensions.${owner.current}.`;
-            const channel = prefix + slugifyChannelName(name);
-            const send = (level: WireOutputLevel, value: string): void => {
-                rpc.notify("output.append", { channel, label: name, level, value });
-            };
-            const logEntry =
-                (level: WireOutputLevel) =>
-                (value: unknown): void => {
-                    send(level, typeof value === "string" ? value : JSON.stringify(value));
-                };
-            // append without a newline is buffered until `\n`: the panel is line-based.
-            let pending = "";
-            const flushPending = (): void => {
-                if (pending === "") return;
-                const value = pending;
-                pending = "";
-                send("info", value);
-            };
-            const logChannelExtras = {
-                logLevel: LogLevel.Info,
-                onDidChangeLogLevel: new EventEmitter<never>().event,
-                trace: logEntry("trace"),
-                debug: logEntry("debug"),
-                info: logEntry("info"),
-                warn: logEntry("warn"),
-                error: logEntry("error"),
-            };
-            return {
-                name,
-                append: (value: string) => {
-                    pending += value;
-                    let nl = pending.indexOf("\n");
-                    while (nl !== -1) {
-                        send("info", pending.slice(0, nl));
-                        pending = pending.slice(nl + 1);
-                        nl = pending.indexOf("\n");
-                    }
-                },
-                appendLine: (value: string) => {
-                    flushPending();
-                    send("info", value);
-                },
-                replace: () => {
-                    /* no-op: the log is append-only */
-                },
-                clear: () => {
-                    /* no-op: the log is append-only */
-                },
-                show: () => {
-                    rpc.notify("output.show", { channel, label: name });
-                },
-                hide: () => {
-                    /* no-op */
-                },
-                dispose: () => {
-                    flushPending();
-                },
-                ...logChannelExtras,
-            };
-        },
+        createOutputChannel: createOutputChannelFactory({ rpc, owner, windowLogLevel, slugify: slugifyChannelName }),
 
         onDidChangeVisibleTextEditors: makeListenerEvent(visibleEditorsListeners),
         onDidChangeTextEditorViewColumn: makeListenerEvent(viewColumnListeners),
