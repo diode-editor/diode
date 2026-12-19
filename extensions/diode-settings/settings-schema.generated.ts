@@ -1043,6 +1043,26 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         description: "Debounce, in milliseconds, before recomputing git status and diff after a change.",
     },
     {
+        key: "github-authentication.preferDeviceCodeFlow",
+        type: "boolean",
+        default: false,
+        description:
+            "When true, prioritize the device code flow for authentication instead of other available flows. This is useful for environments like WSL where the local server or URL handler flows may not work as expected.",
+    },
+    {
+        key: "github-authentication.useElectronFetch",
+        type: "boolean",
+        default: true,
+        description:
+            "When true, uses Electron's built-in fetch function for HTTP requests. When false, uses the Node.js global fetch function. This setting only applies when running in the Electron environment. **Note:** A restart is required for this setting to take effect.",
+    },
+    {
+        key: "github-enterprise.uri",
+        type: "string",
+        description:
+            "The URI for your GHE.com or GitHub Enterprise Server instance.\n\nExamples:\n* GHE.com: `https://octocat.ghe.com`\n* GitHub Enterprise Server: `https://github.octocat.com`\n\n> **Note:** This should _not_ be set to a GitHub.com URI. If your account exists on GitHub.com or is a GitHub Enterprise Managed User, you do not need any additional configuration and can simply log in to GitHub.",
+    },
+    {
         key: "html.autoClosingTags",
         type: "boolean",
         default: true,

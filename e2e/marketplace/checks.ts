@@ -157,6 +157,11 @@ export interface IMarketplaceCheck {
  * What `hashicorp.terraform` stores after a token sign-in (`HashiCorpTerraformCloudSession` in its secrets): with a
  * host name its provider answers `getSessions` without asking app.terraform.io.
  */
+/** The status bar Accounts entry with one request (`$(account) 1`): the Nerd Font glyph or its Unicode fallback. */
+function accountsEntryWithOneRequest(frame: Parameters<typeof findTextCell>[0]): ReturnType<typeof findTextCell> {
+    return findTextCell(frame, "\ueb99 1") ?? findTextCell(frame, "☺ 1");
+}
+
 function seedTerraformCloudSession(root: string): void {
     const profileDir = join(root, "user-data-dir", "user-data", "User");
     mkdirSync(profileDir, { recursive: true });
@@ -993,10 +998,10 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await app.session.executeCommand("workbench.view.extension.terraform-cloud");
                 const accounts = await waitUntil(
                     () => app.session.captureFrame(),
-                    (frame) => (findTextCell(frame, "\ueb99 1") ?? findTextCell(frame, "☺ 1")) !== null,
+                    (frame) => accountsEntryWithOneRequest(frame) !== null,
                     { describe: "the Accounts entry with one request", timeoutMs: 60_000, intervalMs: 500 },
                 );
-                const entry = findTextCell(accounts, "\ueb99 1") ?? findTextCell(accounts, "☺ 1");
+                const entry = accountsEntryWithOneRequest(accounts);
                 if (entry === null) throw new Error("the Accounts entry is not on screen");
                 await app.session.click(entry.x, entry.y);
                 await app.session.waitForText((t) =>
@@ -1013,7 +1018,7 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
                 await app.session.key("Enter");
                 await waitUntil(
                     () => app.session.captureFrame(),
-                    (frame) => findTextCell(frame, "\ueb99 1") === null && findTextCell(frame, "☺ 1") === null,
+                    (frame) => accountsEntryWithOneRequest(frame) === null,
                     { describe: "the Accounts entry gone after Allow", timeoutMs: 30_000, intervalMs: 500 },
                 );
                 // Sign-in (#1414): the access is granted now, so the login command gets the session without a
@@ -1103,13 +1108,31 @@ export const MARKETPLACE_CHECKS: readonly IMarketplaceCheck[] = [
             mkdirSync(folder);
             const file = join(folder, "demo.proto");
             writeFileSync(file, 'syntax = "proto3";\npackage demo.v1;\n\nmessage User {\n  Usr broken = 1;\n}\n');
-            const app = await startHeadlessApp({ root: ctx.root, keepRoot: true, open: [folder, file] });
+            // Without a token in the environment buf asks the built-in GitHub provider (#1417):
+            // `getSession("github", [], { createIfNone: false })` before downloading its release.
+            const app = await startHeadlessApp({
+                root: ctx.root,
+                keepRoot: true,
+                open: [folder, file],
+                env: { GITHUB_TOKEN: "", GH_TOKEN: "" },
+            });
             try {
                 await waitUntil(
                     () => app.session.captureFrame(),
                     (frame) => frame.cells.some((cell) => (cell.style & 8) !== 0),
                     { describe: "undercurl squiggle from buf", timeoutMs: 180_000, intervalMs: 500 },
                 );
+                // No session yet: the passive request waits in the Accounts entry of the status bar, without the
+                // network to GitHub.
+                const accounts = await waitUntil(
+                    () => app.session.captureFrame(),
+                    (frame) => accountsEntryWithOneRequest(frame) !== null,
+                    { describe: "the Accounts entry with buf's request", timeoutMs: 60_000, intervalMs: 500 },
+                );
+                const entry = accountsEntryWithOneRequest(accounts);
+                if (entry === null) throw new Error("the Accounts entry is not on screen");
+                await app.session.click(entry.x, entry.y);
+                await app.session.waitForText((t) => t.includes("Sign in with GitHub to use Buf (1)"));
             } finally {
                 await app.dispose();
             }

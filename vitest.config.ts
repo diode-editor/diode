@@ -139,6 +139,8 @@ export default defineConfig({
         "extensions/json-language-features/{client,server}/**", // vendored upstream (scripts/import-vscode-editor.mjs), runs in the extension host and a server process; gate: extensionHost.jsonLsp.*.test
         "extensions/debug-auto-launch/main.ts", // extension entry (re-export, loaded in a subprocess)
         "extensions/debug-auto-launch/src/**", // vendored upstream (scripts/import-vscode-editor.mjs), runs in a subprocess; gate: e2e/scenarios/jsDebug.scenario.ts
+        "extensions/github-authentication/main.ts", // extension entry (re-export, loaded in a subprocess)
+        "extensions/github-authentication/src/**", // vendored upstream (scripts/import-vscode-editor.mjs), runs in a subprocess; gate: extensionHost.githubAuthentication.test
         "extensions/diode-settings/main.ts", // extension entry (loaded in a subprocess); behavior: ExtensionHost.SettingsCompletion.test.ts + e2e
         "src/**/*.generated.ts", // generated data files (e.g. settings-schema.generated.ts), run in a subprocess
         "src/vs/workbench/api/common/vscodeNamespace.ts", // RPC wiring in a subprocess

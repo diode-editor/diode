@@ -1,0 +1,16 @@
+// The vendored sources compile as upstream compiles them (its extensions/tsconfig.base.json): type imports without
+// `import type` and `catch (e)` as `any`. The root tsconfig excludes this folder; `npm run typecheck` checks it with
+// this file. `flows.ts` and `github.ts` reach members our vscode.d.ts does not declare: they are `@ts-nocheck`
+// (PRELUDES in scripts/import-vscode-editor.mjs).
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": false,
+    "useUnknownInCatchVariables": false,
+    "lib": ["ES2024", "WebWorker"]
+  },
+  "include": [".", "../../src/vscode-dts/vscode.d.ts"],
+  "exclude": ["out"]
+}

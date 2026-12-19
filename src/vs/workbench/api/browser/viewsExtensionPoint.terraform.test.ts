@@ -76,7 +76,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("views extension point — stock hashicorp.
     });
 
     it("opening a view is an activation event of the extension", () => {
-        const events = computeActivationEvents(terraform.manifest, terraform.id);
+        const events = computeActivationEvents(terraform.manifest, terraform.id, false);
         expect(events).toEqual(
             expect.arrayContaining(["onView:terraform.providers", "onView:terraform.cloud.workspaces"]),
         );

@@ -90,6 +90,7 @@ const EXCLUDED = [
     /^extensions\/html-language-features\/(client|server)\//,
     /^extensions\/json-language-features\/(client|server)\//,
     /^extensions\/debug-auto-launch\/src\//,
+    /^extensions\/github-authentication\/src\//,
     // Test shims at upstream paths: the same kind of test helpers as src/TestUtils/.
     /^src\/vs\/editor\/test\/common\/testTextModel\.ts$/,
     /^src\/vs\/base\/test\//,

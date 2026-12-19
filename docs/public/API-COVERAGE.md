@@ -30,8 +30,8 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 | surface | status | members |
 | --- | :-: | --- |
 | [`vscode.languages`](#vscodelanguages) | 🟡 | 37/40 |
-| [`vscode.workspace`](#vscodeworkspace) | 🟡 | 34/45 |
-| [`vscode.window`](#vscodewindow) | 🟡 | 44/57 |
+| [`vscode.workspace`](#vscodeworkspace) | 🟡 | 35/45 |
+| [`vscode.window`](#vscodewindow) | 🟡 | 45/57 |
 | [`vscode.commands`](#vscodecommands) | 🟡 | 4/4 |
 | [`vscode.extensions`](#vscodeextensions) | ✅ | 3/3 |
 | [`vscode.l10n`](#vscodel10n) | 🟡 | 3/3 |
@@ -45,8 +45,8 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 | [`vscode.scm`](#namespaces-not-yet-exposed) | 🕐 | 0/2 |
 | [`vscode.notebooks`](#namespaces-not-yet-exposed) | 🕐 | 0/3 |
 | [`vscode.chat`](#namespaces-not-yet-exposed) | 🕐 | 0/1 |
-| [types and classes](#types-with-a-partial-surface) | — | 412/508 |
-| [activation events](#activation-events-activationevents) | 🟡 | 14/32 |
+| [types and classes](#types-with-a-partial-surface) | — | 400/488 |
+| [activation events](#activation-events-activationevents) | 🟡 | 17/32 |
 
 ## vscode.languages
 
@@ -95,7 +95,7 @@ editor; drag-and-drop and paste edits are not declared, and some providers are p
 
 ## vscode.workspace
 
-🟡 **34/45.** Documents, configuration, saving and its events, file watchers, disk access, file
+🟡 **35/45.** Documents, configuration, saving and its events, file watchers, disk access, file
 search by glob and bulk `applyEdit` (including closed files and file operations) work; the notebook
 surface does not.
 
@@ -116,7 +116,7 @@ surface does not.
 | `isTrusted`, `onDidGrantWorkspaceTrust` | 🟡 | no trust model: always `true`, the event never fires; `requestWorkspaceTrust` of the proposed `workspaceTrust` API (js-debug asks it before attaching in its JavaScript Debug Terminal) is there at runtime and answers `true` without a prompt |
 | `registerPortAttributesProvider` (proposed `portsAttributes`) | 🟡 | not declared; at runtime a no-op returning a `Disposable`: Diode forwards no ports, so the provider is never asked. debugpy registers one when it activates |
 | `getWorkspaceFolder` | ✅ | matches on a path segment boundary, a file outside the workspace gives `undefined` |
-| `onDidChangeWorkspaceFolders` | ✅ | never fires, as in VS Code outside a multi-root workspace: the event is for folders changing in place in a multi-root workspace, while Diode opens one folder at a time and every folder change (File: Open Folder, `updateWorkspaceFolders`) restarts extensions, which read the new `workspaceFolders` in `activate()` |
+| `onDidChangeWorkspaceFolders` | ✅ | works at runtime; not declared in `vscode.d.ts` yet. Never fires, as in VS Code outside a multi-root workspace: the event is for folders changing in place in a multi-root workspace, while Diode opens one folder at a time and every folder change (File: Open Folder, `updateWorkspaceFolders`) restarts extensions, which read the new `workspaceFolders` in `activate()` |
 | `onWill/onDid{Create,Delete,Rename}Files` | ✅ | fired by `applyEdit` and the explorer, for files and folders; a run of one kind is one event with all its files; a copy is a create. `waitUntil(WorkspaceEdit)` is applied before the operation and joins its undo step; `did` also fires on undo and redo with the reverse operation. `files.participants.timeout` bounds the wait (`0` disables). Deviations: no "wants to make refactoring changes" prompt (there is no preview mode, so the edit is applied as with "OK"); the wait shows in the status bar and can't be cancelled by hand; operations on virtual files are refused, so they fire nothing |
 | notebook surface (8 members: `notebookDocuments`, `openNotebookDocument`, `registerNotebookSerializer`, events) | 🕐 | |
 | `registerTaskProvider` | ✅ | the deprecated twin of `tasks.registerTaskProvider` |
@@ -130,7 +130,7 @@ surface does not.
 
 ## vscode.window
 
-🟡 **42/57.** Editors (including the selection event), the active theme, messages, progress,
+🟡 **45/57.** Editors (including the selection event), the active theme, messages, progress,
 output channels, decorations, status bar items, quick input (text line, list, file dialogs) and
 extension terminals and tree views work; webview is the ceiling.
 
@@ -293,7 +293,16 @@ Accounts menu does. The account commands are in the palette: **Accounts: Manage 
 started providers → **Manage Trusted Extensions** / **Sign Out**; signing out asks the provider to remove the
 account's sessions and forgets which extensions may use it), **Accounts: Manage Trusted Extensions For Account**
 (checkboxes) and **Accounts: Manage Extension Account Preferences...** (which account an extension gets by default).
-Not yet: the built-in GitHub provider. There is no Microsoft provider. There are no dynamic (MCP) providers and no challenge (`WWW-Authenticate`) requests.
+The built-in GitHub provider (`vscode.github-authentication`, VS Code's own code) signs in to `github` for the
+extensions that ask (Buf, GitLens, GitHub Actions): with a **device code** — a modal shows the one-time code, **Copy &
+Continue to Browser** puts it on the clipboard and opens `https://github.com/login/device` (over SSH, without a
+graphical session, the link is handed over instead: "Link copied to clipboard", so the clipboard then holds the link
+and the code is typed from the modal or the progress notification) — or, after **Cancel**, with a classic **personal
+access token** (fine-grained tokens report no scopes and are refused, as in VS Code). Diode signs in as its own OAuth
+App "Diode", not as "Visual Studio Code". VS Code's local-server and URL-handler flows need a client secret and a
+`vscode://` callback and are not offered; signing out deletes the token locally only. `github-enterprise` works the
+same way with `github-enterprise.uri` set. The provider's extension starts on the first request for a session.
+There is no Microsoft provider. There are no dynamic (MCP) providers and no challenge (`WWW-Authenticate`) requests.
 
 | member | status | comment |
 | --- | :-: | --- |
@@ -385,7 +394,7 @@ The part of the contract that lives in `package.json` and decides whether the ex
 all. An extension whose events are not supported installs, shows up in the catalog, and stays
 silent forever.
 
-**15 of 32** kinds of upstream 1.127.0 events are active (`*` plus 31 named kinds). The
+**17 of 32** kinds of upstream 1.127.0 events are active (`*` plus 31 named kinds). The
 unsupported ones are grouped by the surface they wait for.
 
 | event | status | comment |
@@ -394,7 +403,7 @@ unsupported ones are grouped by the surface they wait for.
 | `onStartupFinished` | ✅ | after the files from the launch arguments are opened |
 | `onLanguage:<id>` | ✅ | when a language first needs its features, for any document (a new file, a language change, a background tab, a diff side); the bare `onLanguage` too |
 | `onCommand:<id>` | ✅ | plus the implicit events from `contributes.commands`, as in VS Code: the command is in the palette before activation and waits for `activate()`; `contributes.languages` produces implicit `onLanguage:<id>` |
-| `workspaceContains:<pattern>` | 🟡 | both forms (a path that exists, a glob search). Deviation: globs are anchored to the workspace-relative path, so `workspaceContains:*.py` matches the root only (in VS Code a pattern without `/` matches at any depth); `**/pyproject.toml` works |
+| `workspaceContains:<pattern>` | ✅ | both forms (a path that exists, a glob search). As in VS Code, a glob is anchored to the workspace root: `workspaceContains:*.py` matches the root only, `**/pyproject.toml` matches at any depth |
 | `onUri` | ✅ | a URL for the extension starts it before delivery; a bare `onUri` becomes `onUri:<id>` |
 | `onOpenExternalUri` | 🕐 | serves `ExternalUriOpener`, a proposed API |
 | `onView:<id>` | ✅ | when the view's container is shown (the view switcher on the sidebar title, `workbench.view.extension.<id>`, `<view>.focus`, or restored with the layout); plus the implicit `onView:<id>` from `contributes.views` |
@@ -438,7 +447,7 @@ change the ⛔ status.
 
 ## Types with a partial surface
 
-412 of 508 upstream classes, interfaces and enums are declared (type aliases are not counted). The declared ones are complete, except those
+400 of 488 upstream classes, interfaces and enums are declared (type aliases are not counted). The declared ones are complete, except those
 listed below, where only a subset of members is declared. `TextDocument` is listed for a different
 reason: everything is declared and implemented, but `save` is a 🟡 stub.
 
