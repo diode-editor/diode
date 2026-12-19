@@ -134,8 +134,7 @@
       "class": "ok"
     },
     "workspace.saveAs": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "workspace.textDocuments": {
       "class": "ok"

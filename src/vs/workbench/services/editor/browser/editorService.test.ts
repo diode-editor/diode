@@ -618,9 +618,9 @@ describe("EditorService", () => {
             const ctrl = createEditorService({ fileDialog: dialog });
             const file = writeFile("a.ts", "a");
             ctrl.openFile(file);
-            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBe(false);
+            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBeUndefined();
             ctrl.newUntitled();
-            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBe(false);
+            await expect(ctrl.saveAs(ctrl.getActiveEditor()!)).resolves.toBeUndefined();
 
             expect(dialog.shown.map((entry) => entry.options?.defaultUri?.fsPath)).toEqual([
                 file,

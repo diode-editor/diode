@@ -1244,11 +1244,12 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     }
 
     /** Upstream `$save`: a clean buffer is written too (`force`), an untitled one may ask Save As. */
-    public async save(resource: Uri): Promise<Uri | undefined> {
+    public async save(resource: Uri, options?: { saveAs?: boolean }): Promise<Uri | undefined> {
         const key = resource.toString();
+        const editor = this.getTextSurfaces().find((pane) => pane.uri.toString() === key);
+        if (options?.saveAs === true) return this.saveAsOpenEditor(editor, key);
         const untitled = this.untitledWithoutEditor.get(key);
         if (untitled !== undefined) return this.saveUntitledWithoutEditor(key, untitled);
-        const editor = this.getTextSurfaces().find((pane) => pane.uri.toString() === key);
         if (editor?.uri.scheme === "untitled")
             return (await this.saveUntitledEditors([editor])) ? editor.uri : undefined;
         const target = editor ?? this.fileModelsWithoutEditor.models().find((model) => model.uri.toString() === key);
@@ -1257,6 +1258,18 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         const model = target instanceof TextEditorPane ? target.model : target;
         if (model.isReadonlyByStat) return undefined;
         return (await this.trySave(target)) === "saved" ? target.uri : undefined;
+    }
+
+    /**
+     * Upstream `$save(uri, { saveAs: true })` saves the resource's open editors only: a document without a tab gets
+     * no dialog. Clean or dirty alike; the editor comes forward first, one dialog at a time. By its turn an earlier
+     * Save As may have moved the editor to another file: the resource has no editor any more.
+     */
+    private async saveAsOpenEditor(editor: TextEditorPane | undefined, key: string): Promise<Uri | undefined> {
+        if (editor === undefined) return undefined;
+        return this.inTurn(async () =>
+            editor.uri.toString() === key && this.revealEditor(editor) ? this.saveAs(editor) : undefined,
+        );
     }
 
     /**
@@ -1276,10 +1289,11 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     private async saveUntitled(target: TextEditorPane | TextFileModel): Promise<boolean> {
         const outcome = await this.trySave(target);
         if (outcome !== "no-file") return outcome === "saved";
-        return this.saveAsFrom(
+        const saved = await this.saveAsFrom(
             target,
             this.untitledSeed(this.suggestName(path.basename(target.uri.path), target.languageId)),
         );
+        return saved !== undefined;
     }
 
     /**
@@ -1299,9 +1313,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     /**
      * File: Save As. A file starts from its own path; an untitled buffer from the workspace folder (or cwd without
      * one) and a suggested name like `Untitled-3.txt`. The dialog itself asks about overwriting an existing file
-     * (upstream's question). `false`: cancelled, or the write failed (logged, not thrown).
+     * (upstream's question). The file written; `undefined`: cancelled, or the write failed (logged, not thrown).
      */
-    public saveAs(editor: TextEditorPane): Promise<boolean> {
+    public saveAs(editor: TextEditorPane): Promise<Uri | undefined> {
         return this.saveAsFrom(
             editor,
             editor.uri.scheme === "file" ? editor.uri : this.untitledSeed(this.suggestedSaveName(editor)),
@@ -1313,9 +1327,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         return Uri.file(path.join(folder, name));
     }
 
-    private async saveAsFrom(target: TextEditorPane | TextFileModel, defaultUri: Uri): Promise<boolean> {
+    private async saveAsFrom(target: TextEditorPane | TextFileModel, defaultUri: Uri): Promise<Uri | undefined> {
         const picked = await this.fileDialog.showSaveDialog({ title: "Save As", defaultUri });
-        if (picked === undefined) return false;
+        if (picked === undefined) return undefined;
         const resolved = picked.fsPath;
         try {
             if (target instanceof TextEditorPane && target.fileModel === null) {
@@ -1329,11 +1343,11 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
             } else {
                 await target.saveAs(resolved);
             }
-            return true;
+            return Uri.file(resolved);
         } catch (error) {
             // A write failure (permissions, space) goes to the log; nothing throws.
             this.logger.error("Save As failed", { path: resolved, error: String(error) });
-            return false;
+            return undefined;
         }
     }
 

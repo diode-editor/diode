@@ -69,6 +69,29 @@ describe("workspace.save — RPC producer", () => {
     });
 });
 
+describe("workspace.saveAs — RPC producer", () => {
+    it("[api:workspace.saveAs] workspace.save with saveAs: true; the picked file comes back as a Uri", async () => {
+        const { stub, workspace } = makeWorkspace();
+        const picked = Uri.file("/proj/b.txt");
+        stub.responder = () => ({ uri: picked.toString() });
+
+        const saved = await workspace.saveAs(Uri.file("/proj/a.txt"));
+
+        expect(stub.requests).toStrictEqual([
+            { method: "workspace.save", params: { uri: Uri.file("/proj/a.txt").toString(), saveAs: true } },
+        ]);
+        expect(saved).toBeInstanceOf(Uri);
+        expect(saved?.toString()).toBe(picked.toString());
+    });
+
+    it("[api:workspace.saveAs] host null (no tab, cancelled, failed) gives undefined", async () => {
+        const { stub, workspace } = makeWorkspace();
+        stub.responder = () => null;
+
+        await expect(workspace.saveAs(Uri.file("/proj/a.txt"))).resolves.toBeUndefined();
+    });
+});
+
 describe("TextDocument.save — RPC producer", () => {
     it("goes through the same workspace.save; a response with uri gives true, null gives false", async () => {
         const { stub, registry } = makeWorkspace();

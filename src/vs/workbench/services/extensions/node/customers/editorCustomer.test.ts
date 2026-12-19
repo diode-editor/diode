@@ -356,6 +356,17 @@ describe("EditorCustomer — subprocess requests", () => {
         expect(h.editorOptions.save).toHaveBeenCalledTimes(2);
     });
 
+    it("[api:workspace.saveAs] workspace.save: saveAs reaches the port only as true", async () => {
+        const h = setup();
+        h.attachTo();
+        await h.peer.request("workspace.save", { uri: "file:///open.go" });
+        expect(h.editorOptions.save).toHaveBeenLastCalledWith("file:///open.go", { saveAs: false });
+        await h.peer.request("workspace.save", { uri: "file:///open.go", saveAs: true });
+        expect(h.editorOptions.save).toHaveBeenLastCalledWith("file:///open.go", { saveAs: true });
+        await h.peer.request("workspace.save", { uri: "file:///open.go", saveAs: "yes" } as never);
+        expect(h.editorOptions.save).toHaveBeenLastCalledWith("file:///open.go", { saveAs: false });
+    });
+
     async function expectFlushedReply(method: string, params: object, call: string, result: unknown): Promise<void> {
         const h = setup();
         h.attachTo();
