@@ -80,13 +80,8 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
         // Build the items once and reply with INDICES into this array: the extension
         // must get back its own objects, not ones rebuilt over the wire.
         const renderLabel = labelRenderer(this.icons);
-        const toItems = (wire: readonly IWireQuickPickItem[]): QuickPickItem[] =>
-            wire.map((item) => ({
-                label: this.icons.renderCodicons(item.label),
-                description: renderLabel(item.description),
-                // Plain text, as upstream's `textContent`: `$(icon)` stays as typed.
-                separatorLabel: item.separatorLabel,
-            }));
+        const toItems = (wire: readonly IWireQuickPickItem[]): QuickPickSessionItem[] =>
+            wire.map((item) => toSessionItem(item, this.icons));
         let items = toItems(request.items);
         const lateItems =
             request.itemsPending === true
@@ -106,10 +101,16 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
         };
         this.currentHandle = request.handle;
         try {
+            const options = {
+                title: renderLabel(request.title),
+                placeholder: renderLabel(request.placeHolder),
+                prompt: renderLabel(request.prompt),
+                matchOnDescription: request.matchOnDescription,
+                matchOnDetail: request.matchOnDetail,
+            };
             if (!request.canPickMany) {
                 const picked = await this.quickInput.quickPick({
-                    title: renderLabel(request.title),
-                    placeholder: renderLabel(request.placeHolder),
+                    ...options,
                     items,
                     onDidChangeActive,
                     lateItems,
@@ -118,8 +119,7 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
                 return [items.indexOf(picked)];
             }
             const picked = await this.quickInput.quickPickMany({
-                title: renderLabel(request.title),
-                placeholder: renderLabel(request.placeHolder),
+                ...options,
                 items,
                 picked: request.picked.map((index) => items[index]),
                 onDidChangeActive,
@@ -243,7 +243,7 @@ function toSessionChanges(
         changes.validationSeverity = message?.severity ?? "error";
     }
     if (update.items !== undefined) {
-        const items = update.items.map((item) => toSessionItem(item, icons));
+        const items = update.items.map((item) => ({ handle: item.handle, ...toSessionItem(item, icons) }));
         pick.byHandle = new Map(items.map((item) => [item.handle, item]));
         changes.items = items;
     }
@@ -276,17 +276,17 @@ const PLAIN_FIELDS = [
 ] as const;
 
 /**
- * Our single-line row cannot show `detail`: it takes the description's place when there is no
- * description (as in `showQuickPick`), and is still passed as `detail` for search.
+ * Both picker flavors: our single-line row cannot show `detail`, so it takes the description's place
+ * when there is no description, and is still passed as `detail` for search.
  */
-function toSessionItem(item: IWireQuickPickSessionItem, icons: IProductIconService): IExtensionQuickPickItem {
+function toSessionItem(item: IWireQuickPickItem, icons: IProductIconService): QuickPickSessionItem {
     const shown = nonEmpty(item.description) ?? nonEmpty(item.detail);
     return {
-        handle: item.handle,
         label: icons.renderCodicons(item.label),
         description: labelRenderer(icons)(shown),
         detail: item.detail,
         alwaysShow: item.alwaysShow,
+        // Plain text, as upstream's `textContent`: `$(icon)` stays as typed.
         separatorLabel: item.separatorLabel,
     };
 }

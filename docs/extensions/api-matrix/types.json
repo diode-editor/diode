@@ -4085,8 +4085,7 @@
       "class": "ok"
     },
     "QuickPickItem.alwaysShow": {
-      "class": "B",
-      "note": "honored by createQuickPick, not by showQuickPick"
+      "class": "ok"
     },
     "QuickPickItem.buttons": {
       "class": "B",
@@ -4141,12 +4140,10 @@
       "note": "not declared in vscode.d.ts"
     },
     "QuickPickOptions.matchOnDescription": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "QuickPickOptions.matchOnDetail": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "QuickPickOptions.onDidSelectItem": {
       "class": "ok"
@@ -4155,8 +4152,7 @@
       "class": "ok"
     },
     "QuickPickOptions.prompt": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "QuickPickOptions.title": {
       "class": "ok"

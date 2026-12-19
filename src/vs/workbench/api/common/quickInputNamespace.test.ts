@@ -67,33 +67,17 @@ describe("toWireQuickPickItem", () => {
         expect(toWireQuickPickItem("apple")).toEqual({ label: "apple" });
     });
 
-    it("the description is sent as is", () => {
-        expect(toWireQuickPickItem({ label: "TS", description: ".ts" })).toEqual({ label: "TS", description: ".ts" });
-    });
-
-    it("detail is shown in place of the description when there is none", () => {
-        expect(toWireQuickPickItem({ label: "TS", detail: "details" })).toEqual({
+    it("[api:QuickPickItem.alwaysShow] description, detail and alwaysShow go as is: the host decides what a row shows", () => {
+        expect(toWireQuickPickItem({ label: "TS", description: "", detail: "details", alwaysShow: true })).toEqual({
             label: "TS",
-            description: "details",
+            description: "",
+            detail: "details",
+            alwaysShow: true,
         });
     });
 
-    it("when both fields are set, the description wins", () => {
-        expect(toWireQuickPickItem({ label: "TS", description: ".ts", detail: "details" })).toEqual({
-            label: "TS",
-            description: ".ts",
-        });
-    });
-
-    it("an empty description gives way to detail", () => {
-        expect(toWireQuickPickItem({ label: "TS", description: "", detail: "details" })).toEqual({
-            label: "TS",
-            description: "details",
-        });
-    });
-
-    it("without both fields there is no description on the wire", () => {
-        expect(toWireQuickPickItem({ label: "TS" })).toEqual({ label: "TS" });
+    it("alwaysShow is off unless set", () => {
+        expect(toWireQuickPickItem({ label: "TS" })).toEqual({ label: "TS", alwaysShow: false });
     });
 });
 
@@ -306,6 +290,49 @@ describe("window.showQuickPick (shim)", () => {
         expect(stub.requests).toHaveLength(0);
     });
 
+    it("[api:window.showQuickPick] [api:QuickPickOptions.prompt] [api:QuickPickOptions.matchOnDescription] [api:QuickPickOptions.matchOnDetail] prompt and the search options go to the host", async () => {
+        const { stub, api } = makeApi();
+        stub.responder = () => ({ indices: [1] });
+        const items = [
+            { label: "main", description: "origin/main" },
+            { label: "dev", detail: "feature work", alwaysShow: true },
+        ];
+        await expect(
+            api.showQuickPick(items, { matchOnDescription: true, matchOnDetail: true, prompt: "Pick a branch" }),
+        ).resolves.toBe(items[1]);
+        expect(lastRequest(stub, "window.showQuickPick")).toMatchObject({
+            prompt: "Pick a branch",
+            matchOnDescription: true,
+            matchOnDetail: true,
+            items: [
+                { label: "main", description: "origin/main", alwaysShow: false },
+                { label: "dev", detail: "feature work", alwaysShow: true },
+            ],
+        });
+    });
+
+    it("without options only the label is searched, as upstream's showQuickPick", async () => {
+        const { stub, api } = makeApi();
+        stub.responder = () => ({ indices: null });
+        await api.showQuickPick(["a"], { canPickMany: true });
+        const request = lastRequest(stub, "window.showQuickPick");
+        expect(request).toMatchObject({ matchOnDescription: false, matchOnDetail: false });
+        expect(request.prompt).toBeUndefined();
+    });
+
+    it("promised items bring detail and alwaysShow with them", async () => {
+        const { stub, api } = makeApi();
+        stub.responder = () => new Promise(() => undefined);
+        void api.showQuickPick(Promise.resolve([{ label: "dev", detail: "feature work", alwaysShow: true }]), {
+            matchOnDetail: true,
+        });
+        await flushMicrotasks();
+        expect(lastRequest(stub, "window.showQuickPick")).toMatchObject({ matchOnDetail: true, items: [] });
+        expect(stub.notifies.at(-1)?.params).toMatchObject({
+            items: [{ label: "dev", detail: "feature work", alwaysShow: true }],
+        });
+    });
+
     it("strings: resolves with the picked string", async () => {
         const { stub, api } = makeApi();
         stub.responder = () => ({ indices: [1] });
@@ -332,8 +359,8 @@ describe("window.showQuickPick (shim)", () => {
         ];
         await expect(api.showQuickPick(items)).resolves.toBe(items[3]);
         expect(lastRequest(stub, "window.showQuickPick").items).toEqual([
-            { label: "go1.27.2", description: undefined, separatorLabel: "Locally discovered" },
-            { label: "go1.26.0", description: undefined, separatorLabel: "Downloadable" },
+            { label: "go1.27.2", alwaysShow: false, separatorLabel: "Locally discovered" },
+            { label: "go1.26.0", alwaysShow: false, separatorLabel: "Downloadable" },
         ]);
     });
 
@@ -351,8 +378,8 @@ describe("window.showQuickPick (shim)", () => {
         expect(stub.notifies.at(-1)?.params).toEqual({
             handle: 1,
             items: [
-                { label: "a", description: undefined, separatorLabel: "" },
-                { label: "b", description: undefined },
+                { label: "a", alwaysShow: false, separatorLabel: "" },
+                { label: "b", alwaysShow: false },
             ],
             picked: [0],
         });
@@ -483,11 +510,11 @@ describe("window.showQuickPick (shim)", () => {
 
     it("resourceUri with a real Uri: no label of its own, the folder is the description", () => {
         const relative = (uri: vscode.Uri): string => uri.fsPath;
-        expect(toWireQuickPickItem({ resourceUri: Uri.file("/w/src/a.ts") } as never, relative)).toEqual({
+        expect(toWireQuickPickItem({ resourceUri: Uri.file("/w/src/a.ts") } as never, relative)).toMatchObject({
             label: "a.ts",
             description: "/w/src",
         });
-        expect(toWireQuickPickItem({ resourceUri: Uri.file("/a.ts") } as never, relative)).toEqual({
+        expect(toWireQuickPickItem({ resourceUri: Uri.file("/a.ts") } as never, relative)).toMatchObject({
             label: "a.ts",
             description: "/",
         });
@@ -495,14 +522,16 @@ describe("window.showQuickPick (shim)", () => {
 
     it("without a relative-path function the full path describes the item", async () => {
         const fileUri = Uri.file("/w/a.ts") as unknown as vscode.Uri;
-        expect(toWireQuickPickItem({ label: "own", resourceUri: fileUri })).toEqual({
+        expect(toWireQuickPickItem({ label: "own", resourceUri: fileUri })).toMatchObject({
             label: "own",
             description: "/w/a.ts",
         });
         const { stub, api } = makeApi();
         stub.responder = () => ({ indices: null });
         await api.showQuickPick([{ label: "own", resourceUri: fileUri }]);
-        expect(lastRequest(stub, "window.showQuickPick").items).toEqual([{ label: "own", description: "/w/a.ts" }]);
+        expect(lastRequest(stub, "window.showQuickPick").items).toMatchObject([
+            { label: "own", description: "/w/a.ts" },
+        ]);
     });
 
     it("[api:window.createQuickPick] resourceUri gives an item its label and description", () => {
@@ -512,15 +541,15 @@ describe("window.showQuickPick (shim)", () => {
             with: () => ({ path: "/w/src", fsPath: "/w/src" }),
         } as unknown as vscode.Uri;
         const relative = (uri: vscode.Uri): string => uri.fsPath.replace("/w/", "");
-        expect(toWireQuickPickItem({ label: "", resourceUri: fileUri }, relative)).toEqual({
+        expect(toWireQuickPickItem({ label: "", resourceUri: fileUri }, relative)).toMatchObject({
             label: "a.ts",
             description: "src",
         });
-        expect(toWireQuickPickItem({ label: "own", resourceUri: fileUri }, relative)).toEqual({
+        expect(toWireQuickPickItem({ label: "own", resourceUri: fileUri }, relative)).toMatchObject({
             label: "own",
             description: "src/a.ts",
         });
-        expect(toWireQuickPickItem({ label: "own", description: "d", resourceUri: fileUri }, relative)).toEqual({
+        expect(toWireQuickPickItem({ label: "own", description: "d", resourceUri: fileUri }, relative)).toMatchObject({
             label: "own",
             description: "d",
         });

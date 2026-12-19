@@ -22,6 +22,8 @@ function createAdapter() {
 function pickRequest(overrides: Partial<IWireQuickPickRequest> = {}): IWireQuickPickRequest {
     return {
         handle: 1,
+        matchOnDescription: false,
+        matchOnDetail: false,
         canPickMany: false,
         items: [{ label: "alpha" }, { label: "beta" }, { label: "gamma" }],
         picked: [],

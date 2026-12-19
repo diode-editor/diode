@@ -5563,9 +5563,26 @@ declare module "vscode" {
 		title?: string;
 
 		/**
+		 * Determines if the {@link QuickPickItem.description description} should be included when filtering items. Defaults to `false`.
+		 */
+		matchOnDescription?: boolean;
+
+		/**
+		 * Determines if the {@link QuickPickItem.detail detail} should be included when filtering items. Defaults to `false`.
+		 */
+		matchOnDetail?: boolean;
+
+		/**
 		 * An optional string to show as placeholder in the input box to guide the user.
 		 */
 		placeHolder?: string;
+
+		/**
+		 * Optional text that provides instructions or context to the user.
+		 *
+		 * The prompt is displayed below the input box and above the list of items.
+		 */
+		prompt?: string;
 
 		/**
 		 * Determines if the picker allows multiple selections. When `true`, the result is an array of picks.

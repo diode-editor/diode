@@ -74,29 +74,54 @@ describe("parseWireInputBoxRequest", () => {
 });
 
 describe("parseWireQuickPickRequest", () => {
-    it("parses a list with descriptions", () => {
+    it("parses a list with descriptions, details and the search options", () => {
         expect(
             parseWireQuickPickRequest({
                 handle: 2,
                 title: "Who",
                 placeHolder: "Pick one",
+                prompt: "Pick a branch",
+                matchOnDescription: true,
+                matchOnDetail: true,
                 canPickMany: true,
-                items: [{ label: "a" }, { label: "b", description: "second" }],
+                items: [{ label: "a" }, { label: "b", description: "second", detail: "more", alwaysShow: true }],
                 picked: [1],
             }),
         ).toEqual({
             handle: 2,
             title: "Who",
             placeHolder: "Pick one",
+            prompt: "Pick a branch",
+            matchOnDescription: true,
+            matchOnDetail: true,
             canPickMany: true,
-            items: [{ label: "a" }, { label: "b", description: "second" }],
+            items: [
+                { label: "a", alwaysShow: false },
+                { label: "b", description: "second", detail: "more", alwaysShow: true },
+            ],
             picked: [1],
         });
     });
 
+    it("search options and alwaysShow count only as true; a non-string prompt or detail is dropped", () => {
+        const parsed = parseWireQuickPickRequest({
+            handle: 1,
+            prompt: 7,
+            matchOnDescription: "yes",
+            matchOnDetail: 1,
+            items: [{ label: "a", detail: 7, alwaysShow: "yes" }],
+            picked: [],
+        });
+        expect(parsed).toMatchObject({ prompt: undefined, matchOnDescription: false, matchOnDetail: false });
+        expect(parsed?.items).toEqual([{ label: "a", detail: undefined, alwaysShow: false }]);
+    });
+
     it("an item without a label stays an empty string, otherwise the answer indices would shift", () => {
         const parsed = parseWireQuickPickRequest({ handle: 1, items: [{ label: 7 }, { label: "b" }], picked: [] });
-        expect(parsed?.items).toEqual([{ label: "" }, { label: "b" }]);
+        expect(parsed?.items).toEqual([
+            { label: "", alwaysShow: false },
+            { label: "b", alwaysShow: false },
+        ]);
     });
 
     it("a separator label is taken only as a string, an empty one included", () => {
@@ -110,16 +135,16 @@ describe("parseWireQuickPickRequest", () => {
             picked: [],
         });
         expect(parsed?.items).toEqual([
-            { label: "a", separatorLabel: "Group" },
-            { label: "b", separatorLabel: "" },
-            { label: "c" },
+            { label: "a", alwaysShow: false, separatorLabel: "Group" },
+            { label: "b", alwaysShow: false, separatorLabel: "" },
+            { label: "c", alwaysShow: false },
         ]);
         expect(parsed?.items[2]).not.toHaveProperty("separatorLabel");
     });
 
     it("non-object items are dropped", () => {
         const parsed = parseWireQuickPickRequest({ handle: 1, items: ["a", null, { label: "b" }], picked: [] });
-        expect(parsed?.items).toEqual([{ label: "b" }]);
+        expect(parsed?.items).toEqual([{ label: "b", alwaysShow: false }]);
     });
 
     it("out-of-range preselections are dropped", () => {
