@@ -529,7 +529,9 @@ describe("window.showQuickPick (shim)", () => {
         const { stub, api } = makeApi();
         stub.responder = () => ({ indices: null });
         await api.showQuickPick([{ label: "own", resourceUri: fileUri }]);
-        expect(lastRequest(stub, "window.showQuickPick").items).toMatchObject([{ label: "own", description: "/w/a.ts" }]);
+        expect(lastRequest(stub, "window.showQuickPick").items).toMatchObject([
+            { label: "own", description: "/w/a.ts" },
+        ]);
     });
 
     it("[api:window.createQuickPick] resourceUri gives an item its label and description", () => {
