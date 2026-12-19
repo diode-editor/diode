@@ -45,6 +45,7 @@ import {
     type IWireDocumentLanguage,
     type IWireFileStat,
     type IWireReadFileResult,
+    type IWireSaveParams,
     type IWireTextContentResult,
     type IWireWorkspaceFolder,
     parseWireDocumentChangedEvent,
@@ -184,6 +185,10 @@ export function createWorkspace(
 ): { workspace: typeof vscode.workspace; referenceDocument: (uri: vscode.Uri) => Promise<IDocumentReference> } {
     const { rpc, registry, documentSync, configStore } = ctx;
     registry.saver = async (uri) => (await rpc.request("workspace.save", { uri: uri.toString() })) !== null;
+    const saveResource = async (params: IWireSaveParams): Promise<vscode.Uri | undefined> => {
+        const saved = await rpc.request("workspace.save", params);
+        return saved === null ? undefined : Uri.parse(saved.uri);
+    };
 
     let workspaceFolders: IWorkspaceFolder[] = [];
     let workspaceFile: vscode.Uri | undefined;
@@ -867,14 +872,9 @@ export function createWorkspace(
             };
             return rpc.request("workspace.applyEdit", params);
         },
-        save: async (uri: vscode.Uri): Promise<vscode.Uri | undefined> => {
-            const saved = await rpc.request("workspace.save", { uri: uri.toString() });
-            return saved === null ? undefined : Uri.parse(saved.uri);
-        },
-        saveAs: async (uri: vscode.Uri): Promise<vscode.Uri | undefined> => {
-            const saved = await rpc.request("workspace.save", { uri: uri.toString(), saveAs: true });
-            return saved === null ? undefined : Uri.parse(saved.uri);
-        },
+        save: (uri: vscode.Uri): Promise<vscode.Uri | undefined> => saveResource({ uri: uri.toString() }),
+        saveAs: (uri: vscode.Uri): Promise<vscode.Uri | undefined> =>
+            saveResource({ uri: uri.toString(), saveAs: true }),
         saveAll: (includeUntitled?: boolean): Thenable<boolean> =>
             rpc.request("workspace.saveAll", includeUntitled === true ? { includeUntitled: true } : {}),
         // No fallback to `workspaceFolders[0]`: a file outside the folders gets `undefined`, as upstream.

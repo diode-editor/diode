@@ -579,7 +579,7 @@ export interface ISubprocessToHost {
         readonly "workspace.openTextDocument": readonly [IWireOpenTextDocumentParams, IWireUriParams | null];
         /** `true`: everything was saved. */
         readonly "workspace.saveAll": readonly [IWireSaveAllParams, boolean];
-        /** Without Save As. */
+        /** `saveAs`: the Save As dialog for the resource's open editor. */
         readonly "workspace.save": readonly [IWireSaveParams, IWireSaveResult];
 
         readonly "editor.setOptions": readonly [IWireSetEditorOptionsParams, null];
