@@ -1247,7 +1247,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     public async save(resource: Uri, options?: { saveAs?: boolean }): Promise<Uri | undefined> {
         const key = resource.toString();
         const editor = this.getTextSurfaces().find((pane) => pane.uri.toString() === key);
-        if (options?.saveAs === true) return this.saveAsOpenEditor(editor);
+        if (options?.saveAs === true) return this.saveAsOpenEditor(editor, key);
         const untitled = this.untitledWithoutEditor.get(key);
         if (untitled !== undefined) return this.saveUntitledWithoutEditor(key, untitled);
         if (editor?.uri.scheme === "untitled")
@@ -1262,11 +1262,14 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
 
     /**
      * Upstream `$save(uri, { saveAs: true })` saves the resource's open editors only: a document without a tab gets
-     * no dialog. Clean or dirty alike; the editor comes forward first, one dialog at a time.
+     * no dialog. Clean or dirty alike; the editor comes forward first, one dialog at a time. By its turn an earlier
+     * Save As may have moved the editor to another file: the resource has no editor any more.
      */
-    private async saveAsOpenEditor(editor: TextEditorPane | undefined): Promise<Uri | undefined> {
+    private async saveAsOpenEditor(editor: TextEditorPane | undefined, key: string): Promise<Uri | undefined> {
         if (editor === undefined) return undefined;
-        return this.inTurn(async () => (this.revealEditor(editor) ? this.saveAs(editor) : undefined));
+        return this.inTurn(async () =>
+            editor.uri.toString() === key && this.revealEditor(editor) ? this.saveAs(editor) : undefined,
+        );
     }
 
     /**
