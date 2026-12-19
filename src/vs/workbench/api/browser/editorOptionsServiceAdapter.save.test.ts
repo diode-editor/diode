@@ -34,4 +34,15 @@ describe("EditorOptionsServiceAdapter.saveAll / save", () => {
         expect(save.mock.calls[0]?.[0].toString()).toBe(MAIN.toString());
         await expect(adapter.save(Uri.file("/proj/other.go").toString())).resolves.toBeNull();
     });
+
+    it("[api:workspace.saveAs] save with saveAs: the option reaches the service, the picked file comes back", async () => {
+        const picked = Uri.file("/proj/b.go");
+        const save = vi.fn((_resource: Uri, options?: { saveAs?: boolean }) =>
+            Promise.resolve(options?.saveAs === true ? picked : undefined),
+        );
+        const adapter = createAdapter({ save });
+
+        await expect(adapter.save(MAIN.toString(), { saveAs: true })).resolves.toBe(picked.toString());
+        expect(save.mock.calls[0]?.[1]).toStrictEqual({ saveAs: true });
+    });
 });

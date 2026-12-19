@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1543 |
+| ok | 1544 |
 | A | 4 |
-| B | 100 |
+| B | 99 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 267 |
+| test | 268 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2580,7 +2580,7 @@ Proposed API or a false hit: class X when real.
 | `workspace.rootPath` | ok | yes | 15 | 60,680,103 | christian-kohler.npm-intellisense, llvm-vs-code-extensions.vscode-clangd |
 | `workspace.save` | ok | yes | 4 | 69,961,261 |  |
 | `workspace.saveAll` | ok | yes | 14 | 115,810,762 |  |
-| `workspace.saveAs` | B |  | 0 | 0 |  |
+| `workspace.saveAs` | ok | yes | 0 | 0 |  |
 | `workspace.textDocuments` | ok | yes | 104 | 787,885,720 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, yzhang.markdown-all-in-one |
 | `workspace.updateWorkspaceFolders` | B |  | 16 | 192,384,332 |  |
 | `workspace.workspaceFile` | ok | yes | 19 | 213,682,898 | bradlc.vscode-tailwindcss |

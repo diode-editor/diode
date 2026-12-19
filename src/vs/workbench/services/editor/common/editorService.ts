@@ -104,10 +104,13 @@ export interface IEditorService extends IShutdownParticipant, IActivatable, IDis
      * failure stops the series with `false`. Calls queue up: one dialog at a time.
      */
     saveUntitledEditors(editors: readonly TextEditorPane[]): Promise<boolean>;
-    /** `undefined`: not open or not saved (an untitled buffer: Save As cancelled). */
-    save(resource: Uri): Promise<Uri | undefined>;
-    /** The Save As dialog and the write; `false`: cancelled or failed (logged). */
-    saveAs(editor: TextEditorPane): Promise<boolean>;
+    /**
+     * `undefined`: not open or not saved (an untitled buffer: Save As cancelled). `saveAs`: only an editor in a tab
+     * (or a diff side), brought forward, then Save As; the reply is the file written.
+     */
+    save(resource: Uri, options?: { saveAs?: boolean }): Promise<Uri | undefined>;
+    /** The Save As dialog and the write; the file written, `undefined`: cancelled or failed (logged). */
+    saveAs(editor: TextEditorPane): Promise<Uri | undefined>;
     readonly onDidChangeEditors: Event<void>;
     readonly onEditorSaved: Event<IEditorSavedMeta>;
     displayName(editor: IEditorPane): string;
