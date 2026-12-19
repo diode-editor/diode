@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
-import { scriptedSaveDialog, type IScriptedSaveDialog } from "../../../../../TestUtils/scriptedSaveDialog.ts";
+import { type IScriptedSaveDialog, scriptedSaveDialog } from "../../../../../TestUtils/scriptedSaveDialog.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { createTestEditorContextMenuController } from "../../../../../TestUtils/testEditorContextMenu.ts";
@@ -122,9 +122,7 @@ describe("EditorService.save with saveAs (extensions' workspace.saveAs)", () => 
 
         const saved = await saveAs(untitled.uri);
 
-        expect(dialog.shown.map((entry) => entry.options?.defaultUri?.fsPath)).toEqual([
-            `${process.cwd()}/Untitled-1`,
-        ]);
+        expect(dialog.shown.map((entry) => entry.options?.defaultUri?.fsPath)).toEqual([`${process.cwd()}/Untitled-1`]);
         expect(saved?.toString()).toBe(Uri.file(ws.path("draft.txt")).toString());
         expect(fs.readFileSync(ws.path("draft.txt"), "utf8")).toBe("draft");
     });
