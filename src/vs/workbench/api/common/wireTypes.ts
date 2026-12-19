@@ -1634,10 +1634,12 @@ export interface IWireInputBoxRequest {
     readonly validates: boolean;
 }
 
-/** Only what a single-line row can show. */
+/** As {@link IWireQuickPickSessionItem}, addressed by position instead of a handle. */
 export interface IWireQuickPickItem {
     readonly label: string;
     readonly description?: string;
+    readonly detail?: string;
+    readonly alwaysShow?: boolean;
     /**
      * The label of the `QuickPickItemKind.Separator` right before this item (the last of several in a row);
      * `""` is a separator without a label. Separators themselves are not sent, so indices do not shift.
@@ -1649,6 +1651,9 @@ export interface IWireQuickPickRequest {
     readonly handle: number;
     readonly title?: string;
     readonly placeHolder?: string;
+    readonly prompt?: string;
+    readonly matchOnDescription: boolean;
+    readonly matchOnDetail: boolean;
     readonly canPickMany: boolean;
     readonly items: readonly IWireQuickPickItem[];
     /** Empty without `canPickMany`. */

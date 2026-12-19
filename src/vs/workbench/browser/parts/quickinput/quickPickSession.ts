@@ -274,18 +274,9 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
     }
 
     private filtered(): readonly T[] {
-        const needle = this.state.value.trim().toLowerCase();
-        const { matchOnLabel, matchOnDescription, matchOnDetail } = this.state;
         // As upstream: this is how the file dialog keeps the directory listing while the query holds a path.
         if (!this.searches()) return this.state.items;
-        const hit = (text: string | undefined): boolean => text?.toLowerCase().includes(needle) === true;
-        return this.state.items.filter(
-            (item) =>
-                item.alwaysShow === true ||
-                (matchOnLabel && hit(item.label)) ||
-                (matchOnDescription && hit(item.description)) ||
-                (matchOnDetail && hit(item.detail)),
-        );
+        return filterQuickPickItems(this.state.items, this.state.value, this.state);
     }
 
     /** Silent, as upstream. An empty set clears the active item; an unknown item leaves it alone. */
@@ -307,6 +298,32 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         this.state = { ...this.state, activeItems: items };
         this.events.onDidChangeActive(items);
     }
+}
+
+export interface QuickPickMatchOn {
+    readonly matchOnLabel: boolean;
+    readonly matchOnDescription: boolean;
+    readonly matchOnDetail: boolean;
+}
+
+/**
+ * The one filter of both picker flavors (`createQuickPick` and `showQuickPick`): a case-insensitive substring
+ * of the trimmed query in any searched field; `alwaysShow` items pass any query.
+ */
+export function filterQuickPickItems<T extends QuickPickSessionItem>(
+    items: readonly T[],
+    query: string,
+    { matchOnLabel, matchOnDescription, matchOnDetail }: QuickPickMatchOn,
+): readonly T[] {
+    const needle = query.trim().toLowerCase();
+    const hit = (text: string | undefined): boolean => text?.toLowerCase().includes(needle) === true;
+    return items.filter(
+        (item) =>
+            item.alwaysShow === true ||
+            (matchOnLabel && hit(item.label)) ||
+            (matchOnDescription && hit(item.description)) ||
+            (matchOnDetail && hit(item.detail)),
+    );
 }
 
 /** Upstream `getTitle`: "Title (2/3)". */

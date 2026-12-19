@@ -145,6 +145,18 @@ exports.activate = function activate(context) {
         show("Fruit: " + describe(value));
     });
 
+    // Search by description and detail (`git checkout` pickers do this), an always-shown item and a prompt.
+    register("diodeProbe.pickBranch", async function () {
+        const picked = await vscode.window.showQuickPick(
+            [
+                { label: "main", description: "origin/main" },
+                { label: "dev", detail: "feature work", alwaysShow: true },
+            ],
+            { matchOnDescription: true, matchOnDetail: true, prompt: "Pick a branch" },
+        );
+        show("Branch: " + describe(picked === undefined ? undefined : picked.label));
+    });
+
     register("diodeProbe.pickFileKind", async function () {
         const picked = await vscode.window.showQuickPick(
             [

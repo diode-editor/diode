@@ -983,12 +983,14 @@ export function parseWireQuickPickRequest(raw: unknown): IWireQuickPickRequest |
     const items: IWireQuickPickItem[] = [];
     for (const entry of p.items) {
         if (typeof entry !== "object" || entry === null) continue;
-        const it = entry as { label?: unknown; description?: unknown; separatorLabel?: unknown };
+        const it = entry as Record<string, unknown>;
         // An item without a label has nothing to show, but it can't be dropped silently:
         // the response is addressed by index in THIS array, and a gap would shift the rest.
         items.push({
             label: typeof it.label === "string" ? it.label : "",
             description: optionalWireString(it.description),
+            detail: optionalWireString(it.detail),
+            alwaysShow: it.alwaysShow === true,
             ...separatorLabelField(it.separatorLabel),
         });
     }
@@ -1000,6 +1002,9 @@ export function parseWireQuickPickRequest(raw: unknown): IWireQuickPickRequest |
         handle: p.handle,
         title: optionalWireString(p.title),
         placeHolder: optionalWireString(p.placeHolder),
+        prompt: optionalWireString(p.prompt),
+        matchOnDescription: p.matchOnDescription === true,
+        matchOnDetail: p.matchOnDetail === true,
         canPickMany,
         items,
         // Preselection makes no sense without multi-select, so clear it here

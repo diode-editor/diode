@@ -5,6 +5,7 @@ import type { QuickPickItem, ValidationSeverity } from "../../../common/quickPic
 import type { QuickInputComponent } from "./quickInputComponent.ts";
 import { QuickInputComponentDIToken } from "./quickInputComponent.ts";
 import {
+    filterQuickPickItems,
     type IQuickInputSlot,
     QuickPickSession,
     type QuickPickSessionEvents,
@@ -29,10 +30,19 @@ export interface InputBoxOptions {
     validateInput?: (value: string) => InputValidation | null | Promise<InputValidation | null>;
 }
 
-export interface QuickPickOptions {
+/** Upstream `showQuickPick` options shared by both flavors; unset `matchOn*` search only the label. */
+export interface QuickPickSearchOptions {
     title?: string;
     placeholder?: string;
-    items: readonly QuickPickItem[];
+    /** Shown under the input box, as `createQuickPick`'s prompt. */
+    prompt?: string;
+    matchOnDescription?: boolean;
+    matchOnDetail?: boolean;
+}
+
+export interface QuickPickOptions extends QuickPickSearchOptions {
+    /** `detail` is searched (with `matchOnDetail`), not drawn. */
+    items: readonly QuickPickSessionItem[];
     /** Clamped to the list bounds; defaults to 0. */
     activeIndex?: number;
     /** Fires on open and on filtering too, not just on navigation; `undefined` means the list is empty. */
@@ -42,15 +52,13 @@ export interface QuickPickOptions {
 }
 
 export interface LateQuickPickItems {
-    readonly items: readonly QuickPickItem[];
+    readonly items: readonly QuickPickSessionItem[];
     readonly picked?: readonly QuickPickItem[];
 }
 
 /** Options for a multi-select list pick (`showQuickPick` with `canPickMany`). */
-export interface QuickPickManyOptions {
-    title?: string;
-    placeholder?: string;
-    items: readonly QuickPickItem[];
+export interface QuickPickManyOptions extends QuickPickSearchOptions {
+    items: readonly QuickPickSessionItem[];
     /** Matched by item reference. */
     picked?: readonly QuickPickItem[];
     onDidChangeActive?: (item: QuickPickItem | undefined, index: number) => void;
@@ -164,12 +172,7 @@ export class QuickInputService {
             this.takeOwnership();
 
             const source = { items: opts.items };
-            const view = this.configurePick(source, {
-                title: opts.title,
-                placeholder: opts.placeholder,
-                canPickMany: false,
-                onDidChangeActive: opts.onDidChangeActive,
-            });
+            const view = this.configurePick(source, opts, false);
             this.fillLate(opts.lateItems, owner, source);
             view.onAccept = (item) => {
                 // Deferred close: the rest of this Enter must not reach the editor that regains focus.
@@ -197,12 +200,7 @@ export class QuickInputService {
             this.takeOwnership();
 
             const source = { items: opts.items };
-            const view = this.configurePick(source, {
-                title: opts.title,
-                placeholder: opts.placeholder,
-                canPickMany: true,
-                onDidChangeActive: opts.onDidChangeActive,
-            });
+            const view = this.configurePick(source, opts, true);
             this.fillLate(opts.lateItems, owner, source);
             // Checks go in AFTER the list is filled: the rows themselves render them.
             // Stryker disable next-line ArrayDeclaration: replacing the empty array with a non-empty one changes nothing — checks are matched by list item identity, and a foreign object in the set matches none of them
@@ -225,7 +223,7 @@ export class QuickInputService {
     private fillLate(
         late: Promise<LateQuickPickItems> | undefined,
         owner: (value: QuickInputResult) => void,
-        source: { items: readonly QuickPickItem[] },
+        source: { items: readonly QuickPickSessionItem[] },
     ): void {
         void late?.then(({ items, picked }) => {
             if (this.pendingResolve !== owner) return;
@@ -240,22 +238,20 @@ export class QuickInputService {
     }
 
     private configurePick(
-        source: { readonly items: readonly QuickPickItem[] },
-        opts: {
-            title?: string;
-            placeholder?: string;
-            canPickMany: boolean;
+        source: { readonly items: readonly QuickPickSessionItem[] },
+        opts: QuickPickSearchOptions & {
             onDidChangeActive?: (item: QuickPickItem | undefined, index: number) => void;
         },
+        canPickMany: boolean,
     ): typeof this.component.view {
         const view = this.component.view;
         // Stryker disable next-line CallExpression: a safety net on the shared widget; both list flavors below set canPickMany themselves, and quickPickMany overwrites the checked set with setCheckedItems — removing the reset leaves no observable trace. Its real consumer is QuickOpenService, where it is tested
         view.resetFlavorState();
         // Stryker disable next-line StringLiteral: the mode is read by a single `acceptMode === "value"` comparison, so any other string behaves like "item"
         view.acceptMode = "item";
-        view.canPickMany = opts.canPickMany;
+        view.canPickMany = canPickMany;
         view.title = opts.title;
-        view.prompt = undefined;
+        view.prompt = opts.prompt;
         view.placeholder = opts.placeholder ?? "";
         view.validationMessage = null;
 
@@ -265,13 +261,13 @@ export class QuickInputService {
         };
 
         view.onQueryChange = (query) => {
-            // Stryker disable next-line MethodExpression: trim is cosmetic here — a leading space can't be typed into the query (in multi-select the check toggle eats it, and extra spaces inside a word don't narrow the filter anyway)
-            const needle = query.trim().toLowerCase();
             // Upstream with `sortByLabel` (always on for extensions): a query hides the groups, an empty one brings them back.
-            view.groupsVisible = needle === "";
-            view.items =
-                // Stryker disable next-line ConditionalExpression,StringLiteral: the empty-query branch only skips a no-op filter pass; `includes("")` is true for any string, so the filtered list would equal the original
-                needle === "" ? source.items : source.items.filter((it) => it.label.toLowerCase().includes(needle));
+            view.groupsVisible = query.trim() === "";
+            view.items = filterQuickPickItems(source.items, query, {
+                matchOnLabel: true,
+                matchOnDescription: opts.matchOnDescription === true,
+                matchOnDetail: opts.matchOnDetail === true,
+            });
             notifyActive();
         };
         view.onActiveItemChanged = () => {
