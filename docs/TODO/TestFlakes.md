@@ -85,7 +85,7 @@
   closed Spell Checker panel again» — за 3 с после закрытия панели курсор на слове с ошибкой снова открыл WORDS WITH
   ISSUES. Run 47518733830 (PR #1362, дифф — Gradle for Java), первая попытка e2e, вторая зелёная. Повтор: run
   49876059778 (PR #1427, дифф — vscode.authentication), обе попытки одного прогона; тот же код на прошлом коммите
-  ветки прошёл. Не в
+  ветки прошёл. Ещё повтор: run 50523845587 (PR #1442, дифф — `LogOutputChannel`). Не в
   `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
 - [x] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
   marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run

@@ -20,8 +20,9 @@ export default defineScenario({
 
         await palette(editor, "Log Demo: Write Lines");
         await editor.waitForText((t) => t.includes('[info] a {"b":1} 2') && t.includes("[error] Error: boom"));
-        const info = await editor.waitForText((t) => t.includes("at write ("));
-        if (info.includes("hidden until Debug")) throw new Error("a debug line is written at the Info level");
+        await editor.waitForText((t) => t.includes("at write ("));
+        if ((await editor.getOutput("Log Demo")).includes("hidden until Debug"))
+            throw new Error("a debug line is written at the Info level");
         await editor.capture("info-level");
 
         await palette(editor, "Developer: Set Log Level...");
