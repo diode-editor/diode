@@ -300,12 +300,6 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
     }
 }
 
-export interface QuickPickMatchOn {
-    readonly matchOnLabel: boolean;
-    readonly matchOnDescription: boolean;
-    readonly matchOnDetail: boolean;
-}
-
 /**
  * The one filter of both picker flavors (`createQuickPick` and `showQuickPick`): a case-insensitive substring
  * of the trimmed query in any searched field; `alwaysShow` items pass any query.
@@ -313,7 +307,11 @@ export interface QuickPickMatchOn {
 export function filterQuickPickItems<T extends QuickPickSessionItem>(
     items: readonly T[],
     query: string,
-    { matchOnLabel, matchOnDescription, matchOnDetail }: QuickPickMatchOn,
+    {
+        matchOnLabel,
+        matchOnDescription,
+        matchOnDetail,
+    }: Pick<QuickPickSessionState<T>, "matchOnLabel" | "matchOnDescription" | "matchOnDetail">,
 ): readonly T[] {
     const needle = query.trim().toLowerCase();
     const hit = (text: string | undefined): boolean => text?.toLowerCase().includes(needle) === true;

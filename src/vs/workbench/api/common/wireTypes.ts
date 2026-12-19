@@ -1634,7 +1634,7 @@ export interface IWireInputBoxRequest {
     readonly validates: boolean;
 }
 
-/** As {@link IWireQuickPickSessionItem}, addressed by position instead of a handle. */
+/** A `showQuickPick` row, addressed by position; `detail` is searched (`matchOnDetail`) even when not on screen. */
 export interface IWireQuickPickItem {
     readonly label: string;
     readonly description?: string;
@@ -1723,16 +1723,9 @@ export function parseWireQuickPickResult(raw: unknown): IWireQuickPickResult {
 /**
  * `handle` is an index into the extension's `items`: separators are not sent, so positions diverge;
  * a separator rides on the item after it as `separatorLabel`.
- * `detail` is needed for filtering (`matchOnDetail`) even when it is not visible on screen.
  */
-export interface IWireQuickPickSessionItem {
+export interface IWireQuickPickSessionItem extends IWireQuickPickItem {
     readonly handle: number;
-    readonly label: string;
-    readonly description?: string;
-    readonly detail?: string;
-    readonly alwaysShow?: boolean;
-    /** As {@link IWireQuickPickItem.separatorLabel}. */
-    readonly separatorLabel?: string;
 }
 
 /** Absent means "untouched", `null` means "reset to `undefined`" (upstream `_pendingUpdate`). */
