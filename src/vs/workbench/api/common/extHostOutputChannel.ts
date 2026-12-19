@@ -139,7 +139,6 @@ export function createLogOutputChannel({
         dispose: () => {
             flushPending();
             levelListener.dispose();
-            onDidChangeLogLevel.dispose();
         },
     };
 }
