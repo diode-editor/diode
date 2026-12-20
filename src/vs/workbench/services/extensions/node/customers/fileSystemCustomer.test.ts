@@ -17,7 +17,7 @@ function attach(customer: FileSystemCustomer) {
 
 describe("FileSystemCustomer — spawn exit", () => {
     it("declared schemes die with the subprocess: file system ones with an event, content ones silently", async () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER);
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
         const changed = vi.fn();
         customer.onFileSystemProvidersChanged(changed);
         const { peer, attached } = attach(customer);
@@ -39,7 +39,7 @@ describe("FileSystemCustomer — spawn exit", () => {
     });
 
     it("scheme writability comes from the subprocess declaration and goes away with it", async () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER);
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
         const { peer, attached } = attach(customer);
         peer.notify("workspace.fileSystemProvidersChanged", { schemes: ["git", "rw"], readonly: ["git"] });
         await flushMicrotasks();
@@ -53,7 +53,7 @@ describe("FileSystemCustomer — spawn exit", () => {
     });
 
     it("stat and write go as requests to the subprocess; without a spawn — rejected", async () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER);
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
         const { peer, attached } = attach(customer);
         const writes: unknown[] = [];
         peer.handleRequest("workspace.fs.stat", (params) =>
@@ -79,7 +79,7 @@ describe("FileSystemCustomer — spawn exit", () => {
     });
 
     it("a subprocess without file system schemes fires no event on exit", () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER);
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
         const changed = vi.fn();
         customer.onFileSystemProvidersChanged(changed);
         const { attached } = attach(customer);
@@ -87,5 +87,41 @@ describe("FileSystemCustomer — spawn exit", () => {
         attached.dispose();
 
         expect(changed).not.toHaveBeenCalled();
+    });
+});
+
+describe("FileSystemCustomer — workspace.fs.activateProvider [api:workspace.fs]", () => {
+    it("activates onFileSystem:<scheme> and answers only once that activation settled", async () => {
+        let finish = (): void => undefined;
+        const events: string[] = [];
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, (event) => {
+            events.push(event);
+            return new Promise<void>((resolve) => {
+                finish = resolve;
+            });
+        });
+        const { peer } = attach(customer);
+        let answered = false;
+
+        const answer = peer.request("workspace.fs.activateProvider", { scheme: "memfs" }).then((value) => {
+            answered = true;
+            return value;
+        });
+        await flushMicrotasks();
+        expect(events).toEqual(["onFileSystem:memfs"]);
+        expect(answered).toBe(false);
+
+        finish();
+        await expect(answer).resolves.toBeNull();
+    });
+
+    it("malformed params reject without activating anything", async () => {
+        const activate = vi.fn(() => Promise.resolve());
+        const { peer } = attach(new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, activate));
+
+        await expect(peer.request("workspace.fs.activateProvider", {} as never)).rejects.toThrow(
+            "workspace.fs.activateProvider: malformed params",
+        );
+        expect(activate).not.toHaveBeenCalled();
     });
 });

@@ -1561,6 +1561,10 @@ export interface IWireTextContentResult {
     content: string | null;
 }
 
+export interface IWireScheme {
+    readonly scheme: string;
+}
+
 export interface IWireSchemes {
     readonly schemes: readonly string[];
 }

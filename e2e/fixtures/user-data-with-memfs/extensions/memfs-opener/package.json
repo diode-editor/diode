@@ -16,6 +16,10 @@
             {
                 "command": "memfsDemo.open",
                 "title": "MemFS Demo: Open Files"
+            },
+            {
+                "command": "memfsDemo.read",
+                "title": "MemFS Demo: Read Through workspace.fs"
             }
         ]
     }
