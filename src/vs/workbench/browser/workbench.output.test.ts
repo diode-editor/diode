@@ -194,6 +194,9 @@ describe("Workbench — Output panel", () => {
 
         outputService().clearChannel("bootstrap");
         expect(frame()).not.toContain("diode starting");
+        const pane = h.container.get(EditorServiceDIToken).getActiveEditor();
+        expect(pane?.uri.scheme).toBe("output");
+        expect(pane?.model.getText()).toBe("");
 
         logService.createLogger("bootstrap").info("after clear");
         outputService().showChannel("configuration");
@@ -202,6 +205,14 @@ describe("Workbench — Output panel", () => {
         const text = frame();
         expect(text).toContain("after clear");
         expect(text).not.toContain("diode starting");
+    });
+
+    it("clearing the active channel before Output was ever opened: the tab opens empty", () => {
+        outputService().clearChannel("bootstrap");
+
+        h.commands.execute(TOGGLE_OUTPUT);
+
+        expect(frame()).not.toContain("diode starting");
     });
 
     it("clearing a channel in the background leaves the shown one in the frame", () => {
