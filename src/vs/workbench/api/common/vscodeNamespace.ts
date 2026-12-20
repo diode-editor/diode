@@ -1,4 +1,3 @@
-
 import type * as vscode from "vscode";
 
 import { UI_LOCALE } from "../../../platform/environment/common/uiLocale.ts";

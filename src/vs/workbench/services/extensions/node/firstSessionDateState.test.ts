@@ -20,7 +20,11 @@ function memoryState(seed: Record<string, unknown> = {}): IStateService & { read
 
 describe("resolveFirstSessionDate [api:env.isNewAppInstall]", () => {
     it("key and scope match upstream: `telemetry.firstSessionDate` in application state", () => {
-        expect(FIRST_SESSION_DATE_STATE).toEqual({ key: "telemetry.firstSessionDate", scope: "application", default: "" });
+        expect(FIRST_SESSION_DATE_STATE).toEqual({
+            key: "telemetry.firstSessionDate",
+            scope: "application",
+            default: "",
+        });
     });
 
     it("a stored date is returned as is and never rewritten", () => {

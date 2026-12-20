@@ -133,8 +133,8 @@ import {
     extensionStorageHomes,
     type IExtensionStorageHomes,
 } from "../../workbench/services/extensions/node/extensionStoragePaths.ts";
-import { loadAppRoot } from "../../workbench/services/extensions/node/loadAppRoot.ts";
 import { resolveFirstSessionDate } from "../../workbench/services/extensions/node/firstSessionDateState.ts";
+import { loadAppRoot } from "../../workbench/services/extensions/node/loadAppRoot.ts";
 import { resolveMachineId } from "../../workbench/services/extensions/node/machineIdState.ts";
 import { createRipgrepWorkspaceScanner } from "../../workbench/services/extensions/node/workspaceContainsActivation.ts";
 import { ExternalOpenerDIToken } from "../../workbench/services/externalOpener/common/iExternalOpener.ts";

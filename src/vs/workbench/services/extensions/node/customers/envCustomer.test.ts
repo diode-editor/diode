@@ -55,10 +55,14 @@ describe("EnvCustomer — env.initialize seed", () => {
         shell = "/usr/bin/fish";
         h.customer.pushInitialState();
         await flushMicrotasks();
-        const seed = { appRoot: "/cache/rg/1", logLevel: 3, sessionId: expect.any(String), firstSessionDate: expect.any(String) };
-        expect(h.log).toStrictEqual([
-            { machineId: "m-1", shell: "/bin/zsh", ...seed },
-            { machineId: "m-1", shell: "/usr/bin/fish", ...seed },
+        // The session id and the first launch's date have their own tests below.
+        const seeds = (h.log as Record<string, unknown>[]).map(({ sessionId, firstSessionDate, ...rest }) => {
+            expect([typeof sessionId, typeof firstSessionDate]).toEqual(["string", "string"]);
+            return rest;
+        });
+        expect(seeds).toStrictEqual([
+            { machineId: "m-1", shell: "/bin/zsh", appRoot: "/cache/rg/1", logLevel: 3 },
+            { machineId: "m-1", shell: "/usr/bin/fish", appRoot: "/cache/rg/1", logLevel: 3 },
         ]);
     });
 
