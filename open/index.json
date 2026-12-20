@@ -8380,5 +8380,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-20-3b80973280d8.json",
+    "generatedAt": "2026-12-20T12:55:01.477Z",
+    "commit": "3b80973280d8",
+    "binaryVersion": "nightly-3b80973",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
