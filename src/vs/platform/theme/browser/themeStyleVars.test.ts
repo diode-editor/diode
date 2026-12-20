@@ -49,6 +49,28 @@ describe("applyThemeVars: theme → root var-scope", () => {
         expect(theme.getRequiredColor("tab.border")).toBe(0x1e1f1c);
     });
 
+    it("an error/warning item's hover var is its hover color laid over the item, the item over the bar; the theme's color stays", () => {
+        const theme = WorkbenchTheme.fromThemeFile({
+            name: "status-kinds",
+            type: "dark",
+            colors: {
+                "statusBar.background": "#0000FF",
+                "statusBarItem.errorBackground": "#FF000080",
+                "statusBarItem.errorHoverBackground": "#FFFFFF80",
+                "statusBarItem.warningBackground": "#00FF00",
+                "statusBarItem.warningHoverBackground": "#00000080",
+            },
+        });
+
+        const vars = computeThemeVars(theme);
+
+        // Half white over (half red over blue ≈ #80007F).
+        expect(vars["statusBarItem.errorHoverBackground"]).toBe(0xc080bf);
+        // Half black over opaque green.
+        expect(vars["statusBarItem.warningHoverBackground"]).toBe(0x007f00);
+        expect(theme.getRequiredColor("statusBarItem.errorHoverBackground")).toBe(0x80ffffff);
+    });
+
     it("the menu bar uses the theme's titleBar colors (menuBar.* are tuidom tokens with no key in VS Code themes)", () => {
         const root = new BodyElement();
         root.setAsRoot();
