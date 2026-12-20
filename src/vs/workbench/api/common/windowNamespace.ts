@@ -715,6 +715,21 @@ export function createWindowNamespace(
                     revealType: revealType ?? TextEditorRevealType.Default,
                 });
             },
+            // Upstream `$tryShowEditor`/`$tryHideEditor`: nothing for a closed editor, no error reaches the extension.
+            show: (column?: vscode.ViewColumn): void => {
+                if (isEditorClosed()) return;
+                rpc.request("editor.showTextDocument", {
+                    uri: document.uri.toString(),
+                    ...(column !== undefined ? { viewColumn: column } : {}),
+                    preserveFocus: false,
+                }).catch(ignoreHostFailure);
+            },
+            hide: (): void => {
+                if (isEditorClosed()) return;
+                rpc.request("editor.closeTabs", { tabs: [{ groupId, uri: document.uri.toString() }] }).catch(
+                    ignoreHostFailure,
+                );
+            },
         };
         const editorProxy: vscode.TextEditor = new Proxy(editorData, {
             set: (target, prop, value): boolean => {
@@ -1210,3 +1225,6 @@ function toWireDialogFilters(filters: Readonly<Record<string, string[]>> | undef
     if (filters === undefined) return undefined;
     return Object.entries(filters).map(([name, extensions]) => ({ name, extensions }));
 }
+
+/** A deprecated fire-and-forget call: upstream's reply is `void`, so a host failure has no one to tell. */
+const ignoreHostFailure = (): undefined => undefined;

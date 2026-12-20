@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
     createExtensionTestHarness,
@@ -151,6 +151,41 @@ describe("ExtensionHost — tabGroups/layout producer (subprocess)", () => {
                 preserveFocus: true,
             });
             expect(harness.group.editorGroups.viewColumnOf(harness.group.editorGroups.activeGroup)).toBe(1);
+        } finally {
+            await harness.dispose();
+        }
+    });
+
+    it("[api:TextEditor.show] [api:TextEditor.hide] a kept editor comes back to the front and then closes its tab", async () => {
+        const harness = await createExtensionTestHarness({
+            initialFile: { name: "main.ts", content: "const a = 1;\n" },
+            extensions: [extensionFixture("test.tabs", "tabGroupsWatcher.cjs")],
+        });
+        try {
+            await settle();
+            const kept = await harness.commandRegistry.execute("test.tabs.keep");
+            harness.group.openFile(harness.writeFile("second.ts", "const b = 2;\n"));
+            await settle();
+            expect(harness.group.getActiveEditor()?.label).toBe("second.ts");
+
+            expect(await harness.commandRegistry.execute("test.tabs.keptShow")).toBeUndefined();
+            await vi.waitFor(() => {
+                expect(harness.group.getActiveEditor()?.uri.toString()).toBe(kept);
+            });
+
+            // Column 2 is created, as by showTextDocument; the kept editor of column 1 stays where it is.
+            await harness.commandRegistry.execute("test.tabs.keptShow", { viewColumn: 2 });
+            await vi.waitFor(() => {
+                expect(harness.group.editorGroups.groups.length).toBe(2);
+            });
+
+            expect(await harness.commandRegistry.execute("test.tabs.keptHide")).toBeUndefined();
+            await vi.waitFor(() => {
+                expect(harness.group.editorGroups.groups[0].getPanes().map((pane) => pane.label)).toEqual([
+                    "second.ts",
+                ]);
+            });
+            expect(harness.group.editorGroups.groups[1].getPanes().map((pane) => pane.uri.toString())).toEqual([kept]);
         } finally {
             await harness.dispose();
         }
