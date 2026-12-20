@@ -1314,12 +1314,12 @@ export function createLanguagesNamespace(
         let owner: string | undefined;
         if (ranges !== undefined) {
             const reg = rangeFormattingProviders.get(handle);
-            const provideRanges = reg?.provider.provideDocumentRangesFormattingEdits;
-            if (reg !== undefined && provideRanges !== undefined) {
-                owner = reg.owner;
+            const provideRanges = reg?.provider.provideDocumentRangesFormattingEdits?.bind(reg.provider);
+            if (provideRanges !== undefined) {
+                owner = reg?.owner;
                 method = "provideDocumentRangesFormattingEdits";
                 const selections = ranges.map(toVscodeRange);
-                format = (doc, options, token) => provideRanges.call(reg.provider, doc, selections, options, token);
+                format = (doc, options, token) => provideRanges(doc, selections, options, token);
             }
         } else if (range === undefined) {
             const reg = formattingProviders.get(handle);

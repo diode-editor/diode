@@ -14,7 +14,7 @@ const UNDERCURL = 8;
 
 export default defineScenario({
     name: "format-selection-multi",
-    title: "Format Selection (Ctrl+K Ctrl+F) over two selections: both formatted, the text between untouched",
+    title: "Format Selection over two selections: both formatted, the text between untouched",
     open: [sampleDir, mainFile],
     settings: {
         "diode.lsp.typescript.serverPath": require_.resolve("typescript-language-server/lib/cli.mjs"),
@@ -39,8 +39,12 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("(2 selections)"));
         await editor.capture("two-selections");
 
-        await editor.sendKey("Ctrl+K");
-        await editor.sendKey("Ctrl+F");
+        // Through the palette: on pc Ctrl+K Ctrl+F is taken by Go Forward (the collision table in docs/arch/workbench/Commands.md).
+        await editor.sendKey("F1");
+        await editor.waitForNode("#quickInput");
+        await editor.sendText("Format Selection");
+        await editor.waitForText((t) => t.includes("Format Selection"));
+        await editor.sendKey("Enter");
         await editor.waitForText((t) => !t.includes("return  [1,2];") && t.includes("return [1, 2];"), {
             timeoutMs: 60_000,
         });

@@ -394,13 +394,20 @@ describe("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormatti
             },
         });
 
-        const result = await stub.callRequest("languages.provideFormattingEdits", requestParams({ ranges: SELECTIONS }));
+        const result = await stub.callRequest(
+            "languages.provideFormattingEdits",
+            requestParams({ ranges: SELECTIONS }),
+        );
         expect(result).toEqual([
             WIRE_EDIT,
             { range: { start: { line: 1, character: 5 }, end: { line: 1, character: 6 } }, text: "" },
         ]);
         expect(seen).toEqual([
-            { text: TEXT, ranges: [new Range(0, 0, 0, 5), new Range(1, 2, 1, 7)], options: { tabSize: 2, insertSpaces: true } },
+            {
+                text: TEXT,
+                ranges: [new Range(0, 0, 0, 5), new Range(1, 2, 1, 7)],
+                options: { tabSize: 2, insertSpaces: true },
+            },
         ]);
         expect(single).not.toHaveBeenCalled();
     });
@@ -413,7 +420,10 @@ describe("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormatti
         languages.registerDocumentFormattingEditProvider("*", { provideDocumentFormattingEdits: provide }); // 1
         for (const handle of [0, 1, 7]) {
             expect(
-                await stub.callRequest("languages.provideFormattingEdits", requestParams({ handle, ranges: SELECTIONS })),
+                await stub.callRequest(
+                    "languages.provideFormattingEdits",
+                    requestParams({ handle, ranges: SELECTIONS }),
+                ),
             ).toEqual([]);
         }
         expect(provide).not.toHaveBeenCalled();

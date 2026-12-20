@@ -1,5 +1,6 @@
 import { comparePositions, positionsEqual } from "../../../../editor/common/core/iPosition.ts";
 import { createRange, type IRange } from "../../../../editor/common/core/iRange.ts";
+import type { ISelection } from "../../../../editor/common/core/iSelection.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { documentRange, formatDocument, formatRanges } from "../../../../editor/contrib/format/format.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
@@ -79,13 +80,8 @@ async function runFormat(accessor: ServiceAccessor, useSelection: boolean, label
     applyFormattingEdits(editor, edits, label);
 }
 
-interface ISelectionLike {
-    readonly anchor: { line: number; character: number };
-    readonly active: { line: number; character: number };
-}
-
 /** Every selection, as upstream `FormatSelectionAction`; a view without selections formats line 0. */
-function selectionRanges(selections: readonly ISelectionLike[], text: string): IRange[] {
+function selectionRanges(selections: readonly ISelection[], text: string): IRange[] {
     const lines = text.split("\n");
     const origin = { line: 0, character: 0 };
     const all = selections.length === 0 ? [{ anchor: origin, active: origin }] : selections;
@@ -93,7 +89,7 @@ function selectionRanges(selections: readonly ISelectionLike[], text: string): I
 }
 
 /** An empty selection means the whole cursor line (as in VS Code). */
-function selectionRange({ anchor, active }: ISelectionLike, lines: readonly string[]): IRange {
+function selectionRange({ anchor, active }: ISelection, lines: readonly string[]): IRange {
     // Stryker disable next-line EqualityOperator: `>=` differs only for equal positions, where swapping equals changes nothing (an empty selection takes the cursor-line branch)
     const reversed = comparePositions(anchor, active) > 0;
     const start = reversed ? active : anchor;

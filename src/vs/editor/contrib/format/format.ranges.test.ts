@@ -22,7 +22,8 @@ const REQUEST: IFormattingRequest = {
 const TOKEN = new CancellationTokenSource().token;
 const line = (n: number, from = 0, to = 1): IRange => createRange(n, from, n, to);
 const edit = (range: IRange, text = "x"): ITextEdit => ({ range, text });
-const key = (range: IRange): string => `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`;
+const key = (range: IRange): string =>
+    `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`;
 
 type RangeRequest = IFormattingRequest & { readonly range: IRange };
 
@@ -39,7 +40,7 @@ describe("formatRanges: a provider with provideDocumentRangesFormattingEdits", (
     function multiProvider(result: Promise<readonly ITextEdit[]>) {
         const features = new LanguageFeaturesService();
         const single = vi.fn(() => Promise.resolve([edit(line(9), "single")]));
-        const multi = vi.fn(() => result);
+        const multi = vi.fn((_request: IFormattingRequest, _token: unknown) => result);
         features.documentRangeFormattingEditProvider.register("*", {
             provideDocumentRangeFormattingEdits: single,
             provideDocumentRangesFormattingEdits: multi,
@@ -88,7 +89,11 @@ describe("formatRanges: a provider with only provideDocumentRangeFormattingEdits
         });
         const result = await formatRanges(features, TS, REQUEST, [line(2), line(0)], TOKEN);
         expect(calls()).toEqual(["0:0-0:1", "2:0-2:1"]);
-        expect(result).toEqual([edit(createRange(0, 0, 0, 2), "a"), edit(createRange(0, 3, 0, 4), "b"), edit(line(2), "c")]);
+        expect(result).toEqual([
+            edit(createRange(0, 0, 0, 2), "a"),
+            edit(createRange(0, 3, 0, 4), "b"),
+            edit(line(2), "c"),
+        ]);
         expect(provide.mock.calls[0]).toStrictEqual([{ ...REQUEST, range: line(0) }, TOKEN]);
     });
 

@@ -658,12 +658,9 @@ export function formatDocumentFor(
     request: IFormattingRequest,
     token: ICancellationToken = CancellationTokenNone,
 ): Promise<readonly ITextEdit[] | null> {
-    // `range` or `ranges` — Format Selection over those ranges, as the command does.
-    const { range, ranges, ...document } = request;
-    const selected = ranges ?? (range === undefined ? undefined : [range]);
-    if (selected !== undefined) {
-        return formatRanges(harness.languageFeatures, targetOf(request), document, selected, token);
-    }
+    // With `range` — Format Selection over it, as the command does.
+    const { range, ...document } = request;
+    if (range !== undefined) return formatRanges(harness.languageFeatures, targetOf(request), document, [range], token);
     // Whole-document range — for a range formatter without a document one, as the command does.
     const text =
         harness.group
