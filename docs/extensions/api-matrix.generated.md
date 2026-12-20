@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1549 |
+| ok | 1550 |
 | A | 4 |
-| B | 94 |
+| B | 93 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 274 |
+| test | 275 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
