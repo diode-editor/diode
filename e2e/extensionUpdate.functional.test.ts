@@ -56,7 +56,7 @@ function versionDirs(app: HeadlessApp): string[] {
         .sort();
 }
 
-/** Output lines carry a timestamp and a level (`12:00:00.000 [info] lazy version 1.0.0`): only the message is returned. */
+/** The channel's `lazy version 1.0.0` lines: only the message is returned. */
 async function lazyVersionAfterCommand(app: HeadlessApp, calls: number): Promise<string> {
     const messages = (text: string): string[] => [...text.matchAll(/lazy (?:version|error) \S+/gu)].map((m) => m[0]);
     await app.session.executeCommand("lazyVersion.show");

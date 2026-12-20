@@ -183,7 +183,7 @@ describe("ExtensionHost — stock typescript-language-server (end-to-end)", () =
                 const line = outputLines.find((l) => l.value.includes("language server started"));
                 return Promise.resolve(line ?? null);
             });
-            expect(started.channel).toBe("extensions.diode.diode-lsp-typescript.typescript-diode");
+            expect(started.channel).toBe("extensions.diode.diode-lsp-typescript.typescript-diode.log");
             expect(started.label).toBe("TypeScript (Diode)");
             expect(started.level).toBe("info");
 
