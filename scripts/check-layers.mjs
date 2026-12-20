@@ -86,7 +86,6 @@ const ALLOWED_NODE_BUILTINS = new Set(["node:path"]);
 /** Ratchet: the gate also fails on a stale entry. The rest is PR 5 in docs/TODO/FileService.md. */
 const NODE_IMPORT_DEBT = [
     ["src/vs/platform/workspace/common/workspaceId.ts", "node:crypto"],
-    ["src/vs/workbench/api/common/vscodeNamespace.ts", "node:crypto"],
     // A synchronous existence check: restore is synchronous by design (paths are needed
     // before the first frame) and becomes async with model loading (PR 5);
     // history is an open question in docs/TODO/FileService.md.
