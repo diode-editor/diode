@@ -83,29 +83,36 @@ export async function formatRanges(
         if (token.isCancellationRequested) return [];
         editsList.push(await compute(range));
     }
-    for (let i = 0; i < merged.length; i++) {
-        for (let j = i + 1; j < merged.length; j++) {
-            if (!editsIntersect(editsList[i], editsList[j])) continue;
-            if (token.isCancellationRequested) return [];
-            const range = unionRange(merged[i], merged[j]);
-            const edits = await compute(range);
-            merged.splice(j, 1);
-            merged.splice(i, 1);
-            merged.push(range);
-            editsList.splice(j, 1);
-            editsList.splice(i, 1);
-            editsList.push(edits);
-            // Restart the scan, as upstream: the merged range may now clash with an earlier one.
-            i = 0;
-            j = 0;
-        }
+    // The scan restarts after each merge, as upstream: the merged range may now clash with an earlier one.
+    for (let clash = findClash(editsList); clash !== undefined; clash = findClash(editsList)) {
+        if (token.isCancellationRequested) return [];
+        const [i, j] = clash;
+        const range = unionRange(merged[i], merged[j]);
+        const edits = await compute(range);
+        merged.splice(j, 1);
+        merged.splice(i, 1);
+        merged.push(range);
+        editsList.splice(j, 1);
+        editsList.splice(i, 1);
+        editsList.push(edits);
     }
     return editsList.flat();
 }
 
+/** The first pair `i < j`, in upstream's scan order, of ranges whose edits intersect. */
+function findClash(editsList: readonly (readonly ITextEdit[])[]): readonly [number, number] | undefined {
+    for (const [i, edits] of editsList.entries()) {
+        const j = editsList.findIndex((other, k) => k > i && editsIntersect(edits, other));
+        if (j !== -1) return [i, j];
+    }
+    return undefined;
+}
+
 function unionRange(a: IRange, b: IRange): IRange {
     return {
+        // Stryker disable next-line EqualityOperator: equal positions are interchangeable, either one is the start
         start: comparePositions(a.start, b.start) <= 0 ? a.start : b.start,
+        // Stryker disable next-line EqualityOperator: equal positions are interchangeable, either one is the end
         end: comparePositions(a.end, b.end) >= 0 ? a.end : b.end,
     };
 }

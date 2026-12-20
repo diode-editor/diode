@@ -109,6 +109,19 @@ describe("formatRanges: a provider with only provideDocumentRangeFormattingEdits
         expect(calls()).toEqual(["0:0-0:1", "2:0-2:1", "0:0-2:1"]);
     });
 
+    it("a clash is any one pair of edits touching, whichever range's edit comes first in the text", async () => {
+        const { features, calls } = perRangeProvider({
+            // The first range's edit lies AFTER the second range's edits; it starts where one of them ends.
+            "0:0-0:1": [edit(createRange(1, 0, 2, 0), "a")],
+            "2:0-2:1": [edit(createRange(0, 0, 0, 1), "far"), edit(createRange(0, 2, 1, 0), "b")],
+            "0:0-2:1": [edit(createRange(0, 0, 2, 1), "whole")],
+        });
+        expect(await formatRanges(features, TS, REQUEST, [line(0), line(2)], TOKEN)).toEqual([
+            edit(createRange(0, 0, 2, 1), "whole"),
+        ]);
+        expect(calls()).toEqual(["0:0-0:1", "2:0-2:1", "0:0-2:1"]);
+    });
+
     it("a merged range is checked again against the others: the scan restarts", async () => {
         // The first and the third clash; their union then clashes with the second one in between.
         const { features, calls } = perRangeProvider({

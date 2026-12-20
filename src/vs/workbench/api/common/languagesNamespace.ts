@@ -1314,9 +1314,9 @@ export function createLanguagesNamespace(
         let owner: string | undefined;
         if (ranges !== undefined) {
             const reg = rangeFormattingProviders.get(handle);
+            owner = reg?.owner;
             const provideRanges = reg?.provider.provideDocumentRangesFormattingEdits?.bind(reg.provider);
             if (provideRanges !== undefined) {
-                owner = reg?.owner;
                 method = "provideDocumentRangesFormattingEdits";
                 const selections = ranges.map(toVscodeRange);
                 format = (doc, options, token) => provideRanges(doc, selections, options, token);

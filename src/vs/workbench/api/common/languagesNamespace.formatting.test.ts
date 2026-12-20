@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type * as vscode from "vscode";
 
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
@@ -415,6 +415,11 @@ describe("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormatti
     it("a ranges request to a provider without the method, or to a document provider, is an empty answer", async () => {
         const { ctx, stub } = makeCtx();
         const { languages } = createLanguagesNamespace(ctx);
+        // Nothing is called, so nothing fails: no "failed" line on stderr either.
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        onTestFinished(() => {
+            errors.mockRestore();
+        });
         const provide = vi.fn(() => [new TextEdit(new Range(0, 5, 0, 7), " ")]);
         languages.registerDocumentRangeFormattingEditProvider("*", { provideDocumentRangeFormattingEdits: provide }); // 0
         languages.registerDocumentFormattingEditProvider("*", { provideDocumentFormattingEdits: provide }); // 1
@@ -427,6 +432,7 @@ describe("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormatti
             ).toEqual([]);
         }
         expect(provide).not.toHaveBeenCalled();
+        expect(errors).not.toHaveBeenCalled();
     });
 
     it("a failure is an empty answer, written to stderr under the method's name", async () => {
