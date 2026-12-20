@@ -20,12 +20,9 @@ export class StatusBarItemLabel extends TextLabelElement {
         this.setText(` ${text} `);
     }
 
+    /** A text that fits comes out of `truncateEnd` whole. */
     public override render(context: RenderContext): void {
         const width = this.layoutSize.width;
-        if (width >= this.getMaxIntrinsicWidth(1)) {
-            super.render(context);
-            return;
-        }
         const { fg, bg } = this.resolvedStyle;
         context.drawText(0, 0, ` ${truncateEnd(this.entryText, width - 2)} `, { fg, bg }, { maxWidth: width });
     }

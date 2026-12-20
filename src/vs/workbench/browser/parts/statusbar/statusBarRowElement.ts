@@ -29,11 +29,11 @@ export function layoutStatusBarRow(
     right: readonly number[],
 ): IStatusBarRowLayout {
     const cap = Math.floor(width * MAX_ITEM_SHARE);
-    let room = width - 2 * EDGE_PADDING;
+    let room = width - EDGE_PADDING * 2;
     const fit = (natural: number): number => {
         const capped = Math.min(natural, cap);
         if (capped > room) {
-            room = -1;
+            room = 0;
             return 0;
         }
         room -= capped;
@@ -46,21 +46,20 @@ export function layoutStatusBarRow(
 
 /** The status bar's single row: left items from the left edge, right items flush with the right one. */
 export class StatusBarRowElement extends TUIElement {
-    private left: readonly TUIElement[] = [];
-    private right: readonly TUIElement[] = [];
+    /** The children are the left items, then the right ones. */
+    private leftCount = 0;
 
     public setItems(left: readonly TUIElement[], right: readonly TUIElement[]): void {
-        this.left = left;
-        this.right = right;
+        this.leftCount = left.length;
         this.setChildren([...left, ...right]);
     }
 
     public leftItems(): readonly TUIElement[] {
-        return this.left;
+        return this.getChildren().slice(0, this.leftCount);
     }
 
     public rightItems(): readonly TUIElement[] {
-        return this.right;
+        return this.getChildren().slice(this.leftCount);
     }
 
     public override getMinIntrinsicWidth(): number {
@@ -68,7 +67,7 @@ export class StatusBarRowElement extends TUIElement {
     }
 
     public override getMaxIntrinsicWidth(height: number): number {
-        return this.getChildren().reduce((sum, child) => sum + child.getMaxIntrinsicWidth(height), 2 * EDGE_PADDING);
+        return this.getChildren().reduce((sum, child) => sum + child.getMaxIntrinsicWidth(height), EDGE_PADDING * 2);
     }
 
     public override getMinIntrinsicHeight(): number {
@@ -82,18 +81,19 @@ export class StatusBarRowElement extends TUIElement {
     protected override performLayout(constraints: BoxConstraints): Size {
         const size = super.performLayout(constraints);
         const natural = (items: readonly TUIElement[]): number[] => items.map((item) => item.getMaxIntrinsicWidth(1));
-        const widths = layoutStatusBarRow(size.width, natural(this.left), natural(this.right));
-        const height = Math.min(1, size.height);
+        const left = this.leftItems();
+        const right = this.rightItems();
+        const widths = layoutStatusBarRow(size.width, natural(left), natural(right));
         const place = (item: TUIElement, x: number, itemWidth: number): void => {
-            this.layoutChild(item, x, 0, BoxConstraints.tight(new Size(itemWidth, height)));
+            this.layoutChild(item, x, 0, BoxConstraints.tight(new Size(itemWidth, size.height)));
         };
         let x = EDGE_PADDING;
-        this.left.forEach((item, i) => {
+        left.forEach((item, i) => {
             place(item, x, widths.left[i]);
             x += widths.left[i];
         });
         x = size.width - EDGE_PADDING - widths.right.reduce((sum, w) => sum + w, 0);
-        this.right.forEach((item, i) => {
+        right.forEach((item, i) => {
             place(item, x, widths.right[i]);
             x += widths.right[i];
         });
