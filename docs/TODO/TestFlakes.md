@@ -313,6 +313,12 @@
   `expected '' to be 'ok'` — `waitForFile` ждёт появления файла-маркера, а дочерний node ещё не дописал
   его содержимое; гонка существования и содержимого. Ран 39927690627 (PR 2 этапа 2 OpenPerformance,
   дифф — проекция редактора).
+- [ ] Мутационный гейт, initial test run Stryker'а: раннер падает по SIGABRT
+  (`terminate called after throwing an instance of 'Napi::Error'`, перед этим поток `TimeoutNaNWarning:
+  NaN is not a number. Timeout duration was set to 1`), последним в выводе — `debugTerminal.app.test.ts`;
+  Stryker дважды перезапускает раннер и сдаётся («Something went wrong in the initial test run»). Ран
+  50604808416 (PR #1449, дифф — форматирование) и ран 50630009271 (PR #1451, дифф — статус-бар): нативный
+  модуль (вероятно, pty) роняет процесс целиком, `retry` в `test-flakes.json` его не ловит — перезапуск рана.
 
 ## Цена полного прогона
 
