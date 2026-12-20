@@ -456,7 +456,7 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
         );
     }
 
-    /** Without `req.range` it's the document provider, with it the range provider. */
+    /** Without `req.range` it's the document provider, with it the range provider, with `req.ranges` its multi-range method. */
     public async provideFormattingEdits(
         handle: number,
         req: IFormattingRequest,
@@ -473,6 +473,8 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
                 insertSpaces: req.insertSpaces,
                 // Stryker disable next-line ConditionalExpression: the spread is about payload cleanliness, the RPC JSON transport drops `undefined` keys anyway
                 ...(req.range === undefined ? {} : { range: req.range }),
+                // Stryker disable next-line ConditionalExpression: the same payload cleanliness as `range`
+                ...(req.ranges === undefined ? {} : { ranges: req.ranges }),
             },
             [],
             { token },

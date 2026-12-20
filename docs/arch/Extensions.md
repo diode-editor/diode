@@ -564,14 +564,20 @@
   — их конструирует и читает конвертер стокового клиента.
 - **Formatting seam (#196):** `languages.registerDocumentFormattingEditProvider` /
   `registerDocumentRangeFormattingEditProvider` — ОДИН RPC `languages.provideFormattingEdits` на оба
-  вида (наличие `range` в параметрах переключает на range-провайдеры). Запрос — к провайдеру по
+  вида (наличие `range` в параметрах переключает на range-провайдеры, `ranges` — на их
+  `provideDocumentRangesFormattingEdits`; есть ли он у провайдера, субпроцесс сообщает флагом
+  `supportRanges` при регистрации, как `$registerRangeFormattingSupport` эталона, и только тогда у прокси
+  в реестре ядра появляется этот метод). Запрос — к провайдеру по
   handle; `[]` — менять нечего/сбой/таймаут, иначе — wire-правки текста (`IWireEditorEdit`, общие с
   `editor.applyEdit`). Выбор форматтера — в ядре (`editor/contrib/format`): документный по score,
   без него — range-провайдер полным диапазоном; нет ни того ни другого — «нет форматтера» без RPC.
   Реестры — `ILanguageFeaturesService.documentFormattingEditProvider` /
   `documentRangeFormattingEditProvider` (типы `editor/common/languages/iFormattingSource.ts`);
   потребитель — команды `editor.action.formatDocument` (Shift+Alt+F, на legacy — Ctrl+K Ctrl+E) /
-  `formatSelection` (Ctrl+K Ctrl+F) в `contrib/format/browser/formatActions.ts`: без форматтера —
+  `formatSelection` (Ctrl+K Ctrl+F) в `contrib/format/browser/formatActions.ts`. Format Selection —
+  по всем выделениям (#1438, `formatRanges` = `formatDocumentRangesWithProvider` эталона): сортировка и
+  слияние пересекающихся/соприкасающихся, один вызов multi-range или по вызову на диапазон со слиянием
+  и пересчётом диапазонов, чьи правки пересеклись; без `computeMoreMinimalEdits` эталона. Без форматтера —
   transient-notice в статус-баре (своего beautifier нет намеренно), правки — одним undoable-батчем,
   устаревший ответ (текст/вкладка сменились за время RPC) отбрасывается.
 - **Code-actions seam (#196):** `languages.registerCodeActionsProvider` — два RPC:

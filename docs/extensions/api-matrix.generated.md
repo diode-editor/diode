@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1548 |
+| ok | 1549 |
 | A | 4 |
-| B | 95 |
+| B | 94 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 273 |
+| test | 274 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -946,7 +946,7 @@ Proposed API or a false hit: class X when real.
 | `DocumentPasteTriggerKind.Automatic` | B |  | 0 | 0 |  |
 | `DocumentPasteTriggerKind.PasteAs` | B |  | 0 | 0 |  |
 | `DocumentRangeFormattingEditProvider.provideDocumentRangeFormattingEdits` | ok |  | 0 | 0 |  |
-| `DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits` | B |  | 0 | 0 |  |
+| `DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits` | ok | yes | 0 | 0 |  |
 | `DocumentRangeSemanticTokensProvider.onDidChangeSemanticTokens` | ok |  | 0 | 0 |  |
 | `DocumentRangeSemanticTokensProvider.provideDocumentRangeSemanticTokens` | ok |  | 0 | 0 |  |
 | `DocumentSemanticTokensProvider.onDidChangeSemanticTokens` | ok |  | 0 | 0 |  |

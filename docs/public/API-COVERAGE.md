@@ -68,7 +68,7 @@ editor; drag-and-drop and paste edits are not declared, and some providers are p
 | `registerRenameProvider` | ✅ | `prepareRename` (both response forms), edits across all affected files as one undo step; the new name is asked for in an input box, there is no inline rename widget |
 | `registerSignatureHelpProvider` | ✅ | both registration overloads |
 | `registerDocumentFormattingEditProvider` | ✅ | `editor.defaultFormatter` picks the provider; without it the first one formats instead of asking, and there is no Format Document With picker |
-| `registerDocumentRangeFormattingEditProvider` | ✅ | the multi-range `provideDocumentRangesFormattingEdits` is not active |
+| `registerDocumentRangeFormattingEditProvider` | ✅ | Format Selection formats every selection (an empty one is its whole line), overlapping and touching ones merged; a provider with `provideDocumentRangesFormattingEdits` gets them all in one call, otherwise one call per range, and ranges whose edits clash are merged and formatted anew, as in VS Code. The edits are applied as returned, without VS Code's minimal-edit pass; Format Modified Lines and `editor.formatOnSaveMode: modifications` are not supported |
 | `registerCodeActionsProvider` | ✅ | quickfix, organize imports, fix all; `CodeAction.disabled` as in VS Code (hidden from Quick Fix, auto-apply names the reason); Quick Fix asks with the exact selection and, with no quick fix there, at the nearest diagnostic on the line; there is no lightbulb indicator |
 | `registerFoldingRangeProvider` | ✅ | |
 | `registerSelectionRangeProvider` | ✅ | Expand/Shrink Selection; provider steps are merged with the built-in ones (word, subword, line, document); `vscode.executeSelectionRangeProvider` is not exposed |
@@ -468,7 +468,6 @@ reason: everything is declared and implemented, but `save` is a 🟡 stub.
 | `QuickPickItem` | 8/9 | `iconPath`. `buttons` is declared but not drawn: `onDidTriggerItemButton` never fires |
 | `QuickPickOptions` | 4/8 | `matchOnDescription`, `matchOnDetail`, `prompt`, `ignoreFocusOut` |
 | `InputBoxOptions` | 7/8 | `ignoreFocusOut` |
-| `DocumentRangeFormattingEditProvider` | 1/2 | `provideDocumentRangesFormattingEdits` |
 | `LanguageStatusItem` | 9/10 | `accessibilityInformation` |
 | `DataTransferFile` | 3/3 | — (declared for `createFile({ contents })`; there is no drag-and-drop, so such `contents` is ignored) |
 

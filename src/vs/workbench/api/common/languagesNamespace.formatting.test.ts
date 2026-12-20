@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type * as vscode from "vscode";
 
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
@@ -58,7 +58,7 @@ describe("LanguagesNamespace — formatting providers", () => {
         } as unknown as vscode.DocumentRangeFormattingEditProvider);
         expect(stub.notifies.filter((n) => n.method === "languages.register").map((n) => n.params)).toEqual([
             { handle: 0, kind: "formatting", selector: [{ language: "typescript" }] },
-            { handle: 1, kind: "rangeFormatting", selector: [{ language: "python" }] },
+            { handle: 1, kind: "rangeFormatting", selector: [{ language: "python" }], supportRanges: false },
         ]);
 
         doc.dispose();
@@ -358,5 +358,105 @@ describe("languages.register carries the registering extension", () => {
             ["formatting", "acme.fmt"],
             ["rangeFormatting", "acme.fmt"],
         ]);
+    });
+});
+
+describe("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits] multi-range formatting", () => {
+    const SELECTIONS = [
+        { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } },
+        { start: { line: 1, character: 2 }, end: { line: 1, character: 7 } },
+    ];
+
+    it("[api:languages.registerDocumentRangeFormattingEditProvider] tells the core whether the provider has the method", () => {
+        const { ctx, stub } = makeCtx();
+        const { languages } = createLanguagesNamespace(ctx);
+        languages.registerDocumentRangeFormattingEditProvider("*", { provideDocumentRangeFormattingEdits: () => [] });
+        languages.registerDocumentRangeFormattingEditProvider("*", {
+            provideDocumentRangeFormattingEdits: () => [],
+            provideDocumentRangesFormattingEdits: () => [],
+        });
+        const sent = stub.notifies
+            .filter((n) => n.method === "languages.register")
+            .map((n) => (n.params as { supportRanges?: boolean }).supportRanges);
+        expect(sent).toEqual([false, true]);
+    });
+
+    it("a ranges request goes to provideDocumentRangesFormattingEdits in one call with every range", async () => {
+        const { ctx, stub } = makeCtx();
+        const { languages } = createLanguagesNamespace(ctx);
+        const single = vi.fn(() => []);
+        const seen: { text: string; ranges: vscode.Range[]; options: vscode.FormattingOptions }[] = [];
+        languages.registerDocumentRangeFormattingEditProvider("*", {
+            provideDocumentRangeFormattingEdits: single,
+            provideDocumentRangesFormattingEdits: (doc, ranges, options) => {
+                seen.push({ text: doc.getText(), ranges, options });
+                return [new TextEdit(new Range(0, 5, 0, 7), " "), new TextEdit(new Range(1, 5, 1, 6), "")];
+            },
+        });
+
+        const result = await stub.callRequest(
+            "languages.provideFormattingEdits",
+            requestParams({ ranges: SELECTIONS }),
+        );
+        expect(result).toEqual([
+            WIRE_EDIT,
+            { range: { start: { line: 1, character: 5 }, end: { line: 1, character: 6 } }, text: "" },
+        ]);
+        expect(seen).toEqual([
+            {
+                text: TEXT,
+                ranges: [new Range(0, 0, 0, 5), new Range(1, 2, 1, 7)],
+                options: { tabSize: 2, insertSpaces: true },
+            },
+        ]);
+        expect(single).not.toHaveBeenCalled();
+    });
+
+    it("a ranges request to a provider without the method, or to a document provider, is an empty answer", async () => {
+        const { ctx, stub } = makeCtx();
+        const { languages } = createLanguagesNamespace(ctx);
+        // Nothing is called, so nothing fails: no "failed" line on stderr either.
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        onTestFinished(() => {
+            errors.mockRestore();
+        });
+        const provide = vi.fn(() => [new TextEdit(new Range(0, 5, 0, 7), " ")]);
+        languages.registerDocumentRangeFormattingEditProvider("*", { provideDocumentRangeFormattingEdits: provide }); // 0
+        languages.registerDocumentFormattingEditProvider("*", { provideDocumentFormattingEdits: provide }); // 1
+        for (const handle of [0, 1, 7]) {
+            expect(
+                await stub.callRequest(
+                    "languages.provideFormattingEdits",
+                    requestParams({ handle, ranges: SELECTIONS }),
+                ),
+            ).toEqual([]);
+        }
+        expect(provide).not.toHaveBeenCalled();
+        expect(errors).not.toHaveBeenCalled();
+    });
+
+    it("a failure is an empty answer, written to stderr under the method's name", async () => {
+        const errors: string[] = [];
+        const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+            errors.push(args.map(String).join(" "));
+        });
+        try {
+            const { ctx, stub } = makeCtx();
+            const { languages } = createLanguagesNamespace(ctx);
+            languages.registerDocumentRangeFormattingEditProvider("*", {
+                provideDocumentRangeFormattingEdits: () => [],
+                provideDocumentRangesFormattingEdits: () => {
+                    throw new Error("ranges boom");
+                },
+            });
+            expect(
+                await stub.callRequest("languages.provideFormattingEdits", requestParams({ ranges: SELECTIONS })),
+            ).toEqual([]);
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toContain("provideDocumentRangesFormattingEdits failed");
+            expect(errors[0]).toContain("ranges boom");
+        } finally {
+            spy.mockRestore();
+        }
     });
 });
