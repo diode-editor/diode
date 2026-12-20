@@ -1,5 +1,4 @@
 import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
-import { HFlexElement } from "@tuidom/elements/layout/hFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +9,7 @@ import {
     statusSegments,
     statusTexts,
 } from "./statusBarComponent.testUtils.ts";
+import { StatusBarRowElement } from "./statusBarRowElement.ts";
 
 describe("StatusBarComponent", () => {
     let savedEnv: NodeJS.ProcessEnv;
@@ -31,9 +31,9 @@ describe("StatusBarComponent", () => {
         process.env = savedEnv;
     });
 
-    it("view is the composed flex row with the statusBar id", () => {
+    it("view is the status bar row with the statusBar id", () => {
         const { component } = createStatusBarHarness();
-        expect(component.view).toBeInstanceOf(HFlexElement);
+        expect(component.view).toBeInstanceOf(StatusBarRowElement);
         expect(component.view.id).toBe("statusBar");
     });
 

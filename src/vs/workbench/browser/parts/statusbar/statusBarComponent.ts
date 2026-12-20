@@ -1,11 +1,7 @@
 import type { TUIContextMenuEvent, TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { TUIStyle } from "@tuidom/core/dom/styles/tuiStyle";
-import { TUIElement } from "@tuidom/core/dom/tuiElement";
-import { FillerElement } from "@tuidom/elements/layout/fillerElement";
-import type { HFlexChildSize } from "@tuidom/elements/layout/hFlexElement";
-import { HFlexElement, hflexFill, hflexFit, hflexFixed } from "@tuidom/elements/layout/hFlexElement";
+import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
-import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
 import { CHECKED_ICON } from "../../../../platform/actions/common/menuRegistry.ts";
 import type { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
@@ -22,6 +18,8 @@ import { Component } from "../../component.ts";
 
 import type { StatusBarHover } from "./statusBarHover.ts";
 import { StatusBarHoverDIToken } from "./statusBarHover.ts";
+import { StatusBarItemLabel } from "./statusBarItemLabel.ts";
+import { StatusBarRowElement } from "./statusBarRowElement.ts";
 
 export const StatusBarComponentDIToken = token<StatusBarComponent>("StatusBarComponent");
 
@@ -55,17 +53,10 @@ const KIND_STYLES: Readonly<Record<StatusBarEntryKind, ReturnType<typeof kindSty
 export class StatusBarComponent extends Component {
     public static dependencies = [StatusBarServiceDIToken, ContextMenuServiceDIToken, StatusBarHoverDIToken] as const;
 
-    public readonly view: HFlexElement;
+    public readonly view: StatusBarRowElement;
 
-    /**
-     * The right padding is not just spacing: the renderer never writes the bottom-right terminal cell
-     * (hardware scroll, see terminalRenderer), so this keeps the last segment's characters out of it.
-     */
-    private readonly padLeft = new FillerElement();
-    private readonly padRight = new FillerElement();
-    private readonly centerFill = new FillerElement();
-    private readonly leftLabels: TextLabelElement[] = [];
-    private readonly rightLabels: TextLabelElement[] = [];
+    private readonly leftLabels: StatusBarItemLabel[] = [];
+    private readonly rightLabels: StatusBarItemLabel[] = [];
     private currentLeft: readonly IStatusBarEntry[] = [];
     private currentRight: readonly IStatusBarEntry[] = [];
 
@@ -76,7 +67,7 @@ export class StatusBarComponent extends Component {
     ) {
         super();
         this.register(hover);
-        this.view = new HFlexElement();
+        this.view = new StatusBarRowElement();
         this.view.id = "statusBar";
         this.updateStyle();
         this.register(
@@ -122,19 +113,18 @@ export class StatusBarComponent extends Component {
         });
 
         if (structureChanged) {
-            this.rebuildChildren();
+            this.view.setItems(this.leftLabels.slice(0, left.length), this.rightLabels.slice(0, right.length));
         }
         this.hover.sync((label) => this.entryOfLabel(label));
     }
 
     /**
-     * The text is compared here (the style setter already skips equal values), otherwise every cursor
+     * An equal text is skipped (as the style setter skips equal values), otherwise every cursor
      * move would mark the label dirty. The id follows the entry, not the pool index; dots are replaced
      * with dashes because inspector/e2e selectors don't support them (same as `ViewsService`).
      */
-    private syncLabel(label: TextLabelElement, entry: IStatusBarEntry): void {
-        const text = ` ${entry.text} `;
-        if (label.getText() !== text) label.setText(text);
+    private syncLabel(label: StatusBarItemLabel, entry: IStatusBarEntry): void {
+        label.setEntryText(entry.text);
         const clickable = entry.onClick !== undefined;
         // No color is `fg: undefined`, which inherits the bar's foreground.
         label.style =
@@ -149,10 +139,10 @@ export class StatusBarComponent extends Component {
      * needs no rebinding. Only the LEFT button runs the command: a right click asks for the visibility
      * menu and must not, say, check out a branch. Any button pressed on the entry closes its tooltip.
      */
-    private ensureLabels(pool: TextLabelElement[], side: "left" | "right", count: number): void {
+    private ensureLabels(pool: StatusBarItemLabel[], side: "left" | "right", count: number): void {
         while (pool.length < count) {
             const index = pool.length;
-            const label = new TextLabelElement("");
+            const label = new StatusBarItemLabel();
             // A pooled label past the end of the snapshot shows no entry.
             const entry = (): IStatusBarEntry | undefined =>
                 (side === "left" ? this.currentLeft : this.currentRight).at(index);
@@ -172,30 +162,6 @@ export class StatusBarComponent extends Component {
             });
             pool.push(label);
         }
-    }
-
-    /**
-     * No separators: segments are spaced by their own edge spaces. Every column is covered by a child,
-     * so the background gets painted without HFlex needing its own render.
-     */
-    private rebuildChildren(): void {
-        const children: TUIElement[] = [];
-        const push = (element: TUIElement, width: HFlexChildSize): void => {
-            element.layoutStyle = { width, height: 1 };
-            children.push(element);
-        };
-
-        push(this.padLeft, hflexFixed(1));
-        this.currentLeft.forEach((_, i) => {
-            push(this.leftLabels[i], hflexFit());
-        });
-        push(this.centerFill, hflexFill());
-        this.currentRight.forEach((_, i) => {
-            push(this.rightLabels[i], hflexFit());
-        });
-        push(this.padRight, hflexFixed(1));
-
-        this.view.replaceChildren(children);
     }
 
     /**

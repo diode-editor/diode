@@ -104,6 +104,17 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Long Long") && t.includes("…"), { timeoutMs: 5000 });
         await editor.capture("truncated");
 
+        // The limit is 40% of the terminal, not a character count: on 200 columns the item takes 80 of them.
+        await editor.resize(200, 24);
+        await editor.waitForText((t) => t.includes(`${"Long ".repeat(15)}Lo…`), { timeoutMs: 5000 });
+        await editor.capture("truncated-wide");
+        // On 80 columns the bar overflows: the right group loses its leftmost items whole, the long one among them.
+        await editor.resize(80, 24);
+        await editor.waitForText((t) => !t.includes("Long Long") && t.includes("Edge"), { timeoutMs: 5000 });
+        await editor.capture("overflow-narrow");
+        await editor.resize(120, 24);
+        await editor.waitForText((t) => t.includes("Long Long"), { timeoutMs: 5000 });
+
         await runCommand(editor, "Status Bar Demo: Dispose");
         await editor.waitForText((t) => !t.includes("Long Long"), { timeoutMs: 5000 });
         await editor.capture("disposed");

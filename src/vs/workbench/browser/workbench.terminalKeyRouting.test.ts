@@ -1,4 +1,3 @@
-import type { HFlexElement } from "@tuidom/elements/layout/hFlexElement";
 import { TerminalViewElement } from "@tuidom/elements/terminal/terminalViewElement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +10,7 @@ import { type IUserKeybindingRule, UserKeybindingsDIToken } from "../../platform
 import { type TerminalService, TerminalServiceDIToken } from "../contrib/terminal/browser/terminalService.ts";
 
 import { statusTexts } from "./parts/statusbar/statusBarComponent.testUtils.ts";
+import type { StatusBarRowElement } from "./parts/statusbar/statusBarRowElement.ts";
 
 const TOGGLE_TERMINAL = "workbench.action.terminal.toggleTerminal";
 const TOGGLE_SIDEBAR = "workbench.action.toggleSidebarVisibility";
@@ -60,7 +60,7 @@ describe("Workbench — keys in the focused terminal go to the shell, like VS Co
     const menuOpen = (): boolean => h.testApp.querySelector("PopupMenuElement") !== null;
     const quickOpenShown = (): boolean => h.testApp.root.overlayLayer.hasVisibleItems();
     const terminalFocused = (): boolean => h.testApp.focusedElement instanceof TerminalViewElement;
-    const hints = (): string[] => statusTexts(h.testApp.querySelector("#statusBar") as HFlexElement);
+    const hints = (): string[] => statusTexts(h.testApp.querySelector("#statusBar") as StatusBarRowElement);
 
     describe("default settings: workbench shortcuts go to the shell", () => {
         it("Ctrl+B is ^B in the shell, the sidebar stays", () => {

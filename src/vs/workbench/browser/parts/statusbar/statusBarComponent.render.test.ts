@@ -39,7 +39,7 @@ describe("StatusBarComponent — frame", () => {
 
     it("padding at the edges, left segments on the left, right ones pushed to the right edge", () => {
         const line = renderLine(62);
-        // 1 (padL) + left segment + centerFill + right group + 1 (padR) = 62.
+        // 1 (padding) + left segment + gap + right group + 1 (padding) = 62.
         const fill = " ".repeat(62 - 1 - LEFT_TEXT.length - RIGHT_TEXT.length - 1);
         expect(line).toBe(` ${LEFT_TEXT}${fill}${RIGHT_TEXT} `);
     });
@@ -60,9 +60,9 @@ describe("StatusBarComponent — frame", () => {
         }
     });
 
-    it("when width runs out the right group loses its alignment and is clipped by the screen edge", () => {
+    it("when width runs out the right group drops its leftmost segments whole, never runs past the edge", () => {
         const line = renderLine(30);
-        // centerFill collapses to 0; the tail runs past the edge and is clipped.
-        expect(line).toBe(` ${LEFT_TEXT}${RIGHT_TEXT} `.slice(0, 30));
+        // 28 columns between the paddings: " legacy " takes 8, " LF  plaintext " 15; " UTF-8 " does not fit.
+        expect(line).toBe(` ${LEFT_TEXT}      LF  plaintext  `);
     });
 });

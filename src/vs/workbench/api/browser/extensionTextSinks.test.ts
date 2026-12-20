@@ -142,7 +142,7 @@ const STATUS_BAR_ITEM: Readonly<Record<TextFields<IWireStatusBarItem>, IFieldPol
     id: { policy: "internal", why: "status bar entry key (the host adds its own prefix to it)" },
     text: {
         policy: "icons",
-        why: "`StatusBarItem.text`: d.ts literally shows `My text $(icon-name)`. Substitution happens BEFORE the 24-char truncation, otherwise markup would eat the meaning",
+        why: "`StatusBarItem.text`: d.ts literally shows `My text $(icon-name)`. The bar cuts the substituted text, so markup does not eat the width",
     },
     name: {
         policy: "icons",

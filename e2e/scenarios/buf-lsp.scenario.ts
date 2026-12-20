@@ -26,7 +26,8 @@ export default defineScenario({
     open: [sampleDir, mainFile],
     installVsix: ["bufbuild.vscode-buf"],
     network: true,
-    cols: 100,
+    // Wide enough for the whole status bar: the F12 step reads "Ln 7,", which a narrow bar hides first.
+    cols: 140,
     rows: 28,
     // Extension host scenarios run a subprocess and a native server: Linux only.
     skipOn: ["win32", "darwin"],
