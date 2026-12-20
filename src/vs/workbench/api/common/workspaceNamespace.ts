@@ -798,7 +798,9 @@ export function createWorkspace(
             return registry.all().filter((document) => !document.isClosed);
         },
 
-        fs: createFileSystemNamespace(ctx.disk.fs, fsProviders),
+        fs: createFileSystemNamespace(ctx.disk.fs, fsProviders, async (scheme) => {
+            await rpc.request("workspace.fs.activateProvider", { scheme });
+        }),
 
         registerFileSystemProvider: (
             scheme: string,

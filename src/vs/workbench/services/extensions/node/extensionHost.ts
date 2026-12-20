@@ -424,7 +424,11 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             this.logger,
             options.icons,
         );
-        this.fileSystem = this.register(new FileSystemCustomer(options.fileWatcher ?? NULL_EXTENSION_FILE_WATCHER));
+        this.fileSystem = this.register(
+            new FileSystemCustomer(options.fileWatcher ?? NULL_EXTENSION_FILE_WATCHER, (event) =>
+                this.activateByEvent(event),
+            ),
+        );
         this.terminals = new TerminalCustomer(
             options.terminalSink,
             options.terminalProfileSink,

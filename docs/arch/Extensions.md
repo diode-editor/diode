@@ -1651,7 +1651,10 @@
   провайдер ещё раз; схема с провайдером не ждёт ничего. До старта хоста ожидание держит барьер `ExtensionService`.
   Открытие ресурса (`EditorService.openUri`, `openDiffPair`, `workspace.openTextDocument` субпроцесса через
   `workspace.openTextDocument` главной стороны) идёт порядком `TextModelResolverService`: провайдер ФС → content
-  provider → активация и одна повторная попытка; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
+  provider → активация и одна повторная попытка. `workspace.fs` субпроцесса на схеме без своего провайдера
+  (`fileSystemNamespace.ts`, `backendOf`) шлёт `workspace.fs.activateProvider`; `FileSystemCustomer` отвечает, когда
+  `ExtensionHost.activateByEvent("onFileSystem:<scheme>")` осел (провайдер к этому времени уже зарегистрирован в том же
+  субпроцессе), и субпроцесс ищет провайдер ещё раз — нет его или RPC упал → `Unavailable`; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
   `workspaceContains:**/.git/HEAD` прячет `files.exclude`, как и в эталоне). `onLanguage:<id>` — владелец сигнала сервис языков (как
   `requestRichLanguageFeatures` эталона): `TextFileModel` зовёт
   `ILanguageService.requestLanguageFeatures(id)`, когда у документа появляется язык (новая модель,
