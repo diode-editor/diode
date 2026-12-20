@@ -8410,5 +8410,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-20-ef1519680c77.json",
+    "generatedAt": "2026-12-20T17:23:28.974Z",
+    "commit": "ef1519680c77",
+    "binaryVersion": "nightly-ef15196",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
