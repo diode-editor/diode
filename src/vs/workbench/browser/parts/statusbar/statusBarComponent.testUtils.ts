@@ -1,5 +1,4 @@
 import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
-import type { MouseToken } from "@tuidom/core/input/rawTerminalToken";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import type { HFlexElement, HFlexLayoutStyle } from "@tuidom/elements/layout/hFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
@@ -173,21 +172,6 @@ export function segmentCells(view: HFlexElement, text: string): number[] {
     const label = segmentLabel(view, text);
     const start = label.globalPosition.x;
     return Array.from({ length: label.layoutSize.width }, (_, i) => start + i);
-}
-
-/** A mouse move onto screen column `x` of row `y`: mouse tokens are 1-based, screen coordinates 0-based. */
-export function mouseMove(x: number, y = 0): MouseToken {
-    return {
-        kind: "mouse",
-        button: "none",
-        x: x + 1,
-        y: y + 1,
-        action: "move",
-        shiftKey: false,
-        altKey: false,
-        ctrlKey: false,
-        raw: "",
-    };
 }
 
 export function clickSegment(view: HFlexElement, text: string): void {

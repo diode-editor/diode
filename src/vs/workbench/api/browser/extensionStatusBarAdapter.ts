@@ -63,16 +63,10 @@ function knownColor(color: string | number | undefined, themeColors: IThemeColor
 }
 
 /** Upstream `ExtensionsStatusbarItems.setOrUpdateEntry`: any other background is dropped. */
-function kindOf(backgroundColor: unknown): StatusBarEntryKind | undefined {
-    switch (themeColorIdOf(backgroundColor)) {
-        case "statusBarItem.errorBackground":
-            return "error";
-        case "statusBarItem.warningBackground":
-            return "warning";
-        default:
-            return undefined;
-    }
-}
+const KIND_OF_BACKGROUND: ReadonlyMap<string | undefined, StatusBarEntryKind> = new Map([
+    ["statusBarItem.errorBackground", "error"],
+    ["statusBarItem.warningBackground", "warning"],
+]);
 
 function entryFields(
     item: IWireStatusBarItem,
@@ -94,7 +88,7 @@ function entryFields(
         // Always present: an update without a color must clear the previous one.
         color: knownColor(cellColorOf(item.color), themeColors),
         // Always present too: removing the background brings the item's own color back.
-        kind: kindOf(item.backgroundColor),
+        kind: KIND_OF_BACKGROUND.get(themeColorIdOf(item.backgroundColor)),
         // An update without a tooltip must clear the previous one. The bar renders the icons.
         tooltip: item.tooltip,
         // The name is the item's caption in the bar's visibility menu, also a label.

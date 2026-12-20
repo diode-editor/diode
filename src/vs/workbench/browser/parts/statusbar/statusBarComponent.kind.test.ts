@@ -2,12 +2,13 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TestApp } from "@tuidom/testing/TestApp";
 import { describe, expect, it } from "vitest";
 
+import { mouse } from "../../../../../TestUtils/statusBarHoverHarness.ts";
 import { computeThemeVars } from "../../../../platform/theme/browser/themeStyleVars.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import type { IStatusBarEntry } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkModernTheme } from "../../../services/themes/common/themes/darkModern.ts";
 
-import { createStatusBarHarness, mouseMove, segmentCells } from "./statusBarComponent.testUtils.ts";
+import { createStatusBarHarness, segmentCells } from "./statusBarComponent.testUtils.ts";
 
 /** Hover colors of their own, so a kind's hover can't pass for the plain `statusBarItem.hover*`. */
 const vars = computeThemeVars(
@@ -66,7 +67,7 @@ describe("StatusBarComponent — an entry's error/warning kind", () => {
         for (const kind of KINDS) {
             const { app, cells } = setup({ kind, onClick: () => undefined });
 
-            app.backend.simulateMouse(mouseMove(cells[1]));
+            app.backend.simulateMouse(mouse(cells[1], 0));
             app.render();
 
             for (const x of cells) {
@@ -79,7 +80,7 @@ describe("StatusBarComponent — an entry's error/warning kind", () => {
     it("an inert error entry keeps its background under the mouse", () => {
         const { app, cells } = setup({ kind: "error" });
 
-        app.backend.simulateMouse(mouseMove(cells[1]));
+        app.backend.simulateMouse(mouse(cells[1], 0));
         app.render();
 
         expect(app.backend.getBgAt(new Point(cells[1], 0))).toBe(vars["statusBarItem.errorBackground"]);

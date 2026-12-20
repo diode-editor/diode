@@ -26,7 +26,6 @@ import {
 import { createMessageApi } from "./messageNamespace.ts";
 import { createQuickInputApi } from "./quickInputNamespace.ts";
 import type { AsRelativePath } from "./quickInputResource.ts";
-import { themeColorIdOf } from "./serializedColor.ts";
 import { createStatusBarMessage } from "./statusBarMessage.ts";
 import { createTerminalNamespace, type ITerminalNamespace } from "./terminalNamespace.ts";
 import { TextEditorRevealType } from "./textEditorRevealType.ts";
@@ -106,7 +105,7 @@ function slugify(name: string, fallback: string): string {
  * Upstream `ExtHostStatusBarEntry.ALLOWED_BACKGROUND_COLORS`. Upstream also puts the paired foreground in place of
  * `color`; here the bar paints an error/warning item with its kind's colors whatever `color` says, so it is not sent.
  */
-const ALLOWED_STATUS_BAR_BACKGROUNDS: ReadonlySet<string | undefined> = new Set([
+const ALLOWED_STATUS_BAR_BACKGROUNDS: ReadonlySet<string> = new Set([
     "statusBarItem.errorBackground",
     "statusBarItem.warningBackground",
 ]);
@@ -901,7 +900,10 @@ export function createWindowNamespace(
             },
             // Upstream setter: a color other than the error/warning background is dropped, the bar ignores it.
             set backgroundColor(value: vscode.ThemeColor | undefined) {
-                const allowed = ALLOWED_STATUS_BAR_BACKGROUNDS.has(themeColorIdOf(serializeColor(value)));
+                // An object with an id, as upstream; not via `themeColorIdOf`: it would pull color parsing into the
+                // extension host chunk, over its budget of modules shared with the main bundle.
+                const id = (value as { id?: unknown } | null | undefined)?.id;
+                const allowed = typeof id === "string" && ALLOWED_STATUS_BAR_BACKGROUNDS.has(id);
                 backgroundColor = allowed ? value : undefined;
                 push();
             },
