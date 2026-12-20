@@ -397,6 +397,18 @@ describe("OutputService: a plain channel's text", () => {
         service.dispose();
     });
 
+    it("text of exactly the limit stays; one character more drops the oldest line whole, not a cut of it", () => {
+        const service = textService();
+        const long = `${"a".repeat(MAX_TEXT_CHANNEL_LENGTH - 1)}\n`;
+
+        service.appendText("build", long);
+        expect(service.renderChannel("build")).toBe(long);
+        service.appendText("build", "b\n");
+
+        expect(service.renderChannel("build")).toBe("b\n");
+        service.dispose();
+    });
+
     it("the language is the channel's own, otherwise the log grammar", () => {
         const service = textService();
 

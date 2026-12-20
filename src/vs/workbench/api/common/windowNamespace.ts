@@ -1022,6 +1022,7 @@ export function createWindowNamespace(
                 id: prefix + slugifyChannelName(name) + (isLog ? ".log" : ""),
                 name,
                 isLog,
+                // Stryker disable next-line ConditionalExpression: `true` gives a `{ log: true }` channel its options object as the language, which such a channel never sends, so the mutant is equivalent
                 ...(typeof languageIdOrOptions === "string" ? { languageId: languageIdOrOptions } : {}),
                 windowLogLevel,
             });

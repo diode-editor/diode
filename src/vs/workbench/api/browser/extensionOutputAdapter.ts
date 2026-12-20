@@ -51,13 +51,10 @@ export class ExtensionOutputAdapter implements IOutputSink {
     }
 
     private register(channel: string, label: string, languageId: string | undefined): void {
+        // Stryker disable next-line ConditionalExpression: the registry ignores a repeat registration, so the mutant is equivalent; the check only spares rendering the label on every write
         if (this.channels.has(channel)) return;
         this.channels.add(channel);
-        this.registry.registerChannel({
-            id: channel,
-            label: this.icons.renderCodicons(label),
-            ...(languageId !== undefined ? { languageId } : {}),
-        });
+        this.registry.registerChannel({ id: channel, label: this.icons.renderCodicons(label), languageId });
     }
 
     private loggerFor(channel: string, label: string): ILogger {
