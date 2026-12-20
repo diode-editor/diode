@@ -36,6 +36,14 @@
             {
                 "command": "outputDemo.hide",
                 "title": "Output Demo: Hide X"
+            },
+            {
+                "command": "outputDemo.build",
+                "title": "Output Demo: Start Build"
+            },
+            {
+                "command": "outputDemo.buildDone",
+                "title": "Output Demo: Finish Build"
             }
         ]
     }

@@ -5,6 +5,7 @@ import {
     parseWireOutputAppend,
     parseWireOutputChannel,
     parseWireOutputShow,
+    parseWireOutputWrite,
     parseWireProgressEnd,
     parseWireProgressReport,
     parseWireProgressStart,
@@ -85,6 +86,30 @@ describe("hostWireParsers — output.*", () => {
         expect(parseWireOutputAppend({ ...line, level: "fatal" })).toBeNull();
         expect(parseWireOutputAppend({ ...line, level: 2 })).toBeNull();
         expect(parseWireOutputAppend({ ...line, value: 5 })).toBeNull();
+    });
+
+    it("write: a valid piece of text passes as is, an empty one too", () => {
+        const text = { channel: "extensions.a", label: "A", languageId: "Log", value: "Compiling" };
+        expect(parseWireOutputWrite(text)).toStrictEqual(text);
+        expect(parseWireOutputWrite({ ...text, value: "" })).toStrictEqual({ ...text, value: "" });
+    });
+
+    it("write: foreign envelope → null", () => {
+        const text = { channel: "extensions.a", label: "A", languageId: "Log", value: "Compiling" };
+        expect(parseWireOutputWrite(null)).toBeNull();
+        expect(parseWireOutputWrite({ ...text, channel: "" })).toBeNull();
+        expect(parseWireOutputWrite({ ...text, label: "" })).toBeNull();
+        expect(parseWireOutputWrite({ ...text, label: 1 })).toBeNull();
+        expect(parseWireOutputWrite({ ...text, languageId: "" })).toBeNull();
+        expect(parseWireOutputWrite({ ...text, languageId: 1 })).toBeNull();
+        expect(parseWireOutputWrite({ ...text, value: 5 })).toBeNull();
+    });
+
+    it("show: the language passes when it is a non-empty string", () => {
+        const show = { channel: "extensions.a", label: "A" };
+        expect(parseWireOutputShow({ ...show, languageId: "json" })).toStrictEqual({ ...show, languageId: "json" });
+        expect(parseWireOutputShow({ ...show, languageId: "" })).toStrictEqual(show);
+        expect(parseWireOutputShow({ ...show, languageId: 1 })).toStrictEqual(show);
     });
 
     it("show: channel and label, extras are not carried over", () => {

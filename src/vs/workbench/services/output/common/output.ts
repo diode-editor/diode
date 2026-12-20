@@ -4,6 +4,7 @@ import type { LogEntry } from "../../../../platform/log/common/iLogService.ts";
 
 export const OUTPUT_VIEW_ID = "workbench.panel.output";
 
+/** Log-format channels (`time [level] text`): the stock `log` grammar colors the level. */
 export const OUTPUT_LANGUAGE_ID = "log";
 
 /** `output:<id>`, as in VS Code. */
@@ -13,6 +14,8 @@ export const OUTPUT_URI_SCHEME = "output";
 export interface IOutputChannelDescriptor {
     readonly id: string;
     readonly label: string;
+    /** The view's language; without it, {@link OUTPUT_LANGUAGE_ID}. */
+    readonly languageId?: string;
 }
 
 /**

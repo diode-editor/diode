@@ -1,6 +1,9 @@
 "use strict";
 
-/** Channel X gets three lines on activation; the commands clear, replace and hide it. Y is another channel to show. */
+/**
+ * Channel X gets three lines on activation; the commands clear, replace and hide it. Y is another channel to show.
+ * "Build" writes a half line, shows the channel, then ends it: a plain channel shows the text as written.
+ */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
 
@@ -17,6 +20,16 @@ exports.activate = function activate(context) {
         "outputDemo.next": () => x.appendLine("next"),
         "outputDemo.replace": () => x.replace("only"),
         "outputDemo.hide": () => x.hide(),
+        "outputDemo.build": () => {
+            x.clear();
+            x.append("Compiling...");
+            x.show();
+        },
+        "outputDemo.buildDone": () => {
+            x.append(" done");
+            x.appendLine("");
+            x.appendLine("2 errors");
+        },
     };
     context.subscriptions.push(x, y);
     for (const [id, run] of Object.entries(commands)) {

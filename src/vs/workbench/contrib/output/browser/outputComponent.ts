@@ -16,7 +16,7 @@ import type { IEditorService } from "../../../services/editor/common/editorServi
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import { OUTPUT_LANGUAGE_ID, OUTPUT_URI_SCHEME, OUTPUT_VIEW_ID } from "../../../services/output/common/output.ts";
 import type { OutputService } from "../../../services/output/common/outputService.ts";
-import { formatOutputLine, OutputServiceDIToken } from "../../../services/output/common/outputService.ts";
+import { OutputServiceDIToken } from "../../../services/output/common/outputService.ts";
 
 import { SwitchOutputMenu } from "./outputChannelActions.ts";
 
@@ -81,11 +81,11 @@ export class OutputComponent extends Disposable {
         // Live tail: append the line on behalf of the document owner — read-only
         // forbids user edits, but not the owner's (see SyntheticTextModel.appendContent).
         this.register(
-            this.outputService.onDidAppendToActiveChannel((entry) => {
+            this.outputService.onDidAppendToActiveChannel((text) => {
                 if (this.pane === null) return;
                 // Decide BEFORE appending: afterwards "end of document" is different.
                 const follow = this.shouldFollowTail(this.pane);
-                this.pane.model.appendContent(`${formatOutputLine(entry)}\n`);
+                this.pane.model.appendContent(text);
                 if (follow) this.revealLastLine(this.pane);
             }),
         );
@@ -115,6 +115,7 @@ export class OutputComponent extends Disposable {
         const pane = this.ensurePane();
         if (this.loadedChannelId !== channelId) {
             this.loadedChannelId = channelId;
+            pane.setLanguage(this.outputService.getLanguageId(channelId));
             pane.model.replaceContent(this.outputService.renderChannel(channelId));
         }
         this.revealLastLine(pane);

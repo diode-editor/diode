@@ -26,6 +26,7 @@ import type {
     IWireMessageItem,
     IWireOutputAppend,
     IWireOutputShow,
+    IWireOutputWrite,
     IWireProgressReport,
     IWireProgressStart,
     IWireQuickPickItem,
@@ -185,6 +186,14 @@ const OUTPUT_APPEND: Readonly<Record<TextFields<IWireOutputAppend>, IFieldPolicy
 const OUTPUT_SHOW: Readonly<Record<TextFields<IWireOutputShow>, IFieldPolicy>> = {
     channel: { policy: "internal", why: "see `output.append.channel`" },
     label: { policy: "icons", why: "see `output.append.label`: `show` registers the channel if no lines came yet" },
+    languageId: { policy: "internal", why: "see `output.write.languageId`" },
+};
+
+const OUTPUT_WRITE: Readonly<Record<TextFields<IWireOutputWrite>, IFieldPolicy>> = {
+    channel: { policy: "internal", why: "see `output.append.channel`" },
+    label: { policy: "icons", why: "see `output.append.label`: a plain channel registers on its first text" },
+    languageId: { policy: "internal", why: "the grammar id of the channel's view, never shown" },
+    value: { policy: "verbatim", why: "see `output.append.value`: a plain channel's text as written" },
 };
 
 const SHOW_MESSAGE_REQUEST: Readonly<Record<TextFields<IWireShowMessageRequest>, IFieldPolicy>> = {
@@ -222,6 +231,7 @@ const SINKS: Readonly<Record<string, IFieldPolicy>> = Object.fromEntries(
             ["window.progress.report", PROGRESS_REPORT],
             ["output.append", OUTPUT_APPEND],
             ["output.show", OUTPUT_SHOW],
+            ["output.write", OUTPUT_WRITE],
             ["window.showMessage", SHOW_MESSAGE_REQUEST],
             ["window.showMessage.item", MESSAGE_ITEM],
             ["contributes.commands", MANIFEST_FIELDS],
@@ -261,6 +271,7 @@ function outputSetup(): {
     adapter: ExtensionOutputAdapter;
     registry: OutputChannelRegistry;
     history: RingBufferSink;
+    service: OutputService;
 } {
     const logService = new LogService();
     const history = new RingBufferSink();
@@ -272,7 +283,7 @@ function outputSetup(): {
         isViewShown: () => false,
         closeView: () => undefined,
     });
-    return { adapter, registry, history };
+    return { adapter, registry, history, service: outputService };
 }
 
 function quickInputSetup(): {
@@ -422,6 +433,24 @@ const CASES: readonly ISinkCase[] = [
             const { adapter, registry } = outputSetup();
             adapter.show("extensions.demo", FEED);
             return channelLabel(registry, "extensions.demo");
+        },
+    },
+    {
+        sink: "output.write.label",
+        feed: FEED,
+        shown: () => {
+            const { adapter, registry } = outputSetup();
+            adapter.write("extensions.demo", FEED, "Log", "text");
+            return channelLabel(registry, "extensions.demo");
+        },
+    },
+    {
+        sink: "output.write.value",
+        feed: FEED,
+        shown: () => {
+            const { adapter, service } = outputSetup();
+            adapter.write("extensions.demo", "Demo", "Log", FEED);
+            return service.renderChannel("extensions.demo");
         },
     },
     {

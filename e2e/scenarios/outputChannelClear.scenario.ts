@@ -24,16 +24,16 @@ export default defineScenario({
         await palette(editor, "Output Demo: Clear X");
         await editor.waitForText((t) => !t.includes("line one") && !t.includes("line three"));
         await palette(editor, "Output Demo: Append Next");
-        await editor.waitForText((t) => t.includes("[info] next"));
+        await editor.waitForText((t) => /│\s+1\s+next\s/.test(t));
         await editor.capture("cleared-then-next");
 
         await palette(editor, "Output Demo: Replace X");
-        await editor.waitForText((t) => t.includes("[info] only") && !t.includes("[info] next"));
+        await editor.waitForText((t) => /│\s+1\s+only\s/.test(t) && !/│\s+\d+\s+next\s/.test(t));
         await editor.capture("replaced");
 
         // hide of X while Y is shown does nothing: covered by the ExtensionOutputAdapter unit test, nothing to wait for here.
         await palette(editor, "Output Demo: Hide X");
-        await editor.waitForText((t) => !t.includes("[info] only"));
+        await editor.waitForText((t) => !/│\s+1\s+only\s/.test(t));
         await editor.capture("hidden");
     },
 });
