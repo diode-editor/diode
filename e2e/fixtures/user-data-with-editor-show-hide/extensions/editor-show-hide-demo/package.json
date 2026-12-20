@@ -1,0 +1,28 @@
+{
+    "name": "editor-show-hide-demo",
+    "displayName": "Editor Show Hide Demo",
+    "description": "The deprecated TextEditor.show/hide demo: an editor kept by the extension comes back to the front and closes its tab.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": ["*"],
+    "contributes": {
+        "commands": [
+            {
+                "command": "editorShowHideDemo.keep",
+                "title": "Kept Editor: Remember Active"
+            },
+            {
+                "command": "editorShowHideDemo.show",
+                "title": "Kept Editor: Bring Back"
+            },
+            {
+                "command": "editorShowHideDemo.hide",
+                "title": "Kept Editor: Close Its Tab"
+            }
+        ]
+    }
+}
