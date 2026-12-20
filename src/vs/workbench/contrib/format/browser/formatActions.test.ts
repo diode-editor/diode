@@ -180,7 +180,7 @@ describe("editor.action.formatDocument", () => {
         expect(setup.applied).toEqual([{ edits: [EDIT], label: "Format Document" }]);
         expect(setup.notices).toEqual([]);
         expect(setup.contentListenerCount()).toBe(0);
-        // After applying there is ONE cursor at its previous place, not a cursor per
+        // After applying the cursor is at its previous place, not a cursor per
         // edit (applyEdits' multi-cursor semantics don't fit a formatter).
         expect(setup.selections()).toEqual([createSelection(0, 7, 0, 7)]);
         // The request carries the model version (not the text) and the active editor's
@@ -323,6 +323,18 @@ describe("editor.action.formatSelection", () => {
             createRange(2, 1, 2, 4),
         ]);
         expect(setup.applied).toEqual([{ edits: [EDIT, second], label: "Format Selection" }]);
+    });
+
+    it("every selection is kept after formatting, each clamped to the new text", async () => {
+        const setup = makeSetup(() => Promise.resolve([EDIT]), {
+            selections: [
+                { anchor: { line: 0, character: 3 }, active: { line: 0, character: 40 } },
+                { anchor: { line: 2, character: 1 }, active: { line: 2, character: 1 } },
+            ],
+        });
+        await formatSelectionAction.run(setup.accessor);
+        // The fake's text doesn't change: line 0 is "const  a=1;" (11 chars).
+        expect(setup.selections()).toEqual([createSelection(0, 3, 0, 11), createSelection(2, 1, 2, 1)]);
     });
 
     it("an empty selection means the whole cursor line", async () => {
