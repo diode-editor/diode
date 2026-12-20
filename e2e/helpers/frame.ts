@@ -49,6 +49,13 @@ export function fgAfterText(frame: GridSnapshot, needle: string, dx = 0): number
     return frame.cells[at.y * frame.cols + at.x + dx].fg;
 }
 
+/** Background of the cell `dx` columns after the first occurrence of `needle`; throws when `needle` is not on the frame. */
+export function bgAfterText(frame: GridSnapshot, needle: string, dx = 0): number {
+    const at = findTextCell(frame, needle);
+    if (at === null) throw new Error(`${JSON.stringify(needle)} is not on the frame`);
+    return frame.cells[at.y * frame.cols + at.x + dx].bg;
+}
+
 /** Whether exactly the `length` cells from `at` in its row are underlined, and not the cells on either side. */
 export function isRunUnderlined(frame: GridSnapshot, at: { x: number; y: number }, length: number): boolean {
     const underlined = (x: number): boolean => (frame.cells[at.y * frame.cols + x].style & StyleFlags.Underline) !== 0;

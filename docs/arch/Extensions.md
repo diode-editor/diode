@@ -970,7 +970,8 @@
 - **Пункты статус-бара:** настоящий `window.createStatusBarItem` — notify
   `window.statusBarItem.update`/`.dispose` → опция `ExtensionHost.statusBarItemSink` →
   `ExtensionStatusBarAdapter` (запись `StatusBarService` на каждый ПОКАЗАННЫЙ пункт; клик исполняет
-  команду расширения через `ICommandService`). Состояние живёт в субпроцессе, `update` несёт ПОЛНОЕ
+  команду расширения через `ICommandService`; пункт без команды записи `onClick` не получает — ни клика,
+  ни подсветки наведения, как `disabled`-лейбл эталона). Состояние живёт в субпроцессе, `update` несёт ПОЛНОЕ
   состояние (у хоста своей копии пункта нет), а непоказанный пункт в проводе не появляется вовсе. Id
   записи — `extensions.<id пункта>`, где id пункта — `<id расширения>.<свой id>` (как
   `asStatusBarItemIdentifier` эталона; владелец фиксируется при создании пункта, имя может прийти
@@ -979,8 +980,13 @@
   видимости» пережило перезапуск: скрытые id хранит `StatusBarService`), иначе `item-<счётчик>`.
   Вызов мимо оверлея (общий namespace, владельца нет) даёт id без префикса расширения. Значки
   `$(name)` в тексте подменяются глифами codicon-шрифта (см. «Значки `$(name)` в тексте расширений»
-  ниже) ДО обрезки по 24 символам — иначе разметка съела бы смысл подписи. Стабы —
-  `tooltip`/`color`/`backgroundColor`/`accessibilityInformation` (принимаются, ни на что не влияют).
+  ниже) ДО обрезки по 24 символам — иначе разметка съела бы смысл подписи. `backgroundColor` — как
+  `ALLOWED_BACKGROUND_COLORS` эталона: субпроцесс оставляет только `statusBarItem.errorBackground`/
+  `warningBackground` (иное читается обратно `undefined`); парный `*Foreground` вместо `color`, который эталон подставляет
+  в субпроцессе, у нас не шлётся — сегмент с фоном красит статус-бар цветами своего вида; адаптер переводит id в `IStatusBarEntry.kind` (`error`/`warning`, как `kind` записи эталона).
+  Полупрозрачный hover вида (Dark Modern) `themeStyleVars` заранее
+  накладывает на фон вида: в эталоне он лежит внутри пункта, а у нас движок положил бы его на фон полосы.
+  Стаб — `accessibilityInformation` (принимается, ни на что не влияет).
 - **Language Status:** настоящий `languages.createLanguageStatusItem` (`extHostLanguageStatus.ts`) —
   notify `languages.statusItem.update` (полное состояние сразу при создании и на каждое поле, как
   `$setLanguageStatus` эталона, но без отложки на тик) / `.dispose` → `LanguageStatusCustomer` →

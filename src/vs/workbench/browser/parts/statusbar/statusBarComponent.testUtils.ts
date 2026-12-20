@@ -159,12 +159,25 @@ export function statusTexts(view: HFlexElement): string[] {
     return statusSegments(view).map((segment) => segment.text);
 }
 
-export function clickSegment(view: HFlexElement, text: string): void {
+function segmentLabel(view: HFlexElement, text: string): TextLabelElement {
     const label = view
         .getChildren()
         .find((child): child is TextLabelElement => child instanceof TextLabelElement && segmentText(child) === text);
     if (!label) throw new Error(`status bar has no segment "${text}"`);
-    label.dispatchEvent(new TUIMouseEvent("click", { button: "left", screenX: 0, screenY: 0, localX: 0, localY: 0 }));
+    return label;
+}
+
+/** Screen columns of the segment, its edge spaces included: the text depends on env, so they come from layout. */
+export function segmentCells(view: HFlexElement, text: string): number[] {
+    const label = segmentLabel(view, text);
+    const start = label.globalPosition.x;
+    return Array.from({ length: label.layoutSize.width }, (_, i) => start + i);
+}
+
+export function clickSegment(view: HFlexElement, text: string): void {
+    segmentLabel(view, text).dispatchEvent(
+        new TUIMouseEvent("click", { button: "left", screenX: 0, screenY: 0, localX: 0, localY: 0 }),
+    );
 }
 
 export interface StatusBarHarness {

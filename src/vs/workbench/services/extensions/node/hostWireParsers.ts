@@ -475,8 +475,15 @@ export function parseWireStatusBarItem(raw: unknown): IWireStatusBarItem | null 
         ...(typeof p.command === "string" && p.command !== "" ? { command: p.command } : {}),
         ...(Array.isArray(p.arguments) ? { arguments: p.arguments as readonly unknown[] } : {}),
         ...colorField(p.color),
+        ...backgroundColorField(p.backgroundColor),
         ...tooltipField(p.tooltip),
     };
+}
+
+/** Only `{ $themeColor }`, as upstream's `ThemeColor`; which ids the bar honors is the adapter's call. */
+function backgroundColorField(raw: unknown): { backgroundColor?: SerializedColor } {
+    const id = themeColorIdOf(raw);
+    return id === undefined ? {} : { backgroundColor: { $themeColor: id } };
 }
 
 /** A string or `{ value: string }`; anything else is no tooltip, the item lives on. Unknown flags are dropped. */
