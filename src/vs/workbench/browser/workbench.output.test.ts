@@ -222,6 +222,44 @@ describe("Workbench — Output panel", () => {
 
         expect(frame()).toContain("diode starting");
     });
+    it("[api:window.createOutputChannel] a plain channel shows its text as written: no time or level, append continues the line", () => {
+        h.container.get(OutputChannelRegistryDIToken).registerChannel({
+            id: "extensions.build",
+            label: "Build",
+            languageId: "Log",
+        });
+        outputService().appendText("extensions.build", "Compiling...");
+        h.commands.execute(TOGGLE_OUTPUT);
+        outputService().showChannel("extensions.build");
+        expect(frame()).toMatch(/ 1 +Compiling\.\.\. +│/);
+
+        outputService().appendText("extensions.build", " done\n");
+        outputService().appendText("extensions.build", "2 errors\n");
+
+        const text = frame();
+        expect(text).toMatch(/ 1 +Compiling\.\.\. done +│/);
+        expect(text).toMatch(/ 2 +2 errors +│/);
+        expect(text).not.toContain("[info]");
+        const pane = h.container.get(EditorServiceDIToken).getActiveEditor();
+        expect(pane?.model.getText()).toBe("Compiling... done\n2 errors\n");
+    });
+
+    it("[api:window.createOutputChannel] the view takes the channel's language; a log channel goes back to the log grammar", () => {
+        h.container.get(OutputChannelRegistryDIToken).registerChannel({
+            id: "extensions.data",
+            label: "Data",
+            languageId: "json",
+        });
+        outputService().appendText("extensions.data", "{}\n");
+        h.commands.execute(TOGGLE_OUTPUT);
+        const pane = () => h.container.get(EditorServiceDIToken).getActiveEditor()!;
+
+        outputService().showChannel("extensions.data");
+        expect(pane().languageId).toBe("json");
+
+        outputService().showChannel("bootstrap");
+        expect(pane().languageId).toBe("log");
+    });
 });
 
 describe("Workbench: Output channel selector", () => {

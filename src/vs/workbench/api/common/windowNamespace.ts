@@ -1012,13 +1012,18 @@ export function createWindowNamespace(
 
         // vscode-languageclient reports errors ONLY here, so the channel must be real.
         // id `extensions.<owner>.<slug>`: same-named channels of different extensions and host loggers do not collide.
+        // A `{ log: true }` channel's id ends in `.log` (upstream `<extension>.<name>.log`): a plain channel of the same
+        // name is another channel, its raw text and the log lines are kept apart.
         createOutputChannel: (name: string, languageIdOrOptions?: string | { log: true }): vscode.LogOutputChannel => {
             const prefix = owner.current === undefined ? "extensions." : `extensions.${owner.current}.`;
+            const isLog = typeof languageIdOrOptions === "object";
             return createLogOutputChannel({
                 rpc,
-                id: prefix + slugifyChannelName(name),
+                id: prefix + slugifyChannelName(name) + (isLog ? ".log" : ""),
                 name,
-                isLog: typeof languageIdOrOptions === "object",
+                isLog,
+                // Stryker disable next-line ConditionalExpression: `true` gives a `{ log: true }` channel its options object as the language, which such a channel never sends, so the mutant is equivalent
+                ...(typeof languageIdOrOptions === "string" ? { languageId: languageIdOrOptions } : {}),
                 windowLogLevel,
             });
         },

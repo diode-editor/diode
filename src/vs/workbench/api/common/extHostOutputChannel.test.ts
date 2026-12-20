@@ -20,10 +20,16 @@ function makeVscode(logLevel: LogLevel = LogLevel.Info) {
                 const { level, value } = n.params as { level: string; value: string };
                 return { level, value };
             });
+    /** A plain channel's text, as written. */
+    const text = (): string =>
+        stub.notifies
+            .filter((n) => n.method === "output.write")
+            .map((n) => (n.params as { value: string }).value)
+            .join("");
     const setWindowLevel = (level: LogLevel): void => {
         stub.fire("env.didChangeLogLevel", { logLevel: level });
     };
-    return { vscode: namespace, lines, setWindowLevel };
+    return { vscode: namespace, lines, text, setWindowLevel };
 }
 
 function cyclic(): Record<string, unknown> {
@@ -165,8 +171,8 @@ describe("LogOutputChannel — the window level", () => {
         expect(seen).toEqual([]);
     });
 
-    it("append/appendLine obey the level on a `{ log: true }` channel and always write on a plain one", () => {
-        const { vscode, lines } = makeVscode(LogLevel.Warning);
+    it("[api:window.createOutputChannel] append/appendLine obey the level on a `{ log: true }` channel and always write on a plain one", () => {
+        const { vscode, lines, text } = makeVscode(LogLevel.Warning);
         const log = vscode.window.createOutputChannel("Log", { log: true });
         const plain = vscode.window.createOutputChannel("Plain");
 
@@ -176,31 +182,88 @@ describe("LogOutputChannel — the window level", () => {
         plain.append("plain part\n");
         (plain as vscode.LogOutputChannel).info("plain info");
 
-        expect(lines()).toEqual([
-            { level: "info", value: "plain line" },
-            { level: "info", value: "plain part" },
-        ]);
+        expect(lines()).toEqual([]);
+        expect(text()).toBe("plain line\nplain part\n");
     });
 
-    it("append/appendLine on a `{ log: true }` channel write as info at the Info level", () => {
+    it("[api:window.createOutputChannel] on a `{ log: true }` channel every append is an info line, as upstream's `info`", () => {
         const { vscode, lines } = makeVscode(LogLevel.Info);
         const log = vscode.window.createOutputChannel("Log", { log: true });
 
         log.appendLine("line");
-        log.append("part\n");
+        log.append("part");
+        log.append(" two");
 
         expect(lines()).toEqual([
             { level: "info", value: "line" },
             { level: "info", value: "part" },
+            { level: "info", value: " two" },
         ]);
     });
 
-    it("a channel with a language id is a plain one too", () => {
-        const { vscode, lines } = makeVscode(LogLevel.Error);
+    it("[api:window.createOutputChannel] a channel with a language id is a plain one too", () => {
+        const { vscode, lines, text } = makeVscode(LogLevel.Error);
 
         vscode.window.createOutputChannel("Lang", "json").appendLine("{}");
 
-        expect(lines()).toEqual([{ level: "info", value: "{}" }]);
+        expect(lines()).toEqual([]);
+        expect(text()).toBe("{}\n");
+    });
+});
+
+describe("OutputChannel — a plain channel's text as written", () => {
+    it("[api:window.createOutputChannel] append continues the line at once, appendLine ends it: no time, no level", () => {
+        const { vscode, text } = makeVscode();
+        const channel = vscode.window.createOutputChannel("Build");
+
+        channel.append("Compiling...");
+        expect(text()).toBe("Compiling...");
+        channel.append(" done");
+        channel.appendLine("");
+        channel.appendLine("2 errors");
+
+        expect(text()).toBe("Compiling... done\n2 errors\n");
+    });
+
+    it("[api:window.createOutputChannel] the label and the language travel with the text; without a language id it is upstream's `Log`", () => {
+        const stub = makeStubRpc();
+        const { namespace } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
+
+        namespace.window.createOutputChannel("Build").append("a");
+        namespace.window.createOutputChannel("Data", "json").append("{");
+
+        expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
+            ["output.write", { channel: "extensions.build", label: "Build", languageId: "Log", value: "a" }],
+            ["output.write", { channel: "extensions.data", label: "Data", languageId: "json", value: "{" }],
+        ]);
+    });
+
+    it("[api:window.createOutputChannel] show tells a plain channel's language, a log channel's show none", () => {
+        const stub = makeStubRpc();
+        const { namespace } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
+
+        namespace.window.createOutputChannel("Data", "json").show();
+        namespace.window.createOutputChannel("Trace", { log: true }).show();
+
+        expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
+            ["output.show", { channel: "extensions.data", label: "Data", languageId: "json" }],
+            ["output.show", { channel: "extensions.trace.log", label: "Trace" }],
+        ]);
+    });
+
+    it("[api:window.createOutputChannel] a plain channel's info/warn are lines in log format that obey the window level", () => {
+        const { vscode, lines, text } = makeVscode(LogLevel.Info);
+        const channel = vscode.window.createOutputChannel("Plain") as vscode.LogOutputChannel;
+
+        channel.append("raw ");
+        channel.info("i", { n: 1 });
+        channel.debug("hidden");
+        channel.warn("w");
+
+        expect(lines()).toEqual([]);
+        expect(text()).toMatch(
+            /^raw \d{2}:\d{2}:\d{2}\.\d{3} \[info\] i \{"n":1\}\n\d{2}:\d{2}:\d{2}\.\d{3} \[warn\] w\n$/,
+        );
     });
 });
 
@@ -224,11 +287,11 @@ describe("LogOutputChannel — tester edges", () => {
     });
 
     it("a plain channel writes even at Off", () => {
-        const { vscode, lines } = makeVscode(LogLevel.Off);
+        const { vscode, text } = makeVscode(LogLevel.Off);
 
         vscode.window.createOutputChannel("Plain").appendLine("x");
 
-        expect(lines()).toEqual([{ level: "info", value: "x" }]);
+        expect(text()).toBe("x\n");
     });
 
     it("Info → Off → Trace: the channel follows every change; disposing one channel keeps another's event", () => {
@@ -265,7 +328,7 @@ function outputCalls(): {
 }
 
 describe("OutputChannel — clear, replace and hide as upstream", () => {
-    it("[api:OutputChannel.clear] clear sends output.clear between the lines around it", () => {
+    it("[api:OutputChannel.clear] clear sends output.clear between the text around it", () => {
         const { vscode, calls } = outputCalls();
         const channel = vscode.window.createOutputChannel("X");
 
@@ -274,27 +337,13 @@ describe("OutputChannel — clear, replace and hide as upstream", () => {
         channel.appendLine("b");
 
         expect(calls().map(([method, params]) => [method, params.channel, params.value])).toEqual([
-            ["output.append", "extensions.x", "a"],
+            ["output.write", "extensions.x", "a\n"],
             ["output.clear", "extensions.x", undefined],
-            ["output.append", "extensions.x", "b"],
+            ["output.write", "extensions.x", "b\n"],
         ]);
     });
 
-    it("[api:OutputChannel.clear] an unfinished append goes with the rest", () => {
-        const { vscode, calls } = outputCalls();
-        const channel = vscode.window.createOutputChannel("X");
-
-        channel.append("half");
-        channel.clear();
-        channel.appendLine("next");
-
-        expect(calls().map(([method, params]) => [method, params.value])).toEqual([
-            ["output.clear", undefined],
-            ["output.append", "next"],
-        ]);
-    });
-
-    it("[api:OutputChannel.replace] replace clears, then sends every line of the value at once", () => {
+    it("[api:OutputChannel.replace] replace clears, then sends the value as is", () => {
         const { vscode, calls } = outputCalls();
         const channel = vscode.window.createOutputChannel("X");
 
@@ -303,20 +352,20 @@ describe("OutputChannel — clear, replace and hide as upstream", () => {
         channel.appendLine("after");
 
         expect(calls().map(([method, params]) => [method, params.value])).toEqual([
+            ["output.write", "pending"],
             ["output.clear", undefined],
-            ["output.append", "one"],
-            ["output.append", "two"],
-            ["output.append", "after"],
+            ["output.write", "one\ntwo"],
+            ["output.write", "after\n"],
         ]);
     });
 
-    it("[api:OutputChannel.replace] a value without a newline shows without waiting for one", () => {
+    it("[api:OutputChannel.replace] on a `{ log: true }` channel the value is one info line", () => {
         const { vscode, calls } = outputCalls();
-        vscode.window.createOutputChannel("X").replace("only");
+        vscode.window.createOutputChannel("X", { log: true }).replace("only");
 
-        expect(calls().map(([method, params]) => [method, params.value])).toEqual([
-            ["output.clear", undefined],
-            ["output.append", "only"],
+        expect(calls().map(([method, params]) => [method, params.level, params.value])).toEqual([
+            ["output.clear", undefined, undefined],
+            ["output.append", "info", "only"],
         ]);
     });
 

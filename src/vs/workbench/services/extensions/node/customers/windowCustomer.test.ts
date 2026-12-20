@@ -18,7 +18,7 @@ const NO_SINKS: IWindowSinks = {
 function makeSinks() {
     return {
         progressSink: { start: vi.fn(), report: vi.fn(), end: vi.fn() },
-        outputSink: { append: vi.fn(), show: vi.fn(), clear: vi.fn(), hide: vi.fn() },
+        outputSink: { append: vi.fn(), write: vi.fn(), show: vi.fn(), clear: vi.fn(), hide: vi.fn() },
         statusBarItemSink: { update: vi.fn(), remove: vi.fn(), clear: vi.fn() },
         quickInputSink: undefined,
         notificationSink: undefined,
@@ -48,6 +48,8 @@ const WINDOW_NOTIFICATIONS: readonly [string, unknown][] = [
     ["window.progress.end", { handle: 1 }],
     ["output.append", { channel: "ext.log", label: "Ext", level: "info", value: "line" }],
     ["output.show", { channel: "ext.log", label: "Ext" }],
+    ["output.write", { channel: "ext.build", label: "Build", languageId: "Log", value: "Compiling" }],
+    ["output.show", { channel: "ext.build", label: "Build", languageId: "Log" }],
     ["output.clear", { channel: "ext.log" }],
     ["output.hide", { channel: "ext.log" }],
     ["window.statusBarItem.update", { handle: 2, id: "ext.item", text: "ok", alignment: "left", priority: 0 }],
@@ -70,7 +72,9 @@ describe("WindowCustomer — window sinks", () => {
         expect(sinks.progressSink.report).toHaveBeenCalledWith(1, "half", 50);
         expect(sinks.progressSink.end).toHaveBeenCalledWith(1);
         expect(sinks.outputSink.append).toHaveBeenCalledWith("ext.log", "Ext", "info", "line");
-        expect(sinks.outputSink.show).toHaveBeenCalledWith("ext.log", "Ext");
+        expect(sinks.outputSink.show).toHaveBeenCalledWith("ext.log", "Ext", undefined);
+        expect(sinks.outputSink.write).toHaveBeenCalledWith("ext.build", "Build", "Log", "Compiling");
+        expect(sinks.outputSink.show).toHaveBeenCalledWith("ext.build", "Build", "Log");
         expect(sinks.outputSink.clear).toHaveBeenCalledWith("ext.log");
         expect(sinks.outputSink.hide).toHaveBeenCalledWith("ext.log");
         expect(sinks.statusBarItemSink.update).toHaveBeenCalledWith(expect.objectContaining({ handle: 2, text: "ok" }));
@@ -90,6 +94,7 @@ describe("WindowCustomer — window sinks", () => {
         expect(sinks.progressSink.end).not.toHaveBeenCalled();
         expect(sinks.outputSink.append).not.toHaveBeenCalled();
         expect(sinks.outputSink.show).not.toHaveBeenCalled();
+        expect(sinks.outputSink.write).not.toHaveBeenCalled();
         expect(sinks.outputSink.clear).not.toHaveBeenCalled();
         expect(sinks.outputSink.hide).not.toHaveBeenCalled();
         expect(sinks.statusBarItemSink.update).not.toHaveBeenCalled();

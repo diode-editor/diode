@@ -844,10 +844,22 @@ export interface IWireOutputAppend {
     readonly value: string;
 }
 
+/** A plain channel's text, as written: no time, no level, no newline added (upstream `OutputChannel.append`). */
+export interface IWireOutputWrite {
+    readonly channel: string;
+    /** The channel registers lazily, on its first text. */
+    readonly label: string;
+    /** The channel's grammar: `createOutputChannel(name, languageId)`, otherwise upstream's plain `Log`. */
+    readonly languageId: string;
+    readonly value: string;
+}
+
 export interface IWireOutputShow {
     readonly channel: string;
     /** `show` may arrive before the first line; the channel registers lazily. */
     readonly label: string;
+    /** A plain channel's, as in {@link IWireOutputWrite}; a log channel sends none. */
+    readonly languageId?: string;
 }
 
 /** `clear` and `hide`: a channel without a line yet has nothing to clear or show, so no label. */

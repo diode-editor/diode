@@ -33,6 +33,10 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `workbench.output.test.ts`, «Ctrl+S with focus in Output saves the tab instead of going to Save As»: вкладка
+  осталась изменённой дольше таймаута `vi.waitFor` по умолчанию («expected true to be false») в initial test run
+  локального мутационного гейта на загруженной машине. PR #1448, дифф — текст Output-канала, сохранения не касается;
+  отдельно и в `check:diff` зелёный.
 - [ ] `debugContextMenus.app.test.ts`, «a frame: Restart Frame and Copy Call Stack, which copies every frame of the
   thread»: в буфере одна строка стека вместо всех фреймов («expected 1 to be greater than 2»), под покрытием на CI, все
   три попытки. Run 49797899391, PR #1427, дифф — `vscode.authentication`, отладки не касается; локально зелёный. Тест

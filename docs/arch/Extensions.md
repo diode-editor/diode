@@ -1181,21 +1181,36 @@
   `workbench/api/browser/extensionTextSinks.test.ts`; у перечня два гейта: типовой (новое текстовое
   поле wire-типа без записи краснит `typecheck`) и поведенческий (поле без кейса, гоняющего текст
   через настоящую раковину, краснит тест).
-- **Output-каналы (LSP):** настоящий `window.createOutputChannel` — notify
-  `output.append`/`output.show` → опция `ExtensionHost.outputSink` → `ExtensionOutputAdapter`
-  (ленивая регистрация канала `extensions.<id расширения>.<slug(name)>` в `OutputChannelRegistry` —
-  канал принадлежит расширению, как в эталоне, и не сталкивается с логгерами хоста вроде
-  `extensions.host`; без владельца — `extensions.<slug(name)>`, строки — логгером `ILogService`,
-  `show` — команда `workbench.action.output.show.<id>`). `append` буферизуется в subprocess до `\n`
-  (панель строчная). Сам канал — `extHostOutputChannel.ts`: строку `trace`…`error` форматирует
-  subprocess по эталонному `format` (аргументы, JSON, стек `Error`) и шлёт одним `value`; уровень
-  канала — уровень окна (`env.logLevel`, его отдаёт фабрике `vscodeNamespace.ts`), строки ниже него
-  по RPC не уходят; `append`/`appendLine` фильтруются только у канала с `{ log: true }`.
-  `clear` — notify `output.clear`: адаптер чистит историю канала (`OutputService.clearChannel`, только канал,
-  созданный этим адаптером, — каналы окна расширению не принадлежат), панель перерисовывает активный канал по
-  `onDidClearActiveChannel`; недописанный `append` пропадает вместе с остальным. `replace(value)` — тот же
-  `clear`, затем `value` построчно, без ожидания `\n`. `hide` — notify `output.hide`: адаптер закрывает вид
-  Output, только если он показан и активен этот канал (эталон `MainThreadOutputService.$close`).
+- **Output-каналы (LSP):** настоящий `window.createOutputChannel`, канал — `extHostOutputChannel.ts`. Два
+  вида, как в эталоне (`extHostOutput.ts`):
+  - **с `{ log: true }`** — notify `output.append` с уровнем → опция `ExtensionHost.outputSink` →
+    `ExtensionOutputAdapter` → логгер `ILogService` → история `RingBufferSink`; панель показывает
+    `время [уровень] текст` (`formatOutputLine`, грамматика `log`). `append`/`appendLine`/`replace` — строка
+    `info`, каждый вызов своей строкой, и фильтруются уровнем окна;
+  - **обычный** (`createOutputChannel(name)` или `(name, languageId)`) — notify `output.write`: текст как
+    записан, без времени и уровня, `append` не добавляет `\n`, `appendLine(x)` = `append(x + "\n")`, уровнем не
+    фильтруется (эталонный логгер `'always'`, `donotUseFormatters`). Адаптер кладёт его в текстовое хранилище
+    канала `OutputService.appendText` (не в `ILogService`; за потолком `MAX_TEXT_CHANNEL_LENGTH` старые строки
+    уходят целиком до `TRIMMED_TEXT_CHANNEL_LENGTH` — запас, чтобы болтливый канал не копировал весь текст на
+    каждую дописку), панель дописывает кусок к последней строке сразу, не дожидаясь `\n`.
+    Вызванные на нём `trace`…`error` (diode их оставляет) subprocess форматирует сам (`formatLogLine`) и шлёт
+    тем же `output.write`, чтобы порядок с сырым текстом не разъехался.
+
+  Общее: ленивая регистрация канала `extensions.<id расширения>.<slug(name)>` в `OutputChannelRegistry` на
+  первой строке или `show` (канал принадлежит расширению, как в эталоне, и не сталкивается с логгерами хоста
+  вроде `extensions.host`; без владельца — `extensions.<slug(name)>`; у канала с `{ log: true }` id с суффиксом
+  `.log`, как эталонное `<расширение>.<имя>.log`, — обычный канал того же имени остаётся отдельным каналом, и его
+  сырой текст не прячет строки лог-канала); `show` — команда
+  `workbench.action.output.show.<id>`. Обычный канал несёт в `output.write`/`output.show` свой `languageId`
+  (без него — эталонный `Log` без грамматики), он попадает в дескриптор канала, и вид Output при переключении
+  на канал берёт этот язык (`OutputService.getLanguageId`; у каналов окна и `{ log: true }` — `log`). Строку
+  `trace`…`error` subprocess форматирует по эталонному `format` (аргументы, JSON, стек `Error`); уровень
+  канала — уровень окна (`env.logLevel`, его отдаёт фабрике `vscodeNamespace.ts`), строки ниже него по RPC
+  не уходят. `clear` — notify `output.clear`: адаптер чистит историю и текст канала
+  (`OutputService.clearChannel`, только канал, созданный этим адаптером, — каналы окна расширению не
+  принадлежат), панель перерисовывает активный канал по `onDidClearActiveChannel`. `replace(value)` — тот же
+  `clear`, затем `append(value)`. `hide` — notify `output.hide`: адаптер закрывает вид Output, только если он
+  показан и активен этот канал (эталон `MainThreadOutputService.$close`).
 - **Сообщения человеку:** `window.show{Information,Warning,Error}Message` — **запрос**
   `window.showMessage` (не notify: перегрузка с кнопками обязана вернуть выбранное) → опция
   `ExtensionHost.notificationSink` → `NotificationExtensionAdapter` → `NotificationService`
