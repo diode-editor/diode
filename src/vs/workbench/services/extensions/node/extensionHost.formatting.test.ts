@@ -130,6 +130,56 @@ describe("ExtensionHost — editor.action.formatDocument (subprocess)", () => {
         }
     });
 
+    it("[api:languages.registerDocumentRangeFormattingEditProvider] formatSelection formats every selection range by range, the text between stays", async () => {
+        const harness = await createExtensionTestHarness({
+            initialFile: { name: "doc.txt", content: "a  b\nkeep  this\nc  d\n" },
+            extensions: [extensionFixture("test.providesFormatting", "providesFormatting.cjs")],
+        });
+        try {
+            registerFormatActions(harness);
+            await settle();
+
+            const editor = harness.group.getActiveEditor()!;
+            editor.viewState.selections = [createSelection(2, 0, 2, 4), createSelection(0, 0, 0, 4)];
+            await harness.commandRegistry.execute("editor.action.formatSelection");
+            await settle();
+
+            expect(editor.getText()).toBe("a b\nkeep  this\nc d\n");
+            // One undo step takes back both ranges.
+            editor.undo();
+            expect(editor.getText()).toBe("a  b\nkeep  this\nc  d\n");
+        } finally {
+            await harness.dispose();
+        }
+    });
+
+    it("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits] formatSelection sends every selection in one call", async () => {
+        const harness = await createExtensionTestHarness({
+            initialFile: { name: "doc.txt", content: "a  b\nkeep  this\nc  d\n" },
+            extensions: [extensionFixture("test.providesRangesFormatting", "providesRangesFormatting.cjs")],
+        });
+        try {
+            registerFormatActions(harness);
+            await settle();
+
+            const editor = harness.group.getActiveEditor()!;
+            // The second selection is empty: the whole cursor line.
+            editor.viewState.selections = [createSelection(2, 0, 2, 4), createSelection(0, 2, 0, 2)];
+            await harness.commandRegistry.execute("editor.action.formatSelection");
+            await settle();
+
+            expect(editor.getText()).toBe("a b\nkeep  this\nc d\n");
+            expect(await harness.commandRegistry.execute("test.rangesCalls")).toEqual([
+                [
+                    [0, 0, 0, 4],
+                    [2, 0, 2, 4],
+                ],
+            ]);
+        } finally {
+            await harness.dispose();
+        }
+    });
+
     it("executeCommand from the subprocess (the maptz.regionfolder path) resolves and formats", async () => {
         const harness = await createExtensionTestHarness({
             initialFile: { name: "doc.txt", content: "x    y" },

@@ -868,6 +868,8 @@ describe("LanguageFeaturesAdapter", () => {
         const ranged = { ...format, range: createRange(0, 0, 0, 1) };
         await rangeFormatter.provideDocumentRangeFormattingEdits(ranged, token);
         expect(bridge.provideFormattingEdits).toHaveBeenLastCalledWith(2, ranged, token);
+        // Without `supportRanges` the proxy has no multi-range method: the core asks range by range.
+        expect(rangeFormatter.provideDocumentRangesFormattingEdits).toBeUndefined();
 
         const [codeActions] = features.codeActionProvider.ordered(TS);
         expect(codeActions.providedCodeActionKinds).toEqual(["source.organizeImports"]);
@@ -879,6 +881,21 @@ describe("LanguageFeaturesAdapter", () => {
         await codeActions.applyCodeAction("3.0", { onSave: true });
         expect(bridge.applyCodeAction).toHaveBeenLastCalledWith("3.0", { onSave: true });
         expect(features.codeActionProvider.ordered(MD)[0].providedCodeActionKinds).toEqual([]);
+    });
+
+    it("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits] rangeFormatting with supportRanges gets the multi-range method", async () => {
+        const bridge = makeBridge();
+        bridge.providers = [
+            { handle: 2, kind: "rangeFormatting", selector: [{ language: "typescript" }], supportRanges: true },
+        ];
+        const features = new LanguageFeaturesService();
+        new LanguageFeaturesAdapter(bridge, features);
+        const token = new CancellationTokenSource().token;
+        const request = { ...REQUEST, tabSize: 4, insertSpaces: true, ranges: [createRange(0, 0, 0, 1)] };
+
+        const [rangeFormatter] = features.documentRangeFormattingEditProvider.ordered(TS);
+        await rangeFormatter.provideDocumentRangesFormattingEdits?.(request, token);
+        expect(bridge.provideFormattingEdits).toHaveBeenLastCalledWith(2, request, token);
     });
 
     it("folding: proxy in the folding provider registry calls the host with its handle", async () => {

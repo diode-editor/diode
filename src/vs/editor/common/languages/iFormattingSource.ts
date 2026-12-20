@@ -13,6 +13,8 @@ export interface IFormattingRequest {
     readonly insertSpaces: boolean;
     /** 0-based, end exclusive. Absent means the whole document. */
     readonly range?: IRange;
+    /** Sorted, disjoint and not touching: the multi-range call (`provideDocumentRangesFormattingEdits`). */
+    readonly ranges?: readonly IRange[];
 }
 
 export interface IOnTypeFormattingRequest {
@@ -57,6 +59,11 @@ export interface DocumentRangeFormattingEditProvider {
     readonly extensionId?: string;
     provideDocumentRangeFormattingEdits(
         request: IFormattingRequest & { readonly range: IRange },
+        token: ICancellationToken,
+    ): Promise<readonly ITextEdit[]>;
+    /** upstream: present only when the provider formats several ranges in one call. */
+    provideDocumentRangesFormattingEdits?(
+        request: IFormattingRequest & { readonly ranges: readonly IRange[] },
         token: ICancellationToken,
     ): Promise<readonly ITextEdit[]>;
 }
