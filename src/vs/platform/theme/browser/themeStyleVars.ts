@@ -42,6 +42,16 @@ export function computeThemeVars(theme: WorkbenchTheme): Record<string, number> 
             vars["menu.border"] = vars["menu.separatorBackground"];
         }
     }
+    // An error/warning status bar item: upstream's hover lies inside the item (`.error-kind a:hover`), so a
+    // translucent hover color (Dark Modern's `statusBarItem.hoverBackground` `#F1F1F133`, which these default to)
+    // tints the item's own red/yellow. Here the segment is one element over the bar, and the engine would composite
+    // it over the bar's background (gray), so the var takes it already laid over the item's background. All three
+    // have registry defaults, so every theme has them.
+    for (const kind of ["error", "warning"]) {
+        const hover = `statusBarItem.${kind}HoverBackground`;
+        const item = compositeOver(vars[`statusBarItem.${kind}Background`], vars["statusBar.background"]);
+        vars[hover] = compositeOver(vars[hover], item);
+    }
 
     return vars;
 }

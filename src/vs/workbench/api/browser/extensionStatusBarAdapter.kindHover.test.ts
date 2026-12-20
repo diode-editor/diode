@@ -2,12 +2,12 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TestApp } from "@tuidom/testing/TestApp";
 import { describe, expect, it } from "vitest";
 
+import { mouse } from "../../../../TestUtils/statusBarHoverHarness.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import { computeThemeVars } from "../../../platform/theme/browser/themeStyleVars.ts";
 import { WorkbenchTheme } from "../../../platform/theme/common/workbenchTheme.ts";
 import {
     createStatusBarHarness,
-    mouseMove,
     segmentCells,
 } from "../../browser/parts/statusbar/statusBarComponent.testUtils.ts";
 import { darkModernTheme } from "../../services/themes/common/themes/darkModern.ts";
@@ -47,7 +47,7 @@ function hoveredBackground(items: readonly IWireStatusBarItem[]): unknown {
         app.render();
     }
     const cells = segmentCells(harness.component.view, "LSP down");
-    app.backend.simulateMouse(mouseMove(cells[1]));
+    app.backend.simulateMouse(mouse(cells[1], 0));
     app.render();
     return app.backend.getBgAt(new Point(cells[1], 0));
 }

@@ -6,7 +6,8 @@ import { computeThemeVars } from "../../../../platform/theme/browser/themeStyleV
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import { darkModernTheme } from "../../../services/themes/common/themes/darkModern.ts";
 
-import { createStatusBarHarness, mouseMove, segmentCells } from "./statusBarComponent.testUtils.ts";
+import { mouse } from "../../../../../TestUtils/statusBarHoverHarness.ts";
+import { createStatusBarHarness, segmentCells } from "./statusBarComponent.testUtils.ts";
 
 // Dark Modern ships `statusBarItem.hoverBackground: #F1F1F133`, which the error/warning hover tokens default to.
 // In VS Code that translucent white lies over the item's own error/warning background (`.error-kind a:hover`),
@@ -46,7 +47,7 @@ describe("StatusBarComponent — hover of an error/warning entry in Dark Modern"
             app.render();
             const cells = segmentCells(harness.component.view, "LSP down");
 
-            app.backend.simulateMouse(mouseMove(cells[1]));
+            app.backend.simulateMouse(mouse(cells[1], 0));
             app.render();
 
             const expected = over(0x33f1f1f1, vars[`statusBarItem.${kind}Background`]);

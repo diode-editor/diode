@@ -35,8 +35,6 @@ interface IItemRecord {
     readonly bar: IStatusBarEntryHandle;
     /** The raw item: a glyph set switch re-renders its text. */
     item: IWireStatusBarItem;
-    command: string | undefined;
-    args: readonly unknown[];
 }
 
 export function renderStatusBarItemText(
@@ -117,8 +115,6 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
         const entryId = EXTENSION_ENTRY_PREFIX + item.id;
         const existing = this.items.get(item.handle);
         if (existing?.entryId === entryId) {
-            existing.command = item.command;
-            existing.args = item.arguments ?? [];
             existing.item = item;
             existing.bar.update(this.fields(item));
             return;
@@ -129,21 +125,27 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
         const record: IItemRecord = {
             entryId,
             item,
-            command: item.command,
-            args: item.arguments ?? [],
-            bar: this.statusBar.addEntry({
-                id: entryId,
-                ...this.fields(item),
-                onClick: () => {
-                    this.runCommand(record);
-                },
-            }),
+            bar: this.statusBar.addEntry({ id: entryId, ...this.fields(item) }),
         };
         this.items.set(item.handle, record);
     }
 
-    private fields(item: IWireStatusBarItem): ReturnType<typeof entryFields> {
-        return entryFields(item, this.icons, this.themeColors);
+    /**
+     * An item without a command has no click, so the bar gives it no hover either, as upstream's `disabled` label.
+     * Always present: removing the command must take the click away.
+     */
+    private fields(item: IWireStatusBarItem): ReturnType<typeof entryFields> & { onClick: (() => void) | undefined } {
+        const command = item.command;
+        const args = item.arguments ?? [];
+        return {
+            ...entryFields(item, this.icons, this.themeColors),
+            onClick:
+                command === undefined
+                    ? undefined
+                    : () => {
+                          this.runCommand(command, args);
+                      },
+        };
     }
 
     public remove(handle: number): void {
@@ -158,14 +160,12 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
     }
 
     /** The extension's command may be missing or throw: don't crash the editor, log both cases. */
-    private runCommand(record: IItemRecord): void {
-        const command = record.command;
-        if (command === undefined) return;
+    private runCommand(command: string, args: readonly unknown[]): void {
         const fail = (err: unknown): void => {
             this.logger?.error(`status bar command "${command}" failed`, err);
         };
         try {
-            void Promise.resolve(this.commands.execute(command, record.args)).catch(fail);
+            void Promise.resolve(this.commands.execute(command, args)).catch(fail);
         } catch (err) {
             fail(err);
         }
