@@ -12,7 +12,8 @@ export default defineScenario({
     title: "Ghost text from an inline completion provider (Tab to accept)",
     seedUserData: userData,
     open: [repoRoot, sampleFile],
-    cols: 100,
+    // Wide enough for the whole status bar: the waits read "Ln, Col", which a narrow bar hides first.
+    cols: 140,
     rows: 24,
     // The extension host subprocess is flaky on Windows.
     skipOn: ["win32"],
