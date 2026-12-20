@@ -126,7 +126,7 @@ export class FileSystemCustomer extends Disposable implements IExtensionHostCust
                 this.onDidChangeTextContentEmitter.fire(Uri.parse(uri));
             }),
         );
-        // Upstream `fileService.withProvider`: `workspace.fs` on a scheme the subprocess has no provider for waits for
+        // The activation step of upstream `fileService.withProvider`: `workspace.fs` on a scheme the subprocess has no provider for waits for
         // `onFileSystem:<scheme>`; the provider registers in the subprocess before this answer reaches it.
         store.add(
             rpc.handleRequest("workspace.fs.activateProvider", async (params): Promise<null> => {

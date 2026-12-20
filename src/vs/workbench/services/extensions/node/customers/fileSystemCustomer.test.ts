@@ -8,6 +8,8 @@ import { RpcEndpoint } from "../../../../api/common/rpcEndpoint.ts";
 
 import { FileSystemCustomer } from "./fileSystemCustomer.ts";
 
+const noActivation = (): Promise<void> => Promise.resolve();
+
 function attach(customer: FileSystemCustomer) {
     const [a, b] = createInProcessChannelPair();
     const peer = new RpcEndpoint(b);
@@ -17,7 +19,7 @@ function attach(customer: FileSystemCustomer) {
 
 describe("FileSystemCustomer — spawn exit", () => {
     it("declared schemes die with the subprocess: file system ones with an event, content ones silently", async () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, noActivation);
         const changed = vi.fn();
         customer.onFileSystemProvidersChanged(changed);
         const { peer, attached } = attach(customer);
@@ -39,7 +41,7 @@ describe("FileSystemCustomer — spawn exit", () => {
     });
 
     it("scheme writability comes from the subprocess declaration and goes away with it", async () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, noActivation);
         const { peer, attached } = attach(customer);
         peer.notify("workspace.fileSystemProvidersChanged", { schemes: ["git", "rw"], readonly: ["git"] });
         await flushMicrotasks();
@@ -53,7 +55,7 @@ describe("FileSystemCustomer — spawn exit", () => {
     });
 
     it("stat and write go as requests to the subprocess; without a spawn — rejected", async () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, noActivation);
         const { peer, attached } = attach(customer);
         const writes: unknown[] = [];
         peer.handleRequest("workspace.fs.stat", (params) =>
@@ -79,7 +81,7 @@ describe("FileSystemCustomer — spawn exit", () => {
     });
 
     it("a subprocess without file system schemes fires no event on exit", () => {
-        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, () => Promise.resolve());
+        const customer = new FileSystemCustomer(NULL_EXTENSION_FILE_WATCHER, noActivation);
         const changed = vi.fn();
         customer.onFileSystemProvidersChanged(changed);
         const { attached } = attach(customer);

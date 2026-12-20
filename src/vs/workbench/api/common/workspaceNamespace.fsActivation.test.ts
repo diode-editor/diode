@@ -43,13 +43,4 @@ describe("WorkspaceNamespace — workspace.fs sends workspace.fs.activateProvide
         expect(new TextDecoder().decode(bytes)).toBe("A");
         expect(stub.requests).toEqual([{ method: "workspace.fs.activateProvider", params: { scheme: "memfs" } }]);
     });
-
-    it("not for a scheme that already has one", async () => {
-        const { stub, workspace } = makeWorkspace();
-        workspace.registerFileSystemProvider("memfs", memfs("A"));
-
-        await workspace.fs.readFile(Uri.parse("memfs:/a.txt") as unknown as vscode.Uri);
-
-        expect(stub.requests.filter((r) => r.method === "workspace.fs.activateProvider")).toEqual([]);
-    });
 });

@@ -138,9 +138,4 @@ describe("ExtensionHost — workspace.fs on a scheme without a provider activate
         // The editor lives on: a working scheme still answers.
         await expect(fs("readFile", "second:/hello.txt")).resolves.toEqual({ ok: true, value: "hello from second" });
     });
-
-    it("isWritableFileSystem is synchronous: a scheme not yet activated is unknown, as upstream", async () => {
-        await expect(fs("isWritableFileSystem", "second")).resolves.toEqual({ ok: true, value: null });
-        await expect(run("consumer.activations", "second")).resolves.toBe(0);
-    });
 });

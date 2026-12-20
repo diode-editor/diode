@@ -581,8 +581,9 @@ export interface ISubprocessToHost {
          */
         readonly "workspace.openTextDocument": readonly [IWireOpenTextDocumentParams, IWireUriParams | null];
         /**
-         * Upstream `fileService.withProvider` behind `$stat`/`$readFile`/…: `workspace.fs` on a scheme without a
-         * provider here activates `onFileSystem:<scheme>`; responds once that activation settled, failed or not.
+         * The activation step of upstream `fileService.withProvider` behind `$stat`/`$readFile`/…: `workspace.fs` on a
+         * scheme without a provider here activates `onFileSystem:<scheme>`; responds once that activation settled,
+         * failed or not.
          */
         readonly "workspace.fs.activateProvider": readonly [IWireScheme, null];
         /** `true`: everything was saved. */
