@@ -10,8 +10,9 @@ export function appendOnlyOutputSink(append: IOutputSink["append"]): IOutputSink
         append,
         write: (channel, label, _languageId, value) => {
             const lines = ((pending.get(channel) ?? "") + value).split("\n");
-            pending.set(channel, lines.pop() ?? "");
-            for (const line of lines) append(channel, label, "info", line);
+            // `split` always gives one piece more than there are newlines: the last one is the unfinished line.
+            pending.set(channel, lines[lines.length - 1]);
+            for (const line of lines.slice(0, -1)) append(channel, label, "info", line);
         },
         /* v8 ignore start -- test helper: no test asks to reveal, clear or hide the channel */
         show: () => undefined,
