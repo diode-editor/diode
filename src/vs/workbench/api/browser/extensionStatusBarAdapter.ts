@@ -2,13 +2,14 @@ import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
 import type {
     IStatusBarEntryHandle,
+    StatusBarEntryKind,
     StatusBarService,
     StatusBarTooltip,
 } from "../../services/statusbar/common/statusBarService.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
 import type { IStatusBarItemSink } from "../common/iExtensionWindowSinks.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
-import { cellColorOf } from "../common/serializedColor.ts";
+import { cellColorOf, themeColorIdOf } from "../common/serializedColor.ts";
 import type { IWireStatusBarItem } from "../common/wireTypes.ts";
 
 /** An extension can neither override a built-in segment nor hide it via the visibility menu. */
@@ -28,8 +29,6 @@ interface IItemRecord {
     readonly bar: IStatusBarEntryHandle;
     /** The raw item: a glyph set switch re-renders its text. */
     item: IWireStatusBarItem;
-    command: string | undefined;
-    args: readonly unknown[];
 }
 
 /** The bar cuts a long text to its width (`StatusBarRowElement`). */
@@ -49,6 +48,12 @@ function knownColor(color: string | number | undefined, themeColors: IThemeColor
     return typeof color === "string" && themeColors.resolve(color) === undefined ? undefined : color;
 }
 
+/** Upstream `ExtensionsStatusbarItems.setOrUpdateEntry`: any other background is dropped. */
+const KIND_OF_BACKGROUND: ReadonlyMap<string | undefined, StatusBarEntryKind> = new Map([
+    ["statusBarItem.errorBackground", "error"],
+    ["statusBarItem.warningBackground", "warning"],
+]);
+
 function entryFields(
     item: IWireStatusBarItem,
     icons: IProductIconService,
@@ -59,6 +64,7 @@ function entryFields(
     priority: number;
     name?: string;
     color: string | number | undefined;
+    kind: StatusBarEntryKind | undefined;
     tooltip: StatusBarTooltip | undefined;
 } {
     return {
@@ -67,7 +73,9 @@ function entryFields(
         priority: item.priority ?? NO_PRIORITY,
         // Always present: an update without a color must clear the previous one.
         color: knownColor(cellColorOf(item.color), themeColors),
-        // Always present too: an update without a tooltip must clear the previous one. The bar renders the icons.
+        // Always present too: removing the background brings the item's own color back.
+        kind: KIND_OF_BACKGROUND.get(themeColorIdOf(item.backgroundColor)),
+        // An update without a tooltip must clear the previous one. The bar renders the icons.
         tooltip: item.tooltip,
         // The name is the item's caption in the bar's visibility menu, also a label.
         ...(item.name !== undefined ? { name: icons.renderCodicons(item.name) } : {}),
@@ -95,8 +103,6 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
         const entryId = EXTENSION_ENTRY_PREFIX + item.id;
         const existing = this.items.get(item.handle);
         if (existing?.entryId === entryId) {
-            existing.command = item.command;
-            existing.args = item.arguments ?? [];
             existing.item = item;
             existing.bar.update(this.fields(item));
             return;
@@ -107,21 +113,27 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
         const record: IItemRecord = {
             entryId,
             item,
-            command: item.command,
-            args: item.arguments ?? [],
-            bar: this.statusBar.addEntry({
-                id: entryId,
-                ...this.fields(item),
-                onClick: () => {
-                    this.runCommand(record);
-                },
-            }),
+            bar: this.statusBar.addEntry({ id: entryId, ...this.fields(item) }),
         };
         this.items.set(item.handle, record);
     }
 
-    private fields(item: IWireStatusBarItem): ReturnType<typeof entryFields> {
-        return entryFields(item, this.icons, this.themeColors);
+    /**
+     * An item without a command has no click, so the bar gives it no hover either, as upstream's `disabled` label.
+     * Always present: removing the command must take the click away.
+     */
+    private fields(item: IWireStatusBarItem): ReturnType<typeof entryFields> & { onClick: (() => void) | undefined } {
+        const command = item.command;
+        const args = item.arguments ?? [];
+        return {
+            ...entryFields(item, this.icons, this.themeColors),
+            onClick:
+                command === undefined
+                    ? undefined
+                    : () => {
+                          this.runCommand(command, args);
+                      },
+        };
     }
 
     public remove(handle: number): void {
@@ -136,14 +148,12 @@ export class ExtensionStatusBarAdapter implements IStatusBarItemSink {
     }
 
     /** The extension's command may be missing or throw: don't crash the editor, log both cases. */
-    private runCommand(record: IItemRecord): void {
-        const command = record.command;
-        if (command === undefined) return;
+    private runCommand(command: string, args: readonly unknown[]): void {
         const fail = (err: unknown): void => {
             this.logger?.error(`status bar command "${command}" failed`, err);
         };
         try {
-            void Promise.resolve(this.commands.execute(command, record.args)).catch(fail);
+            void Promise.resolve(this.commands.execute(command, args)).catch(fail);
         } catch (err) {
             fail(err);
         }

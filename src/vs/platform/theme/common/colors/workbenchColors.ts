@@ -105,6 +105,48 @@ export const workbenchColors = {
         defaults: { dark: "#FFFFFF", light: "#3B3B3B" },
         description: "Status Bar item foreground color when hovering.",
     },
+    // As upstream: darken(errorForeground, .4) of its dark/light defaults, baked as hex (the registry has no expressions).
+    "statusBarItem.errorBackground": {
+        defaults: { dark: "#C72E0F", light: "#611708" },
+        description:
+            "Status bar error items background color. Error items stand out from other status bar entries to indicate error conditions. The status bar is shown in the bottom of the window.",
+    },
+    "statusBarItem.errorForeground": {
+        defaults: { dark: "#FFFFFF", light: "#FFFFFF" },
+        description:
+            "Status bar error items foreground color. Error items stand out from other status bar entries to indicate error conditions. The status bar is shown in the bottom of the window.",
+    },
+    "statusBarItem.errorHoverBackground": {
+        defaults: { dark: "statusBarItem.hoverBackground", light: "statusBarItem.hoverBackground" },
+        description:
+            "Status bar error items background color when hovering. Error items stand out from other status bar entries to indicate error conditions. The status bar is shown in the bottom of the window.",
+    },
+    "statusBarItem.errorHoverForeground": {
+        defaults: { dark: "statusBarItem.hoverForeground", light: "statusBarItem.hoverForeground" },
+        description:
+            "Status bar error items foreground color when hovering. Error items stand out from other status bar entries to indicate error conditions. The status bar is shown in the bottom of the window.",
+    },
+    // As upstream: darken(editorWarning.foreground, .4) of its dark/light defaults, baked as hex (the registry has no expressions).
+    "statusBarItem.warningBackground": {
+        defaults: { dark: "#7A6400", light: "#725102" },
+        description:
+            "Status bar warning items background color. Warning items stand out from other status bar entries to indicate warning conditions. The status bar is shown in the bottom of the window.",
+    },
+    "statusBarItem.warningForeground": {
+        defaults: { dark: "#FFFFFF", light: "#FFFFFF" },
+        description:
+            "Status bar warning items foreground color. Warning items stand out from other status bar entries to indicate warning conditions. The status bar is shown in the bottom of the window.",
+    },
+    "statusBarItem.warningHoverBackground": {
+        defaults: { dark: "statusBarItem.hoverBackground", light: "statusBarItem.hoverBackground" },
+        description:
+            "Status bar warning items background color when hovering. Warning items stand out from other status bar entries to indicate warning conditions. The status bar is shown in the bottom of the window.",
+    },
+    "statusBarItem.warningHoverForeground": {
+        defaults: { dark: "statusBarItem.hoverForeground", light: "statusBarItem.hoverForeground" },
+        description:
+            "Status bar warning items foreground color when hovering. Warning items stand out from other status bar entries to indicate warning conditions. The status bar is shown in the bottom of the window.",
+    },
     // VS Code defaults (custom title bar). Our main menu is painted with these colors via the
     // `menuBar.* ← titleBar.active*` bridge in themeStyleVars.ts: VS Code themes have no key of
     // their own for the menu bar.

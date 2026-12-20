@@ -150,8 +150,8 @@ describe("Extensions install (functional e2e)", () => {
         );
         // And enabled in the window's profile.
         expect(defaultProfileIds(app)).toEqual(["test.sample-lang"]);
-        // The result message is in the status bar, next to the same prompt.
-        expect(frameToText(await app.session.captureFrame())).toContain("reload window to activate");
+        // The result message is in the status bar, next to the same prompt; 40% of the 110 columns, as in VS Code.
+        expect(frameToText(await app.session.captureFrame())).toContain("Installed test.sample-lang@0.0.2 — reload…");
     });
 
     it("US-13: after a window reload the extension contribution works", async () => {
@@ -234,7 +234,8 @@ describe("Extensions install (functional e2e)", () => {
         expect(installedDirs(app)).toEqual(["test.sample-lang-0.0.1"]);
         expect(obsoleteDirs(app)).toEqual(["test.sample-lang-0.0.1"]);
         expect(defaultProfileIds(app)).toEqual([]);
-        expect(frameToText(await app.session.captureFrame())).toContain("reload window to apply");
+        // 40% of the 110 columns, as in VS Code.
+        expect(frameToText(await app.session.captureFrame())).toContain("Uninstalled test.sample-lang — reload win…");
     });
 
     it("US-16: an incompatible extension is not installed — the button is there but disabled", async () => {

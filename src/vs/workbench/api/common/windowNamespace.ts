@@ -101,6 +101,15 @@ function slugify(name: string, fallback: string): string {
     return slug === "" ? fallback : slug;
 }
 
+/**
+ * Upstream `ExtHostStatusBarEntry.ALLOWED_BACKGROUND_COLORS`. Upstream also puts the paired foreground in place of
+ * `color`; here the bar paints an error/warning item with its kind's colors whatever `color` says, so it is not sent.
+ */
+const ALLOWED_STATUS_BAR_BACKGROUNDS: ReadonlySet<unknown> = new Set([
+    "statusBarItem.errorBackground",
+    "statusBarItem.warningBackground",
+]);
+
 export function slugifyChannelName(name: string): string {
     return slugify(name, "channel");
 }
@@ -753,8 +762,7 @@ export function createWindowNamespace(
     }
 
     // Nothing goes over the wire until the item is shown: in VS Code `createStatusBarItem` does NOT show
-    // the item. Deviations: `backgroundColor` and `accessibilityInformation` have no effect, so
-    // `color` is not swapped for the error/warning foreground that upstream puts with an error/warning background.
+    // the item. Deviation: `accessibilityInformation` has no effect.
     /** Upstream `MarkdownString.from`, reduced to what the bar reads. */
     const tooltipWire = (value: unknown): { tooltip?: string | IWireMarkdownString } => {
         if (typeof value === "string") return { tooltip: value };
@@ -788,6 +796,7 @@ export function createWindowNamespace(
         let command: string | vscode.Command | undefined;
         let color: string | vscode.ThemeColor | undefined;
         let tooltip: string | vscode.MarkdownString | undefined;
+        let backgroundColor: vscode.ThemeColor | undefined;
         let visible = false;
         let disposed = false;
 
@@ -809,9 +818,12 @@ export function createWindowNamespace(
             };
         };
 
-        const colorWire = (): { color?: SerializedColor } => {
+        const colorWire = (): { color?: SerializedColor; backgroundColor?: SerializedColor } => {
             const serialized = serializeColor(color);
-            return serialized === undefined ? {} : { color: serialized };
+            return {
+                ...(serialized === undefined ? {} : { color: serialized }),
+                ...(backgroundColor === undefined ? {} : { backgroundColor: { $themeColor: backgroundColor.id } }),
+            };
         };
 
         const push = (): void => {
@@ -883,8 +895,17 @@ export function createWindowNamespace(
                 tooltip = value;
                 push();
             },
-            // Read back but do not affect the bar: no background is drawn.
-            backgroundColor: undefined,
+            get backgroundColor(): vscode.ThemeColor | undefined {
+                return backgroundColor;
+            },
+            // Upstream setter: a color other than the error/warning background is dropped, the bar ignores it.
+            set backgroundColor(value: vscode.ThemeColor | undefined) {
+                // An object with an id, as upstream; not via `themeColorIdOf`: it would pull color parsing into the
+                // extension host chunk, over its budget of modules shared with the main bundle.
+                const id = (value as { id?: unknown } | null | undefined)?.id;
+                backgroundColor = ALLOWED_STATUS_BAR_BACKGROUNDS.has(id) ? value : undefined;
+                push();
+            },
             accessibilityInformation: undefined,
             show: (): void => {
                 if (disposed || visible) return;

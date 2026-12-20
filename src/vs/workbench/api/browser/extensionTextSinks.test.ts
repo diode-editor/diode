@@ -150,6 +150,10 @@ const STATUS_BAR_ITEM: Readonly<Record<TextFields<IWireStatusBarItem>, IFieldPol
     },
     command: { policy: "internal", why: "command id run on click" },
     color: { policy: "internal", why: "a CSS color for the item's text, parsed into a cell color, never shown" },
+    backgroundColor: {
+        policy: "internal",
+        why: "a theme color id mapped to the item's error/warning kind, never shown",
+    },
     tooltip: {
         policy: "verbatim",
         why: "a string tooltip: upstream's hover widget sets it as `textContent`, so `$(…)` stays as typed. A MarkdownString draws icons only with `supportThemeIcons` (statusBarHover tests)",

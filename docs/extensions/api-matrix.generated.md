@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1549 |
+| ok | 1550 |
 | A | 4 |
-| B | 94 |
+| B | 93 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 274 |
+| test | 276 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1876,7 +1876,7 @@ Proposed API or a false hit: class X when real.
 | `StatusBarAlignment.Right` | ok |  | 46 | 464,527,117 |  |
 | `StatusBarItem.accessibilityInformation` | B |  | 0 | 0 |  |
 | `StatusBarItem.alignment` | ok | yes | 0 | 0 |  |
-| `StatusBarItem.backgroundColor` | B |  | 0 | 0 |  |
+| `StatusBarItem.backgroundColor` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.color` | ok |  | 0 | 0 |  |
 | `StatusBarItem.command` | ok |  | 0 | 0 |  |
 | `StatusBarItem.dispose` | ok |  | 0 | 0 |  |
@@ -1885,7 +1885,7 @@ Proposed API or a false hit: class X when real.
 | `StatusBarItem.name` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.priority` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.show` | ok |  | 0 | 0 |  |
-| `StatusBarItem.text` | ok |  | 0 | 0 |  |
+| `StatusBarItem.text` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.tooltip` | ok | yes | 0 | 0 |  |
 | `SymbolInformation` | ok |  | 85 | 650,596,224 |  |
 | `SymbolInformation.containerName` | ok |  | 0 | 0 |  |
