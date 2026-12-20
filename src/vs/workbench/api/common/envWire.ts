@@ -5,18 +5,28 @@ import type { IWireEnvInitialize, IWireEnvLogLevel } from "./wireTypes.ts";
 
 /** A non-string becomes an empty string, like upstream's "unknown". */
 export function parseWireEnvInitialize(raw: unknown): IWireEnvInitialize {
-    const { machineId, shell, appRoot, logLevel } = (typeof raw === "object" && raw !== null ? raw : {}) as {
+    const { machineId, shell, appRoot, logLevel, sessionId, firstSessionDate } = (
+        typeof raw === "object" && raw !== null ? raw : {}
+    ) as {
         machineId?: unknown;
         shell?: unknown;
         appRoot?: unknown;
         logLevel?: unknown;
+        sessionId?: unknown;
+        firstSessionDate?: unknown;
     };
     return {
-        machineId: typeof machineId === "string" ? machineId : "",
-        shell: typeof shell === "string" ? shell : "",
-        appRoot: typeof appRoot === "string" ? appRoot : "",
+        machineId: asString(machineId),
+        shell: asString(shell),
+        appRoot: asString(appRoot),
         logLevel: parseApiLogLevel(logLevel),
+        sessionId: asString(sessionId),
+        firstSessionDate: asString(firstSessionDate),
     };
+}
+
+function asString(raw: unknown): string {
+    return typeof raw === "string" ? raw : "";
 }
 
 export function parseWireEnvLogLevel(raw: unknown): IWireEnvLogLevel {

@@ -35,6 +35,7 @@ function windowLevelEnvironment(logService: LogService): IExtensionHostEnvironme
         appRoot: () => "",
         logLevel: () => logService.getWindowLevel(),
         onDidChangeLogLevel: logService.onDidChangeWindowLevel,
+        firstSessionDate: () => "",
     };
 }
 
@@ -54,9 +55,42 @@ describe("EnvCustomer — env.initialize seed", () => {
         shell = "/usr/bin/fish";
         h.customer.pushInitialState();
         await flushMicrotasks();
+        const seed = { appRoot: "/cache/rg/1", logLevel: 3, sessionId: expect.any(String), firstSessionDate: expect.any(String) };
         expect(h.log).toStrictEqual([
-            { machineId: "m-1", shell: "/bin/zsh", appRoot: "/cache/rg/1", logLevel: 3 },
-            { machineId: "m-1", shell: "/usr/bin/fish", appRoot: "/cache/rg/1", logLevel: 3 },
+            { machineId: "m-1", shell: "/bin/zsh", ...seed },
+            { machineId: "m-1", shell: "/usr/bin/fish", ...seed },
+        ]);
+    });
+
+    it("[api:env.sessionId] every spawn of one host gets the same session id; another host (a new diode launch) — another", async () => {
+        const h = setup(fallbackExtensionHostEnvironment());
+        // A restarted extension host is a new spawn of the same host: a new channel, a new seed.
+        h.attachTo().dispose();
+        h.customer.pushInitialState();
+        h.attachTo();
+        h.customer.pushInitialState();
+        const other = setup(fallbackExtensionHostEnvironment());
+        other.attachTo();
+        other.customer.pushInitialState();
+        await flushMicrotasks();
+        const [first, second] = h.log.map((seed) => (seed as { sessionId: string }).sessionId);
+        // Upstream's shape: a uuid followed by the launch time in ms.
+        expect(first).toMatch(/^[0-9a-f-]{36}\d{13}$/u);
+        expect(second).toBe(first);
+        expect((other.log[0] as { sessionId: string }).sessionId).not.toBe(first);
+    });
+
+    it("[api:env.isNewAppInstall] sends the first launch's date as the environment gives it at seed time", async () => {
+        let firstSessionDate = "Sun, 20 Dec 2026 10:00:00 GMT";
+        const h = setup({ ...fallbackExtensionHostEnvironment(), firstSessionDate: () => firstSessionDate });
+        h.attachTo();
+        h.customer.pushInitialState();
+        firstSessionDate = "Mon, 21 Dec 2026 10:00:00 GMT";
+        h.customer.pushInitialState();
+        await flushMicrotasks();
+        expect(h.log.map((seed) => (seed as { firstSessionDate: string }).firstSessionDate)).toEqual([
+            "Sun, 20 Dec 2026 10:00:00 GMT",
+            "Mon, 21 Dec 2026 10:00:00 GMT",
         ]);
     });
 
@@ -113,5 +147,13 @@ describe("fallbackExtensionHostEnvironment", () => {
         expect(env.appRoot()).toBe(loadAppRoot());
         expect(existsSync(path.join(env.appRoot(), RIPGREP_APP_ROOT_DIR, RG))).toBe(true);
         expect(env.logLevel()).toBe(LogLevel.Info);
+    });
+
+    it("the first launch is this host's first seed: a parseable date that stays the same", () => {
+        const env = fallbackExtensionHostEnvironment();
+        const before = Date.now();
+        const date = env.firstSessionDate();
+        expect(Date.parse(date)).toBeGreaterThan(before - 1000);
+        expect(env.firstSessionDate()).toBe(date);
     });
 });

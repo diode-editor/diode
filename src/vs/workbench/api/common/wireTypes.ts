@@ -1899,6 +1899,10 @@ export interface IWireEnvInitialize {
     readonly appRoot: string;
     /** The API's `LogLevel` (Off 0 … Error 5), not the core's numbering. */
     readonly logLevel: LogLevel;
+    /** One per diode launch: survives an extension host restart. */
+    readonly sessionId: string;
+    /** `Date.toUTCString()` of the first launch; `env.isNewAppInstall` is computed from it. */
+    readonly firstSessionDate: string;
 }
 
 /** `env.didChangeLogLevel`: the window's new level, in the API's numbering. */

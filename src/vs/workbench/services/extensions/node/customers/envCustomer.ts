@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { Event } from "../../../../../base/common/event.ts";
 import { DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
 import { getMachineId } from "../../../../../base/node/id.ts";
@@ -22,13 +24,20 @@ export interface IExtensionHostEnvironment {
     /** `env.logLevel`: the window's level, `ILogService.getWindowLevel`. */
     readonly logLevel: () => LogLevel;
     readonly onDidChangeLogLevel: Event<LogLevel>;
+    /** `env.isNewAppInstall`: the first launch's date, `Date.toUTCString()` (upstream `telemetry.firstSessionDate`). */
+    readonly firstSessionDate: () => string;
 }
 
-/** The machine id doesn't survive across runs, the shell is the system one, the log level is upstream's default Info. */
+/**
+ * The machine id doesn't survive across runs and the first launch is this host's first seed, the shell is the system one,
+ * the log level is upstream's default Info.
+ */
 export function fallbackExtensionHostEnvironment(): IExtensionHostEnvironment {
     let machineId: string | undefined;
+    let firstSessionDate: string | undefined;
     return {
         machineId: () => (machineId ??= getMachineId()),
+        firstSessionDate: () => (firstSessionDate ??= new Date().toUTCString()),
         defaultShell: () => getSystemShell(),
         appRoot: loadAppRoot,
         logLevel: () => DEFAULT_WINDOW_LOG_LEVEL,
@@ -48,6 +57,8 @@ const API_LOG_LEVELS: Record<LogLevel, ApiLogLevel> = {
 
 export class EnvCustomer implements IExtensionHostCustomer {
     private rpc: HostRpc | null = null;
+    /** Upstream's window session id (`generateUuid() + Date.now()`): one per diode launch, every spawn of this host gets it. */
+    private readonly sessionId = randomUUID() + String(Date.now());
 
     public constructor(
         private readonly clipboard: IClipboard | undefined,
@@ -56,7 +67,7 @@ export class EnvCustomer implements IExtensionHostCustomer {
     ) {}
 
     /**
-     * `env.machineId`/`env.shell`/`env.appRoot`/`env.logLevel` are synchronous — seeded before the first activation. The
+     * `env.machineId`/`env.shell`/`env.appRoot`/`env.logLevel`/`env.sessionId`/`env.isNewAppInstall` are synchronous — seeded before the first activation. The
      * shell never changes (we have no terminal profiles); a log level change goes as `env.didChangeLogLevel`.
      */
     public pushInitialState(): void {
@@ -65,6 +76,8 @@ export class EnvCustomer implements IExtensionHostCustomer {
             shell: this.environment.defaultShell(),
             appRoot: this.environment.appRoot(),
             logLevel: API_LOG_LEVELS[this.environment.logLevel()],
+            sessionId: this.sessionId,
+            firstSessionDate: this.environment.firstSessionDate(),
         });
     }
 

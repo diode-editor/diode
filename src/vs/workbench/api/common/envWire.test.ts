@@ -2,24 +2,40 @@ import { describe, expect, it } from "vitest";
 
 import { parseWireEnvInitialize, parseWireEnvLogLevel } from "./envWire.ts";
 
-describe("parseWireEnvInitialize", () => {
+describe("parseWireEnvInitialize [api:env.sessionId] [api:env.isNewAppInstall]", () => {
     it("takes the fields as sent", () => {
-        expect(parseWireEnvInitialize({ machineId: "m", shell: "/bin/sh", appRoot: "/r", logLevel: 1 })).toEqual({
+        expect(
+            parseWireEnvInitialize({
+                machineId: "m",
+                shell: "/bin/sh",
+                appRoot: "/r",
+                logLevel: 1,
+                sessionId: "s-1",
+                firstSessionDate: "Sun, 20 Dec 2026 10:00:00 GMT",
+            }),
+        ).toEqual({
             machineId: "m",
             shell: "/bin/sh",
             appRoot: "/r",
             logLevel: 1,
+            sessionId: "s-1",
+            firstSessionDate: "Sun, 20 Dec 2026 10:00:00 GMT",
         });
     });
 
     it("garbage becomes empty strings and upstream's default level Info", () => {
-        expect(parseWireEnvInitialize(null)).toEqual({ machineId: "", shell: "", appRoot: "", logLevel: 3 });
-        expect(parseWireEnvInitialize({ machineId: 1, shell: {}, appRoot: [], logLevel: "trace" })).toEqual({
-            machineId: "",
-            shell: "",
-            appRoot: "",
-            logLevel: 3,
-        });
+        const empty = { machineId: "", shell: "", appRoot: "", logLevel: 3, sessionId: "", firstSessionDate: "" };
+        expect(parseWireEnvInitialize(null)).toEqual(empty);
+        expect(
+            parseWireEnvInitialize({
+                machineId: 1,
+                shell: {},
+                appRoot: [],
+                logLevel: "trace",
+                sessionId: null,
+                firstSessionDate: 0,
+            }),
+        ).toEqual(empty);
     });
 });
 
