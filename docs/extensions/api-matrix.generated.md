@@ -946,7 +946,7 @@ Proposed API or a false hit: class X when real.
 | `DocumentPasteTriggerKind.Automatic` | B |  | 0 | 0 |  |
 | `DocumentPasteTriggerKind.PasteAs` | B |  | 0 | 0 |  |
 | `DocumentRangeFormattingEditProvider.provideDocumentRangeFormattingEdits` | ok |  | 0 | 0 |  |
-| `DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits` | B |  | 0 | 0 |  |
+| `DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits` | ok | yes | 0 | 0 |  |
 | `DocumentRangeSemanticTokensProvider.onDidChangeSemanticTokens` | ok |  | 0 | 0 |  |
 | `DocumentRangeSemanticTokensProvider.provideDocumentRangeSemanticTokens` | ok |  | 0 | 0 |  |
 | `DocumentSemanticTokensProvider.onDidChangeSemanticTokens` | ok |  | 0 | 0 |  |

@@ -238,7 +238,7 @@ describe("EditorService — save driven by onSave settings", () => {
     });
 
     describe("editor.formatOnSave", () => {
-        it("formatter edits land in the buffer and on disk, the cursor collapses to its previous position", async () => {
+        it("formatter edits land in the buffer and on disk, every cursor stays at its previous position", async () => {
             const ctrl = createEditorService({ "editor.formatOnSave": true });
             const fp = writeFile("f.txt", "a  =  1\nb=2\n");
             ctrl.openFile(fp);
@@ -258,9 +258,11 @@ describe("EditorService — save driven by onSave settings", () => {
             expect(requests[0].versionId).toBe(versionBefore);
             expect(requests[0].range).toBeUndefined();
             expect(fs.readFileSync(fp, "utf-8")).toBe("a = 1\nb=2\n");
-            // The viewState setter sorts multi-cursors by position, so the primary is (0,2).
-            expect(pane.viewState.selections).toHaveLength(1);
-            expect(pane.viewState.selections[0].active).toEqual({ line: 0, character: 2 });
+            // Every cursor stays at its position, as VS Code keeps the selections; the viewState setter sorts them.
+            expect(pane.viewState.selections.map((selection) => selection.active)).toEqual([
+                { line: 0, character: 2 },
+                { line: 1, character: 1 },
+            ]);
             ctrl.dispose();
         });
 

@@ -135,11 +135,18 @@ export class LanguageFeaturesAdapter extends Disposable {
                 provideDocumentFormattingEdits: (request, token) =>
                     this.bridge.provideFormattingEdits(handle, request, token),
             }),
-        rangeFormatting: ({ handle, selector, extensionId }) =>
+        // Like upstream `$registerRangeFormattingSupport`: the multi-range method exists only with `supportRanges`.
+        rangeFormatting: ({ handle, selector, extensionId, supportRanges }) =>
             this.languageFeatures.documentRangeFormattingEditProvider.register(selector, {
                 extensionId,
                 provideDocumentRangeFormattingEdits: (request, token) =>
                     this.bridge.provideFormattingEdits(handle, request, token),
+                ...(supportRanges === true
+                    ? {
+                          provideDocumentRangesFormattingEdits: (request, token) =>
+                              this.bridge.provideFormattingEdits(handle, request, token),
+                      }
+                    : {}),
             }),
         onTypeFormatting: ({ handle, selector, triggerCharacters = [] }) =>
             this.languageFeatures.onTypeFormattingEditProvider.register(selector, {

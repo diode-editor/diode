@@ -1749,8 +1749,7 @@
       "class": "ok"
     },
     "DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentRangeSemanticTokensProvider.onDidChangeSemanticTokens": {
       "class": "ok"

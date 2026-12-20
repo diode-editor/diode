@@ -304,6 +304,22 @@ describe("LanguageFeaturesCustomer — requests only for synced documents", () =
         }
     });
 
+    it("[api:DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits] formatting sends range or ranges as given, and neither for a document", async () => {
+        const h = setupWithSync();
+        const ranges = [CORE_RANGE, { start: { line: 4, character: 0 }, end: { line: 5, character: 1 } }];
+        const base = { uri: SYNCED, languageId: "typescript", versionId: 7, tabSize: 4, insertSpaces: true };
+        await h.customer.provideFormattingEdits(1, { ...base, ranges });
+        await h.customer.provideFormattingEdits(1, { ...base, range: CORE_RANGE });
+        await h.customer.provideFormattingEdits(1, base);
+        const [many, one, none] = h.requested.map(({ params }) => params);
+        expect(many).toMatchObject({ ranges });
+        expect(many).not.toHaveProperty("range");
+        expect(one).toMatchObject({ range: CORE_RANGE });
+        expect(one).not.toHaveProperty("ranges");
+        expect(none).not.toHaveProperty("range");
+        expect(none).not.toHaveProperty("ranges");
+    });
+
     it("each request's reply timeout comes from the table by its method (resolve and apply have their own keys)", async () => {
         const h = setupWithSync();
         for (const c of REQUEST_CASES) await c.call(h.customer, SYNCED);

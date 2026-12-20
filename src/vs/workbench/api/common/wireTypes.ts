@@ -650,6 +650,8 @@ export interface IWireLanguageProviderMetadata {
     readonly legend?: IWireSemanticTokensLegend;
     /** The event arrives as a `languages.didChangeSemanticTokens` notification. */
     readonly hasOnDidChange?: boolean;
+    /** Upstream `supportRanges`: the range formatter has `provideDocumentRangesFormattingEdits`. */
+    readonly supportRanges?: boolean;
 }
 
 export interface IWireLanguageProviderRegistration extends IWireLanguageProviderMetadata {
@@ -713,12 +715,16 @@ export interface IWireSignatureHelpParams extends IWirePositionParams, IWireProv
     readonly activeSignatureHelp?: ICoreSignatureHelp;
 }
 
-/** With `range` — a range provider (Format Selection); without — a document provider. */
+/**
+ * With `range` — a range provider (Format Selection); with `ranges` — its `provideDocumentRangesFormattingEdits`;
+ * with neither — a document provider.
+ */
 export interface IWireFormattingParams extends IWireDocumentParams {
     readonly handle: number;
     readonly tabSize?: number;
     readonly insertSpaces?: boolean;
     readonly range?: IRange;
+    readonly ranges?: readonly IRange[];
 }
 
 export interface IWireOnTypeFormattingParams extends IWireDocumentParams, IWireProviderHandle {
