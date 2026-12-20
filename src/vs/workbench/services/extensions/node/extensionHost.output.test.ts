@@ -26,10 +26,19 @@ const NOOP_COMMANDS = {
 } as unknown as ICommandService;
 
 function makeHost(withSink: boolean) {
-    const events: { kind: string; channel: string; label?: string; level?: string; value?: string }[] = [];
+    const events: {
+        kind: string;
+        channel: string;
+        label?: string;
+        level?: string;
+        languageId?: string;
+        value?: string;
+    }[] = [];
     const sink: IOutputSink = {
         append: (channel, label, level, value) => events.push({ kind: "append", channel, label, level, value }),
-        show: (channel, label) => events.push({ kind: "show", channel, label }),
+        write: (channel, label, languageId, value) => events.push({ kind: "write", channel, label, languageId, value }),
+        show: (channel, label, languageId) =>
+            events.push({ kind: "show", channel, label, ...(languageId !== undefined ? { languageId } : {}) }),
         clear: (channel) => events.push({ kind: "clear", channel }),
         hide: (channel) => events.push({ kind: "hide", channel }),
     };
@@ -51,6 +60,13 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
             value: "slow tsserver",
         });
         h.peer.notify("output.show", { channel: "extensions.ts", label: "TS (Diode)" });
+        h.peer.notify("output.write", {
+            channel: "extensions.b",
+            label: "Build",
+            languageId: "Log",
+            value: "Compiling",
+        });
+        h.peer.notify("output.show", { channel: "extensions.b", label: "Build", languageId: "Log" });
         h.peer.notify("output.clear", { channel: "extensions.ts" });
         h.peer.notify("output.hide", { channel: "extensions.ts" });
         await flushMicrotasks();
@@ -58,6 +74,8 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
         expect(h.events).toEqual([
             { kind: "append", channel: "extensions.ts", label: "TS (Diode)", level: "warn", value: "slow tsserver" },
             { kind: "show", channel: "extensions.ts", label: "TS (Diode)" },
+            { kind: "write", channel: "extensions.b", label: "Build", languageId: "Log", value: "Compiling" },
+            { kind: "show", channel: "extensions.b", label: "Build", languageId: "Log" },
             { kind: "clear", channel: "extensions.ts" },
             { kind: "hide", channel: "extensions.ts" },
         ]);
@@ -70,6 +88,10 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
         h.peer.notify("output.append", { channel: "c", label: "", level: "info", value: "v" });
         h.peer.notify("output.append", { channel: "c", label: "x", level: "loud", value: "v" });
         h.peer.notify("output.append", { channel: "c", label: "x", level: "info", value: 42 });
+        h.peer.notify("output.write", { channel: "c", label: "x", value: "v" });
+        h.peer.notify("output.write", { channel: "c", label: "x", languageId: "", value: "v" });
+        h.peer.notify("output.write", { channel: "c", label: "x", languageId: "Log", value: 42 });
+        h.peer.notify("output.write", { channel: "c", label: "", languageId: "Log", value: "v" });
         h.peer.notify("output.show", { channel: "" });
         h.peer.notify("output.show", { channel: "c" });
         h.peer.notify("output.show", "junk");
@@ -80,6 +102,7 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
 
         const silent = makeHost(false);
         silent.peer.notify("output.append", { channel: "c", label: "x", level: "info", value: "v" });
+        silent.peer.notify("output.write", { channel: "c", label: "x", languageId: "Log", value: "v" });
         silent.peer.notify("output.show", { channel: "c", label: "x" });
         silent.peer.notify("output.clear", { channel: "c" });
         silent.peer.notify("output.hide", { channel: "c" });

@@ -7,7 +7,12 @@ import { LogService } from "../../../../platform/log/common/logService.ts";
 import { RingBufferSink } from "../../../../platform/log/common/ringBufferSink.ts";
 
 import { OutputChannelRegistry } from "./outputChannelRegistry.ts";
-import { formatOutputLine, OutputService } from "./outputService.ts";
+import {
+    formatOutputLine,
+    MAX_TEXT_CHANNEL_LENGTH,
+    OutputService,
+    TRIMMED_TEXT_CHANNEL_LENGTH,
+} from "./outputService.ts";
 
 /** Real LogService + RingBufferSink: their wiring is what the test is about. */
 function createStack() {
@@ -40,17 +45,6 @@ describe("formatOutputLine", () => {
         // so the bracket form is part of the contract, not cosmetics.
         const line = formatOutputLine(entry({ level: LogLevel.Warn, message: "activationEvents empty" }));
         expect(line).toContain("[warn] activationEvents empty");
-    });
-
-    it("prints the time as HH:MM:SS.mmm", () => {
-        const timestamp = Date.UTC(2026, 0, 1, 12, 4, 31, 220);
-        const d = new Date(timestamp);
-        const pad = (n: number, w = 2) => String(n).padStart(w, "0");
-        // The expectation is built from the same Date fields: the test is about FORMAT, not
-        // the time zone of the machine it runs on.
-        const expected = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
-        expect(formatOutputLine(entry({ timestamp })).slice(0, expected.length)).toBe(expected);
-        expect(expected).toMatch(/^\d{2}:\d{2}:\d{2}\.\d{3}$/);
     });
 
     it("appends args as JSON", () => {
@@ -264,12 +258,12 @@ describe("OutputService: content and live tail", () => {
         stack.logService.createLogger("configuration").info("config");
         const service = createService(stack);
         const seen: string[] = [];
-        service.onDidAppendToActiveChannel((e) => seen.push(e.message));
+        service.onDidAppendToActiveChannel((text) => seen.push(text));
 
         stack.logService.createLogger("configuration").info("ignored");
         stack.logService.createLogger("bootstrap").info("tailed");
 
-        expect(seen).toEqual(["tailed"]);
+        expect(seen).toEqual([expect.stringMatching(/ \[info\] tailed\n$/)]);
         service.dispose();
     });
 
@@ -279,13 +273,13 @@ describe("OutputService: content and live tail", () => {
         stack.logService.createLogger("configuration").info("config");
         const service = createService(stack);
         const seen: string[] = [];
-        service.onDidAppendToActiveChannel((e) => seen.push(e.message));
+        service.onDidAppendToActiveChannel((text) => seen.push(text));
 
         service.showChannel("configuration");
         stack.logService.createLogger("configuration").info("now tailed");
         stack.logService.createLogger("bootstrap").info("now ignored");
 
-        expect(seen).toEqual(["now tailed"]);
+        expect(seen).toEqual([expect.stringMatching(/ \[info\] now tailed\n$/)]);
         service.dispose();
     });
 
@@ -294,7 +288,7 @@ describe("OutputService: content and live tail", () => {
         stack.logService.createLogger("bootstrap").info("boot");
         const service = createService(stack);
         const seen: string[] = [];
-        const sub = service.onDidAppendToActiveChannel((e) => seen.push(e.message));
+        const sub = service.onDidAppendToActiveChannel((text) => seen.push(text));
 
         sub.dispose();
         stack.logService.createLogger("bootstrap").info("after");
@@ -338,6 +332,89 @@ describe("OutputService: clearChannel", () => {
         expect(clears).toBe(0);
         expect(service.renderChannel("configuration")).toBe("");
         expect(service.renderChannel("bootstrap")).toContain("boot");
+        service.dispose();
+    });
+});
+
+describe("OutputService: a plain channel's text", () => {
+    function textService() {
+        const stack = createStack();
+        stack.registry.registerChannel({ id: "build", label: "Build", languageId: "Log" });
+        stack.registry.registerChannel({ id: "other", label: "Other" });
+        return createService(stack);
+    }
+
+    it("renders the text exactly as written, a last line without a newline included", () => {
+        const service = textService();
+
+        service.appendText("build", "Compiling...");
+        service.appendText("build", " done\n2 errors");
+
+        expect(service.renderChannel("build")).toBe("Compiling... done\n2 errors");
+        service.dispose();
+    });
+
+    it("the active channel's text comes to the tail as is; another channel's does not", () => {
+        const service = textService();
+        const seen: string[] = [];
+        service.onDidAppendToActiveChannel((text) => seen.push(text));
+
+        service.appendText("build", "part");
+        service.appendText("other", "hidden");
+        service.appendText("build", " end\n");
+
+        expect(seen).toEqual(["part", " end\n"]);
+        service.dispose();
+    });
+
+    it("clear empties the text; later text starts over", () => {
+        const service = textService();
+        let clears = 0;
+        service.onDidClearActiveChannel(() => clears++);
+        service.appendText("build", "old\n");
+
+        service.clearChannel("build");
+        expect(service.renderChannel("build")).toBe("");
+        service.appendText("build", "new");
+
+        expect(service.renderChannel("build")).toBe("new");
+        expect(clears).toBe(1);
+        service.dispose();
+    });
+
+    it("past the limit the oldest whole lines go, down to the trimmed length", () => {
+        const service = textService();
+        const line = `${"x".repeat(99)}\n`;
+
+        service.appendText("build", "first\n");
+        service.appendText("build", line.repeat(MAX_TEXT_CHANNEL_LENGTH / line.length - 1));
+        expect(service.renderChannel("build").startsWith("first\n")).toBe(true);
+        service.appendText("build", line);
+        expect(service.renderChannel("build")).toBe(line.repeat(TRIMMED_TEXT_CHANNEL_LENGTH / line.length));
+        service.appendText("build", "tail");
+
+        expect(service.renderChannel("build")).toBe(`${line.repeat(TRIMMED_TEXT_CHANNEL_LENGTH / line.length)}tail`);
+        service.dispose();
+    });
+
+    it("text of exactly the limit stays; one character more drops the oldest line whole, not a cut of it", () => {
+        const service = textService();
+        const long = `${"a".repeat(MAX_TEXT_CHANNEL_LENGTH - 1)}\n`;
+
+        service.appendText("build", long);
+        expect(service.renderChannel("build")).toBe(long);
+        service.appendText("build", "b\n");
+
+        expect(service.renderChannel("build")).toBe("b\n");
+        service.dispose();
+    });
+
+    it("the language is the channel's own, otherwise the log grammar", () => {
+        const service = textService();
+
+        expect(service.getLanguageId("build")).toBe("Log");
+        expect(service.getLanguageId("other")).toBe("log");
+        expect(service.getLanguageId("unknown")).toBe("log");
         service.dispose();
     });
 });

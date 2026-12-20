@@ -46,9 +46,9 @@ describe("WindowNamespace — naive LSP surface", () => {
         vi.restoreAllMocks();
     });
 
-    it("createOutputChannel sends lines to the host (output.append) with level and label", () => {
+    it("a `{ log: true }` channel sends lines to the host (output.append) with level and label", () => {
         const { stub, window } = makeWindow();
-        const channel = window.createOutputChannel("TS (Diode)") as unknown as {
+        const channel = window.createOutputChannel("TS (Diode)", { log: true }) as unknown as {
             name: string;
             appendLine(v: string): void;
             logLevel: number;
@@ -75,52 +75,26 @@ describe("WindowNamespace — naive LSP surface", () => {
 
         const appends = stub.notifies.filter((n) => n.method === "output.append");
         expect(appends.map((n) => n.params)).toEqual([
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "info", value: "language server started" },
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "info", value: "converted 3 diagnostics" },
             {
-                channel: "extensions.ts-diode",
+                channel: "extensions.ts-diode.log",
+                label: "TS (Diode)",
+                level: "info",
+                value: "language server started",
+            },
+            {
+                channel: "extensions.ts-diode.log",
+                label: "TS (Diode)",
+                level: "info",
+                value: "converted 3 diagnostics",
+            },
+            {
+                channel: "extensions.ts-diode.log",
                 label: "TS (Diode)",
                 level: "error",
                 value: '{"message":"asDiagnostics failed"}',
             },
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "warn", value: "w" },
+            { channel: "extensions.ts-diode.log", label: "TS (Diode)", level: "warn", value: "w" },
         ]);
-    });
-
-    it("append buffers until a newline; dispose flushes the rest; show sends output.show", () => {
-        const { stub, window } = makeWindow();
-        const channel = window.createOutputChannel("Buffered");
-
-        channel.append("partial ");
-        expect(stub.notifies.filter((n) => n.method === "output.append")).toHaveLength(0);
-
-        channel.append("line\nnext ");
-        let appends = stub.notifies.filter((n) => n.method === "output.append");
-        expect(appends.map((n) => (n.params as { value: string }).value)).toEqual(["partial line"]);
-
-        // appendLine flushes the buffered tail as a separate line before its own.
-        channel.appendLine("tail");
-        appends = stub.notifies.filter((n) => n.method === "output.append");
-        expect(appends.map((n) => (n.params as { value: string }).value)).toEqual(["partial line", "next ", "tail"]);
-
-        channel.append("rest");
-        channel.dispose();
-        appends = stub.notifies.filter((n) => n.method === "output.append");
-        expect(appends.at(-1)?.params).toMatchObject({ value: "rest" });
-
-        channel.show();
-        expect(stub.notifies.filter((n) => n.method === "output.show").map((n) => n.params)).toEqual([
-            { channel: "extensions.buffered", label: "Buffered" },
-        ]);
-        expect(() => {
-            channel.clear();
-        }).not.toThrow();
-        expect(() => {
-            channel.replace("x");
-        }).not.toThrow();
-        expect(() => {
-            channel.hide();
-        }).not.toThrow();
     });
 
     it("an extension channel is `extensions.<owner>.<slug>`; the owner is read at creation time", () => {
@@ -136,10 +110,14 @@ describe("WindowNamespace — naive LSP surface", () => {
             {
                 channel: "extensions.diode.diode-lsp-typescript.typescript-diode",
                 label: "TypeScript (Diode)",
-                level: "info",
-                value: "started",
+                languageId: "Log",
+                value: "started\n",
             },
-            { channel: "extensions.diode.diode-lsp-typescript.typescript-diode", label: "TypeScript (Diode)" },
+            {
+                channel: "extensions.diode.diode-lsp-typescript.typescript-diode",
+                label: "TypeScript (Diode)",
+                languageId: "Log",
+            },
         ]);
     });
 

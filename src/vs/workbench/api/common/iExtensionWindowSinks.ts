@@ -44,8 +44,12 @@ export interface IProgressSink {
 }
 
 export interface IOutputSink {
+    /** A log channel's line, of a level. */
     append(channel: string, label: string, level: WireOutputLevel, value: string): void;
-    show(channel: string, label: string): void;
+    /** A plain channel's text, as written; `languageId` is its grammar. */
+    write(channel: string, label: string, languageId: string, value: string): void;
+    /** `languageId`: a plain channel's, the same as its {@link write}. */
+    show(channel: string, label: string, languageId?: string): void;
     /** Only a channel this sink created: the window's own channels are not the extension's to clear. */
     clear(channel: string): void;
     /** Closes the Output view only while it is shown with this channel active. */

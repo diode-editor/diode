@@ -25,6 +25,7 @@ import {
     parseWireOutputAppend,
     parseWireOutputChannel,
     parseWireOutputShow,
+    parseWireOutputWrite,
     parseWireProgressEnd,
     parseWireProgressReport,
     parseWireProgressStart,
@@ -126,10 +127,17 @@ export class WindowCustomer implements IExtensionHostCustomer {
             }),
         );
         store.add(
+            rpc.handleNotification("output.write", (params) => {
+                const write = parseWireOutputWrite(params);
+                if (write === null) return;
+                outputSink?.write(write.channel, write.label, write.languageId, write.value);
+            }),
+        );
+        store.add(
             rpc.handleNotification("output.show", (params) => {
                 const show = parseWireOutputShow(params);
                 if (show === null) return;
-                outputSink?.show(show.channel, show.label);
+                outputSink?.show(show.channel, show.label, show.languageId);
             }),
         );
         store.add(

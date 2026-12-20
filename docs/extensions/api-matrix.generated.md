@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 272 |
+| test | 273 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2485,7 +2485,7 @@ Proposed API or a false hit: class X when real.
 | `window.activeTerminal` | ok |  | 15 | 225,478,859 |  |
 | `window.activeTextEditor` | ok | yes | 160 | 1,059,967,551 | biomejs.biome, bradlc.vscode-tailwindcss, christian-kohler.npm-intellisense, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscode.merge-conflict, yzhang.markdown-all-in-one |
 | `window.createInputBox` | ok | yes | 27 | 447,641,690 |  |
-| `window.createOutputChannel` | ok |  | 143 | 1,126,835,543 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscjava.vscode-maven |
+| `window.createOutputChannel` | ok | yes | 143 | 1,126,835,543 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscjava.vscode-maven |
 | `window.createQuickPick` | ok | yes | 60 | 676,775,959 |  |
 | `window.createStatusBarItem` | ok | yes | 86 | 671,581,311 | biomejs.biome, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, tamasfe.even-better-toml, timonwong.shellcheck |
 | `window.createTerminal` | ok | yes | 60 | 456,965,668 | vscjava.vscode-maven |

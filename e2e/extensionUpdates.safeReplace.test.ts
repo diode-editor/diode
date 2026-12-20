@@ -151,7 +151,7 @@ async function waitForProbe(session: HeadlessSession, line: string): Promise<str
     );
 }
 
-/** Output lines carry a timestamp and a level (`12:00:00.000 [info] lazy …`): only the probe's own answers, message only. */
+/** The probe's own answers in its channel's text, message only. */
 function probeAnswers(text: string): string[] {
     return text.split("\n").flatMap((line) => /\blazy (?:version|failed).*$/u.exec(line)?.[0] ?? []);
 }

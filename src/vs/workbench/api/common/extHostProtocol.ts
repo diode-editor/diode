@@ -205,6 +205,7 @@ import type {
     IWireOutputAppend,
     IWireOutputChannel,
     IWireOutputShow,
+    IWireOutputWrite,
     IWirePrepareCallHierarchyParams,
     IWirePrepareRenameParams,
     IWirePrepareTypeHierarchyParams,
@@ -717,6 +718,7 @@ export interface ISubprocessToHost {
         readonly "authentication.didChangeSessions": IWireAuthenticationProviderSessionsChanged;
 
         readonly "output.append": IWireOutputAppend;
+        readonly "output.write": IWireOutputWrite;
         readonly "output.show": IWireOutputShow;
         readonly "output.clear": IWireOutputChannel;
         readonly "output.hide": IWireOutputChannel;

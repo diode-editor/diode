@@ -28,7 +28,7 @@ export default defineScenario({
     userKeybindings: [
         {
             key: "alt+t",
-            command: "workbench.action.output.show.extensions.diode.diode-lsp-typescript.typescript-diode",
+            command: "workbench.action.output.show.extensions.diode.diode-lsp-typescript.typescript-diode.log",
         },
     ],
     async run(editor) {

@@ -57,6 +57,7 @@ import {
     type IWireOutputAppend,
     type IWireOutputChannel,
     type IWireOutputShow,
+    type IWireOutputWrite,
     type IWireProgressEnd,
     type IWireProgressReport,
     type IWireProgressStart,
@@ -657,12 +658,26 @@ export function parseWireOutputAppend(raw: unknown): IWireOutputAppend | null {
     return { channel: target.channel, label: p.label, level: p.level as WireOutputLevel, value: p.value };
 }
 
+export function parseWireOutputWrite(raw: unknown): IWireOutputWrite | null {
+    const target = parseWireOutputChannel(raw);
+    if (target === null) return null;
+    const p = raw as Record<string, unknown>;
+    if (typeof p.label !== "string" || p.label === "") return null;
+    if (typeof p.languageId !== "string" || p.languageId === "") return null;
+    if (typeof p.value !== "string") return null;
+    return { channel: target.channel, label: p.label, languageId: p.languageId, value: p.value };
+}
+
 export function parseWireOutputShow(raw: unknown): IWireOutputShow | null {
     const target = parseWireOutputChannel(raw);
     if (target === null) return null;
     const p = raw as Record<string, unknown>;
     if (typeof p.label !== "string" || p.label === "") return null;
-    return { channel: target.channel, label: p.label };
+    return {
+        channel: target.channel,
+        label: p.label,
+        ...(typeof p.languageId === "string" && p.languageId !== "" ? { languageId: p.languageId } : {}),
+    };
 }
 
 function parseWireMarker(raw: unknown): WireMarker | null {
