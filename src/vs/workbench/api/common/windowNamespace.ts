@@ -1004,6 +1004,7 @@ export function createWindowNamespace(
                 id: prefix + slugifyChannelName(name),
                 name,
                 isLog: typeof languageIdOrOptions === "object",
+                ...(typeof languageIdOrOptions === "string" ? { languageId: languageIdOrOptions } : {}),
                 windowLogLevel,
             });
         },

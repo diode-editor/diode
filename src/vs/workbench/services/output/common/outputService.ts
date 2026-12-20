@@ -7,18 +7,12 @@ import { token } from "../../../../platform/instantiation/common/diContainer.ts"
 import type { ILogService, LogEntry } from "../../../../platform/log/common/iLogService.ts";
 import { ILogServiceDIToken } from "../../../../platform/log/common/iLogServiceDIToken.ts";
 import { logLevelName } from "../../../../platform/log/common/logLevel.ts";
+import { formatLogLine } from "../../../../platform/log/common/logLineFormat.ts";
 
 import type { ILogHistory, IOutputChannelDescriptor, IOutputChannelRegistry } from "./output.ts";
-import { LogHistoryDIToken, OutputChannelRegistryDIToken } from "./output.ts";
+import { LogHistoryDIToken, OUTPUT_LANGUAGE_ID, OutputChannelRegistryDIToken } from "./output.ts";
 
 export const OutputServiceDIToken = token<OutputService>("OutputService");
-
-/** Local `HH:MM:SS.mmm` line prefix, as in VS Code logs. */
-function formatTimestamp(timestamp: number): string {
-    const d = new Date(timestamp);
-    const pad = (n: number, width = 2): string => String(n).padStart(width, "0");
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
-}
 
 /** Entry arguments as the line tail. Non-serializable values (cycles, BigInt) go through String(). */
 function formatArgs(args: readonly unknown[]): string {
@@ -40,9 +34,17 @@ function formatArgs(args: readonly unknown[]): string {
     return ` ${parts.join(" ")}`;
 }
 
+/**
+ * Upstream keeps a plain channel's text in a file; here it is memory: past this many characters the oldest whole
+ * lines go, down to {@link TRIMMED_TEXT_CHANNEL_LENGTH}. The slack keeps a chatty channel from copying its whole text
+ * on every append.
+ */
+export const MAX_TEXT_CHANNEL_LENGTH = 1_000_000;
+export const TRIMMED_TEXT_CHANNEL_LENGTH = 750_000;
+
 /** The stock `log` grammar highlights the level only in square brackets, giving colors without our own. */
 export function formatOutputLine(entry: LogEntry): string {
-    return `${formatTimestamp(entry.timestamp)} [${logLevelName(entry.level)}] ${entry.message}${formatArgs(entry.args)}`;
+    return formatLogLine(entry.timestamp, logLevelName(entry.level), `${entry.message}${formatArgs(entry.args)}`);
 }
 
 /**
@@ -60,7 +62,9 @@ export class OutputService extends Disposable {
 
     private activeChannelId: string | null = null;
     private readonly onDidChangeActiveChannelEmitter = this.register(new Emitter<string>());
-    private readonly onDidAppendToActiveChannelEmitter = this.register(new Emitter<LogEntry>());
+    /** Plain extension channels: the text exactly as written, a last line without `\n` included. */
+    private readonly texts = new Map<string, string>();
+    private readonly onDidAppendToActiveChannelEmitter = this.register(new Emitter<string>());
     private readonly onDidClearActiveChannelEmitter = this.register(new Emitter<void>());
 
     public constructor(
@@ -83,7 +87,7 @@ export class OutputService extends Disposable {
             logService.onDidAppend((entry) => {
                 this.ensureChannel(entry.channel);
                 if (entry.channel !== this.activeChannelId) return;
-                this.onDidAppendToActiveChannelEmitter.fire(entry);
+                this.onDidAppendToActiveChannelEmitter.fire(`${formatOutputLine(entry)}\n`);
             }),
         );
         // A channel may be declared after the service came up (extensions); then
@@ -108,6 +112,11 @@ export class OutputService extends Disposable {
         return this.registry.onDidRegisterChannel(listener);
     }
 
+    /** Upstream: the channel's `languageId`, otherwise the log grammar. */
+    public getLanguageId(id: string): string {
+        return this.registry.getChannel(id)?.languageId ?? OUTPUT_LANGUAGE_ID;
+    }
+
     public getActiveChannelId(): string | null {
         return this.activeChannelId;
     }
@@ -128,13 +137,30 @@ export class OutputService extends Disposable {
         this.contextKeys.set("activeOutputChannel", id ?? "");
     }
 
+    /**
+     * Upstream plain `OutputChannel.append`: `text` goes to the channel as is, without time or level, and continues
+     * its last line. The channel is registered by its writer (it knows the label).
+     */
+    public appendText(id: string, text: string): void {
+        let all = (this.texts.get(id) ?? "") + text;
+        if (all.length > MAX_TEXT_CHANNEL_LENGTH) {
+            // The first line start that leaves at most the trimmed length; a line longer than that stays whole.
+            all = all.slice(all.indexOf("\n", all.length - TRIMMED_TEXT_CHANNEL_LENGTH - 1) + 1);
+        }
+        this.texts.set(id, all);
+        if (id === this.activeChannelId) this.onDidAppendToActiveChannelEmitter.fire(text);
+    }
+
     /** Upstream `IOutputChannel.clear`: the channel is empty, later entries start over; the panel learns it if it is active. */
     public clearChannel(id: string): void {
         this.history.clear(id);
+        this.texts.delete(id);
         if (id === this.activeChannelId) this.onDidClearActiveChannelEmitter.fire();
     }
 
     public renderChannel(id: string): string {
+        const text = this.texts.get(id);
+        if (text !== undefined) return text;
         const entries = this.history.getEntries(id);
         if (entries.length === 0) return "";
         return `${entries.map(formatOutputLine).join("\n")}\n`;
@@ -142,6 +168,7 @@ export class OutputService extends Disposable {
 
     public readonly onDidChangeActiveChannel = this.onDidChangeActiveChannelEmitter.event;
 
+    /** The text to append to the active channel's view: a formatted log line or a plain channel's text as written. */
     public readonly onDidAppendToActiveChannel = this.onDidAppendToActiveChannelEmitter.event;
 
     public readonly onDidClearActiveChannel = this.onDidClearActiveChannelEmitter.event;

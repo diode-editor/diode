@@ -145,4 +145,36 @@ describe("ExtensionOutputAdapter", () => {
         expect(view.closes).toBe(1);
         expect(view.shown).toBe(false);
     });
+
+    it("[api:window.createOutputChannel] a plain channel's text registers the channel with its language and goes to it as is", () => {
+        const { adapter, registry, history, outputService } = makeAdapter();
+
+        adapter.write(CH, LABEL, "Log", "Compiling...");
+        adapter.write(CH, LABEL, "Log", " done\n");
+
+        expect(registry.getChannel(CH)).toEqual({ id: CH, label: LABEL, languageId: "Log" });
+        expect(outputService.renderChannel(CH)).toBe("Compiling... done\n");
+        expect(history.getEntries(CH)).toEqual([]);
+    });
+
+    it("[api:window.createOutputChannel] show before the first text registers the plain channel's language", () => {
+        const { adapter, registry } = makeAdapter();
+
+        adapter.show(CH, LABEL, "json");
+        adapter.write(CH, LABEL, "json", "{}");
+        adapter.show("extensions.go", "Go");
+
+        expect(registry.getChannel(CH)?.languageId).toBe("json");
+        expect(registry.getChannel("extensions.go")).toEqual({ id: "extensions.go", label: "Go" });
+    });
+
+    it("[api:OutputChannel.clear] clear empties a plain channel's text", () => {
+        const { adapter, outputService } = makeAdapter();
+        adapter.write(CH, LABEL, "Log", "old");
+
+        adapter.clear(CH);
+        adapter.write(CH, LABEL, "Log", "new");
+
+        expect(outputService.renderChannel(CH)).toBe("new");
+    });
 });
