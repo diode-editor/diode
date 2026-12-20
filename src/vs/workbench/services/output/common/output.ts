@@ -30,6 +30,7 @@ export interface IOutputChannelRegistry {
 export interface ILogHistory {
     getChannels(): readonly string[];
     getEntries(channel: string): readonly LogEntry[];
+    clear(channel: string): void;
 }
 
 export const LogHistoryDIToken = token<ILogHistory>("LogHistory");

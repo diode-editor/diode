@@ -22,6 +22,7 @@ import {
     installGo,
 } from "../../../../../TestUtils/goFixture.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { createLoggerSpy } from "../../../../../TestUtils/themeExtensionFixture.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -71,10 +72,9 @@ describe.skipIf(MARKETPLACE_OFFLINE || skipReason !== undefined)(
                         "editor.codeActionsOnSave": { "source.organizeImports": "explicit" },
                     }),
                     diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
-                    outputSink: {
-                        append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                        show: () => undefined,
-                    },
+                    outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                        outputLines.push({ level, value }),
+                    ),
                     languageConfigurations: {
                         register: (languageId, configuration) => {
                             layers.push({ languageId, configuration });

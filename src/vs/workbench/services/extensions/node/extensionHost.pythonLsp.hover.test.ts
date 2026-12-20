@@ -16,6 +16,7 @@ import {
     provideHovers,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { ICoreHover } from "../../../../editor/common/languages/iHoverSource.ts";
 
@@ -41,10 +42,9 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — hover from the stock bas
             const harness: IExtensionHarness = await createExtensionTestHarness({
                 languageService: PY_LANGUAGE_SERVICE,
                 activateEvents: [],
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [installed.registration],
             });
             try {

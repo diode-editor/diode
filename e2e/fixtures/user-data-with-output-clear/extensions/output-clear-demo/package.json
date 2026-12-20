@@ -1,0 +1,42 @@
+{
+    "name": "output-clear-demo",
+    "displayName": "Output Clear Demo",
+    "description": "OutputChannel.clear, replace and hide: the Output panel follows the extension.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "outputDemo.show",
+                "title": "Output Demo: Show X"
+            },
+            {
+                "command": "outputDemo.showOther",
+                "title": "Output Demo: Show Y"
+            },
+            {
+                "command": "outputDemo.clear",
+                "title": "Output Demo: Clear X"
+            },
+            {
+                "command": "outputDemo.next",
+                "title": "Output Demo: Append Next"
+            },
+            {
+                "command": "outputDemo.replace",
+                "title": "Output Demo: Replace X"
+            },
+            {
+                "command": "outputDemo.hide",
+                "title": "Output Demo: Hide X"
+            }
+        ]
+    }
+}

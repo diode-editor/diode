@@ -31,8 +31,8 @@ Output UI, `createOutputChannel` для расширений) описано в 
   с сохранением между запусками (эталон — `argv.json`, `IDefaultLogLevelsService`), собственного
   уровня у канала расширения: сейчас `LogOutputChannel.logLevel` всегда равен `env.logLevel` (#1431).
 
-- [ ] **Output UI — хвосты**: фильтр по уровню, Clear Output (сейчас `clear`/`replace`
-  расширений — no-op, журнал ретенционный), scroll-lock как команда, персист
+- [ ] **Output UI — хвосты**: фильтр по уровню, команда Clear Output (механика — `OutputService.clearChannel`,
+  ей уже пользуются `clear`/`replace` расширений, #1432), scroll-lock как команда, персист
   выбранного канала.
 
 - [ ] **Phase 5 — Extension Host inner tracing**

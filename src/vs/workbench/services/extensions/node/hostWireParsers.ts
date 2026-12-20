@@ -55,6 +55,7 @@ import {
     type IWireOpenDialogRequest,
     type IWireOpenTextDocumentParams,
     type IWireOutputAppend,
+    type IWireOutputChannel,
     type IWireOutputShow,
     type IWireProgressEnd,
     type IWireProgressReport,
@@ -637,23 +638,31 @@ export function parseWireTerminalSendText(raw: unknown): IWireTerminalSendText |
 
 const WIRE_OUTPUT_LEVELS: readonly WireOutputLevel[] = ["trace", "debug", "info", "warn", "error"];
 
-export function parseWireOutputAppend(raw: unknown): IWireOutputAppend | null {
+/** The envelope every `output.*` notification shares; `output.clear`/`output.hide` carry nothing else. */
+export function parseWireOutputChannel(raw: unknown): IWireOutputChannel | null {
     if (typeof raw !== "object" || raw === null) return null;
     const p = raw as Record<string, unknown>;
     if (typeof p.channel !== "string" || p.channel === "") return null;
+    return { channel: p.channel };
+}
+
+export function parseWireOutputAppend(raw: unknown): IWireOutputAppend | null {
+    const target = parseWireOutputChannel(raw);
+    if (target === null) return null;
+    const p = raw as Record<string, unknown>;
     if (typeof p.label !== "string" || p.label === "") return null;
     // Stryker disable next-line ConditionalExpression: `typeof p.level !== "string"` → `false` is equivalent, `includes` over a list of strings is false for any non-string anyway; the second operand (`!includes` → `false`) is killed by the test with level "fatal"
     if (typeof p.level !== "string" || !WIRE_OUTPUT_LEVELS.includes(p.level as WireOutputLevel)) return null;
     if (typeof p.value !== "string") return null;
-    return { channel: p.channel, label: p.label, level: p.level as WireOutputLevel, value: p.value };
+    return { channel: target.channel, label: p.label, level: p.level as WireOutputLevel, value: p.value };
 }
 
 export function parseWireOutputShow(raw: unknown): IWireOutputShow | null {
-    if (typeof raw !== "object" || raw === null) return null;
+    const target = parseWireOutputChannel(raw);
+    if (target === null) return null;
     const p = raw as Record<string, unknown>;
-    if (typeof p.channel !== "string" || p.channel === "") return null;
     if (typeof p.label !== "string" || p.label === "") return null;
-    return { channel: p.channel, label: p.label };
+    return { channel: target.channel, label: p.label };
 }
 
 function parseWireMarker(raw: unknown): WireMarker | null {

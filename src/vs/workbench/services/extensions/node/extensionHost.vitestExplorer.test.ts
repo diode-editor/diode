@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createExtensionTestHarness, type IExtensionHarness } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { registrationFromInstalled } from "../../../../../TestUtils/installedExtensionRegistration.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { fetchStockVsix } from "../../../../../TestUtils/stockVsix.ts";
 import { makeTestingServices } from "../../../../../TestUtils/testingServices.ts";
 import { createResultsPanel } from "../../../../../TestUtils/testResultsPanel.ts";
@@ -137,12 +138,9 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock vitest.explorer (#
                 testingSink: services.adapter,
                 commandRegistry: views.commands,
                 clipboard,
-                outputSink: {
-                    append: (channel, _label, _level, value) => {
-                        output.push(`${channel}: ${value}`);
-                    },
-                    show: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((channel, _label, _level, value) => {
+                    output.push(`${channel}: ${value}`);
+                }),
             });
             try {
                 // Exactly an event the vsix manifest declares.

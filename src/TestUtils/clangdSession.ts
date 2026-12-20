@@ -24,6 +24,7 @@ import {
     provideDocumentSymbols,
 } from "./ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "./marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "./outputSink.ts";
 
 type CppEditor = NonNullable<ReturnType<IExtensionHarness["group"]["getActiveEditor"]>>;
 
@@ -75,7 +76,7 @@ async function openSample(installed: IInstalledClangd, options: IClangdSessionOp
         activateEvents: [],
         configuration: { clangd: { path: findClangd(), ...options.settings } },
         diagnosticsSink: (_owner, resource, markers) => published.set(resource, markers),
-        outputSink: { append: (_channel, _label, _level, value) => output.push(value), show: () => undefined },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         extensions: [installed.registration],
     });
     fs.cpSync(CPP_SAMPLE_DIR, harness.tmpDir, { recursive: true });

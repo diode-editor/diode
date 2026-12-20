@@ -89,6 +89,11 @@ export class OutputComponent extends Disposable {
                 if (follow) this.revealLastLine(this.pane);
             }),
         );
+        this.register(
+            this.outputService.onDidClearActiveChannel(() => {
+                this.pane?.model.replaceContent("");
+            }),
+        );
         // Listen to show, not user activation: on session restore the tab is
         // activated by `restoreLayout()` without a click, and the panel would hang with a placeholder.
         this.register(

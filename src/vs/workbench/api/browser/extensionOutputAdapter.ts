@@ -1,7 +1,8 @@
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import type { ILogService } from "../../../platform/log/common/iLogService.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
-import type { IOutputChannelRegistry } from "../../services/output/common/output.ts";
+import type { ViewsService } from "../../browser/parts/views/viewsService.ts";
+import { type IOutputChannelRegistry, OUTPUT_VIEW_ID } from "../../services/output/common/output.ts";
 import type { OutputService } from "../../services/output/common/outputService.ts";
 import type { IOutputSink } from "../common/iExtensionWindowSinks.ts";
 import type { WireOutputLevel } from "../common/wireTypes.ts";
@@ -17,7 +18,7 @@ export class ExtensionOutputAdapter implements IOutputSink {
         private readonly registry: IOutputChannelRegistry,
         private readonly logService: ILogService,
         private readonly outputService: OutputService,
-        private readonly revealPanel: () => void,
+        private readonly views: Pick<ViewsService, "openView" | "isViewShown" | "closeView">,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {}
 
@@ -28,8 +29,19 @@ export class ExtensionOutputAdapter implements IOutputSink {
     public show(channel: string, label: string): void {
         // show may arrive before the first line, so the channel is registered here too.
         this.loggerFor(channel, label);
-        this.revealPanel();
+        this.views.openView(OUTPUT_VIEW_ID);
         this.outputService.showChannel(channel);
+    }
+
+    public clear(channel: string): void {
+        if (this.loggers.has(channel)) this.outputService.clearChannel(channel);
+    }
+
+    /** Upstream `MainThreadOutputService.$close`. */
+    public hide(channel: string): void {
+        if (this.views.isViewShown(OUTPUT_VIEW_ID) && this.outputService.getActiveChannelId() === channel) {
+            this.views.closeView(OUTPUT_VIEW_ID);
+        }
     }
 
     private loggerFor(channel: string, label: string): ILogger {

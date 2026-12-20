@@ -844,6 +844,11 @@ export interface IWireOutputShow {
     readonly label: string;
 }
 
+/** `clear` and `hide`: a channel without a line yet has nothing to clear or show, so no label. */
+export interface IWireOutputChannel {
+    readonly channel: string;
+}
+
 // The host mints the `id` of every terminal instance, the subprocess mints `extHostId` for
 // its own (upstream `extHostTerminalId`); until `terminal.opened` arrives, the subprocess
 // addresses its terminal by `extHostId`.

@@ -30,6 +30,8 @@ function makeHost(withSink: boolean) {
     const sink: IOutputSink = {
         append: (channel, label, level, value) => events.push({ kind: "append", channel, label, level, value }),
         show: (channel, label) => events.push({ kind: "show", channel, label }),
+        clear: (channel) => events.push({ kind: "clear", channel }),
+        hide: (channel) => events.push({ kind: "hide", channel }),
     };
     const host = new ExtensionHost(NOOP_EDITOR_OPTIONS, NOOP_COMMANDS, withSink ? { outputSink: sink } : {});
     const [a, b] = createInProcessChannelPair();
@@ -49,11 +51,15 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
             value: "slow tsserver",
         });
         h.peer.notify("output.show", { channel: "extensions.ts", label: "TS (Diode)" });
+        h.peer.notify("output.clear", { channel: "extensions.ts" });
+        h.peer.notify("output.hide", { channel: "extensions.ts" });
         await flushMicrotasks();
 
         expect(h.events).toEqual([
             { kind: "append", channel: "extensions.ts", label: "TS (Diode)", level: "warn", value: "slow tsserver" },
             { kind: "show", channel: "extensions.ts", label: "TS (Diode)" },
+            { kind: "clear", channel: "extensions.ts" },
+            { kind: "hide", channel: "extensions.ts" },
         ]);
     });
 
@@ -67,12 +73,16 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
         h.peer.notify("output.show", { channel: "" });
         h.peer.notify("output.show", { channel: "c" });
         h.peer.notify("output.show", "junk");
+        h.peer.notify("output.clear", { channel: "" });
+        h.peer.notify("output.hide", "junk");
         await flushMicrotasks();
         expect(h.events).toEqual([]);
 
         const silent = makeHost(false);
         silent.peer.notify("output.append", { channel: "c", label: "x", level: "info", value: "v" });
         silent.peer.notify("output.show", { channel: "c", label: "x" });
+        silent.peer.notify("output.clear", { channel: "c" });
+        silent.peer.notify("output.hide", { channel: "c" });
         await flushMicrotasks();
         expect(silent.events).toEqual([]);
     });

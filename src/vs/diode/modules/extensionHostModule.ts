@@ -142,7 +142,7 @@ import { HostServiceDIToken } from "../../workbench/services/host/browser/hostSe
 import { LanguageStatusServiceDIToken } from "../../workbench/services/languageStatus/common/languageStatusService.ts";
 import { LifecycleServiceDIToken } from "../../workbench/services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../../workbench/services/notification/browser/notificationService.ts";
-import { OUTPUT_VIEW_ID, OutputChannelRegistryDIToken } from "../../workbench/services/output/common/output.ts";
+import { OutputChannelRegistryDIToken } from "../../workbench/services/output/common/output.ts";
 import { OutputServiceDIToken } from "../../workbench/services/output/common/outputService.ts";
 import { FileSearchServiceDIToken } from "../../workbench/services/search/common/fileSearch.ts";
 import { StatusBarServiceDIToken } from "../../workbench/services/statusbar/common/statusBarService.ts";
@@ -447,10 +447,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 container.get(OutputChannelRegistryDIToken),
                 logService,
                 container.get(OutputServiceDIToken),
-                () => {
-                    // Stryker disable next-line CallExpression: production module wiring (like `environment` above) — the show callback is covered by the ExtensionOutputAdapter unit test, revealing the view in place by ViewsService.openView unit tests
-                    container.get(ViewsServiceDIToken).openView(OUTPUT_VIEW_ID);
-                },
+                container.get(ViewsServiceDIToken),
                 icons,
             ),
             terminalSink: terminals(),
