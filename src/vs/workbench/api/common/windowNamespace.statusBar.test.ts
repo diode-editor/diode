@@ -260,17 +260,85 @@ describe("window.createStatusBarItem: item state in the subprocess", () => {
         expect(lastUpdate(stub).command).toBeUndefined();
     });
 
-    it("backgroundColor and accessibilityInformation are accepted, read back and do not touch the wire", () => {
+    it("accessibilityInformation is accepted, read back and does not touch the wire", () => {
         const { stub, window } = makeWindow();
         const item = window.createStatusBarItem();
         item.show();
         const before = statusBarTraffic(stub).length;
-        item.backgroundColor = { id: "statusBarItem.errorBackground" } as vscode.ThemeColor;
         item.accessibilityInformation = { label: "Demo" };
 
         expect(statusBarTraffic(stub)).toHaveLength(before);
-        expect(item.backgroundColor).toEqual({ id: "statusBarItem.errorBackground" });
         expect(item.accessibilityInformation).toEqual({ label: "Demo" });
+    });
+
+    describe("[api:StatusBarItem.backgroundColor] only the error and warning backgrounds, as upstream", () => {
+        it("the error background is read back and sent with the error foreground in place of color", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.color = "#00ff00";
+            item.show();
+            const errorBackground = new ThemeColor("statusBarItem.errorBackground");
+            item.backgroundColor = errorBackground;
+
+            expect(item.backgroundColor).toBe(errorBackground);
+            expect(lastUpdate(stub)).toMatchObject({
+                backgroundColor: { $themeColor: "statusBarItem.errorBackground" },
+                color: { $themeColor: "statusBarItem.errorForeground" },
+            });
+            // The item's own color is kept: only the wire gets the imposed one.
+            expect(item.color).toBe("#00ff00");
+        });
+
+        it("the warning background is sent with the warning foreground", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.backgroundColor = new ThemeColor("statusBarItem.warningBackground");
+            item.show();
+
+            expect(lastUpdate(stub)).toMatchObject({
+                backgroundColor: { $themeColor: "statusBarItem.warningBackground" },
+                color: { $themeColor: "statusBarItem.warningForeground" },
+            });
+        });
+
+        it("any other color reads back undefined and puts no background on the wire", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.show();
+            item.backgroundColor = new ThemeColor("statusBarItem.errorBackground");
+            item.backgroundColor = new ThemeColor("editor.background");
+
+            expect(item.backgroundColor).toBeUndefined();
+            expect(lastUpdate(stub)).not.toHaveProperty("backgroundColor");
+
+            item.backgroundColor = "statusBarItem.errorBackground" as unknown as vscode.ThemeColor;
+            expect(item.backgroundColor).toBeUndefined();
+            item.backgroundColor = null as unknown as vscode.ThemeColor;
+            expect(item.backgroundColor).toBeUndefined();
+            // An inherited key is not an allowed id.
+            item.backgroundColor = new ThemeColor("toString");
+            expect(item.backgroundColor).toBeUndefined();
+        });
+
+        it("removing the background brings the item's own color back to the wire", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.color = new ThemeColor("errorForeground");
+            item.backgroundColor = new ThemeColor("statusBarItem.warningBackground");
+            item.show();
+            item.backgroundColor = undefined;
+
+            expect(lastUpdate(stub)).not.toHaveProperty("backgroundColor");
+            expect(lastUpdate(stub).color).toEqual({ $themeColor: "errorForeground" });
+        });
+
+        it("setting it on a hidden item sends nothing", () => {
+            const { stub, window } = makeWindow();
+            const item = window.createStatusBarItem();
+            item.backgroundColor = new ThemeColor("statusBarItem.errorBackground");
+
+            expect(statusBarTraffic(stub)).toEqual([]);
+        });
     });
 
     describe("[api:StatusBarItem.tooltip] goes on the wire like text", () => {

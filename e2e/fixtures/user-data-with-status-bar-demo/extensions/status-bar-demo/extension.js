@@ -99,6 +99,34 @@ exports.activate = function activate(context) {
     register("statusBarDemo.longText", () => {
         demo.text = "Long ".repeat(40).trim();
     });
+    /** The item made by the background commands: a language server reporting its state, clickable. */
+    let lsp = null;
+    const lspItem = () => {
+        if (lsp === null) {
+            lsp = vscode.window.createStatusBarItem("lsp", vscode.StatusBarAlignment.Left, 50);
+            lsp.name = "Status Bar Demo LSP";
+            lsp.command = "statusBarDemo.click";
+            lsp.show();
+            context.subscriptions.push(lsp);
+        }
+        return lsp;
+    };
+    register("statusBarDemo.errorBackground", () => {
+        const item = lspItem();
+        item.text = "$(error) LSP down";
+        item.backgroundColor = new vscode.ThemeColor("statusBarItem.errorBackground");
+    });
+    register("statusBarDemo.warningBackground", () => {
+        const item = lspItem();
+        item.text = "$(warning) LSP slow";
+        item.backgroundColor = new vscode.ThemeColor("statusBarItem.warningBackground");
+    });
+    // Not an error/warning background: dropped, as in VS Code, and the item says what it read back.
+    register("statusBarDemo.otherBackground", () => {
+        const item = lspItem();
+        item.backgroundColor = new vscode.ThemeColor("editor.background");
+        item.text = "LSP bg " + (item.backgroundColor === undefined ? "undefined" : item.backgroundColor.id);
+    });
     register("statusBarDemo.killHost", () => {
         // Deferred exit: the command call's response must reach the editor first.
         setTimeout(() => process.exit(1), 10);

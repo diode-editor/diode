@@ -4651,8 +4651,7 @@
       "class": "ok"
     },
     "StatusBarItem.backgroundColor": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok"
     },
     "StatusBarItem.color": {
       "class": "ok"

@@ -812,6 +812,8 @@ export interface IWireStatusBarItem {
     readonly arguments?: readonly unknown[];
     /** `StatusBarItem.color`: a CSS string or a theme color id. */
     readonly color?: SerializedColor;
+    /** `StatusBarItem.backgroundColor`: only `statusBarItem.errorBackground` or `statusBarItem.warningBackground`. */
+    readonly backgroundColor?: SerializedColor;
     /** `StatusBarItem.tooltip`; absent is no tooltip. */
     readonly tooltip?: string | IWireMarkdownString;
 }

@@ -11,7 +11,11 @@ import { CHECKED_ICON } from "../../../../platform/actions/common/menuRegistry.t
 import type { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { ContextMenuServiceDIToken } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
-import type { IStatusBarEntry, StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
+import type {
+    IStatusBarEntry,
+    StatusBarEntryKind,
+    StatusBarService,
+} from "../../../services/statusbar/common/statusBarService.ts";
 import { StatusBarServiceDIToken } from "../../../services/statusbar/common/statusBarService.ts";
 import {} from "../../../services/themes/common/themeTokens.ts";
 import { Component } from "../../component.ts";
@@ -26,6 +30,21 @@ const CLICKABLE_STYLE: TUIStyle = {
     when: [{ states: ["hover"], bg: "statusBarItem.hoverBackground", fg: "statusBarItem.hoverForeground" }],
 };
 const INERT_STYLE: TUIStyle = {};
+
+/**
+ * Upstream `.statusbar-item.<kind>-kind`: the whole segment, its edge spaces included, on the kind's background.
+ * The hover colors, like the plain hover, only for a segment with a command (upstream's `a:hover:not(.disabled)`).
+ */
+function kindStyle(kind: StatusBarEntryKind, clickable: boolean): TUIStyle {
+    const prefix = `statusBarItem.${kind}`;
+    return {
+        bg: `${prefix}Background`,
+        fg: `${prefix}Foreground`,
+        ...(clickable
+            ? { when: [{ states: ["hover"], bg: `${prefix}HoverBackground`, fg: `${prefix}HoverForeground` }] }
+            : {}),
+    };
+}
 
 /**
  * The tree is built once and mutated in place: while the set of entries on each side stays the same,
@@ -115,8 +134,12 @@ export class StatusBarComponent extends Component {
     private syncLabel(label: TextLabelElement, entry: IStatusBarEntry): void {
         const text = ` ${entry.text} `;
         if (label.getText() !== text) label.setText(text);
+        const clickable = entry.onClick !== undefined;
         // No color is `fg: undefined`, which inherits the bar's foreground.
-        label.style = { ...(entry.onClick !== undefined ? CLICKABLE_STYLE : INERT_STYLE), fg: entry.color };
+        label.style =
+            entry.kind !== undefined
+                ? kindStyle(entry.kind, clickable)
+                : { ...(clickable ? CLICKABLE_STYLE : INERT_STYLE), fg: entry.color };
         label.id = `statusBarItem-${entry.id.replaceAll(".", "-")}`;
     }
 

@@ -105,6 +105,22 @@ describe("ExtensionStatusBarAdapter", () => {
         expect(entry(bar, "extensions.demo").color).toBeUndefined();
     });
 
+    it("[api:StatusBarItem.backgroundColor] the error/warning background becomes the entry's kind, any other none", () => {
+        const { bar, adapter } = makeAdapter();
+        adapter.update(wireItem({ backgroundColor: { $themeColor: "statusBarItem.errorBackground" } }));
+        expect(entry(bar, "extensions.demo").kind).toBe("error");
+
+        adapter.update(wireItem({ backgroundColor: { $themeColor: "statusBarItem.warningBackground" } }));
+        expect(entry(bar, "extensions.demo").kind).toBe("warning");
+
+        adapter.update(wireItem({ backgroundColor: { $themeColor: "editor.background" } }));
+        expect(entry(bar, "extensions.demo").kind).toBeUndefined();
+
+        adapter.update(wireItem({ backgroundColor: { $themeColor: "statusBarItem.errorBackground" } }));
+        adapter.update(wireItem());
+        expect(entry(bar, "extensions.demo").kind).toBeUndefined();
+    });
+
     it("the tooltip reaches the entry as sent: a string, or markdown with its flags", () => {
         const { bar, adapter } = makeAdapter();
         adapter.update(wireItem({ tooltip: "$(zap) tip" }));

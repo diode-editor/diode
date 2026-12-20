@@ -18,6 +18,8 @@ export interface IStatusBarMarkdownTooltip {
 /** Upstream `IStatusbarEntry.tooltip`: a string is shown literally. */
 export type StatusBarTooltip = string | IStatusBarMarkdownTooltip;
 
+export type StatusBarEntryKind = "error" | "warning";
+
 /** Counterpart of VS Code `IStatusbarEntry`. */
 export interface IStatusBarEntry {
     readonly id: string;
@@ -30,6 +32,11 @@ export interface IStatusBarEntry {
     readonly onClick?: () => void;
     /** Upstream `IStatusbarEntry.color`: a theme color id or a packed color; `undefined` is the bar's foreground. */
     readonly color?: string | number | undefined;
+    /**
+     * Upstream `IStatusbarEntry.kind`, reduced to what an extension can ask for: the segment is painted with the
+     * `statusBarItem.<kind>*` colors, which take precedence over {@link color}. `undefined` is upstream's `standard`.
+     */
+    readonly kind?: StatusBarEntryKind | undefined;
     /** Shown in a popup above the entry after `workbench.hover.delay`; an empty one is not shown. */
     readonly tooltip?: StatusBarTooltip | undefined;
 }

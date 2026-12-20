@@ -25,6 +25,9 @@
             { "command": "statusBarDemo.iconText", "title": "Status Bar Demo: Icon Text" },
             { "command": "statusBarDemo.iconOnly", "title": "Status Bar Demo: Icon Only" },
             { "command": "statusBarDemo.longText", "title": "Status Bar Demo: Long Text" },
+            { "command": "statusBarDemo.errorBackground", "title": "Status Bar Demo: Error Background" },
+            { "command": "statusBarDemo.warningBackground", "title": "Status Bar Demo: Warning Background" },
+            { "command": "statusBarDemo.otherBackground", "title": "Status Bar Demo: Other Background" },
             { "command": "statusBarDemo.killHost", "title": "Status Bar Demo: Kill Host" }
         ]
     }

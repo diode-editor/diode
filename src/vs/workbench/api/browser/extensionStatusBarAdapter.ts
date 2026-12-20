@@ -2,13 +2,14 @@ import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
 import type {
     IStatusBarEntryHandle,
+    StatusBarEntryKind,
     StatusBarService,
     StatusBarTooltip,
 } from "../../services/statusbar/common/statusBarService.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
 import type { IStatusBarItemSink } from "../common/iExtensionWindowSinks.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
-import { cellColorOf } from "../common/serializedColor.ts";
+import { cellColorOf, themeColorIdOf } from "../common/serializedColor.ts";
 import type { IWireStatusBarItem } from "../common/wireTypes.ts";
 
 /** An extension can neither override a built-in segment nor hide it via the visibility menu. */
@@ -61,6 +62,18 @@ function knownColor(color: string | number | undefined, themeColors: IThemeColor
     return typeof color === "string" && themeColors.resolve(color) === undefined ? undefined : color;
 }
 
+/** Upstream `ExtensionsStatusbarItems.setOrUpdateEntry`: any other background is dropped. */
+function kindOf(backgroundColor: unknown): StatusBarEntryKind | undefined {
+    switch (themeColorIdOf(backgroundColor)) {
+        case "statusBarItem.errorBackground":
+            return "error";
+        case "statusBarItem.warningBackground":
+            return "warning";
+        default:
+            return undefined;
+    }
+}
+
 function entryFields(
     item: IWireStatusBarItem,
     icons: IProductIconService,
@@ -71,6 +84,7 @@ function entryFields(
     priority: number;
     name?: string;
     color: string | number | undefined;
+    kind: StatusBarEntryKind | undefined;
     tooltip: StatusBarTooltip | undefined;
 } {
     return {
@@ -79,7 +93,9 @@ function entryFields(
         priority: item.priority ?? NO_PRIORITY,
         // Always present: an update without a color must clear the previous one.
         color: knownColor(cellColorOf(item.color), themeColors),
-        // Always present too: an update without a tooltip must clear the previous one. The bar renders the icons.
+        // Always present too: removing the background brings the item's own color back.
+        kind: kindOf(item.backgroundColor),
+        // An update without a tooltip must clear the previous one. The bar renders the icons.
         tooltip: item.tooltip,
         // The name is the item's caption in the bar's visibility menu, also a label.
         ...(item.name !== undefined ? { name: icons.renderCodicons(item.name) } : {}),

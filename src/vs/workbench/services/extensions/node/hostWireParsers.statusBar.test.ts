@@ -41,6 +41,16 @@ describe("parseWireStatusBarItem", () => {
         }
     });
 
+    it("[api:StatusBarItem.backgroundColor] backgroundColor: a theme color id passes; anything else is none, the item lives on", () => {
+        expect(
+            parseWireStatusBarItem({ ...valid, backgroundColor: { $themeColor: "statusBarItem.errorBackground" } })
+                ?.backgroundColor,
+        ).toEqual({ $themeColor: "statusBarItem.errorBackground" });
+        for (const backgroundColor of [null, "#f44242", {}, { $themeColor: 1 }]) {
+            expect(parseWireStatusBarItem({ ...valid, backgroundColor })).toEqual(valid);
+        }
+    });
+
     it("tooltip: a string or markdown with a string value passes with its flags", () => {
         expect(parseWireStatusBarItem({ ...valid, tooltip: "tip" })?.tooltip).toBe("tip");
         expect(parseWireStatusBarItem({ ...valid, tooltip: "" })?.tooltip).toBe("");

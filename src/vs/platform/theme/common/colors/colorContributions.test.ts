@@ -39,6 +39,14 @@ const REQUIRED_COLORS: (keyof IWorkbenchColors)[] = [
     "statusBar.foreground",
     "statusBarItem.hoverBackground",
     "statusBarItem.hoverForeground",
+    "statusBarItem.errorBackground",
+    "statusBarItem.errorForeground",
+    "statusBarItem.errorHoverBackground",
+    "statusBarItem.errorHoverForeground",
+    "statusBarItem.warningBackground",
+    "statusBarItem.warningForeground",
+    "statusBarItem.warningHoverBackground",
+    "statusBarItem.warningHoverForeground",
     "list.activeSelectionBackground",
     "list.activeSelectionForeground",
     "list.inactiveSelectionBackground",
@@ -88,6 +96,23 @@ describe("default color registry coverage", () => {
         const light = WorkbenchTheme.fromThemeFile(lightModernTheme);
         expect(light.getRequiredColor("tree.indentGuidesStroke")).toBe(packRgb(0xa9, 0xa9, 0xa9));
         expect(light.getRequiredColor("tree.inactiveIndentGuidesStroke")).toBe(packRgba(0xa9, 0xa9, 0xa9, 0x66));
+    });
+
+    it("[api:StatusBarItem.backgroundColor] status bar error/warning colors take the upstream defaults; hover follows the plain hover", () => {
+        const dark = WorkbenchTheme.fromThemeFile(darkModernTheme);
+        expect(dark.getRequiredColor("statusBarItem.errorBackground")).toBe(packRgb(0xc7, 0x2e, 0x0f));
+        expect(dark.getRequiredColor("statusBarItem.warningBackground")).toBe(packRgb(0x7a, 0x64, 0x00));
+        expect(dark.getRequiredColor("statusBarItem.errorForeground")).toBe(packRgb(0xff, 0xff, 0xff));
+        expect(dark.getRequiredColor("statusBarItem.warningHoverBackground")).toBe(
+            dark.getRequiredColor("statusBarItem.hoverBackground"),
+        );
+        // Light Modern ships its own error background (as upstream): the registry default shows on a bare light theme.
+        const light = WorkbenchTheme.fromThemeFile({ type: "light", colors: {} });
+        expect(light.getRequiredColor("statusBarItem.errorBackground")).toBe(packRgb(0x61, 0x17, 0x08));
+        expect(light.getRequiredColor("statusBarItem.warningBackground")).toBe(packRgb(0x72, 0x51, 0x02));
+        expect(light.getRequiredColor("statusBarItem.errorHoverForeground")).toBe(
+            light.getRequiredColor("statusBarItem.hoverForeground"),
+        );
     });
 
     /** On the registry, not on themes: a theme may accidentally mask a broken reference. */
