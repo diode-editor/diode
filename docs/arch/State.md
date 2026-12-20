@@ -29,7 +29,9 @@
   (`userDataProfiles`) и их привязки к воркспейсам (`profileAssociations`) —
   [Configuration.md](Configuration.md#профили-user-data-profiles), — и
   идентификатор машины для `vscode.env.machineId` (`telemetry.machineId`, тот же
-  ключ, что у эталона; `services/extensions/node/machineIdState.ts`).
+  ключ, что у эталона; `services/extensions/node/machineIdState.ts`) и дата
+  первого запуска для `vscode.env.isNewAppInstall` (`telemetry.firstSessionDate`,
+  пишется один раз при старте; `firstSessionDateState.ts` там же).
 - **`global`** — per active profile: `<profileDir>/globalState.json`. Fallback,
   когда воркспейс не открыт (запуск без папки).
 - **`workspace`** — per-project: `<profileDir>/workspaceStorage/<workspaceId>/state.json`.

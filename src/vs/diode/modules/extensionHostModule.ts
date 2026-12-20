@@ -133,6 +133,7 @@ import {
     extensionStorageHomes,
     type IExtensionStorageHomes,
 } from "../../workbench/services/extensions/node/extensionStoragePaths.ts";
+import { resolveFirstSessionDate } from "../../workbench/services/extensions/node/firstSessionDateState.ts";
 import { loadAppRoot } from "../../workbench/services/extensions/node/loadAppRoot.ts";
 import { resolveMachineId } from "../../workbench/services/extensions/node/machineIdState.ts";
 import { createRipgrepWorkspaceScanner } from "../../workbench/services/extensions/node/workspaceContainsActivation.ts";
@@ -282,6 +283,8 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
         );
         const commandAdapter = new CommandServiceAdapter(container.get(CommandRegistryDIToken));
         const logService = container.get(ILogServiceDIToken);
+        // Upstream writes it at startup, once per install; the host is built at startup too.
+        const firstSessionDate = resolveFirstSessionDate(container.get(StateServiceDIToken));
         // Stryker disable StringLiteral,ObjectLiteral: channel names and labels are captions in the Output picker and do not affect logging behavior
         const logger = logService.createLogger("extensions.host", { label: "Extension Host" });
         const rpcLogger = logService.createLogger("extensions.host.rpc", { label: "Extension Host (RPC)" });
@@ -430,13 +433,14 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             // Stryker restore ArrowFunction,BlockStatement,CallExpression
             clipboard: container.get(ClipboardDIToken),
             externalOpener: container.get(ExternalOpenerDIToken),
-            // Stryker disable ObjectLiteral,ArrowFunction: production module wiring (like `storageHomes`/`secrets` above) — the decision lives in `resolveMachineId`/`EnvCustomer`, covered by unit tests; end-to-end — e2e scenario status-bar-message
+            // Stryker disable ObjectLiteral,ArrowFunction: production module wiring (like `storageHomes`/`secrets` above) — the decision lives in `resolveMachineId`/`resolveFirstSessionDate`/`EnvCustomer`, covered by unit tests; end-to-end — e2e scenario status-bar-message
             environment: {
                 machineId: () => resolveMachineId(container.get(StateServiceDIToken)),
                 defaultShell: container.get(DefaultShellResolverDIToken),
                 appRoot: loadAppRoot,
                 logLevel: () => logService.getWindowLevel(),
                 onDidChangeLogLevel: logService.onDidChangeWindowLevel,
+                firstSessionDate: () => firstSessionDate,
             },
             // Stryker restore ObjectLiteral,ArrowFunction
             outputSink: new ExtensionOutputAdapter(

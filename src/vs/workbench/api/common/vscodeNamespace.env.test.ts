@@ -44,17 +44,6 @@ describe("vscode.env — environment and telemetry", () => {
         expect(makeEnv().remoteName).toBeUndefined();
     });
 
-    it("sessionId is a non-empty string, stable within one shim", () => {
-        const env = makeEnv();
-        expect(env.sessionId).toMatch(/\S/u);
-        // The extension compares a saved id with the current one — the getter must be stable.
-        expect(env.sessionId).toBe(env.sessionId);
-    });
-
-    it("sessionId differs between two extension host sessions", () => {
-        expect(makeEnv().sessionId).not.toBe(makeEnv().sessionId);
-    });
-
     it("existing environment constants are in place", () => {
         const env = makeEnv();
         expect(env.appName).toBe("Diode");
