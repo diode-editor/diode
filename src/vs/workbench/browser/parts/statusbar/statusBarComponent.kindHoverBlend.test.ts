@@ -2,11 +2,11 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TestApp } from "@tuidom/testing/TestApp";
 import { describe, expect, it } from "vitest";
 
+import { mouse } from "../../../../../TestUtils/statusBarHoverHarness.ts";
 import { computeThemeVars } from "../../../../platform/theme/browser/themeStyleVars.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import { darkModernTheme } from "../../../services/themes/common/themes/darkModern.ts";
 
-import { mouse } from "../../../../../TestUtils/statusBarHoverHarness.ts";
 import { createStatusBarHarness, segmentCells } from "./statusBarComponent.testUtils.ts";
 
 // Dark Modern ships `statusBarItem.hoverBackground: #F1F1F133`, which the error/warning hover tokens default to.

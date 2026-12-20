@@ -6,10 +6,7 @@ import { mouse } from "../../../../TestUtils/statusBarHoverHarness.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import { computeThemeVars } from "../../../platform/theme/browser/themeStyleVars.ts";
 import { WorkbenchTheme } from "../../../platform/theme/common/workbenchTheme.ts";
-import {
-    createStatusBarHarness,
-    segmentCells,
-} from "../../browser/parts/statusbar/statusBarComponent.testUtils.ts";
+import { createStatusBarHarness, segmentCells } from "../../browser/parts/statusbar/statusBarComponent.testUtils.ts";
 import { darkModernTheme } from "../../services/themes/common/themes/darkModern.ts";
 import type { ICommandService } from "../common/iCommandService.ts";
 import type { IWireStatusBarItem } from "../common/wireTypes.ts";
