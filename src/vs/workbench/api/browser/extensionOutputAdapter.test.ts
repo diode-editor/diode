@@ -5,6 +5,7 @@ import type { ILogService, ILogSink } from "../../../platform/log/common/iLogSer
 import { LogLevel } from "../../../platform/log/common/logLevel.ts";
 import { LogService } from "../../../platform/log/common/logService.ts";
 import { RingBufferSink } from "../../../platform/log/common/ringBufferSink.ts";
+import { OUTPUT_VIEW_ID } from "../../services/output/common/output.ts";
 import { OutputChannelRegistry } from "../../services/output/common/outputChannelRegistry.ts";
 import { OutputService } from "../../services/output/common/outputService.ts";
 
@@ -18,11 +19,21 @@ function makeAdapter() {
     logService.addSink(history as ILogSink);
     const registry = new OutputChannelRegistry();
     const outputService = new OutputService(history, logService as ILogService, registry, new ContextKeyService());
-    const reveals: number[] = [];
-    const adapter = new ExtensionOutputAdapter(registry, logService as ILogService, outputService, () => {
-        reveals.push(1);
+    const view = { shown: false, opens: 0, closes: 0 };
+    const adapter = new ExtensionOutputAdapter(registry, logService as ILogService, outputService, {
+        openView: (id) => {
+            expect(id).toBe(OUTPUT_VIEW_ID);
+            view.opens++;
+            view.shown = true;
+        },
+        isViewShown: (id) => id === OUTPUT_VIEW_ID && view.shown,
+        closeView: (id) => {
+            expect(id).toBe(OUTPUT_VIEW_ID);
+            view.closes++;
+            view.shown = false;
+        },
     });
-    return { adapter, registry, history, outputService, reveals };
+    return { adapter, registry, history, logService, outputService, view };
 }
 
 /** Shape of an extension channel id: `extensions.<extension id>.<name slug>`. */
@@ -68,17 +79,70 @@ describe("ExtensionOutputAdapter", () => {
     });
 
     it("show opens the panel and switches the active channel; works before the first line too", () => {
-        const { adapter, registry, outputService, reveals } = makeAdapter();
+        const { adapter, registry, outputService, view } = makeAdapter();
 
         // show before the first line: the channel is registered lazily right here.
         adapter.show(CH, LABEL);
-        expect(reveals).toHaveLength(1);
+        expect(view.opens).toBe(1);
         expect(registry.getChannel(CH)?.label).toBe(LABEL);
         expect(outputService.getActiveChannelId()).toBe(CH);
 
         adapter.append("extensions.go", "Go", "info", "x");
         adapter.show("extensions.go", "Go");
-        expect(reveals).toHaveLength(2);
+        expect(view.opens).toBe(2);
         expect(outputService.getActiveChannelId()).toBe("extensions.go");
+    });
+
+    it("[api:OutputChannel.clear] clear empties the channel; later lines start over; the active panel learns it", () => {
+        const { adapter, outputService } = makeAdapter();
+        let clears = 0;
+        outputService.onDidClearActiveChannel(() => clears++);
+        adapter.append(CH, LABEL, "info", "a");
+        adapter.append(CH, LABEL, "info", "b");
+        adapter.show(CH, LABEL);
+
+        adapter.clear(CH);
+        expect(outputService.renderChannel(CH)).toBe("");
+        expect(clears).toBe(1);
+
+        adapter.append(CH, LABEL, "info", "next");
+        expect(outputService.renderChannel(CH)).toMatch(/^\S+ \[info\] next\n$/);
+    });
+
+    it("clear of an inactive channel does not touch the panel; the window's own and other channels stay", () => {
+        const { adapter, history, logService, outputService } = makeAdapter();
+        let clears = 0;
+        outputService.onDidClearActiveChannel(() => clears++);
+        logService.createLogger("main").info("diode line");
+        adapter.append(CH, LABEL, "info", "ts line");
+        adapter.append("extensions.go", "Go", "info", "go line");
+        outputService.showChannel("main");
+
+        adapter.clear(CH);
+        // A channel no extension created through this adapter is not the extension's to clear.
+        adapter.clear("main");
+
+        expect(history.getEntries(CH)).toEqual([]);
+        expect(history.getEntries("extensions.go")).toHaveLength(1);
+        expect(history.getEntries("main")).toHaveLength(1);
+        expect(clears).toBe(0);
+    });
+
+    it("[api:OutputChannel.hide] hide closes the Output view only while it shows this channel", () => {
+        const { adapter, view } = makeAdapter();
+        adapter.append("extensions.go", "Go", "info", "x");
+
+        // Not shown: nothing to close.
+        adapter.hide(CH);
+        expect(view.closes).toBe(0);
+
+        adapter.show("extensions.go", "Go");
+        adapter.hide(CH);
+        expect(view.closes).toBe(0);
+
+        adapter.show(CH, LABEL);
+        adapter.hide(CH);
+        expect(view.closes).toBe(1);
+        expect(view.shown).toBe(false);
     });
 });

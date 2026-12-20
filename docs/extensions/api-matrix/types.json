@@ -3792,22 +3792,19 @@
       "class": "ok"
     },
     "OutputChannel.clear": {
-      "class": "A",
-      "note": "no-op: the output log is append-only"
+      "class": "ok"
     },
     "OutputChannel.dispose": {
       "class": "ok"
     },
     "OutputChannel.hide": {
-      "class": "B",
-      "note": "no-op"
+      "class": "ok"
     },
     "OutputChannel.name": {
       "class": "ok"
     },
     "OutputChannel.replace": {
-      "class": "A",
-      "note": "no-op: the output log is append-only"
+      "class": "ok"
     },
     "OutputChannel.show": {
       "class": "ok"

@@ -22,6 +22,7 @@ import {
     JDK_MISSING,
 } from "../../../../../TestUtils/javaFixture.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { resolveScopesStyle } from "../../../../../TestUtils/textMateThemeProbe.ts";
 import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -57,10 +58,7 @@ describe.skipIf(MARKETPLACE_OFFLINE || JDK_MISSING)("ExtensionHost — stock red
             languageService: JAVA_LANGUAGE_SERVICE,
             workspaceFolders: [project.root],
             activateEvents: [],
-            outputSink: {
-                append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                show: () => undefined,
-            },
+            outputSink: appendOnlyOutputSink((_channel, _label, level, value) => outputLines.push({ level, value })),
             statusBarItemSink: {
                 update: (item) => statusBarItems.push(item),
                 remove: () => undefined,

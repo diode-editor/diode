@@ -303,3 +303,41 @@ describe("OutputService: content and live tail", () => {
         service.dispose();
     });
 });
+
+describe("OutputService: clearChannel", () => {
+    it("empties the channel, later entries start over; the active channel's clear is announced", () => {
+        const stack = createStack();
+        const logger = stack.logService.createLogger("bootstrap");
+        logger.info("old");
+        stack.logService.createLogger("configuration").info("config");
+        const service = createService(stack);
+        let clears = 0;
+        service.onDidClearActiveChannel(() => clears++);
+
+        service.clearChannel("bootstrap");
+        expect(service.renderChannel("bootstrap")).toBe("");
+        expect(clears).toBe(1);
+        logger.info("new");
+
+        expect(service.renderChannel("bootstrap")).toContain("[info] new");
+        expect(service.renderChannel("bootstrap")).not.toContain("old");
+        expect(service.renderChannel("configuration")).toContain("config");
+        service.dispose();
+    });
+
+    it("clearing an inactive channel is not announced", () => {
+        const stack = createStack();
+        stack.logService.createLogger("bootstrap").info("boot");
+        stack.logService.createLogger("configuration").info("config");
+        const service = createService(stack);
+        let clears = 0;
+        service.onDidClearActiveChannel(() => clears++);
+
+        service.clearChannel("configuration");
+
+        expect(clears).toBe(0);
+        expect(service.renderChannel("configuration")).toBe("");
+        expect(service.renderChannel("bootstrap")).toContain("boot");
+        service.dispose();
+    });
+});

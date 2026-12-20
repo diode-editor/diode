@@ -46,6 +46,10 @@ export interface IProgressSink {
 export interface IOutputSink {
     append(channel: string, label: string, level: WireOutputLevel, value: string): void;
     show(channel: string, label: string): void;
+    /** Only a channel this sink created: the window's own channels are not the extension's to clear. */
+    clear(channel: string): void;
+    /** Closes the Output view only while it is shown with this channel active. */
+    hide(channel: string): void;
 }
 
 /** `clear`: the subprocess died and its `remove` will never arrive. */

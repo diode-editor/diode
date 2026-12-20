@@ -249,3 +249,81 @@ describe("LogOutputChannel — tester edges", () => {
         expect(lines()).toEqual([{ level: "trace", value: "kept" }]);
     });
 });
+
+/** Every `output.*` notification in order: the host applies them in the same order. */
+function outputCalls(): {
+    vscode: typeof vscode;
+    calls: () => [string, Record<string, unknown>][];
+} {
+    const stub = makeStubRpc();
+    const { namespace } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
+    const calls = (): [string, Record<string, unknown>][] =>
+        stub.notifies
+            .filter((n) => n.method.startsWith("output."))
+            .map((n) => [n.method, n.params as Record<string, unknown>]);
+    return { vscode: namespace, calls };
+}
+
+describe("OutputChannel — clear, replace and hide as upstream", () => {
+    it("[api:OutputChannel.clear] clear sends output.clear between the lines around it", () => {
+        const { vscode, calls } = outputCalls();
+        const channel = vscode.window.createOutputChannel("X");
+
+        channel.appendLine("a");
+        channel.clear();
+        channel.appendLine("b");
+
+        expect(calls().map(([method, params]) => [method, params.channel, params.value])).toEqual([
+            ["output.append", "extensions.x", "a"],
+            ["output.clear", "extensions.x", undefined],
+            ["output.append", "extensions.x", "b"],
+        ]);
+    });
+
+    it("[api:OutputChannel.clear] an unfinished append goes with the rest", () => {
+        const { vscode, calls } = outputCalls();
+        const channel = vscode.window.createOutputChannel("X");
+
+        channel.append("half");
+        channel.clear();
+        channel.appendLine("next");
+
+        expect(calls().map(([method, params]) => [method, params.value])).toEqual([
+            ["output.clear", undefined],
+            ["output.append", "next"],
+        ]);
+    });
+
+    it("[api:OutputChannel.replace] replace clears, then sends every line of the value at once", () => {
+        const { vscode, calls } = outputCalls();
+        const channel = vscode.window.createOutputChannel("X");
+
+        channel.append("pending");
+        channel.replace("one\ntwo");
+        channel.appendLine("after");
+
+        expect(calls().map(([method, params]) => [method, params.value])).toEqual([
+            ["output.clear", undefined],
+            ["output.append", "one"],
+            ["output.append", "two"],
+            ["output.append", "after"],
+        ]);
+    });
+
+    it("[api:OutputChannel.replace] a value without a newline shows without waiting for one", () => {
+        const { vscode, calls } = outputCalls();
+        vscode.window.createOutputChannel("X").replace("only");
+
+        expect(calls().map(([method, params]) => [method, params.value])).toEqual([
+            ["output.clear", undefined],
+            ["output.append", "only"],
+        ]);
+    });
+
+    it("[api:OutputChannel.hide] hide sends output.hide with the channel id", () => {
+        const { vscode, calls } = outputCalls();
+        vscode.window.createOutputChannel("X").hide();
+
+        expect(calls()).toEqual([["output.hide", { channel: "extensions.x" }]]);
+    });
+});

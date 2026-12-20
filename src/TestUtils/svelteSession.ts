@@ -11,6 +11,7 @@ import {
     type IExtensionHarness,
     provideHovers,
 } from "./ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "./outputSink.ts";
 import { type IInstalledSvelte, SVELTE_LANGUAGE_SERVICE, svelteSampleFiles } from "./svelteFixture.ts";
 
 interface ISveltePosition {
@@ -46,12 +47,7 @@ export async function withSvelteFiles(
         languageService: SVELTE_LANGUAGE_SERVICE,
         activateEvents: [],
         configuration: settings,
-        outputSink: {
-            append: (_channel, _label, _level, value) => output.push(value),
-            /* v8 ignore start -- test helper: the server's channel is read here, nothing asks to reveal it */
-            show: () => undefined,
-            /* v8 ignore stop */
-        },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         extensions: [installed.registration],
     });
     try {

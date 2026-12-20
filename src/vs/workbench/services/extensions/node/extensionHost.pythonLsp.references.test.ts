@@ -16,6 +16,7 @@ import {
     provideReferences,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 
 let installed: IInstalledBasedpyright;
@@ -34,10 +35,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — references from the stoc
         const harness: IExtensionHarness = await createExtensionTestHarness({
             languageService: PY_LANGUAGE_SERVICE,
             activateEvents: [],
-            outputSink: {
-                append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                show: () => undefined,
-            },
+            outputSink: appendOnlyOutputSink((_channel, _label, level, value) => outputLines.push({ level, value })),
             extensions: [installed.registration],
         });
         try {

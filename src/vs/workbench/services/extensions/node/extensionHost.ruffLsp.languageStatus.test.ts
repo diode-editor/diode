@@ -27,7 +27,12 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock ruff.vsix language
             languageService: PY_LANGUAGE_SERVICE,
             activateEvents: [],
             languageStatusSink: new ExtensionLanguageStatusAdapter(service),
-            outputSink: { append: () => undefined, show: (_channel, label) => shown.push(label) },
+            outputSink: {
+                append: () => undefined,
+                show: (_channel, label) => shown.push(label),
+                clear: () => undefined,
+                hide: () => undefined,
+            },
             extensions: [installed.registration],
         });
         try {

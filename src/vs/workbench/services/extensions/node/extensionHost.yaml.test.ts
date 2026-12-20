@@ -13,6 +13,7 @@ import {
     provideRename,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
 import {
     type IInstalledYaml,
@@ -73,10 +74,7 @@ async function startYaml(configuration: Readonly<Record<string, unknown>> = {}):
         activateEvents: [],
         configuration: { ...YAML_SETTINGS, ...configuration },
         diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
-        outputSink: {
-            append: (_channel, _label, _level, value) => outputLines.push(value),
-            show: () => undefined,
-        },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => outputLines.push(value)),
         extensions: [installed.registration],
     });
     harness.writeFile("person.schema.json", PERSON_SCHEMA);

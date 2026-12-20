@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1545 |
-| A | 6 |
-| B | 96 |
+| ok | 1548 |
+| A | 4 |
+| B | 95 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 269 |
+| test | 272 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1612,11 +1612,11 @@ Proposed API or a false hit: class X when real.
 | `OpenDialogOptions.title` | ok |  | 0 | 0 |  |
 | `OutputChannel.append` | ok |  | 0 | 0 |  |
 | `OutputChannel.appendLine` | ok |  | 0 | 0 |  |
-| `OutputChannel.clear` | A |  | 0 | 0 |  |
+| `OutputChannel.clear` | ok | yes | 0 | 0 |  |
 | `OutputChannel.dispose` | ok |  | 0 | 0 |  |
-| `OutputChannel.hide` | B |  | 0 | 0 |  |
+| `OutputChannel.hide` | ok | yes | 0 | 0 |  |
 | `OutputChannel.name` | ok |  | 0 | 0 |  |
-| `OutputChannel.replace` | A |  | 0 | 0 |  |
+| `OutputChannel.replace` | ok | yes | 0 | 0 |  |
 | `OutputChannel.show` | ok |  | 0 | 0 |  |
 | `OverviewRulerLane` | ok |  | 0 | 0 |  |
 | `OverviewRulerLane.Center` | ok |  | 2 | 21,800,902 |  |

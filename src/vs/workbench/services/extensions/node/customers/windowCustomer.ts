@@ -23,6 +23,7 @@ import {
     parseWireInputBoxRequest,
     parseWireOpenDialogRequest,
     parseWireOutputAppend,
+    parseWireOutputChannel,
     parseWireOutputShow,
     parseWireProgressEnd,
     parseWireProgressReport,
@@ -129,6 +130,20 @@ export class WindowCustomer implements IExtensionHostCustomer {
                 const show = parseWireOutputShow(params);
                 if (show === null) return;
                 outputSink?.show(show.channel, show.label);
+            }),
+        );
+        store.add(
+            rpc.handleNotification("output.clear", (params) => {
+                const target = parseWireOutputChannel(params);
+                if (target === null) return;
+                outputSink?.clear(target.channel);
+            }),
+        );
+        store.add(
+            rpc.handleNotification("output.hide", (params) => {
+                const target = parseWireOutputChannel(params);
+                if (target === null) return;
+                outputSink?.hide(target.channel);
             }),
         );
         // The host asks for validation with a reverse request to the same subprocess — it lives in the extension.

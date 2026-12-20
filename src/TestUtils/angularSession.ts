@@ -20,6 +20,7 @@ import {
     type IExtensionHarness,
     type IExtensionHarnessOptions,
 } from "./ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "./outputSink.ts";
 
 export const HELLO_HTML = "src/app/hello.component.html";
 export const HELLO_TS = "src/app/hello.component.ts";
@@ -74,12 +75,7 @@ export async function withAngularProject(
         languageService: activatingLanguageService(ANGULAR_LANGUAGE_SERVICE),
         activateEvents: [],
         diagnosticsSink: (_owner, resource, markers) => published.set(resource, markers),
-        outputSink: {
-            append: (_channel, _label, _level, value) => output.push(value),
-            /* v8 ignore start -- test helper: the server's channel is read here, nothing asks to reveal it */
-            show: () => undefined,
-            /* v8 ignore stop */
-        },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         configuration: options.configuration,
         extensions: [installed.registration, ...(options.extensions ?? [])],
     });

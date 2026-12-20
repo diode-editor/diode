@@ -14,6 +14,7 @@ import {
     provideHovers,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import {
     type IInstalledTerraform,
     installTerraform,
@@ -55,7 +56,7 @@ async function withMainTf(
     const harness = await createExtensionTestHarness({
         languageService: TF_LANGUAGE_SERVICE,
         activateEvents: [],
-        outputSink: { append: (_channel, _label, _level, value) => output.push(value), show: () => undefined },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         extensions: [installed.registration],
     });
     try {

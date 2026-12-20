@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     parseWireDiagnosticsPublish,
     parseWireOutputAppend,
+    parseWireOutputChannel,
     parseWireOutputShow,
     parseWireProgressEnd,
     parseWireProgressReport,
@@ -103,6 +104,22 @@ describe("hostWireParsers — output.*", () => {
     });
 });
 
+describe("hostWireParsers — output.clear/hide", () => {
+    it("the channel id as is, extras are not carried over", () => {
+        expect(parseWireOutputChannel({ channel: "extensions.a", label: "A" })).toStrictEqual({
+            channel: "extensions.a",
+        });
+    });
+
+    it("foreign envelope → null", () => {
+        expect(parseWireOutputChannel(null)).toBeNull();
+        expect(parseWireOutputChannel(7)).toBeNull();
+        expect(parseWireOutputChannel({})).toBeNull();
+        expect(parseWireOutputChannel({ channel: "" })).toBeNull();
+        expect(parseWireOutputChannel({ channel: 1 })).toBeNull();
+    });
+});
+
 describe("hostWireParsers — diagnostics.publish", () => {
     const range = { start: { line: 1, character: 2 }, end: { line: 1, character: 5 } };
     const marker = { severity: 0, range, message: "bad" };
@@ -174,9 +191,10 @@ describe("hostWireParsers — window.*: non-object with the right fields is reje
         expect(parseWireProgressEnd(fnWith({ handle: 1 }))).toBeNull();
     });
 
-    it("output.append/show: function envelope → null", () => {
+    it("output.*: function envelope → null", () => {
         expect(parseWireOutputAppend(fnWith({ channel: "c", label: "L", level: "info", value: "v" }))).toBeNull();
         expect(parseWireOutputShow(fnWith({ channel: "c", label: "L" }))).toBeNull();
+        expect(parseWireOutputChannel(fnWith({ channel: "c" }))).toBeNull();
     });
 
     it("diagnostics.publish: function envelope → null, function marker is dropped", () => {

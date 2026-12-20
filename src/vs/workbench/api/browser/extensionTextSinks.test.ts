@@ -263,7 +263,11 @@ function outputSetup(): {
     logService.addSink(history as ILogSink);
     const registry = new OutputChannelRegistry();
     const outputService = new OutputService(history, logService as ILogService, registry, new ContextKeyService());
-    const adapter = new ExtensionOutputAdapter(registry, logService as ILogService, outputService, () => undefined);
+    const adapter = new ExtensionOutputAdapter(registry, logService as ILogService, outputService, {
+        openView: () => undefined,
+        isViewShown: () => false,
+        closeView: () => undefined,
+    });
     return { adapter, registry, history };
 }
 

@@ -203,6 +203,7 @@ import type {
     IWireOpenExternalResult,
     IWireOpenTextDocumentParams,
     IWireOutputAppend,
+    IWireOutputChannel,
     IWireOutputShow,
     IWirePrepareCallHierarchyParams,
     IWirePrepareRenameParams,
@@ -717,6 +718,8 @@ export interface ISubprocessToHost {
 
         readonly "output.append": IWireOutputAppend;
         readonly "output.show": IWireOutputShow;
+        readonly "output.clear": IWireOutputChannel;
+        readonly "output.hide": IWireOutputChannel;
 
         readonly "terminal.setEnvironmentVariableCollection": IWireSetEnvironmentVariableCollection;
         readonly "terminal.create": IWireTerminalCreate;

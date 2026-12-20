@@ -13,6 +13,7 @@ import {
     provideDefinitions,
     provideFoldingRegions,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
@@ -92,10 +93,9 @@ describe("ExtensionHost — stock typescript-language-server (end-to-end)", () =
                     diode: { lsp: { typescript: { serverPath: SERVER_CLI, tsserverPath: TSSERVER_JS } } },
                 },
                 diagnosticsSink: (_owner, resource, markers) => published.push({ resource, markers }),
-                outputSink: {
-                    append: (_channel, _label, level, value) => outputLines.push({ level, value }),
-                    show: () => undefined,
-                },
+                outputSink: appendOnlyOutputSink((_channel, _label, level, value) =>
+                    outputLines.push({ level, value }),
+                ),
                 extensions: [
                     extensionFixture("test.noop", "noopExtension.cjs"),
                     { ...lspClientRegistration(), activationEvents: ["onLanguage:typescript"] },
@@ -154,10 +154,9 @@ describe("ExtensionHost — stock typescript-language-server (end-to-end)", () =
                 report: (handle) => progressEvents.push({ kind: "report", handle }),
                 end: (handle) => progressEvents.push({ kind: "end", handle }),
             },
-            outputSink: {
-                append: (channel, label, level, value) => outputLines.push({ channel, label, level, value }),
-                show: () => undefined,
-            },
+            outputSink: appendOnlyOutputSink((channel, label, level, value) =>
+                outputLines.push({ channel, label, level, value }),
+            ),
             extensions: [lspClientRegistration()],
         });
         try {

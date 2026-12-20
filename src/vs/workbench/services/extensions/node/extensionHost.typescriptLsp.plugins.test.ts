@@ -11,6 +11,7 @@ import {
     type IExtensionHarness,
     provideCompletions,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
 import {
     buildTypescriptLspExtension,
@@ -84,7 +85,7 @@ async function openTypescript(
         languageService: TS_LANGUAGE_SERVICE,
         activateEvents: [],
         configuration: { diode: { lsp: { typescript } } },
-        outputSink: { append: (_channel, _label, _level, value) => output.push(value), show: () => undefined },
+        outputSink: appendOnlyOutputSink((_channel, _label, _level, value) => output.push(value)),
         extensions: [typescriptLspRegistration(), ...extensions],
     });
     onTestFinished(() => harness.dispose());

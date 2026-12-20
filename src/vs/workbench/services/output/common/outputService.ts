@@ -61,6 +61,7 @@ export class OutputService extends Disposable {
     private activeChannelId: string | null = null;
     private readonly onDidChangeActiveChannelEmitter = this.register(new Emitter<string>());
     private readonly onDidAppendToActiveChannelEmitter = this.register(new Emitter<LogEntry>());
+    private readonly onDidClearActiveChannelEmitter = this.register(new Emitter<void>());
 
     public constructor(
         private readonly history: ILogHistory,
@@ -127,6 +128,12 @@ export class OutputService extends Disposable {
         this.contextKeys.set("activeOutputChannel", id ?? "");
     }
 
+    /** Upstream `IOutputChannel.clear`: the channel is empty, later entries start over; the panel learns it if it is active. */
+    public clearChannel(id: string): void {
+        this.history.clear(id);
+        if (id === this.activeChannelId) this.onDidClearActiveChannelEmitter.fire();
+    }
+
     public renderChannel(id: string): string {
         const entries = this.history.getEntries(id);
         if (entries.length === 0) return "";
@@ -136,4 +143,6 @@ export class OutputService extends Disposable {
     public readonly onDidChangeActiveChannel = this.onDidChangeActiveChannelEmitter.event;
 
     public readonly onDidAppendToActiveChannel = this.onDidAppendToActiveChannelEmitter.event;
+
+    public readonly onDidClearActiveChannel = this.onDidClearActiveChannelEmitter.event;
 }

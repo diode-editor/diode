@@ -14,6 +14,7 @@ import {
     installGo,
 } from "../../../../../TestUtils/goFixture.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
 import { DEFAULT_CODE_LENS_OPTIONS } from "../../../../editor/contrib/codelens/browser/codeLensController.ts";
 import { ConfigurationRegistry } from "../../../../platform/configuration/common/configurationRegistry.ts";
@@ -50,10 +51,7 @@ async function openTestFile(): Promise<ILensSession> {
         languageService: GO_LANGUAGE_SERVICE,
         activateEvents: [],
         extensionConfigurationService: settings,
-        outputSink: {
-            append: (channel, _label, _level, value) => output.push(`${channel}: ${value}`),
-            show: () => undefined,
-        },
+        outputSink: appendOnlyOutputSink((channel, _label, _level, value) => output.push(`${channel}: ${value}`)),
         extensions: [installed.registration],
     });
     for (const [name, text] of Object.entries(goSampleFiles())) {
