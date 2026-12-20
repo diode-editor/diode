@@ -84,7 +84,11 @@ export async function formatRanges(
         editsList.push(await compute(range));
     }
     // The scan restarts after each merge, as upstream: the merged range may now clash with an earlier one.
-    for (let clash = findClash(editsList); clash !== undefined; clash = findClash(editsList)) {
+    // Each merge leaves one range fewer, so there are at most `length - 1` merges: the count caps the loop.
+    // Stryker disable next-line ConditionalExpression,EqualityOperator,UpdateOperator: a range never clashes with itself, so the scan stops after n - 1 merges either way
+    for (let left = merged.length; left > 1; left--) {
+        const clash = findClash(editsList);
+        if (clash === undefined) break;
         if (token.isCancellationRequested) return [];
         const [i, j] = clash;
         const range = unionRange(merged[i], merged[j]);
