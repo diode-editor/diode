@@ -6,7 +6,9 @@
  * `test.tabs.dump` (the log), `test.tabs.snapshot` (current tabGroups),
  * `test.tabs.show {uri, viewColumn, preserveFocus}` (shows a document, returns
  * {uri, viewColumn} of the opened editor), `test.tabs.close {label}` (closes
- * a tab by label), `test.tabs.closeGroup {viewColumn}` (closes a group).
+ * a tab by label), `test.tabs.closeGroup {viewColumn}` (closes a group),
+ * `test.tabs.keep` (remembers the active text editor), `test.tabs.keptShow {viewColumn}` and
+ * `test.tabs.keptHide` (the deprecated `TextEditor.show`/`hide` on it; return what they return).
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -87,6 +89,23 @@ exports.activate = function activate(context) {
                 return g.viewColumn === params.viewColumn;
             });
             return vscode.window.tabGroups.close(group);
+        }),
+    );
+    var kept;
+    context.subscriptions.push(
+        vscode.commands.registerCommand("test.tabs.keep", function () {
+            kept = vscode.window.activeTextEditor;
+            return kept.document.uri.toString();
+        }),
+    );
+    context.subscriptions.push(
+        vscode.commands.registerCommand("test.tabs.keptShow", function (params) {
+            return kept.show(params && params.viewColumn);
+        }),
+    );
+    context.subscriptions.push(
+        vscode.commands.registerCommand("test.tabs.keptHide", function () {
+            return kept.hide();
         }),
     );
     context.subscriptions.push(

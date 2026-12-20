@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1543 |
+| ok | 1545 |
 | A | 6 |
-| B | 98 |
+| B | 96 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 267 |
+| test | 269 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2243,14 +2243,14 @@ Proposed API or a false hit: class X when real.
 | `TextEdit.setEndOfLine` | ok | yes | 1 | 2,405,452 |  |
 | `TextEditor.document` | ok |  | 0 | 0 |  |
 | `TextEditor.edit` | ok | yes | 0 | 0 |  |
-| `TextEditor.hide` | B |  | 0 | 0 |  |
+| `TextEditor.hide` | ok | yes | 0 | 0 |  |
 | `TextEditor.insertSnippet` | ok | yes | 0 | 0 |  |
 | `TextEditor.options` | ok | yes | 0 | 0 |  |
 | `TextEditor.revealRange` | ok | yes | 0 | 0 |  |
 | `TextEditor.selection` | ok | yes | 0 | 0 |  |
 | `TextEditor.selections` | ok |  | 0 | 0 |  |
 | `TextEditor.setDecorations` | ok | yes | 0 | 0 |  |
-| `TextEditor.show` | B |  | 0 | 0 |  |
+| `TextEditor.show` | ok | yes | 0 | 0 |  |
 | `TextEditor.viewColumn` | ok |  | 0 | 0 |  |
 | `TextEditor.visibleRanges` | ok |  | 0 | 0 |  |
 | `TextEditorCursorStyle` | ok |  | 0 | 0 |  |

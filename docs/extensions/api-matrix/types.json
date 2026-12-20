@@ -5764,8 +5764,7 @@
       "class": "ok"
     },
     "TextEditor.hide": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TextEditor.insertSnippet": {
       "class": "ok"
@@ -5786,8 +5785,7 @@
       "class": "ok"
     },
     "TextEditor.show": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "TextEditor.viewColumn": {
       "class": "ok"
