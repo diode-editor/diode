@@ -42,7 +42,6 @@ function formatArgs(args: readonly unknown[]): string {
 export const MAX_TEXT_CHANNEL_LENGTH = 1_000_000;
 export const TRIMMED_TEXT_CHANNEL_LENGTH = 750_000;
 
-/** The stock `log` grammar highlights the level only in square brackets, giving colors without our own. */
 export function formatOutputLine(entry: LogEntry): string {
     return formatLogLine(entry.timestamp, logLevelName(entry.level), `${entry.message}${formatArgs(entry.args)}`);
 }

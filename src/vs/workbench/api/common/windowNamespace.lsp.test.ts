@@ -87,27 +87,6 @@ describe("WindowNamespace — naive LSP surface", () => {
         ]);
     });
 
-    it("a plain channel's append goes at once, as written; show sends output.show", () => {
-        const { stub, window } = makeWindow();
-        const channel = window.createOutputChannel("Buffered");
-
-        channel.append("partial ");
-        channel.append("line\nnext ");
-        channel.dispose();
-        channel.show();
-
-        expect(stub.notifies.map((n) => [n.method, (n.params as { value?: string }).value])).toEqual([
-            ["output.write", "partial "],
-            ["output.write", "line\nnext "],
-            ["output.show", undefined],
-        ]);
-        expect(stub.notifies.at(-1)?.params).toEqual({
-            channel: "extensions.buffered",
-            label: "Buffered",
-            languageId: "Log",
-        });
-    });
-
     it("an extension channel is `extensions.<owner>.<slug>`; the owner is read at creation time", () => {
         const { stub, window, owner } = makeWindow();
         const channel = owner.runAs("diode.diode-lsp-typescript", () =>

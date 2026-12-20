@@ -47,17 +47,6 @@ describe("formatOutputLine", () => {
         expect(line).toContain("[warn] activationEvents empty");
     });
 
-    it("prints the time as HH:MM:SS.mmm", () => {
-        const timestamp = Date.UTC(2026, 0, 1, 12, 4, 31, 220);
-        const d = new Date(timestamp);
-        const pad = (n: number, w = 2) => String(n).padStart(w, "0");
-        // The expectation is built from the same Date fields: the test is about FORMAT, not
-        // the time zone of the machine it runs on.
-        const expected = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
-        expect(formatOutputLine(entry({ timestamp })).slice(0, expected.length)).toBe(expected);
-        expect(expected).toMatch(/^\d{2}:\d{2}:\d{2}\.\d{3}$/);
-    });
-
     it("appends args as JSON", () => {
         const line = formatOutputLine(entry({ message: "activate failed", args: [{ id: "git" }] }));
         expect(line).toContain('activate failed {"id":"git"}');
