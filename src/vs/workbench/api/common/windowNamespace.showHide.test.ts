@@ -49,7 +49,7 @@ describe("WindowNamespace — TextEditor.show and TextEditor.hide (deprecated)",
 
         editor.show();
 
-        expect(stub.requests).toEqual([
+        expect(stub.requests).toStrictEqual([
             { method: "editor.showTextDocument", params: { uri: A, preserveFocus: false } },
         ]);
     });
