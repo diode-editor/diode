@@ -8,6 +8,10 @@ import { RingBufferSink } from "../../../platform/log/common/ringBufferSink.ts";
 import { OUTPUT_VIEW_ID } from "../../services/output/common/output.ts";
 import { OutputChannelRegistry } from "../../services/output/common/outputChannelRegistry.ts";
 import { OutputService } from "../../services/output/common/outputService.ts";
+import { makeStubRpc } from "../common/testStubRpc.ts";
+import { buildVscodeNamespace } from "../common/vscodeNamespace.ts";
+import type { WireOutputLevel } from "../common/wireTypes.ts";
+import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
 import { ExtensionOutputAdapter } from "./extensionOutputAdapter.ts";
 
@@ -176,5 +180,49 @@ describe("ExtensionOutputAdapter", () => {
         adapter.write(CH, LABEL, "Log", "new");
 
         expect(outputService.renderChannel(CH)).toBe("new");
+    });
+});
+
+describe("ExtensionOutputAdapter — channels made by the extension API", () => {
+    /** A real `vscode` namespace whose output notifications reach a real adapter, as the window customer routes them. */
+    function makeExtensionWithWindow() {
+        const window = makeAdapter();
+        const stub = makeStubRpc();
+        const { namespace } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
+        stub.fire("env.initialize", { machineId: "m", shell: "/bin/sh", appRoot: "/app", logLevel: LogLevel.Info });
+        let delivered = 0;
+        /** Everything the Output channel selector offers, as the panel shows it. */
+        const panel = (): string => {
+            for (const { method, params } of stub.notifies.slice(delivered)) {
+                if (method === "output.append") {
+                    const p = params as { channel: string; label: string; level: WireOutputLevel; value: string };
+                    window.adapter.append(p.channel, p.label, p.level, p.value);
+                } else if (method === "output.write") {
+                    const p = params as { channel: string; label: string; languageId: string; value: string };
+                    window.adapter.write(p.channel, p.label, p.languageId, p.value);
+                }
+            }
+            delivered = stub.notifies.length;
+            return window.outputService
+                .getChannels()
+                .map((c) => window.outputService.renderChannel(c.id))
+                .join("\n");
+        };
+        return { vscode: namespace, panel };
+    }
+
+    it("[api:window.createOutputChannel] a plain and a { log: true } channel of the same name lose no text", () => {
+        const { vscode, panel } = makeExtensionWithWindow();
+        const plain = vscode.window.createOutputChannel("Same");
+        const log = vscode.window.createOutputChannel("Same", { log: true });
+
+        plain.appendLine("plain text");
+        log.info("log line");
+        plain.appendLine("more plain text");
+
+        const shown = panel();
+        expect(shown).toContain("plain text");
+        expect(shown).toContain("more plain text");
+        expect(shown).toMatch(/\d\d:\d\d:\d\d\.\d{3} \[info\] log line/);
     });
 });
