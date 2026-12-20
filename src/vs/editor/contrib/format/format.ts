@@ -1,5 +1,6 @@
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import { extensionKey } from "../../../platform/extensions/common/extensionDependencies.ts";
+import { comparePositions } from "../../common/core/iPosition.ts";
 import { createRange, type IRange } from "../../common/core/iRange.ts";
 import type { ITextEdit } from "../../common/core/iTextEdit.ts";
 import type { ILanguageFeatureTarget } from "../../common/languageFeatureRegistry.ts";
@@ -52,10 +53,17 @@ export async function formatDocument(
     return synthetic.provideDocumentRangeFormattingEdits({ ...request, range }, token).catch(() => []);
 }
 
-export async function formatRange(
+/**
+ * Upstream `formatDocumentRangesWithProvider` (Format Selection over every selection): the ranges are sorted and
+ * overlapping or touching ones merged; a provider with `provideDocumentRangesFormattingEdits` gets them in one call,
+ * otherwise each range is its own call, and two ranges whose edits intersect merge into one that is formatted anew.
+ * Deviation: no `computeMoreMinimalEdits` pass — the edits go as the provider returned them, as for one range.
+ */
+export async function formatRanges(
     languageFeatures: ILanguageFeaturesService,
     target: ILanguageFeatureTarget,
-    request: IFormattingRequest & { readonly range: IRange },
+    request: IFormattingRequest,
+    ranges: readonly IRange[],
     token: ICancellationToken,
     defaultFormatterId?: string | null,
 ): Promise<readonly ITextEdit[] | null> {
@@ -64,7 +72,62 @@ export async function formatRange(
         defaultFormatterId,
     );
     if (provider === undefined) return null;
-    return provider.provideDocumentRangeFormattingEdits(request, token).catch(() => []);
+    const merged = mergeRanges(ranges);
+    if (provider.provideDocumentRangesFormattingEdits !== undefined) {
+        return provider.provideDocumentRangesFormattingEdits({ ...request, ranges: merged }, token).catch(() => []);
+    }
+    const compute = (range: IRange): Promise<readonly ITextEdit[]> =>
+        provider.provideDocumentRangeFormattingEdits({ ...request, range }, token).catch(() => []);
+    const editsList: (readonly ITextEdit[])[] = [];
+    for (const range of merged) {
+        if (token.isCancellationRequested) return [];
+        editsList.push(await compute(range));
+    }
+    for (let i = 0; i < merged.length; i++) {
+        for (let j = i + 1; j < merged.length; j++) {
+            if (!editsIntersect(editsList[i], editsList[j])) continue;
+            if (token.isCancellationRequested) return [];
+            const range = unionRange(merged[i], merged[j]);
+            const edits = await compute(range);
+            merged.splice(j, 1);
+            merged.splice(i, 1);
+            merged.push(range);
+            editsList.splice(j, 1);
+            editsList.splice(i, 1);
+            editsList.push(edits);
+            // Restart the scan, as upstream: the merged range may now clash with an earlier one.
+            i = 0;
+            j = 0;
+        }
+    }
+    return editsList.flat();
+}
+
+function unionRange(a: IRange, b: IRange): IRange {
+    return {
+        start: comparePositions(a.start, b.start) <= 0 ? a.start : b.start,
+        end: comparePositions(a.end, b.end) >= 0 ? a.end : b.end,
+    };
+}
+
+/** Upstream `Range.intersectRanges` is non-null for touching ranges too: they count as intersecting. */
+function rangesIntersect(a: IRange, b: IRange): boolean {
+    return comparePositions(a.start, b.end) <= 0 && comparePositions(b.start, a.end) <= 0;
+}
+
+function editsIntersect(a: readonly ITextEdit[], b: readonly ITextEdit[]): boolean {
+    return a.some((x) => b.some((y) => rangesIntersect(x.range, y.range)));
+}
+
+/** Sorted by start; overlapping and touching ranges become one. */
+function mergeRanges(ranges: readonly IRange[]): IRange[] {
+    const merged: IRange[] = [];
+    for (const range of [...ranges].sort((a, b) => comparePositions(a.start, b.start))) {
+        const last = merged.at(-1);
+        if (last !== undefined && rangesIntersect(last, range)) merged[merged.length - 1] = unionRange(last, range);
+        else merged.push(range);
+    }
+    return merged;
 }
 
 /** `text` is LF-normalized. */

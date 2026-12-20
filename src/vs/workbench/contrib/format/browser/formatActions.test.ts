@@ -41,6 +41,7 @@ function makeSetup(
     source: FakeFormatter | undefined,
     options: {
         selection?: ISelectionLike;
+        selections?: ISelectionLike[];
         noSelections?: boolean;
         selector?: string;
         settings?: Record<string, unknown>;
@@ -67,7 +68,9 @@ function makeSetup(
             insertSpaces: true,
             selections: options.noSelections
                 ? []
-                : [options.selection ?? { anchor: { line: 0, character: 0 }, active: { line: 0, character: 0 } }],
+                : (options.selections ?? [
+                      options.selection ?? { anchor: { line: 0, character: 0 }, active: { line: 0, character: 0 } },
+                  ]),
         },
         applyExternalEdits: (edits: readonly ITextEdit[], label: string) => {
             applied.push({ edits, label });
@@ -303,6 +306,23 @@ describe("editor.action.formatSelection", () => {
         await formatSelectionAction.run(setup.accessor);
         expect(setup.requests[0].range).toEqual(createRange(1, 1, 2, 3));
         expect(setup.applied).toEqual([{ edits: [EDIT], label: "Format Selection" }]);
+    });
+
+    it("formats every selection: one request per range in document order, all edits in one step", async () => {
+        const second: ITextEdit = { range: createRange(2, 0, 2, 1), text: "T" };
+        const setup = makeSetup((request) => Promise.resolve(request.range?.start.line === 2 ? [second] : [EDIT]), {
+            selections: [
+                { anchor: { line: 2, character: 1 }, active: { line: 2, character: 4 } },
+                // Empty: the whole cursor line, "const  a=1;".
+                { anchor: { line: 0, character: 3 }, active: { line: 0, character: 3 } },
+            ],
+        });
+        await formatSelectionAction.run(setup.accessor);
+        expect(setup.requests.map((request) => request.range)).toEqual([
+            createRange(0, 0, 0, 11),
+            createRange(2, 1, 2, 4),
+        ]);
+        expect(setup.applied).toEqual([{ edits: [EDIT, second], label: "Format Selection" }]);
     });
 
     it("an empty selection means the whole cursor line", async () => {

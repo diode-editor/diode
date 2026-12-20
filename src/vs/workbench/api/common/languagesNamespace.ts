@@ -1297,11 +1297,13 @@ export function createLanguagesNamespace(
     });
 
     // One RPC for both kinds (#196): with `range` it's the range provider (including formatting a
-    // document with a range provider over the full range), without it the document one.
+    // document with a range provider over the full range), with `ranges` its multi-range method,
+    // without either the document one.
     rpc.handleRequest("languages.provideFormattingEdits", async (params, cancellation): Promise<IWireEditorEdit[]> => {
         const p: Received<IWireFormattingParams> = params;
         const handle = p.handle ?? -1;
-        const range = p.range;
+        const { range, ranges } = p;
+        let method = "provideDocumentFormattingEdits";
         let format:
             | ((
                   doc: vscode.TextDocument,
@@ -1310,7 +1312,16 @@ export function createLanguagesNamespace(
               ) => vscode.ProviderResult<vscode.TextEdit[]>)
             | undefined;
         let owner: string | undefined;
-        if (range === undefined) {
+        if (ranges !== undefined) {
+            const reg = rangeFormattingProviders.get(handle);
+            const provideRanges = reg?.provider.provideDocumentRangesFormattingEdits;
+            if (reg !== undefined && provideRanges !== undefined) {
+                owner = reg.owner;
+                method = "provideDocumentRangesFormattingEdits";
+                const selections = ranges.map(toVscodeRange);
+                format = (doc, options, token) => provideRanges.call(reg.provider, doc, selections, options, token);
+            }
+        } else if (range === undefined) {
             const reg = formattingProviders.get(handle);
             if (reg !== undefined) {
                 owner = reg.owner;
@@ -1320,6 +1331,7 @@ export function createLanguagesNamespace(
             const reg = rangeFormattingProviders.get(handle);
             if (reg !== undefined) {
                 owner = reg.owner;
+                method = "provideDocumentRangeFormattingEdits";
                 const selection = toVscodeRange(range);
                 format = (doc, options, token) =>
                     reg.provider.provideDocumentRangeFormattingEdits(doc, selection, options, token);
@@ -1339,11 +1351,7 @@ export function createLanguagesNamespace(
         } catch (err) {
             // A failure is an empty answer (no-op), not "no formatter"; log to stderr, otherwise it is
             // indistinguishable from "nothing to change".
-            reportProviderFailure(
-                range === undefined ? "provideDocumentFormattingEdits" : "provideDocumentRangeFormattingEdits",
-                err,
-                owner,
-            );
+            reportProviderFailure(method, err, owner);
         }
         return serializeTextEdits(result);
     });
@@ -1951,7 +1959,13 @@ export function createLanguagesNamespace(
             selector: vscode.DocumentSelector,
             provider: vscode.DocumentRangeFormattingEditProvider,
         ): vscode.Disposable =>
-            registerByHandle(rangeFormattingProviders, "rangeFormatting", selector, { selector, provider }),
+            registerByHandle(
+                rangeFormattingProviders,
+                "rangeFormatting",
+                selector,
+                { selector, provider },
+                { supportRanges: typeof provider.provideDocumentRangesFormattingEdits === "function" },
+            ),
 
         registerCodeActionsProvider: (
             selector: vscode.DocumentSelector,

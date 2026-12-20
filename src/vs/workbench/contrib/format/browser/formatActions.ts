@@ -1,7 +1,7 @@
 import { comparePositions, positionsEqual } from "../../../../editor/common/core/iPosition.ts";
 import { createRange, type IRange } from "../../../../editor/common/core/iRange.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
-import { documentRange, formatDocument, formatRange } from "../../../../editor/contrib/format/format.ts";
+import { documentRange, formatDocument, formatRanges } from "../../../../editor/contrib/format/format.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
@@ -44,10 +44,11 @@ async function runFormat(accessor: ServiceAccessor, useSelection: boolean, label
     let edits: Awaited<ReturnType<typeof formatDocument>>;
     try {
         edits = useSelection
-            ? await formatRange(
+            ? await formatRanges(
                   languageFeatures,
                   editor,
-                  { ...request, range: selectionRange(editor.viewState.selections[0], text) },
+                  request,
+                  selectionRanges(editor.viewState.selections, text),
                   state.token,
                   defaultFormatterId,
               )
@@ -78,20 +79,27 @@ async function runFormat(accessor: ServiceAccessor, useSelection: boolean, label
     applyFormattingEdits(editor, edits, label);
 }
 
+interface ISelectionLike {
+    readonly anchor: { line: number; character: number };
+    readonly active: { line: number; character: number };
+}
+
+/** Every selection, as upstream `FormatSelectionAction`; a view without selections formats line 0. */
+function selectionRanges(selections: readonly ISelectionLike[], text: string): IRange[] {
+    const lines = text.split("\n");
+    const origin = { line: 0, character: 0 };
+    const all = selections.length === 0 ? [{ anchor: origin, active: origin }] : selections;
+    return all.map((selection) => selectionRange(selection, lines));
+}
+
 /** An empty selection means the whole cursor line (as in VS Code). */
-function selectionRange(
-    selection: { anchor: { line: number; character: number }; active: { line: number; character: number } } | undefined,
-    text: string,
-): IRange {
-    const anchor = selection?.anchor ?? { line: 0, character: 0 };
-    const active = selection?.active ?? { line: 0, character: 0 };
+function selectionRange({ anchor, active }: ISelectionLike, lines: readonly string[]): IRange {
     // Stryker disable next-line EqualityOperator: `>=` differs only for equal positions, where swapping equals changes nothing (an empty selection takes the cursor-line branch)
     const reversed = comparePositions(anchor, active) > 0;
     const start = reversed ? active : anchor;
     const end = reversed ? anchor : active;
     if (positionsEqual(start, end)) {
-        const lineText = text.split("\n")[start.line] ?? "";
-        return createRange(start.line, 0, start.line, lineText.length);
+        return createRange(start.line, 0, start.line, (lines[start.line] ?? "").length);
     }
     return createRange(start.line, start.character, end.line, end.character);
 }

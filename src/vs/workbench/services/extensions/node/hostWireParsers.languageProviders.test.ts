@@ -30,6 +30,16 @@ describe("hostWireParsers — parseWireLanguageProviderRegistration", () => {
         expect(parseWireLanguageProviderRegistration({ ...base, hasResolve: "yes" })).toEqual(base);
     });
 
+    it("supportRanges: only a true one is kept", () => {
+        const base = { handle: 1, kind: "rangeFormatting", selector: [] };
+        expect(parseWireLanguageProviderRegistration({ ...base, supportRanges: true })).toStrictEqual({
+            ...base,
+            supportRanges: true,
+        });
+        expect(parseWireLanguageProviderRegistration({ ...base, supportRanges: false })).toStrictEqual(base);
+        expect(parseWireLanguageProviderRegistration({ ...base, supportRanges: "yes" })).toStrictEqual(base);
+    });
+
     it("trigger characters: non-empty strings only; a non-array leaves no field", () => {
         const parsed = parseWireLanguageProviderRegistration({
             handle: 1,

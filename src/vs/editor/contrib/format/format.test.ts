@@ -7,7 +7,7 @@ import type { ITextEdit } from "../../common/core/iTextEdit.ts";
 import type { IFormattingRequest } from "../../common/languages/iFormattingSource.ts";
 import { LanguageFeaturesService } from "../../common/services/languageFeaturesService.ts";
 
-import { documentRange, formatDocument, formatRange, hasDocumentFormatter } from "./format.ts";
+import { documentRange, formatDocument, formatRanges, hasDocumentFormatter } from "./format.ts";
 
 const TS = { uri: Uri.file("/w/a.ts"), languageId: "typescript" };
 const REQUEST: IFormattingRequest = {
@@ -26,7 +26,7 @@ describe("format: formatter selection from registries", () => {
         const features = new LanguageFeaturesService();
         expect(hasDocumentFormatter(features, TS)).toBe(false);
         expect(await formatDocument(features, TS, REQUEST, WHOLE, TOKEN)).toBeNull();
-        expect(await formatRange(features, TS, { ...REQUEST, range: createRange(0, 0, 0, 1) }, TOKEN)).toBeNull();
+        expect(await formatRanges(features, TS, REQUEST, [createRange(0, 0, 0, 1)], TOKEN)).toBeNull();
     });
 
     it("document formatter by score: exact language beats `*`", async () => {
@@ -75,15 +75,14 @@ describe("format: formatter selection from registries", () => {
         features.documentFormattingEditProvider.register("*", {
             provideDocumentFormattingEdits: () => Promise.resolve([edit("document")]),
         });
-        expect(await formatRange(features, TS, { ...REQUEST, range: createRange(1, 0, 1, 2) }, TOKEN)).toBeNull();
+        expect(await formatRanges(features, TS, REQUEST, [createRange(1, 0, 1, 2)], TOKEN)).toBeNull();
 
         const provide = vi.fn((_request: IFormattingRequest, _token: ICancellationToken) =>
             Promise.resolve([edit("range")]),
         );
         features.documentRangeFormattingEditProvider.register("*", { provideDocumentRangeFormattingEdits: provide });
-        const ranged = { ...REQUEST, range: createRange(1, 0, 1, 2) };
-        expect(await formatRange(features, TS, ranged, TOKEN)).toEqual([edit("range")]);
-        expect(provide.mock.calls[0]?.[0]).toBe(ranged);
+        expect(await formatRanges(features, TS, REQUEST, [createRange(1, 0, 1, 2)], TOKEN)).toEqual([edit("range")]);
+        expect(provide.mock.calls[0]?.[0]).toStrictEqual({ ...REQUEST, range: createRange(1, 0, 1, 2) });
         expect(provide.mock.calls[0]?.[1]).toBe(TOKEN);
     });
 
@@ -92,7 +91,7 @@ describe("format: formatter selection from registries", () => {
         const fail = (): Promise<readonly ITextEdit[]> => Promise.reject(new Error("boom"));
         features.documentRangeFormattingEditProvider.register("*", { provideDocumentRangeFormattingEdits: fail });
         expect(await formatDocument(features, TS, REQUEST, WHOLE, TOKEN)).toEqual([]);
-        expect(await formatRange(features, TS, { ...REQUEST, range: createRange(0, 0, 0, 1) }, TOKEN)).toEqual([]);
+        expect(await formatRanges(features, TS, REQUEST, [createRange(0, 0, 0, 1)], TOKEN)).toEqual([]);
 
         features.documentFormattingEditProvider.register("*", { provideDocumentFormattingEdits: fail });
         expect(await formatDocument(features, TS, REQUEST, WHOLE, TOKEN)).toEqual([]);
@@ -113,7 +112,7 @@ describe("format: formatter selection from registries", () => {
             }
             return features;
         }
-        const ranged = { ...REQUEST, range: createRange(0, 0, 0, 1) };
+        const ranged = [createRange(0, 0, 0, 1)];
 
         it.each([
             ["acme.first", "acme.first"],
@@ -121,7 +120,7 @@ describe("format: formatter selection from registries", () => {
         ])("picks %s wherever it stands in the order, ignoring case", async (id, name) => {
             const features = twoFormatters();
             expect(await formatDocument(features, TS, REQUEST, WHOLE, TOKEN, id)).toEqual([edit(`document ${name}`)]);
-            expect(await formatRange(features, TS, ranged, TOKEN, id)).toEqual([edit(`range ${name}`)]);
+            expect(await formatRanges(features, TS, REQUEST, ranged, TOKEN, id)).toEqual([edit(`range ${name}`)]);
         });
 
         it("a provider without an extension is skipped, not matched and not a failure", async () => {
@@ -146,7 +145,7 @@ describe("format: formatter selection from registries", () => {
         it("a configured extension that is not there means no formatter, never another one", async () => {
             const features = twoFormatters();
             expect(await formatDocument(features, TS, REQUEST, WHOLE, TOKEN, "acme.gone")).toBeNull();
-            expect(await formatRange(features, TS, ranged, TOKEN, "acme.gone")).toBeNull();
+            expect(await formatRanges(features, TS, REQUEST, ranged, TOKEN, "acme.gone")).toBeNull();
         });
 
         it("the named extension with only a range provider formats the document over the full range", async () => {

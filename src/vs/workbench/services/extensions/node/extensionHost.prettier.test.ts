@@ -144,4 +144,24 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock prettier from the 
             await harness.dispose();
         }
     });
+
+    it("Format Selection over two selections: prettier's whole-document edits clash, the ranges merge", { timeout: 120_000 }, async () => {
+        // Prettier 12 has no `provideDocumentRangesFormattingEdits`, so each range is its own call; each answer
+        // replaces the whole document, the two answers intersect, and the union of the ranges is formatted anew
+        // (upstream `formatDocumentRangesWithProvider` does the same), the line between included.
+        const harness = await harnessWith({ name: "doc.js", content: `${MESSY_JS}const  c   =  3\n` });
+        try {
+            registerFormatActions(harness);
+            await settle();
+
+            const editor = harness.group.getActiveEditor()!;
+            editor.viewState.selections = [createSelection(2, 0, 2, 15), createSelection(0, 0, 0, 15)];
+            await harness.commandRegistry.execute("editor.action.formatSelection");
+            await settle();
+
+            expect(editor.getText()).toBe("const a = 1;\nconst b = 2;\nconst c = 3;\n");
+        } finally {
+            await harness.dispose();
+        }
+    });
 });

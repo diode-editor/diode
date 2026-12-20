@@ -46,7 +46,7 @@ import { LanguageFeaturesService } from "../vs/editor/common/services/languageFe
 import { getCodeActions } from "../vs/editor/contrib/codeAction/codeAction.ts";
 import type { IFoldingRegion } from "../vs/editor/contrib/folding/iFoldingRegion.ts";
 import { provideFoldingRanges } from "../vs/editor/contrib/folding/syntaxRangeProvider.ts";
-import { documentRange, formatDocument, formatRange } from "../vs/editor/contrib/format/format.ts";
+import { documentRange, formatDocument, formatRanges } from "../vs/editor/contrib/format/format.ts";
 import type { IClipboard } from "../vs/platform/clipboard/common/iClipboard.ts";
 import { InMemoryClipboard } from "../vs/platform/clipboard/common/inMemoryClipboard.ts";
 import { CommandRegistry } from "../vs/platform/commands/common/commandRegistry.ts";
@@ -658,16 +658,19 @@ export function formatDocumentFor(
     request: IFormattingRequest,
     token: ICancellationToken = CancellationTokenNone,
 ): Promise<readonly ITextEdit[] | null> {
-    const { range } = request;
+    // `range` or `ranges` — Format Selection over those ranges, as the command does.
+    const { range, ranges, ...document } = request;
+    const selected = ranges ?? (range === undefined ? undefined : [range]);
+    if (selected !== undefined) {
+        return formatRanges(harness.languageFeatures, targetOf(request), document, selected, token);
+    }
     // Whole-document range — for a range formatter without a document one, as the command does.
     const text =
         harness.group
             .getEditors()
             .find((editor) => editor.uri.toString() === request.uri)
             ?.getText() ?? "";
-    return range === undefined
-        ? formatDocument(harness.languageFeatures, targetOf(request), request, documentRange(text), token)
-        : formatRange(harness.languageFeatures, targetOf(request), { ...request, range }, token);
+    return formatDocument(harness.languageFeatures, targetOf(request), request, documentRange(text), token);
 }
 
 export async function provideCodeActions(
