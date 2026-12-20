@@ -20,10 +20,10 @@ export class StatusBarItemLabel extends TextLabelElement {
         this.setText(` ${text} `);
     }
 
-    /** A text that fits comes out of `truncateEnd` whole. */
+    /** A text that fits comes out of `truncateEnd` whole; the context clips to the label's own cells. */
     public override render(context: RenderContext): void {
         const width = this.layoutSize.width;
         const { fg, bg } = this.resolvedStyle;
-        context.drawText(0, 0, ` ${truncateEnd(this.entryText, width - 2)} `, { fg, bg }, { maxWidth: width });
+        context.drawText(0, 0, ` ${truncateEnd(this.entryText, width - 2)} `, { fg, bg });
     }
 }
