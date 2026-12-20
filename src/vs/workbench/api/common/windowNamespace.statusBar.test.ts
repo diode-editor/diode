@@ -272,33 +272,18 @@ describe("window.createStatusBarItem: item state in the subprocess", () => {
     });
 
     describe("[api:StatusBarItem.backgroundColor] only the error and warning backgrounds, as upstream", () => {
-        it("the error background is read back and sent with the error foreground in place of color", () => {
-            const { stub, window } = makeWindow();
-            const item = window.createStatusBarItem();
-            item.color = "#00ff00";
-            item.show();
-            const errorBackground = new ThemeColor("statusBarItem.errorBackground");
-            item.backgroundColor = errorBackground;
+        it("an error or warning background is read back and sent beside the item's own color", () => {
+            for (const id of ["statusBarItem.errorBackground", "statusBarItem.warningBackground"]) {
+                const { stub, window } = makeWindow();
+                const item = window.createStatusBarItem();
+                item.color = "#00ff00";
+                item.show();
+                const background = new ThemeColor(id);
+                item.backgroundColor = background;
 
-            expect(item.backgroundColor).toBe(errorBackground);
-            expect(lastUpdate(stub)).toMatchObject({
-                backgroundColor: { $themeColor: "statusBarItem.errorBackground" },
-                color: { $themeColor: "statusBarItem.errorForeground" },
-            });
-            // The item's own color is kept: only the wire gets the imposed one.
-            expect(item.color).toBe("#00ff00");
-        });
-
-        it("the warning background is sent with the warning foreground", () => {
-            const { stub, window } = makeWindow();
-            const item = window.createStatusBarItem();
-            item.backgroundColor = new ThemeColor("statusBarItem.warningBackground");
-            item.show();
-
-            expect(lastUpdate(stub)).toMatchObject({
-                backgroundColor: { $themeColor: "statusBarItem.warningBackground" },
-                color: { $themeColor: "statusBarItem.warningForeground" },
-            });
+                expect(item.backgroundColor).toBe(background);
+                expect(lastUpdate(stub)).toMatchObject({ backgroundColor: { $themeColor: id }, color: "#00ff00" });
+            }
         });
 
         it("any other color reads back undefined and puts no background on the wire", () => {
@@ -320,16 +305,14 @@ describe("window.createStatusBarItem: item state in the subprocess", () => {
             expect(item.backgroundColor).toBeUndefined();
         });
 
-        it("removing the background brings the item's own color back to the wire", () => {
+        it("removing the background takes it off the wire", () => {
             const { stub, window } = makeWindow();
             const item = window.createStatusBarItem();
-            item.color = new ThemeColor("errorForeground");
             item.backgroundColor = new ThemeColor("statusBarItem.warningBackground");
             item.show();
             item.backgroundColor = undefined;
 
             expect(lastUpdate(stub)).not.toHaveProperty("backgroundColor");
-            expect(lastUpdate(stub).color).toEqual({ $themeColor: "errorForeground" });
         });
 
         it("setting it on a hidden item sends nothing", () => {

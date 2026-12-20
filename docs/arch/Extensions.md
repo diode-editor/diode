@@ -975,8 +975,8 @@
   `$(name)` в тексте подменяются глифами codicon-шрифта (см. «Значки `$(name)` в тексте расширений»
   ниже) ДО обрезки по 24 символам — иначе разметка съела бы смысл подписи. `backgroundColor` — как
   `ALLOWED_BACKGROUND_COLORS` эталона: субпроцесс оставляет только `statusBarItem.errorBackground`/
-  `warningBackground` (иное читается обратно `undefined`) и при фоне шлёт парный `*Foreground` вместо
-  `color`; адаптер переводит id в `IStatusBarEntry.kind` (`error`/`warning`, как `kind` записи эталона).
+  `warningBackground` (иное читается обратно `undefined`); парный `*Foreground` вместо `color`, который эталон подставляет
+  в субпроцессе, у нас не шлётся — сегмент с фоном красит статус-бар цветами своего вида; адаптер переводит id в `IStatusBarEntry.kind` (`error`/`warning`, как `kind` записи эталона).
   Стаб — `accessibilityInformation` (принимается, ни на что не влияет).
 - **Language Status:** настоящий `languages.createLanguageStatusItem` (`extHostLanguageStatus.ts`) —
   notify `languages.statusItem.update` (полное состояние сразу при создании и на каждое поле, как

@@ -26,6 +26,7 @@ import {
 import { createMessageApi } from "./messageNamespace.ts";
 import { createQuickInputApi } from "./quickInputNamespace.ts";
 import type { AsRelativePath } from "./quickInputResource.ts";
+import { themeColorIdOf } from "./serializedColor.ts";
 import { createStatusBarMessage } from "./statusBarMessage.ts";
 import { createTerminalNamespace, type ITerminalNamespace } from "./terminalNamespace.ts";
 import { TextEditorRevealType } from "./textEditorRevealType.ts";
@@ -101,15 +102,14 @@ function slugify(name: string, fallback: string): string {
     return slug === "" ? fallback : slug;
 }
 
-/** Upstream `ExtHostStatusBarEntry.ALLOWED_BACKGROUND_COLORS`: each background with the foreground it imposes. */
-const ALLOWED_STATUS_BAR_BACKGROUNDS: Readonly<Record<string, string>> = {
-    "statusBarItem.errorBackground": "statusBarItem.errorForeground",
-    "statusBarItem.warningBackground": "statusBarItem.warningForeground",
-};
-function isAllowedStatusBarBackground(value: unknown): value is vscode.ThemeColor {
-    const id = (value as { id?: unknown } | null | undefined)?.id;
-    return typeof id === "string" && Object.hasOwn(ALLOWED_STATUS_BAR_BACKGROUNDS, id);
-}
+/**
+ * Upstream `ExtHostStatusBarEntry.ALLOWED_BACKGROUND_COLORS`. Upstream also puts the paired foreground in place of
+ * `color`; here the bar paints an error/warning item with its kind's colors whatever `color` says, so it is not sent.
+ */
+const ALLOWED_STATUS_BAR_BACKGROUNDS: ReadonlySet<string | undefined> = new Set([
+    "statusBarItem.errorBackground",
+    "statusBarItem.warningBackground",
+]);
 
 export function slugifyChannelName(name: string): string {
     return slugify(name, "channel");
@@ -819,16 +819,12 @@ export function createWindowNamespace(
             };
         };
 
-        // Upstream `ExtHostStatusBarEntry.update`: a background decides the foreground, whatever `color` says.
         const colorWire = (): { color?: SerializedColor; backgroundColor?: SerializedColor } => {
-            if (backgroundColor !== undefined) {
-                return {
-                    color: { $themeColor: ALLOWED_STATUS_BAR_BACKGROUNDS[backgroundColor.id] },
-                    backgroundColor: { $themeColor: backgroundColor.id },
-                };
-            }
             const serialized = serializeColor(color);
-            return serialized === undefined ? {} : { color: serialized };
+            return {
+                ...(serialized === undefined ? {} : { color: serialized }),
+                ...(backgroundColor === undefined ? {} : { backgroundColor: { $themeColor: backgroundColor.id } }),
+            };
         };
 
         const push = (): void => {
@@ -905,7 +901,8 @@ export function createWindowNamespace(
             },
             // Upstream setter: a color other than the error/warning background is dropped, the bar ignores it.
             set backgroundColor(value: vscode.ThemeColor | undefined) {
-                backgroundColor = isAllowedStatusBarBackground(value) ? value : undefined;
+                const allowed = ALLOWED_STATUS_BAR_BACKGROUNDS.has(themeColorIdOf(serializeColor(value)));
+                backgroundColor = allowed ? value : undefined;
                 push();
             },
             accessibilityInformation: undefined,

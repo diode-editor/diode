@@ -34,17 +34,18 @@ const INERT_STYLE: TUIStyle = {};
 /**
  * Upstream `.statusbar-item.<kind>-kind`: the whole segment, its edge spaces included, on the kind's background.
  * The hover colors, like the plain hover, only for a segment with a command (upstream's `a:hover:not(.disabled)`).
+ * Built once: the label's style setter then skips an unchanged one by identity on every cursor move.
  */
-function kindStyle(kind: StatusBarEntryKind, clickable: boolean): TUIStyle {
+function kindStyles(kind: StatusBarEntryKind): { readonly clickable: TUIStyle; readonly inert: TUIStyle } {
     const prefix = `statusBarItem.${kind}`;
-    return {
-        bg: `${prefix}Background`,
-        fg: `${prefix}Foreground`,
-        ...(clickable
-            ? { when: [{ states: ["hover"], bg: `${prefix}HoverBackground`, fg: `${prefix}HoverForeground` }] }
-            : {}),
-    };
+    const inert: TUIStyle = { bg: `${prefix}Background`, fg: `${prefix}Foreground` };
+    const hover = { states: ["hover"], bg: `${prefix}HoverBackground`, fg: `${prefix}HoverForeground` } as const;
+    return { inert, clickable: { ...inert, when: [hover] } };
 }
+const KIND_STYLES: Readonly<Record<StatusBarEntryKind, ReturnType<typeof kindStyles>>> = {
+    error: kindStyles("error"),
+    warning: kindStyles("warning"),
+};
 
 /**
  * The tree is built once and mutated in place: while the set of entries on each side stays the same,
@@ -138,7 +139,7 @@ export class StatusBarComponent extends Component {
         // No color is `fg: undefined`, which inherits the bar's foreground.
         label.style =
             entry.kind !== undefined
-                ? kindStyle(entry.kind, clickable)
+                ? KIND_STYLES[entry.kind][clickable ? "clickable" : "inert"]
                 : { ...(clickable ? CLICKABLE_STYLE : INERT_STYLE), fg: entry.color };
         label.id = `statusBarItem-${entry.id.replaceAll(".", "-")}`;
     }
