@@ -34,7 +34,11 @@ export class FileSystemCustomer extends Disposable implements IExtensionHostCust
     public readonly onDidChangeProvidedFile = this.onDidChangeProvidedFileEmitter.event;
     public readonly onDidChangeTextContent = this.onDidChangeTextContentEmitter.event;
 
-    public constructor(private readonly fileWatcher: IExtensionFileWatcher) {
+    /** `activateByEvent` resolves once the event's extensions are active (or failed to be). */
+    public constructor(
+        private readonly fileWatcher: IExtensionFileWatcher,
+        private readonly activateByEvent: (event: string) => Promise<void>,
+    ) {
         super();
     }
 
@@ -120,6 +124,16 @@ export class FileSystemCustomer extends Disposable implements IExtensionHostCust
                 const uri: unknown = params.uri;
                 if (typeof uri !== "string") return;
                 this.onDidChangeTextContentEmitter.fire(Uri.parse(uri));
+            }),
+        );
+        // The activation step of upstream `fileService.withProvider`: `workspace.fs` on a scheme the subprocess has no provider for waits for
+        // `onFileSystem:<scheme>`; the provider registers in the subprocess before this answer reaches it.
+        store.add(
+            rpc.handleRequest("workspace.fs.activateProvider", async (params): Promise<null> => {
+                const p: { scheme?: unknown } = params;
+                if (typeof p.scheme !== "string") throw new Error("workspace.fs.activateProvider: malformed params");
+                await this.activateByEvent(`onFileSystem:${p.scheme}`);
+                return null;
             }),
         );
         store.add(

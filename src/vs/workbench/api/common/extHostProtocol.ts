@@ -241,6 +241,7 @@ import type {
     IWireSaveDialogResult,
     IWireSaveParams,
     IWireSaveResult,
+    IWireScheme,
     IWireSchemes,
     IWireSecretKeys,
     IWireSecretKeysRequest,
@@ -579,6 +580,12 @@ export interface ISubprocessToHost {
          * the sync limit. With an encoding, a dirty document rejects.
          */
         readonly "workspace.openTextDocument": readonly [IWireOpenTextDocumentParams, IWireUriParams | null];
+        /**
+         * The activation step of upstream `fileService.withProvider` behind `$stat`/`$readFile`/…: `workspace.fs` on a
+         * scheme without a provider here activates `onFileSystem:<scheme>`; responds once that activation settled,
+         * failed or not.
+         */
+        readonly "workspace.fs.activateProvider": readonly [IWireScheme, null];
         /** `true`: everything was saved. */
         readonly "workspace.saveAll": readonly [IWireSaveAllParams, boolean];
         /** `saveAs`: the Save As dialog for the resource's open editor. */
