@@ -247,7 +247,7 @@ describe("OutputChannel — a plain channel's text as written", () => {
 
         expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
             ["output.show", { channel: "extensions.data", label: "Data", languageId: "json" }],
-            ["output.show", { channel: "extensions.trace", label: "Trace" }],
+            ["output.show", { channel: "extensions.trace.log", label: "Trace" }],
         ]);
     });
 

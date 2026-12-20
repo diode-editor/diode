@@ -75,15 +75,15 @@ describe("WindowNamespace — naive LSP surface", () => {
 
         const appends = stub.notifies.filter((n) => n.method === "output.append");
         expect(appends.map((n) => n.params)).toEqual([
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "info", value: "language server started" },
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "info", value: "converted 3 diagnostics" },
+            { channel: "extensions.ts-diode.log", label: "TS (Diode)", level: "info", value: "language server started" },
+            { channel: "extensions.ts-diode.log", label: "TS (Diode)", level: "info", value: "converted 3 diagnostics" },
             {
-                channel: "extensions.ts-diode",
+                channel: "extensions.ts-diode.log",
                 label: "TS (Diode)",
                 level: "error",
                 value: '{"message":"asDiagnostics failed"}',
             },
-            { channel: "extensions.ts-diode", label: "TS (Diode)", level: "warn", value: "w" },
+            { channel: "extensions.ts-diode.log", label: "TS (Diode)", level: "warn", value: "w" },
         ]);
     });
 
