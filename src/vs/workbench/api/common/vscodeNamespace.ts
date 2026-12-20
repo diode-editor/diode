@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import type * as vscode from "vscode";
 
 import { UI_LOCALE } from "../../../platform/environment/common/uiLocale.ts";
@@ -220,6 +218,8 @@ export interface IVscodeHost {
     readonly onDidReceiveCatalog: vscode.Event<readonly IWireExtensionDescription[]>;
 }
 
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Mutating actions go to the host as RPC requests: the shim has no direct reference to host services. */
 export function buildVscodeNamespace(
     rpc: SubprocessRpc,
@@ -237,7 +237,7 @@ export function buildVscodeNamespace(
     };
 
     // The `env.initialize` seed arrives before the first activation; there are no terminal profiles, so `onDidChangeShell` never fires.
-    let hostEnvironment: IWireEnvInitialize = { machineId: "", shell: "", appRoot: "", logLevel: LogLevel.Info };
+    let hostEnvironment: IWireEnvInitialize = parseWireEnvInitialize(undefined);
     rpc.handleNotification("env.initialize", (params) => {
         hostEnvironment = parseWireEnvInitialize(params);
     });
@@ -350,8 +350,16 @@ export function buildVscodeNamespace(
                 ? Promise.reject(new Error("Invalid scheme - cannot be empty"))
                 : Promise.resolve(Uri.from(target)),
 
-        /** Deviation from upstream: the id does not survive an extension host restart. `redhat.java` uses it to tell its own launch from another one. */
-        sessionId: randomUUID(),
+        /** One per diode launch: survives an extension host restart. `redhat.java` uses it to tell its own launch from another one. */
+        get sessionId(): string {
+            return hostEnvironment.sessionId;
+        },
+        /** Upstream `isNewAppInstall`: less than a day since the first launch; an unreadable date (NaN age) — `false`. */
+        get isNewAppInstall(): boolean {
+            return Date.now() - new Date(hostEnvironment.firstSessionDate).getTime() < ONE_DAY_MS;
+        },
+        /** Diode has no portable mode. */
+        isAppPortable: false,
 
         isTelemetryEnabled: false,
         onDidChangeTelemetryEnabled: new EventEmitter<boolean>().event,

@@ -792,8 +792,7 @@ Microsoft-провайдера нет.
   ссылку и пишет «Link copied to clipboard» — код в буфере затёрт, его вводят с модалки или тоста прогресса (развилка
   2026-12-15, дефолт «как есть», вернуться после живого опыта).
 - **Типы.** Код компилируется своим `tsconfig.json` (опции эталона), `flows.ts` и `github.ts` — `@ts-nocheck`: они
-  трогают члены, которых в нашем `vscode.d.ts` нет (`env.isAppPortable` недостижимого local-server потока,
-  `InputBoxOptions.ignoreFocusOut`, опция `supportedAuthorizationServers` proposed `authIssuers`).
+  трогают члены, которых в нашем `vscode.d.ts` нет (`InputBoxOptions.ignoreFocusOut`, опция `supportedAuthorizationServers` proposed `authIssuers`).
 - **Тесты.** `extensionHost.githubAuthentication.test.ts` — настоящий хост, GitHub за подменённым `fetch`
   (`__fixtures__/githubFetchMock.cjs`: расширение-фикстура с `*` подменяет глобальный `fetch` раньше, чем провайдер
   его прочитает): ленивая активация и видимость в `extensions.getExtension`, device code до сессии, PAT после отказа,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
@@ -73,5 +73,63 @@ describe("vscode.env — logLevel (env.initialize, env.didChangeLogLevel)", () =
         ]);
         // The rest of the seed survives a level change.
         expect(env.shell).toBe("/bin/sh");
+    });
+});
+
+describe("vscode.env — session and install (env.initialize)", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("[api:env.sessionId] comes from the host seed: a restarted host gets the same id again", () => {
+        const stub = makeStubRpc();
+        const { env } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk()).namespace;
+        stub.fire("env.initialize", { sessionId: "uuid-1734690000000" });
+        expect(env.sessionId).toBe("uuid-1734690000000");
+    });
+
+    it("[api:env.sessionId] before the seed and from garbage — an empty string", () => {
+        const stub = makeStubRpc();
+        const { env } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk()).namespace;
+        expect(env.sessionId).toBe("");
+        stub.fire("env.initialize", { sessionId: 7 });
+        expect(env.sessionId).toBe("");
+    });
+
+    it("[api:env.isNewAppInstall] true for less than a day since the first launch, false from a day on", () => {
+        vi.useFakeTimers({ now: Date.UTC(2026, 11, 20, 12, 0, 0) });
+        const stub = makeStubRpc();
+        const { env } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk()).namespace;
+        stub.fire("env.initialize", { firstSessionDate: "Sat, 19 Dec 2026 12:00:01 GMT" });
+        expect(env.isNewAppInstall).toBe(true);
+        // Read at access time, as upstream's getter: the same host crosses the day boundary.
+        vi.advanceTimersByTime(1000);
+        expect(env.isNewAppInstall).toBe(false);
+        stub.fire("env.initialize", { firstSessionDate: "Sun, 20 Dec 2026 12:00:00 GMT" });
+        expect(env.isNewAppInstall).toBe(true);
+    });
+
+    it("[api:env.isNewAppInstall] an unreadable or missing date — false", () => {
+        const stub = makeStubRpc();
+        const { env } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk()).namespace;
+        expect(env.isNewAppInstall).toBe(false);
+        stub.fire("env.initialize", { firstSessionDate: "not a date" });
+        expect(env.isNewAppInstall).toBe(false);
+    });
+
+    it("[api:env.isAppPortable] always false: diode has no portable mode", () => {
+        const { env } = buildVscodeNamespace(makeStubRpc().rpc, createNodeExtHostDisk()).namespace;
+        expect(env.isAppPortable).toBe(false);
+    });
+
+    it("env stays frozen: assigning the new members throws in strict code", () => {
+        const { env } = buildVscodeNamespace(makeStubRpc().rpc, createNodeExtHostDisk()).namespace;
+        expect(Object.isFrozen(env)).toBe(true);
+        expect(() => {
+            (env as { isAppPortable: boolean }).isAppPortable = true;
+        }).toThrow(TypeError);
+        expect(() => {
+            (env as { sessionId: string }).sessionId = "x";
+        }).toThrow(TypeError);
     });
 });

@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1541 |
+| ok | 1543 |
 | A | 6 |
-| B | 100 |
+| B | 98 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 265 |
+| test | 267 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -129,7 +129,6 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `scm.createSourceControl` | C | 1 | 2,145,632 | needs a source control surface for extensions: the built-in git view is not driven by them, and vscode.scm is not exported (a call throws) |
 | `workspace.onDidSaveNotebookDocument` | X | 1 | 1,796,333 | notebook |
 | `LanguageModelChatMessageRole.User` | C | 1 | 925,710 | needs a chat surface and a model backend |
-| `env.isNewAppInstall` | B | 1 | 632,189 | not declared in vscode.d.ts |
 | `NotebookEditorRevealType.AtTop` | X | 1 | 591,656 | notebook |
 
 ## Proposed extensions
@@ -321,11 +320,11 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `streetsidesoftware.code-spell-checker` | 4.10.0 | 2,270,064 |  | 235 | 6 | 0 | 0 | 0 | 6 | 9 |
 | `firsttris.vscode-jest-runner` | 0.4.151 | 927,481 |  | 40 | 6 | 0 | 0 | 6 | 0 | 0 |
 | `nrwl.angular-console` | 18.104.0 | 727,862 |  | 208 | 6 | 2 | 0 | 2 | 2 | 7 |
+| `TabNine.tabnine-vscode` | 3.346.8 | 632,189 |  | 130 | 6 | 0 | 0 | 3 | 3 | 0 |
 | `pokey.cursorless` | 1.1.1878 | 591,656 |  | 83 | 6 | 0 | 0 | 0 | 6 | 0 |
 | `devsense.phptools-vscode` | 1.76.19524 | 43,758,154 |  | 235 | 7 | 0 | 0 | 6 | 1 | 9 |
 | `SonarSource.sonarlint-vscode` | 6.3.0 | 2,285,845 |  | 225 | 7 | 0 | 0 | 4 | 3 | 9 |
 | `vitest.explorer` | 1.52.2 | 888,838 | yes | 79 | 7 | 0 | 0 | 6 | 1 | 0 |
-| `TabNine.tabnine-vscode` | 3.346.8 | 632,189 |  | 130 | 7 | 0 | 1 | 3 | 3 | 0 |
 | `ms-toolsai.vscode-jupyter-cell-tags` | 0.1.9 | 9,360,257 |  | 22 | 8 | 0 | 0 | 0 | 8 | 0 |
 | `ms-vscode.cmake-tools` | 1.25.10 | 2,453,343 |  | 123 | 8 | 0 | 1 | 6 | 1 | 0 |
 | `Alibaba-Cloud.tongyi-lingma` | 2.6.11 | 925,710 |  | 135 | 8 | 0 | 0 | 5 | 3 | 0 |
@@ -975,8 +974,8 @@ Proposed API or a false hit: class X when real.
 | `env.asExternalUri` | ok | yes | 22 | 113,303,501 |  |
 | `env.clipboard` | ok |  | 71 | 434,223,948 | tamasfe.even-better-toml |
 | `env.createTelemetryLogger` | ok |  | 7 | 57,783,495 | vscjava.vscode-maven, vscode.merge-conflict |
-| `env.isAppPortable` | B |  | 0 | 0 |  |
-| `env.isNewAppInstall` | B |  | 1 | 632,189 |  |
+| `env.isAppPortable` | ok | yes | 0 | 0 |  |
+| `env.isNewAppInstall` | ok | yes | 1 | 632,189 |  |
 | `env.isTelemetryEnabled` | ok |  | 44 | 631,848,285 | vscjava.vscode-maven |
 | `env.language` | ok | yes | 99 | 752,854,111 | Angular.ng-template, biomejs.biome, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml |
 | `env.logLevel` | ok |  | 6 | 19,323,749 |  |

@@ -402,8 +402,7 @@ const PRELUDES = {
     // is that its calls into `vscode` are not checked against our vscode.d.ts either.
     "extensions/debug-auto-launch/src/extension.ts": ["// @ts-nocheck"],
     // Upstream compiles GitHub Authentication against its full vscode.d.ts and the `authIssuers` proposal; ours keeps
-    // the members diode does not implement commented out. `flows.ts` reads `env.isAppPortable` (the local-server flow,
-    // which upstream's own filter drops here: no client secret) and passes `ignoreFocusOut` to `showInputBox` (the PAT
+    // the members diode does not implement commented out. `flows.ts` passes `ignoreFocusOut` to `showInputBox` (the PAT
     // flow), `github.ts` passes the `authIssuers` option `supportedAuthorizationServers`. The bundle is esbuild's,
     // which never type-checks anyway; the rest of the folder is checked by its tsconfig.json.
     "extensions/github-authentication/src/flows.ts": ["// @ts-nocheck"],

@@ -35,7 +35,7 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 | [`vscode.commands`](#vscodecommands) | 🟡 | 4/4 |
 | [`vscode.extensions`](#vscodeextensions) | ✅ | 3/3 |
 | [`vscode.l10n`](#vscodel10n) | 🟡 | 3/3 |
-| [`vscode.env`](#vscodeenv) | 🟡 | 19/21 |
+| [`vscode.env`](#vscodeenv) | 🟡 | 21/21 |
 | [`vscode.tasks`](#vscodetasks) | 🟡 | 8/8 |
 | [`vscode.authentication`](#vscodeauthentication) | ✅ | 4/4 |
 | [`vscode.comments`](#vscodecomments) | 🟡 | 1/1 |
@@ -251,7 +251,7 @@ The task types follow the contract, with differences:
 
 ## vscode.env
 
-🟡 **19/21.** The clipboard, opening external links and the environment constants that extensions
+🟡 **21/21.** The clipboard, opening external links and the environment constants that extensions
 read in `activate()` (language clients, telemetry reporters). As in VS Code, `env` is frozen: assigning any of its
 members throws in strict code.
 
@@ -262,14 +262,15 @@ members throws in strict code.
 | `openExternal` | 🟡 | `http`/`https`/`mailto` go to the system handler; without a graphical session (ssh, a container) the URL is copied to the clipboard and shown in a message, which counts as success (`true`); other schemes give `false` |
 | `uiKind` | ✅ | always `UIKind.Desktop` |
 | `remoteName` | ✅ | `undefined`: there is no remote extension host |
-| `sessionId` | 🟡 | a random id per extension host run. Deviation: it changes when the extension host restarts (in VS Code it survives) |
+| `sessionId` | ✅ | as in VS Code: one id per Diode launch, the same after an extension host restart (opening another folder, a restart after a crash); a new launch gets a new one |
 | `isTelemetryEnabled`, `onDidChangeTelemetryEnabled` | ✅ | Diode has no telemetry: always `false`, the event never fires |
 | `createTelemetryLogger` | ✅ | VS Code's logger with telemetry off: `isUsageEnabled`/`isErrorsEnabled` are `false`, nothing reaches the sender, the first `dispose` calls the sender's `flush`; `TelemetryTrustedValue` is real |
 | `machineId` | ✅ | as in VS Code: sha256 of the first MAC address (a uuid without one), stable between runs |
 | `shell` | ✅ | the shell the integrated terminal launches (`$SHELL`, the account's shell, `sh`; `%COMSPEC%` on Windows); there are no terminal profiles to change it |
 | `onDidChangeShell` | ✅ | a valid event that never fires (the shell does not change) |
 | `appRoot` | 🟡 | an existing directory with two parts of VS Code's layout: ripgrep at `node_modules/@vscode/ripgrep/bin/rg` (`rg.exe` on Windows), which extensions such as Todo Tree run, and Diode's TypeScript at `extensions/node_modules/typescript` (`lib/typescript.js`, `lib/tsserver.js`, the `lib.*.d.ts` and `package.json`), where extensions such as Astro and Vue take their `tsdk` from. Deviation: Diode is a single binary with no install directory, so `appRoot` is a Diode directory in the user cache (`~/.cache/diode/app-root/…`) that holds only this layout; extensions that expect other VS Code files under it (other built-in extensions, `out/vs/…`) won't find them. An empty string when the cache is not writable |
-| `isNewAppInstall`, `isAppPortable` | 🕐 | |
+| `isNewAppInstall` | ✅ | as in VS Code: `true` for the first 24 hours after the first launch of Diode (its date is stored once in `storage.json` as `telemetry.firstSessionDate`), `false` afterwards or for an unreadable date |
+| `isAppPortable` | ✅ | always `false`: Diode has no portable mode |
 | `asExternalUri` | ✅ | as in VS Code on the desktop: the uri comes back unchanged, `diode://` included (no web origin or port tunnel to map it to); an empty scheme is rejected |
 | `logLevel`, `onDidChangeLogLevel` | 🟡 | the window's log level: `Info` by default, `--log <level>` or `--verbose` (`Trace`) at startup, **Developer: Set Log Level...** at runtime; the event fires on a real change, with `logLevel` already updated. Deviation: the command offers only the "All" levels, without per-channel sections or "Set as Default Log Level", and the level is not kept between runs |
 
