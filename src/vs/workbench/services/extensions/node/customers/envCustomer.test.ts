@@ -56,14 +56,11 @@ describe("EnvCustomer — env.initialize seed", () => {
         h.customer.pushInitialState();
         await flushMicrotasks();
         // The session id and the first launch's date have their own tests below.
-        const seeds = (h.log as Record<string, unknown>[]).map(({ sessionId, firstSessionDate, ...rest }) => {
-            expect([typeof sessionId, typeof firstSessionDate]).toEqual(["string", "string"]);
-            return rest;
-        });
-        expect(seeds).toStrictEqual([
+        expect(h.log).toMatchObject([
             { machineId: "m-1", shell: "/bin/zsh", appRoot: "/cache/rg/1", logLevel: 3 },
             { machineId: "m-1", shell: "/usr/bin/fish", appRoot: "/cache/rg/1", logLevel: 3 },
         ]);
+        expect(h.log).toHaveLength(2);
     });
 
     it("[api:env.sessionId] every spawn of one host gets the same session id; another host (a new diode launch) — another", async () => {

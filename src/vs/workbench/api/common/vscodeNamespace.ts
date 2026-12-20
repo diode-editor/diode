@@ -237,14 +237,7 @@ export function buildVscodeNamespace(
     };
 
     // The `env.initialize` seed arrives before the first activation; there are no terminal profiles, so `onDidChangeShell` never fires.
-    let hostEnvironment: IWireEnvInitialize = {
-        machineId: "",
-        shell: "",
-        appRoot: "",
-        logLevel: LogLevel.Info,
-        sessionId: "",
-        firstSessionDate: "",
-    };
+    let hostEnvironment: IWireEnvInitialize = parseWireEnvInitialize(undefined);
     rpc.handleNotification("env.initialize", (params) => {
         hostEnvironment = parseWireEnvInitialize(params);
     });

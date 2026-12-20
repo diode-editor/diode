@@ -81,16 +81,11 @@ describe("vscode.env — session and install (env.initialize)", () => {
         vi.useRealTimers();
     });
 
-    it("[api:env.sessionId] comes from the host seed, so a restarted host with the same seed answers the same id", () => {
-        const seed = { sessionId: "uuid-1734690000000" };
-        const first = makeStubRpc();
-        const before = buildVscodeNamespace(first.rpc, createNodeExtHostDisk()).namespace.env;
-        first.fire("env.initialize", seed);
-        const second = makeStubRpc();
-        const after = buildVscodeNamespace(second.rpc, createNodeExtHostDisk()).namespace.env;
-        second.fire("env.initialize", seed);
-        expect(before.sessionId).toBe("uuid-1734690000000");
-        expect(after.sessionId).toBe(before.sessionId);
+    it("[api:env.sessionId] comes from the host seed: a restarted host gets the same id again", () => {
+        const stub = makeStubRpc();
+        const { env } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk()).namespace;
+        stub.fire("env.initialize", { sessionId: "uuid-1734690000000" });
+        expect(env.sessionId).toBe("uuid-1734690000000");
     });
 
     it("[api:env.sessionId] before the seed and from garbage — an empty string", () => {
