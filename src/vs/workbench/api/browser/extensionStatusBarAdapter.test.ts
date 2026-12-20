@@ -336,24 +336,8 @@ describe("renderStatusBarItemText", () => {
         expect(renderStatusBarItemText("$(check) Demo")).toBe(`${CODICON_GLYPHS.check ?? ""} Demo`);
     });
 
-    it("truncates long text with an ellipsis", () => {
-        const rendered = renderStatusBarItemText("x".repeat(200));
-
-        expect(rendered).toBe(`${"x".repeat(23)}…`);
-    });
-
-    it("text exactly at the limit is not truncated", () => {
-        expect(renderStatusBarItemText("y".repeat(24))).toBe("y".repeat(24));
-    });
-
-    it("text one character over the limit is truncated", () => {
-        expect(renderStatusBarItemText("y".repeat(25))).toBe(`${"y".repeat(23)}…`);
-    });
-
-    it("truncates by code points without splitting a surrogate pair", () => {
-        const rendered = renderStatusBarItemText("🙂".repeat(10), 5);
-
-        expect(rendered).toBe(`${"🙂".repeat(4)}…`);
+    it("keeps a long text whole: the bar cuts it to its width [api:StatusBarItem.text]", () => {
+        expect(renderStatusBarItemText("x".repeat(200))).toBe("x".repeat(200));
     });
 
     it("item made only of unknown icons gets a fallback character", () => {

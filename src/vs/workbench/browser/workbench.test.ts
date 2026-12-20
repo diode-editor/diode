@@ -1,7 +1,6 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
 import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import type { EditorTabStripElement } from "@tuidom/elements/editorgroup/editorTabStripElement";
-import type { HFlexElement } from "@tuidom/elements/layout/hFlexElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness } from "../../../TestUtils/AppTestHarness.ts";
@@ -14,6 +13,7 @@ import { TerminalEnvironmentServiceDIToken } from "../services/terminalEnvironme
 
 import type { QuickPickElement } from "./parts/quickinput/quickPickElement.ts";
 import { statusSegments, statusTexts } from "./parts/statusbar/statusBarComponent.testUtils.ts";
+import type { StatusBarRowElement } from "./parts/statusbar/statusBarRowElement.ts";
 import { WorkbenchComponentDIToken } from "./workbenchComponent.ts";
 
 describe("Workbench integration", () => {
@@ -181,7 +181,7 @@ describe("Workbench integration", () => {
         const h = createAppTestHarness();
         h.workbench.openFile("/tmp/test-app-statusbar.txt");
 
-        const statusBar = h.testApp.querySelector("#statusBar") as HFlexElement;
+        const statusBar = h.testApp.querySelector("#statusBar") as StatusBarRowElement;
         expect(statusSegments(statusBar)).toContainEqual({ text: "Ln 1, Col 1", side: "right" });
         expect(statusTexts(statusBar)).not.toContain("test-app-statusbar.txt");
     });
@@ -193,7 +193,7 @@ describe("Workbench integration", () => {
 
         h.testApp.sendKey("x");
 
-        const statusBar = h.testApp.querySelector("#statusBar") as HFlexElement;
+        const statusBar = h.testApp.querySelector("#statusBar") as StatusBarRowElement;
         expect(statusSegments(statusBar)).toContainEqual({ text: "Ln 1, Col 2", side: "right" });
         expect(statusTexts(statusBar)).not.toContain("[Modified]");
     });
@@ -201,7 +201,7 @@ describe("Workbench integration", () => {
 
 describe("Workbench — chords", () => {
     function chordHints(testApp: TestApp): string[] {
-        return statusTexts(testApp.querySelector("#statusBar") as HFlexElement);
+        return statusTexts(testApp.querySelector("#statusBar") as StatusBarRowElement);
     }
 
     function editorText(testApp: TestApp): string {

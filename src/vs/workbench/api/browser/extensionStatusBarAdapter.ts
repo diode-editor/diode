@@ -20,12 +20,6 @@ export const EXTENSION_ENTRY_PREFIX = "extensions.";
  */
 const NO_PRIORITY = -1_000_000;
 
-/**
- * Deviation from VS Code (where the bar grows): in a terminal a long item would push out `Ln X, Col Y`
- * and the language. 24 is a third of 80 columns, the narrowest width where the built-in right group still fits.
- */
-const MAX_ITEM_WIDTH = 24;
-
 /** An item whose text collapsed during icon substitution would otherwise be invisible while its command is live. */
 const FALLBACK_GLYPH = "•";
 
@@ -38,16 +32,10 @@ interface IItemRecord {
     args: readonly unknown[];
 }
 
-export function renderStatusBarItemText(
-    raw: string,
-    maxWidth: number = MAX_ITEM_WIDTH,
-    icons: IProductIconService = NERD_FONT_ICONS,
-): string {
+/** The bar cuts a long text to its width (`StatusBarRowElement`). */
+export function renderStatusBarItemText(raw: string, icons: IProductIconService = NERD_FONT_ICONS): string {
     const rendered = icons.renderCodicons(raw);
-    // By code points, not `.length`: a surrogate pair must not be cut in half.
-    const glyphs = Array.from(rendered);
-    const clipped = glyphs.length > maxWidth ? `${glyphs.slice(0, maxWidth - 1).join("")}…` : rendered;
-    if (clipped.trim() !== "") return clipped;
+    if (rendered.trim() !== "") return rendered;
     // An empty text is the extension's own choice, and its right. But text that was
     // non-empty and collapsed during substitution must be shown somehow.
     return raw === "" ? "" : FALLBACK_GLYPH;
@@ -74,7 +62,7 @@ function entryFields(
     tooltip: StatusBarTooltip | undefined;
 } {
     return {
-        text: renderStatusBarItemText(item.text, MAX_ITEM_WIDTH, icons),
+        text: renderStatusBarItemText(item.text, icons),
         alignment: item.alignment,
         priority: item.priority ?? NO_PRIORITY,
         // Always present: an update without a color must clear the previous one.

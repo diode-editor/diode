@@ -1,4 +1,3 @@
-import type { HFlexElement } from "@tuidom/elements/layout/hFlexElement";
 import type { MenuBarElement } from "@tuidom/elements/menu/menuBarElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +6,7 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/Tem
 import type { EditorElement } from "../../editor/browser/editorElement.ts";
 
 import { statusTexts } from "./parts/statusbar/statusBarComponent.testUtils.ts";
+import type { StatusBarRowElement } from "./parts/statusbar/statusBarRowElement.ts";
 
 // Kitty keyboard protocol (report all keys + event types): a modifier pressed on its own
 // arrives as its own keydown, which a legacy terminal (and `drive`) never sends.
@@ -55,7 +55,7 @@ describe("Workbench — chords with a standalone modifier keydown (Kitty)", () =
     }
 
     function hints(h: IAppHarness): string[] {
-        return statusTexts(h.testApp.querySelector("#statusBar") as HFlexElement);
+        return statusTexts(h.testApp.querySelector("#statusBar") as StatusBarRowElement);
     }
 
     it("a lone Shift keydown (press event type) keeps the chord pending", async () => {

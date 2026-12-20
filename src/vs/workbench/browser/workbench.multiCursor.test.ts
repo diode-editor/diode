@@ -1,5 +1,5 @@
 import { packRgb } from "@tuidom/core/common/colorUtils";
-import { Point } from "@tuidom/core/common/geometryPromitives";
+import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
@@ -12,9 +12,9 @@ const CARET_BG = packRgb(0xae, 0xaf, 0xad);
 describe("Workbench — multi-cursor from a real keyboard", () => {
     let ws: ITempWorkspace;
 
-    function createTestContext(content: string): { h: IAppHarness; editor: EditorElement } {
+    function createTestContext(content: string, size = new Size(80, 24)): { h: IAppHarness; editor: EditorElement } {
         const filePath = ws.writeFile("test.ts", content);
-        const h = createAppTestHarness({ openFile: filePath });
+        const h = createAppTestHarness({ openFile: filePath, size });
         h.workbench.focusEditor();
         const editor = h.testApp.querySelector("EditorElement") as EditorElement;
         return { h, editor };
@@ -101,7 +101,9 @@ describe("Workbench — multi-cursor from a real keyboard", () => {
     });
 
     it("the status bar shows the selection count", () => {
-        const { h } = createTestContext("alpha\nbeta");
+        // Wide enough for the whole right group whatever the terminal-environment segment reads (ssh, tmux):
+        // on an overflowing bar `Ln, Col` is the first segment to go, as in VS Code.
+        const { h } = createTestContext("alpha\nbeta", new Size(120, 24));
 
         h.testApp.sendKey("Ctrl+Alt+ArrowDown");
         h.testApp.render();

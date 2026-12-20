@@ -2,7 +2,6 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { MouseToken } from "@tuidom/core/input/rawTerminalToken";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
-import type { HFlexLayoutStyle } from "@tuidom/elements/layout/hFlexElement";
 import { VFlexElement, vflexFill, vflexFixed } from "@tuidom/elements/layout/vFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { describe, expect, it } from "vitest";
@@ -90,10 +89,12 @@ function setup(): MenuHarness {
         const children = harness.component.view.getChildren();
         let x: number;
         if (text === null) {
-            // The center spacer Filler between the two sides.
-            const fill = children.find((child) => (child.layoutStyle as HFlexLayoutStyle).width.type === "fill");
-            if (!fill) throw new Error("the bar has no center spacer");
-            x = fill.globalPosition.x + Math.floor(fill.layoutSize.width / 2);
+            // The middle of the gap between the two sides.
+            const lastLeft = harness.component.view.leftItems().at(-1);
+            const firstRight = harness.component.view.rightItems().at(0);
+            if (!lastLeft || !firstRight) throw new Error("the bar has no gap between its sides");
+            const gapStart = lastLeft.globalPosition.x + lastLeft.layoutSize.width;
+            x = Math.floor((gapStart + firstRight.globalPosition.x) / 2);
         } else {
             const label = children.find(
                 (child): child is TextLabelElement =>
