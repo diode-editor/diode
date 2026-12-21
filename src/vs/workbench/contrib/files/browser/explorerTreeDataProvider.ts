@@ -42,7 +42,13 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
     ) {
         super();
         this.rootNodes = showRoots
-            ? roots.map((root, index) => ({ name: root.name, path: root.path, isDirectory: true, isRoot: true, root: index }))
+            ? roots.map((root, index) => ({
+                  name: root.name,
+                  path: root.path,
+                  isDirectory: true,
+                  isRoot: true,
+                  root: index,
+              }))
             : null;
         this.roots = roots.map((root, index) => {
             const provider = this.register(createRoot(root.path));

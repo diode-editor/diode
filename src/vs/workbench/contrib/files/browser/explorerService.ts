@@ -238,7 +238,10 @@ export class ExplorerService extends Disposable {
         if (!this.view || !provider) return false;
         let root = -1;
         provider.roots.forEach((candidate, index) => {
-            if (isInside(candidate.rootPath, filePath) && (root < 0 || isInside(provider.roots[root].rootPath, candidate.rootPath))) {
+            if (
+                isInside(candidate.rootPath, filePath) &&
+                (root < 0 || isInside(provider.roots[root].rootPath, candidate.rootPath))
+            ) {
                 root = index;
             }
         });

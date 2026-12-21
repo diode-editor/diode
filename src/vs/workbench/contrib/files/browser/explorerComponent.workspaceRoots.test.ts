@@ -244,6 +244,33 @@ describe("ExplorerComponent — workspace folders as root rows", () => {
         expect(labels().join("\n")).not.toContain("new-b.txt");
     });
 
+    it("a change in an expanded folder of the second root rereads that folder's row", async () => {
+        await open({ "a/a.txt": "", "b/sub/old.txt": "" }, (w) => [
+            { name: "A", path: w.path("a") },
+            { name: "B", path: w.path("b") },
+        ]);
+        // Rows: A, a.txt, B, sub.
+        for (let i = 0; i < 3; i++) app.sendKey("ArrowDown");
+        app.sendKey("ArrowRight");
+        await vi.waitFor(() => {
+            expect(labels().join("\n")).toContain("old.txt");
+        });
+
+        ws.writeFile("b/sub/new.txt", "");
+        listeners.get(ws.path("b/sub"))?.([{ type: "created", path: ws.path("b/sub/new.txt") }]);
+
+        await vi.waitFor(() => {
+            expect(labels()).toEqual([
+                expect.stringMatching(/A$/),
+                expect.stringMatching(/a\.txt$/),
+                expect.stringMatching(/B$/),
+                expect.stringMatching(/sub$/),
+                expect.stringMatching(/new\.txt$/),
+                expect.stringMatching(/old\.txt$/),
+            ]);
+        });
+    });
+
     it("a missing root stays a row with upstream's '!' in list.invalidItemForeground; its neighbour works", async () => {
         // The broken root isn't first: the cursor row paints its label in the selection color.
         await open({ "a/a.txt": "" }, (w) => [

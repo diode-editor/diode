@@ -301,7 +301,9 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         });
         service.attachView(view);
         if (!service.provider) throw new Error("provider not created");
-        vi.spyOn(service.provider.roots[0], "findNode").mockImplementation((dirPath) => (dirPath === head ? row : undefined));
+        vi.spyOn(service.provider.roots[0], "findNode").mockImplementation((dirPath) =>
+            dirPath === head ? row : undefined,
+        );
 
         const target = path.join(last, "C.java");
         expect(await service.revealPath(target)).toBe(true);

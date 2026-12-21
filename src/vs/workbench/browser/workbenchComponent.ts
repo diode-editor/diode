@@ -309,7 +309,9 @@ export class WorkbenchComponent extends Component {
     public openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): void {
         const workspaceId = this.workspaceContext.setWorkspaceFile(filePath, contents);
         this.explorerService.setWorkspaceRoots(
-            this.workspaceContext.getWorkspace().folders.map((folder) => ({ path: folder.uri.fsPath, name: folder.name })),
+            this.workspaceContext
+                .getWorkspace()
+                .folders.map((folder) => ({ path: folder.uri.fsPath, name: folder.name })),
         );
         this.openWorkspaceFolder(contents.folder, workspaceId);
     }

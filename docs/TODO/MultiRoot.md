@@ -18,12 +18,17 @@
   `Launch` на папку в отладке (не хватает настроек по папкам), Loaded Scripts, ссылки терминала.
 - **`updateWorkspaceFolders`** — однопапочный срез: итог в одну папку открывается как Open Folder,
   иначе `false` и тост. Самый крупный пробел API вне webview и lm: 16 расширений, ~192 млн скачиваний.
+- **Explorer держит N корней** (#1453): в окне из `.code-workspace` папки — строки верхнего уровня в порядке
+  `folders`, подпись — `name`; первые пять раскрыты; у каждого корня свой провайдер (`files.exclude` от своего
+  корня, свой вотчер), ключ строки несёт номер корня — вложенные корни независимы; reveal идёт в самый
+  глубокий корень; Rename/Delete/Cut/Copy в меню корня нет, `Delete`/`F2`/Cut его пропускают,
+  `explorerResourceIsRoot`; нечитаемый корень — строка с `!` и `list.invalidItemForeground`.
+  Пока в файле одна папка — N корней ждут парсера (#1454).
 
 ## Чего нет
 
 | Где | Что зашито на одну папку |
 |---|---|
-| Explorer | один корень; ключ узла равен пути, вложенные корни столкнутся; Delete и Rename не защищают корень |
 | Папки | `getWorkspaceFolder` берёт первое совпадение вместо самого глубокого корня — и в ядре, и в API |
 | Настройки | один слой папки; `getConfiguration(section, scope)` берёт из scope только язык |
 | Жизненный цикл | любая смена папок перезапускает хост; `onDidChangeWorkspaceFolders` не стреляет и не объявлено в `vscode.d.ts` |
@@ -51,7 +56,7 @@
 
 | Этап | Issue | Что | Ждёт |
 |---|---|---|---|
-| A, C | [#1453](https://github.com/diode-editor/diode/issues/1453) | корни строками в Explorer | — |
+| A, C | [#1453](https://github.com/diode-editor/diode/issues/1453) | корни строками в Explorer — **сделано** | — |
 | A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается | #1453 |
 | E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` | #1454 |
 | E | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As | #1455 |

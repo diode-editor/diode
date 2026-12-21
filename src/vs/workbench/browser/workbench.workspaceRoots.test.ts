@@ -70,7 +70,14 @@ describe("Explorer in a .code-workspace window — the workspace folder row", ()
         const element = tree();
         element.localPosition = new Offset(0, 0);
         element.dispatchEvent(
-            new TUIContextMenuEvent({ trigger: "mouse", button: "right", screenX: 2, screenY: row, localX: 2, localY: row }),
+            new TUIContextMenuEvent({
+                trigger: "mouse",
+                button: "right",
+                screenX: 2,
+                screenY: row,
+                localX: 2,
+                localY: row,
+            }),
         );
         return rows();
     }

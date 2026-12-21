@@ -2,7 +2,12 @@ import { codicon } from "../../../../base/common/codicons.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
-import { explorerIsNotRoot, explorerPathArg, explorerTargetsArg, viewMenuVisible } from "../../../browser/actions/menuContexts.ts";
+import {
+    explorerIsNotRoot,
+    explorerPathArg,
+    explorerTargetsArg,
+    viewMenuVisible,
+} from "../../../browser/actions/menuContexts.ts";
 
 import { EXPLORER_VIEW_ID, ExplorerComponentDIToken } from "./explorerComponent.ts";
 import { ExplorerServiceDIToken } from "./explorerService.ts";
@@ -41,7 +46,15 @@ export const fileRenameAction: CommandAction = {
     shortTitle: "Rename...",
     keybinding: parseKeybinding("f2"),
     when: "filesExplorerFocus",
-    menus: [{ menuId: MenuId.ExplorerContext, group: "4_modify", order: 10, args: explorerPathArg, visible: explorerIsNotRoot }],
+    menus: [
+        {
+            menuId: MenuId.ExplorerContext,
+            group: "4_modify",
+            order: 10,
+            args: explorerPathArg,
+            visible: explorerIsNotRoot,
+        },
+    ],
     run(accessor, filePath: unknown) {
         const target = (filePath as string | undefined) ?? accessor.get(ExplorerServiceDIToken).getSelectedPaths()[0];
         if (target) return accessor.get(FileOperationsServiceDIToken).runRename(target);
