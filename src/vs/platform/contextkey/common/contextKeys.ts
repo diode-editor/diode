@@ -103,6 +103,8 @@ export interface ContextKeyTypes {
     explorerViewletCompressedFocus: boolean;
     explorerViewletCompressedFirstFocus: boolean;
     explorerViewletCompressedLastFocus: boolean;
+    /** The row under the cursor is a workspace folder (upstream `ExplorerRootContext`). */
+    explorerResourceIsRoot: boolean;
 
     findWidgetVisible: boolean;
     suggestWidgetVisible: boolean;

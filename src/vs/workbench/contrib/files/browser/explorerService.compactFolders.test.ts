@@ -28,6 +28,7 @@ function serviceWith(options: { cursor: FileTreeNode | null; selection?: FileTre
     const view = {
         refresh: async () => {},
         expand: async () => {},
+        expandElements: async () => {},
         reveal: async () => {},
         focus: () => {},
         getSelectedNode: () => options.cursor,

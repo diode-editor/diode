@@ -9,6 +9,8 @@ export interface ExplorerMenuContext {
     /** The whole selection when the row is part of it, else the row alone (upstream `getMultiSelectedResources`). */
     readonly targets: readonly string[];
     readonly canPaste: boolean;
+    /** A workspace folder: no Rename or Delete (upstream `when: !explorerResourceIsRoot`). */
+    readonly isRoot: boolean;
 }
 
 export const explorerPathArg = (context: unknown): readonly unknown[] => [(context as ExplorerMenuContext).path];
@@ -17,6 +19,9 @@ export const explorerTargetsArg = (context: unknown): readonly unknown[] => [(co
 
 /** Evaluated imperatively when the menu opens. */
 export const explorerCanPaste = (context: unknown): boolean => (context as ExplorerMenuContext).canPaste;
+
+/** Evaluated with the menu's own row: the global `explorerResourceIsRoot` follows the cursor, not the right-clicked row. */
+export const explorerIsNotRoot = (context: unknown): boolean => !(context as ExplorerMenuContext).isRoot;
 
 export type ScmMenuTargetKind = "resource" | "folder" | "group";
 

@@ -81,6 +81,11 @@ export const controlColors = {
         defaults: { dark: "#CCA700", light: "#855F00" },
         description: "Foreground color of list items containing warnings.",
     },
+    // Upstream `listColors.ts`: the explorer paints an unresolved workspace folder with it.
+    "list.invalidItemForeground": {
+        defaults: { dark: "#B89500", light: "#B89500" },
+        description: "List/Tree foreground color for invalid items, for example an unresolved root in explorer.",
+    },
     // Values come from the VS Code registry (`colorRegistry.ts`); `dropdown.listBackground` is
     // `null` there (inherits editorWidget.background), so we take what our imported themes ship.
     "dropdown.background": {

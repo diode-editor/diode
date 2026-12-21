@@ -144,8 +144,9 @@ export class FileOperationsService {
         if (paths.length > 0) this.fileClipboard.write(paths, "copy");
     }
 
+    /** A workspace folder isn't cut (upstream's Cut keybinding skips the root); the rest of the selection is. */
     public cutSelected(): void {
-        const paths = this.explorer.getSelectedPaths();
+        const paths = this.explorer.getSelectedPaths().filter((p) => !this.explorer.isRoot(p));
         if (paths.length > 0) this.fileClipboard.write(paths, "cut");
     }
 
@@ -164,9 +165,13 @@ export class FileOperationsService {
         await this.explorer.refresh();
     }
 
-    /** Deletes all `paths` (nested ones go with their ancestor) as one undo step. */
+    /**
+     * Deletes all `paths` (nested ones go with their ancestor) as one undo step. A workspace folder is
+     * dropped first, so the rest of a selection with a root goes, and the files under the root aren't
+     * folded into it.
+     */
     public requestDelete(paths: readonly string[]): void {
-        const targets = distinctParents(paths);
+        const targets = distinctParents(paths.filter((p) => !this.explorer.isRoot(p)));
         if (targets.length === 0) return;
         const willTrash = this.workspaceEditService.willMoveToTrash();
         const confirmDelete = this.configurationService.get("explorer.confirmDelete");
@@ -282,7 +287,9 @@ export class FileOperationsService {
         }
     }
 
+    /** A workspace folder isn't renamed here: upstream has no Rename on the root. */
     public async runRename(filePath: string): Promise<void> {
+        if (this.explorer.isRoot(filePath)) return;
         const parentDir = path.dirname(filePath);
         const oldName = path.basename(filePath);
 

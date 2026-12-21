@@ -68,7 +68,7 @@ describe("FileOperationsService — cancelled prompt", () => {
     });
 
     it("runRename is a no-op when the prompt is cancelled", async () => {
-        const { service, edits } = makeService({});
+        const { service, edits } = makeService({ isRoot: () => false });
 
         await expect(service.runRename("/ws/old.txt")).resolves.toBeUndefined();
         expect(edits).toEqual([]);
@@ -84,7 +84,7 @@ describe("FileOperationsService — undo hint in the move-to-trash dialog", () =
         contextKeys.set("isMac", isMac);
         contextKeys.set("macKeys", isMac ? 3 : 0);
         const service = new FileOperationsService(
-            { isDirectory: () => false } as unknown as ExplorerService,
+            { isDirectory: () => false, isRoot: () => false } as unknown as ExplorerService,
             { willMoveToTrash: () => true } as unknown as WorkspaceEditService,
             {} as UndoRedoService,
             { showConfirmDialog: (options: { message?: unknown }) => shown.push(options) } as unknown as DialogService,
@@ -122,7 +122,10 @@ describe("FileOperationsService — undo hint in the move-to-trash dialog", () =
 });
 
 describe("FileOperationsService — what reaches the edit executor", () => {
-    function recording(answer?: string): {
+    function recording(
+        answer?: string,
+        selection: readonly string[] = [],
+    ): {
         service: FileOperationsService;
         calls: { edits: unknown; label: string }[];
         clipboard: InMemoryFileClipboard;
@@ -133,6 +136,8 @@ describe("FileOperationsService — what reaches the edit executor", () => {
             {
                 getPasteTargetDir: () => "/ws/target",
                 isDirectory: () => false,
+                isRoot: (p: string) => p === "/ws",
+                getSelectedPaths: () => selection,
                 refresh: () => Promise.resolve(),
                 revealPath: () => Promise.resolve(true),
             } as unknown as ExplorerService,
@@ -164,6 +169,45 @@ describe("FileOperationsService — what reaches the edit executor", () => {
         await vi.waitFor(() => {
             expect(calls).toEqual([{ edits: [{ kind: "delete", from: "/ws/a.txt" }], label: "Delete" }]);
         });
+    });
+
+    it("a selection with the workspace folder deletes only the rest; the files under it aren't folded into it", async () => {
+        const { service, calls } = recording();
+        service.requestDelete(["/ws", "/ws/a.txt", "/ws/b.txt"]);
+        await vi.waitFor(() => {
+            expect(calls).toEqual([
+                {
+                    edits: [
+                        { kind: "delete", from: "/ws/a.txt" },
+                        { kind: "delete", from: "/ws/b.txt" },
+                    ],
+                    label: "Delete",
+                },
+            ]);
+        });
+    });
+
+    it("deleting only the workspace folder does nothing", async () => {
+        const { service, calls } = recording();
+        service.requestDelete(["/ws"]);
+        await Promise.resolve();
+        expect(calls).toEqual([]);
+    });
+
+    it("renaming the workspace folder asks nothing and changes nothing", async () => {
+        const { service, calls } = recording("renamed");
+        await service.runRename("/ws");
+        expect(calls).toEqual([]);
+    });
+
+    it("cut leaves the workspace folder out of the selection; the root alone puts nothing on the clipboard", () => {
+        const withFile = recording(undefined, ["/ws", "/ws/a.txt"]);
+        withFile.service.cutSelected();
+        expect(withFile.clipboard.read()).toEqual({ paths: ["/ws/a.txt"], mode: "cut" });
+
+        const rootOnly = recording(undefined, ["/ws"]);
+        rootOnly.service.cutSelected();
+        expect(rootOnly.clipboard.read()).toBeNull();
     });
 
     it("rename — 'Rename' step to the exact path", async () => {

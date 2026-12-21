@@ -300,23 +300,28 @@ export class WorkbenchComponent extends Component {
     public setWorkspaceFolder(dirPath: string): void {
         // Set FIRST: everything below (including onDidChangeWorkspaceFolders subscribers)
         // must already see the new folder.
-        this.openWorkspaceFolder(dirPath, this.workspaceContext.setWorkspaceFolder(dirPath));
+        const workspaceId = this.workspaceContext.setWorkspaceFolder(dirPath);
+        this.explorerService.setRootPath(dirPath);
+        this.openWorkspaceFolder(dirPath, workspaceId);
     }
 
     /** The folder is the one named in the file; the project identity comes from the file path. */
     public openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): void {
-        this.openWorkspaceFolder(contents.folder, this.workspaceContext.setWorkspaceFile(filePath, contents));
+        const workspaceId = this.workspaceContext.setWorkspaceFile(filePath, contents);
+        this.explorerService.setWorkspaceRoots(
+            this.workspaceContext.getWorkspace().folders.map((folder) => ({ path: folder.uri.fsPath, name: folder.name })),
+        );
+        this.openWorkspaceFolder(contents.folder, workspaceId);
     }
 
     private openWorkspaceFolder(dirPath: string, workspaceId: WorkspaceId): void {
-        this.explorerService.setRootPath(dirPath);
         this.terminalService.setWorkingDirectory(dirPath);
         // Keyed by the workspace IDENTITY, not the folder path (resolveWorkspaceStorageDir).
         this.workbenchState.openWorkspace(workspaceId);
         // Features restore their view state themselves on `onDidOpenWorkspace`,
         // synchronously inside openWorkspace. No file index here: like upstream, Quick Open walks the folder
         // when it opens, in the extension host (#1179).
-        // `setRootPath` only recreates the provider; nodes are loaded only by refresh() —
+        // `setRootPath`/`setWorkspaceRoots` only recreate the provider; nodes are loaded only by refresh() —
         // without it Open Folder left an empty panel. On bootstrap `activate()` awaits the load.
         if (this.mounted) void this.explorerService.refresh();
     }

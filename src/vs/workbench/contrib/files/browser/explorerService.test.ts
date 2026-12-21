@@ -64,6 +64,9 @@ function fakeView(overrides?: Partial<IExplorerView>): IExplorerView & {
         expand: async (element: FileTreeNode) => {
             view.expanded.push(element.path);
         },
+        expandElements: async (elements: readonly FileTreeNode[]) => {
+            view.expanded.push(...elements.map((element) => element.path));
+        },
         reveal: async (chain: FileTreeNode[]) => {
             view.revealed.push(chain);
         },
@@ -235,9 +238,9 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         expect(await service.revealPath(target)).toBe(true);
         expect(view.revealed).toEqual([
             [
-                { name: "src", path: path.join(ws.dir, "src"), isDirectory: true },
-                { name: "deep", path: path.join(ws.dir, "src", "deep"), isDirectory: true },
-                { name: "x.ts", path: target, isDirectory: false },
+                { name: "src", path: path.join(ws.dir, "src"), isDirectory: true, root: 0 },
+                { name: "deep", path: path.join(ws.dir, "src", "deep"), isDirectory: true, root: 0 },
+                { name: "x.ts", path: target, isDirectory: false, root: 0 },
             ],
         ]);
         // Ancestors are expanded along the way, before reveal: expansion decides
@@ -260,7 +263,7 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         const staleRow: FileTreeNode = { name: "pkg", path: head, isDirectory: true };
         if (!service.provider) throw new Error("provider not created");
         let calls = 0;
-        vi.spyOn(service.provider, "findNode").mockImplementation((dirPath) => {
+        vi.spyOn(service.provider.roots[0], "findNode").mockImplementation((dirPath) => {
             // The regression is an endless loop, not an error: break it so the test fails instead of hanging.
             if (++calls > 100) throw new Error("revealChain makes no progress through the tree");
             return chainDirs.includes(dirPath) ? staleRow : undefined;
@@ -269,7 +272,7 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         const target = path.join(head, "a", "b", "C.java");
         expect(await service.revealPath(target)).toBe(true);
         // The chain row appears once: no need to expand and select it again.
-        expect(view.revealed).toEqual([[staleRow, { name: "C.java", path: target, isDirectory: false }]]);
+        expect(view.revealed).toEqual([[staleRow, { name: "C.java", path: target, isDirectory: false, root: 0 }]]);
         expect(view.expanded).toEqual([head]);
         service.dispose();
         ws.dispose();
@@ -298,11 +301,11 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         });
         service.attachView(view);
         if (!service.provider) throw new Error("provider not created");
-        vi.spyOn(service.provider, "findNode").mockImplementation((dirPath) => (dirPath === head ? row : undefined));
+        vi.spyOn(service.provider.roots[0], "findNode").mockImplementation((dirPath) => (dirPath === head ? row : undefined));
 
         const target = path.join(last, "C.java");
         expect(await service.revealPath(target)).toBe(true);
-        expect(view.revealed).toEqual([[row, { name: "C.java", path: target, isDirectory: false }]]);
+        expect(view.revealed).toEqual([[row, { name: "C.java", path: target, isDirectory: false, root: 0 }]]);
         expect(view.expanded).toEqual([head]);
         service.dispose();
         ws.dispose();

@@ -9,6 +9,7 @@ import {
     editorTabIsFile,
     editorTabPathArg,
     explorerCanPaste,
+    explorerIsNotRoot,
     explorerTargetsArg,
 } from "../../../browser/actions/menuContexts.ts";
 
@@ -22,7 +23,7 @@ export const fileCopyAction: CommandAction = {
     shortTitle: "Copy",
     keybinding: parseKeybinding("ctrl+c"),
     when: "filesExplorerFocus",
-    menus: [{ menuId: MenuId.ExplorerContext, group: "2_clipboard", order: 10 }],
+    menus: [{ menuId: MenuId.ExplorerContext, group: "2_clipboard", order: 10, visible: explorerIsNotRoot }],
     run(accessor) {
         accessor.get(FileOperationsServiceDIToken).copySelected();
     },
@@ -34,7 +35,7 @@ export const fileCutAction: CommandAction = {
     shortTitle: "Cut",
     keybinding: parseKeybinding("ctrl+x"),
     when: "filesExplorerFocus",
-    menus: [{ menuId: MenuId.ExplorerContext, group: "2_clipboard", order: 20 }],
+    menus: [{ menuId: MenuId.ExplorerContext, group: "2_clipboard", order: 20, visible: explorerIsNotRoot }],
     run(accessor) {
         accessor.get(FileOperationsServiceDIToken).cutSelected();
     },
