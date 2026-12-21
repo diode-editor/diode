@@ -299,7 +299,8 @@ export class ExplorerService extends Disposable {
     public getSelectedPaths(): string[] {
         const nodes = this.view?.getSelectedNodes() ?? [];
         if (nodes.length === 1) return [this.nodePath(nodes[0])];
-        return nodes.flatMap((node) => nodeSegments(node));
+        // Nested roots show one path in two rows: a selection of both is one target.
+        return [...new Set(nodes.flatMap((node) => nodeSegments(node)))];
     }
 
     /**

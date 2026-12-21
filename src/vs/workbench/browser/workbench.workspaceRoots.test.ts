@@ -159,7 +159,12 @@ describe("Explorer in a .code-workspace window — the workspace folder row", ()
         });
         h.testApp.sendKey("ArrowDown");
         for (let i = 0; i < 3; i++) h.testApp.sendKey("Shift+ArrowDown");
-        expect(explorer.getSelectedPaths().filter((p) => p.endsWith("b.txt"))).toHaveLength(2);
+        // Both b.txt rows and the Inner root are selected: one path per file, the root dropped later by Delete.
+        expect(explorer.getSelectedPaths()).toEqual([
+            ws.path("proj/sub/b.txt"),
+            ws.path("proj/a.txt"),
+            ws.path("proj/sub"),
+        ]);
 
         h.testApp.sendKey("Delete");
 

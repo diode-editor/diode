@@ -72,6 +72,8 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
             return [...this.rootNodes];
         }
         const index = element ? rootOf(element) : 0;
+        // A change of the root folder itself (deleted, moved away) rereads its row: the row's mark follows.
+        if (element?.isRoot) await this.resolveRoot(element);
         const children = await this.roots[index].getChildren(element?.isRoot ? undefined : element);
         return children.map((child) => withRoot(child, index));
     }
