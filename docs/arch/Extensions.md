@@ -980,7 +980,8 @@
   видимости» пережило перезапуск: скрытые id хранит `StatusBarService`), иначе `item-<счётчик>`.
   Вызов мимо оверлея (общий namespace, владельца нет) даёт id без префикса расширения. Значки
   `$(name)` в тексте подменяются глифами codicon-шрифта (см. «Значки `$(name)` в тексте расширений»
-  ниже) ДО обрезки по 24 символам — иначе разметка съела бы смысл подписи. `backgroundColor` — как
+  ниже); длинный текст режет сам бар, как эталон: сегмент не шире 40% терминала, с многоточием,
+  а не влезшие в строку сегменты скрываются целиком (`StatusBarRowElement`). `backgroundColor` — как
   `ALLOWED_BACKGROUND_COLORS` эталона: субпроцесс оставляет только `statusBarItem.errorBackground`/
   `warningBackground` (иное читается обратно `undefined`); парный `*Foreground` вместо `color`, который эталон подставляет
   в субпроцессе, у нас не шлётся — сегмент с фоном красит статус-бар цветами своего вида; адаптер переводит id в `IStatusBarEntry.kind` (`error`/`warning`, как `kind` записи эталона).
@@ -1651,7 +1652,10 @@
   провайдер ещё раз; схема с провайдером не ждёт ничего. До старта хоста ожидание держит барьер `ExtensionService`.
   Открытие ресурса (`EditorService.openUri`, `openDiffPair`, `workspace.openTextDocument` субпроцесса через
   `workspace.openTextDocument` главной стороны) идёт порядком `TextModelResolverService`: провайдер ФС → content
-  provider → активация и одна повторная попытка; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
+  provider → активация и одна повторная попытка. `workspace.fs` субпроцесса на схеме без своего провайдера
+  (`fileSystemNamespace.ts`, `backendOf`) шлёт `workspace.fs.activateProvider`; `FileSystemCustomer` отвечает, когда
+  `ExtensionHost.activateByEvent("onFileSystem:<scheme>")` осел (провайдер к этому времени уже зарегистрирован в том же
+  субпроцессе), и субпроцесс ищет провайдер ещё раз — нет его или RPC упал → `Unavailable`; `file` фаерит первое открытие файла или папки — так встаёт gitblame, чей
   `workspaceContains:**/.git/HEAD` прячет `files.exclude`, как и в эталоне). `onLanguage:<id>` — владелец сигнала сервис языков (как
   `requestRichLanguageFeatures` эталона): `TextFileModel` зовёт
   `ILanguageService.requestLanguageFeatures(id)`, когда у документа появляется язык (новая модель,

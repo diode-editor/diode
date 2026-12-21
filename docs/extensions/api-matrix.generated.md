@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 275 |
+| test | 276 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1885,7 +1885,7 @@ Proposed API or a false hit: class X when real.
 | `StatusBarItem.name` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.priority` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.show` | ok |  | 0 | 0 |  |
-| `StatusBarItem.text` | ok |  | 0 | 0 |  |
+| `StatusBarItem.text` | ok | yes | 0 | 0 |  |
 | `StatusBarItem.tooltip` | ok | yes | 0 | 0 |  |
 | `SymbolInformation` | ok |  | 85 | 650,596,224 |  |
 | `SymbolInformation.containerName` | ok |  | 0 | 0 |  |

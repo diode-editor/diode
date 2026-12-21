@@ -1,6 +1,5 @@
 import { packRgb } from "@tuidom/core/common/colorUtils";
 import { Point } from "@tuidom/core/common/geometryPromitives";
-import type { HFlexElement } from "@tuidom/elements/layout/hFlexElement";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
@@ -74,7 +73,7 @@ describe("Workbench — extension theme at startup (US-3)", () => {
 
         // The frame the backend received FIRST: TestApp rendered it on creation,
         // with no sendKey/render between it and this read.
-        const statusBar = h.testApp.querySelector("#statusBar") as HFlexElement;
+        const statusBar = h.testApp.querySelector("#statusBar")!;
         const statusOrigin = statusBar.globalPosition;
         expect(h.testApp.backend.getBgAt(new Point(statusOrigin.x, statusOrigin.y))).toBe(packRgb(0x0a, 0x0f, 0x14));
 
@@ -103,7 +102,7 @@ describe("Workbench — extension theme at startup (US-3)", () => {
             },
         });
         // Dark Modern: statusBar.background #181818 — already in the first frame.
-        const statusBar = h.testApp.querySelector("#statusBar") as HFlexElement;
+        const statusBar = h.testApp.querySelector("#statusBar")!;
         const statusOrigin = statusBar.globalPosition;
         expect(h.testApp.backend.getBgAt(new Point(statusOrigin.x, statusOrigin.y))).toBe(packRgb(0x18, 0x18, 0x18));
     });

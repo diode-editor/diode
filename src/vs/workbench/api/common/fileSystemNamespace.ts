@@ -106,6 +106,11 @@ export class SubprocessFileSystemProviders {
 export function createFileSystemNamespace(
     disk: IDiskFileSystem,
     providers?: SubprocessFileSystemProviders,
+    /**
+     * Asks the main side to activate `onFileSystem:<scheme>` and resolves once that activation settled (the activation
+     * step of upstream `fileService.withProvider`). The extension's provider registers in this very process.
+     */
+    activateProvider?: (scheme: string) => Promise<void>,
 ): IFileSystemNamespace {
     /**
      * Writes to one resource reach the provider one at a time, in call order (upstream `_writeQueue`).
@@ -114,18 +119,26 @@ export function createFileSystemNamespace(
     const writeQueue = new ResourceQueue();
     const onDisk = diskBackend(disk);
 
-    /** `file` is the disk; any other scheme needs a provider, or it is `Unavailable`. */
-    function backendOf(uri: vscode.Uri): IFileSystemBackend {
+    /**
+     * `file` is the disk; any other scheme needs a provider. A scheme without one activates `onFileSystem:<scheme>`
+     * and is looked up again; still none (or the activation failed) is `Unavailable`, upstream `ENOPRO`.
+     */
+    async function backendOf(uri: vscode.Uri): Promise<IFileSystemBackend> {
         if (uri.scheme === "file") return onDisk;
-        const provider = providers?.get(uri.scheme);
+        let provider = providers?.get(uri.scheme);
+        if (provider === undefined) {
+            // A dead host or a failed activation is the same as no provider.
+            await activateProvider?.(uri.scheme).catch(() => undefined);
+            provider = providers?.get(uri.scheme);
+        }
         if (provider === undefined) throw FileSystemError.Unavailable(uri);
         // Stryker disable next-line OptionalChaining: equivalent — without a registry the line above has already refused with `Unavailable`
         return providerBackend(provider, providers?.isWritable(uri.scheme) === true);
     }
 
     /** Upstream: writing to a read-only FS is NoPermissions, the provider is not called. */
-    function writableBackendOf(uri: vscode.Uri): IFileSystemBackend {
-        const backend = backendOf(uri);
+    async function writableBackendOf(uri: vscode.Uri): Promise<IFileSystemBackend> {
+        const backend = await backendOf(uri);
         if (!backend.writable) throw readonlyError(uri);
         return backend;
     }
@@ -153,8 +166,7 @@ export function createFileSystemNamespace(
             return;
         }
         await mapErrors(async () => {
-            const from = backendOf(source);
-            const to = backendOf(target);
+            const [from, to] = await Promise.all([backendOf(source), backendOf(target)]);
             await transfer(move, [source, from], [target, to], options?.overwrite ?? false);
         });
     }
@@ -162,7 +174,7 @@ export function createFileSystemNamespace(
     return {
         // Upstream: only exactly `Readonly` reaches the extension; a mask or an internal flag reads as none.
         stat: async (uri) => {
-            const stat = await mapErrors(() => backendOf(uri).stat(uri));
+            const stat = await mapErrors(async () => (await backendOf(uri)).stat(uri));
             // The provider's JS may give anything here.
             const permissions: unknown = stat.permissions;
             return {
@@ -170,12 +182,13 @@ export function createFileSystemNamespace(
                 permissions: permissions === FilePermission.Readonly ? FilePermission.Readonly : undefined,
             };
         },
-        readFile: async (uri) => await mapErrors(() => backendOf(uri).readFile(uri)),
+        readFile: async (uri) => await mapErrors(async () => (await backendOf(uri)).readFile(uri)),
         // A copy: the extension may mutate the result, the provider's data must not change.
-        readDirectory: async (uri) => await mapErrors(async () => [...(await backendOf(uri).readDirectory(uri))]),
+        readDirectory: async (uri) =>
+            await mapErrors(async () => [...(await (await backendOf(uri)).readDirectory(uri))]),
         writeFile: async (uri, content) => {
             await mapErrors(async () => {
-                const backend = writableBackendOf(uri);
+                const backend = await writableBackendOf(uri);
                 await writeQueue.queueFor(uri.toString(), async () => {
                     await mkdirp(backend, UriUtils.dirname(uri));
                     await backend.writeFile(uri, content);
@@ -184,7 +197,7 @@ export function createFileSystemNamespace(
         },
         createDirectory: async (uri) => {
             await mapErrors(async () => {
-                await mkdirp(writableBackendOf(uri), uri);
+                await mkdirp(await writableBackendOf(uri), uri);
             });
         },
         delete: async (uri, options) => {
@@ -193,7 +206,7 @@ export function createFileSystemNamespace(
                 return;
             }
             await mapErrors(async () => {
-                const backend = writableBackendOf(uri);
+                const backend = await writableBackendOf(uri);
                 // Upstream `FileService.doValidateDelete`: extension providers have no trash.
                 if (options?.useTrash === true) {
                     throw new FileSystemError(
@@ -209,7 +222,7 @@ export function createFileSystemNamespace(
         copy: async (source, target, options) => {
             await moveOrCopy(false, source, target, options);
         },
-        // Unknown scheme: `undefined` ("the editor doesn't know such an FS"), as upstream.
+        // Unknown scheme: `undefined` ("the editor doesn't know such an FS"), as upstream; synchronous, so it activates nothing.
         isWritableFileSystem: (scheme: string): boolean | undefined =>
             scheme === "file" ? true : providers?.isWritable(scheme),
     };

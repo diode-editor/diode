@@ -165,7 +165,8 @@ describe("Install Specific Version (ExtensionUpdates stage 1, functional e2e)", 
             "Uninstall",
             "[ ] Auto Update",
         ]);
-        expect(await screen(app)).toContain(`Installed ${ID}@1.0.0 — reload window to activate`);
+        // The status bar message is 40% of the 110 columns at most, as in VS Code.
+        expect(await screen(app)).toContain(`Installed ${ID}@1.0.0 — reload wind…`);
         expect(profileEntry(app)).toBe("1.0.0 pinned=true");
         expect(obsoleteDirs(app)).toEqual([`${ID}-1.1.0`]);
 

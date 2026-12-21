@@ -344,6 +344,12 @@
             "note": "failed together with 'writes formatted line per entry' in run 46153049458 (PR #1279), the same empty log file"
         },
         {
+            "file": "src/vs/platform/log/node/fileSink.test.ts",
+            "test": "FileSink > falls back to String() for non-serializable (circular) args",
+            "action": "retry",
+            "note": "the same empty log file (expected '' to contain 'circ\\t[object Object]\\n') under coverage on CI (run 50650820145, PR #1451, whose diff is the status bar; logging is untouched)"
+        },
+        {
             "file": "e2e/scenarios/terminalWordSelection.scenario.ts",
             "test": "terminal-word-selection",
             "action": "retry",

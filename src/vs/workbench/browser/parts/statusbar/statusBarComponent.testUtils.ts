@@ -1,6 +1,6 @@
 import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
+import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
-import type { HFlexElement, HFlexLayoutStyle } from "@tuidom/elements/layout/hFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { MockTerminalBackend } from "@tuidom/testing/mockTerminalBackend";
 import { vi } from "vitest";
@@ -31,6 +31,7 @@ import { EditorStatusContribution } from "../editor/editorStatusContribution.ts"
 
 import { StatusBarComponent } from "./statusBarComponent.ts";
 import { StatusBarHover } from "./statusBarHover.ts";
+import type { StatusBarRowElement } from "./statusBarRowElement.ts";
 
 /** Built on real `TextDocument` + `EditorViewState`, so cursor/EOL/language fire the same events as in production. */
 export class FakeStatusEditor implements IActiveEditorStatus {
@@ -139,27 +140,17 @@ function segmentText(label: TextLabelElement): string {
     return label.getText().slice(1, -1);
 }
 
-/** Labels before the fill child (centerFill) are the left side, labels after it the right side. */
-export function statusSegments(view: HFlexElement): IStatusSegment[] {
-    const segments: IStatusSegment[] = [];
-    let side: "left" | "right" = "left";
-    for (const child of view.getChildren()) {
-        if ((child.layoutStyle as HFlexLayoutStyle).width.type === "fill") {
-            side = "right";
-            continue;
-        }
-        if (child instanceof TextLabelElement) {
-            segments.push({ text: segmentText(child), side });
-        }
-    }
-    return segments;
+export function statusSegments(view: StatusBarRowElement): IStatusSegment[] {
+    const side = (items: readonly TUIElement[], name: "left" | "right"): IStatusSegment[] =>
+        items.map((item) => ({ text: segmentText(item as TextLabelElement), side: name }));
+    return [...side(view.leftItems(), "left"), ...side(view.rightItems(), "right")];
 }
 
-export function statusTexts(view: HFlexElement): string[] {
+export function statusTexts(view: StatusBarRowElement): string[] {
     return statusSegments(view).map((segment) => segment.text);
 }
 
-function segmentLabel(view: HFlexElement, text: string): TextLabelElement {
+function segmentLabel(view: StatusBarRowElement, text: string): TextLabelElement {
     const label = view
         .getChildren()
         .find((child): child is TextLabelElement => child instanceof TextLabelElement && segmentText(child) === text);
@@ -168,13 +159,13 @@ function segmentLabel(view: HFlexElement, text: string): TextLabelElement {
 }
 
 /** Screen columns of the segment, its edge spaces included: the text depends on env, so they come from layout. */
-export function segmentCells(view: HFlexElement, text: string): number[] {
+export function segmentCells(view: StatusBarRowElement, text: string): number[] {
     const label = segmentLabel(view, text);
     const start = label.globalPosition.x;
     return Array.from({ length: label.layoutSize.width }, (_, i) => start + i);
 }
 
-export function clickSegment(view: HFlexElement, text: string): void {
+export function clickSegment(view: StatusBarRowElement, text: string): void {
     segmentLabel(view, text).dispatchEvent(
         new TUIMouseEvent("click", { button: "left", screenX: 0, screenY: 0, localX: 0, localY: 0 }),
     );
