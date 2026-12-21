@@ -205,7 +205,7 @@ export class ExplorerService extends Disposable {
                     (node) => this.decorationOf(node),
                 ),
             this.files,
-            () => ({ color: this.themeService?.theme.getColor("list.invalidItemForeground"), badge: "!" }),
+            () => this.themeService?.theme.getColor("list.invalidItemForeground"),
         );
         this.providerOwner.value = this.provider;
         this.rootsToExpand = this.provider.rootNodes?.slice(0, INITIALLY_EXPANDED_ROOTS) ?? [];
@@ -236,15 +236,15 @@ export class ExplorerService extends Disposable {
     public async revealPath(filePath: string): Promise<boolean> {
         const provider = this.provider;
         if (!this.view || !provider) return false;
-        let root = -1;
-        provider.roots.forEach((candidate, index) => {
-            if (
+        // Roots that contain one path nest, so the deepest is the longest.
+        const root = provider.roots.reduce(
+            (best, candidate, index) =>
                 isInside(candidate.rootPath, filePath) &&
-                (root < 0 || isInside(provider.roots[root].rootPath, candidate.rootPath))
-            ) {
-                root = index;
-            }
-        });
+                (best < 0 || candidate.rootPath.length > provider.roots[best].rootPath.length)
+                    ? index
+                    : best,
+            -1,
+        );
         if (root < 0) return false;
         const rootNode = provider.rootNodes?.[root];
         if (rootNode) await this.view.expand(rootNode);

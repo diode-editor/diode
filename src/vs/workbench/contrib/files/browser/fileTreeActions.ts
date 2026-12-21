@@ -45,7 +45,8 @@ export const fileRenameAction: CommandAction = {
     title: "File: Rename",
     shortTitle: "Rename...",
     keybinding: parseKeybinding("f2"),
-    when: "filesExplorerFocus",
+    // Upstream: F2 on a workspace folder isn't bound; `runRename` refuses it for the menu and the API too.
+    when: "filesExplorerFocus && !explorerResourceIsRoot",
     menus: [
         {
             menuId: MenuId.ExplorerContext,

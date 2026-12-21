@@ -4,7 +4,7 @@ import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IFileService } from "../../../../platform/files/common/files.ts";
 
-import type { FileTreeDataProvider, FileTreeNode, IRowDecoration } from "./fileTreeDataProvider.ts";
+import type { FileTreeDataProvider, FileTreeNode } from "./fileTreeDataProvider.ts";
 
 /** A workspace folder as the tree shows it: upstream's root `ExplorerItem`. */
 export interface IExplorerRoot {
@@ -37,8 +37,8 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
         showRoots: boolean,
         createRoot: (rootPath: string) => FileTreeDataProvider,
         private readonly files: IFileService,
-        /** Upstream `explorerDecorationsProvider`: the `!` and `list.invalidItemForeground` of an unresolved root. */
-        private readonly unresolvedDecoration: () => IRowDecoration,
+        /** `list.invalidItemForeground`, resolved: upstream `explorerDecorationsProvider` paints an unresolved root with it. */
+        private readonly unresolvedColor: () => number | undefined,
     ) {
         super();
         this.rootNodes = showRoots
@@ -63,8 +63,7 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
     public getTreeItem(element: FileTreeNode): ITreeItem {
         const item = this.ownerOf(element).getTreeItem(element);
         if (!element.isRoot || !this.unresolved.has(rootOf(element))) return item;
-        const decoration = this.unresolvedDecoration();
-        return { ...item, labelColor: decoration.color, badge: `${decoration.badge} ` };
+        return { ...item, labelColor: this.unresolvedColor(), badge: "! " };
     }
 
     public async getChildren(element?: FileTreeNode): Promise<FileTreeNode[]> {
@@ -105,15 +104,20 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
         return this.roots[rootOf(element)];
     }
 
-    /** Upstream resolves each root and keeps its error; the row stays, its children are just empty. */
+    /**
+     * Upstream resolves each root and keeps its error; the row stays, its children are just empty. A
+     * `stat`, not a listing: the top level is reread on every decoration change.
+     */
     private async resolveRoot(node: FileTreeNode): Promise<void> {
         const index = rootOf(node);
+        let isDirectory = false;
         try {
-            await this.files.resolve(Uri.file(node.path));
-            this.unresolved.delete(index);
+            isDirectory = (await this.files.stat(Uri.file(node.path))).isDirectory;
         } catch {
-            this.unresolved.add(index);
+            // Missing or unreachable: unresolved, like a path that isn't a folder.
         }
+        if (isDirectory) this.unresolved.delete(index);
+        else this.unresolved.add(index);
     }
 }
 

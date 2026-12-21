@@ -12,8 +12,6 @@ import { ContextKeyServiceDIToken } from "../../platform/contextkey/common/conte
 import { WorkbenchComponentDIToken } from "./workbenchComponent.ts";
 import { WorkbenchContextKeysDIToken } from "./workbenchContextKeys.ts";
 
-let savedXdg: string | undefined;
-
 /**
  * A window from a `.code-workspace` (upstream: any state but FOLDER) shows the folder as a row of its own,
  * labelled with the folder's `name`; Explorer never renames or deletes that row.
@@ -24,13 +22,12 @@ describe("Explorer in a .code-workspace window — the workspace folder row", ()
     let folder: string;
 
     beforeEach(async () => {
-        savedXdg = process.env.XDG_DATA_HOME;
         ws = createTempWorkspace({
             prefix: "diode-workspace-roots-",
             files: { "proj/a.txt": "A", "proj/sub/b.txt": "B", "proj.code-workspace": "{}" },
         });
         // A dedicated trash: a wrong deletion stays reversible and ~/.local is left alone.
-        process.env.XDG_DATA_HOME = ws.path(".xdg");
+        vi.stubEnv("XDG_DATA_HOME", ws.path(".xdg"));
         folder = ws.path("proj");
         h = createAppTestHarness({});
         h.container
@@ -45,8 +42,7 @@ describe("Explorer in a .code-workspace window — the workspace folder row", ()
     afterEach(() => {
         h.dispose();
         ws.dispose();
-        if (savedXdg === undefined) delete process.env.XDG_DATA_HOME;
-        else process.env.XDG_DATA_HOME = savedXdg;
+        vi.unstubAllEnvs();
     });
 
     function tree(): TreeViewElement<unknown> {
