@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { ContextKeyServiceDIToken } from "../../platform/contextkey/common/contextKeyService.ts";
+import { ExplorerServiceDIToken } from "../contrib/files/browser/explorerService.ts";
 
 import { WorkbenchComponentDIToken } from "./workbenchComponent.ts";
 import { WorkbenchContextKeysDIToken } from "./workbenchContextKeys.ts";
@@ -140,6 +141,33 @@ describe("Explorer in a .code-workspace window — the workspace folder row", ()
             expect(fs.existsSync(ws.path("proj/a.txt"))).toBe(false);
         });
         expect(fs.existsSync(folder)).toBe(true);
+    });
+
+    it("a file selected under both nested roots is listed once in the delete confirmation", async () => {
+        const explorer = h.container.get(ExplorerServiceDIToken);
+        explorer.setWorkspaceRoots([
+            { name: "Outer", path: folder },
+            { name: "Inner", path: ws.path("proj/sub") },
+        ]);
+        await explorer.refresh();
+        focusTree();
+        // Expand "sub" under Outer. Rows: Outer, sub, b.txt, a.txt, Inner, b.txt.
+        h.testApp.sendKey("ArrowDown");
+        h.testApp.sendKey("ArrowRight");
+        await vi.waitFor(() => {
+            expect(rows().match(/b\.txt/gu)).toHaveLength(2);
+        });
+        h.testApp.sendKey("ArrowDown");
+        for (let i = 0; i < 3; i++) h.testApp.sendKey("Shift+ArrowDown");
+        expect(explorer.getSelectedPaths().filter((p) => p.endsWith("b.txt"))).toHaveLength(2);
+
+        h.testApp.sendKey("Delete");
+
+        await vi.waitFor(() => {
+            expect(rows()).toContain("Are you sure you want to delete");
+        });
+        // Two files on disk are selected: a.txt and b.txt.
+        expect(rows()).toContain("the following 2 files?");
     });
 
     it("the cursor off the folder row clears explorerResourceIsRoot", () => {

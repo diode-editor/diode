@@ -294,6 +294,28 @@ describe("ExplorerComponent — workspace folders as root rows", () => {
         expect(rows()[2].trim()).toMatch(/Gone$/);
     });
 
+    it("a root deleted on disk while the window is open gets the '!' without a manual refresh", async () => {
+        await open({ "a/a.txt": "", "b/b.txt": "" }, (w) => [
+            { name: "A", path: w.path("a") },
+            { name: "B", path: w.path("b") },
+        ]);
+
+        fs.rmSync(ws.path("b"), { recursive: true });
+        listeners.get(ws.path("b"))?.([
+            { type: "deleted", path: ws.path("b/b.txt") },
+            { type: "deleted", path: ws.path("b") },
+        ]);
+
+        // Upstream: a DELETED event under a root refreshes the tree, and the root that fails to resolve is decorated.
+        await vi.waitFor(() => {
+            expect(labels()).toEqual([
+                expect.stringMatching(/A$/),
+                expect.stringMatching(/a\.txt$/),
+                expect.stringMatching(/B\s+!$/),
+            ]);
+        });
+    });
+
     it("New File without a selection targets the first root; on a root row, the root itself", async () => {
         await open({ "a/a.txt": "", "b/b.txt": "" }, (w) => [
             { name: "A", path: w.path("a") },
