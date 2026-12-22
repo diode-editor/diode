@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { Uri } from "../../../base/common/uri.ts";
+
 import {
     hasWorkspaceFileExtension,
     isStoredWorkspace,
     isUntitledWorkspaceFile,
     loadWorkspaceFile,
+    newUntitledWorkspaceFile,
     parseWorkspaceFile,
     WorkspaceFileError,
     workspaceFileLabel,
@@ -37,6 +40,15 @@ describe("isUntitledWorkspaceFile", () => {
         expect(isUntitledWorkspaceFile("/data/17/other.json", "/data")).toBe(false);
         expect(isUntitledWorkspaceFile("/data/workspace.json", "/data")).toBe(false);
         expect(isUntitledWorkspaceFile("/17/workspace.json", undefined)).toBe(false);
+    });
+});
+
+describe("newUntitledWorkspaceFile", () => {
+    it("is an untitled workspace of the home, spelled as its uri gives it back: Reload Window finds the same state", () => {
+        const file = newUntitledWorkspaceFile("/C:/data/Workspaces");
+
+        expect(Uri.file(file).fsPath).toBe(file);
+        expect(isUntitledWorkspaceFile(file, "/C:/data/Workspaces")).toBe(true);
     });
 });
 

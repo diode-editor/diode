@@ -31,10 +31,13 @@ export function isUntitledWorkspaceFile(filePath: string, untitledWorkspacesHome
     );
 }
 
-/** A path for a new untitled workspace; the id is made as upstream's. */
+/**
+ * A path for a new untitled workspace; the id is made as upstream's. In the form `Uri.fsPath` gives (a lowercase drive
+ * letter): Reload Window passes that one on, and the state store is keyed by the path as it is spelled.
+ */
 export function newUntitledWorkspaceFile(untitledWorkspacesHome: string): string {
     const id = String(Date.now() + Math.round(Math.random() * 1000));
-    return path.join(untitledWorkspacesHome, id, UNTITLED_WORKSPACE_NAME);
+    return Uri.file(path.join(untitledWorkspacesHome, id, UNTITLED_WORKSPACE_NAME)).fsPath;
 }
 
 /**
