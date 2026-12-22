@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionHost.textDocumentContent.test.ts`, «declares a scheme and serves content through a reverse request»:
+  таймаут 5000 мс в initial test run Stryker'а мутационного гейта (run 51117646303, PR #1477, дифф — настройки папок для
+  расширений). Первый запуск субпроцесса в файле, в одиночку 1,5 с; юнит-job того же рана зелёный.
 - [ ] `inlineSuggestSettings.scenario.ts`, «inline-suggest-settings» (только Linux): последний шаг ждёт «Col 43» в
   статус-баре 5 с, а на 100 колонках бар прячет «Ln, Col», пока висит «Initializing JS/TS language features…». Обе
   попытки run 51061313353, PR #1475, дифф — настройки папок; на `main` сценарий прошёл на грани (9,8 с, run
