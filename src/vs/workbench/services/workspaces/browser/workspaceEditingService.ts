@@ -141,9 +141,8 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         this.register(
             lifecycle.registerShutdownVeto(
                 (reason) => {
-                    if (reason !== "quit" && reason !== "load") return false;
-                    const leave = this.leaveWorkspace();
-                    return leave === true ? false : leave.then((left) => !left);
+                    const asks = (reason === "quit" || reason === "load") && this.untitledFile !== undefined;
+                    return asks && this.leaveWorkspace().then((left) => !left);
                 },
                 // The answer deletes the workspace: nobody may keep the window open after it.
                 { final: true },
@@ -157,9 +156,25 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
      * an untitled workspace is saved or deleted. `false`: the window stays. A saved one is entered on the way, so its
      * tabs and layout are there when it is opened again.
      */
-    public leaveWorkspace(): true | Promise<boolean> {
+    public async leaveWorkspace(): Promise<boolean> {
         const file = this.untitledFile;
-        return file === undefined ? true : this.leaveUntitled(file);
+        if (file === undefined) return true;
+        const choice = this.configuration.get("window.confirmSaveUntitledWorkspace")
+            ? await this.dialogs.askToSave({
+                  message: ["Do you want to save your workspace configuration as a file?"],
+                  detail: ["Save your workspace if you plan to open it again."],
+              })
+            : "dontSave";
+        if (choice === "cancel") return false;
+        if (choice === "dontSave") {
+            await this.queue.queueFor(QUEUE, () => this.discardUntitled(file));
+            return true;
+        }
+        const target = await this.pickNewWorkspacePath();
+        if (target === undefined) return false;
+        await this.saveWorkspaceAs(target);
+        // A failure has been reported, and the workspace is still untitled.
+        return this.untitledFile === undefined;
     }
 
     /** Appended to the list; a folder that is already there changes nothing. */
@@ -230,25 +245,6 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
 
     private get untitledFile(): string | undefined {
         return this.workspace.getWorkspace().isUntitled === true ? this.workspaceFile : undefined;
-    }
-
-    private async leaveUntitled(file: string): Promise<boolean> {
-        const choice = this.configuration.get("window.confirmSaveUntitledWorkspace")
-            ? await this.dialogs.askToSave({
-                  message: ["Do you want to save your workspace configuration as a file?"],
-                  detail: ["Save your workspace if you plan to open it again."],
-              })
-            : "dontSave";
-        if (choice === "cancel") return false;
-        if (choice === "dontSave") {
-            await this.queue.queueFor(QUEUE, () => this.discardUntitled(file));
-            return true;
-        }
-        const target = await this.pickNewWorkspacePath();
-        if (target === undefined) return false;
-        await this.saveWorkspaceAs(target);
-        // A failure has been reported, and the workspace is still untitled.
-        return this.untitledFile === undefined;
     }
 
     /** Everything that could still write to the store of the workspace stops first, or the store would come back. */

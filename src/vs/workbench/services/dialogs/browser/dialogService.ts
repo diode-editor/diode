@@ -49,79 +49,40 @@ export class DialogService extends Disposable {
         this.host = host;
     }
 
-    /** A new component per question; closing (including Escape) disposes it. */
-    public showConfirmSaveDialog(
-        question: IConfirmSaveQuestion,
-        callbacks: { onSave: () => void; onDontSave: () => void; onCancel: () => void },
-    ): void {
-        const host = this.requireHost();
-        this.confirmSaveSession?.close();
-
-        const dialog = new ConfirmSaveDialog(question);
-        const session = host.overlayLayer.createSession(dialog.view, new Point(0, 0), {
-            visible: false,
-            restoreFocus: true,
-            closeOnEscape: true,
-            pointerPolicy: "modal",
-            disposeOnClose: true,
-            onClose: () => {
-                this.confirmSaveDialog = null;
-                this.confirmSaveSession = null;
-                dialog.dispose();
-            },
-        });
-        dialog.onSave = () => {
-            session.close();
-            callbacks.onSave();
-        };
-        dialog.onDontSave = () => {
-            session.close();
-            callbacks.onDontSave();
-        };
-        dialog.onCancel = () => {
-            session.close();
-            callbacks.onCancel();
-        };
-        this.confirmSaveDialog = dialog;
-        this.confirmSaveSession = session;
-
-        this.openCentered(session, dialog);
-        dialog.focusDefault();
-    }
-
     /** Save, Don't Save or Cancel for unsaved changes of a file. */
     public confirmSave(filename: string): Promise<ConfirmSaveChoice> {
         return this.askToSave(saveFileQuestion(filename));
     }
 
     public askToSave(question: IConfirmSaveQuestion): Promise<ConfirmSaveChoice> {
+        this.confirmSaveSession?.close();
+        const dialog = new ConfirmSaveDialog(question);
+        const session = this.openQuestion(dialog, () => {
+            this.confirmSaveDialog = null;
+            this.confirmSaveSession = null;
+        });
+        this.confirmSaveDialog = dialog;
+        this.confirmSaveSession = session;
         return new Promise((resolve) => {
-            this.showConfirmSaveDialog(question, {
-                onSave: () => {
-                    resolve("save");
-                },
-                onDontSave: () => {
-                    resolve("dontSave");
-                },
-                onCancel: () => {
-                    resolve("cancel");
-                },
-            });
+            const answer = (choice: ConfirmSaveChoice) => (): void => {
+                session.close();
+                resolve(choice);
+            };
+            dialog.onSave = answer("save");
+            dialog.onDontSave = answer("dontSave");
+            dialog.onCancel = answer("cancel");
         });
     }
 
     public getOpenConfirmSaveDialog(): ConfirmSaveDialog | null {
-        return (this.confirmSaveSession?.isOpen() ?? false) ? this.confirmSaveDialog : null;
+        return this.confirmSaveDialog;
     }
 
-    /** A new component per question; closing (including Escape) disposes it. */
     public showConfirmDialog(
         options: ConfirmDialogOptions,
         callbacks: { onConfirm: () => void; onCancel?: () => void },
     ): void {
-        const host = this.requireHost();
         this.hideConfirmDialog();
-
         const dialog = new ConfirmDialog(options);
         dialog.onConfirm = () => {
             this.hideConfirmDialog();
@@ -131,26 +92,12 @@ export class DialogService extends Disposable {
             this.hideConfirmDialog();
             callbacks.onCancel?.();
         };
-
-        const session = host.overlayLayer.createSession(dialog.view, new Point(0, 0), {
-            visible: false,
-            restoreFocus: true,
-            closeOnEscape: true,
-            pointerPolicy: "modal",
-            disposeOnClose: true,
-            onClose: () => {
-                // Every close path (callback, Escape, replacement by a new dialog)
-                // goes through the session, so the component is disposed here.
-                this.confirmDialog = null;
-                this.confirmSession = null;
-                dialog.dispose();
-            },
+        const session = this.openQuestion(dialog, () => {
+            this.confirmDialog = null;
+            this.confirmSession = null;
         });
         this.confirmDialog = dialog;
         this.confirmSession = session;
-
-        this.openCentered(session, dialog);
-        dialog.focusDefault();
     }
 
     /** `false`: cancelled, including Escape. */
@@ -199,6 +146,27 @@ export class DialogService extends Disposable {
 
     public getOpenAboutDialog(): AboutDialog | null {
         return (this.aboutSession?.isOpen() ?? false) ? this.aboutDialog : null;
+    }
+
+    /**
+     * A new component per question. Every close path (an answer, Escape, a replacement by a new question) goes through
+     * the session, so the component is disposed there.
+     */
+    private openQuestion(dialog: ConfirmDialog | ConfirmSaveDialog, onClosed: () => void): OverlaySessionHandle {
+        const session = this.requireHost().overlayLayer.createSession(dialog.view, new Point(0, 0), {
+            visible: false,
+            restoreFocus: true,
+            closeOnEscape: true,
+            pointerPolicy: "modal",
+            disposeOnClose: true,
+            onClose: () => {
+                onClosed();
+                dialog.dispose();
+            },
+        });
+        this.openCentered(session, dialog);
+        dialog.focusDefault();
+        return session;
     }
 
     private openCentered(session: OverlaySessionHandle | null, dialog: DialogComponent): void {

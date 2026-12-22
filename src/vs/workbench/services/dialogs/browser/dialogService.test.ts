@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
-import { saveFileQuestion } from "../../../browser/parts/dialogs/confirmSaveDialog.ts";
 import { darkPlusTheme } from "../../themes/common/themes/darkPlus.ts";
 import { ThemeService } from "../../themes/common/themeService.ts";
 
@@ -19,49 +18,34 @@ function makeHost() {
     return { body, testApp, service };
 }
 
-const saveCallbacks = () => ({ onSave: vi.fn(), onDontSave: vi.fn(), onCancel: vi.fn() });
-
 describe("DialogService — confirm save", () => {
-    it("show opens the dialog centered, an answer closes it", () => {
+    it("a question opens on screen, an answer closes it", async () => {
         const { testApp, service } = makeHost();
-        const cb = saveCallbacks();
 
-        service.showConfirmSaveDialog(saveFileQuestion("a.txt"), cb);
+        const answer = service.confirmSave("a.txt");
         testApp.render();
         expect(testApp.querySelector("#confirmSaveDialog")).not.toBeNull();
         expect(testApp.backend.screenToString()).toContain("a.txt?");
 
         service.getOpenConfirmSaveDialog()!.onSave?.();
         testApp.render();
-        expect(cb.onSave).toHaveBeenCalledOnce();
+        expect(await answer).toBe("save");
         expect(service.getOpenConfirmSaveDialog()).toBeNull();
         expect(testApp.querySelector("#confirmSaveDialog")).toBeNull();
     });
 
-    it("a new question replaces the open one", () => {
+    it("a new question replaces the open one", async () => {
         const { testApp, service } = makeHost();
 
-        service.showConfirmSaveDialog(saveFileQuestion("first.txt"), saveCallbacks());
-        const cb = saveCallbacks();
-        service.showConfirmSaveDialog(saveFileQuestion("second.txt"), cb);
+        void service.confirmSave("first.txt");
+        const answer = service.askToSave({ message: ["Save the second?"], detail: ["Or not."] });
         testApp.render();
 
         const screen = testApp.backend.screenToString();
-        expect(screen).toContain("second.txt?");
+        expect(screen).toContain("! Save the second?");
         expect(screen).not.toContain("first.txt?");
         service.getOpenConfirmSaveDialog()!.onDontSave?.();
-        expect(cb.onDontSave).toHaveBeenCalledOnce();
-    });
-
-    it("onCancel closes the dialog and calls the callback", () => {
-        const { service } = makeHost();
-        const cb = saveCallbacks();
-
-        service.showConfirmSaveDialog(saveFileQuestion("a.txt"), cb);
-        service.getOpenConfirmSaveDialog()!.onCancel?.();
-
-        expect(cb.onCancel).toHaveBeenCalledOnce();
-        expect(service.getOpenConfirmSaveDialog()).toBeNull();
+        expect(await answer).toBe("dontSave");
     });
 
     it("confirmSave resolves with the user choice", async () => {
@@ -128,7 +112,7 @@ describe("DialogService — confirm", () => {
 
     it("disposing the service does not break dialogs shown earlier", () => {
         const { service } = makeHost();
-        service.showConfirmSaveDialog(saveFileQuestion("a.txt"), saveCallbacks());
+        void service.confirmSave("a.txt");
 
         expect(() => {
             service.dispose();

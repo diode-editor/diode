@@ -55,19 +55,16 @@ export function resolveStartupTargets(
     }
 
     const parsed = cli.positional.map((raw) => parsePositional(raw, cli.goto, process.cwd()));
-    const isFile = (entry: IStartupFile): boolean => !isDirectory(entry.path);
-    const directories = parsed.filter((entry) => !isFile(entry)).map((entry) => entry.path);
-    if (directories.length > 1) {
-        const folders = distinct(directories, (folder) => Uri.file(folder).toString());
-        const files = parsed.filter(isFile);
-        const [folder] = folders;
-        return folders.length > 1
-            ? { folder: undefined, folders, workspaceFile: undefined, files, diff: undefined }
-            : { folder, folders: [], workspaceFile: undefined, files, diff: undefined };
-    }
-    // A single directory becomes the folder ONLY as the first positional.
+    const directories = parsed.filter((entry) => isDirectory(entry.path));
+    const files = parsed.filter((entry) => !directories.includes(entry));
     const first = parsed.at(0);
-    const folder = first !== undefined && isDirectory(first.path) ? first.path : undefined;
+    const folders = distinct(
+        directories.map((entry) => entry.path),
+        (folder) => Uri.file(folder).toString(),
+    );
+    if (folders.length > 1) return { folder: undefined, folders, workspaceFile: undefined, files, diff: undefined };
+    // A single directory becomes the folder ONLY as the first positional; a repeated one was meant to be opened.
+    const folder = directories.length > 1 || directories.at(0) === first ? folders.at(0) : undefined;
     // Resolve against the logical cwd: the file's relative `folders` are relative to
     // the directory the user named, not to the symlink target.
     const isWorkspaceFile =
@@ -75,8 +72,7 @@ export function resolveStartupTargets(
         folder === undefined &&
         (hasWorkspaceFileExtension(first.path) || isUntitledWorkspaceFile(first.path, untitledWorkspacesHome));
     const workspaceFile = isWorkspaceFile ? parsePositional(cli.positional[0], cli.goto, logicalCwd).path : undefined;
-    const files = parsed.filter((entry) => isFile(entry) && entry !== (isWorkspaceFile ? first : undefined));
-    return { folder, folders: [], workspaceFile, files, diff: undefined };
+    return { folder, folders: [], workspaceFile, files: isWorkspaceFile ? files.slice(1) : files, diff: undefined };
 }
 
 /** Without `--goto` a colon is an ordinary file name character. */

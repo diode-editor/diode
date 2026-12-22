@@ -231,7 +231,7 @@
 - **Закрытие с подтверждением** (`EditorCloseHandler`): Save у untitled не
   предлагает Save As — вкладка остаётся; Close All — последовательные диалоги, а не
   один со списком; запросы подтверждения по разным вкладкам одновременно не
-  поддержаны (`DialogService.showConfirmSaveDialog` заменяет открытый вопрос новым).
+  поддержаны (`DialogService.askToSave` заменяет открытый вопрос новым).
 - **Quick Open Ctrl+Enter** (открыть beside) не сделан — нужен альтернативный
   accept в контракте QuickAccess; Explorer Ctrl+Enter работает через
   `openUri({group: "beside"})`.

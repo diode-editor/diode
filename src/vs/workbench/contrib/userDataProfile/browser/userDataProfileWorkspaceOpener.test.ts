@@ -98,7 +98,7 @@ describe("UserDataProfileWorkspaceOpener", () => {
             },
         } as unknown as ServiceAccessor;
         return new UserDataProfileWorkspaceOpener(inner, profiles, { currentProfile: current }, accessor, logger, {
-            leaveWorkspace: () => (mayLeave ? true : Promise.resolve(false)),
+            leaveWorkspace: () => Promise.resolve(mayLeave),
         });
     }
 

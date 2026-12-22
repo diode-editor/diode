@@ -468,8 +468,9 @@ async function runEditor(): Promise<void> {
             // The next window's profile is always an explicit `--profile`: the old flag from argv would override the
             // binding just written. There is no hot reload of contributions — "apply" means "start over".
             restart: (relaunch) => {
-                // Folders of the arguments became a workspace once: they would start one more.
-                const startup = targets.folders.length > 0 ? undefined : workspaceKey;
+                // What the arguments open again. Several folders do not count: they would start one more workspace.
+                const named = targets.workspaceFile ?? targets.folder;
+                const startup = named === undefined ? undefined : profileWorkspaceKeyOf(named);
                 const current = profileWorkspaceKey(container.get(IWorkspaceContextServiceDIToken).getWorkspace());
                 const next = relaunchArgs(process.argv.slice(2), {
                     profile: relaunch?.profile ?? activeProfile.name,
