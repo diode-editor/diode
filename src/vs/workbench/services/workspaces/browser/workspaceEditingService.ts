@@ -318,9 +318,13 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
     }
 
     private async edit(file: string, change: (content: string) => string): Promise<void> {
-        const content = await this.read(file);
-        const next = change(content);
-        if (next !== content) await this.write(file, next);
+        const write = async (): Promise<void> => {
+            const content = await this.read(file);
+            const next = change(content);
+            if (next !== content) await this.write(file, next);
+        };
+        // The settings of the workspace are in the same file.
+        await (this.configuration.queueWrite?.(write) ?? write());
         await this.applyFile(file);
     }
 
