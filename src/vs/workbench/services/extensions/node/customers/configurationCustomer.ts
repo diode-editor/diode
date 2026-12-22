@@ -117,7 +117,8 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         }
         if (target === "workspaceFolder") {
             const folders = this.configuration.getWorkspaceFolders();
-            if (folders.length === 0) {
+            // A workspace file without folders is an open workspace (upstream `WorkbenchState.WORKSPACE`).
+            if (folders.length === 0 && this.configuration.getWorkspaceFile() === undefined) {
                 throw new Error(
                     `Unable to write to ${targetLabel(target)} because no workspace is opened. Please open a workspace first and try again.`,
                 );
