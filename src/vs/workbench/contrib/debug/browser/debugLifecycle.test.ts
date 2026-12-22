@@ -64,6 +64,14 @@ describe("DebugLifecycle", () => {
         expect(reload.confirm).not.toHaveBeenCalled();
     });
 
+    it("asks on a restart into another workspace", async () => {
+        const { veto, confirm } = setup([root], "always", false);
+
+        expect(await veto("load")).toBe(true);
+
+        expect(confirm).toHaveBeenCalledOnce();
+    });
+
     it("a child session alone counts as one root session", async () => {
         const { veto, confirm } = setup([child, root], "always");
 
