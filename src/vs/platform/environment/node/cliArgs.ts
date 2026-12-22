@@ -46,6 +46,7 @@ export const USAGE = `Usage: diode [options] [<file-or-dir> ...]
 With no arguments an empty window opens: no folder is opened, the current
 directory is not scanned, and tabs from the previous session are not restored.
 Open a folder from the editor with the Open Folder command.
+Several folders open together as an untitled workspace.
 
 Options:
   -g, --goto               Treat positional arguments as file:line[:column] and

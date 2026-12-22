@@ -28,8 +28,11 @@ export interface IShutdownParticipant {
  */
 export type ShutdownVeto = (reason: ShutdownReason) => boolean | Promise<boolean>;
 
-/** Why the app shuts down: the reason only affects what comes after (exit or a new process). */
-export type ShutdownReason = "quit" | "reload" | "inspector";
+/**
+ * Why the app shuts down. As upstream, `reload` brings the same workspace back and `load` another one, in a new
+ * process.
+ */
+export type ShutdownReason = "quit" | "reload" | "load" | "inspector";
 
 /**
  * Counterpart of vscode `WillShutdownEvent`. The phase awaits {@link join} promises, but no longer
@@ -59,6 +62,7 @@ export class LifecycleService {
 
     private participants: IShutdownParticipant[] = [];
     private readonly vetoes = new Set<ShutdownVeto>();
+    private readonly finalVetoes = new Set<ShutdownVeto>();
     private readonly willShutdownListeners = new Set<(event: IWillShutdownEvent) => void>();
     private readonly shutdownSyncListeners = new Set<() => void>();
     private shutdownPromise: Promise<void> | null = null;
@@ -116,8 +120,12 @@ export class LifecycleService {
         this.participants.push(participant);
     }
 
-    public registerShutdownVeto(veto: ShutdownVeto): ILifecycleSubscription {
-        return subscribe(this.vetoes, veto);
+    /** @param options.final upstream `finalVeto`: asked after all the others, when nobody else can keep the window open */
+    public registerShutdownVeto(
+        veto: ShutdownVeto,
+        options: { readonly final?: boolean } = {},
+    ): ILifecycleSubscription {
+        return subscribe(options.final ? this.finalVetoes : this.vetoes, veto);
     }
 
     /**
@@ -133,7 +141,7 @@ export class LifecycleService {
                 if (choice === "save" && !(await item.save())) return;
             }
         }
-        for (const veto of this.vetoes) {
+        for (const veto of [...this.vetoes, ...this.finalVetoes]) {
             const vetoed = veto(reason);
             // A sync `false` does not await: without vetoing ones the shutdown stays synchronous.
             if (vetoed !== false && (await vetoed)) return;

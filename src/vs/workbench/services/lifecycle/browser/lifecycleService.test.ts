@@ -174,6 +174,33 @@ describe("LifecycleService — vetoes", () => {
         expect(onQuit).toHaveBeenCalledOnce();
     });
 
+    it("a final veto is asked last, and only when no other one keeps the window open", async () => {
+        const { lifecycle } = makeServices();
+        const asked: string[] = [];
+        let busy = true;
+        const final = lifecycle.registerShutdownVeto(
+            () => {
+                asked.push("final");
+                return false;
+            },
+            { final: true },
+        );
+        lifecycle.registerShutdownVeto(() => {
+            asked.push("other");
+            return busy;
+        });
+
+        await lifecycle.requestShutdown(vi.fn());
+        expect(asked).toEqual(["other"]);
+        busy = false;
+        await lifecycle.requestShutdown(vi.fn());
+        expect(asked).toEqual(["other", "other", "final"]);
+
+        final.dispose();
+        await lifecycle.requestShutdown(vi.fn());
+        expect(asked.at(-1)).toBe("other");
+    });
+
     it("is asked after the dirty items; a disposed veto is not asked", async () => {
         const { dialogService, lifecycle } = makeServices();
         const onQuit = vi.fn();

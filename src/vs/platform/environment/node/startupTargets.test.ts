@@ -21,6 +21,7 @@ describe("resolveStartupTargets", () => {
     it("gives an empty window when there are no positionals", () => {
         expect(resolveStartupTargets(parseCliArgs([]), noDirs)).toStrictEqual({
             folder: undefined,
+            folders: [],
             workspaceFile: undefined,
             files: [],
             diff: undefined,
@@ -97,6 +98,47 @@ describe("resolveStartupTargets — workspace file", () => {
         const targets = resolveStartupTargets(parseCliArgs(["-d", "a.code-workspace", "b.code-workspace"]), noDirs);
         expect(targets.workspaceFile).toBeUndefined();
         expect(targets.diff).toEqual({ original: abs("a.code-workspace"), modified: abs("b.code-workspace") });
+    });
+});
+
+describe("resolveStartupTargets — several folders", () => {
+    const resolve = (...args: string[]) => resolveStartupTargets(parseCliArgs(args), dirsAre("a", "b", "c"));
+
+    it("two or more directories, wherever they stand: a workspace in their order, the files are tabs", () => {
+        expect(resolve("x.ts", "b", "y.ts", "a")).toStrictEqual({
+            folder: undefined,
+            folders: [abs("b"), abs("a")],
+            workspaceFile: undefined,
+            files: [{ path: abs("x.ts") }, { path: abs("y.ts") }],
+            diff: undefined,
+        });
+    });
+
+    it("a repeated directory counts once", () => {
+        expect(resolve("a", "b", "./a", "c").folders).toEqual([abs("a"), abs("b"), abs("c")]);
+    });
+
+    it("one directory left of the repeated ones is an ordinary folder window", () => {
+        expect(resolve("x.ts", "a", "a")).toStrictEqual({
+            folder: abs("a"),
+            folders: [],
+            workspaceFile: undefined,
+            files: [{ path: abs("x.ts") }],
+            diff: undefined,
+        });
+    });
+
+    it("a workspace file next to several directories is a tab", () => {
+        const targets = resolve("w.code-workspace", "a", "b");
+        expect(targets.workspaceFile).toBeUndefined();
+        expect(targets.files).toEqual([{ path: abs("w.code-workspace") }]);
+    });
+
+    it("with --goto and with --diff", () => {
+        const targets = resolve("-g", "a", "x.ts:3", "b");
+        expect(targets.folders).toEqual([abs("a"), abs("b")]);
+        expect(targets.files).toEqual([{ path: abs("x.ts"), line: 3 }]);
+        expect(resolve("-d", "a", "b").folders).toEqual([]);
     });
 });
 

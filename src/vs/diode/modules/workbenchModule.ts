@@ -752,6 +752,7 @@ export const workbenchModule: ContainerModule = (container) => {
                 container.get(ServiceAccessorDIToken),
                 // Stryker disable next-line StringLiteral: log channel name
                 container.get(ILogServiceDIToken).createLogger("profiles"),
+                container.get(WorkspaceEditingServiceDIToken),
             ),
     );
     container.bind(WorkspaceFoldersTargetDIToken, () => container.get(WorkbenchComponentDIToken));
