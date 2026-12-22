@@ -54,7 +54,7 @@ describe("the launcher in the Run and Debug title", () => {
             undefined,
             undefined,
             undefined,
-            { folder: ws.dir },
+            { folders: [ws.dir] },
         );
         // The recent dynamic configurations live in the workspace store.
         const state = mockStateService();

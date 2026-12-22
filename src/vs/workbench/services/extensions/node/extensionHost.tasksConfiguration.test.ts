@@ -59,7 +59,7 @@ describe("ExtensionHost — the tasks configuration section (subprocess → .dio
     ): Promise<void> {
         const watcher = new FakeFileWatcher();
         const service = await loadConfiguration(userPaths(), undefined, watcher, new ConfigurationRegistry(), {
-            folder: folder.dir,
+            folders: [folder.dir],
         });
         const harness = await createExtensionTestHarness({
             extensions: [extensionFixture(ID, "updatesTasksConfiguration.cjs")],

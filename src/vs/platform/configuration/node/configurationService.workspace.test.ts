@@ -52,7 +52,7 @@ describe("ConfigurationService — workspace layer", () => {
             options.logger,
             options.watcher,
             testRegistry(),
-            options.folder === undefined ? undefined : { folder: options.folder },
+            options.folder === undefined ? undefined : { folders: [options.folder] },
         );
         return disposables.add(cfg);
     }

@@ -1,0 +1,4 @@
+{
+    "folders": [{ "path": "a" }, { "path": "b", "name": "backend" }],
+    "settings": {}
+}

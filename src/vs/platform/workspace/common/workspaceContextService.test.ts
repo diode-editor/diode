@@ -66,9 +66,11 @@ describe("WorkspaceContextService", () => {
     });
 
     describe("setWorkspaceFile", () => {
+        const REPO = { folders: [{ path: "/repo", name: "repo" }] };
+
         it("folder comes from the file, state is workspace, the file is in configuration", () => {
             const service = new WorkspaceContextService();
-            service.setWorkspaceFile("/repo/web.code-workspace", { folder: "/repo", folderName: undefined });
+            service.setWorkspaceFile("/repo/web.code-workspace", REPO);
 
             const workspace = service.getWorkspace();
             expect(service.getWorkbenchState()).toBe("workspace");
@@ -76,36 +78,46 @@ describe("WorkspaceContextService", () => {
             expect(workspace.folders.map((f) => [f.uri.fsPath, f.name, f.index])).toEqual([["/repo", "repo", 0]]);
         });
 
-        it("name from the file becomes the folder name", () => {
+        it("several folders keep the file's order and names, the index is their position", () => {
             const service = new WorkspaceContextService();
-            service.setWorkspaceFile("/repo/web.code-workspace", { folder: "/repo", folderName: "Web" });
-            expect(service.getWorkspace().folders[0]?.name).toBe("Web");
+            service.setWorkspaceFile("/repo/web.code-workspace", {
+                folders: [
+                    { path: "/repo/web", name: "Web" },
+                    { path: "/lib", name: "lib" },
+                ],
+            });
+            expect(service.getWorkspace().folders.map((f) => [f.uri.fsPath, f.name, f.index])).toEqual([
+                ["/repo/web", "Web", 0],
+                ["/lib", "lib", 1],
+            ]);
+        });
+
+        // Upstream: a configuration makes the window a workspace, whatever the folders.
+        it("without folders the window is still a workspace, not an empty one", () => {
+            const service = new WorkspaceContextService();
+            const id = service.setWorkspaceFile("/repo/web.code-workspace", { folders: [] });
+            expect(service.getWorkbenchState()).toBe("workspace");
+            expect(service.getWorkspace()).toMatchObject({ id, folders: [] });
+            expect(service.getWorkspaceFolder(Uri.file("/repo/a.ts"))).toBeNull();
         });
 
         // This is why workspace files exist: two files over one directory have
         // their own tabs and layout, and both differ from the folder itself.
         it("identity comes from the file path: two files over one folder plus the folder itself are three projects", () => {
             const service = new WorkspaceContextService();
-            const web = service.setWorkspaceFile("/repo/web.code-workspace", {
-                folder: "/repo",
-                folderName: undefined,
-            });
+            const web = service.setWorkspaceFile("/repo/web.code-workspace", REPO);
             expect(web).toBe(computeWorkspaceId("/repo/web.code-workspace"));
             expect(service.getWorkspace().id).toBe(web);
 
-            const backend = service.setWorkspaceFile("/repo/backend.code-workspace", {
-                folder: "/repo",
-                folderName: undefined,
-            });
+            const backend = service.setWorkspaceFile("/repo/backend.code-workspace", REPO);
             const folder = service.setWorkspaceFolder("/repo");
             expect(new Set([web, backend, folder]).size).toBe(3);
         });
 
-        it("resolves relative file and folder paths", () => {
+        it("resolves a relative file path", () => {
             const service = new WorkspaceContextService();
-            const id = service.setWorkspaceFile("ws/web.code-workspace", { folder: "ws", folderName: undefined });
+            const id = service.setWorkspaceFile("ws/web.code-workspace", REPO);
             expect(service.getWorkspace().configuration?.fsPath).toBe(`${process.cwd()}/ws/web.code-workspace`);
-            expect(service.getWorkspace().folders[0]?.uri.fsPath).toBe(`${process.cwd()}/ws`);
             expect(id).toBe(computeWorkspaceId(`${process.cwd()}/ws/web.code-workspace`));
         });
 
@@ -114,7 +126,7 @@ describe("WorkspaceContextService", () => {
             const listener = vi.fn();
             service.onDidChangeWorkspaceFolders(listener);
 
-            service.setWorkspaceFile("/repo/web.code-workspace", { folder: "/repo", folderName: undefined });
+            service.setWorkspaceFile("/repo/web.code-workspace", REPO);
             expect(listener).toHaveBeenCalledTimes(1);
 
             service.setWorkspaceFolder("/repo");
@@ -171,6 +183,17 @@ describe("WorkspaceContextService", () => {
             const nested = new WorkspaceContextService();
             nested.setWorkspaceFolder("/work/D:/project");
             expect(nested.getWorkspaceFolder(Uri.file("/work/d:/project/x.ts"))).toBeNull();
+        });
+
+        it.each([
+            ["outer first", ["/work", "/work/project"]],
+            ["inner first", ["/work/project", "/work"]],
+        ])("of nested folders the deepest one wins: %s", (_order, paths) => {
+            const service = new WorkspaceContextService();
+            service.setWorkspaceFile("/w.code-workspace", { folders: paths.map((p) => ({ path: p, name: p })) });
+            expect(service.getWorkspaceFolder(Uri.file("/work/project/x.ts"))?.name).toBe("/work/project");
+            expect(service.getWorkspaceFolder(Uri.file("/work/project"))?.name).toBe("/work/project");
+            expect(service.getWorkspaceFolder(Uri.file("/work/project-old/x.ts"))?.name).toBe("/work");
         });
 
         // The FS root is the only folder whose path itself ends with `/`:

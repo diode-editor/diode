@@ -233,20 +233,27 @@ describe("ConfigurationCustomer — configuration.update", () => {
         expect(h.order).toEqual(["response"]);
     });
 
-    it("folder target: the resource is looked up in all folders, not only the first", async () => {
+    // The service has the first folder's layer only: writing there a value meant for another folder would corrupt it.
+    it("several folders: only the first one's settings are writable, the deepest folder owns the resource", async () => {
         const h = setupWrite({
             folders: [
-                { uri: Uri.file("/first").toString(), name: "first", index: 0 },
-                { uri: Uri.file("/ws").toString(), name: "ws", index: 1 },
+                { uri: Uri.file("/ws").toString(), name: "ws", index: 0 },
+                { uri: Uri.file("/ws/inner").toString(), name: "inner", index: 1 },
             ],
+            workspaceFile: Uri.file("/ws/web.code-workspace").toString(),
         });
-        await h.update({
-            key: "t.resource",
-            value: 3,
-            target: "workspaceFolder",
-            resource: Uri.file("/ws/a.ts").toString(),
-        });
-        expect(h.service.getConfigurationData().workspace).toMatchObject({ t: { resource: 3 } });
+        const inner = Uri.file("/ws/inner/a.ts").toString();
+        const refusal =
+            "Unable to write to Folder Settings of 'inner': only the settings of the first workspace folder are supported.";
+
+        await expect(h.update({ key: "t.resource", value: 3, resource: inner })).rejects.toThrow(refusal);
+        await expect(
+            h.update({ key: "t.resource", value: 3, target: "workspaceFolder", resource: inner }),
+        ).rejects.toThrow(refusal);
+        expect(h.targets).toEqual([]);
+
+        await h.update({ key: "t.resource", value: 3, resource: Uri.file("/ws/a.ts").toString() });
+        expect(h.targets).toEqual(["workspaceFolder"]);
     });
 
     it("window from .code-workspace: no target, resource/language-overridable with a resource — into the folder", async () => {

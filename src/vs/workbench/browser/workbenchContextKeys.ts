@@ -61,13 +61,22 @@ export class WorkbenchContextKeys extends Disposable {
         private readonly focusTracker: FocusTracker,
         accessor: ServiceAccessor,
         contributorTokens: readonly Token<IContextKeyContributor>[],
-        private readonly workspaceContext: Pick<IWorkspaceContextService, "getWorkbenchState">,
+        private readonly workspaceContext: Pick<
+            IWorkspaceContextService,
+            "getWorkspace" | "getWorkbenchState" | "onDidChangeWorkspaceFolders"
+        >,
     ) {
         super();
         this.contributors = contributorTokens.map((contributor) => accessor.get(contributor));
         this.dispatcher.updateContextKeys = () => {
             this.update();
         };
+        this.updateWorkspaceKeys();
+        this.register(
+            workspaceContext.onDidChangeWorkspaceFolders(() => {
+                this.updateWorkspaceKeys();
+            }),
+        );
         // Auto-lock happens while opening, with no focus change of its own.
         this.register(
             groups.onDidChangeGroupLocked(() => {
@@ -134,13 +143,17 @@ export class WorkbenchContextKeys extends Disposable {
             "editorAreaFocus",
             active?.getAncestorPath().some((element) => element instanceof EditorPartElement) ?? false,
         );
-        // Upstream key: workspace commands show in the command palette only with a folder open.
-        this.contextKeys.set("workbenchState", this.workspaceContext.getWorkbenchState());
         // Upstream key. No trust model here: every workspace is trusted, same as `workspace.isTrusted`.
         this.contextKeys.set("isWorkspaceTrusted", true);
         for (const contributor of this.contributors) {
             contributor.updateContextKeys(this.contextKeys, active);
         }
+    }
+
+    /** Upstream keys: workspace commands show in the command palette only with a workspace open. */
+    private updateWorkspaceKeys(): void {
+        this.contextKeys.set("workbenchState", this.workspaceContext.getWorkbenchState());
+        this.contextKeys.set("workspaceFolderCount", this.workspaceContext.getWorkspace().folders.length);
     }
 
     private activeElement(): TUIElement | null {

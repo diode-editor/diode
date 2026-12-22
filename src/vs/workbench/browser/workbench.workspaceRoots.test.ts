@@ -33,7 +33,7 @@ describe("Explorer in a .code-workspace window — the workspace folder row", ()
         h = createAppTestHarness({});
         h.container
             .get(WorkbenchComponentDIToken)
-            .openWorkspaceFile(ws.path("proj.code-workspace"), { folder, folderName: "Project" });
+            .openWorkspaceFile(ws.path("proj.code-workspace"), { folders: [{ path: folder, name: "Project" }] });
         await h.workbench.activate();
         await vi.waitFor(() => {
             expect(rows()).toContain("a.txt");

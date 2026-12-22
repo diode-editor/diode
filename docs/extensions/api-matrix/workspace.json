@@ -141,7 +141,7 @@
     },
     "workspace.updateWorkspaceFolders": {
       "class": "B",
-      "note": "no multi-root: only an outcome of one folder is carried out"
+      "note": "only an outcome of one folder is carried out"
     },
     "workspace.workspaceFile": {
       "class": "ok"

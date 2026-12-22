@@ -38,7 +38,7 @@ describe("ConfigurationService — tasks.json and settings.json edits on the edg
             undefined,
             watcher,
             testRegistry(),
-            { folder: folder.dir },
+            { folders: [folder.dir] },
         );
         return disposables.add(cfg);
     }

@@ -178,7 +178,7 @@ export class TerminalService extends Disposable implements IContextKeyContributo
     /** Upstream `TerminalService._activeInstance`: the last active of the two hosts — `window.activeTerminal`. */
     private activeAcrossHostsId: number | null = null;
     private nextId = 1;
-    private cwd: string | null = null;
+    private cwd: string | undefined;
 
     private readonly onDidOpenInstanceEmitter = this.register(new Emitter<ITerminalInstance>());
     private readonly onDidCloseInstanceEmitter = this.register(new Emitter<ITerminalInstance>());
@@ -288,7 +288,8 @@ export class TerminalService extends Disposable implements IContextKeyContributo
         return this.editorInstances;
     }
 
-    public setWorkingDirectory(cwd: string): void {
+    /** `undefined` — no folder: the process cwd. */
+    public setWorkingDirectory(cwd: string | undefined): void {
         this.cwd = cwd;
     }
 

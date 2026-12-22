@@ -26,7 +26,7 @@ describe("UserDataProfileWorkspaceOpener", () => {
     let logger: ILogger;
     /** Farewell: `true` means Cancel in "Save changes?", `"throw"` means the reload path fails. */
     let shutdown: boolean | "throw";
-    const contents: IWorkspaceFileContents = { folder: "/p", folderName: undefined };
+    const contents: IWorkspaceFileContents = { folders: [{ path: "/p", name: "p" }] };
 
     beforeEach(() => {
         ws = createTempWorkspace({ prefix: "diode-profile-opener-" });

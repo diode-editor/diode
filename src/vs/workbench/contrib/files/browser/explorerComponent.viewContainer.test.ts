@@ -84,7 +84,9 @@ describe("ExplorerComponent — sidebar container", () => {
     });
 
     it("a .code-workspace window is named like the window title, upper-cased", () => {
-        h.workspace.setWorkspaceFile(path.join(ws.dir, "web.code-workspace"), { folder: ws.dir, folderName: "src" });
+        h.workspace.setWorkspaceFile(path.join(ws.dir, "web.code-workspace"), {
+            folders: [{ path: ws.dir, name: "src" }],
+        });
         attach();
         expect(mergedTitle()).toBe("WEB (WORKSPACE)");
     });

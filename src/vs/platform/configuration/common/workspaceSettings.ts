@@ -42,6 +42,9 @@ export function isWorkspaceScope(scope: ConfigurationScope | undefined): boolean
 export const NO_WORKSPACE_OPENED_ERROR =
     "Unable to write to Workspace Settings because no workspace is opened. Please open a workspace first and try again.";
 
+/** Wording of upstream's `ERROR_INVALID_FOLDER_TARGET`. */
+export const NO_FOLDER_RESOURCE_ERROR = "Unable to write to Folder Settings because no resource is provided.";
+
 export function folderScopeWriteError(key: string, scope: ConfigurationScope | undefined): string | null {
     if (scope === undefined || FOLDER_SCOPES.includes(scope)) return null;
     return `Unable to write to Folder Settings because ${key} does not support the folder resource scope.`;

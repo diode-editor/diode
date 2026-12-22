@@ -378,6 +378,33 @@ describe("WorkspaceNamespace — configuration", () => {
 });
 
 describe("WorkspaceNamespace — folders & documents", () => {
+    it("[api:workspace.workspaceFolders] all folders of a .code-workspace, in its order with its names", () => {
+        const { stub, workspace } = makeCtx();
+        stub.fire("workspace.initialize", {
+            configuration: { defaults: {}, user: {} },
+            workspaceFolders: [
+                { uri: "file:///repo/web", name: "Web", index: 0 },
+                { uri: "file:///lib", name: "lib", index: 1 },
+            ],
+            workspaceFile: "file:///repo/web.code-workspace",
+        });
+        expect(workspace.workspaceFolders?.map((f) => [f.uri.toString(), f.name, f.index])).toEqual([
+            ["file:///repo/web", "Web", 0],
+            ["file:///lib", "lib", 1],
+        ]);
+    });
+
+    it("[api:workspace.workspaceFolders] a .code-workspace without folders: an empty list, not undefined, as upstream", () => {
+        const { stub, workspace } = makeCtx();
+        stub.fire("workspace.initialize", {
+            configuration: { defaults: {}, user: {} },
+            workspaceFolders: [],
+            workspaceFile: "file:///repo/web.code-workspace",
+        });
+        expect(workspace.workspaceFolders).toEqual([]);
+        expect(workspace.name).toBe("web (Workspace)");
+    });
+
     it("workspaceFolders comes from initialize", () => {
         const { stub, workspace } = makeCtx();
         expect(workspace.workspaceFolders).toBeUndefined();
@@ -389,7 +416,7 @@ describe("WorkspaceNamespace — folders & documents", () => {
         expect(workspace.workspaceFolders![0].name).toBe("repo");
     });
 
-    it("window from .code-workspace: workspaceFile is its Uri, name is '<file> (Workspace)', as upstream", () => {
+    it("[api:workspace.workspaceFile] window from .code-workspace: workspaceFile is its Uri, name is '<file> (Workspace)', as upstream", () => {
         const { stub, workspace } = makeCtx();
         stub.fire("workspace.initialize", {
             configuration: { defaults: {}, user: {} },

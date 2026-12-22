@@ -218,11 +218,14 @@ export class ExplorerService extends Disposable {
     }
 
     public async refresh(): Promise<void> {
-        if (!this.view) return;
-        await this.view.refresh();
+        const view = this.view;
+        if (!view) return;
+        await view.refresh();
+        // The workspace changed meanwhile: its tree expands the roots with its own refresh, or there is no tree.
+        if (this.view !== view) return;
         const roots = this.rootsToExpand;
         this.rootsToExpand = [];
-        await this.view.expandElements(roots);
+        await view.expandElements(roots);
     }
 
     public focus(): void {
@@ -342,7 +345,7 @@ export class ExplorerService extends Disposable {
 
     public getPasteTargetDir(): string | null {
         const node = this.view?.getSelectedNode() ?? null;
-        if (!node) return this.provider?.roots[0].rootPath ?? null;
+        if (!node) return this.provider?.roots.at(0)?.rootPath ?? null;
         return node.isDirectory ? this.nodePath(node) : path.dirname(node.path);
     }
 

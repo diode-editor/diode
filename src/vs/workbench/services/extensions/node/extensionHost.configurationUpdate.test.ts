@@ -53,7 +53,7 @@ describe("ExtensionHost — WorkspaceConfiguration.update (subprocess → settin
             undefined,
             undefined,
             registry,
-            options.withFolder ? { folder: folder.dir } : undefined,
+            options.withFolder ? { folders: [folder.dir] } : undefined,
         );
         const fixture = extensionFixture(ID, "updatesConfiguration.cjs");
         const harness = await createExtensionTestHarness({

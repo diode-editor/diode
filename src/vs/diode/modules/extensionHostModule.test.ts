@@ -111,7 +111,7 @@ describe("extensionHostConfigProvider", () => {
         expect(provider.getConfigurationScopes().get("t.flag")).toBe("application");
     });
 
-    it("workspace file — the window's .code-workspace file uri, none for a folder window", () => {
+    it("workspace file — the window's .code-workspace file uri and all its folders, none for a folder window", () => {
         const workspace = workspaceWithFolder("/work/project");
         const provider = extensionHostConfigProvider(
             new InMemoryConfigurationService(),
@@ -121,10 +121,16 @@ describe("extensionHostConfigProvider", () => {
         expect(provider.getWorkspaceFile()).toBeUndefined();
 
         workspace.setWorkspaceFile("/work/project/web.code-workspace", {
-            folder: "/work/project",
-            folderName: undefined,
+            folders: [
+                { path: "/work/project", name: "Project" },
+                { path: "/work/lib", name: "lib" },
+            ],
         });
         expect(provider.getWorkspaceFile()).toBe("file:///work/project/web.code-workspace");
+        expect(provider.getWorkspaceFolders()).toEqual([
+            { uri: "file:///work/project", name: "Project", index: 0 },
+            { uri: "file:///work/lib", name: "lib", index: 1 },
+        ]);
     });
 
     it("write goes to the core service with a target, its rejection propagates, the event carries keys", async () => {

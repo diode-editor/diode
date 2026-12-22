@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeLogger } from "../../../../../TestUtils/configurationLayersFixture.ts";
 import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { type IFakeRipgrep, isProcessAlive, writeFakeRipgrep } from "../../../../../TestUtils/fakeRipgrep.ts";
+import { createTempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
 
 import { createRipgrepWorkspaceScanner } from "./workspaceContainsActivation.ts";
@@ -36,6 +37,23 @@ describe("ExtensionHost — workspaceContains over the real rg", () => {
             );
         } finally {
             await harness.dispose();
+        }
+    });
+
+    it("a match in the second folder activates, though the first one is missing on disk", async () => {
+        const ws = createTempWorkspace({ prefix: "diode-contains-roots-", files: { "b/infra/main.tf": "" } });
+        const harness = await createExtensionTestHarness({
+            activateEvents: [],
+            extensions: [TERRAFORM],
+            workspaceFolders: [ws.path("gone"), ws.path("b")],
+        });
+        try {
+            await harness.host.activateByWorkspaceContains();
+
+            expect(harness.host.hasExtension("test.terraform")).toBe(true);
+        } finally {
+            await harness.dispose();
+            ws.dispose();
         }
     });
 

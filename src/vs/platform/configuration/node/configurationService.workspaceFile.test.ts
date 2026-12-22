@@ -42,14 +42,14 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
     }
 
     async function load(
-        options: { configuration?: string; logger?: ILogger; watcher?: IFileWatcher } = {},
+        options: { configuration?: string; folders?: string[]; logger?: ILogger; watcher?: IFileWatcher } = {},
     ): Promise<ConfigurationService> {
         const cfg = await loadConfiguration(
             resolveUserDataPaths({ homedir: "/never", userDataDir: userData.dir }),
             options.logger,
             options.watcher,
             testRegistry(),
-            { folder: repo.dir, configuration: options.configuration ?? webFile },
+            { folders: options.folders ?? [repo.dir], configuration: options.configuration ?? webFile },
         );
         return disposables.add(cfg);
     }
@@ -144,6 +144,30 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
 
             fs.writeFileSync(webFile, `null`);
             expect((await load()).getConfigurationData().workspace).toEqual({});
+        });
+
+        it("several folders: the file's settings with the FIRST folder's layer on top", async () => {
+            repo.writeFile("a/.diode/settings.json", JSON.stringify({ "editor.tabSize": 6 }));
+            repo.writeFile("b/.diode/settings.json", JSON.stringify({ "editor.tabSize": 8 }));
+            writeWorkspaceFile({ "editor.tabSize": 2, "workbench.colorTheme": "Solar" });
+
+            const cfg = await load({ folders: [repo.path("a"), repo.path("b")] });
+
+            expect(cfg.inspect("editor.tabSize")).toMatchObject({ workspace: 2, workspaceFolder: 6, value: 6 });
+            expect(cfg.get("workbench.colorTheme")).toBe("Solar");
+        });
+
+        it("no folders: the file's settings still apply", async () => {
+            writeWorkspaceFile({ "editor.tabSize": 2 });
+            writeFolderSettings({ "editor.tabSize": 8 });
+
+            const cfg = await load({ folders: [] });
+
+            expect(cfg.inspect("editor.tabSize")).toMatchObject({
+                workspace: 2,
+                workspaceFolder: undefined,
+                value: 2,
+            });
         });
 
         it("language section in the file's settings applies to the language", async () => {
@@ -302,6 +326,20 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
             expect(fs.existsSync(folderFile)).toBe(false);
         });
 
+        it("no folders: the folder target is rejected instead of landing in the workspace file", async () => {
+            writeWorkspaceFile({ "editor.tabSize": 2 });
+            const before = fs.readFileSync(webFile, "utf8");
+            const cfg = await load({ folders: [] });
+
+            await expect(cfg.updateValue("editor.tabSize", 6, "workspaceFolder")).rejects.toThrow(
+                "Unable to write to Folder Settings because no resource is provided.",
+            );
+            expect(fs.readFileSync(webFile, "utf8")).toBe(before);
+
+            await cfg.updateValue("editor.tabSize", 3, "workspace");
+            expect(cfg.get("editor.tabSize")).toBe(3);
+        });
+
         it("an application key to the workspace file is rejected", async () => {
             writeWorkspaceFile({});
             const cfg = await load();
@@ -333,7 +371,7 @@ describe("ConfigurationService — workspaceFolder target in a folder window", (
             undefined,
             undefined,
             testRegistry(),
-            withFolder ? { folder: folder.dir } : undefined,
+            withFolder ? { folders: [folder.dir] } : undefined,
         );
         return disposables.add(cfg);
     }

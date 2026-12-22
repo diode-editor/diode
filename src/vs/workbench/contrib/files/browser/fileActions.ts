@@ -3,14 +3,13 @@ import { Uri } from "../../../../base/common/uri.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
-import { type IFileService, IFileServiceDIToken, type IFileStat } from "../../../../platform/files/common/files.ts";
+import { IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import {
     hasWorkspaceFileExtension,
     type IWorkspaceFileContents,
-    type IWorkspaceFileReader,
     loadWorkspaceFile,
     WORKSPACE_EXTENSION,
     WorkspaceFileError,
@@ -61,18 +60,16 @@ async function runOpenWorkspace(accessor: ServiceAccessor): Promise<void> {
     const quickInput = accessor.get(QuickInputServiceDIToken);
     const fileOperations = accessor.get(FileOperationsServiceDIToken);
     const files = accessor.get(IFileServiceDIToken);
-    const reader: IWorkspaceFileReader = {
-        readText: async (filePath) => new TextDecoder().decode((await files.readFile(Uri.file(filePath))).value),
-        isDirectory: async (filePath) => (await statOrNull(files, filePath))?.isDirectory === true,
-    };
+    const readText = async (filePath: string): Promise<string> =>
+        new TextDecoder().decode((await files.readFile(Uri.file(filePath))).value);
     // `null` means the file can be opened.
     const check = async (filePath: string): Promise<string | null> => {
         if (!hasWorkspaceFileExtension(filePath)) return `Not a workspace file (*.${WORKSPACE_EXTENSION}): ${filePath}`;
         try {
-            await loadWorkspaceFile(filePath, reader);
+            await loadWorkspaceFile(filePath, readText);
             return null;
         } catch (err) {
-            // loadWorkspaceFile fails only with WorkspaceFileError (read and stat are caught inside): its message is the verdict.
+            // loadWorkspaceFile fails only with WorkspaceFileError (the read is caught inside): its message is the verdict.
             return (err as WorkspaceFileError).message;
         }
     };
@@ -92,7 +89,7 @@ async function runOpenWorkspace(accessor: ServiceAccessor): Promise<void> {
     if (!resolved) return;
     // Read again rather than reuse the validated copy: the open must see the file
     // as it is now (a failure here rejects the command, like any other).
-    const contents = await loadWorkspaceFile(resolved, reader);
+    const contents = await loadWorkspaceFile(resolved, readText);
     accessor.get(WorkspaceFolderOpenerDIToken).openWorkspaceFile(resolved, contents);
 }
 
@@ -320,12 +317,3 @@ export const toggleActiveEditorReadonlyInSessionAction: CommandAction = {
         accessor.get(WorkbenchContextKeysDIToken).update();
     },
 };
-
-/** `null` if the path doesn't exist or is inaccessible. */
-async function statOrNull(files: IFileService, fsPath: string): Promise<IFileStat | null> {
-    try {
-        return await files.stat(Uri.file(fsPath));
-    } catch {
-        return null;
-    }
-}

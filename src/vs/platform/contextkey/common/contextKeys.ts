@@ -358,8 +358,9 @@ export interface ContextKeyTypes {
     isMac: boolean;
     isWindows: boolean;
 
-    /** `"empty"` | `"folder"` (upstream also has `"workspace"`). */
+    /** `"empty"` | `"folder"` | `"workspace"`. */
     workbenchState: string;
+    workspaceFolderCount: number;
     /** Always `true`: no trust model, matches `workspace.isTrusted`. */
     isWorkspaceTrusted: boolean;
 
