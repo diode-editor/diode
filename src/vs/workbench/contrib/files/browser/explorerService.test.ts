@@ -160,17 +160,20 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         service.dispose();
     });
 
-    it("isDirectory: by the rows the tree has listed; false without a root", async () => {
+    it("isDirectory and isRoot: by the rows the tree has listed and the roots; false without a root", async () => {
         const ws = createTempWorkspace({
             prefix: "diode-explorer-svc-isdir-",
             files: { "a.txt": "", "dir/x.txt": "" },
         });
         const service = createService();
         expect(service.isDirectory(ws.path("dir"))).toBe(false);
+        expect(service.isRoot(ws.dir)).toBe(false);
         service.setRootPath(ws.dir);
         await service.provider!.getChildren();
         expect(service.isDirectory(ws.path("dir"))).toBe(true);
         expect(service.isDirectory(ws.path("a.txt"))).toBe(false);
+        expect(service.isRoot(ws.dir)).toBe(true);
+        expect(service.isRoot(ws.path("dir"))).toBe(false);
         service.dispose();
         ws.dispose();
     });

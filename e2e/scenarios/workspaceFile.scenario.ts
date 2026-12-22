@@ -5,7 +5,8 @@ import { defineScenario, repoRoot } from "./framework.ts";
 
 // `web.code-workspace` hides `backend`, `backend.code-workspace` hides `web`; the directory's `.diode/settings.json`
 // hides `generated` and applies on top of the workspace file (folder layer, as upstream). As upstream, a window from a
-// workspace file shows its folder as a row of its own (`workspaceFile`, the folder's name), the entries under it.
+// workspace file shows its folder as a row of its own (`workspaceFile`, the folder's name), the entries under it —
+// one level deeper, so the default sidebar clips `backend.code-workspace`.
 
 const fixture = resolve(repoRoot, "e2e", "fixtures", "workspaceFile");
 
@@ -28,7 +29,7 @@ export default defineScenario({
         await editor.waitForText(
             (t) =>
                 t.includes(explorerTitle(resolve(fixture, "web.code-workspace"))) &&
-                t.includes("backend.code-workspace") &&
+                t.includes("web.code-workspace") &&
                 hasDir(t, "workspaceFile") &&
                 hasDir(t, "web") &&
                 !hasDir(t, "backend") &&
