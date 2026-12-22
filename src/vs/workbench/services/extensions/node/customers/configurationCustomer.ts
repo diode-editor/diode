@@ -1,8 +1,8 @@
 import { DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../../base/common/uri.ts";
-import { isOverrideKey } from "../../../../../platform/configuration/common/configurationModel.ts";
+import { ConfigurationModel, isOverrideKey } from "../../../../../platform/configuration/common/configurationModel.ts";
 import type { ConfigurationScope } from "../../../../../platform/configuration/common/configurationRegistry.ts";
-import type { ConfigurationTarget } from "../../../../../platform/configuration/common/iConfigurationService.ts";
+import type { IConfigurationData } from "../../../../../platform/configuration/common/iConfigurationService.ts";
 import {
     launchJsonPath,
     NO_FOLDER_RESOURCE_ERROR,
@@ -12,7 +12,7 @@ import { findWorkspaceFolder } from "../../../../../platform/workspace/common/wo
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import type { IWireConfigurationUpdate, WireConfigurationTarget } from "../../../../api/common/wireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
-import type { IExtensionHostConfigProvider, IWorkspaceFolderInfo } from "../extensionHost.ts";
+import type { IExtensionHostConfigProvider } from "../extensionHost.ts";
 import { parseWireConfigurationUpdate } from "../hostWireParsers.ts";
 
 /** Push model: `getConfiguration` in the subprocess is synchronous. */
@@ -29,8 +29,7 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         const workspaceFile = this.configuration.getWorkspaceFile();
         const { userRoamingDataHome } = this.configuration;
         this.rpc?.notify("workspace.initialize", {
-            configuration: this.configuration.getSnapshot(),
-            settingIds: this.settingIds(),
+            ...this.settings(),
             workspaceFolders: this.configuration.getWorkspaceFolders(),
             // A folder window has no such field: the structured-clone wire would carry an `undefined` one.
             ...(workspaceFile !== undefined ? { workspaceFile } : {}),
@@ -40,7 +39,10 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
 
     /** Without a subprocess a no-op: the next one gets the folders in its seed. */
     public pushWorkspaceFolders(): void {
-        this.rpc?.notify("workspace.foldersChanged", { workspaceFolders: this.configuration.getWorkspaceFolders() });
+        this.rpc?.notify("workspace.foldersChanged", {
+            ...this.settings(),
+            workspaceFolders: this.configuration.getWorkspaceFolders(),
+        });
     }
 
     public attach({ rpc }: IExtensionHostContext): IDisposable {
@@ -48,11 +50,7 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         const store = new DisposableStore();
         store.add(
             this.configuration.onDidChange((affectedKeys) => {
-                rpc.notify("workspace.configurationChanged", {
-                    configuration: this.configuration.getSnapshot(),
-                    settingIds: this.settingIds(),
-                    affectedKeys,
-                });
+                rpc.notify("workspace.configurationChanged", { ...this.settings(), affectedKeys });
             }),
         );
         // The service fires the event for its own write BEFORE the write promise resolves: after `await update()`
@@ -61,7 +59,9 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
             rpc.handleRequest("configuration.update", async (params): Promise<null> => {
                 const request = parseWireConfigurationUpdate(params);
                 if (request === null) {
-                    throw new Error("configuration.update: expected { key: string, value?, target?, resource? }");
+                    throw new Error(
+                        "configuration.update: expected { key: string, value?, target?, resource?, languageId?, overrideInLanguage? }",
+                    );
                 }
                 await this.writeConfiguration(request);
                 return null;
@@ -75,8 +75,11 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         return store;
     }
 
-    private settingIds(): string[] {
-        return [...this.configuration.getConfigurationScopes().keys()];
+    private settings(): { configuration: IConfigurationData; settingIds: string[] } {
+        return {
+            configuration: this.configuration.getSnapshot(),
+            settingIds: [...this.configuration.getConfigurationScopes().keys()],
+        };
     }
 
     /**
@@ -89,6 +92,16 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         const scope = scopes.get(key);
         const resource = request.resource === undefined ? undefined : Uri.parse(request.resource);
         const target: WireConfigurationTarget = request.target ?? this.deriveConfigurationTarget(scope, resource);
+        // Writing into a `"[lang]"` section (condition as upstream `_updateValue`) is not supported: refuse rather than
+        // write outside the section, which `get()` for the language would override anyway.
+        if (
+            request.languageId !== undefined &&
+            (request.overrideInLanguage ?? this.hasLanguageOverride(key, request.languageId, target, resource))
+        ) {
+            throw new Error(
+                `Unable to write ${key} to the "[${request.languageId}]" section: language-specific settings writes are not supported.`,
+            );
+        }
         // Only a registered key can be written; removal, language sections and the standalone `tasks` and `launch`
         // are allowed for any key.
         if (
@@ -104,27 +117,27 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         }
         if (target === "workspaceFolder") {
             const folders = this.configuration.getWorkspaceFolders();
-            if (folders.length === 0) {
+            // A workspace file without folders is an open workspace (upstream `WorkbenchState.WORKSPACE`).
+            if (folders.length === 0 && this.configuration.getWorkspaceFile() === undefined) {
                 throw new Error(
                     `Unable to write to ${targetLabel(target)} because no workspace is opened. Please open a workspace first and try again.`,
                 );
             }
-            const folder =
-                resource === undefined
-                    ? undefined
-                    : findWorkspaceFolder(
-                          folders.map((info) => ({ uri: Uri.parse(info.uri), info })),
-                          resource,
-                      )?.info;
-            if (folder === undefined) throw new Error(NO_FOLDER_RESOURCE_ERROR);
-            // Extensions receive the first folder's layer only (#1461): they could not read the value back.
-            if (folder !== folders[0]) {
-                throw new Error(
-                    `Unable to write to Folder Settings of '${folder.name}': only the settings of the first workspace folder are supported.`,
-                );
-            }
+            if (folderOf(folders, resource) === undefined) throw new Error(NO_FOLDER_RESOURCE_ERROR);
         }
         await this.configuration.updateValue(key, value, target, resource);
+    }
+
+    /** Upstream `inspect(key, overrides).<target>.override !== undefined`. */
+    private hasLanguageOverride(
+        key: string,
+        languageId: string,
+        target: WireConfigurationTarget,
+        resource: Uri | undefined,
+    ): boolean {
+        const data = this.configuration.getSnapshot();
+        const layer = target === "workspaceFolder" ? folderOf(data.folders, resource)?.contents : data[target];
+        return ConfigurationModel.fromRaw(layer).getOverride(languageId).get(key) !== undefined;
     }
 
     /** Upstream `mainThreadConfiguration` `deriveConfigurationTarget`. */
@@ -141,6 +154,14 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         }
         return "workspace";
     }
+}
+
+function folderOf<T extends { readonly uri: string }>(folders: readonly T[], resource: Uri | undefined): T | undefined {
+    if (resource === undefined) return undefined;
+    return findWorkspaceFolder(
+        folders.map((folder) => ({ uri: Uri.parse(folder.uri), folder })),
+        resource,
+    )?.folder;
 }
 
 /** Upstream `ConfigurationEditing` `stringifyTarget`. */

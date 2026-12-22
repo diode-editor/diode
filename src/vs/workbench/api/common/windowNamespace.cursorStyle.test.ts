@@ -142,6 +142,14 @@ describe("WindowNamespace — TextEditor.options.lineNumbers", () => {
         expect(editor.options.lineNumbers).toBe(TextEditorLineNumbersStyle.Off);
     });
 
+    it("[api:TextEditor.options] both styles come from the settings of the document's folder", () => {
+        const { configStore, editor } = makeCtx();
+        const contents = { "editor.lineNumbers": "off", "editor.cursorStyle": "block" };
+        configStore.setData({ folders: [{ uri: Uri.file("/").toString(), contents }] });
+        expect(editor.options.lineNumbers).toBe(TextEditorLineNumbersStyle.Off);
+        expect(editor.options.cursorStyle).toBe(TextEditorCursorStyle.Block);
+    });
+
     it("[api:TextEditor.options] an assigned style reads as the editor's, and nothing goes to the core: Diode draws only plain numbers (#1231)", () => {
         const { stub, editor } = makeCtx({ "editor.lineNumbers": "off" });
         editor.options = { lineNumbers: TextEditorLineNumbersStyle.Relative };

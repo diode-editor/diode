@@ -414,6 +414,12 @@
                 "linux"
             ],
             "note": "waitUntil(screen text predicate) timed out after 30000ms: the Python extension's 'An Invalid Python interpreter is selected' toast lands over the ansible-lint hover and cuts its text (run 47631781217 both passes, run 47625568763 pass 1, PR #1369, whose diff is StatusBarItem.color; the scenario's hover and toast are untouched); main green"
+        },
+        {
+            "file": "src/vs/workbench/services/extensions/node/extensionHost.angular.embeddedHtml.test.ts",
+            "test": "ExtensionHost — stock Angular.ng-template with the built-in HTML > hover in the inline template: Angular's where it has one, HTML's on a static attribute",
+            "action": "retry",
+            "note": "until(the MDN hover of class) timed out after 120000ms in Stryker's initial test run (run 51153013357, PR #1478, whose diff is untitled workspaces); green in the unit job of the same run"
         }
     ]
 }

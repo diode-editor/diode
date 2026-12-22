@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionHost.angular.embeddedHtml.test.ts`, «hover in the inline template: Angular's where it has one, HTML's on a
+  static attribute»: `until(the MDN hover of class) timed out after 120000ms` в initial test run Stryker'а мутационного
+  гейта (run 51153013357, PR #1478, дифф — безымянные воркспейсы); юнит-job того же рана зелёный.
 - [ ] `extensionHost.textDocumentContent.test.ts`, «declares a scheme and serves content through a reverse request»:
   таймаут 5000 мс в initial test run Stryker'а мутационного гейта (run 51117646303, PR #1477, дифф — настройки папок для
   расширений). Первый запуск субпроцесса в файле, в одиночку 1,5 с; юнит-job того же рана зелёный.
@@ -101,6 +104,11 @@
   49876059778 (PR #1427, дифф — vscode.authentication), обе попытки одного прогона; тот же код на прошлом коммите
   ветки прошёл. Ещё повтор: run 50523845587 (PR #1442, дифф — `LogOutputChannel`). Не в
   `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
+- [ ] Marketplace-проверка `vscjava.vscode-java-test` (только Linux): `waitUntil(screen text predicate) timed out after
+  120000ms` (`e2e/marketplace/checks.ts:529`) — прогон тестов начат («Test run at …» в TEST RESULTS), статус «Java:
+  Ready», но дерево TEST стоит на «0/0 23ms», результатов нет. Run 51137496805 (PR #1477, дифф — настройки папок для
+  расширений): первый проход зелёный за 18 с, упал перезапуск файла; сценарий `java-test` в том же прогоне зелёный.
+  Причина не разобрана. Не в `test-flakes.json` по той же причине, что buf.
 - [x] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
   marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
   44202675206, 44397576364, 44637159897; PR run 44485995350, 44543101165, 45788532446, 45789149960, 46175198716).
@@ -194,6 +202,7 @@
   (run 41649556011 и его `--failed`), дифф — переменные сниппетов; на той же базе PR #1045 при 29c0db1b зелёный.
   Ещё: `main` fab4d676 (run 42736514194) и PR #1119 (run 42751223918, дифф — тест и доки
   `onDidChangeWorkspaceFolders`); следующий `main` e03f2ec7 зелёный.
+  И PR #1478 (run 51153013357, дифф — безымянные воркспейсы), все повторы обоих проходов.
 - [ ] `workbench.workspaceSymbols.accept.test.ts`, «a large answer renders and Enter takes the first row»: 20000
   символов под покрытием упёрлись в таймаут 5 с (run 41405396154, PR #1015); локально 1,1 с и с правкой
   `matchSymbol` этого PR, и без неё. Повторилось в run 41408127273, PR #1017, дифф — redhat.java и references-view. И в run 41578220575 (PR #1042, дифф — сниппеты) все повторы подряд; на `main` тот же тест под покрытием идёт 4,7 с при таймауте 5 с (run 41570204078) — тест на грани, а не случайный флак. Дан явный таймаут 15 с в PR #1042 (замер на `main` и на ветке

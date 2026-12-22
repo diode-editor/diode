@@ -100,7 +100,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     private userLayer: ConfigurationModel;
     private profileLayer: ConfigurationModel;
     private workspaceLayer = ConfigurationModel.EMPTY;
-    /** In the workspace's order; empty in a folder window. */
+    /** In the workspace's order; the layer of a folder window's one folder is {@link workspaceLayer} itself. */
     private folders: readonly IFolderConfiguration[] = [];
     /** Replaced by a workspace change at once, ahead of the layers: these are applied when loaded. */
     private sources: IWorkspaceSources = { workspace: undefined, folders: [] };
@@ -191,7 +191,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
             defaults: this.defaultsLayer.toRaw(),
             user: ConfigurationModel.merge(this.userLayer, this.profileLayer).toRaw(),
             workspace: this.workspaceLayer.toRaw(),
-            workspaceFolder: this.folders.at(0)?.layer.toRaw() ?? {},
+            folders: this.folders.map(({ uri, layer }) => ({ uri: uri.toString(), contents: layer.toRaw() })),
         };
     }
 
@@ -210,7 +210,8 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
         return new ConfigurationSnapshot(
             [this.defaultsLayer, this.userLayer, this.profileLayer, this.workspaceLayer],
             this.schemas,
-            this.folders,
+            // A folder window's layer is among the layers already.
+            this.folders.filter(({ layer }) => layer !== this.workspaceLayer),
         );
     }
 
@@ -282,12 +283,14 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
 
     private async reloadWorkspace(): Promise<void> {
         const sources = this.sources;
+        const workspace = this.loadSourceLayer(sources.workspace);
         const [workspaceLayer, folders] = await Promise.all([
-            this.loadSourceLayer(sources.workspace),
+            workspace,
             Promise.all(
-                sources.folders
-                    .filter(({ source }) => source !== sources.workspace)
-                    .map(async ({ uri, source }) => ({ uri, layer: await this.loadSourceLayer(source) })),
+                sources.folders.map(async ({ uri, source }) => ({
+                    uri,
+                    layer: await (source === sources.workspace ? workspace : this.loadSourceLayer(source)),
+                })),
             ),
         ]);
         // A load that finishes after the next workspace change does not apply its result.

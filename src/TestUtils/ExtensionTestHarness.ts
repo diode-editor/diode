@@ -53,7 +53,10 @@ import { InMemoryClipboard } from "../vs/platform/clipboard/common/inMemoryClipb
 import { CommandRegistry } from "../vs/platform/commands/common/commandRegistry.ts";
 import { ConfigurationRegistry } from "../vs/platform/configuration/common/configurationRegistry.ts";
 import type { IConfigurationService } from "../vs/platform/configuration/common/iConfigurationService.ts";
-import { InMemoryConfigurationService } from "../vs/platform/configuration/common/inMemoryConfigurationService.ts";
+import {
+    type IInMemoryFolderSettings,
+    InMemoryConfigurationService,
+} from "../vs/platform/configuration/common/inMemoryConfigurationService.ts";
 import { NULL_CONFIGURATION_SERVICE } from "../vs/platform/configuration/common/nullConfigurationService.ts";
 import type { IFileService } from "../vs/platform/files/common/files.ts";
 import { NULL_FILE_WATCHER } from "../vs/platform/files/common/iFileWatcher.ts";
@@ -208,6 +211,8 @@ export interface IExtensionHarnessOptions {
     readonly activateEvents?: readonly string[];
     readonly configuration?: Readonly<Record<string, unknown>>;
     readonly workspaceConfiguration?: Readonly<Record<string, unknown>>;
+    /** The settings of the folders of a `.code-workspace` window ({@link IExtensionHarness.setWorkspaceFile}). */
+    readonly folderConfiguration?: readonly IInMemoryFolderSettings[];
     /** The app's `IEnvironmentService.userRoamingDataHome`; absent — none. */
     readonly userRoamingDataHome?: string;
     /** What the host injects in the app (`builtinConfigInjection`); the harness collects manifest defaults itself. */
@@ -384,6 +389,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
             options.configuration,
             // No folder means no workspace layer: writes to it are rejected, as in an empty window.
             folders.length === 0 ? undefined : (options.workspaceConfiguration ?? {}),
+            options.folderConfiguration,
         );
     const configuration = configProviderOver(
         extensionConfigurationService,

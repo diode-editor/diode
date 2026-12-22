@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { Uri } from "../../../base/common/uri.ts";
+
 import { WorkspaceConfigStore } from "./workspaceConfigStore.ts";
 
 function storeWith(defaults: Record<string, unknown>, user: Record<string, unknown>): WorkspaceConfigStore {
@@ -24,23 +26,15 @@ describe("WorkspaceConfigStore", () => {
         expect(store.get("editorconfig.generateAuto")).toBe(true);
     });
 
-    it("get returns defaultValue for a missing key", () => {
+    it("a missing key is undefined", () => {
         const store = new WorkspaceConfigStore();
-        expect(store.get("nope.missing", 42)).toBe(42);
         expect(store.get("nope.missing")).toBeUndefined();
     });
 
-    it("a null value is a value: defaultValue answers only for a missing key, as upstream", () => {
-        // cmake-tools' `cmake.cacheInit` has neither `default` nor `type`, so it reads `null`; `undefined` broke Configure.
+    it("a null value is a value, not a missing key", () => {
         const store = storeWith({ cmake: { cacheInit: null } }, {});
-        expect(store.get("cmake.cacheInit", "fallback")).toBeNull();
-        expect(store.sectionKeys("cmake")).toEqual(["cacheInit"]);
-    });
-
-    it("has reflects a key present in any layer", () => {
-        const store = storeWith({ editorconfig: { generateAuto: true } }, {});
-        expect(store.has("editorconfig.generateAuto")).toBe(true);
-        expect(store.has("editorconfig.unknown")).toBe(false);
+        expect(store.get("cmake.cacheInit")).toBeNull();
+        expect(store.section("cmake")).toEqual({ cacheInit: null });
     });
 
     it("inspect separates the default and user layers", () => {
@@ -61,15 +55,15 @@ describe("WorkspaceConfigStore", () => {
         expect(result.value).toBe(true);
     });
 
-    it("sectionKeys lists the section's own keys across both layers", () => {
+    it("section gives the section's own values across both layers", () => {
         const store = storeWith(
             { editorconfig: { generateAuto: true } },
             { editor: { tabSize: 2, insertSpaces: true } },
         );
-        expect(store.sectionKeys("editor").sort()).toEqual(["insertSpaces", "tabSize"]);
-        expect(store.sectionKeys("editorconfig")).toEqual(["generateAuto"]);
-        expect(store.sectionKeys(undefined).sort()).toEqual(["editor", "editorconfig"]);
-        expect(store.sectionKeys("editor.tabSize")).toEqual([]);
+        expect(store.section("editor")).toEqual({ tabSize: 2, insertSpaces: true });
+        expect(store.section("editorconfig")).toEqual({ generateAuto: true });
+        expect(Object.keys(store.section(undefined)).sort()).toEqual(["editor", "editorconfig"]);
+        expect(store.section("editor.tabSize")).toEqual({});
     });
 
     it("setData replaces both layers entirely", () => {
@@ -95,11 +89,13 @@ describe("WorkspaceConfigStore", () => {
         );
 
         expect(store.get("editor.tabSize")).toBe(4);
-        expect(store.get("editor.tabSize", undefined, "makefile")).toBe(8);
-        expect(store.has("editor.insertSpaces", "makefile")).toBe(true);
-        expect(store.has("editor.insertSpaces")).toBe(false);
-        expect(store.inspect("editor.insertSpaces", "makefile").value).toBe(false);
-        expect(store.sectionKeys("editor", "makefile").sort()).toEqual(["insertSpaces", "tabSize"]);
+        expect(store.get("editor.tabSize", { overrideIdentifier: "makefile" })).toBe(8);
+        expect(store.get("editor.insertSpaces")).toBeUndefined();
+        expect(store.inspect("editor.insertSpaces", { overrideIdentifier: "makefile" }).value).toBe(false);
+        expect(store.section("editor", { overrideIdentifier: "makefile" })).toEqual({
+            insertSpaces: false,
+            tabSize: 8,
+        });
     });
 
     it("get with a path going past a scalar returns undefined", () => {
@@ -118,7 +114,7 @@ describe("WorkspaceConfigStore — workspace layer", () => {
 
         expect(store.get("bazel.projectview.open")).toBe(false);
         expect(store.get("editor.tabSize")).toBe(8);
-        expect(store.get("editor.tabSize", undefined, "java")).toBe(2);
+        expect(store.get("editor.tabSize", { overrideIdentifier: "java" })).toBe(2);
         expect(store.inspect("bazel.projectview.open")).toEqual({
             key: "bazel.projectview.open",
             defaultValue: undefined,
@@ -126,29 +122,6 @@ describe("WorkspaceConfigStore — workspace layer", () => {
             workspaceValue: false,
             value: false,
         });
-    });
-
-    it("the folder layer overrides the workspace; inspect returns workspaceFolderValue; the language section applies", () => {
-        const store = new WorkspaceConfigStore();
-        store.setData({
-            defaults: { editor: { tabSize: 4 } },
-            user: {},
-            workspace: { editor: { tabSize: 2 } },
-            workspaceFolder: { editor: { tabSize: 8 }, "[go]": { editor: { tabSize: 3 } } },
-        });
-
-        expect(store.get("editor.tabSize")).toBe(8);
-        expect(store.get("editor.tabSize", undefined, "go")).toBe(3);
-        expect(store.inspect("editor.tabSize")).toEqual({
-            key: "editor.tabSize",
-            defaultValue: 4,
-            globalValue: undefined,
-            workspaceValue: 2,
-            workspaceFolderValue: 8,
-            value: 8,
-        });
-        expect(store.hasLanguageOverride("editor.tabSize", "go", "workspaceFolder")).toBe(true);
-        expect(store.hasLanguageOverride("editor.tabSize", "go", "workspace")).toBe(false);
     });
 
     it("without workspace in the data (old host, empty window) the layer is empty", () => {
@@ -171,15 +144,12 @@ describe("WorkspaceConfigStore — `get('[lang]')`, the language section as upst
             "editor.tabSize": 8,
             "files.trimTrailingWhitespace": true,
         });
-        expect(store.has("[abcLang]")).toBe(true);
     });
 
-    it("a language without a section has none, the default value answers", () => {
+    it("a language without a section has none", () => {
         const store = storeWith({ "[abcLang]": { editor: { tabSize: 2 } } }, {});
 
         expect(store.get("[other]")).toBeUndefined();
-        expect(store.get("[other]", "fallback")).toBe("fallback");
-        expect(store.has("[other]")).toBe(false);
     });
 
     it("an empty section is an empty object, not missing", () => {
@@ -224,16 +194,6 @@ describe("WorkspaceConfigStore — `get('[lang]')`, the language section as upst
         });
     });
 
-    it("setData returns the `[lang]` keys whose merged section changed, whatever layer changed it", () => {
-        const store = new WorkspaceConfigStore();
-        expect(store.setData({ defaults: { "[a]": { x: 1 }, "[b]": { y: 1 } } })).toEqual(["[a]", "[b]"]);
-        expect(store.setData({ defaults: { "[a]": { x: 1 }, "[b]": { y: 1 } }, user: { "[b]": { y: 2 } } })).toEqual([
-            "[b]",
-        ]);
-        expect(store.setData({ defaults: { "[a]": { x: 1 } }, user: { "[b]": { y: 2 } } })).toEqual([]);
-        expect(store.setData({})).toEqual(["[a]", "[b]"]);
-    });
-
     it("ids that are not an array are no ids", () => {
         const store = new WorkspaceConfigStore();
         const data = { defaults: { "[abcLang]": { editor: { quickSuggestions: { other: "on" } } } } };
@@ -253,5 +213,83 @@ describe("WorkspaceConfigStore — `get('[lang]')`, the language section as upst
 
     it("a key that only looks like a language is read from the main tree", () => {
         expect(storeWith({ "[abcLang]x": 1 }, {}).get("[abcLang]x")).toBe(1);
+    });
+});
+
+describe("WorkspaceConfigStore — the layers of the workspace folders", () => {
+    const folder = (name: string, contents: unknown) => ({ uri: Uri.file(name).toString(), contents });
+    const at = (file: string) => ({ resource: Uri.file(file) });
+
+    function twoFolders(): WorkspaceConfigStore {
+        const store = new WorkspaceConfigStore();
+        store.setData({
+            defaults: { editor: { tabSize: 4 } },
+            workspace: { editor: { tabSize: 3 }, files: { exclude: { dist: true } } },
+            folders: [
+                folder("/a", { editor: { tabSize: 2 }, "[go]": { editor: { tabSize: 7 } } }),
+                folder("/a/lib", { files: { exclude: { out: true } } }),
+                folder("/b", { editor: { tabSize: 8, rulers: [80] } }),
+            ],
+        });
+        return store;
+    }
+
+    it("a resource takes its folder's layer over the workspace; without one, or outside, there is no folder layer", () => {
+        const store = twoFolders();
+        expect(store.get("editor.tabSize", at("/a/x.ts"))).toBe(2);
+        expect(store.get("editor.tabSize", at("/b"))).toBe(8);
+        expect(store.section("editor", at("/b"))).toEqual({ tabSize: 8, rulers: [80] });
+        for (const overrides of [undefined, {}, at("/c/x.ts")]) {
+            expect(store.get("editor.tabSize", overrides)).toBe(3);
+            expect(store.inspect("editor.tabSize", overrides)).toMatchObject({
+                workspaceValue: 3,
+                workspaceFolderValue: undefined,
+                value: 3,
+            });
+        }
+        expect(store.inspect("editor.tabSize", at("/b/x.ts"))).toEqual({
+            key: "editor.tabSize",
+            defaultValue: 4,
+            globalValue: undefined,
+            workspaceValue: 3,
+            workspaceFolderValue: 8,
+            value: 8,
+        });
+    });
+
+    it("nested folders: the deepest one, without the layer of the outer", () => {
+        const store = twoFolders();
+        expect(store.get("editor.tabSize", at("/a/lib/x.ts"))).toBe(3);
+        expect(store.get("files.exclude", at("/a/lib/x.ts"))).toEqual({ dist: true, out: true });
+    });
+
+    it("the language section of the folder, by the language and whole", () => {
+        const store = twoFolders();
+        expect(store.get("editor.tabSize", { ...at("/a/x.go"), overrideIdentifier: "go" })).toBe(7);
+        expect(store.get("editor.tabSize", { ...at("/b/x.go"), overrideIdentifier: "go" })).toBe(8);
+        expect(store.get("[go]", at("/a"))).toEqual({ "editor.tabSize": 7 });
+        expect(store.get("[go]", at("/b"))).toBeUndefined();
+    });
+
+    it("folders that are not a list are no folders", () => {
+        const store = new WorkspaceConfigStore();
+        store.setData({ user: { x: 1 }, folders: { uri: "file:///a" } });
+        expect(store.get("x", at("/a"))).toBe(1);
+    });
+
+    it("the change tells the folders apart, even after the next one", () => {
+        const store = twoFolders();
+        const valueChanged = store.setData({
+            workspace: { editor: { tabSize: 3 } },
+            folders: [folder("/a", { editor: { tabSize: 2 } }), folder("/b", { editor: { tabSize: 5 } })],
+        });
+        store.setData({});
+
+        expect(valueChanged("editor.tabSize", at("/b/x.ts"))).toBe(true);
+        expect(valueChanged("editor.tabSize", at("/a/x.ts"))).toBe(false);
+        expect(valueChanged("editor.tabSize", {})).toBe(false);
+        expect(valueChanged("editor.tabSize", { ...at("/a/x.go"), overrideIdentifier: "go" })).toBe(true);
+        expect(valueChanged("[go]", at("/a"))).toBe(true);
+        expect(valueChanged("[go]", at("/b"))).toBe(false);
     });
 });

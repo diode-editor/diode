@@ -1234,11 +1234,15 @@ export function parseWireConfigurationUpdate(raw: unknown): IWireConfigurationUp
     if (typeof p.key !== "string" || p.key === "") return null;
     if (p.target !== undefined && !WIRE_CONFIGURATION_TARGETS.includes(p.target)) return null;
     if (p.resource !== undefined && typeof p.resource !== "string") return null;
+    if (p.languageId !== undefined && typeof p.languageId !== "string") return null;
+    if (p.overrideInLanguage !== undefined && typeof p.overrideInLanguage !== "boolean") return null;
     return {
         key: p.key,
         ...(p.value !== undefined ? { value: p.value } : {}),
         ...(p.target !== undefined ? { target: p.target as WireConfigurationTarget } : {}),
         ...(p.resource !== undefined ? { resource: p.resource } : {}),
+        ...(p.languageId !== undefined ? { languageId: p.languageId } : {}),
+        ...(p.overrideInLanguage !== undefined ? { overrideInLanguage: p.overrideInLanguage } : {}),
     };
 }
 

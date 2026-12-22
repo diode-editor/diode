@@ -69,7 +69,7 @@ function makeHost(colors: Record<string, number>) {
     };
     const configListeners: ((keys: string[]) => void)[] = [];
     const configuration = {
-        getSnapshot: () => ({ defaults: {}, user: { some: "config" }, workspace: {} }),
+        getSnapshot: () => ({ defaults: {}, user: { some: "config" }, workspace: {}, folders: [] }),
         getWorkspaceFolders: () => [],
         getWorkspaceFile: () => undefined,
         onDidChange: (cb: (keys: string[]) => void) => {
@@ -129,7 +129,7 @@ describe("ExtensionHost — host handlers (in-process, deterministic)", () => {
         h.fireConfig(["git.enabled"]);
         await flushMicrotasks(10);
         expect(h.configChanges.at(-1)).toEqual({
-            configuration: { defaults: {}, user: { some: "config" }, workspace: {} },
+            configuration: { defaults: {}, user: { some: "config" }, workspace: {}, folders: [] },
             settingIds: [],
             affectedKeys: ["git.enabled"],
         });
