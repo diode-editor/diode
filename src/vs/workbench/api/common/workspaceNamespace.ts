@@ -840,15 +840,12 @@ export function createWorkspace(
         ): boolean => {
             const update = folderSet.update(start, deleteCount ?? 0, workspaceFoldersToAdd);
             if (update === undefined) return false;
-            const settle = (): void => {
-                update.settle();
-            };
             rpc.request("workspace.updateWorkspaceFolders", {
                 extensionId: ctx.owner.current ?? null,
                 index: start,
                 deleteCount: deleteCount ?? 0,
                 foldersToAdd: update.foldersToAdd,
-            }).then(settle, settle);
+            }).then(update.settle, update.settle);
             return true;
         },
         onDidCreateFiles: fileOperations.onDidCreateFiles,

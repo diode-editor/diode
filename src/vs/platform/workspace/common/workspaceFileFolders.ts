@@ -12,6 +12,13 @@ import {
     WORKSPACE_FILE_SETTINGS_KEY,
 } from "./workspaceFile.ts";
 
+export interface IStoredFoldersUpdate {
+    readonly remove?: readonly string[];
+    readonly add?: readonly IWorkspaceFileFolder[];
+    /** Among the folders left after the removal; without it, or past the end, the new ones go last. */
+    readonly index?: number;
+}
+
 /**
  * Edits of the `folders` list of a `.code-workspace` file (upstream `WorkspaceService.doUpdateFolders`): the list is
  * replaced, everything around it keeps its text, comments included.
@@ -21,16 +28,7 @@ import {
  *
  * @throws {WorkspaceFileError} the file has parse errors or no `folders` list: it must not be edited
  */
-export function updateStoredFolders(
-    content: string,
-    filePath: string,
-    update: {
-        readonly remove?: readonly string[];
-        readonly add?: readonly IWorkspaceFileFolder[];
-        /** Among the folders left after the removal; without it, or past the end, the new ones go last. */
-        readonly index?: number;
-    },
-): string {
+export function updateStoredFolders(content: string, filePath: string, update: IStoredFoldersUpdate): string {
     const { remove = [], add = [], index = Infinity } = update;
     const baseDir = path.dirname(filePath);
     const isRemoved = (folder: string): boolean => remove.some((removed) => isSamePath(removed, folder));

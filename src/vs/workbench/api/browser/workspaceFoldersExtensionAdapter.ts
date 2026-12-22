@@ -1,4 +1,5 @@
-import { type IDisposable, toDisposable } from "../../../base/common/lifecycle.ts";
+import { disposableTimeout } from "../../../base/common/async.ts";
+import { combinedDisposable, type IDisposable } from "../../../base/common/lifecycle.ts";
 import { Uri } from "../../../base/common/uri.ts";
 import type { NotificationService } from "../../services/notification/browser/notificationService.ts";
 import type { StatusBarService } from "../../services/statusbar/common/statusBarService.ts";
@@ -49,13 +50,10 @@ export class WorkspaceFoldersExtensionAdapter implements IWorkspaceFoldersSink {
             alignment: "left",
             priority: -Number.MAX_VALUE,
         });
-        const timer = setTimeout(() => {
+        const timer = disposableTimeout(() => {
             entry.dispose();
         }, STATUS_HIDE_AFTER_MS);
-        this.status = toDisposable(() => {
-            clearTimeout(timer);
-            entry.dispose();
-        });
+        this.status = combinedDisposable(entry, timer);
     }
 }
 

@@ -40,6 +40,7 @@ import {
 } from "../../../../platform/workspace/common/workspaceFile.ts";
 import {
     createStoredWorkspace,
+    type IStoredFoldersUpdate,
     relocateStoredFolders,
     updateStoredFolders,
 } from "../../../../platform/workspace/common/workspaceFileFolders.ts";
@@ -131,25 +132,12 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
     /** Appended to the list; a folder that is already there changes nothing. */
     public addFolder(folder: Uri): Promise<void> {
         const added = { path: folder.fsPath, name: path.basename(folder.fsPath) };
-        return this.change({
-            inFile: (file) => this.edit(file, (content) => updateStoredFolders(content, file, { add: [added] })),
-            withoutFile: async () => {
-                const folders = this.currentFolders();
-                if (folders.some((existing) => isSamePath(existing.path, folder.fsPath))) return;
-                await this.enterUntitled([...folders, added]);
-            },
-        });
+        return this.change(() => this.applyFolders({ add: [added] }));
     }
 
     /** Paths that are not workspace folders are ignored. The last folder may go too: a workspace without folders is still a workspace. */
     public removeFolders(folders: readonly string[]): Promise<void> {
-        return this.change({
-            inFile: (file) => this.edit(file, (content) => updateStoredFolders(content, file, { remove: folders })),
-            withoutFile: async () => {
-                const isRemoved = (path: string): boolean => folders.some((folder) => isSamePath(folder, path));
-                if (this.currentFolders().some((folder) => isRemoved(folder.path))) await this.enterUntitled([]);
-            },
-        });
+        return this.change(() => this.applyFolders({ remove: folders }));
     }
 
     /**
@@ -170,17 +158,11 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         return this.queue.queueFor(QUEUE, async () => {
             // Without a trailing separator.
             const add = foldersToAdd.map(({ uri, name }) => ({ path: path.resolve(localPath(uri)), name }));
-            const file = this.workspaceFile;
-            if (file !== undefined) {
-                const folders = await this.withoutFiles(add);
-                await this.edit(file, (content) => updateStoredFolders(content, file, { remove, add: folders, index }));
-                return;
-            }
-            const current = this.currentFolders();
-            const kept = current.filter((folder) => !remove.includes(folder.path));
-            const added = add.filter((folder) => !kept.some((existing) => isSamePath(existing.path, folder.path)));
-            if (added.length === 0 && kept.length === current.length) return;
-            await this.enterUntitled(kept.toSpliced(index, 0, ...added));
+            await this.applyFolders({
+                remove,
+                add: this.workspaceFile === undefined ? add : await this.withoutFiles(add),
+                index,
+            });
         });
     }
 
@@ -209,17 +191,18 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
      */
     public saveWorkspaceAs(target: Uri): Promise<void> {
         const to = target.fsPath;
-        return this.change({
-            inFile: async (file) => {
-                if (isSamePath(file, to)) {
-                    if (await this.files.exists(target)) return;
-                    await this.write(to, createStoredWorkspace(to, this.currentFolders()));
-                    return;
-                }
-                const isUntitled = this.workspace.getWorkspace().isUntitled === true;
-                await this.enter(to, relocateStoredFolders(await this.read(file), file, to, isUntitled));
-            },
-            withoutFile: () => this.createAndEnter(to, this.currentFolders()),
+        return this.change(async (file) => {
+            if (file === undefined) {
+                await this.createAndEnter(to, this.currentFolders());
+                return;
+            }
+            if (isSamePath(file, to)) {
+                if (await this.files.exists(target)) return;
+                await this.write(to, createStoredWorkspace(to, this.currentFolders()));
+                return;
+            }
+            const isUntitled = this.workspace.getWorkspace().isUntitled === true;
+            await this.enter(to, relocateStoredFolders(await this.read(file), file, to, isUntitled));
         });
     }
 
@@ -229,6 +212,21 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
 
     private currentFolders(): readonly IWorkspaceFileFolder[] {
         return this.workspace.getWorkspace().folders.map(({ name, uri }) => ({ name, path: uri.fsPath }));
+    }
+
+    /** In the workspace file; a window that has none enters an untitled workspace with the result. */
+    private async applyFolders(update: IStoredFoldersUpdate): Promise<void> {
+        const file = this.workspaceFile;
+        if (file !== undefined) {
+            await this.edit(file, (content) => updateStoredFolders(content, file, update));
+            return;
+        }
+        const { remove = [], add = [], index = Infinity } = update;
+        const current = this.currentFolders();
+        const kept = current.filter((folder) => !remove.some((removed) => isSamePath(removed, folder.path)));
+        const added = add.filter((folder) => !kept.some((existing) => isSamePath(existing.path, folder.path)));
+        if (added.length === 0 && kept.length === current.length) return;
+        await this.enterUntitled(kept.toSpliced(index, 0, ...added));
     }
 
     private async withoutFiles(folders: readonly IWorkspaceFileFolder[]): Promise<IWorkspaceFileFolder[]> {
@@ -305,17 +303,14 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
     }
 
     /**
-     * A change of the workspace, in its file or in a window that has none. Never rejects: a failure is a notification,
-     * nobody awaits a menu command.
+     * A change of the workspace, `file` is `undefined` in a window that has none. Never rejects: a failure is a
+     * notification, nobody awaits a menu command.
      */
-    private change(how: {
-        readonly inFile: (file: string) => Promise<void>;
-        readonly withoutFile: () => Promise<void>;
-    }): Promise<void> {
+    private change(run: (file: string | undefined) => Promise<void>): Promise<void> {
         return this.queue.queueFor(QUEUE, async () => {
             const file = this.workspaceFile;
             try {
-                await (file === undefined ? how.withoutFile() : how.inFile(file));
+                await run(file);
             } catch (err) {
                 this.reportFailure(file, err as Error);
             }

@@ -1,5 +1,6 @@
 import type * as vscode from "vscode";
 
+import { distinct, equals } from "../../../base/common/arrays.ts";
 import { UriUtils } from "../../../base/common/uri.ts";
 
 import { Uri } from "./vscodeTypes.ts";
@@ -16,7 +17,7 @@ export interface IExtHostWorkspaceFolder {
 export interface IPendingFoldersUpdate {
     readonly foldersToAdd: readonly IWireWorkspaceFolderToAdd[];
     /** The host has answered: without a new set by now the change did not happen, the confirmed folders are back. */
-    settle(): void;
+    readonly settle: () => void;
 }
 
 /**
@@ -69,11 +70,8 @@ export class ExtHostWorkspaceFolders {
         }
         const next: { readonly uri: Uri; readonly name: string }[] = [...current];
         next.splice(index, deleteCount, ...toAdd);
-        if (new Set(next.map(({ uri }) => uri.toString())).size !== next.length) return undefined;
-        const isUnchanged =
-            next.length === current.length &&
-            next.every(({ uri, name }, i) => isSameUri(uri, current[i].uri) && name === current[i].name);
-        if (isUnchanged) return undefined;
+        if (distinct(next, ({ uri }) => uri.toString()).length !== next.length) return undefined;
+        if (equals(next, current, (a, b) => isSameUri(a.uri, b.uri) && a.name === b.name)) return undefined;
 
         const pending = { folders: this.confirmed && reuseFolders(next, current) };
         this.pending = pending;
