@@ -36,6 +36,7 @@ function rig(options: { trash?: boolean; confirmDelete?: boolean; directories?: 
     const service = new FileOperationsService(
         {
             isDirectory: (p: string) => options.directories?.includes(p) ?? false,
+            isRoot: (p: string) => p === "/ws",
             refresh: () => {
                 refreshes++;
                 return Promise.resolve();

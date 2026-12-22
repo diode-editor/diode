@@ -16,6 +16,7 @@ import { TerminalSessionFactoryDIToken } from "../contrib/terminal/common/termin
 
 import { SidebarServiceDIToken } from "./parts/sidebar/sidebarService.ts";
 import type { PaneViewElement } from "./parts/views/paneViewElement.ts";
+import { WorkbenchComponentDIToken } from "./workbenchComponent.ts";
 
 describe("Workbench — window without a workspace", () => {
     let ws: ITempWorkspace;
@@ -35,7 +36,10 @@ describe("Workbench — window without a workspace", () => {
     }
 
     beforeEach(() => {
-        ws = createTempWorkspace({ prefix: "ws-", files: { "alpha.txt": "Alpha" } });
+        ws = createTempWorkspace({
+            prefix: "ws-",
+            files: { "alpha.txt": "Alpha", "proj/b.txt": "B", "proj.code-workspace": "{}" },
+        });
         terminalOptions = [];
         h = createAppTestHarness({
             size: new Size(80, 24),
@@ -159,5 +163,15 @@ describe("Workbench — window without a workspace", () => {
         h.workbench.setWorkspaceFolder(ws.dir);
         terminals.newTerminal();
         expect(terminalOptions.at(-1)?.cwd).toBe(ws.dir);
+    });
+
+    // The same for openWorkspaceFile: the window's folder is the one the file names.
+    it("a .code-workspace window's terminals start in the folder it names", () => {
+        const folder = ws.path("proj");
+        h.container
+            .get(WorkbenchComponentDIToken)
+            .openWorkspaceFile(ws.path("proj.code-workspace"), { folder, folderName: "Project" });
+        h.container.get(TerminalServiceDIToken).newTerminal();
+        expect(terminalOptions.at(-1)?.cwd).toBe(folder);
     });
 });

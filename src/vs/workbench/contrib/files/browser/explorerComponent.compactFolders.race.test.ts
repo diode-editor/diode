@@ -132,7 +132,7 @@ describe("ExplorerComponent — compactFolders: reveal after the parent is re-re
     it("revealing a file in a chain completes and selects the file", async () => {
         await expandHeadWhileParentIsReread();
         if (!service.provider) throw new Error("provider not created");
-        failInsteadOfHanging(service.provider);
+        failInsteadOfHanging(service.provider.roots[0]);
 
         const target = ws.path("pkg/a/b/C.java");
         await expect(service.revealPath(target)).resolves.toBe(true);

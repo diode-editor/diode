@@ -27,6 +27,7 @@ import { DECORATIONS_SETTING, shownDecoration } from "../../../services/decorati
 import type { ThemeService } from "../../../services/themes/common/themeService.ts";
 import { ThemeServiceDIToken } from "../../../services/themes/common/themeTokens.ts";
 
+import { ExplorerTreeDataProvider, type IExplorerRoot, INITIALLY_EXPANDED_ROOTS } from "./explorerTreeDataProvider.ts";
 import { FileTreeDataProvider, type FileTreeNode, type IRowDecoration, nodeSegments } from "./fileTreeDataProvider.ts";
 
 export const ExplorerServiceDIToken = token<ExplorerService>("ExplorerService");
@@ -40,6 +41,7 @@ const COMPACT_FOLDERS_SETTING = "explorer.compactFolders";
 async function revealChain(
     view: IExplorerView,
     provider: FileTreeDataProvider,
+    root: number,
     filePath: string,
 ): Promise<FileTreeNode[]> {
     const chain: FileTreeNode[] = [];
@@ -48,10 +50,10 @@ async function revealChain(
         const name = path.relative(dir, filePath).split(path.sep)[0];
         const childPath = path.join(dir, name);
         if (childPath === filePath) {
-            chain.push(provider.findNode(childPath) ?? { name, path: childPath, isDirectory: false });
+            chain.push(provider.findNode(childPath) ?? { name, path: childPath, isDirectory: false, root });
             return chain;
         }
-        const node = provider.findNode(childPath) ?? { name, path: childPath, isDirectory: true };
+        const node = provider.findNode(childPath) ?? { name, path: childPath, isDirectory: true, root };
         // The same row as on the previous step (a chain folder the node doesn't
         // show — see below) isn't added to the chain twice.
         if (chain[chain.length - 1] !== node) {
@@ -68,10 +70,18 @@ async function revealChain(
     }
 }
 
+/** `filePath` is strictly under the folder. */
+function isInside(folder: string, filePath: string): boolean {
+    const relative = path.relative(folder, filePath);
+    /* v8 ignore next -- isAbsolute(relative) is Windows-only (cross-drive paths); unreachable on POSIX CI */
+    return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
 /** `TreeViewElement<FileTreeNode>` matches structurally; the service knows nothing about concrete controls. */
 export interface IExplorerView {
     refresh(): Promise<void>;
     expand(element: FileTreeNode): Promise<void>;
+    expandElements(elements: readonly FileTreeNode[]): Promise<void>;
     reveal(chain: FileTreeNode[]): Promise<void>;
     focus(): void;
     getSelectedNode(): FileTreeNode | null;
@@ -101,11 +111,12 @@ export class ExplorerService extends Disposable {
         ThemeServiceDIToken,
     ] as const;
 
-    public provider: FileTreeDataProvider | null = null;
+    public provider: ExplorerTreeDataProvider | null = null;
     /** Owns the current provider: a new root disposes the old one with its watches (the root's included). */
-    private readonly providerOwner = this.register(new MutableDisposable<FileTreeDataProvider>());
+    private readonly providerOwner = this.register(new MutableDisposable<ExplorerTreeDataProvider>());
+    /** Upstream expands the first roots once the tree has its input; taken by the next refresh with a view. */
+    private rootsToExpand: readonly FileTreeNode[] = [];
 
-    private rootPath: string | null = null;
     private view: IExplorerView | null = null;
     private readonly onDidChangeRootEmitter = this.register(new Emitter<void>());
     private readonly configurationService: IConfigurationService;
@@ -166,18 +177,38 @@ export class ExplorerService extends Disposable {
 
     public readonly onDidChangeRoot = this.onDidChangeRootEmitter.event;
 
+    /** A folder window: the tree shows the folder's contents, without a row for the folder. */
     public setRootPath(rootPath: string): void {
-        this.rootPath = rootPath;
-        this.provider = new FileTreeDataProvider(
-            rootPath,
-            () => filesExcludeGlobs(this.configurationService),
+        this.setRoots([{ path: rootPath, name: path.basename(rootPath) }], false);
+    }
+
+    /**
+     * A `.code-workspace` window: the folders are top-level rows in the file's order, even a single one
+     * (upstream shows root rows whenever the state isn't FOLDER).
+     */
+    public setWorkspaceRoots(roots: readonly IExplorerRoot[]): void {
+        this.setRoots(roots, true);
+    }
+
+    private setRoots(roots: readonly IExplorerRoot[], showRoots: boolean): void {
+        this.provider = new ExplorerTreeDataProvider(
+            roots,
+            showRoots,
+            (rootPath) =>
+                new FileTreeDataProvider(
+                    rootPath,
+                    () => filesExcludeGlobs(this.configurationService),
+                    this.files,
+                    this.treeWatcher,
+                    () => this.configurationService.get(COMPACT_FOLDERS_SETTING),
+                    this.icons,
+                    (node) => this.decorationOf(node),
+                ),
             this.files,
-            this.treeWatcher,
-            () => this.configurationService.get(COMPACT_FOLDERS_SETTING),
-            this.icons,
-            (node) => this.decorationOf(node),
+            () => this.themeService?.theme.getColor("list.invalidItemForeground"),
         );
         this.providerOwner.value = this.provider;
+        this.rootsToExpand = this.provider.rootNodes?.slice(0, INITIALLY_EXPANDED_ROOTS) ?? [];
         this.onDidChangeRootEmitter.fire();
     }
 
@@ -187,26 +218,38 @@ export class ExplorerService extends Disposable {
     }
 
     public async refresh(): Promise<void> {
-        if (this.view) {
-            await this.view.refresh();
-        }
+        if (!this.view) return;
+        await this.view.refresh();
+        const roots = this.rootsToExpand;
+        this.rootsToExpand = [];
+        await this.view.expandElements(roots);
     }
 
     public focus(): void {
         this.view?.focus();
     }
 
-    /** A path outside the root is ignored; `true` means the file is inside the root. */
+    /**
+     * A path outside every root is ignored; `true` means the file is inside one. With nested roots the
+     * deepest one shows it (upstream `findClosestRoot`).
+     */
     public async revealPath(filePath: string): Promise<boolean> {
-        // The provider exists exactly when the root does (setRootPath sets both).
         const provider = this.provider;
         if (!this.view || !provider) return false;
-        const relative = path.relative(provider.rootPath, filePath);
-        /* v8 ignore next -- isAbsolute(relative) is Windows-only (cross-drive paths); unreachable on POSIX CI */
-        if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
-            return false;
-        }
-        await this.view.reveal(await revealChain(this.view, provider, filePath));
+        // Roots that contain one path nest, so the deepest is the longest.
+        const root = provider.roots.reduce(
+            (best, candidate, index) =>
+                isInside(candidate.rootPath, filePath) &&
+                (best < 0 || candidate.rootPath.length > provider.roots[best].rootPath.length)
+                    ? index
+                    : best,
+            -1,
+        );
+        if (root < 0) return false;
+        const rootNode = provider.rootNodes?.[root];
+        if (rootNode) await this.view.expand(rootNode);
+        const chain = await revealChain(this.view, provider.roots[root], root, filePath);
+        await this.view.reveal(rootNode ? [rootNode, ...chain] : chain);
         return true;
     }
 
@@ -256,7 +299,8 @@ export class ExplorerService extends Disposable {
     public getSelectedPaths(): string[] {
         const nodes = this.view?.getSelectedNodes() ?? [];
         if (nodes.length === 1) return [this.nodePath(nodes[0])];
-        return nodes.flatMap((node) => nodeSegments(node));
+        // Nested roots show one path in two rows: a selection of both is one target.
+        return [...new Set(nodes.flatMap((node) => nodeSegments(node)))];
     }
 
     /**
@@ -279,7 +323,15 @@ export class ExplorerService extends Disposable {
 
     /** By the listed tree rows: a path the tree hasn't listed counts as a file. */
     public isDirectory(filePath: string): boolean {
-        return this.provider?.findNode(filePath) !== undefined;
+        return this.provider?.roots.some((root) => root.findNode(filePath) !== undefined) ?? false;
+    }
+
+    /**
+     * A workspace folder itself, wherever its row is (upstream `ExplorerRootContext`): Explorer
+     * never renames, deletes or cuts it — a nested root listed under another root included.
+     */
+    public isRoot(filePath: string): boolean {
+        return this.provider?.roots.some((root) => root.rootPath === filePath) ?? false;
     }
 
     /** `null` for a directory or an empty tree. */
@@ -290,7 +342,7 @@ export class ExplorerService extends Disposable {
 
     public getPasteTargetDir(): string | null {
         const node = this.view?.getSelectedNode() ?? null;
-        if (!node) return this.rootPath;
+        if (!node) return this.provider?.roots[0].rootPath ?? null;
         return node.isDirectory ? this.nodePath(node) : path.dirname(node.path);
     }
 
@@ -315,7 +367,7 @@ export class ExplorerService extends Disposable {
             this.view.clearCutKeys();
         } else {
             // The row key is the compact chain's head, while the node path is its last folder.
-            const keys = paths.map((p) => this.provider?.keyForPath(p) ?? p);
+            const keys = paths.flatMap((p) => this.provider?.keysForPath(p) ?? [p]);
             this.view.setCutKeys(new Set(keys));
         }
     }

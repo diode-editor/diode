@@ -64,6 +64,9 @@ function fakeView(overrides?: Partial<IExplorerView>): IExplorerView & {
         expand: async (element: FileTreeNode) => {
             view.expanded.push(element.path);
         },
+        expandElements: async (elements: readonly FileTreeNode[]) => {
+            view.expanded.push(...elements.map((element) => element.path));
+        },
         reveal: async (chain: FileTreeNode[]) => {
             view.revealed.push(chain);
         },
@@ -157,17 +160,20 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         service.dispose();
     });
 
-    it("isDirectory: by the rows the tree has listed; false without a root", async () => {
+    it("isDirectory and isRoot: by the rows the tree has listed and the roots; false without a root", async () => {
         const ws = createTempWorkspace({
             prefix: "diode-explorer-svc-isdir-",
             files: { "a.txt": "", "dir/x.txt": "" },
         });
         const service = createService();
         expect(service.isDirectory(ws.path("dir"))).toBe(false);
+        expect(service.isRoot(ws.dir)).toBe(false);
         service.setRootPath(ws.dir);
         await service.provider!.getChildren();
         expect(service.isDirectory(ws.path("dir"))).toBe(true);
         expect(service.isDirectory(ws.path("a.txt"))).toBe(false);
+        expect(service.isRoot(ws.dir)).toBe(true);
+        expect(service.isRoot(ws.path("dir"))).toBe(false);
         service.dispose();
         ws.dispose();
     });
@@ -235,9 +241,9 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         expect(await service.revealPath(target)).toBe(true);
         expect(view.revealed).toEqual([
             [
-                { name: "src", path: path.join(ws.dir, "src"), isDirectory: true },
-                { name: "deep", path: path.join(ws.dir, "src", "deep"), isDirectory: true },
-                { name: "x.ts", path: target, isDirectory: false },
+                { name: "src", path: path.join(ws.dir, "src"), isDirectory: true, root: 0 },
+                { name: "deep", path: path.join(ws.dir, "src", "deep"), isDirectory: true, root: 0 },
+                { name: "x.ts", path: target, isDirectory: false, root: 0 },
             ],
         ]);
         // Ancestors are expanded along the way, before reveal: expansion decides
@@ -260,7 +266,7 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         const staleRow: FileTreeNode = { name: "pkg", path: head, isDirectory: true };
         if (!service.provider) throw new Error("provider not created");
         let calls = 0;
-        vi.spyOn(service.provider, "findNode").mockImplementation((dirPath) => {
+        vi.spyOn(service.provider.roots[0], "findNode").mockImplementation((dirPath) => {
             // The regression is an endless loop, not an error: break it so the test fails instead of hanging.
             if (++calls > 100) throw new Error("revealChain makes no progress through the tree");
             return chainDirs.includes(dirPath) ? staleRow : undefined;
@@ -269,7 +275,7 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         const target = path.join(head, "a", "b", "C.java");
         expect(await service.revealPath(target)).toBe(true);
         // The chain row appears once: no need to expand and select it again.
-        expect(view.revealed).toEqual([[staleRow, { name: "C.java", path: target, isDirectory: false }]]);
+        expect(view.revealed).toEqual([[staleRow, { name: "C.java", path: target, isDirectory: false, root: 0 }]]);
         expect(view.expanded).toEqual([head]);
         service.dispose();
         ws.dispose();
@@ -298,11 +304,13 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         });
         service.attachView(view);
         if (!service.provider) throw new Error("provider not created");
-        vi.spyOn(service.provider, "findNode").mockImplementation((dirPath) => (dirPath === head ? row : undefined));
+        vi.spyOn(service.provider.roots[0], "findNode").mockImplementation((dirPath) =>
+            dirPath === head ? row : undefined,
+        );
 
         const target = path.join(last, "C.java");
         expect(await service.revealPath(target)).toBe(true);
-        expect(view.revealed).toEqual([[row, { name: "C.java", path: target, isDirectory: false }]]);
+        expect(view.revealed).toEqual([[row, { name: "C.java", path: target, isDirectory: false, root: 0 }]]);
         expect(view.expanded).toEqual([head]);
         service.dispose();
         ws.dispose();
@@ -475,6 +483,80 @@ describe("ExplorerService — files.exclude", () => {
         const item = service.provider?.getTreeItem({ name: "a.ts", path: ws.path("a.ts"), isDirectory: false });
         expect(item).toMatchObject({ label: "a.ts", badge: "M " });
         expect(item?.labelColor).toBeUndefined();
+        service.dispose();
+        ws.dispose();
+    });
+});
+
+describe("ExplorerService — workspace roots", () => {
+    it("a refresh expands no row until roots are set, nor in a folder window", async () => {
+        const ws = createTempWorkspace({ prefix: "diode-explorer-svc-roots-noexp-", files: { "d/x.txt": "" } });
+        const service = createService();
+        const view = fakeView();
+        service.attachView(view);
+        await service.refresh();
+        service.setRootPath(ws.dir);
+        await service.refresh();
+        expect(view.expanded).toEqual([]);
+        service.dispose();
+        ws.dispose();
+    });
+
+    it("a missing root is marked from the top level alone, with no theme to paint it", async () => {
+        const ws = createTempWorkspace({ prefix: "diode-explorer-svc-roots-gone-", files: { "a/a.txt": "" } });
+        const service = createService();
+        service.setWorkspaceRoots([
+            { name: "A", path: ws.path("a") },
+            { name: "Gone", path: ws.path("gone") },
+        ]);
+        const provider = service.provider!;
+        const [a, gone] = await provider.getChildren();
+        expect(provider.getTreeItem(gone)).toMatchObject({ badge: "! ", labelColor: undefined });
+        expect(provider.getTreeItem(a).badge).toBeUndefined();
+        service.dispose();
+        ws.dispose();
+    });
+
+    it("reveal: the deepest root whatever the order, the first of equal ones, a collapsed root expanded", async () => {
+        const ws = createTempWorkspace({
+            prefix: "diode-explorer-svc-roots-reveal-",
+            files: { "outer/inner/f.txt": "" },
+        });
+        const target = ws.path("outer/inner/f.txt");
+        const service = createService();
+        const view = fakeView();
+        service.attachView(view);
+        const headOfReveal = async (roots: string[]): Promise<FileTreeNode> => {
+            service.setWorkspaceRoots(roots.map((root) => ({ name: root, path: ws.path(root) })));
+            view.revealed = [];
+            view.expanded = [];
+            expect(await service.revealPath(target)).toBe(true);
+            return view.revealed[0][0];
+        };
+
+        expect(await headOfReveal(["outer/inner", "outer"])).toMatchObject({ name: "outer/inner", root: 0 });
+        expect(view.expanded).toEqual([ws.path("outer/inner")]);
+        expect(await headOfReveal(["outer", "outer/inner"])).toMatchObject({ name: "outer/inner", root: 1 });
+        expect(await headOfReveal(["outer", "outer"])).toMatchObject({ name: "outer", root: 0 });
+        service.dispose();
+        ws.dispose();
+    });
+
+    it("isDirectory: a folder listed under any root", async () => {
+        const ws = createTempWorkspace({
+            prefix: "diode-explorer-svc-roots-isdir-",
+            files: { "a/a.txt": "", "b/dir/x.txt": "" },
+        });
+        const service = createService();
+        service.setWorkspaceRoots([
+            { name: "A", path: ws.path("a") },
+            { name: "B", path: ws.path("b") },
+        ]);
+        const provider = service.provider!;
+        const [rootA, rootB] = await provider.getChildren();
+        await provider.getChildren(rootA);
+        await provider.getChildren(rootB);
+        expect(service.isDirectory(ws.path("b/dir"))).toBe(true);
         service.dispose();
         ws.dispose();
     });

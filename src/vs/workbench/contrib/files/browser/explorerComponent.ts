@@ -135,6 +135,11 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
 
     public updateContextKeys(contextKeys: ContextKeyService, active: TUIElement | null): void {
         contextKeys.set("filesExplorerFocus", this.containsFocus(active));
+        const selected = this.parts?.tree.getSelectedNode() ?? null;
+        contextKeys.set(
+            "explorerResourceIsRoot",
+            selected !== null && this.explorerService.isRoot(this.explorerService.nodePath(selected)),
+        );
         // Upstream's keys for the compact row under the cursor (`explorerView.onFocusChanged`
         // + `updateCompressedNavigationContextKeys`): they gate Left/Right/Home/End.
         const compressed = this.explorerService.getCompressedFocus();
@@ -211,6 +216,7 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
                 path: filePath,
                 targets: this.explorerService.getContextTargets(filePath),
                 canPaste: this.fileClipboard.read() !== null,
+                isRoot: this.explorerService.isRoot(filePath),
             },
         });
     }

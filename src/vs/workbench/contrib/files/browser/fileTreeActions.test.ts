@@ -99,10 +99,10 @@ describe("fileDeleteAction", () => {
 });
 
 describe("fileRenameAction", () => {
-    it("is bound to F2 while the file tree is focused", () => {
+    it("is bound to F2 while the file tree is focused and the cursor is not on a workspace folder", () => {
         expect(fileRenameAction.id).toBe("fileOperations.rename");
         expect(fileRenameAction.keybinding).toEqual(parseKeybinding("f2"));
-        expect(fileRenameAction.when).toBe("filesExplorerFocus");
+        expect(fileRenameAction.when).toBe("filesExplorerFocus && !explorerResourceIsRoot");
     });
 
     it("delegates an explicit path to FileOperationsService.runRename", () => {

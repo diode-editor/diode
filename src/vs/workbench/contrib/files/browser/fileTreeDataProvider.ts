@@ -21,6 +21,10 @@ export interface FileTreeNode {
      * is the node's key in the tree, so expansion survives both lengthening and breaking of the chain.
      */
     compactParents?: readonly string[];
+    /** Index of the workspace folder the row is under (`ExplorerTreeDataProvider`); absent means the first. */
+    root?: number;
+    /** The workspace folder's own row: shown only in a `.code-workspace` window. */
+    isRoot?: boolean;
 }
 
 function nodeKey(node: FileTreeNode): string {
