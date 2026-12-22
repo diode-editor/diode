@@ -100,6 +100,11 @@ describe("WorkspaceNamespace — getConfiguration with the scope of a folder", (
         // `null` is "no resource", an unknown scope is no scope at all (as upstream).
         expect(affects("editor.tabSize", null)).toEqual([false, true]);
         expect(affects("editor.tabSize", {})).toEqual([true, true]);
+        expect(affects("editor.tabSize", { languageId: 5 })).toEqual([true, true]);
+        expect(affects("editor.tabSize", { languageId: "" })).toEqual([false, true]);
+        // A section is matched by whole segments of its name.
+        expect(affects("editor.fontSize")).toEqual([false, false]);
+        expect(affects("edit")).toEqual([false, false]);
         expect(affects("editor.fontSize", Uri.parse(A))).toEqual([false, false]);
         expect(affects("[python]", Uri.parse(A))).toEqual([false, true]);
         expect(affects("[python]", Uri.parse(B))).toEqual([false, false]);

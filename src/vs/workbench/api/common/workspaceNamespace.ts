@@ -145,7 +145,7 @@ function scopeToOverrides(scope: unknown): IConfigurationOverrides | undefined {
     if (typeof scope !== "object") return undefined;
     const { uri, languageId } = scope as { readonly uri?: unknown; readonly languageId?: unknown };
     const resource = uri instanceof Uri ? uri : undefined;
-    const overrideIdentifier = typeof languageId === "string" && languageId !== "" ? languageId : undefined;
+    const overrideIdentifier = typeof languageId === "string" ? languageId : undefined;
     if (resource === undefined && overrideIdentifier === undefined) return undefined;
     return { resource, overrideIdentifier };
 }
@@ -471,10 +471,10 @@ export function createWorkspace(
     rpc.handleNotification("workspace.configurationChanged", (params) => {
         const p: { configuration?: unknown; settingIds?: unknown; affectedKeys?: readonly string[] } = params;
         const valueChanged = configStore.setData(p.configuration, p.settingIds);
-        const affectedKeys = p.affectedKeys ?? [];
         onDidChangeConfigurationEmitter.fire({
             affectsConfiguration: (section: string, scope?: vscode.ConfigurationScope): boolean => {
-                if (!affectedKeys.some((key) => key === section || key.startsWith(section + "."))) return false;
+                const affected = p.affectedKeys?.some((key) => key === section || key.startsWith(section + "."));
+                if (affected !== true) return false;
                 const overrides = scopeToOverrides(scope);
                 return overrides === undefined || valueChanged(section, overrides);
             },

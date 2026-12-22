@@ -25,32 +25,34 @@ export interface IConfigInspectResult {
     readonly value: unknown;
 }
 
-/** The merged layers of one push; those of a folder are merged when its resource is first read. */
+interface IFolderModel extends IFolderConfiguration {
+    /** The layer over the shared ones. */
+    readonly model: ConfigurationModel;
+}
+
+/** The merged layers of one push. */
 class MergedLayers {
-    private readonly folderModels = new Map<IFolderConfiguration, ConfigurationModel>();
+    private readonly folders: readonly IFolderModel[];
 
     public constructor(
         private readonly shared: ConfigurationModel,
-        private readonly folders: readonly IFolderConfiguration[],
-    ) {}
+        folders: readonly IFolderConfiguration[],
+    ) {
+        this.folders = folders.map(({ uri, layer }) => ({
+            uri,
+            layer,
+            model: ConfigurationModel.merge(shared, layer),
+        }));
+    }
 
     public model({ resource, overrideIdentifier }: IConfigurationOverrides = {}): ConfigurationModel {
-        const folder = this.folderOf(resource);
-        const model = folder === undefined ? this.shared : this.folderModel(folder);
+        const model = this.folderOf(resource)?.model ?? this.shared;
+        // Stryker disable next-line ConditionalExpression: no section belongs to a missing language, and without a section `override` returns the model itself
         return overrideIdentifier === undefined ? model : model.override(overrideIdentifier);
     }
 
-    public folderOf(resource: Uri | undefined): IFolderConfiguration | undefined {
+    public folderOf(resource: Uri | undefined): IFolderModel | undefined {
         return resource === undefined ? undefined : findWorkspaceFolder(this.folders, resource);
-    }
-
-    private folderModel(folder: IFolderConfiguration): ConfigurationModel {
-        let model = this.folderModels.get(folder);
-        if (model === undefined) {
-            model = ConfigurationModel.merge(this.shared, folder.layer);
-            this.folderModels.set(folder, model);
-        }
-        return model;
     }
 }
 
@@ -75,9 +77,12 @@ export class WorkspaceConfigStore {
         this.defaults = ConfigurationModel.fromRaw(layers.defaults);
         this.user = ConfigurationModel.fromRaw(layers.user);
         this.workspace = ConfigurationModel.fromRaw(layers.workspace);
-        const folders = (Array.isArray(layers.folders) ? (layers.folders as IConfigurationData["folders"]) : []).map(
-            ({ uri, contents }) => ({ uri: Uri.parse(uri), layer: ConfigurationModel.fromRaw(contents) }),
-        );
+        const folders = Array.isArray(layers.folders)
+            ? (layers.folders as IConfigurationData["folders"]).map(({ uri, contents }) => ({
+                  uri: Uri.parse(uri),
+                  layer: ConfigurationModel.fromRaw(contents),
+              }))
+            : [];
         const after = new MergedLayers(ConfigurationModel.merge(this.defaults, this.user, this.workspace), folders);
         this.merged = after;
         return (key, overrides) => !valuesEqual(this.value(before, key, overrides), this.value(after, key, overrides));
