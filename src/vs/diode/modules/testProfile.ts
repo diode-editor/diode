@@ -77,6 +77,7 @@ export function createTestEnvironment(): IEnvironmentService {
         globalStorageDir: path.join(profileDir, "globalStorage"),
         workspaceStorageDir: path.join(profileDir, "workspaceStorage"),
         secretsFile: path.join(profileDir, "secrets.json"),
+        untitledWorkspacesHome: path.join(root, "user-data", "Workspaces"),
     };
 }
 

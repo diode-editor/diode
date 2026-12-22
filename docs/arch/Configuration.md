@@ -11,6 +11,7 @@
   extensions/                    # внешние расширения ; CLI --extensions-dir <path> переносит их
   user-data/
     logs/<extId>/                # ExtensionContext.logUri
+    Workspaces/<id>/workspace.json   # безымянные воркспейсы
     User/
       settings.json              # default-профиль
       keybindings.json
@@ -127,12 +128,15 @@
 - **Запись** `"workspace"` идёт в блок `settings` файла (JSONC-правка с сохранением комментариев; блока нет — заводится), `"workspaceFolder"` — в `.diode/settings.json` папки ресурса.
 - **Команды.** `openWorkspaceSettings(File)` в таком окне открывает сам файл воркспейса; `workbench.action.openFolderSettings(File)` — `.diode/settings.json` папки, в палитре только при `workbenchState == 'workspace'`.
 - **Редактор.** `.code-workspace`, `settings.json`, `keybindings.json`, `launch.json`, `tasks.json` и прочие конфиги из списка `configuration-editing` эталона — язык `jsonc` (`contributes.languages` встроенного `diode-settings`, дословно как у эталона; `files.associations` у нас не реализован); `DiagnosticsService` проверяет блок `settings` файла ТЕКУЩЕГО окна, `diode-settings` дополняет ключи внутри него.
-- **Расширениям** — `workspace.workspaceFile` (поле `workspaceFile` семени `workspace.initialize`) и `workspace.name` вида `web (Workspace)` (`getWorkspaceLabel` эталона).
+- **Расширениям** — `workspace.workspaceFile` (поле `workspaceFile` семени `workspace.initialize`) и `workspace.name` вида `web (Workspace)` (`getWorkspaceLabel` эталона); о безымянном — ниже.
 - **Набор папок меняется на ходу** — `WorkspaceEditingService` (`workbench/services/workspaces/browser/`): следит за открытым файлом и переносит его `folders` (состав, имена, порядок) в окно; пока файл не разбирается, набор остаётся прежним. Команды Add Folder to Workspace… и Remove Folder from Workspace (палитра, меню File, меню корня в Explorer) только правят файл (`platform/workspace/common/workspaceFileFolders.ts`), окно берёт результат с диска тем же путём, что и ручную правку. Новая папка дописывается в конец относительным путём; комментарии и ключи вне `folders` целы, сам список переписывается целиком, как у эталона. Битый файл команда не трогает: сообщение эталона с кнопкой «Open Workspace Configuration». Перед папками перечитываются настройки (`reloadConfiguration`): одна запись файла может менять оба блока, и событие настроек идёт первым. Удаление последней папки оставляет воркспейс без папок; файлы на диске и вкладки не трогаются. **Отступления:** диалог Add Folder берёт одну папку; правка идёт в файл на диске, а не через открытый несохранённый редактор.
-- **Не делаем:** untitled-воркспейсы и Save Workspace As, Add Folder из окна папки и пустого окна — следующие шаги мульти-рута ([TODO/MultiRoot.md](../TODO/MultiRoot.md)).
+- **Безымянный воркспейс** — файл `user-data/Workspaces/<id>/workspace.json` (`untitledWorkspacesHome`, вне профиля; пути папок внутри абсолютные), подпись `Untitled (Workspace)`, расширениям `workspaceFile` = `untitled:<id>`. Признак — `IWorkspace.isUntitled`, его ставит `WorkspaceContextService` по месту файла. Возникает из пустого окна и окна папки: Add Folder (прежняя папка плюс новая), Remove единственной папки (воркспейс без папок). Перезагрузка окна передаёт этот файл первым позиционным, `resolveStartupTargets` узнаёт его по каталогу.
+- **Save Workspace As…** (`workbench.action.saveWorkspaceAs`, меню File). Пустое окно и окно папки сразу получают сохранённый файл. Из воркспейса копируется текст текущего файла, переписываются только пути (`relocateStoredFolders`): относительный ведёт в ту же папку от нового места, абсолютный остаётся, а из безымянного все становятся относительными где можно; комментарии и прочие ключи целы. Безымянный после сохранения удаляется вместе со стором и привязкой профиля. Тот же путь — файл только воссоздаётся, если пропал (**отступление:** с папками окна, у эталона — с пустым списком).
+- **Вход в воркспейс** (`WorkspaceEditingService.enter` → `WorkbenchComponent.enterWorkspace`, зеркало `enterWorkspace` эталона) окно не перезагружает: файл записан → профиль окна привязан к нему → хост расширений остановлен → стор переехал ([State.md](State.md)) → новый контекст, по нему хост поднимается заново. Вкладки, несохранённые правки и раскладка на месте. Не записался файл — сообщение, окно в прежнем состоянии. Вход из окна папки копирует в `settings` файла зарегистрированные ключи её `.diode/settings.json` со scope ровно `window`: слоем папки они бы не действовали. Сам файл папки не меняется.
+- **Не делаем:** вопрос при выходе из безымянного воркспейса — следующий шаг мульти-рута ([TODO/MultiRoot.md](../TODO/MultiRoot.md)).
 
-Демо — сценарии `e2e/scenarios/workspaceFile.scenario.ts`, `multiRoot.scenario.ts` и `workspaceFolders.scenario.ts`,
-настройки папок — `multiRootSettings.scenario.ts`.
+Демо — сценарии `e2e/scenarios/workspaceFile.scenario.ts`, `multiRoot.scenario.ts`, `workspaceFolders.scenario.ts` и
+`untitledWorkspace.scenario.ts`, настройки папок — `multiRootSettings.scenario.ts`.
 
 ### Настройки каждой папки
 

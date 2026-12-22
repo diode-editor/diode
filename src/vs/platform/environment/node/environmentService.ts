@@ -25,5 +25,6 @@ export function createEnvironmentService(
         globalStorageDir: paths.globalStorageDir,
         workspaceStorageDir: paths.workspaceStorageDir,
         secretsFile: paths.secretsFile,
+        untitledWorkspacesHome: paths.untitledWorkspacesHome,
     };
 }

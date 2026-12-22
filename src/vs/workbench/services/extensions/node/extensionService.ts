@@ -18,6 +18,7 @@ export interface IExtensionActivationHost {
     activateByEvent(event: string): Promise<void>;
     activateByWorkspaceContains(): Promise<void>;
     restartForWorkspaceChange(): Promise<void>;
+    stop(): Promise<void>;
     acceptWorkspaceFolders(): Promise<void>;
 }
 
@@ -68,6 +69,10 @@ export class ExtensionService implements IExtensionService {
         // folder pass last among the events, already against the new workspace.
         if (this.barrierOpen) return this.host.restartForWorkspaceChange();
         return this.barrier;
+    }
+
+    public stopExtensionHosts(): Promise<void> {
+        return this.host.stop();
     }
 
     /**

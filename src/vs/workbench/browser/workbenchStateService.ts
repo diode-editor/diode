@@ -78,6 +78,11 @@ export class WorkbenchStateService extends Disposable {
         this.state.openWorkspace(workspaceId);
     }
 
+    /** The tabs and the layout on screen go on under the new identity. */
+    public enterWorkspace(workspaceId: WorkspaceId): void {
+        this.state.enterWorkspace(workspaceId);
+    }
+
     /**
      * Separate from `restoreOpenEditors`: bootstrap needs the paths **before** opening
      * to warm up grammars, so the tab's first frame is already highlighted.

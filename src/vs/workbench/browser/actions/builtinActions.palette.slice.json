@@ -12,6 +12,7 @@
     "addRootFolder",
     "workbench.action.removeRootFolder",
     "removeRootFolder",
+    "workbench.action.saveWorkspaceAs",
     "workbench.action.files.toggleActiveEditorReadonlyInSession",
     "fileOperations.deleteFile",
     "fileOperations.rename",

@@ -38,6 +38,7 @@ import {
     addRootFolderCommandAction,
     removeRootFolderAction,
     removeRootFolderPickAction,
+    saveWorkspaceAsAction,
 } from "./workspaceActions.ts";
 
 export const FILES_ACTIONS: readonly CommandAction[] = [
@@ -54,6 +55,7 @@ export const FILES_ACTIONS: readonly CommandAction[] = [
     addRootFolderCommandAction,
     removeRootFolderPickAction,
     removeRootFolderAction,
+    saveWorkspaceAsAction,
     toggleActiveEditorReadonlyInSessionAction,
     fileDeleteAction,
     fileRenameAction,

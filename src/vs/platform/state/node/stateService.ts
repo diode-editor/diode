@@ -96,6 +96,13 @@ export class StateFileStore implements IStateStore {
         this.dirty = false;
     }
 
+    /** The previous file gets its last contents, then the same contents go on in `filePath`, replacing what is there. */
+    public moveTo(filePath: string): void {
+        this.flushSync();
+        this.filePath = filePath;
+        this.markDirty();
+    }
+
     public flushSync(): void {
         // Stryker disable next-line CallExpression: an uncancelled timer would find the store already clean and write nothing; equivalent mutant
         clearTimeout(this.writeTimer);
@@ -203,6 +210,10 @@ export class StateService implements IStateService {
         // `open` flushes the current workspace store to disk before switching.
         this.workspace.open(resolveWorkspaceStatePath(this.workspaceStorageDir, workspaceId));
         this.onDidOpenWorkspaceEmitter.fire(workspaceId);
+    }
+
+    public enterWorkspace(workspaceId: WorkspaceId): void {
+        this.workspace.moveTo(resolveWorkspaceStatePath(this.workspaceStorageDir, workspaceId));
     }
 
     public flushSync(): void {

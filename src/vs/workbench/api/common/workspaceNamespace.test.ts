@@ -459,6 +459,18 @@ describe("WorkspaceNamespace — folders & documents", () => {
         expect(workspace.name).toBe("web (Workspace)");
     });
 
+    it("[api:workspace.workspaceFile] [api:workspace.name] an untitled workspace: untitled:<id> and its own name", () => {
+        const { stub, workspace } = makeCtx();
+        stub.fire("workspace.initialize", {
+            configuration: { defaults: {}, user: {} },
+            workspaceFolders: [{ uri: "file:///repo", name: "repo", index: 0 }],
+            workspaceFile: "untitled:1700000000000",
+        });
+        expect(workspace.workspaceFile?.scheme).toBe("untitled");
+        expect(workspace.workspaceFile?.path).toBe("1700000000000");
+        expect(workspace.name).toBe("Untitled (Workspace)");
+    });
+
     it("window from a folder: no workspaceFile, name is the folder name", () => {
         const { stub, workspace } = makeCtx();
         stub.fire("workspace.initialize", {

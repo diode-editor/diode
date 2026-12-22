@@ -495,6 +495,7 @@ describe("Workbench — diff v2", () => {
                 stateStore.set(descriptor.key, value);
             },
             remove: () => undefined,
+            enterWorkspace: () => undefined,
             openWorkspace: () => undefined,
             flushSync: () => undefined,
             dispose: () => undefined,

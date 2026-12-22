@@ -19,4 +19,9 @@ describe("workspaceLabel", () => {
     it("a .code-workspace window is the file name without the extension, marked (Workspace)", () => {
         expect(workspaceLabel({ ...folder, configuration: Uri.file("/p/web.code-workspace") })).toBe("web (Workspace)");
     });
+
+    it("a workspace not saved yet is Untitled, whatever its file", () => {
+        const configuration = Uri.file("/data/Workspaces/17/workspace.json");
+        expect(workspaceLabel({ ...folder, configuration, isUntitled: true })).toBe("Untitled (Workspace)");
+    });
 });

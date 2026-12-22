@@ -1286,6 +1286,35 @@ describe("ExtensionHost — window workspace change", () => {
         host.dispose();
     });
 
+    it("stopped before the switch: exits with the old workspace, the switch starts it with the new one", async () => {
+        const child = new FakeChild();
+        child.exitOnShutdown = true;
+        const logger = makeLogger();
+        const workspace = makeSwitchableWorkspace("/old");
+        const host = spawnReadyHost(child, new FakeEditorOptions(), { logger, configuration: workspace.provider });
+        await registerAndActivate(host, makeReg("ext.a", "/a.js"));
+
+        const next = armNextChild();
+        await host.stop();
+        expect(child.sent.some((m) => m.kind === "req" && m.method === "host.shutdown")).toBe(true);
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+
+        workspace.switchTo("/new");
+        await host.restartForWorkspaceChange();
+        expect(initialFolders(next)).toEqual([{ uri: "/new", name: "new", index: 0 }]);
+        expect(activated(next, "ext.a")).toBe(true);
+        expect(logger.warn).not.toHaveBeenCalledWith(DEATH_WARNING);
+        host.dispose();
+    });
+
+    it("stopping a host without a subprocess does nothing", async () => {
+        const host = spawnReadyHost(new FakeChild(), new FakeEditorOptions());
+        spawnMock.mockClear();
+        await host.stop();
+        expect(spawnMock).not.toHaveBeenCalled();
+        host.dispose();
+    });
+
     it("a shut-down host does not start the subprocess", async () => {
         const child = new FakeChild();
         child.exitOnShutdown = true;

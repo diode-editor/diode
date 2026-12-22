@@ -67,6 +67,11 @@ class FakeHost implements IExtensionActivationHost {
         return Promise.resolve();
     }
 
+    public stop(): Promise<void> {
+        this.log.push("stop");
+        return Promise.resolve();
+    }
+
     public acceptWorkspaceFolders(): Promise<void> {
         this.log.push("folders");
         return Promise.resolve();

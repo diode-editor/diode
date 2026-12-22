@@ -114,6 +114,19 @@ describe("WorkspaceContextService", () => {
             expect(new Set([web, backend, folder]).size).toBe(3);
         });
 
+        it("is untitled only with a file of its own directory under the untitled home", () => {
+            const service = new WorkspaceContextService("/data/Workspaces");
+            const isUntitled = (file: string): boolean | undefined => {
+                service.setWorkspaceFile(file, REPO);
+                return service.getWorkspace().isUntitled;
+            };
+            expect(isUntitled("/data/Workspaces/17/workspace.json")).toBe(true);
+            // Saved by the user, even if right there.
+            expect(isUntitled("/data/Workspaces/17/web.code-workspace")).toBe(false);
+            expect(isUntitled("/data/Workspaces/workspace.json")).toBe(false);
+            expect(isUntitled("/repo/17/workspace.json")).toBe(false);
+        });
+
         it("resolves a relative file path", () => {
             const service = new WorkspaceContextService();
             const id = service.setWorkspaceFile("ws/web.code-workspace", REPO);

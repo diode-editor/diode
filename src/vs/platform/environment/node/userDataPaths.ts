@@ -2,6 +2,7 @@ import * as path from "node:path";
 
 import { PROFILE_ID_PATTERN, RESERVED_PROFILE_ID } from "../../userDataProfile/common/userDataProfile.ts";
 import type { WorkspaceId } from "../../workspace/common/iWorkspaceContextService.ts";
+import { resolveWorkspaceStorageDir } from "../../workspace/common/workspaceId.ts";
 
 /**
  * Layout (docs/arch/Configuration.md, docs/arch/State.md):
@@ -10,6 +11,7 @@ import type { WorkspaceId } from "../../workspace/common/iWorkspaceContextServic
  *       extensions/                      ← external extensions, flat (relocated by `--extensions-dir`)
  *       user-data/
  *         logs/                          ← logs; `<extId>` inside = ExtensionContext.logUri
+ *         Workspaces/<id>/workspace.json ← untitled workspaces, until saved
  *         User/                          ← Default profile
  *           settings.json
  *           keybindings.json
@@ -59,6 +61,8 @@ export interface IUserDataPaths {
     readonly globalStorageDir: string;
     /** Outside the profile. Unlike upstream, no `logs/<timestamp>/` session subdirectory: no per-launch rotation. */
     readonly logsDir: string;
+    /** Outside the profile, as upstream: `<id>/workspace.json` of workspaces not saved by the user yet. */
+    readonly untitledWorkspacesHome: string;
 }
 
 /** The profile registry never hands this id to a named profile. */
@@ -107,15 +111,8 @@ export function resolveUserDataPaths(options: IResolveUserDataPathsOptions): IUs
         workspaceStorageDir: path.join(profileDir, "workspaceStorage"),
         globalStorageDir: path.join(profileDir, "globalStorage"),
         logsDir: path.join(userDataDir, "logs"),
+        untitledWorkspacesHome: path.join(userDataDir, "Workspaces"),
     };
-}
-
-/**
- * Takes an **id**, not a folder path: store addressing must not know what the
- * identity is derived from (`docs/TODO/MultiRoot.md`, M8).
- */
-export function resolveWorkspaceStorageDir(workspaceStorageDir: string, workspaceId: WorkspaceId): string {
-    return path.join(workspaceStorageDir, workspaceId);
 }
 
 export function resolveWorkspaceStatePath(workspaceStorageDir: string, workspaceId: WorkspaceId): string {
