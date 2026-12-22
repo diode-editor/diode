@@ -154,6 +154,19 @@ describe("ExtensionHost â€” settings of several workspace folders (subprocess â†
         expect(await run("events")).toEqual([{ added: [1] }]);
     });
 
+    it("[api:ConfigurationTarget.WorkspaceFolder] a workspace file without folders is an open workspace: the refusal is about the resource", async () => {
+        await start([], { file: true });
+        const refusal = { error: "Unable to write to Folder Settings because no resource is provided." };
+
+        expect(await run("update", repo.path("a/x.ts"), 5, "WorkspaceFolder")).toEqual(refusal);
+        // Without a target a `resource` setting with a resource is derived to the folder, and there is none.
+        expect(await run("update", repo.path("a/x.ts"), 5, null)).toEqual(refusal);
+        expect(await run("update", null, 5, "WorkspaceFolder")).toEqual(refusal);
+        // The workspace itself stays writable.
+        expect(await run("update", null, 5, "Workspace")).toMatchObject({ value: 5, workspaceValue: 5 });
+        expect(settingsOf("web.code-workspace")).toEqual({ folders: [], settings: { [KEY]: 5 } });
+    });
+
     it("a folder window: with a resource workspaceFolderValue is workspaceValue, without one there is none", async () => {
         await start(["a"], { file: false });
 
