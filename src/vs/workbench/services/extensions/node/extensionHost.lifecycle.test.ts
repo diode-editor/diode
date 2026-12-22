@@ -1808,7 +1808,12 @@ describe("ExtensionHost — shutdown", () => {
 
 function makeConfigProvider() {
     let cb: ((keys: readonly string[]) => void) | null = null;
-    const snapshot = { defaults: { editor: { tabSize: 4 } }, user: { editor: { tabSize: 2 } }, workspace: {} };
+    const snapshot = {
+        defaults: { editor: { tabSize: 4 } },
+        user: { editor: { tabSize: 2 } },
+        workspace: {},
+        folders: [],
+    };
     const provider: IExtensionHostConfigProvider = {
         getSnapshot: () => snapshot,
         getWorkspaceFolders: () => [{ uri: "/repo", name: "repo", index: 0 }],
@@ -1951,7 +1956,12 @@ describe("ExtensionHost — WP3 config/window bridge", () => {
         const init = child.sent.find((m) => m.kind === "notif" && m.method === "workspace.initialize");
         expect(init).toBeDefined();
         expect((init as { params: unknown }).params).toEqual({
-            configuration: { defaults: { editor: { tabSize: 4 } }, user: { editor: { tabSize: 2 } }, workspace: {} },
+            configuration: {
+                defaults: { editor: { tabSize: 4 } },
+                user: { editor: { tabSize: 2 } },
+                workspace: {},
+                folders: [],
+            },
             settingIds: [],
             workspaceFolders: [{ uri: "/repo", name: "repo", index: 0 }],
         });

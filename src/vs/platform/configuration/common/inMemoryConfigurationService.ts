@@ -8,7 +8,7 @@ import type {
     ConfigurationScope,
     IConfigurationPropertySchema,
 } from "./configurationRegistry.ts";
-import { ConfigurationSnapshot } from "./configurationSnapshot.ts";
+import { ConfigurationSnapshot, type IFolderConfiguration } from "./configurationSnapshot.ts";
 import { filterWorkspaceSettings } from "./configurationValidation.ts";
 import type {
     ConfigurationTarget,
@@ -81,11 +81,15 @@ export class InMemoryConfigurationService implements IConfigurationService {
         return new ConfigurationSnapshot(
             [this.defaultsLayer, this.userLayer, this.workspaceLayer],
             this.schemas,
-            this.folders.map(({ uri, settings }) => ({
-                uri,
-                layer: filterWorkspaceSettings(ConfigurationModel.fromRaw(settings), this.scopes, FOLDER_SCOPES).model,
-            })),
+            this.folderLayers(),
         );
+    }
+
+    private folderLayers(): IFolderConfiguration[] {
+        return this.folders.map(({ uri, settings }) => ({
+            uri,
+            layer: filterWorkspaceSettings(ConfigurationModel.fromRaw(settings), this.scopes, FOLDER_SCOPES).model,
+        }));
     }
 
     public get<K extends keyof IConfigurationKeys>(key: K, overrides?: IConfigurationOverrides): IConfigurationKeys[K];
@@ -104,7 +108,7 @@ export class InMemoryConfigurationService implements IConfigurationService {
             defaults: this.defaultsLayer.toRaw(),
             user: this.userLayer.toRaw(),
             workspace: this.workspaceLayer.toRaw(),
-            workspaceFolder: {},
+            folders: this.folderLayers().map(({ uri, layer }) => ({ uri: uri.toString(), contents: layer.toRaw() })),
         };
     }
 

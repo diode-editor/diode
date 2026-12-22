@@ -27,7 +27,7 @@ function setup(workspaceFile?: string) {
     const [a, b] = createInProcessChannelPair();
     const peer = new RpcEndpoint(b);
     const log: unknown[] = [];
-    for (const method of ["workspace.initialize", "workspace.configurationChanged"]) {
+    for (const method of ["workspace.initialize", "workspace.configurationChanged", "workspace.foldersChanged"]) {
         peer.handleNotification(method, (params) => log.push([method, params]));
     }
     const attachTo = () => customer.attach({ rpc: new RpcEndpoint(a), logger: undefined });
@@ -85,6 +85,25 @@ describe("ConfigurationCustomer", () => {
         ]);
     });
 
+    it("changed folders go out with the settings of the new set; without a spawn — to no one", async () => {
+        const h = setup();
+        h.customer.pushWorkspaceFolders();
+        h.attachTo();
+        h.bump();
+        h.customer.pushWorkspaceFolders();
+        await flushMicrotasks();
+        expect(h.log).toStrictEqual([
+            [
+                "workspace.foldersChanged",
+                {
+                    configuration: { version: 1 },
+                    settingIds: ["s.id0", "s.id1"],
+                    workspaceFolders: [{ uri: "file:///ws", name: "ws", index: 0 }],
+                },
+            ],
+        ]);
+    });
+
     it("a settings change goes out as a fresh snapshot with fresh ids and keys; after the spawn exits — to no one", async () => {
         const h = setup();
         const attached = h.attachTo();
@@ -105,7 +124,16 @@ describe("ConfigurationCustomer", () => {
     });
 });
 
-function setupWrite(options: { folders?: readonly IWorkspaceFolderInfo[]; workspaceFile?: string } = {}) {
+interface IWriteOptions {
+    readonly folders?: readonly IWorkspaceFolderInfo[];
+    readonly workspaceFile?: string;
+    readonly user?: Record<string, unknown>;
+    readonly workspace?: Record<string, unknown>;
+    /** The folder layers of a `.code-workspace` window, by the folder's path. */
+    readonly folderSettings?: Record<string, Record<string, unknown>>;
+}
+
+function setupWrite(options: IWriteOptions = {}) {
     const registry = new ConfigurationRegistry();
     registry.registerExtensionConfiguration("t.ext", {
         "t.window": { default: 1, scope: "window" },
@@ -116,7 +144,12 @@ function setupWrite(options: { folders?: readonly IWorkspaceFolderInfo[]; worksp
         "t.machine": { default: 1, scope: "machine" },
     });
     const folders = options.folders ?? [{ uri: Uri.file("/ws").toString(), name: "ws", index: 0 }];
-    const service = new InMemoryConfigurationService(registry, {}, folders.length === 0 ? undefined : {});
+    const service = new InMemoryConfigurationService(
+        registry,
+        options.user,
+        folders.length === 0 ? undefined : (options.workspace ?? {}),
+        Object.entries(options.folderSettings ?? {}).map(([dir, settings]) => ({ uri: Uri.file(dir), settings })),
+    );
     const targets: string[] = [];
     const resources: (string | undefined)[] = [];
     const provider: IExtensionHostConfigProvider = {
@@ -235,31 +268,72 @@ describe("ConfigurationCustomer — configuration.update", () => {
         expect(h.order).toEqual(["response"]);
     });
 
-    // The service has the first folder's layer only: writing there a value meant for another folder would corrupt it.
-    it("several folders: only the first one's settings are writable, the deepest folder owns the resource", async () => {
-        const h = setupWrite({
-            folders: [
-                { uri: Uri.file("/ws").toString(), name: "ws", index: 0 },
-                { uri: Uri.file("/ws/inner").toString(), name: "inner", index: 1 },
-            ],
-            workspaceFile: Uri.file("/ws/web.code-workspace").toString(),
-        });
-        const inner = Uri.file("/ws/inner/a.ts").toString();
+    const twoFolders = (settings: Record<string, Record<string, unknown>> = { "/ws": {}, "/ws/inner": {} }) => ({
+        folders: Object.keys(settings).map((dir, index) => ({ uri: Uri.file(dir).toString(), name: dir, index })),
+        workspaceFile: Uri.file("/ws/web.code-workspace").toString(),
+        folderSettings: settings,
+    });
+
+    it("several folders: a write lands in the settings of the deepest folder of its resource, with a target and without", async () => {
+        const h = setupWrite(twoFolders());
+        const inner = Uri.file("/ws/inner/a.ts");
+        const outer = Uri.file("/ws/a.ts");
+
+        await h.update({ key: "t.resource", value: 3, resource: inner.toString() });
+        await h.update({ key: "t.lang", value: 4, target: "workspaceFolder", resource: outer.toString() });
+
+        expect(h.targets).toEqual(["workspaceFolder", "workspaceFolder"]);
+        expect(h.service.getConfigurationData().folders.map(({ contents }) => contents)).toEqual([
+            { t: { lang: 4 } },
+            { t: { resource: 3 } },
+        ]);
+        expect(h.service.getConfigurationData().workspace).toEqual({});
+    });
+
+    describe("a language section is not written", () => {
+        const go = { "[go]": { "t.lang": 8 } };
         const refusal =
-            "Unable to write to Folder Settings of 'inner': only the settings of the first workspace folder are supported.";
+            'Unable to write t.lang to the "[go]" section: language-specific settings writes are not supported.';
+        const write = { key: "t.lang", value: 2, languageId: "go" };
 
-        await expect(h.update({ key: "t.resource", value: 3, resource: inner })).rejects.toThrow(refusal);
-        await expect(
-            h.update({ key: "t.resource", value: 3, target: "workspaceFolder", resource: inner }),
-        ).rejects.toThrow(refusal);
-        expect(h.targets).toEqual([]);
+        it.each([
+            ["user", { user: go }],
+            ["workspace", { workspace: go }],
+        ])(
+            "the language has its own value in the %s target; another target is a plain write",
+            async (target, layers) => {
+                const h = setupWrite(layers);
+                await expect(h.update({ ...write, target })).rejects.toThrow(refusal);
+                expect(h.targets).toEqual([]);
+                await h.update({ ...write, target: target === "user" ? "workspace" : "user" });
+                await h.update({ ...write, target, languageId: "rust" });
+                expect(h.targets).toHaveLength(2);
+            },
+        );
 
-        await h.update({ key: "t.resource", value: 3, resource: Uri.file("/ws/a.ts").toString() });
-        expect(h.targets).toEqual(["workspaceFolder"]);
+        it("the folder of the resource decides, for a derived target too", async () => {
+            const h = setupWrite(twoFolders({ "/a": go, "/b": {} }));
+            const inA = Uri.file("/a/x.go").toString();
+            await expect(h.update({ ...write, resource: inA })).rejects.toThrow(refusal);
+            await expect(h.update({ ...write, resource: inA, target: "workspaceFolder" })).rejects.toThrow(refusal);
+            await h.update({ ...write, resource: Uri.file("/b/x.go").toString() });
+            expect(h.targets).toEqual(["workspaceFolder"]);
+            await expect(h.update({ ...write, target: "workspaceFolder" })).rejects.toThrow("no resource is provided");
+        });
+
+        it("overrideInLanguage decides over the section's value; without a language it means nothing", async () => {
+            const h = setupWrite({ user: go });
+            await expect(h.update({ ...write, target: "workspace", overrideInLanguage: true })).rejects.toThrow(
+                refusal,
+            );
+            await h.update({ ...write, target: "user", overrideInLanguage: false });
+            await h.update({ key: "t.lang", value: 2, target: "user", overrideInLanguage: true });
+            expect(h.targets).toEqual(["user", "user"]);
+        });
     });
 
     it("window from .code-workspace: no target, resource/language-overridable with a resource — into the folder", async () => {
-        const h = setupWrite({ workspaceFile: Uri.file("/ws/web.code-workspace").toString() });
+        const h = setupWrite(twoFolders({ "/ws": {} }));
         const resource = Uri.file("/ws/a.ts").toString();
 
         await h.update({ key: "t.resource", value: 1, resource });

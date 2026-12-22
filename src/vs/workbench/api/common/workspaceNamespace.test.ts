@@ -107,14 +107,14 @@ describe("WorkspaceNamespace — configuration", () => {
         expect(workspace.getConfiguration().get("[abcLang]")).toEqual({ "editor.quickSuggestions.other": "on" });
     });
 
-    it("onDidChangeConfiguration: the host's keys and the changed `[lang]` sections; no keys from the host is no keys", () => {
+    it("onDidChangeConfiguration: the keys come from the host, `[lang]` sections among them; no keys from the host is no keys", () => {
         const { stub, workspace } = makeCtx();
         const events: vscode.ConfigurationChangeEvent[] = [];
         workspace.onDidChangeConfiguration((event) => events.push(event));
 
         stub.fire("workspace.configurationChanged", {
             configuration: { user: { "[plaintext]": { editor: { tabSize: 5 } } } },
-            affectedKeys: ["editor.tabSize"],
+            affectedKeys: ["editor.tabSize", "[plaintext]"],
         });
         stub.fire("workspace.configurationChanged", {
             configuration: { user: { "[plaintext]": { editor: { tabSize: 5 } } } },
@@ -157,6 +157,17 @@ describe("WorkspaceNamespace — configuration", () => {
         const { workspace } = makeCtx();
         expect(workspace.getConfiguration("editor").get("tabSize", 4)).toBe(4);
         expect(workspace.getConfiguration("editor").has("tabSize")).toBe(false);
+    });
+
+    it("null is a value: the default answers only for a missing key, as upstream", () => {
+        // cmake-tools' `cmake.cacheInit` has neither `default` nor `type`, so it reads `null`; `undefined` broke Configure.
+        const { stub, workspace } = makeCtx();
+        stub.fire("workspace.initialize", {
+            configuration: { defaults: { cmake: { cacheInit: null } } },
+            workspaceFolders: [],
+        });
+        expect(workspace.getConfiguration("cmake").get("cacheInit", "fallback")).toBeNull();
+        expect(workspace.getConfiguration("cmake").has("cacheInit")).toBe(true);
     });
 
     it("section values are available as fields of the configuration object", () => {
@@ -272,68 +283,19 @@ describe("WorkspaceNamespace — configuration", () => {
         await expect(workspace.getConfiguration().update("x", 1)).rejects.toThrow("is not a registered configuration");
     });
 
-    it("writing to a language section is rejected before reaching the host", async () => {
+    it("the language of the scope and overrideInLanguage go to the host, which knows the target", async () => {
         const { stub, workspace } = makeCtx();
-        stub.fire("workspace.initialize", {
-            configuration: { defaults: {}, user: { "[go]": { "editor.tabSize": 8 } }, workspace: {} },
-            workspaceFolders: [],
-        });
         const goDoc = { uri: Uri.file("/ws/a.go"), languageId: "go" };
-        // Explicitly into the language section — refused for any target.
-        await expect(workspace.getConfiguration("editor", goDoc).update("tabSize", 2, true, true)).rejects.toThrow(
-            'Unable to write editor.tabSize to the "[go]" section',
-        );
-        // Not given, but the language has its own value in the target layer (user) — upstream writes into the section: refused.
-        await expect(workspace.getConfiguration("editor", goDoc).update("tabSize", 2, true)).rejects.toThrow('"[go]"');
-        expect(stub.requests).toEqual([]);
-        // go has no section in the workspace layer — a regular key write.
-        await workspace.getConfiguration("editor", goDoc).update("tabSize", 2, false);
-        // Explicitly bypassing the section — a regular write even when the language has a value.
-        await workspace.getConfiguration("editor", goDoc).update("tabSize", 2, true, false);
-        expect(stub.requests.map((r) => (r.params as { target: string }).target)).toEqual(["workspace", "user"]);
-    });
-
-    it("window from .code-workspace: workspaceFolderValue is the folder layer; a folder write checks its language section", async () => {
-        const { stub, workspace } = makeCtx();
-        stub.fire("workspace.initialize", {
-            configuration: {
-                defaults: { editor: { tabSize: 4 } },
-                user: {},
-                workspace: { editor: { tabSize: 2 } },
-                workspaceFolder: { editor: { tabSize: 8 }, "[go]": { "editor.tabSize": 3 } },
-            },
-            workspaceFolders: [],
-        });
-        expect(workspace.getConfiguration("editor").inspect("tabSize")).toMatchObject({
-            workspaceValue: 2,
-            workspaceFolderValue: 8,
-        });
-        const goDoc = { uri: Uri.file("/ws/a.go"), languageId: "go" };
-        await expect(
-            workspace.getConfiguration("editor", goDoc).update("tabSize", 2, ConfigurationTarget.WorkspaceFolder),
-        ).rejects.toThrow('"[go]"');
-        // go has no section in the workspace layer — a regular write there.
-        await workspace.getConfiguration("editor", goDoc).update("tabSize", 2, ConfigurationTarget.Workspace);
-        expect(stub.requests.map((r) => (r.params as { target: string }).target)).toEqual(["workspace"]);
-    });
-
-    it("a write without target checks the language section of the workspace layer", async () => {
-        const { stub, workspace } = makeCtx();
-        stub.fire("workspace.initialize", {
-            configuration: { defaults: {}, user: {}, workspace: { "[go]": { "editor.tabSize": 3 } } },
-            workspaceFolders: [],
-        });
-        const goDoc = { uri: Uri.file("/ws/a.go"), languageId: "go" };
-        await expect(workspace.getConfiguration("editor", goDoc).update("tabSize", 2)).rejects.toThrow(
-            'Unable to write editor.tabSize to the "[go]" section',
-        );
-        expect(stub.requests).toEqual([]);
-    });
-
-    it("overrideInLanguage without a language in scope writes a plain key", async () => {
-        const { stub, workspace } = makeCtx();
-        await workspace.getConfiguration("editor", Uri.file("/ws/a.go")).update("tabSize", 2, true, true);
-        expect(stub.requests[0]?.params).toMatchObject({ key: "editor.tabSize", value: 2, target: "user" });
+        const config = workspace.getConfiguration("editor", goDoc);
+        await config.update("tabSize", 2, true, false);
+        await config.update("tabSize", 2);
+        await config.update("tabSize", 2, null, null as unknown as undefined);
+        const plain = { key: "editor.tabSize", value: 2, resource: "file:///ws/a.go", languageId: "go" };
+        expect(stub.requests.map((r) => r.params)).toStrictEqual([
+            { ...plain, target: "user", overrideInLanguage: false },
+            plain,
+            plain,
+        ]);
     });
 
     it("a section value named like a method (get/has) does not overwrite the method", () => {
@@ -408,6 +370,8 @@ describe("WorkspaceNamespace — folders & documents", () => {
         const [, b, c] = before ?? [];
 
         stub.fire("workspace.foldersChanged", {
+            configuration: {},
+            settingIds: [],
             workspaceFolders: [wire("a", 0), wire("c", 1, "web"), wire("d", 2)],
         });
 

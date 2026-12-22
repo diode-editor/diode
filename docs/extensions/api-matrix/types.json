@@ -6575,7 +6575,8 @@
       "class": "ok"
     },
     "WorkspaceConfiguration.update": {
-      "class": "ok"
+      "class": "ok",
+      "note": "writing a language section (overrideInLanguage) is rejected"
     },
     "WorkspaceEdit": {
       "class": "ok"

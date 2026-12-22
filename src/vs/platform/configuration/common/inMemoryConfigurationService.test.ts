@@ -97,7 +97,7 @@ describe("InMemoryConfigurationService", () => {
             defaults: { editor: { tabSize: 4 }, files: { exclude: { "**/.git": true } } },
             user: { editor: { tabSize: 2 } },
             workspace: {},
-            workspaceFolder: {},
+            folders: [],
         });
     });
 
@@ -122,7 +122,7 @@ describe("NULL_CONFIGURATION_SERVICE", () => {
             defaults: {},
             user: {},
             workspace: {},
-            workspaceFolder: {},
+            folders: [],
         });
         expect(NULL_CONFIGURATION_SERVICE.inspect("editor.tabSize")).toStrictEqual({
             default: undefined,

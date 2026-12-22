@@ -20,7 +20,6 @@
     "src/vs/workbench/api/browser/extensionTreeView.ts": 1,
     "src/vs/workbench/api/browser/notificationExtensionAdapter.ts": 1,
     "src/vs/workbench/api/common/taskIdentity.ts": 1,
-    "src/vs/workbench/api/common/workspaceConfigStore.ts": 1,
     "src/vs/workbench/browser/parts/editor/editorGroupComponent.ts": 1,
     "src/vs/workbench/browser/parts/editor/tabSwitcherComponent.ts": 1,
     "src/vs/workbench/browser/parts/paneCompositePartComponent.ts": 1,

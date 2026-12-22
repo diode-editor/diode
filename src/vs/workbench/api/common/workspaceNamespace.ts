@@ -5,8 +5,13 @@ import type * as vscode from "vscode";
 import { toDisposable } from "../../../base/common/lifecycle.ts";
 import { detectEndOfLine, EndOfLine as CoreEndOfLine } from "../../../editor/common/core/endOfLine.ts";
 import { decodeBuffer } from "../../../editor/common/model/encoding.ts";
+import type { IConfigurationOverrides } from "../../../platform/configuration/common/iConfigurationService.ts";
 import { UNTITLED_WORKSPACE_LABEL, workspaceFileLabel } from "../../../platform/workspace/common/workspaceFile.ts";
-import { filesExcludeGlobs, watcherExcludeGlobs } from "../../common/configuration/excludeSettings.ts";
+import {
+    excludeReaderFor,
+    filesExcludeGlobs,
+    watcherExcludeGlobs,
+} from "../../common/configuration/excludeSettings.ts";
 import {
     decodeForResource,
     defaultUtf8Directories,
@@ -81,7 +86,7 @@ function findFilesBases(
  * A `RelativePattern` is matched against the SEARCH base — the traversal has no second root.
  */
 function findFilesExcludes(exclude: unknown, base: string, configStore: WorkspaceConfigStore): readonly string[] {
-    if (exclude === undefined) return filesExcludeGlobs(configStore);
+    if (exclude === undefined) return filesExcludeGlobs(excludeReaderFor(configStore, Uri.file(base)));
     const pattern = resolveGlobPattern(exclude, base)?.pattern;
     // Stryker disable next-line ArrayDeclaration: equivalent mutant — "no patterns" and "a pattern matching no path" are indistinguishable for the traversal; the contract itself ("a garbage exclude excludes nothing") is covered by a test
     return pattern === undefined ? [] : [pattern];
@@ -133,17 +138,16 @@ function toWorkspaceFolder(wire: IWireWorkspaceFolder): IWorkspaceFolder {
     return { uri: Uri.parse(wire.uri), name: wire.name, index: wire.index };
 }
 
-/** The value is not validated: there is no section for an unknown language, so reads return values without it. */
-function languageIdOfScope(scope: unknown): string | undefined {
-    if (typeof scope !== "object" || scope === null || !("languageId" in scope)) return undefined;
-    return String(scope.languageId);
-}
-
-/** As upstream `scopeToOverrides`. */
-function resourceOfScope(scope: unknown): string | undefined {
-    if (scope instanceof Uri) return scope.toString();
-    if (typeof scope !== "object" || scope === null || !("uri" in scope)) return undefined;
-    return scope.uri instanceof Uri ? scope.uri.toString() : undefined;
+/** As upstream: a `Uri`, a `TextDocument`, a `WorkspaceFolder`, `{ uri, languageId }`, `{ languageId }`; `null` is "no resource". */
+function scopeToOverrides(scope: unknown): IConfigurationOverrides | undefined {
+    if (scope instanceof Uri) return { resource: scope };
+    if (scope === null) return {};
+    if (typeof scope !== "object") return undefined;
+    const { uri, languageId } = scope as { readonly uri?: unknown; readonly languageId?: unknown };
+    const resource = uri instanceof Uri ? uri : undefined;
+    const overrideIdentifier = typeof languageId === "string" ? languageId : undefined;
+    if (resource === undefined && overrideIdentifier === undefined) return undefined;
+    return { resource, overrideIdentifier };
 }
 
 /** `undefined` means no target given; the host infers it. */
@@ -449,6 +453,7 @@ export function createWorkspace(
 
     // Upstream `$acceptWorkspaceData`: the difference is by uri, so a rename or a reorder fires with nothing in it.
     rpc.handleNotification("workspace.foldersChanged", (params) => {
+        configStore.setData(params.configuration, params.settingIds);
         const previous = workspaceFolders;
         workspaceFolders = params.workspaceFolders.map((wire) => {
             const folder = toWorkspaceFolder(wire);
@@ -465,11 +470,14 @@ export function createWorkspace(
 
     rpc.handleNotification("workspace.configurationChanged", (params) => {
         const p: { configuration?: unknown; settingIds?: unknown; affectedKeys?: readonly string[] } = params;
-        const affectedKeys = configStore.setData(p.configuration, p.settingIds);
-        if (p.affectedKeys !== undefined) affectedKeys.push(...p.affectedKeys);
+        const valueChanged = configStore.setData(p.configuration, p.settingIds);
         onDidChangeConfigurationEmitter.fire({
-            affectsConfiguration: (section: string): boolean =>
-                affectedKeys.some((key) => key === section || key.startsWith(section + ".")),
+            affectsConfiguration: (section: string, scope?: vscode.ConfigurationScope): boolean => {
+                const affected = p.affectedKeys?.some((key) => key === section || key.startsWith(section + "."));
+                if (affected !== true) return false;
+                const overrides = scopeToOverrides(scope);
+                return overrides === undefined || valueChanged(section, overrides);
+            },
         });
     });
 
@@ -528,14 +536,17 @@ export function createWorkspace(
 
     function getConfiguration(section?: string, scope?: unknown): vscode.WorkspaceConfiguration {
         const prefix = section !== undefined && section !== "" ? section + "." : "";
-        const languageId = languageIdOfScope(scope);
+        const overrides = scopeToOverrides(scope);
         // `T` of get/inspect is the caller's assertion (as upstream); there is nothing to check it against.
         const config: vscode.WorkspaceConfiguration & Record<string, unknown> = {
-            get: <T>(key: string, defaultValue?: T): T | undefined =>
-                configStore.get(prefix + key, defaultValue, languageId) as T | undefined,
-            has: (key: string): boolean => configStore.has(prefix + key, languageId),
+            get: <T>(key: string, defaultValue?: T): T | undefined => {
+                // `null` is a value: the default answers only for a missing key.
+                const configured = configStore.get(prefix + key, overrides);
+                return (configured === undefined ? defaultValue : configured) as T | undefined;
+            },
+            has: (key: string): boolean => configStore.get(prefix + key, overrides) !== undefined,
             inspect: <T>(key: string) => {
-                const r = configStore.inspect(prefix + key, languageId);
+                const r = configStore.inspect(prefix + key, overrides);
                 return {
                     key: r.key,
                     defaultValue: r.defaultValue as T | undefined,
@@ -545,12 +556,12 @@ export function createWorkspace(
                 };
             },
             update: (key: string, value: unknown, target?: unknown, overrideInLanguage?: boolean) =>
-                updateConfiguration(prefix + key, value, target, overrideInLanguage, scope, languageId),
+                updateConfiguration(prefix + key, value, target, overrideInLanguage, overrides),
         };
         // VS Code exposes the section values as fields of the configuration object.
-        for (const key of configStore.sectionKeys(section, languageId)) {
+        for (const [key, value] of Object.entries(configStore.section(section, overrides))) {
             if (key in config) continue; // do not overwrite get/has/inspect/update
-            config[key] = configStore.get(prefix + key, undefined, languageId);
+            config[key] = value;
         }
         // As upstream: assigning a field (`config.tabSize = 4`) throws in strict code instead of pretending to write.
         return Object.freeze(config);
@@ -565,27 +576,19 @@ export function createWorkspace(
         value: unknown,
         targetArg: unknown,
         overrideInLanguage: boolean | undefined,
-        scope: unknown,
-        languageId: string | undefined,
+        overrides: IConfigurationOverrides | undefined,
     ): Promise<void> {
         const target = parseConfigurationTarget(targetArg);
-        // Writing into a `"[lang]"` section (condition as upstream) is not supported: refuse rather than
-        // write outside the section, which `get()` for the language would override anyway.
-        if (languageId !== undefined) {
-            const layer = target ?? "workspace";
-            const toSection = overrideInLanguage ?? configStore.hasLanguageOverride(key, languageId, layer);
-            if (toSection) {
-                throw new Error(
-                    `Unable to write ${key} to the "[${languageId}]" section: language-specific settings writes are not supported.`,
-                );
-            }
-        }
-        const resource = resourceOfScope(scope);
+        const resource = overrides?.resource?.toString();
+        const languageId = overrides?.overrideIdentifier;
         await rpc.request("configuration.update", {
             key,
             ...(value !== undefined ? { value } : {}),
             ...(target !== undefined ? { target } : {}),
             ...(resource !== undefined ? { resource } : {}),
+            ...(languageId !== undefined ? { languageId } : {}),
+            // Extensions in plain JS pass `null` for "not given" too.
+            ...(typeof overrideInLanguage === "boolean" ? { overrideInLanguage } : {}),
         });
     }
 
@@ -759,7 +762,7 @@ export function createWorkspace(
                 userRoamingDataHome,
                 workspaceFolders.filter((folder) => folder.uri.scheme === "file").map((folder) => folder.uri.fsPath),
             ),
-            setting: (key) => configStore.get(key, undefined, languageId),
+            setting: (key) => configStore.get(key, { resource: uri, overrideIdentifier: languageId }),
         };
     }
 
@@ -918,7 +921,7 @@ export function createWorkspace(
                 return watchProviderFiles(
                     provided,
                     { ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents },
-                    watcherExcludeGlobs(configStore),
+                    watcherExcludeGlobs(excludeReaderFor(configStore, provided.base)),
                 );
             }
             const resolved = resolveGlobPattern(globPattern, workspaceFolders[0]?.uri.fsPath);

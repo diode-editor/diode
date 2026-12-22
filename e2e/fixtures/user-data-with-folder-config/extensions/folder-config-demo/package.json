@@ -1,0 +1,33 @@
+{
+    "name": "folder-config-demo",
+    "displayName": "Folder Config Demo",
+    "description": "getConfiguration with the scope of a workspace folder: the status bar shows the setting of the active file's folder, a command writes it.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "*"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "folderConfigDemo.write",
+                "title": "Folder Config Demo: Write to the Folder"
+            }
+        ],
+        "configuration": {
+            "title": "Folder Config Demo",
+            "properties": {
+                "folderConfigDemo.label": {
+                    "type": "string",
+                    "default": "default",
+                    "scope": "resource",
+                    "description": "Shown in the status bar for the files of the folder."
+                }
+            }
+        }
+    }
+}

@@ -39,6 +39,12 @@ export interface IConfigurationService {
      * reads launch.json right after saving it). A service without files has nothing to reread.
      */
     reloadConfiguration?(): Promise<void>;
+
+    /**
+     * The folders and the `.code-workspace` file to take the workspace layers from; resolves once they are read and
+     * the event has fired. Absent as {@link reloadConfiguration} is.
+     */
+    setWorkspace?(folders: readonly string[], configuration?: string): Promise<void>;
 }
 
 export type ConfigurationTarget = "user" | "workspace" | "workspaceFolder";
@@ -55,11 +61,14 @@ export interface IConfigurationData {
     readonly user: Readonly<Record<string, unknown>>;
     /** Already stripped of keys whose `scope` is not allowed in the workspace. */
     readonly workspace: Readonly<Record<string, unknown>>;
-    /**
-     * The FIRST folder's layer, for the extension host (#1461 sends them all). Only for a window opened from
-     * `.code-workspace`; for a folder window its file already is the workspace layer.
-     */
-    readonly workspaceFolder?: Readonly<Record<string, unknown>>;
+    /** The layer of every workspace folder; the one of a folder window is the workspace layer again (as upstream). */
+    readonly folders: readonly IFolderConfigurationData[];
+}
+
+export interface IFolderConfigurationData {
+    /** `uri.toString()`: the data travels to the extension host. */
+    readonly uri: string;
+    readonly contents: Readonly<Record<string, unknown>>;
 }
 
 export interface IConfigurationInspectResult<T> {

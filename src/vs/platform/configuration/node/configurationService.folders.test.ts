@@ -120,8 +120,16 @@ describe("ConfigurationService — the settings of each folder of a .code-worksp
             expect(cfg.get("tasks.version")).toBeUndefined();
         });
 
-        it("extensions get the first folder's layer until #1461", async () => {
-            expect((await load(["b", "a"])).getConfigurationData().workspaceFolder).toEqual({ editor: { tabSize: 4 } });
+        it("the data for extensions has the layer of every folder, in the workspace's order", async () => {
+            write("b/.diode/settings.json", { "editor.tabSize": 4, "workbench.colorTheme": "not a folder's key" });
+            expect((await load(["b", "c", "a"])).getConfigurationData().folders).toEqual([
+                { uri: at("b").resource.toString(), contents: { editor: { tabSize: 4 } } },
+                { uri: at("c").resource.toString(), contents: {} },
+                {
+                    uri: at("a").resource.toString(),
+                    contents: { editor: { tabSize: 2 }, files: { exclude: { dist: true } } },
+                },
+            ]);
         });
     });
 
