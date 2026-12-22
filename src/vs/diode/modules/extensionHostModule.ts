@@ -78,7 +78,6 @@ import {
     bindExtensionDebuggers,
     ExtensionDebugAdapter,
 } from "../../workbench/contrib/debug/browser/extensionDebugAdapter.ts";
-import { WorkspaceFolderOpenerDIToken } from "../../workbench/contrib/files/browser/fileActions.ts";
 import { SCM_CHANGES_VIEW_ID } from "../../workbench/contrib/scm/common/scmViews.ts";
 import {
     bindExtensionTasks,
@@ -154,6 +153,7 @@ import { FileSearchServiceDIToken } from "../../workbench/services/search/common
 import { StatusBarServiceDIToken } from "../../workbench/services/statusbar/common/statusBarService.ts";
 import { ThemeServiceDIToken } from "../../workbench/services/themes/common/themeTokens.ts";
 import { UserActivityServiceDIToken } from "../../workbench/services/userActivity/common/userActivityService.ts";
+import { WorkspaceEditingServiceDIToken } from "../../workbench/services/workspaces/browser/workspaceEditingService.ts";
 
 /** `vscode.DiagnosticSeverity` (0=Error…3=Hint) → `MarkerSeverity`. */
 function toMarkerSeverity(severity: number): MarkerSeverity {
@@ -445,16 +445,15 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             quickInputSink: new QuickInputExtensionAdapter(container.get(QuickInputServiceDIToken), icons),
             notificationSink: new NotificationExtensionAdapter(container.get(NotificationServiceDIToken)),
             fileDialogSink: new FileDialogExtensionAdapter(container.get(FileDialogServiceDIToken)),
-            // The opener is resolved on request: the workbench module registers it.
-            // Stryker disable ArrowFunction,BlockStatement,CallExpression: production module wiring — the decision lives in WorkspaceFoldersExtensionAdapter, covered by unit tests; end-to-end — extensionHost.updateWorkspaceFolders.test.ts and a live run of golang.go ("Go: Add Package to Workspace")
+            // The service is resolved on request: it stops extension hosts itself.
+            // Stryker disable ArrowFunction: production module wiring — the decision lives in WorkspaceFoldersExtensionAdapter, covered by unit tests; end-to-end — the update-workspace-folders e2e scenario
             workspaceFoldersSink: new WorkspaceFoldersExtensionAdapter(
-                (folder) => {
-                    container.get(WorkspaceFolderOpenerDIToken).setWorkspaceFolder(folder);
-                },
+                () => container.get(WorkspaceEditingServiceDIToken),
+                container.get(StatusBarServiceDIToken),
                 container.get(NotificationServiceDIToken),
                 (id) => installedExtensionDisplayName(ctx.extensions, id),
             ),
-            // Stryker restore ArrowFunction,BlockStatement,CallExpression
+            // Stryker restore ArrowFunction
             clipboard: container.get(ClipboardDIToken),
             externalOpener: container.get(ExternalOpenerDIToken),
             // Stryker disable ObjectLiteral,ArrowFunction: production module wiring (like `storageHomes`/`secrets` above) — the decision lives in `resolveMachineId`/`resolveFirstSessionDate`/`EnvCustomer`, covered by unit tests; end-to-end — e2e scenario status-bar-message

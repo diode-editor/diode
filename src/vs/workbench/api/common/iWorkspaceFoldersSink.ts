@@ -1,6 +1,7 @@
 import type { IWireUpdateWorkspaceFolders } from "./wireTypes.ts";
 
-/** Upstream checks already passed in the subprocess; the consumer explains an unsatisfiable set to the user. */
+/** Upstream checks already passed in the subprocess. */
 export interface IWorkspaceFoldersSink {
-    update(request: IWireUpdateWorkspaceFolders): void;
+    /** Never rejects: the user hears of a failure from the consumer. */
+    update(request: IWireUpdateWorkspaceFolders): Promise<void>;
 }

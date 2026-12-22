@@ -10,11 +10,15 @@ export class WorkspaceFoldersCustomer implements IExtensionHostCustomer {
     public attach({ rpc }: IExtensionHostContext): IDisposable {
         const store = new DisposableStore();
         store.add(
-            rpc.handleNotification("workspace.updateWorkspaceFolders", (params) => {
+            rpc.handleRequest("workspace.updateWorkspaceFolders", async (params): Promise<null> => {
                 const request = parseWireUpdateWorkspaceFolders(params);
-                // Stryker disable next-line ConditionalExpression: without the null check it throws on request fields — RpcEndpoint swallows the notification exception, the observable result is the same “ignored”
-                if (request === null) return;
-                this.sink?.update(request);
+                if (request === null) {
+                    throw new Error(
+                        "workspace.updateWorkspaceFolders: expected { extensionId, index, deleteCount, foldersToAdd: { uri, name }[] }",
+                    );
+                }
+                await this.sink?.update(request);
+                return null;
             }),
         );
         return store;

@@ -30,7 +30,7 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 | surface | status | members |
 | --- | :-: | --- |
 | [`vscode.languages`](#vscodelanguages) | 🟡 | 37/40 |
-| [`vscode.workspace`](#vscodeworkspace) | 🟡 | 36/45 |
+| [`vscode.workspace`](#vscodeworkspace) | 🟡 | 37/45 |
 | [`vscode.window`](#vscodewindow) | 🟡 | 45/57 |
 | [`vscode.commands`](#vscodecommands) | 🟡 | 4/4 |
 | [`vscode.extensions`](#vscodeextensions) | ✅ | 3/3 |
@@ -95,7 +95,7 @@ editor; drag-and-drop and paste edits are not declared, and some providers are p
 
 ## vscode.workspace
 
-🟡 **36/45.** Documents, configuration, saving and its events, file watchers, disk access, file
+🟡 **37/45.** Documents, configuration, saving and its events, file watchers, disk access, file
 search by glob and bulk `applyEdit` (including closed files and file operations) work; the notebook
 surface does not.
 
@@ -126,7 +126,7 @@ surface does not.
 | `rootPath` | ✅ | deprecated upstream: the first workspace folder |
 | `decode`, `encode` | ✅ | the encoding is picked as VS Code does: an explicit one, then the BOM or UTF-16 without one (by zero bytes), a guess with `files.autoGuessEncoding`, then `files.encoding` (its language section by the `uri`); any name iconv-lite knows, an unknown one is UTF-8; settings files (`.vscode/`, `.diode/`, the user data folder, `*.code-workspace`) are always UTF-8. Binary content makes `decode` throw; `encode` returns a Node `Buffer` |
 | `saveAs` | ✅ | as in VS Code, only a resource open in a tab (or a diff side): its tab comes forward and File: Save As runs on it, clean or dirty, with that command's starting path and overwrite question; the tab then shows the new file and the promise gives its `Uri`. A document without a tab, a cancelled dialog or a write failure give `undefined`. Two calls at once ask one dialog at a time. Deviation: the dialog picks a local file, also for a resource of a file system provider |
-| `updateWorkspaceFolders` | 🟡 | VS Code's checks (duplicates, bounds, "nothing changes" gives `false`). Changing the folders of an open workspace through it is not supported: an outcome of exactly one folder is carried out like File: Open Folder and restarts extensions (VS Code reloads the window); two or more folders, or none, give `false` and an error toast; the folder `name` is ignored |
+| `updateWorkspaceFolders` | ✅ | as in VS Code: its checks (bounds, a duplicate, "nothing changes", a previous call not confirmed yet) give `false`, otherwise `true` and `workspaceFolders` shows the new list at once; `name` is kept in the workspace file. In an open workspace its file is edited: `onDidChangeWorkspaceFolders` fires while the first folder stays, another first folder restarts extensions. An empty window and a window of a single folder go on as an untitled workspace, replacing or removing the only folder included, and extensions restart; in an empty window the list appears after that. On a failure the user gets an error message, the old list is back and the next call works. Deviations: only local (`file:`) folders can be added, another scheme is such a failure; when nothing changes in the end (the path is a file) the old list is back too, where VS Code refuses every later call; an empty window refuses a second call until the first one is done |
 
 ## vscode.window
 

@@ -16,29 +16,38 @@ import {
  * Edits of the `folders` list of a `.code-workspace` file (upstream `WorkspaceService.doUpdateFolders`): the list is
  * replaced, everything around it keeps its text, comments included.
  *
- * Both return the content as is when there is nothing to change.
+ * A folder in both lists moves and takes the new name; one that is already there is not added twice. The content comes
+ * back as is when there is nothing to change.
  *
  * @throws {WorkspaceFileError} the file has parse errors or no `folders` list: it must not be edited
  */
-export function addStoredFolder(content: string, filePath: string, folder: string): string {
-    const { folders } = parseWorkspaceFile(content, filePath);
-    if (folders.some((existing) => isSamePath(existing.path, folder))) return content;
-    return setProperty(
-        content,
-        ["folders"],
-        [...storedFolders(content), { path: storedFolderPath(path.dirname(filePath), folder) }],
-    );
-}
-
-export function removeStoredFolders(content: string, filePath: string, folders: readonly string[]): string {
-    parseWorkspaceFile(content, filePath);
+export function updateStoredFolders(
+    content: string,
+    filePath: string,
+    update: {
+        readonly remove?: readonly string[];
+        readonly add?: readonly IWorkspaceFileFolder[];
+        /** Among the folders left after the removal; without it, or past the end, the new ones go last. */
+        readonly index?: number;
+    },
+): string {
+    const { remove = [], add = [], index = Infinity } = update;
+    const baseDir = path.dirname(filePath);
+    const isRemoved = (folder: string): boolean => remove.some((removed) => isSamePath(removed, folder));
+    const folders = parseWorkspaceFile(content, filePath).folders.filter((folder) => !isRemoved(folder.path));
     const stored = storedFolders(content);
     // An entry that names no folder is not ours to drop.
     const kept = stored.filter((entry) => {
-        const folder = resolveStoredFolder(entry, path.dirname(filePath));
-        return folder === undefined || !folders.some((removed) => isSamePath(removed, folder));
+        const folder = resolveStoredFolder(entry, baseDir);
+        return folder === undefined || !isRemoved(folder);
     });
-    return kept.length === stored.length ? content : setProperty(content, ["folders"], kept);
+    const added = add.filter((folder) => !folders.some((existing) => isSamePath(existing.path, folder.path)));
+    if (added.length === 0 && kept.length === stored.length) return content;
+    const next = folders.at(index);
+    const position =
+        next === undefined ? kept.length : kept.findIndex((entry) => resolveStoredFolder(entry, baseDir) === next.path);
+    const entries = added.map((folder) => storedFolder(folder, storedFolderPath(baseDir, folder.path)));
+    return setProperty(content, ["folders"], kept.toSpliced(position, 0, ...entries));
 }
 
 /**
@@ -54,10 +63,9 @@ export function createStoredWorkspace(
         readonly settings?: Readonly<Record<string, unknown>> | undefined;
     } = {},
 ): string {
-    const stored = folders.map((folder) => ({
-        ...(folder.name === path.basename(folder.path) ? {} : { name: folder.name }),
-        path: options.absolute ? folder.path : storedFolderPath(path.dirname(filePath), folder.path),
-    }));
+    const stored = folders.map((folder) =>
+        storedFolder(folder, options.absolute ? folder.path : storedFolderPath(path.dirname(filePath), folder.path)),
+    );
     return JSON.stringify({ folders: stored, [WORKSPACE_FILE_SETTINGS_KEY]: options.settings }, null, "\t");
 }
 
@@ -80,6 +88,11 @@ export function relocateStoredFolders(content: string, from: string, to: string,
         next = setProperty(next, ["folders", index, "path"], storedFolderPath(path.dirname(to), folder));
     }
     return next;
+}
+
+/** The name is written only where it differs from the folder's own. */
+function storedFolder(folder: IWorkspaceFileFolder, storedPath: string): { readonly name?: string; path: string } {
+    return { ...(folder.name === path.basename(folder.path) ? {} : { name: folder.name }), path: storedPath };
 }
 
 /** Upstream `getStoredWorkspaceFolder`: relative to the file whenever possible, with `/` on every platform. */

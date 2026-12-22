@@ -87,6 +87,7 @@ import {
     type IWireTerminalShow,
     type IWireTerminalTarget,
     type IWireUpdateWorkspaceFolders,
+    type IWireWorkspaceFolderToAdd,
     type IWireValidationMessage,
     type IWireWatcherCreate,
     type IWireWorkspaceEditOp,
@@ -1405,14 +1406,21 @@ export function parseWireTaskExecutionId(raw: unknown): IWireTaskExecutionId | n
 }
 
 export function parseWireUpdateWorkspaceFolders(raw: unknown): IWireUpdateWorkspaceFolders | null {
-    const p = raw as { extensionId?: unknown; folders?: unknown } | null | undefined;
-    if (!Array.isArray(p?.folders)) return null;
-    // Even one non-path makes the whole request foreign: opening "part of the set" isn't allowed.
-    if (!p.folders.every((folder) => typeof folder === "string")) return null;
+    const p = raw as Partial<Record<keyof IWireUpdateWorkspaceFolders, unknown>> | null | undefined;
+    if (typeof p?.index !== "number" || typeof p.deleteCount !== "number") return null;
+    // Even one foreign folder makes the whole request foreign: carrying out a part of it isn't allowed.
+    if (!Array.isArray(p.foldersToAdd) || !p.foldersToAdd.every(isWireWorkspaceFolderToAdd)) return null;
     return {
         extensionId: typeof p.extensionId === "string" ? p.extensionId : null,
-        folders: p.folders,
+        index: p.index,
+        deleteCount: p.deleteCount,
+        foldersToAdd: p.foldersToAdd,
     };
+}
+
+function isWireWorkspaceFolderToAdd(raw: unknown): raw is IWireWorkspaceFolderToAdd {
+    const p = raw as { uri?: unknown; name?: unknown } | null;
+    return typeof p?.uri === "string" && typeof p.name === "string";
 }
 
 function parseWireDialogFilters(raw: unknown): IWireDialogFilter[] | undefined {

@@ -24,10 +24,5 @@ exports.activate = function activate(context) {
         write("event " + process.pid + " +" + names(event.added) + " -" + names(event.removed) + " =" + seen);
     });
     write("disposable " + process.pid + " " + (typeof subscription.dispose === "function"));
-    context.subscriptions.push(
-        subscription,
-        vscode.commands.registerCommand("test.replaceFolder", (folderPath) =>
-            vscode.workspace.updateWorkspaceFolders(0, 1, { uri: vscode.Uri.file(folderPath) }),
-        ),
-    );
+    context.subscriptions.push(subscription);
 };

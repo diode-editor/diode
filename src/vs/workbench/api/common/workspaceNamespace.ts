@@ -60,7 +60,7 @@ import {
     type WireTextEdit,
 } from "./wireTypes.ts";
 import type { WorkspaceConfigStore } from "./workspaceConfigStore.ts";
-import { simulateWorkspaceFoldersUpdate } from "./workspaceFoldersUpdate.ts";
+import { ExtHostWorkspaceFolders, type IExtHostWorkspaceFolder } from "./workspaceFoldersUpdate.ts";
 
 /** For each waitUntil thenable separately. */
 const WILL_SAVE_LISTENER_TIMEOUT_MS = 1500;
@@ -71,7 +71,7 @@ const WILL_SAVE_LISTENER_TIMEOUT_MS = 1500;
  */
 function findFilesBases(
     include: unknown,
-    workspaceFolders: readonly IWorkspaceFolder[],
+    workspaceFolders: readonly IExtHostWorkspaceFolder[],
 ): { base: string; pattern: string }[] {
     if (typeof include === "string") {
         return workspaceFolders.map((folder) => ({ base: folder.uri.fsPath, pattern: include }));
@@ -125,17 +125,6 @@ interface IUntitledDocumentOptions {
     readonly content?: string;
     readonly language?: string;
     readonly encoding?: string;
-}
-
-/** Mutable: extensions keep the objects, and a folder that stays keeps its object (as upstream). */
-interface IWorkspaceFolder {
-    readonly uri: Uri;
-    name: string;
-    index: number;
-}
-
-function toWorkspaceFolder(wire: IWireWorkspaceFolder): IWorkspaceFolder {
-    return { uri: Uri.parse(wire.uri), name: wire.name, index: wire.index };
 }
 
 /** As upstream: a `Uri`, a `TextDocument`, a `WorkspaceFolder`, `{ uri, languageId }`, `{ languageId }`; `null` is "no resource". */
@@ -199,7 +188,8 @@ export function createWorkspace(
         return saved === null ? undefined : Uri.parse(saved.uri);
     };
 
-    let workspaceFolders: IWorkspaceFolder[] = [];
+    const folderSet = new ExtHostWorkspaceFolders();
+    const workspaceFolders = (): readonly IExtHostWorkspaceFolder[] => folderSet.current ?? [];
     let workspaceFile: vscode.Uri | undefined;
     let userRoamingDataHome: string | undefined;
 
@@ -448,24 +438,15 @@ export function createWorkspace(
         configStore.setData(p.configuration, p.settingIds);
         workspaceFile = typeof p.workspaceFile === "string" ? Uri.parse(p.workspaceFile) : undefined;
         userRoamingDataHome = typeof p.userRoamingDataHome === "string" ? p.userRoamingDataHome : undefined;
-        workspaceFolders = (p.workspaceFolders ?? []).map(toWorkspaceFolder);
+        const folders = p.workspaceFolders ?? [];
+        // As upstream: a workspace file without folders is still a workspace.
+        folderSet.accept(folders.length === 0 && workspaceFile === undefined ? undefined : folders);
     });
 
-    // Upstream `$acceptWorkspaceData`: the difference is by uri, so a rename or a reorder fires with nothing in it.
+    // Upstream `$acceptWorkspaceData`: a rename or a reorder fires too, with nothing in the event.
     rpc.handleNotification("workspace.foldersChanged", (params) => {
         configStore.setData(params.configuration, params.settingIds);
-        const previous = workspaceFolders;
-        workspaceFolders = params.workspaceFolders.map((wire) => {
-            const folder = toWorkspaceFolder(wire);
-            const kept = previous.find((candidate) => candidate.uri.toString() === folder.uri.toString());
-            return kept === undefined ? folder : Object.assign(kept, { name: folder.name, index: folder.index });
-        });
-        onDidChangeWorkspaceFoldersEmitter.fire(
-            Object.freeze({
-                added: workspaceFolders.filter((folder) => !previous.includes(folder)),
-                removed: previous.filter((folder) => !workspaceFolders.includes(folder)),
-            }),
-        );
+        onDidChangeWorkspaceFoldersEmitter.fire(Object.freeze(folderSet.accept(params.workspaceFolders)));
     });
 
     rpc.handleNotification("workspace.configurationChanged", (params) => {
@@ -594,12 +575,12 @@ export function createWorkspace(
 
     function asRelativePath(pathOrUri: string | vscode.Uri, includeWorkspaceFolder?: boolean): string {
         const p = typeof pathOrUri === "string" ? pathOrUri : pathOrUri.fsPath;
-        for (const folder of workspaceFolders) {
+        for (const folder of workspaceFolders()) {
             const root = folder.uri.fsPath;
             if (p === root || p.startsWith(root + "/")) {
                 const rel = p.slice(root.length).replace(/^\/+/, "");
                 if (rel === "") return p;
-                return includeWorkspaceFolder === true && workspaceFolders.length > 1 ? folder.name + "/" + rel : rel;
+                return includeWorkspaceFolder === true && workspaceFolders().length > 1 ? folder.name + "/" + rel : rel;
             }
         }
         return p;
@@ -760,7 +741,9 @@ export function createWorkspace(
             resource: uri,
             utf8Directories: defaultUtf8Directories(
                 userRoamingDataHome,
-                workspaceFolders.filter((folder) => folder.uri.scheme === "file").map((folder) => folder.uri.fsPath),
+                workspaceFolders()
+                    .filter((folder) => folder.uri.scheme === "file")
+                    .map((folder) => folder.uri.fsPath),
             ),
             setting: (key) => configStore.get(key, { resource: uri, overrideIdentifier: languageId }),
         };
@@ -794,22 +777,21 @@ export function createWorkspace(
         registerTaskProvider,
         /** Upstream `getPath`: legacy from before multi-root, the first folder. */
         get rootPath(): string | undefined {
-            return workspaceFolders[0]?.uri.fsPath;
+            return workspaceFolders().at(0)?.uri.fsPath;
         },
         set rootPath(_value: string | undefined) {
             throw new TypeError("rootPath is read-only");
         },
 
         get workspaceFolders(): readonly vscode.WorkspaceFolder[] | undefined {
-            // As upstream: `undefined` is an empty window, a workspace file without folders gives an empty list.
-            return workspaceFolders.length === 0 && workspaceFile === undefined ? undefined : workspaceFolders;
+            return folderSet.current;
         },
 
         get name(): string | undefined {
             // Upstream `getWorkspaceLabel`: `web.code-workspace` → `web (Workspace)`.
             if (workspaceFile?.scheme === "untitled") return UNTITLED_WORKSPACE_LABEL;
             if (workspaceFile !== undefined) return `${workspaceFileLabel(workspaceFile.fsPath)} (Workspace)`;
-            return workspaceFolders[0]?.name;
+            return workspaceFolders().at(0)?.name;
         },
 
         get workspaceFile(): vscode.Uri | undefined {
@@ -851,25 +833,23 @@ export function createWorkspace(
         // As upstream, only for changes in place of a `.code-workspace` window that keep the first folder: any other
         // change restarts the subprocess, and the new process reads the new `workspaceFolders` in `activate()`.
         onDidChangeWorkspaceFolders: onDidChangeWorkspaceFoldersEmitter.event,
-        // Until #1458 (docs/TODO/MultiRoot.md) only a change that leaves a single folder is
-        // possible — the host opens it like Open Folder; anything else is `false` plus a toast (owner's decision).
         updateWorkspaceFolders: (
             start: number,
             deleteCount: number | undefined | null,
             ...workspaceFoldersToAdd: { readonly uri: vscode.Uri; readonly name?: string }[]
         ): boolean => {
-            const next = simulateWorkspaceFoldersUpdate(
-                workspaceFolders,
-                start,
-                deleteCount ?? 0,
-                workspaceFoldersToAdd,
-            );
-            if (next === null) return false;
-            rpc.notify("workspace.updateWorkspaceFolders", {
+            const update = folderSet.update(start, deleteCount ?? 0, workspaceFoldersToAdd);
+            if (update === undefined) return false;
+            const settle = (): void => {
+                update.settle();
+            };
+            rpc.request("workspace.updateWorkspaceFolders", {
                 extensionId: ctx.owner.current ?? null,
-                folders: next.map((uri) => uri.fsPath),
-            });
-            return next.length === 1;
+                index: start,
+                deleteCount: deleteCount ?? 0,
+                foldersToAdd: update.foldersToAdd,
+            }).then(settle, settle);
+            return true;
         },
         onDidCreateFiles: fileOperations.onDidCreateFiles,
         onDidDeleteFiles: fileOperations.onDidDeleteFiles,
@@ -903,7 +883,7 @@ export function createWorkspace(
         // No fallback to `workspaceFolders[0]`: a file outside the folders gets `undefined`, as upstream.
         getWorkspaceFolder: (uri: vscode.Uri): vscode.WorkspaceFolder | undefined => {
             const p = uri.fsPath;
-            const found = workspaceFolders.find((f) => p === f.uri.fsPath || p.startsWith(f.uri.fsPath + "/"));
+            const found = workspaceFolders().find((f) => p === f.uri.fsPath || p.startsWith(f.uri.fsPath + "/"));
             return found;
         },
         createFileSystemWatcher: (
@@ -924,7 +904,7 @@ export function createWorkspace(
                     watcherExcludeGlobs(excludeReaderFor(configStore, provided.base)),
                 );
             }
-            const resolved = resolveGlobPattern(globPattern, workspaceFolders[0]?.uri.fsPath);
+            const resolved = resolveGlobPattern(globPattern, workspaceFolders().at(0)?.uri.fsPath);
             // Empty window, a scheme without a provider or a garbage pattern gives a silent watcher: the extension
             // does not have to check for this.
             if (resolved === null) {
@@ -942,7 +922,7 @@ export function createWorkspace(
             const results: Uri[] = [];
             const isCancelled = (): boolean => token?.isCancellationRequested === true;
             // Cancellation and a zero remainder are not handled separately: the traversal returns an empty list for them.
-            for (const resolved of findFilesBases(include, workspaceFolders)) {
+            for (const resolved of findFilesBases(include, workspaceFolders())) {
                 const relativePaths = await walkForFiles(
                     ctx.disk.findFilesScanner,
                     {
