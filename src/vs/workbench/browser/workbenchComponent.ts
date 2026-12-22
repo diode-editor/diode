@@ -315,10 +315,8 @@ export class WorkbenchComponent extends Component {
 
     /** The open workspace file names other folders now: the tabs, the layout and the store stay. */
     public updateWorkspaceFolders(filePath: string, contents: IWorkspaceFileContents): void {
-        const hadRootRows = this.workspaceContext.getWorkbenchState() === "workspace";
         this.workspaceContext.setWorkspaceFile(filePath, contents);
-        if (hadRootRows) this.explorerService.updateWorkspaceRoots(contents.folders);
-        else this.explorerService.setWorkspaceRoots(contents.folders);
+        this.explorerService.updateWorkspaceRoots(contents.folders);
         this.terminalService.setWorkingDirectory(contents.folders.at(0)?.path);
         void this.explorerService.refresh();
     }

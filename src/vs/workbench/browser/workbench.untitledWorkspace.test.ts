@@ -5,6 +5,7 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
+import { type IScriptedSaveDialog, scriptedSaveDialog } from "../../../TestUtils/scriptedSaveDialog.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { Uri } from "../../base/common/uri.ts";
 import { ConfigurationRegistry } from "../../platform/configuration/common/configurationRegistry.ts";
@@ -18,7 +19,7 @@ import {
 } from "../../platform/userDataProfile/common/userDataProfile.ts";
 import { IWorkspaceContextServiceDIToken } from "../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { loadWorkspaceFile } from "../../platform/workspace/common/workspaceFile.ts";
-import { computeWorkspaceId } from "../../platform/workspace/common/workspaceId.ts";
+import { computeWorkspaceId, resolveWorkspaceStorageDir } from "../../platform/workspace/common/workspaceId.ts";
 import { CONFIGURATION_CONTRIBUTIONS } from "../common/configuration/configurationContributions.ts";
 import { OPEN_EDITORS_STATE } from "../common/stateKeys.ts";
 import { FileDialogServiceDIToken } from "../services/dialogs/browser/fileDialogService.ts";
@@ -34,10 +35,10 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
     let userData: ITempWorkspace;
     let state: StateService;
     let workspaceStorageDir: string;
+    let untitledWorkspacesHome: string;
     let h: IAppHarness;
-    let saveTo: Uri | undefined;
+    let saveDialog: IScriptedSaveDialog;
     let settingsOfFolder: Record<string, unknown>;
-    const showSaveDialog = vi.fn(() => Promise.resolve(saveTo));
     const stopExtensionHosts = vi.fn(() => Promise.resolve());
 
     beforeEach(() => {
@@ -51,9 +52,8 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
             },
         });
         userData = createTempWorkspace({ prefix: "diode-untitled-home-" });
-        saveTo = undefined;
+        saveDialog = scriptedSaveDialog();
         settingsOfFolder = {};
-        showSaveDialog.mockClear();
         stopExtensionHosts.mockReset().mockResolvedValue(undefined);
     });
 
@@ -67,7 +67,7 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
     function open(workspaceFolder?: string): void {
         const paths = resolveUserDataPaths({ homedir: "/never", userDataDir: userData.dir });
         state = loadState(paths);
-        workspaceStorageDir = paths.workspaceStorageDir;
+        ({ workspaceStorageDir, untitledWorkspacesHome } = paths);
         const registry = new ConfigurationRegistry([
             ...CONFIGURATION_CONTRIBUTIONS,
             {
@@ -86,10 +86,10 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
             environment: {
                 userHome: ws.dir,
                 workspaceStorageDir,
-                untitledWorkspacesHome: paths.untitledWorkspacesHome,
+                untitledWorkspacesHome,
             },
             containerOverrides: (container) => {
-                container.bind(FileDialogServiceDIToken, () => ({ showSaveDialog }) as never);
+                container.bind(FileDialogServiceDIToken, () => saveDialog as never);
                 container.bind(ExtensionHostStopperDIToken, () => ({ stopExtensionHosts }));
                 container.bind(ConfigurationRegistryDIToken, () => registry);
             },
@@ -112,13 +112,13 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
     const add = (name: string): Promise<void> => editing().addFolder(Uri.file(ws.path(name)));
     const saveAs = (name: string): Promise<void> => editing().saveWorkspaceAs(Uri.file(ws.path(name)));
     const stored = (file: string): unknown => parseJsonc(fs.readFileSync(file, "utf-8"));
-    const untitledHome = (): string => path.join(userData.dir, "user-data", "Workspaces");
+    const untitledHome = (): string => untitledWorkspacesHome;
     const untitled = (): string[] => (fs.existsSync(untitledHome()) ? fs.readdirSync(untitledHome()) : []);
-    const notifications = (): string[] =>
-        h.container
-            .get(NotificationServiceDIToken)
-            .passive()
-            .map((item) => item.message);
+    /** With and without buttons. */
+    const notifications = (): string[] => {
+        const service = h.container.get(NotificationServiceDIToken);
+        return [service.current(), ...service.passive()].flatMap((item) => (item === null ? [] : [item.message]));
+    };
     const screen = (): string => {
         h.testApp.render();
         return h.testApp.backend.screenToString();
@@ -158,6 +158,15 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
         await Promise.all([add("b"), add("c")]);
         expect(folders()).toEqual([ws.path("a"), ws.path("b"), ws.path("c")]);
         expect(untitled()).toHaveLength(1);
+    });
+
+    it("Add right after Save As goes to the saved file", async () => {
+        open(ws.path("a"));
+        await add("a2");
+        await Promise.all([saveAs("w.code-workspace"), add("b")]);
+        expect(currentFile()).toBe(ws.path("w.code-workspace"));
+        expect(folders()).toEqual([ws.path("a"), ws.path("a2"), ws.path("b")]);
+        expect(notifications()).toEqual([]);
     });
 
     it("folder window, Add the same folder or Remove a foreign one: nothing", async () => {
@@ -233,7 +242,7 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
     it("untitled, Save As: relative paths in the saved file, the untitled one and its store are gone", async () => {
         open(ws.path("a"));
         await add("b");
-        const store = path.join(workspaceStorageDir, computeWorkspaceId(currentFile()));
+        const store = resolveWorkspaceStorageDir(workspaceStorageDir, computeWorkspaceId(currentFile()));
         state.flushSync();
         expect(fs.existsSync(store)).toBe(true);
         await saveAs("saved/new.code-workspace");
@@ -275,27 +284,34 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
         expect(stopExtensionHosts).not.toHaveBeenCalled();
     });
 
+    it("a broken workspace file is not copied: upstream's message, no new file", async () => {
+        const file = await openSaved();
+        fs.writeFileSync(file, '{ "folders": [');
+        await saveAs("copy.code-workspace");
+        expect(notifications()).toEqual([expect.stringContaining("Unable to write into workspace configuration file")]);
+        expect(fs.existsSync(ws.path("copy.code-workspace"))).toBe(false);
+        expect(currentFile()).toBe(file);
+    });
+
     it("the command asks where to save, and a cancel changes nothing", async () => {
         open(ws.path("a"));
         await h.commands.execute("workbench.action.saveWorkspaceAs");
-        expect(showSaveDialog).toHaveBeenCalledWith({
+        expect(saveDialog.shown.at(-1)?.options).toEqual({
             title: "Save Workspace",
             saveLabel: "Save",
             filters: [{ name: "Code Workspace", extensions: ["code-workspace"] }],
             defaultUri: Uri.file(ws.path("a/a.code-workspace")),
         });
         expect(workspace().configuration).toBeUndefined();
-        saveTo = Uri.file(ws.path("picked.code-workspace"));
+        saveDialog.answers.push(ws.path("picked.code-workspace"));
         await h.commands.execute("workbench.action.saveWorkspaceAs");
         expect(currentFile()).toBe(ws.path("picked.code-workspace"));
     });
 
     it("the suggested file: home when empty, the first folder when untitled, the file itself when saved", async () => {
         const suggested = async (): Promise<string | undefined> => {
-            showSaveDialog.mockClear();
             await editing().pickNewWorkspacePath();
-            const [options] = showSaveDialog.mock.calls[0] as unknown as [{ defaultUri: Uri }];
-            return options.defaultUri.fsPath;
+            return saveDialog.shown.at(-1)?.options?.defaultUri?.fsPath;
         };
         open();
         expect(await suggested()).toBe(ws.path("workspace.code-workspace"));

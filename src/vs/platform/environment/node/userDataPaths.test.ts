@@ -2,14 +2,13 @@ import * as crypto from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { computeWorkspaceId } from "../../workspace/common/workspaceId.ts";
+import { computeWorkspaceId, resolveWorkspaceStorageDir } from "../../workspace/common/workspaceId.ts";
 
 import {
     DEFAULT_PROFILE_NAME,
     DEFAULT_USER_DATA_ROOT_NAME,
     resolveUserDataPaths,
     resolveWorkspaceStatePath,
-    resolveWorkspaceStorageDir,
 } from "./userDataPaths.ts";
 
 describe("resolveUserDataPaths", () => {

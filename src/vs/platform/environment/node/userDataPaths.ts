@@ -2,6 +2,7 @@ import * as path from "node:path";
 
 import { PROFILE_ID_PATTERN, RESERVED_PROFILE_ID } from "../../userDataProfile/common/userDataProfile.ts";
 import type { WorkspaceId } from "../../workspace/common/iWorkspaceContextService.ts";
+import { resolveWorkspaceStorageDir } from "../../workspace/common/workspaceId.ts";
 
 /**
  * Layout (docs/arch/Configuration.md, docs/arch/State.md):
@@ -112,14 +113,6 @@ export function resolveUserDataPaths(options: IResolveUserDataPathsOptions): IUs
         logsDir: path.join(userDataDir, "logs"),
         untitledWorkspacesHome: path.join(userDataDir, "Workspaces"),
     };
-}
-
-/**
- * Takes an **id**, not a folder path: store addressing must not know what the
- * identity is derived from (`docs/TODO/MultiRoot.md`, M8).
- */
-export function resolveWorkspaceStorageDir(workspaceStorageDir: string, workspaceId: WorkspaceId): string {
-    return path.join(workspaceStorageDir, workspaceId);
 }
 
 export function resolveWorkspaceStatePath(workspaceStorageDir: string, workspaceId: WorkspaceId): string {

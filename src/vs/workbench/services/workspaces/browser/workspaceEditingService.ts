@@ -30,6 +30,7 @@ import type {
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import {
     isSamePath,
+    isUntitledWorkspaceFile,
     type IWorkspaceFileContents,
     type IWorkspaceFileFolder,
     parseWorkspaceFile,
@@ -43,7 +44,7 @@ import {
     relocateStoredFolders,
     removeStoredFolders,
 } from "../../../../platform/workspace/common/workspaceFileFolders.ts";
-import { computeWorkspaceId } from "../../../../platform/workspace/common/workspaceId.ts";
+import { computeWorkspaceId, resolveWorkspaceStorageDir } from "../../../../platform/workspace/common/workspaceId.ts";
 import type { IWorkbenchContribution } from "../../../common/iWorkbenchContribution.ts";
 import { FileDialogServiceDIToken, type IFileDialogService } from "../../dialogs/browser/fileDialogService.ts";
 import { ExtensionHostStopperDIToken, type IExtensionHostStopper } from "../../extensions/common/extensions.ts";
@@ -73,8 +74,8 @@ const INVALID_FILE_ERROR =
 /** Upstream `WORKSPACE_FILTER`; the save dialog appends the extension by it. */
 const WORKSPACE_FILTER = [{ name: "Code Workspace", extensions: [WORKSPACE_EXTENSION] }];
 
-/** Queue key of a window without a workspace file. */
-const NO_WORKSPACE_FILE = "";
+/** One queue for the window: a change of the folders may change which file the next one belongs to. */
+const QUEUE = "workspace";
 
 /**
  * Upstream `IWorkspaceEditingService`, plus the part of `WorkspaceService` that follows the file of an open workspace: a
@@ -101,7 +102,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
 
     private readonly watch = this.register(new MutableDisposable());
     private watchedFile: string | undefined;
-    /** Edits and rereads of the file must not overlap. */
+    /** Edits, rereads of the file and entries into another one must not overlap. */
     private readonly queue = new ResourceQueue();
 
     public constructor(
@@ -184,10 +185,9 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
                     return;
                 }
                 const isUntitled = this.workspace.getWorkspace().isUntitled === true;
-                await this.write(to, relocateStoredFolders(await this.read(file), file, to, isUntitled));
-                await this.enter(to);
+                await this.enter(to, relocateStoredFolders(await this.read(file), file, to, isUntitled));
             },
-            withoutFile: () => this.createAndEnter(to, this.currentFolders(), false),
+            withoutFile: () => this.createAndEnter(to, this.currentFolders()),
         });
     }
 
@@ -200,20 +200,17 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
     }
 
     private async enterUntitled(folders: readonly IWorkspaceFileFolder[]): Promise<void> {
+        // As upstream's ids.
         const id = String(Date.now() + Math.round(Math.random() * 1000));
         const home = path.join(this.environment.untitledWorkspacesHome, id);
         await this.files.createFolder(Uri.file(home));
-        await this.createAndEnter(path.join(home, UNTITLED_WORKSPACE_NAME), folders, true);
+        await this.createAndEnter(path.join(home, UNTITLED_WORKSPACE_NAME), folders);
     }
 
-    private async createAndEnter(
-        file: string,
-        folders: readonly IWorkspaceFileFolder[],
-        absolute: boolean,
-    ): Promise<void> {
+    private async createAndEnter(file: string, folders: readonly IWorkspaceFileFolder[]): Promise<void> {
+        const absolute = isUntitledWorkspaceFile(file, this.environment.untitledWorkspacesHome);
         const settings = this.workspace.getWorkbenchState() === "folder" ? this.windowSettings() : undefined;
-        await this.write(file, createStoredWorkspace(file, folders, { absolute, settings }));
-        await this.enter(file);
+        await this.enter(file, createStoredWorkspace(file, folders, { absolute, settings }));
     }
 
     /** Upstream `migrateWorkspaceSettings`: the folder's file keeps them, but in a workspace they have no effect there. */
@@ -227,20 +224,23 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         return settings;
     }
 
-    /** Upstream `enterWorkspace`: the extension hosts stop first, so what they store on the way out moves along. */
-    private async enter(file: string): Promise<void> {
-        const contents = parseWorkspaceFile(await this.read(file), file);
+    /**
+     * Upstream `enterWorkspace`; a file that cannot be written leaves the window as it was. The extension hosts stop
+     * first, so what they store on the way out moves along.
+     */
+    private async enter(file: string, content: string): Promise<void> {
+        await this.write(file, content);
         const untitled = this.workspace.getWorkspace().isUntitled === true ? this.workspaceFile : undefined;
         await this.profiles.setProfileForWorkspace(profileWorkspaceKeyOf(file), this.profile.currentProfile);
         await this.extensionHosts.stopExtensionHosts();
-        this.target.enterWorkspace(file, contents);
+        this.target.enterWorkspace(file, parseWorkspaceFile(content, file));
         if (untitled !== undefined) await this.deleteUntitled(untitled);
     }
 
     /** Upstream `deleteUntitledWorkspace`, with the store it marks obsolete: nobody can open the workspace again. */
     private async deleteUntitled(file: string): Promise<void> {
         await this.profiles.setProfileForWorkspace(profileWorkspaceKeyOf(file), this.profiles.defaultProfile);
-        const store = path.join(this.environment.workspaceStorageDir, computeWorkspaceId(file));
+        const store = resolveWorkspaceStorageDir(this.environment.workspaceStorageDir, computeWorkspaceId(file));
         // What is already gone, or cannot be deleted, is no failure of the save.
         await Promise.allSettled(
             [path.dirname(file), store].map((dir) => this.files.del(Uri.file(dir), { recursive: true })),
@@ -256,7 +256,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
                 ? undefined
                 : this.fileWatcher.watchFile(file, () => {
                       // A rejection ends in the queue: nobody asked for this reread, so a half-typed file is not reported.
-                      void this.queue.queueFor(file, () => this.applyFile(file));
+                      void this.queue.queueFor(QUEUE, () => this.applyFile(file));
                   });
     }
 
@@ -268,13 +268,8 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         readonly inFile: (file: string) => Promise<void>;
         readonly withoutFile: () => Promise<void>;
     }): Promise<void> {
-        const file = this.workspaceFile;
-        return this.queue.queueFor(file ?? NO_WORKSPACE_FILE, async () => {
-            // The change before this one has entered a workspace.
-            if (file === undefined && this.workspaceFile !== undefined) {
-                await this.change(how);
-                return;
-            }
+        return this.queue.queueFor(QUEUE, async () => {
+            const file = this.workspaceFile;
             try {
                 await (file === undefined ? how.withoutFile() : how.inFile(file));
             } catch (err) {

@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { resolveWorkspaceStorageDir } from "../../../../platform/environment/node/userDataPaths.ts";
+import { resolveWorkspaceStorageDir } from "../../../../platform/workspace/common/workspaceId.ts";
 
 import {
     ensureExtensionStorageParents,
