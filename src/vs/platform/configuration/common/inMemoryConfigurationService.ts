@@ -119,10 +119,10 @@ export class InMemoryConfigurationService implements IConfigurationService {
         };
     }
 
-    // Stryker disable next-line StringLiteral: any target other than "workspace" writes to user; the default matters only to the type checker
     public updateValue(
         key: string,
         value: unknown,
+        // Stryker disable next-line StringLiteral: any target other than "workspace" writes to user; the default matters only to the type checker
         target: ConfigurationTarget = "user",
         resource?: Uri,
     ): Promise<void> {

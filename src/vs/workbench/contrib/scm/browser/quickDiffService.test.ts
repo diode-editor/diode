@@ -321,9 +321,13 @@ describe("QuickDiffService", () => {
         expect(ed.last).toEqual([]);
     });
 
-    it.each(["git.enabled", "git.gutter.enabled"])("%s and the debounce are of the file's folder", async (key) => {
+    it.each([
+        ["git.enabled", { "git.enabled": false }, 0],
+        ["git.gutter.enabled", { "git.gutter.enabled": false }, 0],
+        ["git.refreshDebounce", {}, 1],
+    ])("%s is of the file's folder", async (_key, settings, bars) => {
         const { src, originals, registry, theme } = setup();
-        const folder = { uri: Uri.file("/repo"), settings: { [key]: false, "git.refreshDebounce": 0 } };
+        const folder = { uri: Uri.file("/repo"), settings: { "git.refreshDebounce": 0, ...settings } };
         const ed = fakeEditor(FILE, "a\nX\nc");
         const service = new QuickDiffService(
             { ...src.source, ...fakeSource(ed.editor).source },
@@ -334,7 +338,7 @@ describe("QuickDiffService", () => {
         );
         await settle();
 
-        expect(ed.last).toEqual([]);
+        expect(ed.last).toHaveLength(bars);
         service.dispose();
     });
 

@@ -18,7 +18,7 @@ const inputs = (id: string) => ({ inputs: [{ id, type: "promptString", descripti
 
 // `${input:…}` of a launch configuration reads the `inputs` of the file it comes from, as upstream's `resolveInputs`.
 describe("debugVariableResolver", () => {
-    function setup(workbenchState: WorkbenchState = "folder") {
+    function setup(workbenchState: WorkbenchState = "folder", folder: IWorkspaceFolder | null = FOLDER) {
         const resolveWithInteractionReplace = vi.fn(
             async (
                 _folder: unknown,
@@ -41,11 +41,11 @@ describe("debugVariableResolver", () => {
                 IConfigurationServiceDIToken,
                 {
                     inspect: (key: string, overrides?: IConfigurationOverrides) => {
-                        expect([key, overrides]).toEqual(["launch", { resource: FOLDER.uri }]);
+                        expect([key, overrides]).toEqual(["launch", { resource: folder?.uri }]);
                         return layers;
                     },
                     get: (key: string, overrides?: IConfigurationOverrides) => {
-                        expect([key, overrides]).toEqual(["launch", { resource: FOLDER.uri }]);
+                        expect([key, overrides]).toEqual(["launch", { resource: folder?.uri }]);
                         return merged;
                     },
                 },
@@ -55,8 +55,11 @@ describe("debugVariableResolver", () => {
         const accessor: ServiceAccessor = { get: <T>(token: Token<T>): T => services.get(token) as T };
         const resolve = debugVariableResolver(accessor);
         const inputsOf = async (target?: IConfig["__configurationTarget"]): Promise<unknown> =>
-            ((await resolve(FOLDER, { ...CONFIG, __configurationTarget: target }, undefined)) as { inputs?: unknown })
-                .inputs;
+            (
+                (await resolve(folder ?? undefined, { ...CONFIG, __configurationTarget: target }, undefined)) as {
+                    inputs?: unknown;
+                }
+            ).inputs;
         return {
             resolve,
             inputsOf,
@@ -96,6 +99,10 @@ describe("debugVariableResolver", () => {
         expect(await inputsOf("user")).toEqual(inputs("user").inputs);
         layers.profile = inputs("profile");
         expect(await inputsOf("user")).toEqual(inputs("profile").inputs);
+    });
+
+    it("a configuration of no folder reads the `launch` of the workspace", async () => {
+        expect(await setup("workspace", null).inputsOf("workspace")).toEqual(inputs("workspace").inputs);
     });
 
     it("a file without inputs falls back to the merged `launch`; inputs that are not an array are none", async () => {

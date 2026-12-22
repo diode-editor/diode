@@ -162,6 +162,8 @@ describe("ConfigurationResolverService — ${config:…}", () => {
 
         expect(await h.askReplace(config)).toEqual({ size: "3" });
         expect(await h.askReplace(config, INPUTS, other)).toEqual({ size: "5" });
+        // No folder: the workspace's value.
+        expect(h.service.resolveWithValues(undefined, config)).toEqual({ size: "3" });
     });
 });
 

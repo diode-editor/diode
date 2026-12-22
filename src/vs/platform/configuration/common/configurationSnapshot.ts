@@ -42,8 +42,8 @@ export class ConfigurationSnapshot {
 
     public model(overrides?: IConfigurationOverrides): ConfigurationModel {
         const folder = this.folderOf(overrides?.resource);
-        if (folder !== undefined) return this.folderSnapshot(folder).languageModel(overrides?.overrideIdentifier);
-        return this.languageModel(overrides?.overrideIdentifier);
+        const snapshot = folder === undefined ? this : this.folderSnapshot(folder);
+        return snapshot.languageModel(overrides?.overrideIdentifier);
     }
 
     /** The layer of the deepest folder `resource` is in; empty outside every folder. */
