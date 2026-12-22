@@ -67,6 +67,7 @@ function fakeState(): { service: IStateService; stored: Map<string, unknown> } {
         },
         remove: () => undefined,
         enterWorkspace: () => undefined,
+        discardWorkspace: () => undefined,
         openWorkspace: (workspaceId) => {
             openWorkspaceEmitter.fire(workspaceId);
         },

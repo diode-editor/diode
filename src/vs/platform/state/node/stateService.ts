@@ -103,6 +103,13 @@ export class StateFileStore implements IStateStore {
         this.markDirty();
     }
 
+    /** The contents stay in memory, nothing is written any more. */
+    public detach(): void {
+        clearTimeout(this.writeTimer);
+        this.writeTimer = undefined;
+        this.filePath = undefined;
+    }
+
     public flushSync(): void {
         // Stryker disable next-line CallExpression: an uncancelled timer would find the store already clean and write nothing; equivalent mutant
         clearTimeout(this.writeTimer);
@@ -214,6 +221,10 @@ export class StateService implements IStateService {
 
     public enterWorkspace(workspaceId: WorkspaceId): void {
         this.workspace.moveTo(resolveWorkspaceStatePath(this.workspaceStorageDir, workspaceId));
+    }
+
+    public discardWorkspace(): void {
+        this.workspace.detach();
     }
 
     public flushSync(): void {

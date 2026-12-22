@@ -8,11 +8,11 @@ import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
 import { ThemeService } from "../../../services/themes/common/themeService.ts";
 
-import { ConfirmSaveDialog } from "./confirmSaveDialog.ts";
+import { ConfirmSaveDialog, saveFileQuestion } from "./confirmSaveDialog.ts";
 
 function mount(filename = "test.ts") {
     const themeService = new ThemeService(WorkbenchTheme.fromThemeFile(darkPlusTheme));
-    const dialog = new ConfirmSaveDialog(filename);
+    const dialog = new ConfirmSaveDialog(saveFileQuestion(filename));
     const testApp = TestApp.createWithContent(dialog.view, new Size(80, 24));
     const buttons = testApp.querySelectorAll("ButtonElement") as ButtonElement[];
     return { dialog, testApp, buttons };
@@ -118,11 +118,21 @@ describe("ConfirmSaveDialog — keydown dispatched directly to the dialog view",
 });
 
 describe("ConfirmSaveDialog — filename display", () => {
-    it("setFilename updates the rendered filename", () => {
-        const { dialog, testApp } = mount("a.ts");
-        dialog.setFilename("renamed.ts");
+    it("a question of its own: its lines and the buttons centered under them", () => {
+        const dialog = new ConfirmSaveDialog({
+            message: ["Do you want to save your workspace configuration as a file?"],
+            detail: ["Save your workspace if you plan to open it again."],
+        });
+        const testApp = TestApp.createWithContent(dialog.view, new Size(80, 24));
         testApp.render();
-        expect(testApp.backend.screenToString()).toContain("renamed.ts?");
+        const lines = testApp.backend.screenToString().split("\n");
+        const at = lines.findIndex((line) => line.includes("! Do you want to save your workspace"));
+        expect(lines[at]).toContain("workspace configuration as a file?");
+        expect(lines[at + 1]).not.toMatch(/\w/u);
+        expect(lines[at + 2]).toContain("   Save your workspace if you plan to open it again.");
+        expect(lines[at + 3]).not.toMatch(/\w/u);
+        // 61 columns of text, 36 of buttons; the label stands two columns into its button.
+        expect(lines[at + 4].indexOf("Don't Save") - lines[at].indexOf("!")).toBe(14);
     });
 
     it("truncates an overly long filename with a leading ellipsis", () => {

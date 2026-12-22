@@ -448,7 +448,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             // Stryker disable ArrowFunction,BlockStatement,CallExpression: production module wiring — the decision lives in WorkspaceFoldersExtensionAdapter, covered by unit tests; end-to-end — extensionHost.updateWorkspaceFolders.test.ts and a live run of golang.go ("Go: Add Package to Workspace")
             workspaceFoldersSink: new WorkspaceFoldersExtensionAdapter(
                 (folder) => {
-                    container.get(WorkspaceFolderOpenerDIToken).setWorkspaceFolder(folder);
+                    void container.get(WorkspaceFolderOpenerDIToken).setWorkspaceFolder(folder);
                 },
                 container.get(NotificationServiceDIToken),
                 (id) => installedExtensionDisplayName(ctx.extensions, id),

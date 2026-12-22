@@ -5,6 +5,7 @@ import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTe
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { DialogServiceDIToken } from "../services/dialogs/browser/dialogService.ts";
 
+import { saveFileQuestion } from "./parts/dialogs/confirmSaveDialog.ts";
 import type { QuickPickElement } from "./parts/quickinput/quickPickElement.ts";
 
 const TOGGLE_SIDEBAR = "workbench.action.toggleSidebarVisibility";
@@ -139,7 +140,7 @@ describe("Workbench — global keybindings are suppressed while an overlay owns 
     });
 
     it("a modal confirm dialog swallows Ctrl+B", () => {
-        h.container.get(DialogServiceDIToken).showConfirmSaveDialog("alpha.txt", {
+        h.container.get(DialogServiceDIToken).showConfirmSaveDialog(saveFileQuestion("alpha.txt"), {
             onSave: () => {},
             onDontSave: () => {},
             onCancel: () => {},

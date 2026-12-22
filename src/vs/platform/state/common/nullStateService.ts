@@ -19,6 +19,9 @@ export const NULL_STATE_SERVICE: IStateService = {
     enterWorkspace(_workspaceId: WorkspaceId): void {
         /* no-op */
     },
+    discardWorkspace(): void {
+        /* no-op */
+    },
     flushSync(): void {
         /* no-op */
     },

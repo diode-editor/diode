@@ -6,7 +6,11 @@ import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { AboutDialog } from "../../../browser/parts/dialogs/aboutDialog.ts";
 import { ConfirmDialog, type ConfirmDialogOptions } from "../../../browser/parts/dialogs/confirmDialog.ts";
-import { ConfirmSaveDialog } from "../../../browser/parts/dialogs/confirmSaveDialog.ts";
+import {
+    ConfirmSaveDialog,
+    type IConfirmSaveQuestion,
+    saveFileQuestion,
+} from "../../../browser/parts/dialogs/confirmSaveDialog.ts";
 import type { DialogComponent } from "../../../browser/parts/dialogs/dialogComponent.ts";
 
 export const DialogServiceDIToken = token<DialogService>("DialogService");
@@ -45,45 +49,54 @@ export class DialogService extends Disposable {
         this.host = host;
     }
 
-    /** One instance per app: showing it again updates the file name and callbacks. */
+    /** A new component per question; closing (including Escape) disposes it. */
     public showConfirmSaveDialog(
-        filename: string,
+        question: IConfirmSaveQuestion,
         callbacks: { onSave: () => void; onDontSave: () => void; onCancel: () => void },
     ): void {
         const host = this.requireHost();
-        if (!this.confirmSaveDialog) {
-            this.confirmSaveDialog = new ConfirmSaveDialog(filename);
-            this.confirmSaveSession = host.overlayLayer.createSession(this.confirmSaveDialog.view, new Point(0, 0), {
-                visible: false,
-                restoreFocus: true,
-                closeOnEscape: true,
-                pointerPolicy: "modal",
-            });
-        } else {
-            this.confirmSaveDialog.setFilename(filename);
-        }
-        const dialog = this.confirmSaveDialog;
+        this.confirmSaveSession?.close();
 
+        const dialog = new ConfirmSaveDialog(question);
+        const session = host.overlayLayer.createSession(dialog.view, new Point(0, 0), {
+            visible: false,
+            restoreFocus: true,
+            closeOnEscape: true,
+            pointerPolicy: "modal",
+            disposeOnClose: true,
+            onClose: () => {
+                this.confirmSaveDialog = null;
+                this.confirmSaveSession = null;
+                dialog.dispose();
+            },
+        });
         dialog.onSave = () => {
-            this.confirmSaveSession?.close();
+            session.close();
             callbacks.onSave();
         };
         dialog.onDontSave = () => {
-            this.confirmSaveSession?.close();
+            session.close();
             callbacks.onDontSave();
         };
         dialog.onCancel = () => {
-            this.confirmSaveSession?.close();
+            session.close();
             callbacks.onCancel();
         };
+        this.confirmSaveDialog = dialog;
+        this.confirmSaveSession = session;
 
-        this.openCentered(this.confirmSaveSession, dialog);
+        this.openCentered(session, dialog);
         dialog.focusDefault();
     }
 
+    /** Save, Don't Save or Cancel for unsaved changes of a file. */
     public confirmSave(filename: string): Promise<ConfirmSaveChoice> {
+        return this.askToSave(saveFileQuestion(filename));
+    }
+
+    public askToSave(question: IConfirmSaveQuestion): Promise<ConfirmSaveChoice> {
         return new Promise((resolve) => {
-            this.showConfirmSaveDialog(filename, {
+            this.showConfirmSaveDialog(question, {
                 onSave: () => {
                     resolve("save");
                 },

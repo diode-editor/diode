@@ -10,12 +10,12 @@ import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
 import { ThemeService } from "../../../services/themes/common/themeService.ts";
 
-import { ConfirmSaveDialog } from "./confirmSaveDialog.ts";
+import { ConfirmSaveDialog, saveFileQuestion } from "./confirmSaveDialog.ts";
 
 const theme = WorkbenchTheme.fromThemeFile(darkPlusTheme);
 
 function renderDialog(filename: string): MockTerminalBackend {
-    const dialog = new ConfirmSaveDialog(filename);
+    const dialog = new ConfirmSaveDialog(saveFileQuestion(filename));
     const view = dialog.view;
     const w = view.getMaxIntrinsicWidth(0);
     const h = view.getMaxIntrinsicHeight(w);

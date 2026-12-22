@@ -129,14 +129,14 @@ describe("Workbench quit with save dialog", () => {
 
         quit(accessor);
 
-        const dialog = accessor.get(DialogServiceDIToken).getOpenConfirmSaveDialog()!;
+        const answer = (): void => accessor.get(DialogServiceDIToken).getOpenConfirmSaveDialog()!.onDontSave?.();
         expect(exitSpy).not.toHaveBeenCalled();
 
-        dialog.onDontSave?.();
+        answer();
         await tick();
         expect(exitSpy).not.toHaveBeenCalled();
 
-        dialog.onDontSave?.();
+        answer();
         await tick();
         expect(exitSpy).toHaveBeenCalledOnce();
     });

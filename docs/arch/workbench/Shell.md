@@ -106,7 +106,10 @@ undefined`), **текущий каталог не трогается вообщ�
    `IShutdownParticipant` (`collectDirty(): IShutdownDirtyItem[]` — имя +
    `isStillDirty()` + `save()` с overwrite → `Promise<boolean>` «сохранилось»):
    Workbench объявляет, `EditorService`
-   реализует структурно, регистрирует его `WorkbenchComponent`;
+   реализует структурно, регистрирует его `WorkbenchComponent`. После файлов — вето
+   (`registerShutdownVeto`, получает причину: `quit`, `reload` — тот же воркспейс, `load` — другой):
+   сессии отладки, последним — финальное вето безымянного воркспейса
+   ([Configuration.md](../Configuration.md#файл-воркспейса-code-workspace));
 2. **прощание** — `shutdown(reason, then)` (аналог vscode `onWillShutdown`):
    асинхронная фаза `onWillShutdown` (участник отдаёт промис через
    `event.join(promise)`, общий тайм-аут `SHUTDOWN_JOIN_TIMEOUT_MS` = 2 с),

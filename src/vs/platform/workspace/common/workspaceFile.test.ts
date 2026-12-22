@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     hasWorkspaceFileExtension,
+    isStoredWorkspace,
     isUntitledWorkspaceFile,
     loadWorkspaceFile,
     parseWorkspaceFile,
@@ -36,6 +37,19 @@ describe("isUntitledWorkspaceFile", () => {
         expect(isUntitledWorkspaceFile("/data/17/other.json", "/data")).toBe(false);
         expect(isUntitledWorkspaceFile("/data/workspace.json", "/data")).toBe(false);
         expect(isUntitledWorkspaceFile("/17/workspace.json", undefined)).toBe(false);
+    });
+});
+
+describe("isStoredWorkspace", () => {
+    it.each([
+        ['{ "folders": [] }', true],
+        ['{ "folders": [{ "path": "a" ', true],
+        ["{}", false],
+        ['{ "folders": {} }', false],
+        ["", false],
+        ["not json", false],
+    ])("%s: %s", (content, expected) => {
+        expect(isStoredWorkspace(content)).toBe(expected);
     });
 });
 

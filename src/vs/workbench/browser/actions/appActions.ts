@@ -10,7 +10,7 @@ import { HostProcessDIToken, type IRelaunchRequest } from "../../services/lifecy
 /** Cancel in the confirm-save dialog keeps the window open. */
 function closeWindow(
     accessor: ServiceAccessor,
-    reason: Extract<ShutdownReason, "quit" | "reload">,
+    reason: Extract<ShutdownReason, "quit" | "reload" | "load">,
     relaunch?: IRelaunchRequest,
 ): Promise<void> {
     const lifecycle = accessor.get(LifecycleServiceDIToken);
@@ -27,8 +27,7 @@ function closeWindow(
 
 /** Can also request a different profile or workspace for the next window. */
 export function reloadWindow(accessor: ServiceAccessor, relaunch?: IRelaunchRequest): Promise<void> {
-    // Stryker disable next-line StringLiteral: a ShutdownReason literal; any non-quit value leads to restart
-    return closeWindow(accessor, "reload", relaunch);
+    return closeWindow(accessor, relaunch?.workspace === undefined ? "reload" : "load", relaunch);
 }
 
 export const quitAction: CommandAction = {

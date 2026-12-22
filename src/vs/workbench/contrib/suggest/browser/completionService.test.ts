@@ -255,6 +255,7 @@ function makeStateService(): IStateService {
         },
         remove: () => undefined,
         enterWorkspace: () => undefined,
+        discardWorkspace: () => undefined,
         openWorkspace: () => undefined,
         flushSync: () => undefined,
         dispose: () => undefined,

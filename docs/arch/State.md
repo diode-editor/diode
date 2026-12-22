@@ -46,6 +46,7 @@
   `enterWorkspace(id)` — окно продолжает жить под новой идентичностью (вход в воркспейс-файл из папки, пустого
   окна или безымянного): содержимое открытого стора целиком становится содержимым нового, что бы там ни лежало,
   и `onDidOpenWorkspace` молчит — перечитывать нечего (`switch` с `preserveData` эталона).
+  `discardWorkspace()` — воркспейс удаляют: до следующего `openWorkspace` стор живёт только в памяти, на диск не пишет.
   Путь файла из id резолвит `resolveWorkspaceStatePath`
   (`platform/environment/node/userDataPaths.ts`, pure).
 

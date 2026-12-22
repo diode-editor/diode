@@ -107,7 +107,7 @@ Escape, дубликат, «Clear All», таймер), фокус возвра�
 `ConfirmDialog`, `ConfirmSaveDialog`, `AboutDialog`. Оркестрация — `services/dialogs/browser/dialogService.ts`
 (аналог `IDialogService`): владеет компонентами и их overlay-сессиями
 (`pointerPolicy: "modal"`, центрирование по экрану), API —
-`showConfirmDialog`/`showConfirmSaveDialog` (+ promise-обёртка `confirmSave`)/
+`showConfirmDialog`/`showConfirmSaveDialog` (+ promise-обёртки `confirmSave` о файле и `askToSave` со своим текстом)/
 `showAboutDialog`, `getOpen*` для тестов/оркестрации. OverlayLayer приходит
 через late-init шов `attachHost(BodyElement)` — его зовёт владелец корневой
 view (`WorkbenchComponent`) после её постройки.

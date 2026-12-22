@@ -26,6 +26,9 @@ export interface IStateService {
      */
     enterWorkspace(workspaceId: WorkspaceId): void;
 
+    /** The current workspace is being deleted: until another one is opened its store lives in memory only. */
+    discardWorkspace(): void;
+
     /** Synchronous, after the new store is loaded; the empty window's store at startup fires no event. */
     readonly onDidOpenWorkspace: Event<WorkspaceId>;
 

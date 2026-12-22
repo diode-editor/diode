@@ -31,6 +31,20 @@ export function isUntitledWorkspaceFile(filePath: string, untitledWorkspacesHome
     );
 }
 
+/** A path for a new untitled workspace; the id is made as upstream's. */
+export function newUntitledWorkspaceFile(untitledWorkspacesHome: string): string {
+    const id = String(Date.now() + Math.round(Math.random() * 1000));
+    return path.join(untitledWorkspacesHome, id, UNTITLED_WORKSPACE_NAME);
+}
+
+/**
+ * Upstream `doParseStoredWorkspace`: whether a workspace can be made out in the text at all. More tolerant than
+ * {@link parseWorkspaceFile}: a file with a half-typed edit still counts, the window it belongs to may be open.
+ */
+export function isStoredWorkspace(content: string): boolean {
+    return Array.isArray(field(parseJsonc(content), "folders"));
+}
+
 /** By uri, which lowers a drive letter: `D:` and `d:` are one path. */
 export function isSamePath(a: string, b: string): boolean {
     return Uri.file(a).toString() === Uri.file(b).toString();
