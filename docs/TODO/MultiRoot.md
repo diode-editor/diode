@@ -8,9 +8,12 @@
 
 ## Что уже есть
 
-- **`.code-workspace` с одной папкой** — разбор, `diode web.code-workspace`, Open Workspace from File,
-  идентичность по пути файла, слои настроек ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
-  Больше одной папки — отказ.
+- **`.code-workspace` с N папками** (#1454) — разбор как в эталоне (порядок, `name`, дубликаты, негодные записи),
+  `diode web.code-workspace`, Open Workspace from File, идентичность по пути файла, слои настроек
+  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Воркспейс без папок — состояние
+  `workspace` с приветствием в Explorer; папки нет на диске — окно открывается. `getWorkspaceFolder` ядра отдаёт
+  самую глубокую папку; context key `workspaceFolderCount`. Поиск, терминал, задачи и слой настроек папки — пока у первой.
+  Кнопка приветствия открывает Open Folder: команды Add Folder to Workspace ещё нет (#1455).
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
@@ -23,14 +26,13 @@
   корня, свой вотчер), ключ строки несёт номер корня — вложенные корни независимы; reveal идёт в самый
   глубокий корень; Rename/Delete/Cut/Copy в меню корня нет, `Delete`/`F2`/Cut его пропускают,
   `explorerResourceIsRoot`; нечитаемый корень — строка с `!` и `list.invalidItemForeground`.
-  Пока в файле одна папка — N корней ждут парсера (#1454).
 
 ## Чего нет
 
 | Где | Что зашито на одну папку |
 |---|---|
-| Папки | `getWorkspaceFolder` берёт первое совпадение вместо самого глубокого корня — и в ядре, и в API |
-| Настройки | один слой папки; `getConfiguration(section, scope)` берёт из scope только язык |
+| Папки | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468) |
+| Настройки | слой папки только у первой, запись расширения в настройки остальных отвергается; `getConfiguration(section, scope)` берёт из scope только язык |
 | Жизненный цикл | любая смена папок перезапускает хост; `onDidChangeWorkspaceFolders` не стреляет и не объявлено в `vscode.d.ts` |
 | Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути |
 | Задачи | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается |
@@ -57,7 +59,7 @@
 | Этап | Issue | Что | Ждёт |
 |---|---|---|---|
 | A, C | [#1453](https://github.com/diode-editor/diode/issues/1453) | корни строками в Explorer — **сделано** | — |
-| A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается | #1453 |
+| A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается — **сделано** | #1453 |
 | E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` | #1454 |
 | E | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As | #1455 |
 | E | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` | #1456 |

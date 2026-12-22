@@ -18,9 +18,12 @@ export interface IWorkspaceFolder {
 export interface IWorkspace {
     /** `null` for an empty window. Upstream gives it an id too, we don't: no folder, no per-workspace store (`docs/TODO/MultiRoot.md`). */
     readonly id: WorkspaceId | null;
-    /** 0 or 1 elements for now, there is no multi-root; readers take the "root" explicitly via `folders.at(0)`. */
+    /**
+     * One in a folder window, any number (also none) in a `.code-workspace` one. Features that still work with a
+     * single folder take the first explicitly via `folders.at(0)` (`docs/TODO/MultiRoot.md`).
+     */
     readonly folders: readonly IWorkspaceFolder[];
-    /** Present only for a window opened via `*.code-workspace`; it also has exactly one folder. */
+    /** Present only for a window opened via `*.code-workspace`. */
     readonly configuration?: Uri;
 }
 
@@ -36,7 +39,10 @@ export interface IWorkspaceContextService {
 
     getWorkbenchState(): WorkbenchState;
 
-    /** Matches by scheme and path prefix; the folder itself counts as "inside itself", as in upstream. */
+    /**
+     * Matches by scheme and path prefix; the folder itself counts as "inside itself". Of nested folders the
+     * deepest one, as in upstream.
+     */
     getWorkspaceFolder(resource: Uri): IWorkspaceFolder | null;
 
     /** The listener is NOT called immediately. */

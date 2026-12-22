@@ -45,7 +45,7 @@ describe("launch.json in the workbench", () => {
             undefined,
             undefined,
             undefined,
-            { folder: ws.dir },
+            { folders: [ws.dir] },
         );
         h = createAppTestHarness({ workspaceFolder: ws.dir, size: new Size(120, 30), configurationService });
         await h.workbench.activate();

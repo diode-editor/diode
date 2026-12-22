@@ -364,7 +364,7 @@ describe("startWorkbench", () => {
         expect(foldersAtReady).toEqual([ws.dir]);
     });
 
-    it("workspace file opens before mount: folder from the file, workspace state", async () => {
+    it("workspace file opens before mount: folders from the file, workspace state", async () => {
         const startup = setup();
         const lifecycle = startup.container.get(LifecycleServiceDIToken);
         let stateAtReady = "";
@@ -375,13 +375,17 @@ describe("startWorkbench", () => {
         });
         const file = ws.path("web.code-workspace");
 
-        await startup.run({ ...NO_TARGETS, folder: ws.dir }, [], {
-            file,
-            contents: { folder: ws.dir, folderName: undefined },
-        });
+        const contents = {
+            folders: [
+                { path: ws.dir, name: "ws" },
+                { path: ws.path("lib"), name: "lib" },
+            ],
+        };
+
+        await startup.run({ ...NO_TARGETS, workspaceFile: file }, [], { file, contents });
 
         expect(stateAtReady).toBe("workspace");
-        expect(workspaceFolders(startup)).toEqual([ws.dir]);
+        expect(workspaceFolders(startup)).toEqual([ws.dir, ws.path("lib")]);
         expect(startup.container.get(IWorkspaceContextServiceDIToken).getWorkspace().configuration?.fsPath).toBe(file);
     });
 
@@ -520,6 +524,24 @@ describe("startWorkbench", () => {
             expect(startup.preloaded).toEqual([[a, b]]);
             expect(openPaths(startup)).toEqual([a, b]);
             expect(startup.testApp()?.focusedElement?.constructor.name).toBe("EditorElement");
+        });
+
+        it("a .code-workspace without folders has a session of its own and restores it", async () => {
+            const a = ws.path("a.ts");
+            const file = ws.path("web.code-workspace");
+            const contents = { folders: [] };
+            const state = newState();
+            const h = createAppTestHarness({ workspaceFolder: undefined, stateService: state });
+            h.workbench.openWorkspaceFile(file, contents);
+            h.workbench.openFile(a);
+            state.flushSync();
+            h.dispose();
+            const startup = setup(newState());
+
+            await startup.run({ ...NO_TARGETS, workspaceFile: file }, [], { file, contents });
+
+            expect(startup.preloaded).toEqual([[a]]);
+            expect(openPaths(startup)).toEqual([a]);
         });
 
         it("explicit files override the session", async () => {

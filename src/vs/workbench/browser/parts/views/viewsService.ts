@@ -97,8 +97,8 @@ export interface IViewDescriptor {
      */
     readonly placeholder?: string | readonly IViewWelcomeBlock[];
     /**
-     * Without an open folder {@link placeholder} is drawn even if the body is built (like upstream
-     * `viewsWelcome` with `when: workbenchState == empty`): Search and SCM build their body up front and,
+     * Without an open folder (an empty window or a `.code-workspace` without folders) {@link placeholder} is
+     * drawn even if the body is built (like upstream `viewsWelcome` with a `when`): Search and SCM build their body up front and,
      * without a folder, would show a working-looking UI that silently does nothing.
      */
     readonly requiresWorkspaceFolder?: boolean;
@@ -185,7 +185,7 @@ interface ViewRecord {
     readonly minBodyHeight: number | undefined;
     /** Set by the owner ({@link ViewsService.setViewContentBounds}), not the descriptor. */
     contentBounds: IPaneContentBounds | null;
-    readonly placeholder: string | readonly IViewWelcomeBlock[] | undefined;
+    placeholder: string | readonly IViewWelcomeBlock[] | undefined;
     readonly requiresWorkspaceFolder: boolean;
     readonly canToggleVisibility: boolean;
     readonly collapsed: boolean;
@@ -448,8 +448,15 @@ export class ViewsService implements IContextKeyContributor {
         const { entry, record } = found;
         if (record.body === body) return;
         record.body = body;
-        if (entry.paneView === null || entry.hidden.has(viewId)) return;
-        entry.paneView.setPaneBody(viewId, this.bodyOf(record));
+        this.refreshPaneBody(entry, record);
+    }
+
+    /** What the section says while it has no body: the reason may change (no folder → a workspace without folders). */
+    public setViewPlaceholder(viewId: string, placeholder: string | readonly IViewWelcomeBlock[]): void {
+        const { entry, record } = this.recordOrThrow(viewId);
+        record.placeholder = placeholder;
+        record.placeholderView = null;
+        this.refreshPaneBody(entry, record);
     }
 
     /**
@@ -1523,9 +1530,14 @@ export class ViewsService implements IContextKeyContributor {
         return record.placeholderView;
     }
 
+    private refreshPaneBody(entry: ContainerEntry, record: ViewRecord): void {
+        if (entry.paneView === null || entry.hidden.has(record.id)) return;
+        entry.paneView.setPaneBody(record.id, this.bodyOf(record));
+    }
+
     /** The section requires a folder and there is none — the empty state is shown instead of the body. */
     private isGatedOut(record: ViewRecord): boolean {
-        return record.requiresWorkspaceFolder && this.workspaceContext.getWorkbenchState() === "empty";
+        return record.requiresWorkspaceFolder && this.workspaceContext.getWorkspace().folders.length === 0;
     }
 
     private createPlaceholder(record: ViewRecord): TUIElement {

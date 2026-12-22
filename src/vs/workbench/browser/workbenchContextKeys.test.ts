@@ -10,7 +10,7 @@ import type { IContextKeyContributor } from "../../platform/contextkey/common/co
 import { ContextKeyService } from "../../platform/contextkey/common/contextKeyService.ts";
 import type { ServiceAccessor, Token } from "../../platform/instantiation/common/diContainer.ts";
 import { token } from "../../platform/instantiation/common/diContainer.ts";
-import type { WorkbenchState } from "../../platform/workspace/common/iWorkspaceContextService.ts";
+import { WorkspaceContextService } from "../../platform/workspace/common/workspaceContextService.ts";
 import type { IEditorGroupsService } from "../services/editor/common/editorGroupsService.ts";
 import { FocusTracker } from "../services/focus/browser/focusTracker.ts";
 import type { HistoryService } from "../services/history/browser/historyService.ts";
@@ -21,7 +21,7 @@ import { WorkbenchContextKeys } from "./workbenchContextKeys.ts";
 /** Edge cases unreachable from the Workbench integration tests: update() before attachView, the dispatcher hook. */
 function makeHarness(contributors: IContextKeyContributor[] = []) {
     const contextKeys = new ContextKeyService();
-    const workspace = { state: "empty" as WorkbenchState };
+    const workspace = new WorkspaceContextService();
     const contributorTokens = contributors.map((_, i) => token<IContextKeyContributor>(`Contributor${String(i)}`));
     const accessor = {
         get: (requested: Token<unknown>) =>
@@ -53,7 +53,7 @@ function makeHarness(contributors: IContextKeyContributor[] = []) {
         focusTracker,
         accessor,
         contributorTokens,
-        { getWorkbenchState: () => workspace.state },
+        workspace,
     );
 
     return {
@@ -91,16 +91,31 @@ describe("WorkbenchContextKeys", () => {
         expect(h.contextKeys.get("editorTabsMultiple")).toBe(false);
     });
 
-    it("workbenchState is the window state from IWorkspaceContextService (upstream key of workspace commands)", () => {
+    it("workbenchState and workspaceFolderCount follow the workspace without waiting for a focus change", () => {
         const h = makeHarness();
-        h.service.update();
-        expect(h.contextKeys.get("workbenchState")).toBe("empty");
+        const keys = (): unknown[] => [h.contextKeys.get("workbenchState"), h.contextKeys.get("workspaceFolderCount")];
+        expect(keys()).toEqual(["empty", 0]);
         expect(h.contextKeys.evaluate("workbenchState != 'empty'")).toBe(false);
 
-        h.workspace.state = "folder";
-        h.service.update();
-        expect(h.contextKeys.get("workbenchState")).toBe("folder");
+        h.workspace.setWorkspaceFolder("/a");
+        expect(keys()).toEqual(["folder", 1]);
         expect(h.contextKeys.evaluate("workbenchState != 'empty'")).toBe(true);
+
+        const folders = [
+            { path: "/a", name: "a" },
+            { path: "/b", name: "b" },
+        ];
+        h.workspace.setWorkspaceFile("/w.code-workspace", { folders });
+        expect(keys()).toEqual(["workspace", 2]);
+        // The type extension manifests compare with.
+        expect(h.contextKeys.evaluate("workspaceFolderCount == 2")).toBe(true);
+
+        h.workspace.setWorkspaceFile("/w.code-workspace", { folders: [] });
+        expect(keys()).toEqual(["workspace", 0]);
+
+        h.service.dispose();
+        h.workspace.setWorkspaceFolder("/a");
+        expect(keys()).toEqual(["workspace", 0]);
     });
 
     it("isWorkspaceTrusted agrees with workspace.isTrusted: the untrusted welcome stays hidden", () => {

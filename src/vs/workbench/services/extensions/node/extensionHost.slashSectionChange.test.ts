@@ -51,7 +51,7 @@ describe("ExtensionHost — a `js/ts.*` key added to or removed from .diode/sett
             undefined,
             watcher,
             registry,
-            { folder: folder.dir },
+            { folders: [folder.dir] },
         );
         const harness = await createExtensionTestHarness({
             extensions: [extensionFixture(ID, "readsSlashSection.cjs")],

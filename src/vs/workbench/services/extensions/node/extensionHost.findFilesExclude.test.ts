@@ -39,7 +39,7 @@ describe("ExtensionHost — findFiles and the folder's files.exclude", () => {
         const watcher = new FakeFileWatcher();
         const paths = resolveUserDataPaths({ homedir: "/never", userDataDir: userData.dir });
         const service = await loadConfiguration(paths, undefined, watcher, new ConfigurationRegistry(), {
-            folder: folder.dir,
+            folders: [folder.dir],
         });
         const harness = await createExtensionTestHarness({
             extensions: [extensionFixture("test.findsFiles", "findsFiles.cjs")],

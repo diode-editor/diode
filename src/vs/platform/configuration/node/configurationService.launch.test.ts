@@ -39,7 +39,9 @@ describe("ConfigurationService — the standalone launch section", () => {
             undefined,
             options.watcher,
             testRegistry(),
-            options.folder === undefined ? undefined : { folder: options.folder, configuration: options.configuration },
+            options.folder === undefined
+                ? undefined
+                : { folders: [options.folder], configuration: options.configuration },
         );
         return disposables.add(cfg);
     }

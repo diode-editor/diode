@@ -169,7 +169,7 @@ describe("Workbench — Preferences commands", () => {
             const file = ws.path("web.code-workspace");
             h.container
                 .get(WorkbenchComponentDIToken)
-                .openWorkspaceFile(file, { folder: ws.dir, folderName: undefined });
+                .openWorkspaceFile(file, { folders: [{ path: ws.dir, name: "ws" }] });
             h.container.get(WorkbenchContextKeysDIToken).update();
             return file;
         }

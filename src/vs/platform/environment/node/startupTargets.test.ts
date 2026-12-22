@@ -160,11 +160,7 @@ describe("workspace file through symlinks, on a real disk", () => {
         root = undefined;
     });
 
-    const reader = {
-        readText: (filePath: string) => fs.promises.readFile(filePath, "utf-8"),
-        isDirectory: (filePath: string) =>
-            Promise.resolve(fs.statSync(filePath, { throwIfNoEntry: false })?.isDirectory() === true),
-    };
+    const reader = (filePath: string): Promise<string> => fs.promises.readFile(filePath, "utf-8");
     const sameDirectory = (a: string, b: string): boolean => {
         const sa = fs.statSync(a);
         const sb = fs.statSync(b);
@@ -182,7 +178,7 @@ describe("workspace file through symlinks, on a real disk", () => {
         const targets = resolveStartupTargets(parseCliArgs(["w.code-workspace"]), () => false, cwd);
         expect(targets.workspaceFile).toBe(path.join(link, "w.code-workspace"));
         const contents = await loadWorkspaceFile(targets.workspaceFile ?? "", reader);
-        expect(contents.folder).toBe(path.join(link, "proj"));
+        expect(contents.folders).toEqual([{ path: path.join(link, "proj"), name: "proj" }]);
     });
 
     it("the file itself is a symlink: folders are relative to the link's directory, not the target's", async () => {
@@ -197,6 +193,6 @@ describe("workspace file through symlinks, on a real disk", () => {
         fs.symlinkSync(path.join(root, "configs", "w.code-workspace"), file);
 
         const contents = await loadWorkspaceFile(file, reader);
-        expect(contents.folder).toBe(path.join(root, "repo", "proj"));
+        expect(contents.folders).toEqual([{ path: path.join(root, "repo", "proj"), name: "proj" }]);
     });
 });

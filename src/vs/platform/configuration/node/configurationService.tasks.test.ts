@@ -53,7 +53,9 @@ describe("ConfigurationService — the standalone tasks section", () => {
             options.logger,
             options.watcher,
             testRegistry(),
-            options.folder === undefined ? undefined : { folder: options.folder, configuration: options.configuration },
+            options.folder === undefined
+                ? undefined
+                : { folders: [options.folder], configuration: options.configuration },
         );
         return disposables.add(cfg);
     }

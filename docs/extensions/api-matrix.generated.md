@@ -36,7 +36,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `LanguageModelTextPart` | C | 23 | 224,344,652 | needs a chat surface and a model backend |
 | `window.registerWebviewPanelSerializer` | X | 21 | 192,869,105 | webview |
 | `LanguageModelToolResult` | C | 17 | 192,817,227 | needs a chat surface and a model backend |
-| `workspace.updateWorkspaceFolders` | B | 16 | 192,384,332 | no multi-root: only an outcome of one folder is carried out |
+| `workspace.updateWorkspaceFolders` | B | 16 | 192,384,332 | only an outcome of one folder is carried out |
 | `TestRunProfileKind.Coverage` | C | 9 | 191,365,180 | coverage is not shown: no coverage view or gutter |
 | `lm.registerTool` | C | 16 | 189,583,362 | needs a chat surface and a model backend |
 | `window.registerWebviewViewProvider` | X | 41 | 182,197,706 | webview |

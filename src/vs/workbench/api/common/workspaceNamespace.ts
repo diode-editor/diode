@@ -780,7 +780,8 @@ export function createWorkspace(
         },
 
         get workspaceFolders(): readonly vscode.WorkspaceFolder[] | undefined {
-            return workspaceFolders.length === 0 ? undefined : workspaceFolders;
+            // As upstream: `undefined` is an empty window, a workspace file without folders gives an empty list.
+            return workspaceFolders.length === 0 && workspaceFile === undefined ? undefined : workspaceFolders;
         },
 
         get name(): string | undefined {

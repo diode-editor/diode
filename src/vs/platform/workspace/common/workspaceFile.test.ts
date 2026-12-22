@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
     hasWorkspaceFileExtension,
-    type IWorkspaceFileReader,
     loadWorkspaceFile,
     parseWorkspaceFile,
     WorkspaceFileError,
@@ -25,28 +24,74 @@ function failure(content: unknown): string {
     throw new Error("parse did not fail");
 }
 
-describe("parseWorkspaceFile", () => {
-    // The main scenario: workspace files sit at the monorepo root and point at it,
-    // so `"."` resolves against the FILE's directory, not the process cwd.
-    it("a relative path is resolved against the file's directory", () => {
-        expect(parse({ folders: [{ path: "." }] }).folder).toBe("/repo");
-        expect(parse({ folders: [{ path: "packages/web" }] }).folder).toBe("/repo/packages/web");
-        expect(parse({ folders: [{ path: "../other" }] }).folder).toBe("/other");
-    });
+/** The folders as `[path, name]`. */
+function folders(entries: unknown): [string, string][] {
+    return parse({ folders: entries }).folders.map((folder) => [folder.path, folder.name]);
+}
 
-    it("an absolute path is taken as is (normalized)", () => {
-        expect(parse({ folders: [{ path: "/abs/dir/" }] }).folder).toBe("/abs/dir");
+describe("parseWorkspaceFile", () => {
+    // Workspace files sit at the monorepo root and point into it, so a path
+    // resolves against the FILE's directory, not the process cwd.
+    it("a relative path is resolved against the file's directory, an absolute one is normalized", () => {
+        expect(folders([{ path: "." }, { path: "packages/web" }, { path: "../other" }, { path: "/abs/dir/" }])).toEqual(
+            [
+                ["/repo", "repo"],
+                ["/repo/packages/web", "web"],
+                ["/other", "other"],
+                ["/abs/dir", "dir"],
+            ],
+        );
     });
 
     it("a folder can be given as a file uri, as upstream allows", () => {
-        expect(parse({ folders: [{ uri: "file:///abs/my%20dir" }] }).folder).toBe("/abs/my dir");
+        expect(folders([{ uri: "file:///abs/my%20dir" }])).toEqual([["/abs/my dir", "my dir"]]);
     });
 
-    it("a folder's name is its display name; empty or non-string means no name", () => {
-        expect(parse({ folders: [{ path: ".", name: "Web" }] }).folderName).toBe("Web");
-        expect(parse({ folders: [{ path: "." }] }).folderName).toBeUndefined();
-        expect(parse({ folders: [{ path: ".", name: "" }] }).folderName).toBeUndefined();
-        expect(parse({ folders: [{ path: ".", name: 1 }] }).folderName).toBeUndefined();
+    it("path wins over uri, an empty path too", () => {
+        expect(folders([{ path: "a", uri: "file:///b" }])).toEqual([["/repo/a", "a"]]);
+        expect(folders([{ path: "", uri: "file:///b" }])).toEqual([]);
+    });
+
+    it("a folder's name is its display name; an empty one means no name", () => {
+        expect(folders([{ path: "a", name: "Web" }])).toEqual([["/repo/a", "Web"]]);
+        expect(folders([{ path: "a", name: "" }])).toEqual([["/repo/a", "a"]]);
+    });
+
+    it("of duplicates the first stays, however the path is spelled", () => {
+        expect(
+            folders([
+                { path: "a", name: "First" },
+                { path: "b" },
+                { path: "./b/../a", name: "Second" },
+                { uri: "file:///repo/a" },
+            ]),
+        ).toEqual([
+            ["/repo/a", "First"],
+            ["/repo/b", "b"],
+        ]);
+    });
+
+    it("a drive letter's case doesn't make another folder", () => {
+        expect(folders([{ path: "/D:/work" }, { path: "/d:/work" }])).toEqual([["/D:/work", "work"]]);
+    });
+
+    it("invalid entries are skipped, the rest open", () => {
+        expect(
+            folders([
+                {},
+                { path: "" },
+                { uri: "vscode-remote://host/dir" },
+                { uri: 1 },
+                { path: "named", name: 1 },
+                "..",
+                null,
+                { path: "a" },
+            ]),
+        ).toEqual([["/repo/a", "a"]]);
+    });
+
+    it("an empty list is a workspace without folders", () => {
+        expect(folders([])).toEqual([]);
     });
 
     it("JSONC: comments and a trailing comma", () => {
@@ -55,7 +100,7 @@ describe("parseWorkspaceFile", () => {
             "folders": [{ "path": "." },],
             "settings": { "editor.tabSize": 2, },
         }`;
-        expect(parse(text).folder).toBe("/repo");
+        expect(parse(text)).toEqual({ folders: [{ path: "/repo", name: "repo" }] });
     });
 
     it("broken JSON is rejected with the file path and error location", () => {
@@ -64,69 +109,40 @@ describe("parseWorkspaceFile", () => {
         );
     });
 
-    it("no folders is rejected", () => {
+    it("no folders list is rejected", () => {
         const expected = "Workspace file /repo/web.code-workspace has no folders";
         expect(failure({})).toBe(expected);
-        expect(failure({ folders: [] })).toBe(expected);
         expect(failure({ folders: "." })).toBe(expected);
         expect(failure("[]")).toBe(expected);
         expect(failure("null")).toBe(expected);
         expect(failure("1")).toBe(expected);
     });
-
-    // No multi-root: silently taking the first folder would open something other than
-    // what the user expects, so refuse with an explanation.
-    it("more than one folder is rejected as unsupported multi-root", () => {
-        expect(failure({ folders: [{ path: "a" }, { path: "b" }] })).toBe(
-            "Workspace file /repo/web.code-workspace lists 2 folders: multi-root workspaces are not supported yet, a workspace file must have exactly one folder",
-        );
-    });
-
-    it("a folder entry without path or file uri is rejected", () => {
-        const expected = 'Workspace file /repo/web.code-workspace: a folder entry must have a "path" or a file "uri"';
-        expect(failure({ folders: [{}] })).toBe(expected);
-        expect(failure({ folders: [{ path: "" }] })).toBe(expected);
-        expect(failure({ folders: [{ uri: "vscode-remote://host/dir" }] })).toBe(expected);
-        expect(failure({ folders: [{ uri: 1 }] })).toBe(expected);
-        expect(failure({ folders: ["."] })).toBe(expected);
-        expect(failure({ folders: [null] })).toBe(expected);
-    });
 });
 
 describe("loadWorkspaceFile", () => {
-    function reader(files: Record<string, string>, dirs: readonly string[]): IWorkspaceFileReader {
-        return {
-            readText: (filePath) =>
-                filePath in files ? Promise.resolve(files[filePath]) : Promise.reject(new Error("ENOENT")),
-            isDirectory: (filePath) => Promise.resolve(dirs.includes(filePath)),
-        };
+    function reader(files: Record<string, string>): (filePath: string) => Promise<string> {
+        return (filePath) =>
+            filePath in files ? Promise.resolve(files[filePath]) : Promise.reject(new Error("ENOENT"));
     }
 
-    it("reads, parses and checks that the folder exists", async () => {
-        const contents = await loadWorkspaceFile(
-            FILE,
-            reader({ [FILE]: '{ "folders": [{ "path": "." }] }' }, ["/repo"]),
-        );
-        expect(contents).toEqual({ folder: "/repo", folderName: undefined });
+    it("reads and parses the file", async () => {
+        const files = { [FILE]: '{ "folders": [{ "path": "." }, { "path": "b" }] }' };
+        await expect(loadWorkspaceFile(FILE, reader(files))).resolves.toEqual({
+            folders: [
+                { path: "/repo", name: "repo" },
+                { path: "/repo/b", name: "b" },
+            ],
+        });
     });
 
     it("missing file is rejected with its path", async () => {
-        await expect(loadWorkspaceFile(FILE, reader({}, []))).rejects.toThrow(
+        await expect(loadWorkspaceFile(FILE, reader({}))).rejects.toThrow(
             new WorkspaceFileError("Workspace file does not exist or cannot be read: /repo/web.code-workspace"),
         );
     });
 
-    it("a folder from the file missing on disk is rejected with both paths", async () => {
-        const files = { [FILE]: '{ "folders": [{ "path": "gone" }] }' };
-        await expect(loadWorkspaceFile(FILE, reader(files, ["/repo"]))).rejects.toThrow(
-            new WorkspaceFileError("Workspace folder does not exist: /repo/gone (from /repo/web.code-workspace)"),
-        );
-    });
-
     it("a parse failure is passed through as is", async () => {
-        await expect(loadWorkspaceFile(FILE, reader({ [FILE]: "{}" }, ["/repo"]))).rejects.toBeInstanceOf(
-            WorkspaceFileError,
-        );
+        await expect(loadWorkspaceFile(FILE, reader({ [FILE]: "{}" }))).rejects.toBeInstanceOf(WorkspaceFileError);
     });
 });
 

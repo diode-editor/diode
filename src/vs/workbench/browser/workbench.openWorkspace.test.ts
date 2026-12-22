@@ -16,7 +16,11 @@ describe("Workbench — Open Workspace from File", () => {
             files: {
                 "web.code-workspace": '{ "folders": [{ "path": "packages/web", "name": "Web" }] }',
                 "multi.code-workspace": '{ "folders": [{ "path": "a" }, { "path": "b" }] }',
-                "gone.code-workspace": '{ "folders": [{ "path": "nowhere" }] }',
+                "gone.code-workspace": '{ "folders": [{ "path": "nowhere", "name": "Gone" }, { "path": "a" }] }',
+                "empty.code-workspace": '{ "folders": [] }',
+                "none.code-workspace": '{ "settings": {} }',
+                "a/one.txt": "1",
+                "b/two.txt": "2",
                 "notes.txt": "x",
                 "packages/web/index.ts": "export {};\n",
             },
@@ -56,8 +60,7 @@ describe("Workbench — Open Workspace from File", () => {
                 ws.path("missing.code-workspace"),
                 `Workspace file does not exist or cannot be read: ${ws.path("missing.code-workspace")}`,
             ],
-            [ws.path("multi.code-workspace"), "multi-root workspaces are not supported yet"],
-            [ws.path("gone.code-workspace"), `Workspace folder does not exist: ${ws.path("nowhere")}`],
+            [ws.path("none.code-workspace"), `Workspace file ${ws.path("none.code-workspace")} has no folders`],
         ];
         for (const [value, message] of cases) {
             input.onQueryChange?.(value);
@@ -79,6 +82,50 @@ describe("Workbench — Open Workspace from File", () => {
         const workspace = h.container.get(IWorkspaceContextServiceDIToken).getWorkspace();
         expect(workspace.configuration?.fsPath).toBe(ws.path("web.code-workspace"));
         expect(workspace.folders.map((f) => [f.uri.fsPath, f.name])).toEqual([[ws.path("packages/web"), "Web"]]);
+    });
+
+    function folderPaths(): string[] {
+        return h.container
+            .get(IWorkspaceContextServiceDIToken)
+            .getWorkspace()
+            .folders.map((folder) => folder.uri.fsPath);
+    }
+
+    function screen(): string {
+        h.testApp.render();
+        return h.testApp.backend.screenToString();
+    }
+
+    it("a file with two folders opens both: two roots with their files in Explorer", async () => {
+        await accept("multi.code-workspace");
+
+        expect(folderPaths()).toEqual([ws.path("a"), ws.path("b")]);
+        await vi.waitFor(() => {
+            expect(screen()).toContain("one.txt");
+            expect(screen()).toContain("two.txt");
+        });
+        const lines = screen().split("\n");
+        const row = (pattern: RegExp): number => lines.findIndex((line) => pattern.test(line));
+        const rows = [row(/^│\W*a\s*│/u), row(/one\.txt/u), row(/^│\W*b\s*│/u), row(/two\.txt/u)];
+        expect(rows).toEqual([rows[0], rows[0] + 1, rows[0] + 2, rows[0] + 3]);
+        expect(rows[0]).toBeGreaterThan(0);
+    });
+
+    it("a folder missing on disk doesn't stop the window: its row is marked, the other one works", async () => {
+        await accept("gone.code-workspace");
+
+        expect(folderPaths()).toEqual([ws.path("nowhere"), ws.path("a")]);
+        await vi.waitFor(() => {
+            expect(screen()).toMatch(/^│\W*Gone\s*!/mu);
+            expect(screen()).toContain("one.txt");
+        });
+    });
+
+    it("a file with an empty folder list opens a workspace without folders", async () => {
+        await accept("empty.code-workspace");
+
+        expect(folderPaths()).toEqual([]);
+        expect(screen()).toContain("You have not yet added a");
     });
 
     it("the input hints which file is expected", () => {

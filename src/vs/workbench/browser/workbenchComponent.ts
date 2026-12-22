@@ -305,18 +305,14 @@ export class WorkbenchComponent extends Component {
         this.openWorkspaceFolder(dirPath, workspaceId);
     }
 
-    /** The folder is the one named in the file; the project identity comes from the file path. */
+    /** The folders are the ones named in the file, maybe none; the project identity comes from the file path. */
     public openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): void {
         const workspaceId = this.workspaceContext.setWorkspaceFile(filePath, contents);
-        this.explorerService.setWorkspaceRoots(
-            this.workspaceContext
-                .getWorkspace()
-                .folders.map((folder) => ({ path: folder.uri.fsPath, name: folder.name })),
-        );
-        this.openWorkspaceFolder(contents.folder, workspaceId);
+        this.explorerService.setWorkspaceRoots(contents.folders);
+        this.openWorkspaceFolder(contents.folders.at(0)?.path, workspaceId);
     }
 
-    private openWorkspaceFolder(dirPath: string, workspaceId: WorkspaceId): void {
+    private openWorkspaceFolder(dirPath: string | undefined, workspaceId: WorkspaceId): void {
         this.terminalService.setWorkingDirectory(dirPath);
         // Keyed by the workspace IDENTITY, not the folder path (resolveWorkspaceStorageDir).
         this.workbenchState.openWorkspace(workspaceId);

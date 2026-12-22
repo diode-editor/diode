@@ -48,7 +48,6 @@
     "src/vs/workbench/services/editor/browser/editorService.ts": 2,
     "src/vs/workbench/services/editor/common/editorGroupColumn.ts": 1,
     "src/vs/workbench/services/extensions/node/customers/commandsCustomer.ts": 1,
-    "src/vs/workbench/services/extensions/node/customers/configurationCustomer.ts": 1,
     "src/vs/workbench/services/extensions/node/customers/uriHandlersCustomer.ts": 1,
     "src/vs/workbench/services/extensions/node/customers/windowCustomer.ts": 3,
     "src/vs/workbench/services/extensions/node/hostWireParsers.ts": 1,

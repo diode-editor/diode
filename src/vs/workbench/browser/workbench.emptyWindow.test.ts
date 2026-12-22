@@ -9,6 +9,7 @@ import { FakeTerminalSurface } from "../../../TestUtils/FakeTerminalSurface.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { EXTENSIONS_VIEWLET_ID } from "../contrib/extensions/browser/extensionsComponent.ts";
 import { EXPLORER_VIEWLET_ID } from "../contrib/files/browser/explorerComponent.ts";
+import { ExplorerServiceDIToken } from "../contrib/files/browser/explorerService.ts";
 import { SCM_GRAPH_VIEW_ID } from "../contrib/scm/common/scmViews.ts";
 import { TerminalServiceDIToken } from "../contrib/terminal/browser/terminalService.ts";
 import type { ITerminalSessionOptions } from "../contrib/terminal/common/terminalSessionFactory.ts";
@@ -170,8 +171,61 @@ describe("Workbench — window without a workspace", () => {
         const folder = ws.path("proj");
         h.container
             .get(WorkbenchComponentDIToken)
-            .openWorkspaceFile(ws.path("proj.code-workspace"), { folder, folderName: "Project" });
+            .openWorkspaceFile(ws.path("proj.code-workspace"), { folders: [{ path: folder, name: "Project" }] });
         h.container.get(TerminalServiceDIToken).newTerminal();
         expect(terminalOptions.at(-1)?.cwd).toBe(folder);
+    });
+
+    describe("a .code-workspace without folders", () => {
+        function openEmptyWorkspace(): void {
+            h.container
+                .get(WorkbenchComponentDIToken)
+                .openWorkspaceFile(ws.path("proj.code-workspace"), { folders: [] });
+        }
+
+        it("Explorer names the workspace and says there is no folder in it, in upstream's words", () => {
+            openEmptyWorkspace();
+            const header = h.testApp.querySelector("#paneHeader-workbench-explorer-fileView");
+            expect(header?.inspectState()).toMatchObject({ title: "PROJ (WORKSPACE)" });
+            const shown = screen();
+            // The sidebar's 28 inner columns wrap the sentence.
+            expect(shown).toMatch(/You have not yet added a\s*│[^\n]*\n│ folder to the workspace\./u);
+            expect(shown).toContain("[ Open Folder ]");
+            expect(welcomeButton().getLabel()).toBe("Open Folder");
+        });
+
+        it("after a window with a folder the tree goes away, and the next folder brings it back", async () => {
+            h.workbench.setWorkspaceFolder(ws.dir);
+            await vi.waitFor(() => {
+                expect(screen()).toContain("alpha.txt");
+            });
+
+            openEmptyWorkspace();
+            expect(screen()).not.toContain("alpha.txt");
+            expect(screen()).toContain("You have not yet added a");
+            // The commands that read the tree find nothing instead of the closed folder.
+            expect(h.container.get(ExplorerServiceDIToken).getSelectedPaths()).toEqual([]);
+            expect(h.container.get(ExplorerServiceDIToken).getPasteTargetDir()).toBeNull();
+
+            h.workbench.setWorkspaceFolder(ws.dir);
+            await vi.waitFor(() => {
+                expect(screen()).toContain("alpha.txt");
+            });
+        });
+
+        it("Search and Source Control say a folder is needed, as in an empty window", () => {
+            openEmptyWorkspace();
+            h.commands.execute("workbench.view.search");
+            expect(screen()).toMatch(/Search needs an open\s*│[^\n]*\n│ folder\./u);
+            h.commands.execute("workbench.view.scm");
+            expect(screen()).toMatch(/To use source control, open│[^\n]*\n│ a folder containing a Git/u);
+        });
+
+        it("new terminals start in the process cwd, not in the previous folder", () => {
+            h.workbench.setWorkspaceFolder(ws.dir);
+            openEmptyWorkspace();
+            h.container.get(TerminalServiceDIToken).newTerminal();
+            expect(terminalOptions.at(-1)?.cwd).toBe(process.cwd());
+        });
     });
 });

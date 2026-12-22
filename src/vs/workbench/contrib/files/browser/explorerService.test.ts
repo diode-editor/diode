@@ -488,6 +488,54 @@ describe("ExplorerService — files.exclude", () => {
     });
 });
 
+describe("ExplorerService — the workspace changes while the tree is being read", () => {
+    /** A refresh that ends on `finish()`. */
+    function slowView(): { view: ReturnType<typeof fakeView>; finish: () => void } {
+        const read = Promise.withResolvers<undefined>();
+        return {
+            view: fakeView({ refresh: () => read.promise }),
+            finish: () => {
+                read.resolve(undefined);
+            },
+        };
+    }
+
+    it("the tree is detached (a workspace without folders): the refresh ends quietly", async () => {
+        const service = createService();
+        const { view, finish } = slowView();
+        service.setWorkspaceRoots([{ name: "a", path: "/a" }]);
+        service.attachView(view);
+        const refreshed = service.refresh();
+
+        service.setWorkspaceRoots([]);
+        service.attachView(null);
+        finish();
+
+        await expect(refreshed).resolves.toBeUndefined();
+        expect(view.expanded).toEqual([]);
+        service.dispose();
+    });
+
+    it("another tree took over: its roots are expanded by its own refresh, not lost to the old one", async () => {
+        const service = createService();
+        const { view: old, finish } = slowView();
+        service.setWorkspaceRoots([{ name: "a", path: "/a" }]);
+        service.attachView(old);
+        const refreshed = service.refresh();
+
+        const next = fakeView();
+        service.setWorkspaceRoots([{ name: "b", path: "/b" }]);
+        service.attachView(next);
+        finish();
+        await refreshed;
+        expect(old.expanded).toEqual([]);
+
+        await service.refresh();
+        expect(next.expanded).toEqual(["/b"]);
+        service.dispose();
+    });
+});
+
 describe("ExplorerService — workspace roots", () => {
     it("a refresh expands no row until roots are set, nor in a folder window", async () => {
         const ws = createTempWorkspace({ prefix: "diode-explorer-svc-roots-noexp-", files: { "d/x.txt": "" } });

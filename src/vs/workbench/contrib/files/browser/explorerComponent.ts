@@ -46,6 +46,15 @@ const EXPLORER_WELCOME: readonly IViewWelcomeBlock[] = [
 ];
 
 /**
+ * A `.code-workspace` without folders. Upstream's text; its button runs Add Folder to Workspace, which Diode
+ * doesn't have yet (#1455).
+ */
+const EXPLORER_WORKSPACE_WELCOME: readonly IViewWelcomeBlock[] = [
+    { kind: "text", text: "You have not yet added a folder to the workspace." },
+    ...EXPLORER_WELCOME.slice(1),
+];
+
+/**
  * Upstream `ExplorerView.title`: the workspace label; an empty window gets upstream's `EmptyView` name.
  * Upper-cased like every section title here (upstream does it in CSS).
  */
@@ -161,6 +170,14 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
         /* v8 ignore start -- defensive: onDidChangeRoot only fires from setRootPath, where the provider is (re)created */
         if (!provider) return;
         /* v8 ignore stop */
+        // A `.code-workspace` without folders. There is no way back to an empty window, so its welcome stays.
+        if (provider.roots.length === 0) {
+            this.parts = null;
+            this.explorerService.attachView(null);
+            this.viewsService.setViewPlaceholder(EXPLORER_VIEW_ID, EXPLORER_WORKSPACE_WELCOME);
+            this.viewsService.setViewBody(EXPLORER_VIEW_ID, null);
+            return;
+        }
         // The 1-column indent is inside the tree, not outer padding: the cursor highlight fills the
         // row from the panel edge. `workbench.tree.expandMode` (upstream's `expandOnlyOnTwistieClick`)
         // and `workbench.list.openMode` (upstream's `openOnSingleClick`) are read on every gesture —

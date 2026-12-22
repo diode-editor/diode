@@ -146,14 +146,15 @@ describe("createRipgrepWorkspaceScanner — real rg on fixtures", () => {
         ).resolves.toBe("*/pom.xml");
     });
 
-    it("a vanished folder is a failure, not a silent miss", async () => {
+    // A workspace file may name a folder that isn't there: Explorer marks it, extensions just find nothing in it.
+    it("a folder missing on disk has no files", async () => {
         await expect(
             createRipgrepWorkspaceScanner(config()).findFile(
                 path.join(root, "gone"),
                 ["**/*.tf"],
                 CancellationTokenNone,
             ),
-        ).rejects.toThrow(/ENOENT/);
+        ).resolves.toBeNull();
     });
 
     it("rg that cannot start (broken asset) is a failure", async () => {

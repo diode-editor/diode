@@ -89,11 +89,7 @@ import {
 } from "../platform/userDataProfile/common/userDataProfile.ts";
 import { UserDataProfilesService } from "../platform/userDataProfile/node/userDataProfilesService.ts";
 import { IWorkspaceContextServiceDIToken } from "../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
-import {
-    type IWorkspaceFileReader,
-    loadWorkspaceFile,
-    WorkspaceFileError,
-} from "../platform/workspace/common/workspaceFile.ts";
+import { loadWorkspaceFile, WorkspaceFileError } from "../platform/workspace/common/workspaceFile.ts";
 import { VSCODE_SHIM_VERSION } from "../workbench/api/common/vscodeShimVersion.ts";
 import { WorkbenchComponentDIToken } from "../workbench/browser/workbenchComponent.ts";
 import { CONFIGURATION_CONTRIBUTIONS } from "../workbench/common/configuration/configurationContributions.ts";
@@ -220,9 +216,10 @@ async function runEditor(): Promise<void> {
     let workspace: IStartupWorkspace | undefined;
     if (targets.workspaceFile !== undefined) {
         try {
-            const contents = await loadWorkspaceFile(targets.workspaceFile, nodeWorkspaceFileReader());
+            const contents = await loadWorkspaceFile(targets.workspaceFile, (filePath) =>
+                fs.promises.readFile(filePath, "utf-8"),
+            );
             workspace = { file: targets.workspaceFile, contents };
-            targets = { ...targets, folder: contents.folder };
         } catch (err) {
             if (err instanceof WorkspaceFileError) {
                 console.error(err.message);
@@ -231,6 +228,10 @@ async function runEditor(): Promise<void> {
             throw err;
         }
     }
+
+    const workspaceFolders =
+        workspace?.contents.folders.map((folder) => folder.path) ??
+        (targets.folder === undefined ? [] : [targets.folder]);
 
     // FileSink only outside packaging: gated on isPackagedRuntime(), not isSeaBinary() — self-extract is prod too, but not SEA.
     const logService = new LogService();
@@ -289,7 +290,7 @@ async function runEditor(): Promise<void> {
     });
     bootstrapLogger.info("diode starting", {
         cwd: process.cwd(),
-        folder: targets.folder,
+        folders: workspaceFolders,
         workspaceFile: workspace?.file,
         files: targets.files.length,
         profile: activeProfile.name,
@@ -353,7 +354,7 @@ async function runEditor(): Promise<void> {
         configurationLogger,
         settingsWatcher,
         configurationRegistry,
-        targets.folder === undefined ? undefined : { folder: targets.folder, configuration: workspace?.file },
+        { folders: workspaceFolders, configuration: workspace?.file },
     );
     mark("main:config-loaded");
     const userKeybindings = await loadUserKeybindings(userDataPaths.keybindingsFile, configurationLogger);
@@ -813,14 +814,6 @@ function isSameDirectory(a: string, b: string): boolean {
     const statB = fs.statSync(b, { throwIfNoEntry: false });
     if (statA === undefined || statB === undefined) return false;
     return statA.dev === statB.dev && statA.ino === statB.ino;
-}
-
-/** A function, not a const: `main()` runs before the declarations at the module bottom — a `const` would be in TDZ. */
-function nodeWorkspaceFileReader(): IWorkspaceFileReader {
-    return {
-        readText: (filePath) => fs.promises.readFile(filePath, "utf-8"),
-        isDirectory: (filePath) => Promise.resolve(isExistingDirectory(filePath)),
-    };
 }
 
 /** `load()` never rejects: a broken grammar leaves the language on the fallback, startup does not fail. */

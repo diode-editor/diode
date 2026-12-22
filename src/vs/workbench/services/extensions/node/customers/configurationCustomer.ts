@@ -1,11 +1,14 @@
-import * as path from "node:path";
-
 import { DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../../base/common/uri.ts";
 import { isOverrideKey } from "../../../../../platform/configuration/common/configurationModel.ts";
 import type { ConfigurationScope } from "../../../../../platform/configuration/common/configurationRegistry.ts";
 import type { ConfigurationTarget } from "../../../../../platform/configuration/common/iConfigurationService.ts";
-import { launchJsonPath, tasksJsonPath } from "../../../../../platform/configuration/common/workspaceSettings.ts";
+import {
+    launchJsonPath,
+    NO_FOLDER_RESOURCE_ERROR,
+    tasksJsonPath,
+} from "../../../../../platform/configuration/common/workspaceSettings.ts";
+import { findWorkspaceFolder } from "../../../../../platform/workspace/common/workspaceFolder.ts";
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import type { IWireConfigurationUpdate, WireConfigurationTarget } from "../../../../api/common/wireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
@@ -101,13 +104,24 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
                     `Unable to write to ${targetLabel(target)} because no workspace is opened. Please open a workspace first and try again.`,
                 );
             }
-            // Stryker disable next-line ConditionalExpression: without the `undefined` check parsing an empty resource doesn't land in any folder either — the branch is for the type
-            if (request.resource === undefined || !isInFolders(request.resource, folders)) {
-                throw new Error("Unable to write to Folder Settings because no resource is provided.");
+            const resource = request.resource;
+            const folder =
+                resource === undefined
+                    ? undefined
+                    : findWorkspaceFolder(
+                          folders.map((info) => ({ uri: Uri.parse(info.uri), info })),
+                          Uri.parse(resource),
+                      )?.info;
+            if (folder === undefined) throw new Error(NO_FOLDER_RESOURCE_ERROR);
+            // The service has a layer for the first folder only (#1460): another folder's value would land in its file.
+            if (folder !== folders[0]) {
+                throw new Error(
+                    `Unable to write to Folder Settings of '${folder.name}': only the settings of the first workspace folder are supported.`,
+                );
             }
         }
-        // A single folder, no resource to choose: the service itself knows where
-        // the folder settings are (for a folder window it's the same file as the workspace's).
+        // The service itself knows where the first folder's settings are (for a folder window it's the
+        // same file as the workspace's).
         await this.configuration.updateValue(key, value, target);
     }
 
@@ -137,16 +151,4 @@ function targetLabel(target: WireConfigurationTarget): string {
         case "workspaceFolder":
             return "Folder Settings";
     }
-}
-
-/** Upstream `getWorkspaceFolder(resource)`. */
-function isInFolders(resource: string, folders: readonly IWorkspaceFolderInfo[]): boolean {
-    const uri = Uri.parse(resource);
-    return folders.some((folder) => {
-        const root = Uri.parse(folder.uri);
-        if (root.scheme !== uri.scheme) return false;
-        // The folder itself yields `""` — also “inside”.
-        const relative = path.relative(root.fsPath, uri.fsPath);
-        return !relative.startsWith("..") && !path.isAbsolute(relative);
-    });
 }

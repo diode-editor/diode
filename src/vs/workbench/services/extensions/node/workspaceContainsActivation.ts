@@ -27,7 +27,9 @@ export interface IWorkspaceScanner {
     findFile(folder: string, globs: readonly string[], token: ICancellationToken): Promise<string | null>;
 }
 
-/** Cheap `exists` over all folders first, then one glob search per folder, as upstream. `null` — no match. */
+/**
+ * Cheap `exists` over all folders first, then one glob search per folder, as upstream. `null` — no match.
+ */
 export async function matchWorkspaceContains(
     scanner: IWorkspaceScanner,
     folders: readonly string[],
@@ -106,9 +108,10 @@ export function createRipgrepWorkspaceScanner(
                     if (line !== "") finish(line);
                 });
                 // Exit codes 1 (nothing) and 2 (some directories unreadable) aren't failures, as in
-                // `FileSearchEngine`. A failed spawn (no rg, no folder) is: the extension stays inactive with a reason.
+                // `FileSearchEngine`. A failed spawn is (the extension stays inactive with a reason),
+                // unless the folder is missing: a workspace may name one, and it has no files.
                 guard.onDidEnd((end) => {
-                    finish(null, end.error);
+                    finish(null, fs.existsSync(folder) ? end.error : undefined);
                 });
             });
         },

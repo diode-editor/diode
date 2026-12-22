@@ -34,6 +34,7 @@ import {
     LAUNCH_CONFIGURATION_KEY,
     LAUNCH_INVALID_CONFIGURATION_ERROR,
     launchJsonPath,
+    NO_FOLDER_RESOURCE_ERROR,
     NO_WORKSPACE_OPENED_ERROR,
     PROFILE_SCOPES,
     TASKS_CONFIGURATION_KEY,
@@ -236,7 +237,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
         return filtered;
     }
 
-    /** A list like `IWorkspace.folders`, ready for multi-root (`docs/TODO/MultiRoot.md`, stage D); for now at most one folder. */
+    /** `IWorkspace.folders`; for now only the first one has a settings layer (`docs/TODO/MultiRoot.md`, stage D). */
     public async setWorkspace(folders: readonly string[], configuration?: string): Promise<void> {
         const sources = workspaceSources(folders, configuration);
         if (sameSource(sources.workspace, this.workspaceSource) && sameSource(sources.folder, this.folderSource))
@@ -353,6 +354,8 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
             // In a folder window the folder target is the same file as the workspace one (upstream's `getConfigurationFileResource`).
             const source = target === "workspace" ? this.workspaceSource : (this.folderSource ?? this.workspaceSource);
             if (source === undefined) throw new Error(NO_WORKSPACE_OPENED_ERROR);
+            // A `.code-workspace` without folders: the workspace file must not stand in for a folder's settings.
+            if (target === "workspaceFolder" && source.section !== undefined) throw new Error(NO_FOLDER_RESOURCE_ERROR);
             const scope = this.scopes.get(key);
             const scopeError =
                 target === "workspace" ? workspaceScopeWriteError(key, scope) : folderScopeWriteError(key, scope);
@@ -419,7 +422,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
      * missing file is created by the edit itself: upstream has no default content for it.
      */
     private async updateLaunchValue(jsonPath: readonly string[], value: unknown): Promise<void> {
-        // A workspace file's own launch block comes with a folder, and the edit goes to the folder's launch.json.
+        // In a `.code-workspace` window the edit goes to the folder's launch.json; without a folder there is none.
         const launch = this.folderSource?.launch ?? this.workspaceSource?.launch;
         if (typeof launch !== "object") throw new Error(NO_WORKSPACE_OPENED_ERROR);
         await editJsonFile(launch.file, jsonPath, value, {
@@ -437,21 +440,13 @@ function workspaceSources(
     readonly workspace?: ISettingsSource;
     readonly folder?: ISettingsSource;
 } {
-    const folder = folders.at(0);
-    if (folder === undefined) return {};
-    const folderSettings = workspaceSettingsPath(path.resolve(folder));
+    const first = folders.at(0);
+    const folder = first === undefined ? undefined : folderFiles(path.resolve(first));
     const userOnly = "can be set only in User settings";
     if (configuration === undefined) {
-        return {
-            workspace: {
-                file: folderSettings,
-                section: undefined,
-                scopes: WORKSPACE_SCOPES,
-                ignoredReason: userOnly,
-                tasksFile: workspaceTasksPath(path.resolve(folder)),
-                launch: { file: workspaceLaunchPath(path.resolve(folder)) },
-            },
-        };
+        return folder === undefined
+            ? {}
+            : { workspace: { ...folder, scopes: WORKSPACE_SCOPES, ignoredReason: userOnly } };
     }
     return {
         workspace: {
@@ -462,14 +457,20 @@ function workspaceSources(
             tasksFile: undefined,
             launch: "section",
         },
-        folder: {
-            file: folderSettings,
-            section: undefined,
+        folder: folder && {
+            ...folder,
             scopes: FOLDER_SCOPES,
             ignoredReason: "cannot be applied in this workspace (set them in the workspace file)",
-            tasksFile: workspaceTasksPath(path.resolve(folder)),
-            launch: { file: workspaceLaunchPath(path.resolve(folder)) },
         },
+    };
+}
+
+function folderFiles(folder: string): Omit<ISettingsSource, "scopes" | "ignoredReason"> {
+    return {
+        file: workspaceSettingsPath(folder),
+        section: undefined,
+        tasksFile: workspaceTasksPath(folder),
+        launch: { file: workspaceLaunchPath(folder) },
     };
 }
 
@@ -546,7 +547,7 @@ export async function loadConfiguration(
     fileWatcher?: IFileWatcher,
     registry?: ConfigurationRegistry,
     /** Workspace layers are read BEFORE the first frame: the project's theme and `editor.*` apply immediately. */
-    workspace?: { readonly folder: string; readonly configuration?: string | undefined },
+    workspace?: { readonly folders: readonly string[]; readonly configuration?: string | undefined },
 ): Promise<ConfigurationService> {
     const defaultsLayer = ConfigurationModel.fromRaw(registry?.getDefaultConfiguration() ?? {});
 
@@ -573,7 +574,7 @@ export async function loadConfiguration(
         schemas: registry?.getConfigurationProperties(),
         scopes: registry?.getConfigurationScopes(),
     });
-    await service.setWorkspace(workspace === undefined ? [] : [workspace.folder], workspace?.configuration);
+    await service.setWorkspace(workspace?.folders ?? [], workspace?.configuration);
     return service;
 }
 

@@ -12,6 +12,7 @@ import type {
     WorkspaceId,
 } from "./iWorkspaceContextService.ts";
 import type { IWorkspaceFileContents } from "./workspaceFile.ts";
+import { findWorkspaceFolder } from "./workspaceFolder.ts";
 import { computeWorkspaceId } from "./workspaceId.ts";
 
 /** Token for the owner of the folder set; readers use `IWorkspaceContextServiceDIToken`, an interface without a writer. */
@@ -19,7 +20,7 @@ export const WorkspaceContextServiceDIToken = token<WorkspaceContextService>("Wo
 
 const EMPTY_WORKSPACE: IWorkspace = { id: null, folders: [] };
 
-/** There is no "Close Folder", so no transition back to `empty` either. Multi-root will extend {@link setWorkspaceFolder}: readers already look at the array. */
+/** There is no "Close Folder", so no transition back to `empty` either. */
 export class WorkspaceContextService implements IWorkspaceContextService {
     private workspace: IWorkspace = EMPTY_WORKSPACE;
     private readonly onDidChangeWorkspaceFoldersEmitter = new Emitter<void>();
@@ -35,14 +36,7 @@ export class WorkspaceContextService implements IWorkspaceContextService {
     }
 
     public getWorkspaceFolder(resource: Uri): IWorkspaceFolder | null {
-        for (const folder of this.workspace.folders) {
-            if (resource.scheme !== folder.uri.scheme) continue;
-            const base = withLowerCaseDrive(folder.uri.path);
-            const prefix = base.endsWith("/") ? base : `${base}/`;
-            const resourcePath = withLowerCaseDrive(resource.path);
-            if (resourcePath === base || resourcePath.startsWith(prefix)) return folder;
-        }
-        return null;
+        return findWorkspaceFolder(this.workspace.folders, resource) ?? null;
     }
 
     /**
@@ -71,28 +65,23 @@ export class WorkspaceContextService implements IWorkspaceContextService {
 
     /**
      * Opens a workspace from a `.code-workspace` file (already parsed by
-     * `parseWorkspaceFile`) and notifies subscribers. The identity comes from the FILE
-     * path, not the folder: two files over one directory are two projects with their own
+     * `parseWorkspaceFile`: absolute paths, no duplicates) and notifies subscribers. The identity comes
+     * from the FILE path, not the folders: two files over one directory are two projects with their own
      * stores, and both differ from the same folder opened directly.
      */
     public setWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): WorkspaceId {
         const resolvedFile = path.resolve(filePath);
-        const folder = path.resolve(contents.folder);
         const id = computeWorkspaceId(resolvedFile);
         this.workspace = {
             id,
-            folders: [{ uri: Uri.file(folder), name: contents.folderName ?? path.basename(folder), index: 0 }],
+            folders: contents.folders.map((folder, index) => ({
+                uri: Uri.file(folder.path),
+                name: folder.name,
+                index,
+            })),
             configuration: Uri.file(resolvedFile),
         };
         this.onDidChangeWorkspaceFoldersEmitter.fire();
         return id;
     }
-}
-
-/**
- * A Windows drive letter's case means nothing, and it differs in practice: `Uri.toString()` lowers it, so an
- * editor restored after a reload is `/d:/…` in a workspace opened as `/D:/…`.
- */
-function withLowerCaseDrive(uriPath: string): string {
-    return uriPath.replace(/^\/[A-Z]:/u, (drive) => drive.toLowerCase());
 }

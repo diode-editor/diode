@@ -43,7 +43,7 @@ export interface IWorkbenchStartupHost {
 
 export interface IWorkbenchStartupOptions {
     readonly targets: IStartupTargets;
-    /** Then `targets.folder` is its folder. */
+    /** The parsed `targets.workspaceFile`. */
     readonly workspace?: IStartupWorkspace;
     readonly extensions: readonly IExtension[];
     /** Reads a file of {@link extensions} by its virtual path. */
@@ -72,6 +72,7 @@ export async function startWorkbench(
     host: IWorkbenchStartupHost,
 ): Promise<void> {
     const { targets } = options;
+    const hasWorkspace = options.workspace !== undefined || targets.folder !== undefined;
     const workbench = accessor.get(WorkbenchComponentDIToken);
     const lifecycle = accessor.get(LifecycleServiceDIToken);
     const terminalEnv = accessor.get(TerminalEnvironmentServiceDIToken);
@@ -123,7 +124,7 @@ export async function startWorkbench(
         startupFiles = diffSides;
     } else if (explicitFiles.length > 0) {
         startupFiles = explicitFiles.map((f) => f.path);
-    } else if (targets.folder !== undefined) {
+    } else if (hasWorkspace) {
         startupFiles = workbench.getOpenEditorsToRestore();
     } else {
         startupFiles = [];
@@ -147,7 +148,7 @@ export async function startWorkbench(
                 .getActiveEditor()
                 ?.goToPosition(last.line - 1, (last.column ?? 1) - 1);
         }
-    } else if (targets.folder !== undefined) {
+    } else if (hasWorkspace) {
         workbench.restoreOpenEditors();
     }
     workbench.focusEditor();

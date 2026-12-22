@@ -207,7 +207,7 @@ describe("WorkspaceBasedVariableResolver", () => {
 
     it("a workspace file: its name without the extension and its directory", () => {
         const workspace = new WorkspaceContextService();
-        workspace.setWorkspaceFile("/work/conf/team.code-workspace", { folder: "/work/proj", folderName: "p" });
+        workspace.setWorkspaceFile("/work/conf/team.code-workspace", { folders: [{ path: "/work/proj", name: "p" }] });
         expect(resolve(new WorkspaceBasedVariableResolver(workspace), "$WORKSPACE_NAME|$WORKSPACE_FOLDER")).toBe(
             "team|/work/conf",
         );
