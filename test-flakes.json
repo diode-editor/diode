@@ -11,6 +11,12 @@
             "note": "waitUntil(Col 43) timed out after 5000ms in both e2e passes on ubuntu (run 51061313353, PR #1475, whose diff is folder settings): at 100 columns the status bar hides Ln, Col while the TypeScript progress is shown; main passed at the edge, 9.8 s (run 51056745204)"
         },
         {
+            "file": "src/vs/workbench/services/extensions/node/extensionHost.textDocumentContent.test.ts",
+            "test": "ExtensionHost — content providers for non-disk resources (subprocess) > declares a scheme and serves content through a reverse request",
+            "action": "retry",
+            "note": "timed out in 5000ms in Stryker's initial test run of the mutation gate (run 51117646303, PR #1477, whose diff is folder settings for extensions); the first subprocess start of the file, 1.5 s alone; green in the unit job of the same run"
+        },
+        {
             "file": "src/vs/workbench/browser/workbench.output.test.ts",
             "test": "Workbench: Output consumers that need the tab > Ctrl+S with focus in Output saves the tab instead of going to Save As",
             "action": "retry",
