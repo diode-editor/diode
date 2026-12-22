@@ -8,6 +8,7 @@ how to quit, and where your settings live.
 
 ```sh
 diode .                 # a folder
+diode web api           # several folders in one window
 diode src/app.ts        # a file (the folder stays closed)
 diode -g app.ts:42:7    # a file with the caret at line 42, column 7
 diode -d old.ts new.ts  # a diff
@@ -21,7 +22,9 @@ current directory: pick a folder from inside with the **Open Folder** button in 
 **File: Open Folder...** in the command palette (`Ctrl+K Ctrl+O`).
 
 **Add Folder to Workspace...** works in any window: with one folder open, or none, it starts an
-untitled workspace and your tabs stay. **File → Save Workspace As...** writes it to a `.code-workspace` file.
+untitled workspace and your tabs stay. So does naming several folders on the command line.
+**File → Save Workspace As...** writes it to a `.code-workspace` file. Leave an untitled workspace and Diode asks whether to
+save it; with `"window.confirmSaveUntitledWorkspace": false` it is discarded without asking.
 
 `diode --help` lists the rest: `--profile`, `--user-data-dir`, `--log`, extension management
 ([extensions](EXTENSIONS.md)).

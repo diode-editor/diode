@@ -41,7 +41,13 @@ import { createTestContainer } from "./modules/testProfile.ts";
 import type { IWorkbenchStartupHost } from "./workbenchStartup.ts";
 import { startWorkbench } from "./workbenchStartup.ts";
 
-const NO_TARGETS: IStartupTargets = { folder: undefined, workspaceFile: undefined, files: [], diff: undefined };
+const NO_TARGETS: IStartupTargets = {
+    folder: undefined,
+    folders: [],
+    workspaceFile: undefined,
+    files: [],
+    diff: undefined,
+};
 
 const MENU_EXTENSION: IExtension = {
     id: "test.menus",

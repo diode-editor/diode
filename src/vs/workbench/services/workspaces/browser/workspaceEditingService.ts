@@ -18,6 +18,7 @@ import { type IFileService, IFileServiceDIToken } from "../../../../platform/fil
 import type { IFileWatcher } from "../../../../platform/files/common/iFileWatcher.ts";
 import { IFileWatcherDIToken } from "../../../../platform/files/common/iFileWatcherDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import { type IStateService, StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
 import {
     type IUserDataProfilesService,
     IUserDataProfilesServiceDIToken,
@@ -30,9 +31,11 @@ import type {
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import {
     isSamePath,
+    isStoredWorkspace,
     isUntitledWorkspaceFile,
     type IWorkspaceFileContents,
     type IWorkspaceFileFolder,
+    newUntitledWorkspaceFile,
     parseWorkspaceFile,
     UNTITLED_WORKSPACE_NAME,
     WORKSPACE_EXTENSION,
@@ -46,8 +49,10 @@ import {
 } from "../../../../platform/workspace/common/workspaceFileFolders.ts";
 import { computeWorkspaceId, resolveWorkspaceStorageDir } from "../../../../platform/workspace/common/workspaceId.ts";
 import type { IWorkbenchContribution } from "../../../common/iWorkbenchContribution.ts";
+import { type DialogService, DialogServiceDIToken } from "../../dialogs/browser/dialogService.ts";
 import { FileDialogServiceDIToken, type IFileDialogService } from "../../dialogs/browser/fileDialogService.ts";
 import { ExtensionHostStopperDIToken, type IExtensionHostStopper } from "../../extensions/common/extensions.ts";
+import { type LifecycleService, LifecycleServiceDIToken } from "../../lifecycle/browser/lifecycleService.ts";
 import type { NotificationService } from "../../notification/browser/notificationService.ts";
 import { NotificationServiceDIToken } from "../../notification/browser/notificationService.ts";
 import {
@@ -98,6 +103,9 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         IUserDataProfilesServiceDIToken,
         IUserDataProfileServiceDIToken,
         ExtensionHostStopperDIToken,
+        LifecycleServiceDIToken,
+        DialogServiceDIToken,
+        StateServiceDIToken,
     ] as const;
 
     private readonly watch = this.register(new MutableDisposable());
@@ -119,6 +127,9 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         private readonly profiles: IUserDataProfilesService,
         private readonly profile: IUserDataProfileService,
         private readonly extensionHosts: IExtensionHostStopper,
+        lifecycle: Pick<LifecycleService, "registerShutdownVeto" | "when">,
+        private readonly dialogs: Pick<DialogService, "askToSave">,
+        private readonly state: Pick<IStateService, "discardWorkspace">,
     ) {
         super();
         this.watchWorkspaceFile();
@@ -127,6 +138,43 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
                 this.watchWorkspaceFile();
             }),
         );
+        this.register(
+            lifecycle.registerShutdownVeto(
+                (reason) => {
+                    const asks = (reason === "quit" || reason === "load") && this.untitledFile !== undefined;
+                    return asks && this.leaveWorkspace().then((left) => !left);
+                },
+                // The answer deletes the workspace: nobody may keep the window open after it.
+                { final: true },
+            ),
+        );
+        void lifecycle.when("eventually").then(() => this.deleteBrokenUntitled());
+    }
+
+    /**
+     * Upstream `saveUntitledBeforeShutdown`, also before the window itself goes on to another folder or workspace:
+     * an untitled workspace is saved or deleted. `false`: the window stays. A saved one is entered on the way, so its
+     * tabs and layout are there when it is opened again.
+     */
+    public async leaveWorkspace(): Promise<boolean> {
+        const file = this.untitledFile;
+        if (file === undefined) return true;
+        const choice = this.configuration.get("window.confirmSaveUntitledWorkspace")
+            ? await this.dialogs.askToSave({
+                  message: ["Do you want to save your workspace", "configuration as a file?"],
+                  detail: ["Save your workspace if you plan to open it again."],
+              })
+            : "dontSave";
+        if (choice === "cancel") return false;
+        if (choice === "dontSave") {
+            await this.queue.queueFor(QUEUE, () => this.discardUntitled(file));
+            return true;
+        }
+        const target = await this.pickNewWorkspacePath();
+        if (target === undefined) return false;
+        await this.saveWorkspaceAs(target);
+        // A failure has been reported, and the workspace is still untitled.
+        return this.untitledFile === undefined;
     }
 
     /** Appended to the list; a folder that is already there changes nothing. */
@@ -201,13 +249,38 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
                 await this.write(to, createStoredWorkspace(to, this.currentFolders()));
                 return;
             }
-            const isUntitled = this.workspace.getWorkspace().isUntitled === true;
+            const isUntitled = this.untitledFile !== undefined;
             await this.enter(to, relocateStoredFolders(await this.read(file), file, to, isUntitled));
         });
     }
 
     private get workspaceFile(): string | undefined {
         return this.workspace.getWorkspace().configuration?.fsPath;
+    }
+
+    private get untitledFile(): string | undefined {
+        return this.workspace.getWorkspace().isUntitled === true ? this.workspaceFile : undefined;
+    }
+
+    /** Everything that could still write to the store of the workspace stops first, or the store would come back. */
+    private async discardUntitled(file: string): Promise<void> {
+        await this.extensionHosts.stopExtensionHosts();
+        this.state.discardWorkspace();
+        await this.deleteUntitled(file);
+    }
+
+    /**
+     * Upstream `WorkspacesManagementMainService.initialize`. A directory without the file stays: another window may be
+     * just creating the workspace.
+     */
+    private async deleteBrokenUntitled(): Promise<void> {
+        const home = Uri.file(this.environment.untitledWorkspacesHome);
+        const { children } = await this.files.resolve(home).catch(() => ({ children: [] }));
+        for (const { resource } of children) {
+            const file = path.join(resource.fsPath, UNTITLED_WORKSPACE_NAME);
+            const content = await this.read(file).catch(() => undefined);
+            if (content !== undefined && !isStoredWorkspace(content)) await this.deleteUntitled(file);
+        }
     }
 
     private currentFolders(): readonly IWorkspaceFileFolder[] {
@@ -242,11 +315,9 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
     }
 
     private async enterUntitled(folders: readonly IWorkspaceFileFolder[]): Promise<void> {
-        // As upstream's ids.
-        const id = String(Date.now() + Math.round(Math.random() * 1000));
-        const home = path.join(this.environment.untitledWorkspacesHome, id);
-        await this.files.createFolder(Uri.file(home));
-        await this.createAndEnter(path.join(home, UNTITLED_WORKSPACE_NAME), folders);
+        const file = newUntitledWorkspaceFile(this.environment.untitledWorkspacesHome);
+        await this.files.createFolder(Uri.file(path.dirname(file)));
+        await this.createAndEnter(file, folders);
     }
 
     private async createAndEnter(file: string, folders: readonly IWorkspaceFileFolder[]): Promise<void> {
@@ -272,7 +343,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
      */
     private async enter(file: string, content: string): Promise<void> {
         await this.write(file, content);
-        const untitled = this.workspace.getWorkspace().isUntitled === true ? this.workspaceFile : undefined;
+        const untitled = this.untitledFile;
         await this.profiles.setProfileForWorkspace(profileWorkspaceKeyOf(file), this.profile.currentProfile);
         await this.extensionHosts.stopExtensionHosts();
         this.target.enterWorkspace(file, parseWorkspaceFile(content, file));
@@ -353,7 +424,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
     }
 
     private async write(file: string, content: string): Promise<void> {
-        await this.files.writeFile(Uri.file(file), new TextEncoder().encode(content));
+        await this.files.writeFile(Uri.file(file), new TextEncoder().encode(content), { atomic: true });
     }
 
     private reportFailure(file: string | undefined, err: Error): void {

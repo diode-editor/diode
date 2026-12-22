@@ -1,6 +1,8 @@
 import * as path from "node:path";
 
+import { distinct } from "../../../base/common/arrays.ts";
 import { splitFileQuery } from "../../../base/common/lineColumnQuery.ts";
+import { Uri } from "../../../base/common/uri.ts";
 import {
     hasWorkspaceFileExtension,
     isUntitledWorkspaceFile,
@@ -29,6 +31,8 @@ export interface IStartupDiff {
 
 export interface IStartupTargets {
     readonly folder: string | undefined;
+    /** Two or more, in the order of the arguments: they open as an untitled workspace. Empty otherwise. */
+    readonly folders: readonly string[];
     readonly workspaceFile: string | undefined;
     /** Override the saved session (like `code file.ts`). */
     readonly files: readonly IStartupFile[];
@@ -47,13 +51,20 @@ export function resolveStartupTargets(
 ): IStartupTargets {
     if (cli.diff) {
         const [original, modified] = cli.positional.map((p) => path.resolve(p));
-        return { folder: undefined, workspaceFile: undefined, files: [], diff: { original, modified } };
+        return { folder: undefined, folders: [], workspaceFile: undefined, files: [], diff: { original, modified } };
     }
 
     const parsed = cli.positional.map((raw) => parsePositional(raw, cli.goto, process.cwd()));
-    // ONLY the first positional becomes the folder, as in VS Code.
+    const directories = parsed.filter((entry) => isDirectory(entry.path));
+    const files = parsed.filter((entry) => !directories.includes(entry));
     const first = parsed.at(0);
-    const folder = first !== undefined && isDirectory(first.path) ? first.path : undefined;
+    const folders = distinct(
+        directories.map((entry) => entry.path),
+        (folder) => Uri.file(folder).toString(),
+    );
+    if (folders.length > 1) return { folder: undefined, folders, workspaceFile: undefined, files, diff: undefined };
+    // A single directory becomes the folder ONLY as the first positional; a repeated one was meant to be opened.
+    const folder = directories.length > 1 || directories.at(0) === first ? folders.at(0) : undefined;
     // Resolve against the logical cwd: the file's relative `folders` are relative to
     // the directory the user named, not to the symlink target.
     const isWorkspaceFile =
@@ -61,8 +72,7 @@ export function resolveStartupTargets(
         folder === undefined &&
         (hasWorkspaceFileExtension(first.path) || isUntitledWorkspaceFile(first.path, untitledWorkspacesHome));
     const workspaceFile = isWorkspaceFile ? parsePositional(cli.positional[0], cli.goto, logicalCwd).path : undefined;
-    const files = parsed.filter((entry) => !isDirectory(entry.path) && entry !== (isWorkspaceFile ? first : undefined));
-    return { folder, workspaceFile, files, diff: undefined };
+    return { folder, folders: [], workspaceFile, files: isWorkspaceFile ? files.slice(1) : files, diff: undefined };
 }
 
 /** Without `--goto` a colon is an ordinary file name character. */

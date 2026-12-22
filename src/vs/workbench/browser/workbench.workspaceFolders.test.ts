@@ -18,11 +18,14 @@ import { IConfigurationServiceDIToken } from "../../platform/configuration/commo
 import { IEnvironmentServiceDIToken } from "../../platform/environment/common/environment.ts";
 import { IFileServiceDIToken } from "../../platform/files/common/files.ts";
 import { IFileWatcherDIToken } from "../../platform/files/common/iFileWatcherDIToken.ts";
+import { StateServiceDIToken } from "../../platform/state/common/iStateService.ts";
 import { IUserDataProfilesServiceDIToken } from "../../platform/userDataProfile/common/userDataProfile.ts";
 import { IWorkspaceContextServiceDIToken } from "../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { loadWorkspaceFile } from "../../platform/workspace/common/workspaceFile.ts";
+import { DialogServiceDIToken } from "../services/dialogs/browser/dialogService.ts";
 import { FileDialogServiceDIToken } from "../services/dialogs/browser/fileDialogService.ts";
 import { NO_EXTENSION_HOSTS } from "../services/extensions/common/extensions.ts";
+import { LifecycleServiceDIToken } from "../services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../services/notification/browser/notificationService.ts";
 import { IUserDataProfileServiceDIToken } from "../services/userDataProfile/common/userDataProfile.ts";
 import {
@@ -346,6 +349,9 @@ describe("Workbench — folders of an open .code-workspace", () => {
             get(IUserDataProfilesServiceDIToken),
             get(IUserDataProfileServiceDIToken),
             NO_EXTENSION_HOSTS,
+            get(LifecycleServiceDIToken),
+            get(DialogServiceDIToken),
+            get(StateServiceDIToken),
         );
         expect(own.watched()).toEqual([file]);
         service.dispose();

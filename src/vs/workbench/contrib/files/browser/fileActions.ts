@@ -31,10 +31,10 @@ import { OPEN_EDITORS_VIEW_ID } from "./openEditorsView.ts";
 
 const HIDDEN_FROM_PALETTE = { menuId: MenuId.CommandPalette, when: "false" };
 
-/** Implemented by `WorkbenchComponent` (structurally); bound in `Workbench/Modules/WorkbenchModule.ts`. */
+/** The window goes on with another folder or workspace, unless the user prefers to stay in an untitled one. */
 export interface IWorkspaceFolderOpener {
-    setWorkspaceFolder(dirPath: string): void;
-    openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): void;
+    setWorkspaceFolder(dirPath: string): Promise<void>;
+    openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): Promise<void>;
 }
 
 export const WorkspaceFolderOpenerDIToken = token<IWorkspaceFolderOpener>("WorkspaceFolderOpener");
@@ -53,7 +53,7 @@ async function runOpenFolder(accessor: ServiceAccessor): Promise<void> {
         .get(FileDialogServiceDIToken)
         .showOpenDialog({ title: "Open Folder", canSelectFiles: false, canSelectFolders: true });
     const folder = picked?.at(0);
-    if (folder !== undefined) accessor.get(WorkspaceFolderOpenerDIToken).setWorkspaceFolder(folder.fsPath);
+    if (folder !== undefined) await accessor.get(WorkspaceFolderOpenerDIToken).setWorkspaceFolder(folder.fsPath);
 }
 
 async function runOpenWorkspace(accessor: ServiceAccessor): Promise<void> {
@@ -90,7 +90,7 @@ async function runOpenWorkspace(accessor: ServiceAccessor): Promise<void> {
     // Read again rather than reuse the validated copy: the open must see the file
     // as it is now (a failure here rejects the command, like any other).
     const contents = await loadWorkspaceFile(resolved, readText);
-    accessor.get(WorkspaceFolderOpenerDIToken).openWorkspaceFile(resolved, contents);
+    await accessor.get(WorkspaceFolderOpenerDIToken).openWorkspaceFile(resolved, contents);
 }
 
 /** If another process changed the file on disk, the write is blocked by an Overwrite/Cancel dialog, like VS Code's dirty-write protection. */

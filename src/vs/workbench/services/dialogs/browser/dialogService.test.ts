@@ -18,49 +18,34 @@ function makeHost() {
     return { body, testApp, service };
 }
 
-const saveCallbacks = () => ({ onSave: vi.fn(), onDontSave: vi.fn(), onCancel: vi.fn() });
-
 describe("DialogService — confirm save", () => {
-    it("show opens the dialog centered, callbacks close it", () => {
+    it("a question opens on screen, an answer closes it", async () => {
         const { testApp, service } = makeHost();
 
-        service.showConfirmSaveDialog("a.txt", saveCallbacks());
+        const answer = service.confirmSave("a.txt");
         testApp.render();
-
-        const dialog = service.getOpenConfirmSaveDialog();
-        expect(dialog).not.toBeNull();
         expect(testApp.querySelector("#confirmSaveDialog")).not.toBeNull();
+        expect(testApp.backend.screenToString()).toContain("a.txt?");
 
-        const cb = saveCallbacks();
-        service.showConfirmSaveDialog("b.txt", cb);
-        dialog!.onSave?.();
-        expect(cb.onSave).toHaveBeenCalledOnce();
+        service.getOpenConfirmSaveDialog()!.onSave?.();
+        testApp.render();
+        expect(await answer).toBe("save");
         expect(service.getOpenConfirmSaveDialog()).toBeNull();
+        expect(testApp.querySelector("#confirmSaveDialog")).toBeNull();
     });
 
-    it("showing again reuses the component and updates the file name", () => {
+    it("a new question replaces the open one", async () => {
         const { testApp, service } = makeHost();
 
-        service.showConfirmSaveDialog("first.txt", saveCallbacks());
-        const first = service.getOpenConfirmSaveDialog();
-        first!.onDontSave?.();
-
-        service.showConfirmSaveDialog("second.txt", saveCallbacks());
+        void service.confirmSave("first.txt");
+        const answer = service.askToSave({ message: ["Save the second?"], detail: ["Or not."] });
         testApp.render();
 
-        expect(service.getOpenConfirmSaveDialog()).toBe(first);
-        expect(testApp.backend.screenToString()).toContain("second.txt?");
-    });
-
-    it("onCancel closes the dialog and calls the callback", () => {
-        const { service } = makeHost();
-        const cb = saveCallbacks();
-
-        service.showConfirmSaveDialog("a.txt", cb);
-        service.getOpenConfirmSaveDialog()!.onCancel?.();
-
-        expect(cb.onCancel).toHaveBeenCalledOnce();
-        expect(service.getOpenConfirmSaveDialog()).toBeNull();
+        const screen = testApp.backend.screenToString();
+        expect(screen).toContain("! Save the second?");
+        expect(screen).not.toContain("first.txt?");
+        service.getOpenConfirmSaveDialog()!.onDontSave?.();
+        expect(await answer).toBe("dontSave");
     });
 
     it("confirmSave resolves with the user choice", async () => {
@@ -127,7 +112,7 @@ describe("DialogService — confirm", () => {
 
     it("disposing the service does not break dialogs shown earlier", () => {
         const { service } = makeHost();
-        service.showConfirmSaveDialog("a.txt", saveCallbacks());
+        void service.confirmSave("a.txt");
 
         expect(() => {
             service.dispose();

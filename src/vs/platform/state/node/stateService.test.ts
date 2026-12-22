@@ -210,6 +210,30 @@ describe("StateService", () => {
             expect(reopened.get(wsWidth)).toBe(55);
         });
 
+        it("discardWorkspace: the store of a deleted workspace never comes back, the next one is written again", () => {
+            vi.useFakeTimers();
+            try {
+                const p = paths();
+                const [deleted, next] = [computeWorkspaceId("/deleted"), computeWorkspaceId("/next")];
+                const svc = loadState(p);
+                svc.openWorkspace(deleted);
+                svc.store(wsWidth, 55);
+                svc.discardWorkspace();
+                expect(vi.getTimerCount()).toBe(0);
+                expect(svc.get(wsWidth)).toBe(55);
+                svc.store(wsWidth, 66);
+                svc.flushSync();
+                svc.openWorkspace(next);
+                expect(fs.existsSync(resolveWorkspaceStatePath(p.workspaceStorageDir, deleted))).toBe(false);
+
+                svc.store(wsWidth, 77);
+                svc.flushSync();
+                expect(fs.existsSync(resolveWorkspaceStatePath(p.workspaceStorageDir, next))).toBe(true);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
         it("persists per-project state under workspaceStorage/<workspaceId>/state.json", () => {
             const p = paths();
             // The argument is the workspace identity, not the folder path (see computeWorkspaceId).

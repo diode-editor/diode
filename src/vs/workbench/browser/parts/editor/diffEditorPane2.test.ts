@@ -496,6 +496,7 @@ describe("Workbench — diff v2", () => {
             },
             remove: () => undefined,
             enterWorkspace: () => undefined,
+            discardWorkspace: () => undefined,
             openWorkspace: () => undefined,
             flushSync: () => undefined,
             dispose: () => undefined,

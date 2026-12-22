@@ -27,7 +27,10 @@
   ([arch/Extensions.md](../arch/Extensions.md)). Из окна папки и пустого окна — следующий пункт.
 - **Безымянный воркспейс и Save Workspace As** (#1456) — Add/Remove Folder в любом окне, вход в воркспейс без
   перезагрузки: вкладки, стор, `workspaceState` и профиль переезжают
-  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Вопроса при выходе ещё нет — #1457.
+  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
+- **Вопрос при уходе из безымянного и `diode a b`** (#1457) — Save / Don't Save / Cancel при выходе и переходе в другую
+  папку или воркспейс, `window.confirmSaveUntitledWorkspace`; несколько каталогов в аргументах — безымянный воркспейс
+  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
@@ -47,7 +50,6 @@
 | Где               | Что зашито на одну папку                                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Папки             | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468)                                                               |
-| Жизненный цикл    | нет вопроса при выходе из безымянного воркспейса                                                                                                                      |
 | Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути                                                                                                 |
 | Задачи            | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается                                                                                             |
 | Терминал          | одна cwd, команда создания синхронная                                                                                                                            |
@@ -76,7 +78,7 @@
 | A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается — **сделано**                          | #1453               |
 | E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` — **сделано**                   | #1454               |
 | E    | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As                                          | #1455               |
-| E    | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b`                                                   | #1456               |
+| E    | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` — **сделано**                                     | #1456               |
 | F    | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью — **сделано**                                 | #1456               |
 | E    | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File                               | #1457               |
 | D    | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано**                                      | #1454               |

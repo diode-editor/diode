@@ -24,6 +24,9 @@ describe("UserDataProfileWorkspaceOpener", () => {
     /** Opener calls under the wrapper: `["folder", path]` or `["file", path, contents]`. */
     let opened: unknown[][];
     let logger: ILogger;
+    /** The answer about an untitled workspace the window would leave. */
+    let mayLeave: boolean;
+    let reasons: unknown[];
     /** Farewell: `true` means Cancel in "Save changes?", `"throw"` means the reload path fails. */
     let shutdown: boolean | "throw";
     const contents: IWorkspaceFileContents = { folders: [{ path: "/p", name: "p" }] };
@@ -39,6 +42,8 @@ describe("UserDataProfileWorkspaceOpener", () => {
         restarts = [];
         opened = [];
         shutdown = false;
+        mayLeave = true;
+        reasons = [];
         logger = {
             trace: vi.fn(),
             debug: vi.fn(),
@@ -66,7 +71,8 @@ describe("UserDataProfileWorkspaceOpener", () => {
             [
                 LifecycleServiceDIToken,
                 {
-                    requestShutdown: async (onProceed: () => unknown) => {
+                    requestShutdown: async (onProceed: () => unknown, reason: string) => {
+                        reasons.push(reason);
                         if (shutdown === "throw") throw new Error("boom");
                         if (!shutdown) await onProceed();
                     },
@@ -91,7 +97,9 @@ describe("UserDataProfileWorkspaceOpener", () => {
                 throw new Error("unexpected token");
             },
         } as unknown as ServiceAccessor;
-        return new UserDataProfileWorkspaceOpener(inner, profiles, { currentProfile: current }, accessor, logger);
+        return new UserDataProfileWorkspaceOpener(inner, profiles, { currentProfile: current }, accessor, logger, {
+            leaveWorkspace: () => Promise.resolve(mayLeave),
+        });
     }
 
     const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -101,7 +109,7 @@ describe("UserDataProfileWorkspaceOpener", () => {
         const dir = path.join(ws.dir, "proj");
         await profiles.setProfileForWorkspace(profileWorkspaceKeyOf(dir), work);
 
-        opener(profiles.defaultProfile).setWorkspaceFolder(dir);
+        void opener(profiles.defaultProfile).setWorkspaceFolder(dir);
         await settle();
 
         expect(restarts).toEqual([{ profile: "work", workspace: profileWorkspaceKeyOf(dir) }]);
@@ -114,7 +122,7 @@ describe("UserDataProfileWorkspaceOpener", () => {
         const dir = path.join(ws.dir, "proj");
         await profiles.setProfileForWorkspace(profileWorkspaceKeyOf(dir), work);
 
-        opener(work).setWorkspaceFolder(dir);
+        void opener(work).setWorkspaceFolder(dir);
         await settle();
 
         expect(restarts).toEqual([]);
@@ -126,7 +134,7 @@ describe("UserDataProfileWorkspaceOpener", () => {
         const work = await profiles.createNamedProfile("work");
         const dir = path.join(ws.dir, "proj");
 
-        opener(work).setWorkspaceFolder(dir);
+        void opener(work).setWorkspaceFolder(dir);
         await settle();
 
         expect(restarts).toEqual([{ profile: "Default", workspace: profileWorkspaceKeyOf(dir) }]);
@@ -138,8 +146,8 @@ describe("UserDataProfileWorkspaceOpener", () => {
         const file = path.join(ws.dir, "web.code-workspace");
         await profiles.setProfileForWorkspace(profileWorkspaceKeyOf(file), work);
 
-        opener(profiles.defaultProfile).openWorkspaceFile(file, contents);
-        opener(work).openWorkspaceFile(file, contents);
+        void opener(profiles.defaultProfile).openWorkspaceFile(file, contents);
+        void opener(work).openWorkspaceFile(file, contents);
         await settle();
 
         expect(restarts).toEqual([{ profile: "work", workspace: profileWorkspaceKeyOf(file) }]);
@@ -152,7 +160,7 @@ describe("UserDataProfileWorkspaceOpener", () => {
         await profiles.setProfileForWorkspace(profileWorkspaceKeyOf(dir), work);
         shutdown = true;
 
-        opener(profiles.defaultProfile).setWorkspaceFolder(dir);
+        void opener(profiles.defaultProfile).setWorkspaceFolder(dir);
         await settle();
 
         expect(restarts).toEqual([]);
@@ -165,11 +173,33 @@ describe("UserDataProfileWorkspaceOpener", () => {
         await profiles.setProfileForWorkspace(profileWorkspaceKeyOf(dir), work);
         shutdown = "throw";
 
-        opener(profiles.defaultProfile).setWorkspaceFolder(dir);
+        void opener(profiles.defaultProfile).setWorkspaceFolder(dir);
         await settle();
 
         expect(restarts).toEqual([]);
         expect(opened).toEqual([]);
         expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("failed"), expect.any(Error));
+    });
+
+    it("the user stays in the untitled workspace — neither a folder nor a file opens", async () => {
+        mayLeave = false;
+        const window = opener(profiles.defaultProfile);
+
+        await window.setWorkspaceFolder(path.join(ws.dir, "proj"));
+        await window.openWorkspaceFile(path.join(ws.dir, "web.code-workspace"), contents);
+
+        expect(opened).toEqual([]);
+        expect(restarts).toEqual([]);
+    });
+
+    it("a reload into another workspace is a load: the shutdown asks about the untitled one, not the opener", async () => {
+        const work = await profiles.createNamedProfile("work");
+        mayLeave = false;
+
+        await opener(work).setWorkspaceFolder(path.join(ws.dir, "proj"));
+        await settle();
+
+        expect(reasons).toEqual(["load"]);
+        expect(restarts).toHaveLength(1);
     });
 });

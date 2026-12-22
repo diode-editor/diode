@@ -1796,6 +1796,13 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "If enabled, will automatically select a color theme based on the system color mode. If the system color mode is dark, `#workbench.preferredDarkColorTheme#` is used, else `#workbench.preferredLightColorTheme#`.",
     },
     {
+        key: "window.confirmSaveUntitledWorkspace",
+        type: "boolean",
+        default: true,
+        description:
+            "Controls whether a confirmation dialog shows asking to save or discard an opened untitled workspace in the window when switching to another workspace. Disabling the confirmation dialog will always discard the untitled workspace.",
+    },
+    {
         key: "workbench.colorCustomizations",
         type: "object",
         default: {},
