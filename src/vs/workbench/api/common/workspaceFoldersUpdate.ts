@@ -1,6 +1,6 @@
 import type * as vscode from "vscode";
 
-import { distinct, equals } from "../../../base/common/arrays.ts";
+import { equals } from "../../../base/common/arrays.ts";
 import { UriUtils } from "../../../base/common/uri.ts";
 
 import { Uri } from "./vscodeTypes.ts";
@@ -70,7 +70,7 @@ export class ExtHostWorkspaceFolders {
         }
         const next: { readonly uri: Uri; readonly name: string }[] = [...current];
         next.splice(index, deleteCount, ...toAdd);
-        if (distinct(next, ({ uri }) => uri.toString()).length !== next.length) return undefined;
+        if (new Set(next.map(({ uri }) => uri.toString())).size !== next.length) return undefined;
         if (equals(next, current, (a, b) => isSameUri(a.uri, b.uri) && a.name === b.name)) return undefined;
 
         const pending = { folders: this.confirmed && reuseFolders(next, current) };
