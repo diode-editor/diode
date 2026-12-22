@@ -526,6 +526,24 @@ describe("startWorkbench", () => {
             expect(startup.testApp()?.focusedElement?.constructor.name).toBe("EditorElement");
         });
 
+        it("a .code-workspace without folders has a session of its own and restores it", async () => {
+            const a = ws.path("a.ts");
+            const file = ws.path("web.code-workspace");
+            const contents = { folders: [] };
+            const state = newState();
+            const h = createAppTestHarness({ workspaceFolder: undefined, stateService: state });
+            h.workbench.openWorkspaceFile(file, contents);
+            h.workbench.openFile(a);
+            state.flushSync();
+            h.dispose();
+            const startup = setup(newState());
+
+            await startup.run({ ...NO_TARGETS, workspaceFile: file }, [], { file, contents });
+
+            expect(startup.preloaded).toEqual([[a]]);
+            expect(openPaths(startup)).toEqual([a]);
+        });
+
         it("explicit files override the session", async () => {
             const a = ws.path("a.ts");
             const b = ws.path("b.ts");

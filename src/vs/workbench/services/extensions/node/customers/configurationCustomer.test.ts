@@ -320,6 +320,14 @@ describe("ConfigurationCustomer — configuration.update", () => {
         expect(h.service.getConfigurationData().workspace).toEqual({});
     });
 
+    it("folder target without a resource is refused with the file system root open too, though it contains everything", async () => {
+        const h = setupWrite({ folders: [{ uri: Uri.file("/").toString(), name: "", index: 0 }] });
+        await expect(h.update({ key: "t.resource", value: 3, target: "workspaceFolder" })).rejects.toThrow(
+            "Unable to write to Folder Settings because no resource is provided.",
+        );
+        expect(h.targets).toEqual([]);
+    });
+
     it.each(["t.window", "t.app", "t.machine"])("folder target: %s outside FOLDER_SCOPES — rejected", async (key) => {
         const h = setupWrite();
         await expect(

@@ -454,7 +454,6 @@ export class ViewsService implements IContextKeyContributor {
     /** What the section says while it has no body: the reason may change (no folder → a workspace without folders). */
     public setViewPlaceholder(viewId: string, placeholder: string | readonly IViewWelcomeBlock[]): void {
         const { entry, record } = this.recordOrThrow(viewId);
-        if (record.placeholder === placeholder) return;
         record.placeholder = placeholder;
         record.placeholderView = null;
         this.refreshPaneBody(entry, record);

@@ -13,6 +13,7 @@ export function findWorkspaceFolder<T extends { readonly uri: Uri }>(
         const prefix = base.endsWith("/") ? base : `${base}/`;
         if (resourcePath !== base && !resourcePath.startsWith(prefix)) continue;
         // Folders that contain one path nest, so the deepest is the longest.
+        // Stryker disable next-line EqualityOperator: two folders of one length around one resource are the same folder, and a workspace has no duplicates
         if (deepest === undefined || folder.uri.path.length > deepest.uri.path.length) deepest = folder;
     }
     return deepest;
