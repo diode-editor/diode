@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     hasWorkspaceFileExtension,
+    isUntitledWorkspaceFile,
     loadWorkspaceFile,
     parseWorkspaceFile,
     WorkspaceFileError,
@@ -28,6 +29,15 @@ function failure(content: unknown): string {
 function folders(entries: unknown): [string, string][] {
     return parse({ folders: entries }).folders.map((folder) => [folder.path, folder.name]);
 }
+
+describe("isUntitledWorkspaceFile", () => {
+    it("workspace.json of a folder right in the home; without a home no file is untitled", () => {
+        expect(isUntitledWorkspaceFile("/data/17/workspace.json", "/data")).toBe(true);
+        expect(isUntitledWorkspaceFile("/data/17/other.json", "/data")).toBe(false);
+        expect(isUntitledWorkspaceFile("/data/workspace.json", "/data")).toBe(false);
+        expect(isUntitledWorkspaceFile("/17/workspace.json", undefined)).toBe(false);
+    });
+});
 
 describe("parseWorkspaceFile", () => {
     // Workspace files sit at the monorepo root and point into it, so a path

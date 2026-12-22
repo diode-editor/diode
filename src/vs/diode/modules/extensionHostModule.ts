@@ -186,8 +186,13 @@ export function workspaceFoldersProvider(
 export function workspaceFileProvider(workspaceContext: IWorkspaceContextService): () => string | undefined {
     return () => {
         const { configuration, isUntitled } = workspaceContext.getWorkspace();
-        if (configuration === undefined || isUntitled !== true) return configuration?.toString();
-        return Uri.from({ scheme: "untitled", path: path.basename(path.dirname(configuration.fsPath)) }).toString();
+        return configuration
+            ?.with(
+                isUntitled === true
+                    ? { scheme: "untitled", authority: "", path: path.basename(path.dirname(configuration.fsPath)) }
+                    : {},
+            )
+            .toString();
     };
 }
 

@@ -49,7 +49,10 @@ export function removeStoredFolders(content: string, filePath: string, folders: 
 export function createStoredWorkspace(
     filePath: string,
     folders: readonly IWorkspaceFileFolder[],
-    options: { readonly absolute: boolean; readonly settings?: Readonly<Record<string, unknown>> | undefined },
+    options: {
+        readonly absolute?: boolean;
+        readonly settings?: Readonly<Record<string, unknown>> | undefined;
+    } = {},
 ): string {
     const stored = folders.map((folder) => ({
         ...(folder.name === path.basename(folder.path) ? {} : { name: folder.name }),

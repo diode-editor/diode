@@ -1472,7 +1472,6 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
      * included. The next event starts it again with everything that was active.
      */
     public async stop(): Promise<void> {
-        if (this.rpc === null) return;
         // Revival is armed BEFORE awaiting exit: an event arriving during shutdown starts a new spawn instead of being lost.
         const shutdown = this.shutdownSubprocess();
         this.armRevival();

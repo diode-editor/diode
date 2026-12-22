@@ -84,7 +84,7 @@ describe("createStoredWorkspace", () => {
     ];
 
     it("relative paths, a name only where it differs from the folder's own, tab-indented", () => {
-        expect(createStoredWorkspace(FILE, folders, { absolute: false })).toBe(
+        expect(createStoredWorkspace(FILE, folders)).toBe(
             '{\n\t"folders": [\n\t\t{\n\t\t\t"path": "app"\n\t\t},\n\t\t{\n\t\t\t"name": "Library",\n\t\t\t"path": "../lib"\n\t\t}\n\t]\n}',
         );
     });

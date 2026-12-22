@@ -181,7 +181,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
             inFile: async (file) => {
                 if (isSamePath(file, to)) {
                     if (await this.files.exists(target)) return;
-                    await this.write(to, createStoredWorkspace(to, this.currentFolders(), { absolute: false }));
+                    await this.write(to, createStoredWorkspace(to, this.currentFolders()));
                     return;
                 }
                 const isUntitled = this.workspace.getWorkspace().isUntitled === true;
@@ -218,8 +218,8 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         const settings: Record<string, unknown> = {};
         for (const [key, scope] of this.configurationRegistry.getConfigurationScopes()) {
             if (scope !== "window") continue;
-            const { workspace } = this.configuration.inspect(key);
-            if (workspace !== undefined) settings[key] = workspace;
+            // `undefined` where the folder does not set it: JSON leaves such a key out.
+            settings[key] = this.configuration.inspect(key).workspace;
         }
         return settings;
     }

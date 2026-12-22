@@ -178,9 +178,29 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
         expect(stopExtensionHosts).not.toHaveBeenCalled();
     });
 
+    it("empty window, Remove: nothing", async () => {
+        open();
+        await editing().removeFolders([ws.path("a")]);
+        expect(workspace().configuration).toBeUndefined();
+        expect(untitled()).toEqual([]);
+    });
+
+    it("the id of an untitled workspace is upstream's: the time plus a random part of a second", async () => {
+        open();
+        const now = vi.spyOn(Date, "now").mockReturnValue(5000);
+        const random = vi.spyOn(Math, "random").mockReturnValue(0.25);
+        try {
+            await add("a");
+        } finally {
+            now.mockRestore();
+            random.mockRestore();
+        }
+        expect(untitled()).toEqual(["5250"]);
+    });
+
     it("folder window, Remove: an untitled workspace without folders", async () => {
         open(ws.path("a"));
-        await editing().removeFolders([ws.path("a")]);
+        await editing().removeFolders([ws.path("a"), ws.path("b")]);
         expect(workspace().isUntitled).toBe(true);
         expect(folders()).toEqual([]);
         expect(stored(currentFile())).toEqual({ folders: [], settings: {} });
@@ -261,6 +281,13 @@ describe("Workbench — untitled workspace and Save Workspace As", () => {
         expect(fs.readFileSync(currentFile(), "utf-8")).toBe(before.replace("../a", "a"));
         expect(fs.readFileSync(old, "utf-8")).toBe(before);
         expect(workspace().folders.map((folder) => folder.name)).toEqual(["Front"]);
+    });
+
+    it("saved, Save As elsewhere: an absolute path the user wrote stays absolute", async () => {
+        ws.writeFile("saved/w.code-workspace", JSON.stringify({ folders: [{ path: ws.path("a") }] }));
+        await openSaved();
+        await saveAs("copy.code-workspace");
+        expect(stored(currentFile())).toEqual({ folders: [{ path: ws.path("a") }] });
     });
 
     it("saved, Save As over itself: untouched while it exists, recreated when gone, no restart", async () => {
