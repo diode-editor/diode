@@ -487,3 +487,77 @@ describe("ExplorerService — files.exclude", () => {
         ws.dispose();
     });
 });
+
+describe("ExplorerService — workspace roots", () => {
+    it("a refresh expands no row until roots are set, nor in a folder window", async () => {
+        const ws = createTempWorkspace({ prefix: "diode-explorer-svc-roots-noexp-", files: { "d/x.txt": "" } });
+        const service = createService();
+        const view = fakeView();
+        service.attachView(view);
+        await service.refresh();
+        service.setRootPath(ws.dir);
+        await service.refresh();
+        expect(view.expanded).toEqual([]);
+        service.dispose();
+        ws.dispose();
+    });
+
+    it("a missing root is marked from the top level alone, with no theme to paint it", async () => {
+        const ws = createTempWorkspace({ prefix: "diode-explorer-svc-roots-gone-", files: { "a/a.txt": "" } });
+        const service = createService();
+        service.setWorkspaceRoots([
+            { name: "A", path: ws.path("a") },
+            { name: "Gone", path: ws.path("gone") },
+        ]);
+        const provider = service.provider!;
+        const [a, gone] = await provider.getChildren();
+        expect(provider.getTreeItem(gone)).toMatchObject({ badge: "! ", labelColor: undefined });
+        expect(provider.getTreeItem(a).badge).toBeUndefined();
+        service.dispose();
+        ws.dispose();
+    });
+
+    it("reveal: the deepest root whatever the order, the first of equal ones, a collapsed root expanded", async () => {
+        const ws = createTempWorkspace({
+            prefix: "diode-explorer-svc-roots-reveal-",
+            files: { "outer/inner/f.txt": "" },
+        });
+        const target = ws.path("outer/inner/f.txt");
+        const service = createService();
+        const view = fakeView();
+        service.attachView(view);
+        const headOfReveal = async (roots: string[]): Promise<FileTreeNode> => {
+            service.setWorkspaceRoots(roots.map((root) => ({ name: root, path: ws.path(root) })));
+            view.revealed = [];
+            view.expanded = [];
+            expect(await service.revealPath(target)).toBe(true);
+            return view.revealed[0][0];
+        };
+
+        expect(await headOfReveal(["outer/inner", "outer"])).toMatchObject({ name: "outer/inner", root: 0 });
+        expect(view.expanded).toEqual([ws.path("outer/inner")]);
+        expect(await headOfReveal(["outer", "outer/inner"])).toMatchObject({ name: "outer/inner", root: 1 });
+        expect(await headOfReveal(["outer", "outer"])).toMatchObject({ name: "outer", root: 0 });
+        service.dispose();
+        ws.dispose();
+    });
+
+    it("isDirectory: a folder listed under any root", async () => {
+        const ws = createTempWorkspace({
+            prefix: "diode-explorer-svc-roots-isdir-",
+            files: { "a/a.txt": "", "b/dir/x.txt": "" },
+        });
+        const service = createService();
+        service.setWorkspaceRoots([
+            { name: "A", path: ws.path("a") },
+            { name: "B", path: ws.path("b") },
+        ]);
+        const provider = service.provider!;
+        const [rootA, rootB] = await provider.getChildren();
+        await provider.getChildren(rootA);
+        await provider.getChildren(rootB);
+        expect(service.isDirectory(ws.path("b/dir"))).toBe(true);
+        service.dispose();
+        ws.dispose();
+    });
+});

@@ -222,7 +222,7 @@ export class ExplorerService extends Disposable {
         await this.view.refresh();
         const roots = this.rootsToExpand;
         this.rootsToExpand = [];
-        if (roots.length > 0) await this.view.expandElements(roots);
+        await this.view.expandElements(roots);
     }
 
     public focus(): void {
