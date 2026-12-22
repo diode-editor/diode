@@ -328,7 +328,7 @@ describe("QuickDiffService", () => {
     ])("%s is of the file's folder", async (_key, settings, bars) => {
         const { src, originals, registry, theme } = setup();
         const folder = { uri: Uri.file("/repo"), settings: { "git.refreshDebounce": 0, ...settings } };
-        const ed = fakeEditor(FILE, "a\nX\nc");
+        const ed = fakeEditor(FILE, "a\nb\nc");
         const service = new QuickDiffService(
             { ...src.source, ...fakeSource(ed.editor).source },
             originals,
@@ -336,6 +336,8 @@ describe("QuickDiffService", () => {
             createTestConfigurationService({ "git.refreshDebounce": 5000 }, [folder]),
             theme.service,
         );
+        await settle();
+        ed.type("a\nX\nc");
         await settle();
 
         expect(ed.last).toHaveLength(bars);

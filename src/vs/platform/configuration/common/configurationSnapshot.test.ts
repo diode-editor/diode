@@ -72,10 +72,11 @@ describe("ConfigurationSnapshot — values for a folder", () => {
             uri: Uri.file(path),
             layer: ConfigurationModel.fromRaw({ "editor.tabSize": tabSize }),
         });
-        const s = new ConfigurationSnapshot([], registry.getConfigurationProperties(), [
-            folder("/a", 2),
-            folder("/b", 8),
-        ]);
+        const s = new ConfigurationSnapshot(
+            [ConfigurationModel.fromRaw(registry.getDefaultConfiguration())],
+            registry.getConfigurationProperties(),
+            [folder("/a", 2), folder("/b", 8)],
+        );
         const a = s.model({ resource: Uri.file("/a/x.ts") });
 
         expect(s.model({ resource: Uri.file("/a/y.ts") })).toBe(a);
