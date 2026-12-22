@@ -131,6 +131,20 @@ describe("Workbench — folders of an open .code-workspace", () => {
         });
     });
 
+    it("repeated commands do not push the list further right each time", async () => {
+        // The file starts on one line, so the only indentation the next command finds is the one it wrote itself.
+        await editOnDisk('{ "folders": [{ "path": "a" }] }');
+        picked = [Uri.file(ws.path("c"))];
+        await h.commands.execute("addRootFolder");
+        const once = fs.readFileSync(file, "utf-8");
+        for (let i = 0; i < 3; i++) {
+            await h.commands.execute("removeRootFolder", [ws.path("c")]);
+            await h.commands.execute("addRootFolder");
+        }
+
+        expect(fs.readFileSync(file, "utf-8")).toBe(once);
+    });
+
     it("a cancelled dialog and a folder already in the workspace write nothing", async () => {
         await h.commands.execute("addRootFolder");
         picked = [Uri.file(ws.path("b"))];
