@@ -394,6 +394,38 @@ describe("WorkspaceNamespace — folders & documents", () => {
         ]);
     });
 
+    it("[api:workspace.onDidChangeWorkspaceFolders] a folder that stays keeps its object, renamed and moved in place; the event is frozen", () => {
+        const { stub, workspace } = makeCtx();
+        const wire = (name: string, index: number, label = name) => ({ uri: `file:///${name}`, name: label, index });
+        stub.fire("workspace.initialize", {
+            configuration: {},
+            workspaceFolders: [wire("a", 0), wire("b", 1), wire("c", 2)],
+            workspaceFile: "file:///w.code-workspace",
+        });
+        const events: vscode.WorkspaceFoldersChangeEvent[] = [];
+        workspace.onDidChangeWorkspaceFolders((event) => events.push(event));
+        const before = workspace.workspaceFolders;
+        const [, b, c] = before ?? [];
+
+        stub.fire("workspace.foldersChanged", {
+            workspaceFolders: [wire("a", 0), wire("c", 1, "web"), wire("d", 2)],
+        });
+
+        const after = workspace.workspaceFolders;
+        expect(after?.map((folder) => [folder.name, folder.index])).toEqual([
+            ["a", 0],
+            ["web", 1],
+            ["d", 2],
+        ]);
+        expect(after?.[1]).toBe(c);
+        expect(before).toHaveLength(3);
+        expect(events).toHaveLength(1);
+        expect(Object.isFrozen(events[0])).toBe(true);
+        expect(events[0].added).toEqual([after?.[2]]);
+        expect(events[0].removed).toEqual([b]);
+        expect(events[0].removed[0]).toBe(b);
+    });
+
     it("[api:workspace.workspaceFolders] a .code-workspace without folders: an empty list, not undefined, as upstream", () => {
         const { stub, workspace } = makeCtx();
         stub.fire("workspace.initialize", {

@@ -1,7 +1,8 @@
 import { mark } from "../../../../base/common/performance.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
-import { ActivationKind, type IExtensionService } from "../common/extensions.ts";
+import type { IWorkspace } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { ActivationKind, type IExtensionService, keepsExtensionHost } from "../common/extensions.ts";
 
 import type { IDeclarativeExtension, IExtensionRegistrationEnv } from "./extensionRegistration.ts";
 import { toDeclarativeExtension, toExtensionRegistration } from "./extensionRegistration.ts";
@@ -17,6 +18,7 @@ export interface IExtensionActivationHost {
     activateByEvent(event: string): Promise<void>;
     activateByWorkspaceContains(): Promise<void>;
     restartForWorkspaceChange(): Promise<void>;
+    acceptWorkspaceFolders(): Promise<void>;
 }
 
 /**
@@ -27,6 +29,7 @@ export class ExtensionService implements IExtensionService {
     private readonly requested: string[] = [];
     private barrierOpen = false;
     private registered = false;
+    private workspace: IWorkspace | null = null;
     private openBarrier!: () => void;
     private readonly barrier = new Promise<void>((resolve) => {
         this.openBarrier = resolve;
@@ -56,7 +59,11 @@ export class ExtensionService implements IExtensionService {
         return this.barrier;
     }
 
-    public restartForWorkspaceChange(): Promise<void> {
+    public acceptWorkspace(workspace: IWorkspace): Promise<void> {
+        const keepsHost = keepsExtensionHost(this.workspace, workspace);
+        this.workspace = workspace;
+        // Also before the barrier: `*` may be running already, and the startup search has the old folders.
+        if (keepsHost) return this.host.acceptWorkspaceFolders();
         // Before the barrier there are neither registrations nor a process: start itself does the
         // folder pass last among the events, already against the new workspace.
         if (this.barrierOpen) return this.host.restartForWorkspaceChange();

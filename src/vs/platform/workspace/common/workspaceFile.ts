@@ -60,7 +60,7 @@ export function parseWorkspaceFile(content: string, filePath: string): IWorkspac
         const name = field(entry, "name");
         // Upstream's `isStoredWorkspaceFolder`: a falsy name counts as none, any other non-string spoils the entry.
         if (name && typeof name !== "string") continue;
-        const folder = resolveFolder(entry, path.dirname(filePath));
+        const folder = resolveStoredFolder(entry, path.dirname(filePath));
         if (folder === undefined) continue;
         valid.push({
             path: folder,
@@ -96,7 +96,7 @@ export async function loadWorkspaceFile(
  * Folder path from a `{ path }` or `{ uri }` entry (upstream's `isRawFileWorkspaceFolder` / `isRawUriWorkspaceFolder`).
  * A string `path` decides alone, even an empty one: `uri` is not a fallback for it.
  */
-function resolveFolder(entry: unknown, baseDir: string): string | undefined {
+export function resolveStoredFolder(entry: unknown, baseDir: string): string | undefined {
     const folderPath = field(entry, "path");
     if (typeof folderPath === "string") return folderPath === "" ? undefined : path.resolve(baseDir, folderPath);
     const folderUri = field(entry, "uri");

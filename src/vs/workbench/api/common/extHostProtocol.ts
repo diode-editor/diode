@@ -299,6 +299,7 @@ import type {
     IWireWindowActive,
     IWireWindowFocus,
     IWireWorkspaceEditOp,
+    IWireWorkspaceFoldersChanged,
     IWireWorkspaceInitialize,
     IWireWorkspaceSymbolProviderRegistration,
     IWireWorkspaceSymbols,
@@ -490,6 +491,8 @@ export interface IHostToSubprocess {
         /** Upstream `$setLogLevel` without a resource: the window level changed. */
         readonly "env.didChangeLogLevel": IWireEnvLogLevel;
         readonly "workspace.configurationChanged": IWireConfigurationChanged;
+        /** Upstream `$acceptWorkspaceData`: the folders changed in place, the first one is the same. */
+        readonly "workspace.foldersChanged": IWireWorkspaceFoldersChanged;
         readonly "workspace.didSaveTextDocument": IWireDidSaveParams;
         /** Upstream `$onDidRunFileOperation`. */
         readonly "workspace.didRunFileOperation": IWireFileOperationEvent;

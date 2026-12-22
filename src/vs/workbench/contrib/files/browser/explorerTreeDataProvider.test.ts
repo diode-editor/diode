@@ -12,9 +12,15 @@ class StubRoot extends Disposable {
     public readonly watched: string[] = [];
     public readonly unwatched: string[] = [];
     public resets = 0;
+    public disposed = false;
 
     public constructor(public readonly rootPath: string) {
         super();
+    }
+
+    public override dispose(): void {
+        this.disposed = true;
+        super.dispose();
     }
 
     public watchNode(node: FileTreeNode): void {
@@ -76,6 +82,38 @@ describe("ExplorerTreeDataProvider — what it hands down to each root's provide
         expect(stubs[1].watched).toEqual(["/b/d"]);
         expect(stubs[1].unwatched).toEqual(["/b/d"]);
         expect(stubs[0].watched).toEqual([]);
+        provider.dispose();
+    });
+
+    it("setRoots: a root that stays keeps its provider and its id, whatever its place and name; a removed one is disposed", () => {
+        const { provider, stubs } = composite(true);
+        const added = provider.setRoots([
+            { name: "C", path: "/c" },
+            { name: "Web", path: "/b" },
+        ]);
+        const [rootC, rootB] = provider.rootNodes ?? [];
+        expect([rootC, rootB]).toMatchObject([
+            { name: "C", path: "/c", root: 2 },
+            { name: "Web", path: "/b", root: 1 },
+        ]);
+        expect(added).toEqual([rootC]);
+        expect(stubs.map((stub) => [stub.rootPath, stub.disposed])).toEqual([
+            ["/a", true],
+            ["/b", false],
+            ["/c", false],
+        ]);
+
+        const changed: (FileTreeNode | undefined)[] = [];
+        provider.onChange = (element) => changed.push(element);
+        stubs[1].onChange?.(undefined);
+        expect(changed).toEqual([rootB]);
+
+        // The removed root's folder was still being expanded.
+        provider.watchNode({ name: "d", path: "/a/d", isDirectory: true, root: 0 });
+        expect(stubs[0].watched).toEqual([]);
+
+        // Back again: another provider and another id, so nothing of the old row is remembered.
+        expect(provider.setRoots([{ name: "A", path: "/a" }])).toMatchObject([{ root: 3 }]);
         provider.dispose();
     });
 

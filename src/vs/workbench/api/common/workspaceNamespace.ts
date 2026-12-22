@@ -122,10 +122,15 @@ interface IUntitledDocumentOptions {
     readonly encoding?: string;
 }
 
+/** Mutable: extensions keep the objects, and a folder that stays keeps its object (as upstream). */
 interface IWorkspaceFolder {
     readonly uri: Uri;
-    readonly name: string;
-    readonly index: number;
+    name: string;
+    index: number;
+}
+
+function toWorkspaceFolder(wire: IWireWorkspaceFolder): IWorkspaceFolder {
+    return { uri: Uri.parse(wire.uri), name: wire.name, index: wire.index };
 }
 
 /** The value is not validated: there is no section for an unknown language, so reads return values without it. */
@@ -377,6 +382,7 @@ export function createWorkspace(
     const onDidCloseTextDocumentEmitter = documentSync.onDidCloseEmitter;
     const onDidChangeTextDocumentEmitter = documentSync.onDidChangeEmitter;
     const onWillSaveTextDocumentEmitter = new EventEmitter<vscode.TextDocumentWillSaveEvent>();
+    const onDidChangeWorkspaceFoldersEmitter = new EventEmitter<vscode.WorkspaceFoldersChangeEvent>();
     const onDidSaveTextDocumentEmitter = new EventEmitter<vscode.TextDocument>();
 
     // Without listeners the host skips will/did-save.
@@ -438,11 +444,23 @@ export function createWorkspace(
         configStore.setData(p.configuration, p.settingIds);
         workspaceFile = typeof p.workspaceFile === "string" ? Uri.parse(p.workspaceFile) : undefined;
         userRoamingDataHome = typeof p.userRoamingDataHome === "string" ? p.userRoamingDataHome : undefined;
-        workspaceFolders = (p.workspaceFolders ?? []).map((f) => ({
-            uri: Uri.parse(f.uri),
-            name: f.name,
-            index: f.index,
-        }));
+        workspaceFolders = (p.workspaceFolders ?? []).map(toWorkspaceFolder);
+    });
+
+    // Upstream `$acceptWorkspaceData`: the difference is by uri, so a rename or a reorder fires with nothing in it.
+    rpc.handleNotification("workspace.foldersChanged", (params) => {
+        const previous = workspaceFolders;
+        workspaceFolders = params.workspaceFolders.map((wire) => {
+            const folder = toWorkspaceFolder(wire);
+            const kept = previous.find((candidate) => candidate.uri.toString() === folder.uri.toString());
+            return kept === undefined ? folder : Object.assign(kept, { name: folder.name, index: folder.index });
+        });
+        onDidChangeWorkspaceFoldersEmitter.fire(
+            Object.freeze({
+                added: workspaceFolders.filter((folder) => !previous.includes(folder)),
+                removed: previous.filter((folder) => !workspaceFolders.includes(folder)),
+            }),
+        );
     });
 
     rpc.handleNotification("workspace.configurationChanged", (params) => {
@@ -826,12 +844,10 @@ export function createWorkspace(
         onDidChangeTextDocument: onDidChangeTextDocumentEmitter.event,
         onDidCloseTextDocument: onDidCloseTextDocumentEmitter.event,
 
-        // Silent by design, as upstream outside a multi-root workspace: there it fires only on in-place changes of
-        // a WORKSPACE state (mainThreadWorkspace.ts → extHostWorkspace.ts); from EMPTY/FOLDER a change re-enters the
-        // workspace and restarts the extension host (abstractWorkspaceEditingService.ts). Single-root Diode restarts the
-        // subprocess on every folder change, so the new process reads the new `workspaceFolders` in `activate()`.
-        onDidChangeWorkspaceFolders: naiveEvent(),
-        // No multi-root (docs/TODO/MultiRoot.md): only a change that leaves a single folder is
+        // As upstream, only for changes in place of a `.code-workspace` window that keep the first folder: any other
+        // change restarts the subprocess, and the new process reads the new `workspaceFolders` in `activate()`.
+        onDidChangeWorkspaceFolders: onDidChangeWorkspaceFoldersEmitter.event,
+        // Until #1458 (docs/TODO/MultiRoot.md) only a change that leaves a single folder is
         // possible — the host opens it like Open Folder; anything else is `false` plus a toast (owner's decision).
         updateWorkspaceFolders: (
             start: number,

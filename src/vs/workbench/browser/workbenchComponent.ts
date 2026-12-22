@@ -312,6 +312,14 @@ export class WorkbenchComponent extends Component {
         this.openWorkspaceFolder(contents.folders.at(0)?.path, workspaceId);
     }
 
+    /** The open workspace file names other folders now: the tabs, the layout and the store stay. */
+    public updateWorkspaceFolders(filePath: string, contents: IWorkspaceFileContents): void {
+        this.workspaceContext.setWorkspaceFile(filePath, contents);
+        this.explorerService.updateWorkspaceRoots(contents.folders);
+        this.terminalService.setWorkingDirectory(contents.folders.at(0)?.path);
+        void this.explorerService.refresh();
+    }
+
     private openWorkspaceFolder(dirPath: string | undefined, workspaceId: WorkspaceId): void {
         this.terminalService.setWorkingDirectory(dirPath);
         // Keyed by the workspace IDENTITY, not the folder path (resolveWorkspaceStorageDir).

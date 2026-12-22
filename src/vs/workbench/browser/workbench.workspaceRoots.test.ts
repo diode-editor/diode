@@ -1,11 +1,10 @@
 import * as fs from "node:fs";
 
-import { Offset } from "@tuidom/core/common/geometryPromitives";
-import { TUIContextMenuEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
+import { rightClickTreeRow } from "../../../TestUtils/domQueries.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { ContextKeyServiceDIToken } from "../../platform/contextkey/common/contextKeyService.ts";
 import { ExplorerServiceDIToken } from "../contrib/files/browser/explorerService.ts";
@@ -64,18 +63,7 @@ describe("Explorer in a .code-workspace window — the workspace folder row", ()
     }
 
     function rightClickRow(row: number): string {
-        const element = tree();
-        element.localPosition = new Offset(0, 0);
-        element.dispatchEvent(
-            new TUIContextMenuEvent({
-                trigger: "mouse",
-                button: "right",
-                screenX: 2,
-                screenY: row,
-                localX: 2,
-                localY: row,
-            }),
-        );
+        rightClickTreeRow(tree(), row);
         return rows();
     }
 

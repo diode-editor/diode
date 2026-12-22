@@ -1,4 +1,7 @@
+import { Offset } from "@tuidom/core/common/geometryPromitives";
+import { TUIContextMenuEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { EditorTabStripElement } from "@tuidom/elements/editorgroup/editorTabStripElement";
+import type { TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
 import type { QuickPickElement } from "../vs/workbench/browser/parts/quickinput/quickPickElement.ts";
 
@@ -22,4 +25,19 @@ export function typeText(app: TestApp, text: string): void {
     for (const ch of text) {
         app.sendKey(ch);
     }
+}
+
+/** Opens the context menu of the tree's row `row`, from 0. */
+export function rightClickTreeRow<T>(tree: TreeViewElement<T>, row: number): void {
+    tree.localPosition = new Offset(0, 0);
+    tree.dispatchEvent(
+        new TUIContextMenuEvent({
+            trigger: "mouse",
+            button: "right",
+            screenX: 2,
+            screenY: row,
+            localX: 2,
+            localY: row,
+        }),
+    );
 }

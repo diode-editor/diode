@@ -2,6 +2,8 @@
     "CommandPalette": {
         "": [
             "workbench.files.action.saveAllInGroup",
+            "addRootFolder",
+            "removeRootFolder",
             "openEditors.closeAll",
             "openEditors.closeEditor",
             "workbench.action.quickOpenPreviousEditor",
@@ -318,6 +320,10 @@
             "fileOperations.cut",
             "fileOperations.paste"
         ],
+        "2_workspace": [
+            "addRootFolder",
+            "removeRootFolder"
+        ],
         "3_compare": [
             "selectForCompare",
             "compareFiles"
@@ -460,6 +466,9 @@
             "workbench.action.files.save",
             "workbench.action.files.saveAs",
             "workbench.action.files.saveAll"
+        ],
+        "3_workspace": [
+            "addRootFolder"
         ],
         "4_preferences": [
             "workbench.action.openSettings",

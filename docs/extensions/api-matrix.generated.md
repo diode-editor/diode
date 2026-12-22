@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1550 |
+| ok | 1552 |
 | A | 4 |
-| B | 93 |
+| B | 91 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 276 |
+| test | 278 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2610,7 +2610,7 @@ Proposed API or a false hit: class X when real.
 | `WorkspaceFolder.uri` | ok |  | 0 | 0 |  |
 | `WorkspaceFolderPickOptions.ignoreFocusOut` | B |  | 0 | 0 |  |
 | `WorkspaceFolderPickOptions.placeHolder` | ok |  | 0 | 0 |  |
-| `WorkspaceFoldersChangeEvent.added` | B |  | 0 | 0 |  |
-| `WorkspaceFoldersChangeEvent.removed` | B |  | 0 | 0 |  |
+| `WorkspaceFoldersChangeEvent.added` | ok | yes | 0 | 0 |  |
+| `WorkspaceFoldersChangeEvent.removed` | ok | yes | 0 | 0 |  |
 | `WorkspaceSymbolProvider.provideWorkspaceSymbols` | ok |  | 0 | 0 |  |
 | `WorkspaceSymbolProvider.resolveWorkspaceSymbol` | ok |  | 0 | 0 |  |

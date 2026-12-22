@@ -45,13 +45,11 @@ const EXPLORER_WELCOME: readonly IViewWelcomeBlock[] = [
     { kind: "button", label: "Open Folder", command: "workbench.action.files.openFolder" },
 ];
 
-/**
- * A `.code-workspace` without folders. Upstream's text; its button runs Add Folder to Workspace, which Diode
- * doesn't have yet (#1455).
- */
+/** A `.code-workspace` without folders. Upstream's text. */
 const EXPLORER_WORKSPACE_WELCOME: readonly IViewWelcomeBlock[] = [
     { kind: "text", text: "You have not yet added a folder to the workspace." },
-    ...EXPLORER_WELCOME.slice(1),
+    { kind: "text", text: "" },
+    { kind: "button", label: "Add Folder", command: "workbench.action.addRootFolder" },
 ];
 
 /**
