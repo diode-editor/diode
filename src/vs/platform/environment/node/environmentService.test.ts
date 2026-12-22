@@ -23,6 +23,7 @@ describe("createEnvironmentService", () => {
             globalStorageDir: "/home/alice/.diode/user-data/User/profiles/work/globalStorage",
             workspaceStorageDir: "/home/alice/.diode/user-data/User/profiles/work/workspaceStorage",
             secretsFile: "/home/alice/.diode/user-data/User/profiles/work/secrets.json",
+            untitledWorkspacesHome: "/home/alice/.diode/user-data/Workspaces",
         });
     });
 

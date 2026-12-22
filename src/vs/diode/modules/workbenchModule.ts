@@ -572,6 +572,10 @@ import {
 } from "../../workbench/services/editor/browser/textEditorPaneBuilder.ts";
 import { EditorGroupsServiceDIToken } from "../../workbench/services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken } from "../../workbench/services/editor/common/editorService.ts";
+import {
+    ExtensionHostStopperDIToken,
+    NO_EXTENSION_HOSTS,
+} from "../../workbench/services/extensions/common/extensions.ts";
 import { ExternalOpenerDIToken } from "../../workbench/services/externalOpener/common/iExternalOpener.ts";
 import {
     ExternalOpenerService,
@@ -751,6 +755,8 @@ export const workbenchModule: ContainerModule = (container) => {
             ),
     );
     container.bind(WorkspaceFoldersTargetDIToken, () => container.get(WorkbenchComponentDIToken));
+    // The extension host module replaces it with the extension service.
+    container.bind(ExtensionHostStopperDIToken, () => NO_EXTENSION_HOSTS);
     container.bind(WorkspaceEditingServiceDIToken, WorkspaceEditingService);
     container.bind(TextFileModelServiceDIToken, TextFileModelService);
     container.bind(TextEditorPaneBuilderDIToken, TextEditorPaneBuilder);

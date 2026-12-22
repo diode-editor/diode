@@ -11,7 +11,7 @@ import type {
     WorkbenchState,
     WorkspaceId,
 } from "./iWorkspaceContextService.ts";
-import type { IWorkspaceFileContents } from "./workspaceFile.ts";
+import { isUntitledWorkspaceFile, type IWorkspaceFileContents } from "./workspaceFile.ts";
 import { findWorkspaceFolder } from "./workspaceFolder.ts";
 import { computeWorkspaceId } from "./workspaceId.ts";
 
@@ -25,6 +25,9 @@ export class WorkspaceContextService implements IWorkspaceContextService {
     private workspace: IWorkspace = EMPTY_WORKSPACE;
     private readonly onDidChangeWorkspaceFoldersEmitter = new Emitter<void>();
     public readonly onDidChangeWorkspaceFolders = this.onDidChangeWorkspaceFoldersEmitter.event;
+
+    /** @param untitledWorkspacesHome without it no workspace counts as untitled */
+    public constructor(private readonly untitledWorkspacesHome?: string) {}
 
     public getWorkspace(): IWorkspace {
         return this.workspace;
@@ -80,6 +83,7 @@ export class WorkspaceContextService implements IWorkspaceContextService {
                 index,
             })),
             configuration: Uri.file(resolvedFile),
+            isUntitled: isUntitledWorkspaceFile(resolvedFile, this.untitledWorkspacesHome),
         };
         this.onDidChangeWorkspaceFoldersEmitter.fire();
         return id;

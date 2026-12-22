@@ -10,3 +10,11 @@ export const EMPTY_WINDOW_WORKSPACE_ID: WorkspaceId = "empty-window";
 export function computeWorkspaceId(workspacePath: string): WorkspaceId {
     return crypto.createHash("sha256").update(path.resolve(workspacePath)).digest("hex");
 }
+
+/**
+ * Takes an **id**, not a folder path: store addressing must not know what the
+ * identity is derived from (`docs/TODO/MultiRoot.md`, M8).
+ */
+export function resolveWorkspaceStorageDir(workspaceStorageDir: string, workspaceId: WorkspaceId): string {
+    return path.join(workspaceStorageDir, workspaceId);
+}

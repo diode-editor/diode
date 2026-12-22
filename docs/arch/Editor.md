@@ -233,7 +233,7 @@ Ctrl+D и родня — состояние плюс чистые функции
 | `TM_SELECTED_TEXT`/`SELECTION`, `TM_CURRENT_LINE`, `TM_CURRENT_WORD`, `TM_LINE_INDEX`/`NUMBER`, `CURSOR_INDEX`/`NUMBER` | документ и диапазон правки | слово — по `DEFAULT_WORD_REGEXP`; многострочное выделение получает доп. отступ переменной |
 | `LINE_COMMENT`, `BLOCK_COMMENT_START`, `BLOCK_COMMENT_END` | `comments` конфигурации языка документа | нет токена — дефолт |
 | `CURRENT_*` | `new Date()` при вставке | месяц, день, часы — две цифры, миллисекунды — три; имена дней и месяцев английские (эталон без языкового пакета); `CURRENT_TIMEZONE_OFFSET` — `±HH:MM`, `CURRENT_TIMEZONE_NAME` — IANA из `Intl` |
-| `WORKSPACE_NAME`, `WORKSPACE_FOLDER` | `IWorkspaceContextService` | папка — её имя и путь; `.code-workspace` — имя файла без расширения и его каталог; пустое окно — дефолт |
+| `WORKSPACE_NAME`, `WORKSPACE_FOLDER` | `IWorkspaceContextService` | папка — её имя и путь; `.code-workspace` — имя файла без расширения и его каталог (у безымянного — `workspace.json`, как у эталона); пустое окно — дефолт |
 | `RANDOM`, `RANDOM_HEX`, `UUID` | `Math.random`, `crypto.randomUUID` | шесть цифр / шесть hex с ведущими нулями, UUID v4 |
 
 Отступления: пути — `fsPath` как есть, без `~` вместо домашнего каталога (у нас нет `ILabelService` с `tildify` десктопного форматтера `file:`); комментарии — языка документа, а не языка в позиции (встроенных языков нет); `editor.multiCursorPaste` нет — всегда `spread` (дефолт эталона); `RANDOM`/`RANDOM_HEX` всегда ровно шесть знаков (эталонный `Math.random().toString().slice(-6)` изредка даёт меньше).

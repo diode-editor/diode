@@ -12,16 +12,19 @@ import { rightClickTreeRow } from "../../../TestUtils/domQueries.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { settle } from "../../../TestUtils/timing.ts";
 import { Uri } from "../../base/common/uri.ts";
-import { MenuId } from "../../platform/actions/common/menuId.ts";
-import { MenuRegistryDIToken } from "../../platform/actions/common/menuRegistry.ts";
 import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
+import { ConfigurationRegistryDIToken } from "../../platform/configuration/common/configurationRegistryDIToken.ts";
 import { IConfigurationServiceDIToken } from "../../platform/configuration/common/iConfigurationServiceDIToken.ts";
+import { IEnvironmentServiceDIToken } from "../../platform/environment/common/environment.ts";
 import { IFileServiceDIToken } from "../../platform/files/common/files.ts";
 import { IFileWatcherDIToken } from "../../platform/files/common/iFileWatcherDIToken.ts";
+import { IUserDataProfilesServiceDIToken } from "../../platform/userDataProfile/common/userDataProfile.ts";
 import { IWorkspaceContextServiceDIToken } from "../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { loadWorkspaceFile } from "../../platform/workspace/common/workspaceFile.ts";
 import { FileDialogServiceDIToken } from "../services/dialogs/browser/fileDialogService.ts";
+import { NO_EXTENSION_HOSTS } from "../services/extensions/common/extensions.ts";
 import { NotificationServiceDIToken } from "../services/notification/browser/notificationService.ts";
+import { IUserDataProfileServiceDIToken } from "../services/userDataProfile/common/userDataProfile.ts";
 import {
     WorkspaceEditingService,
     WorkspaceEditingServiceDIToken,
@@ -336,7 +339,13 @@ describe("Workbench — folders of an open .code-workspace", () => {
             get(IConfigurationServiceDIToken),
             get(NotificationServiceDIToken),
             get(CommandRegistryDIToken),
-            { updateWorkspaceFolders: vi.fn() },
+            { updateWorkspaceFolders: vi.fn(), enterWorkspace: vi.fn() },
+            get(FileDialogServiceDIToken),
+            get(IEnvironmentServiceDIToken),
+            get(ConfigurationRegistryDIToken),
+            get(IUserDataProfilesServiceDIToken),
+            get(IUserDataProfileServiceDIToken),
+            NO_EXTENSION_HOSTS,
         );
         expect(own.watched()).toEqual([file]);
         service.dispose();
@@ -371,10 +380,6 @@ describe("Workbench — folders of an open .code-workspace", () => {
 
         h.workbench.setWorkspaceFolder(ws.path("a"));
         expect(watcher.watched().filter((path) => path.endsWith(".code-workspace"))).toEqual([]);
-        // Nothing to edit in a folder window.
-        await h.container.get(WorkspaceEditingServiceDIToken).addFolder(Uri.file(ws.path("b")));
-        expect(folders()).toEqual([["a", ws.path("a")]]);
-        expect(h.container.get(NotificationServiceDIToken).isEmpty()).toBe(true);
     });
 
     it("the message about a broken file, closed without an answer, opens nothing", async () => {
@@ -419,20 +424,16 @@ describe("Workbench — folders of an open .code-workspace", () => {
         expect(folders()).toHaveLength(2);
     });
 
-    it("the palette and the File menu offer the commands only in a workspace window", () => {
-        const offered = (): string[] =>
-            h.container
-                .get(MenuRegistryDIToken)
-                .getMenuItems(MenuId.MenubarFileMenu)
-                .flatMap((item) => ("label" in item ? [item.label] : []))
-                .filter((label) => label.includes("Folder to Workspace"));
-        expect(offered()).toEqual(["Add Folder to Workspace..."]);
-        h.workbench.setWorkspaceFolder(ws.path("a"));
-        expect(offered()).toEqual([]);
-        void h.commands.execute("workbench.action.addRootFolder");
-        void h.commands.execute("addRootFolder");
+    it("Save Workspace As without extension hosts to stop: the window goes on in the copy", async () => {
+        await h.container.get(WorkspaceEditingServiceDIToken).saveWorkspaceAs(Uri.file(ws.path("copy.code-workspace")));
+        expect(h.container.get(IWorkspaceContextServiceDIToken).getWorkspace().configuration?.fsPath).toBe(
+            ws.path("copy.code-workspace"),
+        );
+    });
+
+    it("without folders there is nothing to remove: the picker does not open", async () => {
+        await editOnDisk('{ "folders": [] }');
         void h.commands.execute("workbench.action.removeRootFolder");
-        expect(showOpenDialog).not.toHaveBeenCalled();
         expect(screen()).not.toContain("Select workspace folder");
     });
 });

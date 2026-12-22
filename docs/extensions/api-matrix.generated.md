@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 280 |
+| test | 281 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2549,7 +2549,7 @@ Proposed API or a false hit: class X when real.
 | `workspace.getConfiguration` | ok | yes | 178 | 1,167,729,737 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, christian-kohler.npm-intellisense, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, shardulm94.trailing-spaces, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscjava.vscode-maven, vscode.merge-conflict, yzhang.markdown-all-in-one |
 | `workspace.getWorkspaceFolder` | ok | yes | 119 | 1,008,558,340 | biomejs.biome, bradlc.vscode-tailwindcss, timonwong.shellcheck, vscjava.vscode-maven, yzhang.markdown-all-in-one |
 | `workspace.isTrusted` | ok |  | 36 | 424,912,302 | Angular.ng-template, svelte.svelte-vscode, vscjava.vscode-maven |
-| `workspace.name` | ok |  | 12 | 187,490,842 |  |
+| `workspace.name` | ok | yes | 12 | 187,490,842 |  |
 | `workspace.notebookDocuments` | X |  | 76 | 598,185,657 |  |
 | `workspace.onDidChangeConfiguration` | ok | yes | 148 | 1,092,504,833 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, shardulm94.trailing-spaces, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscjava.vscode-maven, vscode.merge-conflict, yzhang.markdown-all-in-one |
 | `workspace.onDidChangeNotebookDocument` | X |  | 72 | 538,844,473 |  |

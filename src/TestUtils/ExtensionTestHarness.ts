@@ -12,6 +12,7 @@ import {
     bindExtensionHostToEditors,
     bindFileOperationParticipant,
     configProviderOver,
+    workspaceFileProvider,
     workspaceFoldersProvider,
 } from "../vs/diode/modules/extensionHostModule.ts";
 import type { ITextEdit } from "../vs/editor/common/core/iTextEdit.ts";
@@ -394,7 +395,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         extensionConfigurationService,
         configurationRegistry,
         () => folders,
-        () => workspaceContext.getWorkspace().configuration?.toString(),
+        workspaceFileProvider(workspaceContext),
         options.userRoamingDataHome,
     );
     const editorLayout = new EditorLayoutServiceAdapter(

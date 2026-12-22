@@ -1566,6 +1566,10 @@
   сразу поднимает новый спавн. Субпроцесса нет (или до барьера старта) — перезапускать нечего,
   остаётся проход `workspaceContains:` по новым папкам. Окно при этом не перезагружается: вкладки,
   раскладка и терминалы живут дальше.
+- **Вход в воркспейс-файл** (Add Folder из окна папки, Save Workspace As — [Configuration.md](Configuration.md#файл-воркспейса-code-workspace))
+  останавливает хост ДО смены идентичности: `IExtensionHostStopper.stopExtensionHosts()` → `ExtensionHost.stop()`.
+  Записи `workspaceState` из `deactivate()` успевают в старый стор и переезжают вместе с ним; после смены
+  идентичности хост их отбросил бы. Дальше обычная смена воркспейса: `restartForWorkspaceChange()` проигрывает журнал.
 - **Правка папок открытого `.code-workspace`** (Add/Remove Folder, правка `folders` руками) с той же первой
   папкой процесс не перезапускает — `keepsExtensionHost` (`extensions.ts`), правило эталона: перезапуск нужен
   только из-за `rootPath`. `ExtensionHost.acceptWorkspaceFolders()` обрывает идущие проходы `workspaceContains:`,

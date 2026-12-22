@@ -10,7 +10,7 @@ export default defineScenario({
     title: "Insert Line Above from the palette, then File → Revert File",
     open: [repoRoot, sampleFile],
     cols: 120,
-    rows: 24,
+    rows: 32,
     async run(editor) {
         await editor.waitForText((t) => t.includes("return greeting"));
         // The caret to the `return` line: Insert Line Above takes its indentation.

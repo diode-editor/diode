@@ -42,6 +42,8 @@ describe("Workbench — menu bar wiring", () => {
             "Save",
             "Save As...",
             "Save All",
+            "Add Folder to Workspace...",
+            "Save Workspace As...",
             "Settings",
             "Keyboard Shortcuts",
             "Keyboard Shortcuts (JSON)",

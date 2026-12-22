@@ -199,7 +199,8 @@ export class SimpleFileDialog {
             this.session = session;
 
             const doResolve = (picked: string | undefined): void => {
-                resolve(picked === undefined ? undefined : stripTrailingSeparator(picked));
+                // A typed path may go through `..`; upstream resolves it in `filePickBoxValue`.
+                resolve(picked === undefined ? undefined : stripTrailingSeparator(path.normalize(picked)));
                 session.dispose();
             };
 

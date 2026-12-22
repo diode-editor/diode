@@ -6,7 +6,7 @@ import { toDisposable } from "../../../base/common/lifecycle.ts";
 import { detectEndOfLine, EndOfLine as CoreEndOfLine } from "../../../editor/common/core/endOfLine.ts";
 import { decodeBuffer } from "../../../editor/common/model/encoding.ts";
 import type { IConfigurationOverrides } from "../../../platform/configuration/common/iConfigurationService.ts";
-import { workspaceFileLabel } from "../../../platform/workspace/common/workspaceFile.ts";
+import { UNTITLED_WORKSPACE_LABEL, workspaceFileLabel } from "../../../platform/workspace/common/workspaceFile.ts";
 import {
     excludeReaderFor,
     filesExcludeGlobs,
@@ -807,6 +807,7 @@ export function createWorkspace(
 
         get name(): string | undefined {
             // Upstream `getWorkspaceLabel`: `web.code-workspace` → `web (Workspace)`.
+            if (workspaceFile?.scheme === "untitled") return UNTITLED_WORKSPACE_LABEL;
             if (workspaceFile !== undefined) return `${workspaceFileLabel(workspaceFile.fsPath)} (Workspace)`;
             return workspaceFolders[0]?.name;
         },

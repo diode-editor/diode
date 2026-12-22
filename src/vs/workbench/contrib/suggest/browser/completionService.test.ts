@@ -254,6 +254,7 @@ function makeStateService(): IStateService {
             store.set(descriptor.key, value);
         },
         remove: () => undefined,
+        enterWorkspace: () => undefined,
         openWorkspace: () => undefined,
         flushSync: () => undefined,
         dispose: () => undefined,

@@ -8,8 +8,21 @@ export const enum ActivationKind {
     Immediate = 1,
 }
 
+/** What entering a workspace needs of the extension service; bound apart, because a window may have no extension host. */
+export interface IExtensionHostStopper {
+    /**
+     * Before the window changes its workspace identity: whatever the extensions store on shutdown still belongs to the
+     * old one. {@link IExtensionService.acceptWorkspace} starts them again.
+     */
+    stopExtensionHosts(): Promise<void>;
+}
+
+export const ExtensionHostStopperDIToken = token<IExtensionHostStopper>("ExtensionHostStopper");
+
+export const NO_EXTENSION_HOSTS: IExtensionHostStopper = { stopExtensionHosts: () => Promise.resolve() };
+
 /** Counterpart of vscode `IExtensionService`. The set is static for the window's lifetime, no change events. */
-export interface IExtensionService {
+export interface IExtensionService extends IExtensionHostStopper {
     /** User extensions first, then builtin ones. */
     readonly extensions: readonly IExtension[];
     getExtension(id: string): IExtension | undefined;

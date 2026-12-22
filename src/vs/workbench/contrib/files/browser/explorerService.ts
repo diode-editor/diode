@@ -196,10 +196,11 @@ export class ExplorerService extends Disposable {
 
     /**
      * The folders of the open workspace changed: the tree stays, with what is expanded and selected, and the added
-     * roots expand (upstream `setTreeInput`). The first folder and the last one gone change the view itself.
+     * roots expand (upstream `setTreeInput`). The first folder, the last one gone and a folder window, which has no
+     * root rows, change the view itself.
      */
     public updateWorkspaceRoots(roots: readonly IExplorerRoot[]): void {
-        if (this.provider === null || this.provider.roots.length === 0 || roots.length === 0) {
+        if (!this.provider?.rootNodes?.length || roots.length === 0) {
             this.setWorkspaceRoots(roots);
             return;
         }

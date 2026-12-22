@@ -43,6 +43,9 @@
   `IStateService.openWorkspace` принимает именно **id**, а не путь: когда «один
   проект» станет набором папок, поменяется одна функция, а не все адресующие
   места (см. [TODO/MultiRoot.md](../TODO/MultiRoot.md)).
+  `enterWorkspace(id)` — окно продолжает жить под новой идентичностью (вход в воркспейс-файл из папки, пустого
+  окна или безымянного): содержимое открытого стора целиком становится содержимым нового, что бы там ни лежало,
+  и `onDidOpenWorkspace` молчит — перечитывать нечего (`switch` с `preserveData` эталона).
   Путь файла из id резолвит `resolveWorkspaceStatePath`
   (`platform/environment/node/userDataPaths.ts`, pure).
 

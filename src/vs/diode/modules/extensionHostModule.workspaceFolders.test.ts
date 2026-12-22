@@ -9,12 +9,14 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/Tem
 import { Uri } from "../../base/common/uri.ts";
 import { IConfigurationServiceDIToken } from "../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { IFileWatcherDIToken } from "../../platform/files/common/iFileWatcherDIToken.ts";
+import { IWorkspaceContextServiceDIToken } from "../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { WorkspaceContextService } from "../../platform/workspace/common/workspaceContextService.ts";
 import { FileDialogServiceDIToken } from "../../workbench/services/dialogs/browser/fileDialogService.ts";
 import { ExtensionServiceDIToken } from "../../workbench/services/extensions/common/extensions.ts";
 import { ExtensionHostDIToken } from "../../workbench/services/extensions/node/extensionHost.ts";
 import { WorkspaceEditingServiceDIToken } from "../../workbench/services/workspaces/browser/workspaceEditingService.ts";
 
-import { extensionHostModule } from "./extensionHostModule.ts";
+import { extensionHostModule, workspaceFileProvider } from "./extensionHostModule.ts";
 
 /**
  * Who sends `workspace.foldersChanged` and on what: the real module over the workbench, up to the host's two entry
@@ -149,5 +151,25 @@ describe("extensionHostModule — folders of an open .code-workspace reach the e
         expect(log).toEqual(["restart"]);
         // The layers of the workspace that is open now stay.
         expect(setWorkspace).not.toHaveBeenCalled();
+    });
+
+    it("entering another workspace stops the host under the old one, then restarts it", async () => {
+        const context = h.container.get(IWorkspaceContextServiceDIToken);
+        vi.spyOn(h.container.get(ExtensionHostDIToken), "stop").mockImplementation(() => {
+            log.push(`stop in ${String(context.getWorkspace().configuration?.fsPath)}`);
+            return Promise.resolve();
+        });
+        await h.container.get(WorkspaceEditingServiceDIToken).saveWorkspaceAs(Uri.file(ws.path("copy.code-workspace")));
+        expect(log).toEqual([`stop in ${file}`, "restart"]);
+    });
+
+    it("extensions get the uri of the file, untitled:<id> until the workspace is saved", () => {
+        const context = new WorkspaceContextService("/data/Workspaces");
+        const workspaceFile = workspaceFileProvider(context);
+        expect(workspaceFile()).toBeUndefined();
+        context.setWorkspaceFile("/data/Workspaces/17/workspace.json", { folders: [] });
+        expect(workspaceFile()).toBe("untitled:17");
+        context.setWorkspaceFile("/repo/web.code-workspace", { folders: [] });
+        expect(workspaceFile()).toBe("file:///repo/web.code-workspace");
     });
 });

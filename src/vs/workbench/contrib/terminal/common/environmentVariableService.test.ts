@@ -31,6 +31,7 @@ function memoryState(initial: Record<string, unknown> = {}) {
             store().set(d.key, value);
         },
         remove: () => undefined,
+        enterWorkspace: () => undefined,
         openWorkspace: (id) => {
             current = id;
             opened.fire(id);

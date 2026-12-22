@@ -16,6 +16,26 @@ export function hasWorkspaceFileExtension(filePath: string): boolean {
     return path.extname(filePath) === `.${WORKSPACE_EXTENSION}`;
 }
 
+/** Upstream `UNTITLED_WORKSPACE_NAME`. */
+export const UNTITLED_WORKSPACE_NAME = "workspace.json";
+
+/** Upstream `ILabelService.getWorkspaceLabel` of an untitled workspace. */
+export const UNTITLED_WORKSPACE_LABEL = "Untitled (Workspace)";
+
+/** The file of a workspace the user has not saved yet: `<untitledWorkspacesHome>/<id>/workspace.json`. */
+export function isUntitledWorkspaceFile(filePath: string, untitledWorkspacesHome: string | undefined): boolean {
+    return (
+        untitledWorkspacesHome !== undefined &&
+        path.basename(filePath) === UNTITLED_WORKSPACE_NAME &&
+        isSamePath(path.dirname(path.dirname(filePath)), untitledWorkspacesHome)
+    );
+}
+
+/** By uri, which lowers a drive letter: `D:` and `d:` are one path. */
+export function isSamePath(a: string, b: string): boolean {
+    return Uri.file(a).toString() === Uri.file(b).toString();
+}
+
 /** Key of the settings block in a workspace file (upstream's `settings`). */
 export const WORKSPACE_FILE_SETTINGS_KEY = "settings";
 

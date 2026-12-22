@@ -2,8 +2,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { resolveWorkspaceStorageDir } from "../../../../platform/environment/node/userDataPaths.ts";
 import type { WorkspaceId } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { resolveWorkspaceStorageDir } from "../../../../platform/workspace/common/workspaceId.ts";
 
 /**
  * Supplied by the host, which owns the user-data layout, not by the subprocess. Upstream: `IEnvironment`

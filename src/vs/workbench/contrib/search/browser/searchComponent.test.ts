@@ -114,6 +114,7 @@ function fakeState(): { service: IStateService; stored: Map<string, unknown> } {
             stored.set(descriptor.key, value);
         },
         remove: () => undefined,
+        enterWorkspace: () => undefined,
         openWorkspace: (workspaceId) => {
             openWorkspaceEmitter.fire(workspaceId);
         },

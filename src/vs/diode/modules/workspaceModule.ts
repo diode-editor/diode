@@ -1,3 +1,4 @@
+import { IEnvironmentServiceDIToken } from "../../platform/environment/common/environment.ts";
 import { ITrashServiceDIToken } from "../../platform/files/common/iTrashService.ts";
 import { TrashService } from "../../platform/files/node/trashService.ts";
 import type { ContainerModule } from "../../platform/instantiation/common/diContainer.ts";
@@ -18,7 +19,10 @@ import {
  * the writer-less interface to all readers.
  */
 export const workspaceModule: ContainerModule = (container) => {
-    container.bind(WorkspaceContextServiceDIToken, () => new WorkspaceContextService());
+    container.bind(
+        WorkspaceContextServiceDIToken,
+        () => new WorkspaceContextService(container.get(IEnvironmentServiceDIToken).untitledWorkspacesHome),
+    );
     container.bind(IWorkspaceContextServiceDIToken, () => container.get(WorkspaceContextServiceDIToken));
     container.bind(UndoRedoServiceDIToken, () => new UndoRedoService());
     container.bind(ITrashServiceDIToken, () => new TrashService());

@@ -1,3 +1,5 @@
+import * as path from "node:path";
+
 import { Uri } from "../../base/common/uri.ts";
 import { LanguageConfigurationServiceDIToken } from "../../editor/common/languages/iLanguageConfigurationService.ts";
 import { LanguageServiceDIToken } from "../../editor/common/languages/iLanguageService.ts";
@@ -114,7 +116,10 @@ import {
     type IEditorGroupsService,
 } from "../../workbench/services/editor/common/editorGroupsService.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../workbench/services/editor/common/editorService.ts";
-import { ExtensionServiceDIToken } from "../../workbench/services/extensions/common/extensions.ts";
+import {
+    ExtensionHostStopperDIToken,
+    ExtensionServiceDIToken,
+} from "../../workbench/services/extensions/common/extensions.ts";
 import {
     CONFIRMED_URI_HANDLER_EXTENSION_IDS_SETTING,
     ExtensionUrlHandler,
@@ -177,6 +182,20 @@ export function workspaceFoldersProvider(
             .folders.map((folder) => ({ uri: folder.uri.toString(), name: folder.name, index: folder.index }));
 }
 
+/** Upstream `ExtHostWorkspace.workspaceFile`: the file of an untitled workspace is the editor's own, extensions get `untitled:<id>`. */
+export function workspaceFileProvider(workspaceContext: IWorkspaceContextService): () => string | undefined {
+    return () => {
+        const { configuration, isUntitled } = workspaceContext.getWorkspace();
+        return configuration
+            ?.with(
+                isUntitled === true
+                    ? { scheme: "untitled", authority: "", path: path.basename(path.dirname(configuration.fsPath)) }
+                    : {},
+            )
+            .toString();
+    };
+}
+
 export function extensionHostConfigProvider(
     configService: IConfigurationService,
     configurationRegistry: ConfigurationRegistry,
@@ -187,7 +206,7 @@ export function extensionHostConfigProvider(
         configService,
         configurationRegistry,
         workspaceFoldersProvider(workspaceContext),
-        () => workspaceContext.getWorkspace().configuration?.toString(),
+        workspaceFileProvider(workspaceContext),
         userRoamingDataHome,
     );
 }
@@ -531,6 +550,10 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
 
     // `onDebug` and the other debug activation events reach the extensions.
     container.bind(DebugExtensionActivatorDIToken, () => container.get(ExtensionServiceDIToken));
+    // Looked up when used: the workbench is built before the extension service.
+    container.bind(ExtensionHostStopperDIToken, () => ({
+        stopExtensionHosts: () => container.get(ExtensionServiceDIToken).stopExtensionHosts(),
+    }));
     container.bind(ExtensionServiceDIToken, () => {
         const logService = container.get(ILogServiceDIToken);
         const logger = logService.createLogger("extensions");

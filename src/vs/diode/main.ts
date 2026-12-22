@@ -203,7 +203,8 @@ async function runEditor(): Promise<void> {
     let targets: IStartupTargets;
     try {
         const cwd = logicalWorkingDirectory(process.env.PWD, process.cwd(), isSameDirectory);
-        targets = resolveStartupTargets(cli, isExistingDirectory, cwd);
+        const { untitledWorkspacesHome } = resolvePathsFor(cli);
+        targets = resolveStartupTargets(cli, isExistingDirectory, cwd, untitledWorkspacesHome);
     } catch (err) {
         if (err instanceof CliArgsError) {
             console.error(err.message);

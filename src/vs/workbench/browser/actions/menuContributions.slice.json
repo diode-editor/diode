@@ -468,7 +468,8 @@
             "workbench.action.files.saveAll"
         ],
         "3_workspace": [
-            "addRootFolder"
+            "addRootFolder",
+            "workbench.action.saveWorkspaceAs"
         ],
         "4_preferences": [
             "workbench.action.openSettings",
