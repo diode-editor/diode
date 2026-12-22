@@ -939,8 +939,10 @@ vsix», а не строка в таблице builtin-клиента. Сьют�
 vscode-languageserver'а форкает `execPath` с `execArgv: ["-e", <скрипт>]` — runAsNode обязан понимать
 eval-режим node, иначе расширение молча не линтит. Диагностики — push (`publishDiagnostics`, а не pull,
 как у basedpyright/ruff), quickfix по правилу (`isPreferred`), `source.fixAll.eslint` руками и через
-`editor.codeActionsOnSave`. Первый жилец middleware `workspace/configuration` — однопапочного
-`getConfiguration(section)` (scope игнорируется) хватает. `eslint.format.enable` не проверялся
+`editor.codeActionsOnSave`. Первый жилец middleware `workspace/configuration`: сервер спрашивает
+настройки каждого документа, клиент отвечает `getConfiguration("eslint", uri)`, поэтому в двух папках действуют разные
+`eslint.*` (`extensionHost.eslintLsp.folders.test.ts`, на `eslint.options`). Грабли расширения, не наши:
+`eslint.rules.customizations` сервер кэширует по id правила на все документы сразу — первая папка решает за остальные. `eslint.format.enable` не проверялся
 (формат закрыт ruff и prettier).
 
 ## Java: `redhat.java` (Eclipse JDT LS)

@@ -61,6 +61,9 @@ export interface IWireWorkspaceFolder {
 
 /** The whole new set: the subprocess computes what was added and removed. */
 export interface IWireWorkspaceFoldersChanged {
+    /** With the layers of the new set: a folder without settings changes no key, so no `configurationChanged` brings it. */
+    readonly configuration: IConfigurationData;
+    readonly settingIds: readonly string[];
     readonly workspaceFolders: readonly IWireWorkspaceFolder[];
 }
 
@@ -93,13 +96,16 @@ export type WireConfigurationTarget = "user" | "workspace" | "workspaceFolder";
 
 /**
  * `key` is the full dotted key; no `value` removes the key (`$removeConfigurationOption`).
- * `resource` is the `getConfiguration` scope: the `workspaceFolder` target finds its folder by it.
+ * `resource` and `languageId` are the `getConfiguration` scope: the `workspaceFolder` target finds its folder by the
+ * resource. `overrideInLanguage` is the last argument of `update`.
  */
 export interface IWireConfigurationUpdate {
     readonly key: string;
     readonly value?: unknown;
     readonly target?: WireConfigurationTarget;
     readonly resource?: string;
+    readonly languageId?: string;
+    readonly overrideInLanguage?: boolean;
 }
 
 export function isFiniteNumber(v: unknown): v is number {

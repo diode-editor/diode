@@ -17,6 +17,9 @@
   `launch`; чтение, запись и событие выбирают его ресурсом
   ([arch/Configuration.md](../arch/Configuration.md#настройки-каждой-папки)). Редактор, сохранение, Explorer и вотчер
   читают настройки папки своего файла.
+- **Настройки папок у расширений** (#1461) — `getConfiguration(section, scope)`, `inspect`, `update` и
+  `affectsConfiguration(section, scope)` выбирают папку по scope; настройки добавленной папки доступны к
+  `onDidChangeWorkspaceFolders` ([arch/Configuration.md](../arch/Configuration.md#настройки-каждой-папки)).
 - **Add/Remove Folder в открытом воркспейсе** (#1455) — команды в палитре, меню File и меню корня; правка `folders`
   руками подхватывается на ходу
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Первая папка та же — хост
@@ -40,7 +43,6 @@
 | Где               | Что зашито на одну папку                                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Папки             | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468)                                                               |
-| Настройки         | расширения получают слой только первой папки, их запись в настройки остальных отвергается; `getConfiguration(section, scope)` берёт из scope только язык (#1461) |
 | Жизненный цикл    | Add Folder из окна папки и пустого окна нет; `updateWorkspaceFolders` не правит `folders` файла                                                                  |
 | Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути                                                                                                 |
 | Задачи            | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается                                                                                             |
@@ -74,7 +76,7 @@
 | F    | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью                                               | #1456               |
 | E    | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File                               | #1457               |
 | D    | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано**                                      | #1454               |
-| D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update`                           | #1460               |
+| D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update` — **сделано**            | #1460               |
 | C, H | [#1462](https://github.com/diode-editor/diode/issues/1462) | подписи «папка • путь», выбор папки, Open Folder Settings                        | #1454               |
 | C    | [#1463](https://github.com/diode-editor/diode/issues/1463) | поиск по всем папкам                                                             | #1460               |
 | C    | [#1464](https://github.com/diode-editor/diode/issues/1464) | Quick Open по всем папкам                                                        | #1460, #1462        |

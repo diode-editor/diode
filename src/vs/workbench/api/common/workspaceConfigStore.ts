@@ -1,11 +1,20 @@
-import { diffOverrideIdentifiers } from "../../../platform/configuration/common/configurationChangeEvent.ts";
+import { Uri } from "../../../base/common/uri.ts";
+import {
+    diffOverrideIdentifiers,
+    valuesEqual,
+} from "../../../platform/configuration/common/configurationChangeEvent.ts";
 import { ConfigurationModel, isOverrideKey } from "../../../platform/configuration/common/configurationModel.ts";
+import type {
+    IConfigurationData,
+    IConfigurationOverrides,
+} from "../../../platform/configuration/common/iConfigurationService.ts";
+import { findWorkspaceFolder } from "../../../platform/workspace/common/workspaceFolder.ts";
 
 /**
- * `get` is synchronous in extensions, so main-process layers arrive via push
- * rather than RPC-per-get, and are merged by the same {@link ConfigurationModel}.
- * `workspaceFolder` is a single layer instead of upstream `folders`: we have one folder.
- * No `language-overridable` filter — the subprocess does not know the core schemas.
+ * `get` is synchronous in extensions, so main-process layers arrive via push rather than RPC-per-get, the layers of
+ * all folders at once, and are merged by the same {@link ConfigurationModel}. Not by the core's
+ * `ConfigurationSnapshot`: it brings the schema validation along, and the subprocess does not know the core schemas —
+ * the values come as written, without a `language-overridable` filter.
  */
 
 export interface IConfigInspectResult {
@@ -13,71 +22,113 @@ export interface IConfigInspectResult {
     readonly defaultValue: unknown;
     readonly globalValue: unknown;
     readonly workspaceValue: unknown;
+    /** Of the folder the resource is in; without a resource there is none (as upstream). */
     readonly workspaceFolderValue: unknown;
     readonly value: unknown;
+}
+
+/** What {@link WorkspaceConfigStore.setData} replaced. */
+export interface IConfigDataChange {
+    /** The `[lang]` keys whose section changed for some folder or outside them: upstream counts them among the event's keys. */
+    readonly languageKeys: readonly string[];
+    /** Whether the value read with `overrides` differs between the old data and the new. */
+    valueChanged(dottedKey: string, overrides: IConfigurationOverrides): boolean;
+}
+
+interface IFolderLayer {
+    readonly uri: Uri;
+    readonly layer: ConfigurationModel;
+}
+
+/** The merged layers of one push; those of a folder are merged when its resource is first read. */
+class MergedLayers {
+    private readonly folderModels = new Map<IFolderLayer, ConfigurationModel>();
+
+    public constructor(
+        private readonly shared: ConfigurationModel,
+        private readonly folders: readonly IFolderLayer[],
+    ) {}
+
+    public model({ resource, overrideIdentifier }: IConfigurationOverrides = {}): ConfigurationModel {
+        const folder = this.folderOf(resource);
+        const model = folder === undefined ? this.shared : this.folderModel(folder);
+        return overrideIdentifier === undefined ? model : model.override(overrideIdentifier);
+    }
+
+    public folderOf(resource: Uri | undefined): IFolderLayer | undefined {
+        return resource === undefined ? undefined : findWorkspaceFolder(this.folders, resource);
+    }
+
+    /** The model outside the folders and the one of each folder. */
+    public scopes(): IConfigurationOverrides[] {
+        return [{}, ...this.folders.map(({ uri }) => ({ resource: uri }))];
+    }
+
+    private folderModel(folder: IFolderLayer): ConfigurationModel {
+        let model = this.folderModels.get(folder);
+        if (model === undefined) {
+            model = ConfigurationModel.merge(this.shared, folder.layer);
+            this.folderModels.set(folder, model);
+        }
+        return model;
+    }
 }
 
 export class WorkspaceConfigStore {
     private defaults = ConfigurationModel.EMPTY;
     private user = ConfigurationModel.EMPTY;
     private workspace = ConfigurationModel.EMPTY;
-    private workspaceFolder = ConfigurationModel.EMPTY;
-    private merged = ConfigurationModel.EMPTY;
+    private merged = new MergedLayers(ConfigurationModel.EMPTY, []);
     private settingIds: ReadonlySet<unknown> = new Set();
 
-    /**
-     * Anything that is not an object becomes an empty layer, and anything but an array no ids.
-     * Returns the `[lang]` keys whose section changed: upstream counts them among the event's keys.
-     */
-    public setData(data: unknown, settingIds?: unknown): string[] {
+    /** Anything that is not an object becomes an empty layer, and anything but an array no ids and no folders. */
+    public setData(data: unknown, settingIds?: unknown): IConfigDataChange {
         const before = this.merged;
         this.settingIds = new Set<unknown>(Array.isArray(settingIds) ? settingIds : undefined);
-        const layers = isPlainObject(data) ? data : {};
+        const layers: Partial<Record<keyof IConfigurationData, unknown>> = isPlainObject(data) ? data : {};
         this.defaults = ConfigurationModel.fromRaw(layers.defaults);
         this.user = ConfigurationModel.fromRaw(layers.user);
         this.workspace = ConfigurationModel.fromRaw(layers.workspace);
-        this.workspaceFolder = ConfigurationModel.fromRaw(layers.workspaceFolder);
-        this.merged = ConfigurationModel.merge(this.defaults, this.user, this.workspace, this.workspaceFolder);
-        return diffOverrideIdentifiers(before, this.merged).map((identifier) => `[${identifier}]`);
+        const folders = (Array.isArray(layers.folders) ? (layers.folders as IConfigurationData["folders"]) : []).map(
+            ({ uri, contents }) => ({ uri: Uri.parse(uri), layer: ConfigurationModel.fromRaw(contents) }),
+        );
+        const after = new MergedLayers(ConfigurationModel.merge(this.defaults, this.user, this.workspace), folders);
+        this.merged = after;
+        const languages = [...before.scopes(), ...after.scopes()].flatMap((scope) =>
+            diffOverrideIdentifiers(before.model(scope), after.model(scope)),
+        );
+        return {
+            languageKeys: [...new Set(languages)].map((identifier) => `[${identifier}]`),
+            valueChanged: (key, overrides) =>
+                !valuesEqual(this.value(before, key, overrides), this.value(after, key, overrides)),
+        };
     }
 
-    public get(dottedKey: string, defaultValue?: unknown, languageId?: string): unknown {
-        const value = this.value(dottedKey, languageId);
-        return value === undefined ? defaultValue : value;
+    public get(dottedKey: string, overrides?: IConfigurationOverrides): unknown {
+        return this.value(this.merged, dottedKey, overrides);
     }
 
-    public has(dottedKey: string, languageId?: string): boolean {
-        return this.value(dottedKey, languageId) !== undefined;
-    }
-
-    public inspect(dottedKey: string, languageId?: string): IConfigInspectResult {
+    public inspect(dottedKey: string, overrides?: IConfigurationOverrides): IConfigInspectResult {
         return {
             key: dottedKey,
             defaultValue: this.defaults.get(dottedKey),
             globalValue: this.user.get(dottedKey),
             workspaceValue: this.workspace.get(dottedKey),
-            workspaceFolderValue: this.workspaceFolder.get(dottedKey),
-            value: this.model(languageId).get(dottedKey),
+            workspaceFolderValue: this.merged.folderOf(overrides?.resource)?.layer.get(dottedKey),
+            value: this.merged.model(overrides).get(dottedKey),
         };
     }
 
     /** VS Code exposes the section values as `WorkspaceConfiguration` fields. */
-    public sectionKeys(section: string | undefined, languageId?: string): string[] {
-        const node = this.model(languageId).getValue(section);
+    public sectionKeys(section: string | undefined, overrides?: IConfigurationOverrides): string[] {
+        const node = this.merged.model(overrides).getValue(section);
         return isPlainObject(node) ? Object.keys(node) : [];
     }
 
-    /** Upstream `inspect(...).<layer>.override`: writes use it to decide whether to target the language section. */
-    public hasLanguageOverride(
-        dottedKey: string,
-        languageId: string,
-        layer: "user" | "workspace" | "workspaceFolder",
-    ): boolean {
-        return this[layer].getOverride(languageId).get(dottedKey) !== undefined;
-    }
-
-    private value(dottedKey: string, languageId: string | undefined): unknown {
-        return isOverrideKey(dottedKey) ? this.languageSection(dottedKey) : this.model(languageId).get(dottedKey);
+    private value(layers: MergedLayers, dottedKey: string, overrides?: IConfigurationOverrides): unknown {
+        return isOverrideKey(dottedKey)
+            ? this.languageSection(layers.model({ resource: overrides?.resource }), dottedKey)
+            : layers.model(overrides).get(dottedKey);
     }
 
     /**
@@ -86,11 +137,11 @@ export class WorkspaceConfigStore {
      * an unregistered key (a removed extension's leftover) is guessed by {@link isSettingGroup}.
      * A combined `[a][b]` key is split into its languages on the way, so it has no section of its own.
      */
-    private languageSection(key: string): Record<string, unknown> | undefined {
+    private languageSection(merged: ConfigurationModel, key: string): Record<string, unknown> | undefined {
         const identifier = key.slice(1, -1);
-        if (!this.merged.getOverrideIdentifiers().includes(identifier)) return undefined;
+        if (!merged.getOverrideIdentifiers().includes(identifier)) return undefined;
         const section: Record<string, unknown> = {};
-        this.collectSettings(this.merged.getOverride(identifier).getValue() as Record<string, unknown>, "", section);
+        this.collectSettings(merged.getOverride(identifier).getValue() as Record<string, unknown>, "", section);
         return section;
     }
 
@@ -104,11 +155,6 @@ export class WorkspaceConfigStore {
             if (!this.settingIds.has(id) && isSettingGroup(value)) this.collectSettings(value, `${id}.`, out);
             else out[id] = value;
         }
-    }
-
-    private model(languageId: string | undefined): ConfigurationModel {
-        // Stryker disable next-line ConditionalExpression: override() without a section returns the same model anyway — the branch is only for the type
-        return languageId === undefined ? this.merged : this.merged.override(languageId);
     }
 }
 

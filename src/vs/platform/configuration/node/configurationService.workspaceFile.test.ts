@@ -85,7 +85,7 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
                 editor: { tabSize: 2 },
                 workbench: { colorTheme: "Solar" },
             });
-            expect(cfg.getConfigurationData().workspaceFolder).toEqual({});
+            expect(cfg.getConfigurationData().folders).toEqual([{ uri: Uri.file(repo.dir).toString(), contents: {} }]);
         });
 
         // Maintainer's decision (option "a", upstream): what is shared by all monorepo modes
@@ -105,10 +105,9 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
                 workspaceFolder: 8,
                 value: 8,
             });
-            expect(cfg.getConfigurationData().workspaceFolder).toEqual({
-                editor: { tabSize: 8 },
-                files: { exclude: { out: false } },
-            });
+            expect(cfg.getConfigurationData().folders.map(({ contents }) => contents)).toEqual([
+                { editor: { tabSize: 8 }, files: { exclude: { out: false } } },
+            ]);
         });
 
         it("folder's window key does not apply — the window takes it from the workspace file; the log names it", async () => {
@@ -228,7 +227,12 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
 
             expect(cfg.get("workbench.colorTheme")).toBe("Folder");
             expect(cfg.get("editor.tabSize")).toBe(4);
-            expect(cfg.getConfigurationData().workspaceFolder).toEqual({});
+            // The same layer once more, for the extensions' `workspaceFolderValue`.
+            const data = cfg.getConfigurationData();
+            expect(data.workspace).toEqual({ workbench: { colorTheme: "Folder" } });
+            expect(data.folders).toEqual([{ uri: Uri.file(repo.dir).toString(), contents: data.workspace }]);
+            // The core sees one workspace layer, as before.
+            expect(cfg.inspect("workbench.colorTheme", inRepo()).workspaceFolder).toBeUndefined();
         });
     });
 

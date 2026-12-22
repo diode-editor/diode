@@ -18,7 +18,7 @@ export const NULL_CONFIGURATION_SERVICE: IConfigurationService = {
         return {};
     },
     getConfigurationData(): IConfigurationData {
-        return { defaults: {}, user: {}, workspace: {}, workspaceFolder: {} };
+        return { defaults: {}, user: {}, workspace: {}, folders: [] };
     },
     inspect<T>(_key: string): IConfigurationInspectResult<T> {
         return {

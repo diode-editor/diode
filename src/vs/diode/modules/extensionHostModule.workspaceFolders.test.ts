@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -76,6 +77,10 @@ describe("extensionHostModule — folders of an open .code-workspace reach the e
         Object.assign(h.container.get(IConfigurationServiceDIToken), { reloadConfiguration });
     }
 
+    function onSetWorkspace(setWorkspace: (folders: readonly string[], file?: string) => Promise<void>): void {
+        Object.assign(h.container.get(IConfigurationServiceDIToken), { setWorkspace });
+    }
+
     async function editOnDisk(content: string): Promise<void> {
         fs.writeFileSync(file, content);
         watcher.fire(file);
@@ -109,13 +114,40 @@ describe("extensionHostModule — folders of an open .code-workspace reach the e
         expect(log).toEqual(["settings", "folders"]);
     });
 
+    it("the settings of the new folders come before the folders, after the file's own", async () => {
+        onSettingsReload(() => {
+            log.push("settings");
+            return Promise.resolve();
+        });
+        onSetWorkspace(async (folders, configuration) => {
+            await Promise.resolve();
+            log.push(`${folders.map((folder) => path.basename(folder)).join()} of ${String(configuration)}`);
+        });
+        await h.commands.execute("addRootFolder");
+        expect(log).toEqual(["settings", `a,b,c of ${file}`, "folders"]);
+    });
+
+    it("a workspace opened while the new folders' settings are being read wins over the old file's folders", async () => {
+        const other = ws.writeFile("other.code-workspace", '{ "folders": [] }');
+        onSetWorkspace(() => {
+            h.workbench.openWorkspaceFile(other, { folders: [] });
+            return Promise.resolve();
+        });
+        await editOnDisk('{ "folders": [{ "path": "a" }] }');
+        expect(log).toEqual(["restart"]);
+    });
+
     it("a workspace opened while the settings are being reread wins over the old file's folders", async () => {
         const other = ws.writeFile("other.code-workspace", '{ "folders": [] }');
         onSettingsReload(() => {
             h.workbench.openWorkspaceFile(other, { folders: [] });
             return Promise.resolve();
         });
+        const setWorkspace = vi.fn(() => Promise.resolve());
+        onSetWorkspace(setWorkspace);
         await editOnDisk('{ "folders": [{ "path": "a" }] }');
         expect(log).toEqual(["restart"]);
+        // The layers of the workspace that is open now stay.
+        expect(setWorkspace).not.toHaveBeenCalled();
     });
 });

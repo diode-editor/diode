@@ -1569,14 +1569,14 @@
 - **Правка папок открытого `.code-workspace`** (Add/Remove Folder, правка `folders` руками) с той же первой
   папкой процесс не перезапускает — `keepsExtensionHost` (`extensions.ts`), правило эталона: перезапуск нужен
   только из-за `rootPath`. `ExtensionHost.acceptWorkspaceFolders()` обрывает идущие проходы `workspaceContains:`,
-  шлёт `workspace.foldersChanged` со всем набором и проходит `workspaceContains:` заново: расширение, поднятое
+  шлёт `workspace.foldersChanged` со всем набором и снимком настроек и проходит `workspaceContains:` заново: расширение, поднятое
   новой папкой, уже видит её. На стороне расширений `workspaceNamespace.ts` считает дельту по URI: оставшаяся
   папка — тот же объект `WorkspaceFolder` (`name` и `index` меняются в нём), переименование и перестановка дают
   событие с пустыми `added`/`removed`, `workspaceFolders` в обработчике уже новый, событие заморожено. Настройки
-  той же записи файла приходят раньше папок (`WorkspaceEditingService`). При перезапуске API-событие
+  той же записи файла и новых папок приходят раньше папок (`WorkspaceEditingService`). При перезапуске API-событие
   `vscode.workspace.onDidChangeWorkspaceFolders` молчит, как у эталона
-  (`abstractWorkspaceEditingService.ts`). Тесты — `extensionHost.onDidChangeWorkspaceFolders.test.ts` (живой
-  субпроцесс), `extensionHostModule.workspaceFolders.test.ts` (кто и когда шлёт).
+  (`abstractWorkspaceEditingService.ts`). Тесты — `extensionHost.onDidChangeWorkspaceFolders.test.ts` и
+  `extensionHost.folderConfiguration.test.ts` (живой субпроцесс), `extensionHostModule.workspaceFolders.test.ts` (кто и когда шлёт).
 - **Владелец цикла — `ExtensionService`** (`services/extensions/node/extensionService.ts`, интерфейс
   `IExtensionService` и токен — `services/extensions/common/extensions.ts`; аналог vscode
   `IExtensionService`, узкий срез). Политика «что и когда активировать» — у сервиса, механика (RPC,
@@ -1614,8 +1614,8 @@
   tsserver — `builtinConfigInjection`) ложатся переопределениями дефолтов
   (`registerDefaultConfigurations`). Следствия: ядро видит дефолты `git.*`, валидатор settings.json
   не помечает ключи расширений «unknown», а субпроцесс своего defaults-слоя не держит — хост шлёт
-  ему слои `{ defaults, user, workspace }` (`IConfigurationService.getConfigurationData()`;
-  `workspace` — `.diode/settings.json` открытой папки, уже отфильтрованный по `scope`),
+  ему слои `{ defaults, user, workspace, folders }` (`IConfigurationService.getConfigurationData()`, уже
+  отфильтрованные по `scope`; `folders` — по слою на папку),
   `WorkspaceConfigStore` сливает их той же `ConfigurationModel` (как `ExtHostConfigProvider`
   vscode). `configDefaults` в регистрации и в `host.activateExtension` больше нет. Значения ключей
   расширений по схеме не валидируются (схема расширения — полный JSON-schema). Тестовый харнесс

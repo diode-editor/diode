@@ -280,7 +280,7 @@ describe("loadConfiguration", () => {
             },
             user: { editor: { tabSize: "eight" }, update: { mode: "none" } },
             workspace: {},
-            workspaceFolder: {},
+            folders: [],
         });
     });
 

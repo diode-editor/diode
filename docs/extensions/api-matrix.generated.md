@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 278 |
+| test | 280 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -718,11 +718,11 @@ Proposed API or a false hit: class X when real.
 | `CompletionTriggerKind.Invoke` | ok |  | 1 | 6,761,099 |  |
 | `CompletionTriggerKind.TriggerCharacter` | ok |  | 77 | 573,072,461 |  |
 | `CompletionTriggerKind.TriggerForIncompleteCompletions` | ok |  | 76 | 566,311,362 |  |
-| `ConfigurationChangeEvent.affectsConfiguration` | ok |  | 0 | 0 |  |
+| `ConfigurationChangeEvent.affectsConfiguration` | ok | yes | 0 | 0 |  |
 | `ConfigurationTarget` | ok |  | 2 | 1,691,891 |  |
 | `ConfigurationTarget.Global` | ok |  | 80 | 802,293,299 |  |
 | `ConfigurationTarget.Workspace` | ok |  | 57 | 662,899,867 |  |
-| `ConfigurationTarget.WorkspaceFolder` | ok |  | 38 | 445,849,457 |  |
+| `ConfigurationTarget.WorkspaceFolder` | ok | yes | 38 | 445,849,457 |  |
 | `CustomDocument.dispose` | X |  | 0 | 0 |  |
 | `CustomDocument.uri` | X |  | 0 | 0 |  |
 | `CustomDocumentBackup.delete` | X |  | 0 | 0 |  |

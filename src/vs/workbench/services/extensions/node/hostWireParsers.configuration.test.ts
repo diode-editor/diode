@@ -21,6 +21,9 @@ describe("hostWireParsers — configuration.update", () => {
             value: false,
             target: "workspace",
         });
+        expect(parseWireConfigurationUpdate({ key: "a.b", languageId: "go", overrideInLanguage: false })).toStrictEqual(
+            { key: "a.b", languageId: "go", overrideInLanguage: false },
+        );
         // Falsy values are values, not key removal.
         expect(parseWireConfigurationUpdate({ key: "a.b", value: null })).toStrictEqual({ key: "a.b", value: null });
         expect(parseWireConfigurationUpdate({ key: "a.b", value: 0 })).toStrictEqual({ key: "a.b", value: 0 });
@@ -35,6 +38,8 @@ describe("hostWireParsers — configuration.update", () => {
         ["unknown target", { key: "a", target: "memory" }],
         ["numeric target", { key: "a", target: 1 }],
         ["resource not a string", { key: "a", resource: {} }],
+        ["languageId not a string", { key: "a", languageId: 1 }],
+        ["overrideInLanguage not a boolean", { key: "a", overrideInLanguage: "yes" }],
     ])("rejects a foreign shape: %s", (_name, raw) => {
         expect(parseWireConfigurationUpdate(raw)).toBeNull();
     });

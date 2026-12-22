@@ -38,7 +38,7 @@ class EmittingConfig implements IConfigurationService {
         return { dispose: () => {} };
     }
     public getConfigurationData(): IConfigurationData {
-        return { defaults: {}, user: this.values, workspace: {} };
+        return { defaults: {}, user: this.values, workspace: {}, folders: [] };
     }
     public updateValue(key: string, value: unknown): Promise<void> {
         this.values[key] = value;

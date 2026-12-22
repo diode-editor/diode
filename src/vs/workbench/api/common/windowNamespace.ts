@@ -490,21 +490,21 @@ export function createWindowNamespace(
      */
     function resolvedOptions(groupId: number, document: vscode.TextDocument): vscode.TextEditorOptions {
         const uri = document.uri.toString();
+        const overrides = { resource: document.uri as Uri, overrideIdentifier: document.languageId };
         const tab = layoutGroup(groupId)?.tabs.find((candidate) => candidate.uri === uri);
         const options: Partial<IWireEditorOptions> = {
             ...(tab?.tabSize === undefined ? {} : { tabSize: tab.tabSize }),
             ...(tab?.insertSpaces === undefined ? {} : { insertSpaces: tab.insertSpaces }),
             // Deviation: an unset `editor.cursorStyle` leaves the terminal's own shape on screen, yet reads as `Line`.
             cursorStyle:
-                cursorStyleToApi(ctx.configStore.get("editor.cursorStyle", undefined, document.languageId)) ??
-                TextEditorCursorStyle.Line,
+                cursorStyleToApi(ctx.configStore.get("editor.cursorStyle", overrides)) ?? TextEditorCursorStyle.Line,
             ...optionsByEditor.get(selectionKey(groupId, uri)),
         };
         return {
             ...options,
             // Diode's indent size is its tab size.
             ...(options.tabSize === undefined ? {} : { indentSize: options.tabSize }),
-            lineNumbers: lineNumbersToApi(ctx.configStore.get("editor.lineNumbers", undefined, document.languageId)),
+            lineNumbers: lineNumbersToApi(ctx.configStore.get("editor.lineNumbers", overrides)),
         };
     }
 

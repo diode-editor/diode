@@ -133,6 +133,13 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         await this.configuration.reloadConfiguration?.();
         // Or while the settings were being reread.
         if (this.workspaceFile !== file) return;
+        // The settings of a new folder are there before anybody hears of the folder.
+        await this.configuration.setWorkspace?.(
+            contents.folders.map((folder) => folder.path),
+            file,
+        );
+        // Or while those were being read.
+        if (this.workspaceFile !== file) return;
         this.target.updateWorkspaceFolders(file, contents);
     }
 

@@ -1,6 +1,6 @@
 import { matchAnyGlob } from "../../../base/common/glob.ts";
 import type { Uri } from "../../../base/common/uri.ts";
-import type { IConfigurationService } from "../../../platform/configuration/common/iConfigurationService.ts";
+import type { IConfigurationOverrides } from "../../../platform/configuration/common/iConfigurationService.ts";
 
 /**
  * Three settings answer three different questions, as upstream:
@@ -29,7 +29,7 @@ export interface IExcludeConfigReader {
 
 /** Reads with the settings of the folder `resource` is in. */
 export function excludeReaderFor(
-    configuration: IConfigurationService,
+    configuration: { get(key: string, overrides?: IConfigurationOverrides): unknown },
     resource: Uri | undefined,
 ): IExcludeConfigReader {
     return { get: (key) => configuration.get(key, { resource }) };
