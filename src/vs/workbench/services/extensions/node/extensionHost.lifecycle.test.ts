@@ -1397,6 +1397,7 @@ describe("ExtensionHost — activation reason in the log", () => {
         });
 
         await host.activateByWorkspaceContains();
+        await host.acceptWorkspaceFolders();
 
         expect(exists).not.toHaveBeenCalled();
         expect(findFile).not.toHaveBeenCalled();
@@ -1572,7 +1573,10 @@ describe("ExtensionHost — activation reason in the log", () => {
         expect(host.hasExtension("ext.a")).toBe(false);
     });
 
-    it("a folder change cancels the old folders' search and searches the new ones", async () => {
+    it.each([
+        ["a restart", (host: ExtensionHost) => host.restartForWorkspaceChange()],
+        ["a change in place", (host: ExtensionHost) => host.acceptWorkspaceFolders()],
+    ])("%s cancels the old folders' search and searches the new ones", async (_name, changeFolders) => {
         const logger = makeLogger();
         const workspace = makeSwitchableWorkspace("/old");
         const searches: { folder: string; token: ICancellationToken }[] = [];
@@ -1594,7 +1598,7 @@ describe("ExtensionHost — activation reason in the log", () => {
 
         workspace.switchTo("/new");
         const next = armNextChild();
-        await host.restartForWorkspaceChange();
+        await changeFolders(host);
         await oldPass;
 
         expect(searches.map((search) => search.folder)).toEqual(["/old", "/new"]);

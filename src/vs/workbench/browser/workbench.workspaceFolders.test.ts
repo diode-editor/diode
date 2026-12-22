@@ -10,15 +10,22 @@ import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTe
 import { FakeFileWatcher } from "../../../TestUtils/configurationLayersFixture.ts";
 import { rightClickTreeRow } from "../../../TestUtils/domQueries.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
+import { settle } from "../../../TestUtils/timing.ts";
 import { Uri } from "../../base/common/uri.ts";
 import { MenuId } from "../../platform/actions/common/menuId.ts";
 import { MenuRegistryDIToken } from "../../platform/actions/common/menuRegistry.ts";
+import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
+import { IConfigurationServiceDIToken } from "../../platform/configuration/common/iConfigurationServiceDIToken.ts";
+import { IFileServiceDIToken } from "../../platform/files/common/files.ts";
 import { IFileWatcherDIToken } from "../../platform/files/common/iFileWatcherDIToken.ts";
 import { IWorkspaceContextServiceDIToken } from "../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { loadWorkspaceFile } from "../../platform/workspace/common/workspaceFile.ts";
 import { FileDialogServiceDIToken } from "../services/dialogs/browser/fileDialogService.ts";
 import { NotificationServiceDIToken } from "../services/notification/browser/notificationService.ts";
-import { WorkspaceEditingServiceDIToken } from "../services/workspaces/browser/workspaceEditingService.ts";
+import {
+    WorkspaceEditingService,
+    WorkspaceEditingServiceDIToken,
+} from "../services/workspaces/browser/workspaceEditingService.ts";
 
 const CONTENT = `{
     // the team's folders
@@ -146,12 +153,15 @@ describe("Workbench — folders of an open .code-workspace", () => {
     });
 
     it("a cancelled dialog and a folder already in the workspace write nothing", async () => {
+        fs.utimesSync(file, 1000, 1000);
         await h.commands.execute("addRootFolder");
         picked = [Uri.file(ws.path("b"))];
         await h.commands.execute("addRootFolder");
 
         expect(fs.readFileSync(file, "utf-8")).toBe(CONTENT);
+        expect(fs.statSync(file).mtimeMs).toBe(1_000_000);
         expect(folders()).toHaveLength(2);
+        expect(h.container.get(NotificationServiceDIToken).isEmpty()).toBe(true);
     });
 
     it("the tree keeps what is expanded and selected when a folder before it goes", async () => {
@@ -291,6 +301,53 @@ describe("Workbench — folders of an open .code-workspace", () => {
         expect(screen()).not.toContain("Backend");
     });
 
+    it("each save is picked up from the file watcher alone; a broken one is silently skipped", async () => {
+        const unhandled = vi.fn();
+        process.on("unhandledRejection", unhandled);
+        try {
+            const save = (content: string): void => {
+                fs.writeFileSync(file, content);
+                watcher.fire(file);
+            };
+            save('{ "folders": [{ "path": "c" }] }');
+            await vi.waitFor(() => {
+                expect(folders()).toEqual([["c", ws.path("c")]]);
+            });
+            save('{ "folders": [{ "path": "a" ');
+            await settle();
+            expect(folders()).toEqual([["c", ws.path("c")]]);
+            save('{ "folders": [{ "path": "a" }] }');
+            await vi.waitFor(() => {
+                expect(folders()).toEqual([["a", ws.path("a")]]);
+            });
+            expect(unhandled).not.toHaveBeenCalled();
+        } finally {
+            process.off("unhandledRejection", unhandled);
+        }
+    });
+
+    it("a workspace opened before the service exists, as at startup, is followed too", () => {
+        const own = new FakeFileWatcher();
+        const get = h.container.get.bind(h.container);
+        const service = new WorkspaceEditingService(
+            get(IWorkspaceContextServiceDIToken),
+            get(IFileServiceDIToken),
+            own,
+            get(IConfigurationServiceDIToken),
+            get(NotificationServiceDIToken),
+            get(CommandRegistryDIToken),
+            { updateWorkspaceFolders: vi.fn() },
+        );
+        expect(own.watched()).toEqual([file]);
+        service.dispose();
+    });
+
+    it("removing every folder at once succeeds", async () => {
+        await h.container.get(WorkspaceEditingServiceDIToken).removeFolders([ws.path("a"), ws.path("b")]);
+        expect(folders()).toEqual([]);
+        expect(h.container.get(NotificationServiceDIToken).isEmpty()).toBe(true);
+    });
+
     it("while the file is broken the folders stay; once it is fixed they follow", async () => {
         await editOnDisk('{ "folders": [{ "path": "c" ');
         expect(folders()).toHaveLength(2);
@@ -317,6 +374,18 @@ describe("Workbench — folders of an open .code-workspace", () => {
         // Nothing to edit in a folder window.
         await h.container.get(WorkspaceEditingServiceDIToken).addFolder(Uri.file(ws.path("b")));
         expect(folders()).toEqual([["a", ws.path("a")]]);
+        expect(h.container.get(NotificationServiceDIToken).isEmpty()).toBe(true);
+    });
+
+    it("the message about a broken file, closed without an answer, opens nothing", async () => {
+        fs.writeFileSync(file, "{");
+        await h.commands.execute("removeRootFolder", [ws.path("a")]);
+        const execute = vi.spyOn(h.container.get(CommandRegistryDIToken), "execute");
+        const notifications = h.container.get(NotificationServiceDIToken);
+        notifications.dismiss(notifications.current()?.id ?? -1);
+        await settle();
+        expect(notifications.isEmpty()).toBe(true);
+        expect(execute).not.toHaveBeenCalledWith("workbench.openFile", file);
     });
 
     it("a broken file is not touched: the message offers to open it", async () => {

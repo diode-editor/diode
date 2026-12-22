@@ -160,6 +160,13 @@ describe("ExplorerService — view seam (IExplorerView)", () => {
         service.dispose();
     });
 
+    it("updateWorkspaceRoots before any folder is open shows the roots", () => {
+        const service = createService();
+        service.updateWorkspaceRoots([{ path: "/w/a", name: "a" }]);
+        expect(service.isRoot("/w/a")).toBe(true);
+        service.dispose();
+    });
+
     it("isDirectory and isRoot: by the rows the tree has listed and the roots; false without a root", async () => {
         const ws = createTempWorkspace({
             prefix: "diode-explorer-svc-isdir-",

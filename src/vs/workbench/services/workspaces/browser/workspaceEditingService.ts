@@ -83,7 +83,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         return this.edit((content, file) => addStoredFolder(content, file, folder.fsPath));
     }
 
-    /** The last one may go too: a workspace without folders is still a workspace. */
+    /** Paths that are not workspace folders are ignored. The last folder may go too: a workspace without folders is still a workspace. */
     public removeFolders(folders: readonly string[]): Promise<void> {
         return this.edit((content, file) => removeStoredFolders(content, file, folders));
     }
@@ -100,44 +100,38 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
             file === undefined
                 ? undefined
                 : this.fileWatcher.watchFile(file, () => {
-                      void this.enqueue(() => this.applyFile(file));
+                      // A rejection ends in the queue: nobody asked for this reread, so a half-typed file is not reported.
+                      void this.queue.queueFor(file, () => this.applyFile(file));
                   });
-    }
-
-    private enqueue(task: () => Promise<void>): Promise<void> {
-        return this.queue.queueFor("", task);
     }
 
     /** Never rejects: a failure is a notification, nobody awaits a menu command. */
     private edit(change: (content: string, file: string) => string): Promise<void> {
-        return this.enqueue(async () => {
-            const file = this.workspaceFile;
-            if (file === undefined) return;
+        const file = this.workspaceFile;
+        if (file === undefined) return Promise.resolve();
+        return this.queue.queueFor(file, async () => {
             try {
                 const content = await this.read(file);
                 const next = change(content, file);
                 if (next !== content) await this.files.writeFile(Uri.file(file), new TextEncoder().encode(next));
+                await this.applyFile(file);
             } catch (err) {
                 this.reportFailure(file, err as Error);
-                return;
             }
-            await this.applyFile(file);
         });
     }
 
+    /** Rejects while the file cannot be read or parsed: the folders stay. */
     private async applyFile(file: string): Promise<void> {
-        let contents: IWorkspaceFileContents;
-        try {
-            contents = parseWorkspaceFile(await this.read(file), file);
-        } catch {
-            return;
-        }
+        // Another workspace was opened while the task waited in the queue.
+        if (this.workspaceFile !== file) return;
+        const contents = parseWorkspaceFile(await this.read(file), file);
         const current = this.workspace.getWorkspace().folders.map(({ name, uri }) => ({ name, path: uri.fsPath }));
         if (equals(contents.folders, current, (a, b) => a.name === b.name && isSameFolder(a.path, b.path))) return;
         // Upstream `onWorkspaceConfigurationChanged`: the settings event goes before the folders event, and one save may
         // change both blocks.
         await this.configuration.reloadConfiguration?.();
-        // Another workspace was opened meanwhile.
+        // Or while the settings were being reread.
         if (this.workspaceFile !== file) return;
         this.target.updateWorkspaceFolders(file, contents);
     }

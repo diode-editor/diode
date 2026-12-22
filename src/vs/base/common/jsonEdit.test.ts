@@ -23,7 +23,10 @@ describe("setProperty", () => {
     it("the most frequent step wins, the smaller one of equally frequent", () => {
         const body = '{\n     // aside\n  "a": {\n    "x": 1\n  }\n}';
         expect(setProperty(body, ["b"], 2)).toBe('{\n     // aside\n  "a": {\n    "x": 1\n  },\n  "b": 2\n}');
-        expect(setProperty('{\n    "a": 1,\n  "b": 2\n}', ["c"], 3)).toContain('\n  "c": 3');
+        const nested = '{\n  // aside\n    "a": {\n        "x": 1\n    }\n}';
+        expect(setProperty(nested, ["b"], { y: 2 })).toContain('\n    "b": {\n        "y": 2\n    }');
+        // Steps 4 and 2, once each, the larger one first.
+        expect(setProperty('{\n    "a": 1,\n  "b": 2 }', ["c"], 3)).toContain('\n  "c": 3');
     });
 
     it("undefined removes the key; comments around it stay", () => {

@@ -84,8 +84,7 @@ export const removeRootFolderAction: CommandAction = {
         },
     ],
     run(accessor, targets: unknown) {
-        const explorer = accessor.get(ExplorerServiceDIToken);
-        const roots = explorer.getCommandTargets(targets).filter((target) => explorer.isRoot(target));
-        return accessor.get(WorkspaceEditingServiceDIToken).removeFolders(roots);
+        const selected = accessor.get(ExplorerServiceDIToken).getCommandTargets(targets);
+        return accessor.get(WorkspaceEditingServiceDIToken).removeFolders(selected);
     },
 };
