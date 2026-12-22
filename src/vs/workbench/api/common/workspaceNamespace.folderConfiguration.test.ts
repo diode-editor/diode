@@ -1,10 +1,9 @@
-import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 import type * as vscode from "vscode";
 
+import { createTempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
@@ -85,7 +84,7 @@ describe("WorkspaceNamespace — getConfiguration with the scope of a folder", (
         const change = (folders: Record<string, Tree>, workspaceTree?: Tree) => {
             stub.fire("workspace.configurationChanged", {
                 configuration: configuration(folders, workspaceTree),
-                affectedKeys: ["editor.tabSize"],
+                affectedKeys: ["editor.tabSize", "[python]"],
             });
         };
         change({ [A]: { ...tabSize(5), "[python]": tabSize(20) }, [B]: python(3) });
@@ -129,21 +128,20 @@ describe("WorkspaceNamespace — getConfiguration with the scope of a folder", (
 
 describe("WorkspaceNamespace — its own reads of settings take the folder too", () => {
     it("[api:workspace.findFiles] files.exclude of each folder", async () => {
-        const root = fs.mkdtempSync(path.join(os.tmpdir(), "diode-find-folders-"));
+        const repo = createTempWorkspace({
+            prefix: "diode-find-folders-",
+            files: { "a/gen/x.ts": "", "b/gen/x.ts": "" },
+        });
         try {
-            const folder = (name: string) => {
-                fs.mkdirSync(path.join(root, name, "gen"), { recursive: true });
-                fs.writeFileSync(path.join(root, name, "gen", "x.ts"), "");
-                return Uri.file(path.join(root, name)).toString();
-            };
+            const folder = (name: string) => Uri.file(repo.path(name)).toString();
             const { workspace } = makeWorkspace({
                 [folder("a")]: { files: { exclude: { gen: true } } },
                 [folder("b")]: {},
             });
             const found = await workspace.findFiles("**/*.ts");
-            expect(found.map((uri) => path.relative(root, uri.fsPath))).toEqual([path.join("b", "gen", "x.ts")]);
+            expect(found.map((uri) => path.relative(repo.dir, uri.fsPath))).toEqual([path.join("b", "gen", "x.ts")]);
         } finally {
-            fs.rmSync(root, { recursive: true, force: true });
+            repo.dispose();
         }
     });
 

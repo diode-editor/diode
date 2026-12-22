@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 import { waitUntil } from "../helpers/waitFor.ts";
 
-import { defineScenario, repoRoot } from "./framework.ts";
+import { defineScenario, palette, repoRoot } from "./framework.ts";
 
 // The `folder-config-demo` extension shows `folderConfigDemo.label` read with the scope of the active file. The workspace
 // lives in a temp directory: the command writes into a folder's `.diode/settings.json`.
@@ -37,11 +37,7 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("label=of-b folder=of-b"), { timeoutMs: 20_000 });
         await editor.capture("folder-b");
 
-        await editor.sendKey("F1");
-        await editor.waitForNode("#quickInput");
-        await editor.sendText("Folder Config Demo: Write");
-        await editor.waitForText((t) => t.includes("Folder Config Demo: Write to the Folder"));
-        await editor.sendKey("Enter");
+        await palette(editor, "Folder Config Demo: Write to the Folder");
         await editor.waitForText((t) => t.includes("label=written folder=written"), { timeoutMs: 10_000 });
         await waitUntil(
             () => Promise.resolve(readFileSync(settingsFile("b"), "utf8")),

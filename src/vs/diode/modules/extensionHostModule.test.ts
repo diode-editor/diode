@@ -111,6 +111,15 @@ describe("extensionHostConfigProvider", () => {
         expect(provider.getConfigurationScopes().get("t.flag")).toBe("application");
     });
 
+    it("the changed keys come with the `[lang]` sections that changed", async () => {
+        const { service, provider } = setup();
+        const seen: (readonly string[])[] = [];
+        provider.onDidChange((keys) => seen.push(keys));
+        await service.updateValue("[go]", { "t.other": 1 });
+        await service.updateValue("t.flag", true);
+        expect(seen).toEqual([["t.other", "[go]"], ["t.flag"]]);
+    });
+
     it("workspace file — the window's .code-workspace file uri and all its folders, none for a folder window", () => {
         const workspace = workspaceWithFolder("/work/project");
         const provider = extensionHostConfigProvider(

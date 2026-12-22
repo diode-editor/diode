@@ -107,14 +107,14 @@ describe("WorkspaceNamespace — configuration", () => {
         expect(workspace.getConfiguration().get("[abcLang]")).toEqual({ "editor.quickSuggestions.other": "on" });
     });
 
-    it("onDidChangeConfiguration: the host's keys and the changed `[lang]` sections; no keys from the host is no keys", () => {
+    it("onDidChangeConfiguration: the keys come from the host, `[lang]` sections among them; no keys from the host is no keys", () => {
         const { stub, workspace } = makeCtx();
         const events: vscode.ConfigurationChangeEvent[] = [];
         workspace.onDidChangeConfiguration((event) => events.push(event));
 
         stub.fire("workspace.configurationChanged", {
             configuration: { user: { "[plaintext]": { editor: { tabSize: 5 } } } },
-            affectedKeys: ["editor.tabSize"],
+            affectedKeys: ["editor.tabSize", "[plaintext]"],
         });
         stub.fire("workspace.configurationChanged", {
             configuration: { user: { "[plaintext]": { editor: { tabSize: 5 } } } },

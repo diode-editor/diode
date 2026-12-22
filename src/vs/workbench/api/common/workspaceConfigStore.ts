@@ -4,6 +4,7 @@ import {
     valuesEqual,
 } from "../../../platform/configuration/common/configurationChangeEvent.ts";
 import { ConfigurationModel, isOverrideKey } from "../../../platform/configuration/common/configurationModel.ts";
+import type { IFolderConfiguration } from "../../../platform/configuration/common/configurationSnapshot.ts";
 import type {
     IConfigurationData,
     IConfigurationOverrides,
@@ -27,26 +28,13 @@ export interface IConfigInspectResult {
     readonly value: unknown;
 }
 
-/** What {@link WorkspaceConfigStore.setData} replaced. */
-export interface IConfigDataChange {
-    /** The `[lang]` keys whose section changed for some folder or outside them: upstream counts them among the event's keys. */
-    readonly languageKeys: readonly string[];
-    /** Whether the value read with `overrides` differs between the old data and the new. */
-    valueChanged(dottedKey: string, overrides: IConfigurationOverrides): boolean;
-}
-
-interface IFolderLayer {
-    readonly uri: Uri;
-    readonly layer: ConfigurationModel;
-}
-
 /** The merged layers of one push; those of a folder are merged when its resource is first read. */
 class MergedLayers {
-    private readonly folderModels = new Map<IFolderLayer, ConfigurationModel>();
+    private readonly folderModels = new Map<IFolderConfiguration, ConfigurationModel>();
 
     public constructor(
         private readonly shared: ConfigurationModel,
-        private readonly folders: readonly IFolderLayer[],
+        private readonly folders: readonly IFolderConfiguration[],
     ) {}
 
     public model({ resource, overrideIdentifier }: IConfigurationOverrides = {}): ConfigurationModel {
@@ -55,16 +43,11 @@ class MergedLayers {
         return overrideIdentifier === undefined ? model : model.override(overrideIdentifier);
     }
 
-    public folderOf(resource: Uri | undefined): IFolderLayer | undefined {
+    public folderOf(resource: Uri | undefined): IFolderConfiguration | undefined {
         return resource === undefined ? undefined : findWorkspaceFolder(this.folders, resource);
     }
 
-    /** The model outside the folders and the one of each folder. */
-    public scopes(): IConfigurationOverrides[] {
-        return [{}, ...this.folders.map(({ uri }) => ({ resource: uri }))];
-    }
-
-    private folderModel(folder: IFolderLayer): ConfigurationModel {
+    private folderModel(folder: IFolderConfiguration): ConfigurationModel {
         let model = this.folderModels.get(folder);
         if (model === undefined) {
             model = ConfigurationModel.merge(this.shared, folder.layer);
@@ -81,8 +64,14 @@ export class WorkspaceConfigStore {
     private merged = new MergedLayers(ConfigurationModel.EMPTY, []);
     private settingIds: ReadonlySet<unknown> = new Set();
 
-    /** Anything that is not an object becomes an empty layer, and anything but an array no ids and no folders. */
-    public setData(data: unknown, settingIds?: unknown): IConfigDataChange {
+    /**
+     * Anything that is not an object becomes an empty layer, and anything but an array no ids and no folders.
+     * Answers whether the value read with `overrides` differs between the replaced data and this one.
+     */
+    public setData(
+        data: unknown,
+        settingIds?: unknown,
+    ): (dottedKey: string, overrides: IConfigurationOverrides) => boolean {
         const before = this.merged;
         this.settingIds = new Set<unknown>(Array.isArray(settingIds) ? settingIds : undefined);
         const layers: Partial<Record<keyof IConfigurationData, unknown>> = isPlainObject(data) ? data : {};
@@ -94,14 +83,7 @@ export class WorkspaceConfigStore {
         );
         const after = new MergedLayers(ConfigurationModel.merge(this.defaults, this.user, this.workspace), folders);
         this.merged = after;
-        const languages = [...before.scopes(), ...after.scopes()].flatMap((scope) =>
-            diffOverrideIdentifiers(before.model(scope), after.model(scope)),
-        );
-        return {
-            languageKeys: [...new Set(languages)].map((identifier) => `[${identifier}]`),
-            valueChanged: (key, overrides) =>
-                !valuesEqual(this.value(before, key, overrides), this.value(after, key, overrides)),
-        };
+        return (key, overrides) => !valuesEqual(this.value(before, key, overrides), this.value(after, key, overrides));
     }
 
     public get(dottedKey: string, overrides?: IConfigurationOverrides): unknown {
@@ -119,10 +101,13 @@ export class WorkspaceConfigStore {
         };
     }
 
-    /** VS Code exposes the section values as `WorkspaceConfiguration` fields. */
-    public sectionKeys(section: string | undefined, overrides?: IConfigurationOverrides): string[] {
+    /** The section's own values; VS Code exposes them as `WorkspaceConfiguration` fields. */
+    public section(
+        section: string | undefined,
+        overrides?: IConfigurationOverrides,
+    ): Readonly<Record<string, unknown>> {
         const node = this.merged.model(overrides).getValue(section);
-        return isPlainObject(node) ? Object.keys(node) : [];
+        return isPlainObject(node) ? node : {};
     }
 
     private value(layers: MergedLayers, dottedKey: string, overrides?: IConfigurationOverrides): unknown {

@@ -36,16 +36,15 @@ exports.activate = function activate(context) {
                 vscode.workspace.getConfiguration("test.folder", folder).get("size"),
             ),
         ),
-        // (path of the scope, value, target): the answer is read through the same configuration object and a new one.
+        // (path of the scope, value, name of the target): the answer is read through the same configuration object and a new one.
         vscode.commands.registerCommand("test.folder.update", async (path, value, target) => {
             const config = vscode.workspace.getConfiguration("test.folder", scopeOf(path));
             try {
-                await config.update("size", value, target === null ? undefined : target);
+                await config.update("size", value, vscode.ConfigurationTarget[target]);
             } catch (error) {
                 return { error: error.message };
             }
             return { same: config.get("size"), ...read(path) };
         }),
-        vscode.commands.registerCommand("test.folder.target", () => vscode.ConfigurationTarget.WorkspaceFolder),
     );
 };

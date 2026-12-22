@@ -34,7 +34,7 @@ describe("WorkspaceConfigStore", () => {
     it("a null value is a value, not a missing key", () => {
         const store = storeWith({ cmake: { cacheInit: null } }, {});
         expect(store.get("cmake.cacheInit")).toBeNull();
-        expect(store.sectionKeys("cmake")).toEqual(["cacheInit"]);
+        expect(store.section("cmake")).toEqual({ cacheInit: null });
     });
 
     it("inspect separates the default and user layers", () => {
@@ -55,15 +55,15 @@ describe("WorkspaceConfigStore", () => {
         expect(result.value).toBe(true);
     });
 
-    it("sectionKeys lists the section's own keys across both layers", () => {
+    it("section gives the section's own values across both layers", () => {
         const store = storeWith(
             { editorconfig: { generateAuto: true } },
             { editor: { tabSize: 2, insertSpaces: true } },
         );
-        expect(store.sectionKeys("editor").sort()).toEqual(["insertSpaces", "tabSize"]);
-        expect(store.sectionKeys("editorconfig")).toEqual(["generateAuto"]);
-        expect(store.sectionKeys(undefined).sort()).toEqual(["editor", "editorconfig"]);
-        expect(store.sectionKeys("editor.tabSize")).toEqual([]);
+        expect(store.section("editor")).toEqual({ tabSize: 2, insertSpaces: true });
+        expect(store.section("editorconfig")).toEqual({ generateAuto: true });
+        expect(Object.keys(store.section(undefined)).sort()).toEqual(["editor", "editorconfig"]);
+        expect(store.section("editor.tabSize")).toEqual({});
     });
 
     it("setData replaces both layers entirely", () => {
@@ -92,10 +92,10 @@ describe("WorkspaceConfigStore", () => {
         expect(store.get("editor.tabSize", { overrideIdentifier: "makefile" })).toBe(8);
         expect(store.get("editor.insertSpaces")).toBeUndefined();
         expect(store.inspect("editor.insertSpaces", { overrideIdentifier: "makefile" }).value).toBe(false);
-        expect(store.sectionKeys("editor", { overrideIdentifier: "makefile" }).sort()).toEqual([
-            "insertSpaces",
-            "tabSize",
-        ]);
+        expect(store.section("editor", { overrideIdentifier: "makefile" })).toEqual({
+            insertSpaces: false,
+            tabSize: 8,
+        });
     });
 
     it("get with a path going past a scalar returns undefined", () => {
@@ -194,16 +194,6 @@ describe("WorkspaceConfigStore — `get('[lang]')`, the language section as upst
         });
     });
 
-    it("setData returns the `[lang]` keys whose merged section changed, whatever layer changed it", () => {
-        const store = new WorkspaceConfigStore();
-        expect(store.setData({ defaults: { "[a]": { x: 1 }, "[b]": { y: 1 } } }).languageKeys).toEqual(["[a]", "[b]"]);
-        expect(
-            store.setData({ defaults: { "[a]": { x: 1 }, "[b]": { y: 1 } }, user: { "[b]": { y: 2 } } }).languageKeys,
-        ).toEqual(["[b]"]);
-        expect(store.setData({ defaults: { "[a]": { x: 1 } }, user: { "[b]": { y: 2 } } }).languageKeys).toEqual([]);
-        expect(store.setData({}).languageKeys).toEqual(["[a]", "[b]"]);
-    });
-
     it("ids that are not an array are no ids", () => {
         const store = new WorkspaceConfigStore();
         const data = { defaults: { "[abcLang]": { editor: { quickSuggestions: { other: "on" } } } } };
@@ -248,7 +238,7 @@ describe("WorkspaceConfigStore — the layers of the workspace folders", () => {
         const store = twoFolders();
         expect(store.get("editor.tabSize", at("/a/x.ts"))).toBe(2);
         expect(store.get("editor.tabSize", at("/b"))).toBe(8);
-        expect(store.sectionKeys("editor", at("/b"))).toEqual(["tabSize", "rulers"]);
+        expect(store.section("editor", at("/b"))).toEqual({ tabSize: 8, rulers: [80] });
         for (const overrides of [undefined, {}, at("/c/x.ts")]) {
             expect(store.get("editor.tabSize", overrides)).toBe(3);
             expect(store.inspect("editor.tabSize", overrides)).toMatchObject({
@@ -289,26 +279,17 @@ describe("WorkspaceConfigStore — the layers of the workspace folders", () => {
 
     it("the change tells the folders apart, even after the next one", () => {
         const store = twoFolders();
-        const change = store.setData({
+        const valueChanged = store.setData({
             workspace: { editor: { tabSize: 3 } },
             folders: [folder("/a", { editor: { tabSize: 2 } }), folder("/b", { editor: { tabSize: 5 } })],
         });
         store.setData({});
 
-        expect(change.valueChanged("editor.tabSize", at("/b/x.ts"))).toBe(true);
-        expect(change.valueChanged("editor.tabSize", at("/a/x.ts"))).toBe(false);
-        expect(change.valueChanged("editor.tabSize", {})).toBe(false);
-        expect(change.valueChanged("editor.tabSize", { ...at("/a/x.go"), overrideIdentifier: "go" })).toBe(true);
-        expect(change.valueChanged("[go]", at("/a"))).toBe(true);
-        expect(change.valueChanged("[go]", at("/b"))).toBe(false);
-    });
-
-    it("a `[lang]` section changed, added or removed in one folder only is among the language keys, once", () => {
-        const store = new WorkspaceConfigStore();
-        const go = (tabSize: number) => ({ "[go]": { editor: { tabSize } } });
-        expect(store.setData({ folders: [folder("/a", go(1)), folder("/b", go(1))] }).languageKeys).toEqual(["[go]"]);
-        expect(store.setData({ folders: [folder("/a", go(1)), folder("/b", go(1))] }).languageKeys).toEqual([]);
-        expect(store.setData({ folders: [folder("/a", go(1)), folder("/b", go(2))] }).languageKeys).toEqual(["[go]"]);
-        expect(store.setData({ folders: [folder("/a", go(1))] }).languageKeys).toEqual(["[go]"]);
+        expect(valueChanged("editor.tabSize", at("/b/x.ts"))).toBe(true);
+        expect(valueChanged("editor.tabSize", at("/a/x.ts"))).toBe(false);
+        expect(valueChanged("editor.tabSize", {})).toBe(false);
+        expect(valueChanged("editor.tabSize", { ...at("/a/x.go"), overrideIdentifier: "go" })).toBe(true);
+        expect(valueChanged("[go]", at("/a"))).toBe(true);
+        expect(valueChanged("[go]", at("/b"))).toBe(false);
     });
 });

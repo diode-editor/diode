@@ -470,13 +470,13 @@ export function createWorkspace(
 
     rpc.handleNotification("workspace.configurationChanged", (params) => {
         const p: { configuration?: unknown; settingIds?: unknown; affectedKeys?: readonly string[] } = params;
-        const change = configStore.setData(p.configuration, p.settingIds);
-        const affectedKeys = [...change.languageKeys, ...(p.affectedKeys ?? [])];
+        const valueChanged = configStore.setData(p.configuration, p.settingIds);
+        const affectedKeys = p.affectedKeys ?? [];
         onDidChangeConfigurationEmitter.fire({
             affectsConfiguration: (section: string, scope?: vscode.ConfigurationScope): boolean => {
                 if (!affectedKeys.some((key) => key === section || key.startsWith(section + "."))) return false;
                 const overrides = scopeToOverrides(scope);
-                return overrides === undefined || change.valueChanged(section, overrides);
+                return overrides === undefined || valueChanged(section, overrides);
             },
         });
     });
@@ -559,9 +559,9 @@ export function createWorkspace(
                 updateConfiguration(prefix + key, value, target, overrideInLanguage, overrides),
         };
         // VS Code exposes the section values as fields of the configuration object.
-        for (const key of configStore.sectionKeys(section, overrides)) {
+        for (const [key, value] of Object.entries(configStore.section(section, overrides))) {
             if (key in config) continue; // do not overwrite get/has/inspect/update
-            config[key] = configStore.get(prefix + key, overrides);
+            config[key] = value;
         }
         // As upstream: assigning a field (`config.tabSize = 4`) throws in strict code instead of pretending to write.
         return Object.freeze(config);

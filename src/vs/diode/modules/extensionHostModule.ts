@@ -207,7 +207,8 @@ export function configProviderOver(
         userRoamingDataHome,
         onDidChange: (cb) =>
             configService.onDidChangeConfiguration((event) => {
-                cb(event.affectedKeys);
+                // Upstream's event counts the `[lang]` sections among its keys.
+                cb([...event.affectedKeys, ...event.overrideIdentifiers.map((identifier) => `[${identifier}]`)]);
             }),
         updateValue: (key, value, target, resource) => configService.updateValue(key, value, target, resource),
         getConfigurationScopes: () => configurationRegistry.getConfigurationScopes(),

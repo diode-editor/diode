@@ -17,7 +17,6 @@ import { resolveUserDataPaths } from "../../../../platform/environment/node/user
 
 const ID = "test.folderConfiguration";
 const KEY = "test.folder.size";
-const WORKSPACE_FOLDER = 3;
 
 describe("ExtensionHost â€” settings of several workspace folders (subprocess â†” settings.json)", () => {
     let userData: ITempWorkspace;
@@ -113,13 +112,10 @@ describe("ExtensionHost â€” settings of several workspace folders (subprocess â†
 
     it("[api:ConfigurationTarget.WorkspaceFolder] [api:WorkspaceConfiguration.update] a write goes to the file of the scope's folder, and get() sees it at once", async () => {
         await start(["a", "b"], { file: true });
-        expect(await run("target")).toBe(WORKSPACE_FOLDER);
-
-        const b = { workspaceValue: 1 };
-        expect(await run("update", repo.path("b/x.ts"), 30, WORKSPACE_FOLDER)).toEqual({
-            ...b,
+        expect(await run("update", repo.path("b/x.ts"), 30, "WorkspaceFolder")).toEqual({
             same: 30,
             value: 30,
+            workspaceValue: 1,
             workspaceFolderValue: 30,
         });
         // Without a target a `resource` setting with a resource goes to the folder too.
@@ -130,7 +126,7 @@ describe("ExtensionHost â€” settings of several workspace folders (subprocess â†
         expect(await run("update", null, 10, null)).toMatchObject({ value: 10, workspaceValue: 10 });
         expect(settingsOf("web.code-workspace")).toEqual({ folders: [], settings: { [KEY]: 10 } });
 
-        expect(await run("update", null, 5, WORKSPACE_FOLDER)).toEqual({
+        expect(await run("update", null, 5, "WorkspaceFolder")).toEqual({
             error: "Unable to write to Folder Settings because no resource is provided.",
         });
     });
@@ -140,7 +136,7 @@ describe("ExtensionHost â€” settings of several workspace folders (subprocess â†
         await run("watch", [repo.path("a/x.ts"), repo.path("b/x.ts"), repo.path("c/x.ts")]);
         await run("events");
 
-        await run("update", repo.path("a/x.ts"), 20, WORKSPACE_FOLDER);
+        await run("update", repo.path("a/x.ts"), 20, "WorkspaceFolder");
         expect(await run("events")).toEqual([{ settings: true, scopes: [true, false, false] }]);
         // Both folders have their own value over the workspace's.
         await run("update", null, 10, null);
