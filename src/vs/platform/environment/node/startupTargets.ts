@@ -1,7 +1,11 @@
 import * as path from "node:path";
 
 import { splitFileQuery } from "../../../base/common/lineColumnQuery.ts";
-import { hasWorkspaceFileExtension, type IWorkspaceFileContents } from "../../workspace/common/workspaceFile.ts";
+import {
+    hasWorkspaceFileExtension,
+    isUntitledWorkspaceFile,
+    type IWorkspaceFileContents,
+} from "../../workspace/common/workspaceFile.ts";
 
 import type { ICliArgs } from "./cliArgs.ts";
 import { CliArgsError } from "./cliArgs.ts";
@@ -31,11 +35,15 @@ export interface IStartupTargets {
     readonly diff: IStartupDiff | undefined;
 }
 
-/** @param logicalCwd only for a workspace file ({@link logicalWorkingDirectory}); other positionals resolve against `process.cwd()` */
+/**
+ * @param logicalCwd only for a workspace file ({@link logicalWorkingDirectory}); other positionals resolve against `process.cwd()`
+ * @param untitledWorkspacesHome a reloaded window names its untitled workspace by the file in there
+ */
 export function resolveStartupTargets(
     cli: ICliArgs,
     isDirectory: (absolutePath: string) => boolean,
     logicalCwd: string = process.cwd(),
+    untitledWorkspacesHome?: string,
 ): IStartupTargets {
     if (cli.diff) {
         const [original, modified] = cli.positional.map((p) => path.resolve(p));
@@ -48,7 +56,10 @@ export function resolveStartupTargets(
     const folder = first !== undefined && isDirectory(first.path) ? first.path : undefined;
     // Resolve against the logical cwd: the file's relative `folders` are relative to
     // the directory the user named, not to the symlink target.
-    const isWorkspaceFile = first !== undefined && folder === undefined && hasWorkspaceFileExtension(first.path);
+    const isWorkspaceFile =
+        first !== undefined &&
+        folder === undefined &&
+        (hasWorkspaceFileExtension(first.path) || isUntitledWorkspaceFile(first.path, untitledWorkspacesHome));
     const workspaceFile = isWorkspaceFile ? parsePositional(cli.positional[0], cli.goto, logicalCwd).path : undefined;
     const files = parsed.filter((entry) => !isDirectory(entry.path) && entry !== (isWorkspaceFile ? first : undefined));
     return { folder, workspaceFile, files, diff: undefined };

@@ -22,6 +22,8 @@ export interface IEnvironmentService {
     readonly globalStorageDir: string;
     readonly workspaceStorageDir: string;
     readonly secretsFile: string;
+    /** Untitled workspaces, `<id>/workspace.json`: `user-data/Workspaces`. */
+    readonly untitledWorkspacesHome: string;
 }
 
 // Stryker disable next-line StringLiteral: token() returns a new Token and dependencies resolve by its reference; the string inside is just a debug label

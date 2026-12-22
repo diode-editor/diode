@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { WorkspaceFileError } from "./workspaceFile.ts";
-import { addStoredFolder, removeStoredFolders } from "./workspaceFileFolders.ts";
+import {
+    addStoredFolder,
+    createStoredWorkspace,
+    relocateStoredFolders,
+    removeStoredFolders,
+} from "./workspaceFileFolders.ts";
 
 const FILE = "/work/project/web.code-workspace";
 
@@ -72,9 +77,67 @@ describe("removeStoredFolders", () => {
     });
 });
 
+describe("createStoredWorkspace", () => {
+    const folders = [
+        { path: "/work/project/app", name: "app" },
+        { path: "/work/lib", name: "Library" },
+    ];
+
+    it("relative paths, a name only where it differs from the folder's own, tab-indented", () => {
+        expect(createStoredWorkspace(FILE, folders, { absolute: false })).toBe(
+            '{\n\t"folders": [\n\t\t{\n\t\t\t"path": "app"\n\t\t},\n\t\t{\n\t\t\t"name": "Library",\n\t\t\t"path": "../lib"\n\t\t}\n\t]\n}',
+        );
+    });
+
+    it("absolute paths and settings of an untitled workspace", () => {
+        const settings = { "workbench.colorTheme": "Dark" };
+        expect(JSON.parse(createStoredWorkspace(FILE, folders, { absolute: true, settings }))).toEqual({
+            folders: [{ path: "/work/project/app" }, { name: "Library", path: "/work/lib" }],
+            settings,
+        });
+    });
+});
+
+describe("relocateStoredFolders", () => {
+    const TARGET = "/work/saved/web.code-workspace";
+
+    it("relative paths lead to the same folders from the new place; comments, names and other keys stay", () => {
+        const content = `{
+  "folders": [
+    { "path": "app", "name": "App" }, // the app
+    { "path": "../lib" }
+  ],
+  // Two spaces everywhere.
+  "settings": { "editor.tabSize": 2 }
+}`;
+        expect(relocateStoredFolders(content, FILE, TARGET, false)).toBe(content.replace('"app"', '"../project/app"'));
+    });
+
+    it("absolute paths stay absolute, unless the workspace was untitled", () => {
+        const content = '{ "folders": [{ "path": "/work/lib" }, { "uri": "file:///work/a" }] }';
+        expect(relocateStoredFolders(content, FILE, TARGET, false)).toBe(content);
+        expect(foldersOf(relocateStoredFolders(content, FILE, TARGET, true))).toEqual([
+            { path: "../lib" },
+            { uri: "file:///work/a" },
+        ]);
+    });
+
+    it("entries that name no folder are carried over as written", () => {
+        const content = '{ "folders": [null, 1, { "path": "" }, { "path": 1 }, { "path": "app" }] }';
+        expect(foldersOf(relocateStoredFolders(content, FILE, TARGET, true))).toEqual([
+            null,
+            1,
+            { path: "" },
+            { path: 1 },
+            { path: "../project/app" },
+        ]);
+    });
+});
+
 describe("a file that cannot be parsed is refused, not repaired", () => {
     it.each(['{ "folders": [{ "path": "a" } ', '{ "settings": {} }'])("%s", (content) => {
         expect(() => addStoredFolder(content, FILE, "/work/b")).toThrow(WorkspaceFileError);
         expect(() => removeStoredFolders(content, FILE, ["/work/project/a"])).toThrow(WorkspaceFileError);
+        expect(() => relocateStoredFolders(content, FILE, "/w.code-workspace", false)).toThrow(WorkspaceFileError);
     });
 });

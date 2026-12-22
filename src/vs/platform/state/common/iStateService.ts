@@ -19,6 +19,13 @@ export interface IStateService {
      */
     openWorkspace(workspaceId: WorkspaceId): void;
 
+    /**
+     * The window goes on under another workspace identity (upstream `switch` with `preserveData`): the contents of the
+     * current workspace store become those of the new one, whatever it held. Readers have nothing to reload, so
+     * {@link onDidOpenWorkspace} stays silent.
+     */
+    enterWorkspace(workspaceId: WorkspaceId): void;
+
     /** Synchronous, after the new store is loaded; the empty window's store at startup fires no event. */
     readonly onDidOpenWorkspace: Event<WorkspaceId>;
 

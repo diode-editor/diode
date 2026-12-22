@@ -23,8 +23,10 @@ export interface IWorkspace {
      * single folder take the first explicitly via `folders.at(0)` (`docs/TODO/MultiRoot.md`).
      */
     readonly folders: readonly IWorkspaceFolder[];
-    /** Present only for a window opened via `*.code-workspace`. */
+    /** Present only for a window of a workspace file: `*.code-workspace`, or that of an untitled workspace. */
     readonly configuration?: Uri;
+    /** The workspace is not saved by the user yet: its file is the editor's own, under `untitledWorkspacesHome`. */
+    readonly isUntitled?: boolean;
 }
 
 export type WorkbenchState =

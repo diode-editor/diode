@@ -10,6 +10,7 @@ import type { WorkspaceId } from "../../workspace/common/iWorkspaceContextServic
  *       extensions/                      ← external extensions, flat (relocated by `--extensions-dir`)
  *       user-data/
  *         logs/                          ← logs; `<extId>` inside = ExtensionContext.logUri
+ *         Workspaces/<id>/workspace.json ← untitled workspaces, until saved
  *         User/                          ← Default profile
  *           settings.json
  *           keybindings.json
@@ -59,6 +60,8 @@ export interface IUserDataPaths {
     readonly globalStorageDir: string;
     /** Outside the profile. Unlike upstream, no `logs/<timestamp>/` session subdirectory: no per-launch rotation. */
     readonly logsDir: string;
+    /** Outside the profile, as upstream: `<id>/workspace.json` of workspaces not saved by the user yet. */
+    readonly untitledWorkspacesHome: string;
 }
 
 /** The profile registry never hands this id to a named profile. */
@@ -107,6 +110,7 @@ export function resolveUserDataPaths(options: IResolveUserDataPathsOptions): IUs
         workspaceStorageDir: path.join(profileDir, "workspaceStorage"),
         globalStorageDir: path.join(profileDir, "globalStorage"),
         logsDir: path.join(userDataDir, "logs"),
+        untitledWorkspacesHome: path.join(userDataDir, "Workspaces"),
     };
 }
 

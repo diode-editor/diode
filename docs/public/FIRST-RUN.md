@@ -20,6 +20,9 @@ The first argument becomes the folder if it is a directory, or the workspace if 
 current directory: pick a folder from inside with the **Open Folder** button in the Explorer or
 **File: Open Folder...** in the command palette (`Ctrl+K Ctrl+O`).
 
+**Add Folder to Workspace...** works in any window: with one folder open, or none, it starts an
+untitled workspace and your tabs stay. **File → Save Workspace As...** writes it to a `.code-workspace` file.
+
 `diode --help` lists the rest: `--profile`, `--user-data-dir`, `--log`, extension management
 ([extensions](EXTENSIONS.md)).
 
@@ -62,6 +65,7 @@ Diode keeps everything under `~/.diode` on every platform (`--user-data-dir` mov
 | named profiles | `~/.diode/user-data/User/profiles/<id>/` |
 | extensions | `~/.diode/extensions/` |
 | logs | `~/.diode/user-data/logs/` |
+| untitled workspaces | `~/.diode/user-data/Workspaces/` |
 | workspace settings | `<folder>/.diode/settings.json` |
 
 `Ctrl+,` opens the user `settings.json`: there is no settings UI, the file is the editor. The keys

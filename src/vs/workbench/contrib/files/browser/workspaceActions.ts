@@ -14,13 +14,12 @@ import { WorkspaceEditingServiceDIToken } from "../../../services/workspaces/bro
 import { ExplorerServiceDIToken } from "./explorerService.ts";
 
 const ADD_ROOT_FOLDER_COMMAND_ID = "addRootFolder";
-const IN_WORKSPACE = "workbenchState == 'workspace'";
+const HAS_FOLDERS = "workspaceFolderCount != 0";
 
 /** Upstream's pair: the palette lists `workbench.action.addRootFolder`, the menus run `addRootFolder`. */
 export const addRootFolderAction: CommandAction = {
     id: "workbench.action.addRootFolder",
     title: "Workspaces: Add Folder to Workspace...",
-    enablement: IN_WORKSPACE,
     run(accessor) {
         return accessor.get(CommandRegistryDIToken).execute(ADD_ROOT_FOLDER_COMMAND_ID);
     },
@@ -30,10 +29,9 @@ export const addRootFolderCommandAction: CommandAction = {
     id: ADD_ROOT_FOLDER_COMMAND_ID,
     title: "Workspaces: Add Folder to Workspace...",
     shortTitle: "Add Folder to Workspace...",
-    enablement: IN_WORKSPACE,
     menus: [
         ...HIDDEN_FROM_PALETTE,
-        { menuId: MenuId.MenubarFileMenu, group: "3_workspace", order: 1, when: IN_WORKSPACE },
+        { menuId: MenuId.MenubarFileMenu, group: "3_workspace", order: 1 },
         { menuId: MenuId.ExplorerContext, group: "2_workspace", order: 10, visible: explorerIsRoot },
     ],
     async run(accessor) {
@@ -51,7 +49,7 @@ export const addRootFolderCommandAction: CommandAction = {
 export const removeRootFolderPickAction: CommandAction = {
     id: "workbench.action.removeRootFolder",
     title: "Workspaces: Remove Folder from Workspace...",
-    enablement: `${IN_WORKSPACE} && workspaceFolderCount != 0`,
+    enablement: HAS_FOLDERS,
     async run(accessor) {
         // Upstream `_workbench.pickWorkspaceFolder`.
         const folders = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace().folders;
@@ -72,7 +70,7 @@ export const removeRootFolderAction: CommandAction = {
     id: "removeRootFolder",
     title: "Workspaces: Remove Folder from Workspace",
     shortTitle: "Remove Folder from Workspace",
-    enablement: IN_WORKSPACE,
+    enablement: HAS_FOLDERS,
     menus: [
         ...HIDDEN_FROM_PALETTE,
         {
@@ -86,5 +84,17 @@ export const removeRootFolderAction: CommandAction = {
     run(accessor, targets: unknown) {
         const selected = accessor.get(ExplorerServiceDIToken).getCommandTargets(targets);
         return accessor.get(WorkspaceEditingServiceDIToken).removeFolders(selected);
+    },
+};
+
+export const saveWorkspaceAsAction: CommandAction = {
+    id: "workbench.action.saveWorkspaceAs",
+    title: "Workspaces: Save Workspace As...",
+    shortTitle: "Save Workspace As...",
+    menus: [{ menuId: MenuId.MenubarFileMenu, group: "3_workspace", order: 2 }],
+    async run(accessor) {
+        const workspaces = accessor.get(WorkspaceEditingServiceDIToken);
+        const target = await workspaces.pickNewWorkspacePath();
+        if (target !== undefined) await workspaces.saveWorkspaceAs(target);
     },
 };

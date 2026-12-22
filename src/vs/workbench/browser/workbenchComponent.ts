@@ -23,6 +23,7 @@ import type { WorkspaceId } from "../../platform/workspace/common/iWorkspaceCont
 import type { WorkspaceContextService } from "../../platform/workspace/common/workspaceContextService.ts";
 import { WorkspaceContextServiceDIToken } from "../../platform/workspace/common/workspaceContextService.ts";
 import type { IWorkspaceFileContents } from "../../platform/workspace/common/workspaceFile.ts";
+import { computeWorkspaceId } from "../../platform/workspace/common/workspaceId.ts";
 import {
     WorkbenchContributionsRegistry,
     WorkbenchContributionsRegistryDIToken,
@@ -314,10 +315,22 @@ export class WorkbenchComponent extends Component {
 
     /** The open workspace file names other folders now: the tabs, the layout and the store stay. */
     public updateWorkspaceFolders(filePath: string, contents: IWorkspaceFileContents): void {
+        const hadRootRows = this.workspaceContext.getWorkbenchState() === "workspace";
         this.workspaceContext.setWorkspaceFile(filePath, contents);
-        this.explorerService.updateWorkspaceRoots(contents.folders);
+        if (hadRootRows) this.explorerService.updateWorkspaceRoots(contents.folders);
+        else this.explorerService.setWorkspaceRoots(contents.folders);
         this.terminalService.setWorkingDirectory(contents.folders.at(0)?.path);
         void this.explorerService.refresh();
+    }
+
+    /**
+     * This window becomes the window of a workspace file (upstream `enterWorkspace`): unlike opening one, the tabs, the
+     * layout and the contents of the store go along.
+     */
+    public enterWorkspace(filePath: string, contents: IWorkspaceFileContents): void {
+        // First: what the subscribers of the folders event store belongs to the new workspace.
+        this.workbenchState.enterWorkspace(computeWorkspaceId(filePath));
+        this.updateWorkspaceFolders(filePath, contents);
     }
 
     private openWorkspaceFolder(dirPath: string | undefined, workspaceId: WorkspaceId): void {

@@ -1455,19 +1455,28 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
     public async restartForWorkspaceChange(): Promise<void> {
         // The old folders' searches are moot: the pass below searches the new ones.
         this.cancelWorkspaceContainsSearches();
-        // No spawn (also for a disposed host) — nothing to restart.
+        // No spawn (also for a disposed host) — nothing to restart; stopped already, it starts again in the pass.
         if (this.rpc === null) {
             await this.activateByWorkspaceContains();
             return;
         }
         this.logger?.info("workspace changed — restarting extension host");
+        await this.stop();
+        // Stryker disable next-line ConditionalExpression: without the check the journal would replay again — an empty pending set and the same folder pass, only the log reason differs
+        if (this.replayPending) await this.replayJournal("workspaceChanged");
+        else await this.activateByWorkspaceContains();
+    }
+
+    /**
+     * Upstream `stopExtensionHosts`: resolves when the subprocess is gone, what its extensions stored on the way out
+     * included. The next event starts it again with everything that was active.
+     */
+    public async stop(): Promise<void> {
+        if (this.rpc === null) return;
         // Revival is armed BEFORE awaiting exit: an event arriving during shutdown starts a new spawn instead of being lost.
         const shutdown = this.shutdownSubprocess();
         this.armRevival();
         await shutdown;
-        // Stryker disable next-line ConditionalExpression: without the check the journal would replay again — an empty pending set and the same folder pass, only the log reason differs
-        if (this.replayPending) await this.replayJournal("workspaceChanged");
-        else await this.activateByWorkspaceContains();
     }
 
     /**

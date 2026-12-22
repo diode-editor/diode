@@ -13,6 +13,7 @@ function memoryState(): IStateService {
         get: <T>(descriptor: IStateDescriptor<T>): T => (store.get(descriptor.key) as T) ?? descriptor.default,
         store: <T>(descriptor: IStateDescriptor<T>, value: T): void => void store.set(descriptor.key, value),
         remove: () => undefined,
+        enterWorkspace: () => undefined,
         openWorkspace: () => undefined,
         flushSync: () => undefined,
         dispose: () => undefined,

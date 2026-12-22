@@ -82,6 +82,17 @@ describe("resolveStartupTargets — workspace file", () => {
         expect(targets.files).toEqual([]);
     });
 
+    it("the file of an untitled workspace is one too: a reloaded window passes it", () => {
+        const untitled = ["/data/Workspaces/17/workspace.json"];
+        const targets = resolveStartupTargets(parseCliArgs(untitled), noDirs, "/", "/data/Workspaces");
+        expect(targets.workspaceFile).toBe("/data/Workspaces/17/workspace.json");
+        expect(targets.files).toEqual([]);
+
+        const elsewhere = resolveStartupTargets(parseCliArgs(untitled), noDirs, "/", "/other/Workspaces");
+        expect(elsewhere.workspaceFile).toBeUndefined();
+        expect(elsewhere.files).toEqual([{ path: "/data/Workspaces/17/workspace.json" }]);
+    });
+
     it("with --diff there is no workspace file", () => {
         const targets = resolveStartupTargets(parseCliArgs(["-d", "a.code-workspace", "b.code-workspace"]), noDirs);
         expect(targets.workspaceFile).toBeUndefined();

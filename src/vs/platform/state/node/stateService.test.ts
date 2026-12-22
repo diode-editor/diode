@@ -170,6 +170,46 @@ describe("StateService", () => {
             expect(seen).toEqual([{ id: folder, width: 55 }]);
         });
 
+        it("enterWorkspace carries the open store over to the new identity, silently", () => {
+            const p = paths();
+            const [folder, entered] = [computeWorkspaceId("/projects/alpha"), computeWorkspaceId("/w.code-workspace")];
+            const storeOf = (id: typeof folder): unknown =>
+                JSON.parse(fs.readFileSync(resolveWorkspaceStatePath(p.workspaceStorageDir, id), "utf-8"));
+            const seed = loadState(p);
+            seed.openWorkspace(entered);
+            seed.store(openFiles, ["stale.ts"]);
+            seed.flushSync();
+
+            const svc = loadState(p);
+            svc.openWorkspace(folder);
+            svc.store(wsWidth, 55);
+            const opened = vi.fn();
+            svc.onDidOpenWorkspace(opened);
+            svc.enterWorkspace(entered);
+
+            expect(svc.get(wsWidth)).toBe(55);
+            expect(svc.get(openFiles)).toEqual([]);
+            expect(opened).not.toHaveBeenCalled();
+            // The old store got what was not written yet, and nothing after that.
+            svc.store(wsWidth, 66);
+            svc.flushSync();
+            expect(storeOf(folder)).toMatchObject({ "workbench.sideBar.width": 55 });
+            expect(storeOf(entered)).toMatchObject({ "workbench.sideBar.width": 66 });
+            expect(JSON.stringify(storeOf(entered))).not.toContain("stale.ts");
+        });
+
+        it("enterWorkspace writes the store even when nothing changes afterwards", () => {
+            const p = paths();
+            const svc = loadState(p);
+            svc.store(wsWidth, 55);
+            svc.enterWorkspace(computeWorkspaceId("/w.code-workspace"));
+            svc.flushSync();
+
+            const reopened = loadState(p);
+            reopened.openWorkspace(computeWorkspaceId("/w.code-workspace"));
+            expect(reopened.get(wsWidth)).toBe(55);
+        });
+
         it("persists per-project state under workspaceStorage/<workspaceId>/state.json", () => {
             const p = paths();
             // The argument is the workspace identity, not the folder path (see computeWorkspaceId).
