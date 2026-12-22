@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeFileWatcher, makeLogger, testRegistry } from "../../../../TestUtils/configurationLayersFixture.ts";
 import { ensureNoDisposablesAreLeakedInTestSuite } from "../../../../TestUtils/disposableLeaks.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
+import { Uri } from "../../../base/common/uri.ts";
 import { resolveUserDataPaths } from "../../environment/node/userDataPaths.ts";
 import type { IFileWatcher } from "../../files/common/iFileWatcher.ts";
 import type { ILogger } from "../../log/common/iLogger.ts";
@@ -100,7 +101,10 @@ describe("ConfigurationService — the standalone tasks section", () => {
 
             const cfg = await load({ folder: folder.dir, configuration: workspaceFile, logger, watcher });
 
-            expect(cfg.inspect("tasks.version")).toMatchObject({ workspace: undefined, workspaceFolder: "2.0.0" });
+            expect(cfg.inspect("tasks.version", { resource: Uri.file(folder.dir) })).toMatchObject({
+                workspace: undefined,
+                workspaceFolder: "2.0.0",
+            });
             // The workspace file has no tasks file of its own: nothing else is read or watched.
             expect(logger.error).not.toHaveBeenCalled();
             expect(watcher.watched()).toEqual([
@@ -181,11 +185,13 @@ describe("ConfigurationService — the standalone tasks section", () => {
             const cfg = await load({ folder: folder.dir, configuration: workspaceFile });
 
             await cfg.updateValue("tasks.version", "2.0.0", "workspace");
-            await cfg.updateValue("tasks.tasks", [BUILD_TASK], "workspaceFolder");
+            await cfg.updateValue("tasks.tasks", [BUILD_TASK], "workspaceFolder", Uri.file(folder.dir));
 
             expect(JSON.parse(fs.readFileSync(tasksFile, "utf-8"))).toEqual({ version: "2.0.0", tasks: [BUILD_TASK] });
             expect(fs.readFileSync(workspaceFile, "utf-8")).toBe(`{ "folders": [{ "path": "." }] }`);
-            expect(cfg.inspect("tasks.tasks").workspaceFolder).toEqual([BUILD_TASK]);
+            expect(cfg.inspect("tasks.tasks", { resource: Uri.file(folder.dir) }).workspaceFolder).toEqual([
+                BUILD_TASK,
+            ]);
         });
 
         it("a one-line file gets 4-space indentation, a 2-space one keeps 2 spaces", async () => {

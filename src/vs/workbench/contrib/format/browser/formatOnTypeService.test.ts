@@ -49,10 +49,13 @@ function setup(settings: (overrideIdentifier: string | undefined) => boolean) {
 }
 
 describe("FormatOnTypeService", () => {
-    it("the setting is read for the editor's language", () => {
+    it("the setting is read for the editor's file and language", () => {
         const { pane, provide, get, service } = setup(() => true);
         pane.typeText(";");
-        expect(get).toHaveBeenCalledWith("editor.formatOnType", { overrideIdentifier: pane.languageId });
+        expect(get).toHaveBeenCalledWith("editor.formatOnType", {
+            resource: pane.uri,
+            overrideIdentifier: pane.languageId,
+        });
         expect(provide).toHaveBeenCalledOnce();
         service.dispose();
     });

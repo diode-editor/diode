@@ -9,7 +9,7 @@ import type { IExtensionFileWatcher } from "../common/iExtensionFileWatcher.ts";
 export class FileWatcherAdapter implements IExtensionFileWatcher {
     public constructor(
         private readonly watcher: ITreeFileWatcher,
-        private readonly excludes: () => readonly string[],
+        private readonly excludes: (base: string) => readonly string[],
         private readonly includesUnder: (base: string) => readonly string[] = () => [],
     ) {}
 
@@ -18,7 +18,7 @@ export class FileWatcherAdapter implements IExtensionFileWatcher {
         recursive: boolean,
         onChanges: (changes: readonly ITreeFileChange[]) => void,
     ): IDisposable {
-        const options = { recursive, excludes: this.excludes() };
+        const options = { recursive, excludes: this.excludes(base) };
         const main = this.watcher.watchTree(base, options, onChanges);
         // A non-recursive watcher needs no subtree, and no include either.
         if (!recursive) return main;

@@ -10,7 +10,11 @@ import { enablePerformanceMarks, getMarks, resetPerformanceMarks } from "../../.
 import { Uri } from "../../../../base/common/uri.ts";
 import { type ILanguageService, NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
 import { MAX_STRING_LENGTH } from "../../../../editor/common/model/diskTextBuffer.ts";
-import { type ILargeFileOptions, MiB } from "../../../../editor/common/model/largeFileOptions.ts";
+import {
+    DEFAULT_LARGE_FILE_OPTIONS,
+    type ILargeFileOptions,
+    MiB,
+} from "../../../../editor/common/model/largeFileOptions.ts";
 import type { IRandomAccessFileOpener } from "../../../../platform/files/common/iRandomAccessFile.ts";
 import {
     NodeRandomAccessFile,
@@ -93,6 +97,17 @@ describe("TextFileModel — the document on disk", () => {
             ["textfile:document-built", { lines: 18_001 }],
         ]);
         await indexed(big);
+        big.dispose();
+    });
+
+    it("the threshold is asked for the file being opened and its language", () => {
+        const path = ws.path("big.log");
+        fs.writeFileSync(path, bigLog());
+        const big = model();
+        big.largeFileOptions = ({ uri, languageId }) =>
+            uri.fsPath === path && languageId === "log" ? ON_DISK : DEFAULT_LARGE_FILE_OPTIONS;
+        big.openFile(Uri.file(path));
+        expect(big.isOnDisk).toBe(true);
         big.dispose();
     });
 

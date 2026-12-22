@@ -1,1 +1,2 @@
-root = "b"
+def root():
+	return "b"

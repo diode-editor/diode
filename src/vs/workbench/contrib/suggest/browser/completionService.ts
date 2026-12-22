@@ -46,6 +46,7 @@ import type { ITextDocument } from "../../../../editor/common/model/iTextDocumen
 import { TrackedRangeStickiness } from "../../../../editor/common/model/trackedDecorations.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { adjustTextWhitespace } from "../../../../editor/contrib/snippet/browser/snippetSession.ts";
 import {
@@ -339,13 +340,11 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         // Upstream `providerFilter`: a trigger character asks only the providers that declare it — the snippets
         // provider declares none. Upstream `kindFilter`: hidden snippets are not even asked for.
-        const snippetSuggestions = this.configuration.get("editor.snippetSuggestions", {
-            overrideIdentifier: editor.languageId,
-        });
+        const snippetSuggestions = this.configuration.get("editor.snippetSuggestions", textResourceOverrides(editor));
         // Upstream `createSuggestFilter`: either setting hides the snippet kind.
         const showsSnippets =
             snippetSuggestions !== "none" &&
-            this.configuration.get("editor.suggest.showSnippets", { overrideIdentifier: editor.languageId });
+            this.configuration.get("editor.suggest.showSnippets", textResourceOverrides(editor));
         // `onlyFrom` asks that provider alone (upstream `CompletionOptions` with a provider filter).
         const snippets =
             onlyFrom === undefined && triggerCharacter === undefined && showsSnippets
@@ -458,7 +457,9 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
         const view = this.component.view;
         // Read on every open: a settings change applies to the next popup without a restart.
-        view.matcher = createCompletionMatcher(readSuggestFilterOptions(this.configuration, editor.languageId));
+        view.matcher = createCompletionMatcher(
+            readSuggestFilterOptions(this.configuration, textResourceOverrides(editor)),
+        );
         const snippetGroup = SNIPPET_SORT_GROUPS[snippetSuggestions] ?? 0;
         view.setItems(items.map((item) => toListItem(item, item.kind === KIND_SNIPPET ? snippetGroup : 0)));
         view.setFilter(prefix);
@@ -558,7 +559,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private isAtEndOfWord(): boolean {
         const editor = this.group.getActiveEditor();
         if (editor === null) return false;
-        if (this.configuration.get("editor.tabCompletion", { overrideIdentifier: editor.languageId }) !== "on") {
+        if (this.configuration.get("editor.tabCompletion", textResourceOverrides(editor)) !== "on") {
             return false;
         }
         const range = selectionToRange(editor.viewState.selections[0]);
@@ -661,9 +662,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const item = this.component.view.getSelectedItem();
         const core = item?.data as ICoreCompletionItem | undefined;
         if (core?.commitCharacters?.some((commit) => commit.startsWith(char)) !== true) return;
-        const languageId = editor.languageId;
-        if (!this.configuration.get("editor.acceptSuggestionOnCommitCharacter", { overrideIdentifier: languageId }))
-            return;
+        if (!this.configuration.get("editor.acceptSuggestionOnCommitCharacter", textResourceOverrides(editor))) return;
         this.accept(assertReturnsDefined(item), { beforeTyping: true });
     }
 
@@ -673,7 +672,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
      */
     private onDidType(editor: TextEditorPane, text: string): void {
         if (this.isTriggerCharacterCase(editor, text)) {
-            if (!this.canShowSuggestWithInline(editor.languageId)) return;
+            if (!this.canShowSuggestWithInline(editor)) return;
             // The in-flight response is about the word before the character.
             this.latest.cancel();
             // Upstream `providerItemsToReuse`: only the providers declaring the character are asked, the others'
@@ -697,8 +696,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
             .ordered(editor)
             .flatMap((provider) => provider.triggerCharacters);
         if (!triggers.includes(text)) return false;
-        if (!this.configuration.get("editor.suggestOnTriggerCharacters", { overrideIdentifier: editor.languageId }))
-            return false;
+        if (!this.configuration.get("editor.suggestOnTriggerCharacters", textResourceOverrides(editor))) return false;
         const caret = editor.viewState.selections[0].active;
         return !shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character);
     }
@@ -769,15 +767,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.waitForInline.clear();
     }
 
-    private quickSuggestions(languageId: string): IQuickSuggestionsOptions {
-        return readQuickSuggestions(
-            this.configuration.get("editor.quickSuggestions", { overrideIdentifier: languageId }),
-        );
+    private quickSuggestions(editor: TextEditorPane): IQuickSuggestionsOptions {
+        return readQuickSuggestions(this.configuration.get("editor.quickSuggestions", textResourceOverrides(editor)));
     }
 
     /** The gates are checked when the timer fires — against the state the user has typed up to by then. */
     private scheduleQuickSuggest(editor: TextEditorPane): void {
-        const delay = this.configuration.get("editor.quickSuggestionsDelay", { overrideIdentifier: editor.languageId });
+        const delay = this.configuration.get("editor.quickSuggestionsDelay", textResourceOverrides(editor));
         this.scheduleAuto(() => {
             this.doQuickSuggest(editor);
         }, delay);
@@ -793,9 +789,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         // Guards against a silent editor change with no event (with an event, close cancels the schedule).
         if (this.group.getActiveEditor() !== editor) return;
         if (
-            this.configuration.get("editor.suggest.snippetsPreventQuickSuggestions", {
-                overrideIdentifier: editor.languageId,
-            }) &&
+            this.configuration.get("editor.suggest.snippetsPreventQuickSuggestions", textResourceOverrides(editor)) &&
             SnippetController2.get(editor).isInSnippet
         ) {
             return;
@@ -804,16 +798,15 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const caret = editor.viewState.selections[0].active;
         if (!shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character)) return;
 
-        const languageId = editor.languageId;
         // Upstream skips tokenization when everything is `on`/`off`; here the mode is always
         // looked up — the cursor is in the viewport, so rendering has already tokenized the line.
-        const value = valueFor(this.quickSuggestions(languageId), this.tokenTypeBefore(editor, caret));
+        const value = valueFor(this.quickSuggestions(editor), this.tokenTypeBefore(editor, caret));
         if (value === "off" || value === "inline") return;
         const waitForInline =
             value === "offWhenInlineCompletions" &&
             this.languageFeatures.inlineCompletionsProvider.has(editor) &&
-            this.configuration.get("editor.inlineSuggest.enabled", { overrideIdentifier: languageId });
-        if (!this.canShowSuggestWithInline(languageId)) return;
+            this.configuration.get("editor.inlineSuggest.enabled", textResourceOverrides(editor));
+        if (!this.canShowSuggestWithInline(editor)) return;
 
         if (waitForInline) {
             this.waitForInlineAndTrigger(editor, caret);
@@ -833,9 +826,9 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     }
 
     /** No ghost text — allowed; with ghost text, `editor.inlineSuggest.suppressSuggestions` decides. */
-    private canShowSuggestWithInline(languageId: string): boolean {
+    private canShowSuggestWithInline(editor: TextEditorPane): boolean {
         if (this.inlineSuggestions?.isVisible() !== true) return true;
-        return !this.configuration.get("editor.inlineSuggest.suppressSuggestions", { overrideIdentifier: languageId });
+        return !this.configuration.get("editor.inlineSuggest.suppressSuggestions", textResourceOverrides(editor));
     }
 
     /**
@@ -891,7 +884,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     /** Which documents to take words from follows `editor.wordBasedSuggestions` (upstream `WordBasedCompletionItemProvider`). */
     private wordItems(editor: TextEditorPane, prefix: string): ICoreCompletionItem[] {
         const languageId = editor.languageId;
-        const mode = this.configuration.get("editor.wordBasedSuggestions", { overrideIdentifier: languageId });
+        const mode = this.configuration.get("editor.wordBasedSuggestions", textResourceOverrides(editor));
         if (mode === "off") return [];
         if (
             mode === "offWithInlineSuggestions" &&
@@ -948,7 +941,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
     /** Upstream `getOverwriteInfo`: the alternative accept flips the mode. */
     private replacesOnAccept(editor: TextEditorPane, alternative: boolean): boolean {
-        const mode = this.configuration.get("editor.suggest.insertMode", { overrideIdentifier: editor.languageId });
+        const mode = this.configuration.get("editor.suggest.insertMode", textResourceOverrides(editor));
         return (mode === "replace") !== alternative;
     }
 

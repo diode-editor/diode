@@ -241,7 +241,7 @@ export interface IExtensionHostConfigProvider {
     readonly userRoamingDataHome?: string;
     onDidChange(cb: (affectedKeys: readonly string[]) => void): IDisposable;
     /** By the time the promise resolves, {@link onDidChange} has already fired with the new value. */
-    updateValue(key: string, value: unknown, target: ConfigurationTarget): Promise<void>;
+    updateValue(key: string, value: unknown, target: ConfigurationTarget, resource: Uri | undefined): Promise<void>;
     getConfigurationScopes(): ReadonlyMap<string, ConfigurationScope>;
 }
 

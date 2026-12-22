@@ -1,5 +1,7 @@
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { toTerminalCursorStyle } from "../../../../editor/common/config/editorCursorStyle.ts";
+import type { ILanguageFeatureTarget } from "../../../../editor/common/languageFeatureRegistry.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { WordWrapMode } from "../../../../editor/common/viewModel/editorViewState.ts";
 import type {
     IConfigurationOverrides,
@@ -40,8 +42,8 @@ export class TextEditorConfiguration extends Disposable {
     }
 
     /** The baseline a pane is built with, so that `apply` right after finds nothing new to detect. */
-    public indentConfigurationFor(languageId: string): IIndentConfiguration {
-        const overrides = { overrideIdentifier: languageId };
+    public indentConfigurationFor(document: ILanguageFeatureTarget): IIndentConfiguration {
+        const overrides = textResourceOverrides(document);
         // Not `setIndentOptions`: it disables detection, and `get()` returns defaults too — detection would always be off.
         return {
             tabSize: this.configurationService.get("editor.tabSize", overrides),
@@ -52,7 +54,7 @@ export class TextEditorConfiguration extends Disposable {
 
     public apply(editor: TextEditorPane): void {
         // `"[makefile]": { "editor.insertSpaces": false }` from any layer beats the plain value.
-        const overrides = { overrideIdentifier: editor.languageId };
+        const overrides = textResourceOverrides(editor);
         // "singleFile"/"multiFile" both enable: we only support single-file scope.
         const occurrencesHighlight = this.configurationService.get("editor.occurrencesHighlight", overrides);
         editor.setOccurrenceHighlightEnabled(occurrencesHighlight !== "off");
@@ -83,7 +85,7 @@ export class TextEditorConfiguration extends Disposable {
         editor.setNerdFont(this.icons.nerdFont);
 
         // Indent config is a baseline, not an order: with `editor.detectIndentation` the file wins.
-        editor.applyIndentConfiguration(this.indentConfigurationFor(editor.languageId));
+        editor.applyIndentConfiguration(this.indentConfigurationFor(editor));
 
         // The Alt+Z session override beats the configuration (transient, as in VS Code).
         editor.setWordWrap(
@@ -94,7 +96,7 @@ export class TextEditorConfiguration extends Disposable {
 
     /** The extension's override beats the setting; the blinking always comes from the setting. */
     public applyCursorStyle(editor: TextEditorPane): void {
-        const overrides = { overrideIdentifier: editor.languageId };
+        const overrides = textResourceOverrides(editor);
         const setting = editor.cursorStyleOverride ?? this.configurationService.get("editor.cursorStyle", overrides);
         editor.setCursorStyle(
             setting,
@@ -104,10 +106,11 @@ export class TextEditorConfiguration extends Disposable {
 
     /**
      * Overrides the configuration for the session without touching settings.json (VS Code does it per resource —
-     * a simplification, docs/TODO/WordWrap.md). Turning wrap on uses the configured mode if there is one, otherwise "on".
+     * a simplification, docs/TODO/WordWrap.md). Turning wrap on uses the mode configured for the active `document` if there is one,
+     * otherwise "on".
      */
-    public toggleWordWrap(): void {
-        const configured = this.configuredWordWrap();
+    public toggleWordWrap(document: ILanguageFeatureTarget | null): void {
+        const configured = this.configuredWordWrap(textResourceOverrides(document));
         const effective = this.wordWrapSessionOverride ?? configured;
         if (effective === "off") {
             this.wordWrapSessionOverride = configured === "off" ? "on" : null;
@@ -121,8 +124,8 @@ export class TextEditorConfiguration extends Disposable {
      * Flips what the active editor shows, in every editor, for the session and without touching settings.json. Back at
      * the configured value the override goes away, so a `[language]` section applies again.
      */
-    public toggleInlayHints(languageId: string | undefined): void {
-        const configured = this.configuredInlayHints({ overrideIdentifier: languageId });
+    public toggleInlayHints(document: ILanguageFeatureTarget | null): void {
+        const configured = this.configuredInlayHints(textResourceOverrides(document));
         const next = !(this.inlayHintsSessionOverride ?? configured);
         this.inlayHintsSessionOverride = next === configured ? null : next;
         this.reapply();
@@ -133,13 +136,13 @@ export class TextEditorConfiguration extends Disposable {
     }
 
     /** A terminal does not report key releases: the "pressed" modes stay in their resting state. */
-    private configuredInlayHints(overrides?: IConfigurationOverrides): boolean {
+    private configuredInlayHints(overrides: IConfigurationOverrides): boolean {
         const enabled = this.configurationService.get("editor.inlayHints.enabled", overrides);
         return enabled === "on" || enabled === "onUnlessPressed";
     }
 
     /** The service has already replaced invalid settings.json values with the schema default. */
-    private configuredWordWrap(overrides?: IConfigurationOverrides): WordWrapMode {
+    private configuredWordWrap(overrides: IConfigurationOverrides): WordWrapMode {
         return this.configurationService.get("editor.wordWrap", overrides);
     }
 }

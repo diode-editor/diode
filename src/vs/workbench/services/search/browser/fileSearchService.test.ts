@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { flushMicrotasks } from "../../../../../TestUtils/timing.ts";
 import { Emitter } from "../../../../base/common/event.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 import type { InMemoryConfigurationService } from "../../../../platform/configuration/common/inMemoryConfigurationService.ts";
 import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import {
@@ -123,6 +124,21 @@ describe("FileSearchService", () => {
             expect(request.folder).toBe(FOLDER);
             expect(request.excludes).toContain("**/out");
             expect(request.useIgnoreFiles).toEqual({ local: false, parent: false, global: false });
+        });
+
+        it("the walked folder's own settings apply", () => {
+            const folder = {
+                uri: Uri.file(FOLDER),
+                settings: { "files.exclude": { gen: true }, "search.useIgnoreFiles": false },
+            };
+            const own = new FileSearchService(createTestConfigurationService({}, [folder]), workspace);
+            own.registerProvider(provider);
+            own.createSession();
+
+            const { request } = provider.walk(0);
+            expect(request.excludes).toContain("gen");
+            expect(request.useIgnoreFiles.local).toBe(false);
+            own.dispose();
         });
 
         it("every session gets its own cache key", () => {

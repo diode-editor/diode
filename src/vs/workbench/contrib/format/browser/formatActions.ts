@@ -2,6 +2,7 @@ import { comparePositions, positionsEqual } from "../../../../editor/common/core
 import { createRange, type IRange } from "../../../../editor/common/core/iRange.ts";
 import type { ISelection } from "../../../../editor/common/core/iSelection.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import { documentRange, formatDocument, formatRanges } from "../../../../editor/contrib/format/format.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
@@ -29,7 +30,7 @@ async function runFormat(accessor: ServiceAccessor, useSelection: boolean, label
 
     const defaultFormatterId = accessor
         .get(IConfigurationServiceDIToken)
-        .get("editor.defaultFormatter", { overrideIdentifier: editor.languageId });
+        .get("editor.defaultFormatter", textResourceOverrides(editor));
     const text = editor.getText();
     const request = {
         uri: editor.uri.toString(),

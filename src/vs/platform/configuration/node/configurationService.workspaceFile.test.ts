@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeFileWatcher, makeLogger, testRegistry } from "../../../../TestUtils/configurationLayersFixture.ts";
 import { ensureNoDisposablesAreLeakedInTestSuite } from "../../../../TestUtils/disposableLeaks.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
+import { Uri } from "../../../base/common/uri.ts";
 import { resolveUserDataPaths } from "../../environment/node/userDataPaths.ts";
 import type { IFileWatcher } from "../../files/common/iFileWatcher.ts";
 import type { ILogger } from "../../log/common/iLogger.ts";
@@ -54,6 +55,10 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
         return disposables.add(cfg);
     }
 
+    function inRepo(): { resource: Uri } {
+        return { resource: Uri.file(repo.path("src/a.ts")) };
+    }
+
     function events(cfg: ConfigurationService): IConfigurationChangeEvent[] {
         const seen: IConfigurationChangeEvent[] = [];
         disposables.add(cfg.onDidChangeConfiguration((e) => seen.push(e)));
@@ -92,10 +97,14 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
 
             const cfg = await load();
 
-            expect(cfg.get("editor.tabSize")).toBe(8);
+            expect(cfg.get("editor.tabSize", inRepo())).toBe(8);
             // Object values merge by key, as between any layers.
-            expect(cfg.get("files.exclude")).toEqual({ dist: true, out: false });
-            expect(cfg.inspect("editor.tabSize")).toMatchObject({ workspace: 2, workspaceFolder: 8, value: 8 });
+            expect(cfg.get("files.exclude", inRepo())).toEqual({ dist: true, out: false });
+            expect(cfg.inspect("editor.tabSize", inRepo())).toMatchObject({
+                workspace: 2,
+                workspaceFolder: 8,
+                value: 8,
+            });
             expect(cfg.getConfigurationData().workspaceFolder).toEqual({
                 editor: { tabSize: 8 },
                 files: { exclude: { out: false } },
@@ -109,10 +118,10 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
 
             const cfg = await load({ logger });
 
-            expect(cfg.get("workbench.colorTheme")).toBe("Solar");
-            expect(cfg.inspect("workbench.colorTheme").workspaceFolder).toBeUndefined();
+            expect(cfg.get("workbench.colorTheme", inRepo())).toBe("Solar");
+            expect(cfg.inspect("workbench.colorTheme", inRepo()).workspaceFolder).toBeUndefined();
             // An extension's `machine-overridable` is a machine property the folder may refine.
-            expect(cfg.get("java.home")).toBe("/jdk");
+            expect(cfg.get("java.home", inRepo())).toBe("/jdk");
             expect(logger.warn).toHaveBeenCalledWith(
                 `${folderFile}: ignored settings that cannot be applied in this workspace (set them in the workspace file): workbench.colorTheme`,
             );
@@ -144,17 +153,6 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
 
             fs.writeFileSync(webFile, `null`);
             expect((await load()).getConfigurationData().workspace).toEqual({});
-        });
-
-        it("several folders: the file's settings with the FIRST folder's layer on top", async () => {
-            repo.writeFile("a/.diode/settings.json", JSON.stringify({ "editor.tabSize": 6 }));
-            repo.writeFile("b/.diode/settings.json", JSON.stringify({ "editor.tabSize": 8 }));
-            writeWorkspaceFile({ "editor.tabSize": 2, "workbench.colorTheme": "Solar" });
-
-            const cfg = await load({ folders: [repo.path("a"), repo.path("b")] });
-
-            expect(cfg.inspect("editor.tabSize")).toMatchObject({ workspace: 2, workspaceFolder: 6, value: 6 });
-            expect(cfg.get("workbench.colorTheme")).toBe("Solar");
         });
 
         it("no folders: the file's settings still apply", async () => {
@@ -248,7 +246,7 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
 
             writeFolderSettings({ "editor.tabSize": 5 });
             watcher.fire(folderFile);
-            await expect.poll(() => cfg.get("editor.tabSize")).toBe(5);
+            await expect.poll(() => cfg.get("editor.tabSize", inRepo())).toBe(5);
             expect(seen.map((e) => e.affectedKeys)).toEqual([["editor.tabSize"], ["editor.tabSize"]]);
         });
 
@@ -309,10 +307,10 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
             writeWorkspaceFile({ "editor.tabSize": 2 });
             const cfg = await load();
 
-            await cfg.updateValue("editor.tabSize", 6, "workspaceFolder");
+            await cfg.updateValue("editor.tabSize", 6, "workspaceFolder", inRepo().resource);
 
-            expect(cfg.get("editor.tabSize")).toBe(6);
-            expect(cfg.inspect("editor.tabSize")).toMatchObject({ workspace: 2, workspaceFolder: 6 });
+            expect(cfg.get("editor.tabSize", inRepo())).toBe(6);
+            expect(cfg.inspect("editor.tabSize", inRepo())).toMatchObject({ workspace: 2, workspaceFolder: 6 });
             expect(JSON.parse(fs.readFileSync(folderFile, "utf8"))).toEqual({ "editor.tabSize": 6 });
         });
 
@@ -320,7 +318,9 @@ describe("ConfigurationService — window from a .code-workspace file", () => {
             writeWorkspaceFile({});
             const cfg = await load();
 
-            await expect(cfg.updateValue("workbench.colorTheme", "X", "workspaceFolder")).rejects.toThrow(
+            await expect(
+                cfg.updateValue("workbench.colorTheme", "X", "workspaceFolder", inRepo().resource),
+            ).rejects.toThrow(
                 "Unable to write to Folder Settings because workbench.colorTheme does not support the folder resource scope.",
             );
             expect(fs.existsSync(folderFile)).toBe(false);

@@ -40,6 +40,8 @@ export interface ITaskServiceHarnessOptions {
     readonly settings?: Readonly<Record<string, unknown>>;
     /** `undefined` — no file. */
     readonly tasksJson?: string;
+    /** The settings file of the folder in a `.code-workspace` window. */
+    readonly folderSettings?: Record<string, unknown>;
     /** `null` — a window without a folder. */
     readonly folder?: IWorkspaceFolder | null;
     /** Registered into the matcher registry; `null` — not registered yet (the registry is not ready). */
@@ -62,7 +64,10 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         return session;
     });
     views.service.attachRegisteredContainers();
-    const configuration = createTestConfigurationService(options.settings ?? {});
+    const configuration = createTestConfigurationService(
+        options.settings ?? {},
+        options.folderSettings && [{ uri: TASK_FOLDER.uri, settings: options.folderSettings }],
+    );
     let tasksJson = options.tasksJson;
     const readFile = vi.fn((uri: Uri): Promise<IFileContent> => {
         if (tasksJson === undefined) return Promise.reject(new Error(`ENOENT ${uri.fsPath}`));

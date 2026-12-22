@@ -5,6 +5,7 @@ import type { ILanguageConfigurationService } from "../../../../editor/common/la
 import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 import {
     type ISelectionRangesOptions,
@@ -69,15 +70,15 @@ export class SmartSelectService {
                 providers: this.languageFeatures.selectionRangeProvider.ordered(editor),
                 brackets,
                 isCodeAt: tokenCodeAt(viewState.tokenStore, positions),
-                options: this.options(document.languageId),
+                options: this.options(editor),
             },
             CancellationTokenNone,
         );
     }
 
-    private options(languageId: string): ISelectionRangesOptions {
+    private options(editor: TextEditorPane): ISelectionRangesOptions {
         const read = (key: string): boolean =>
-            this.configuration.get(`editor.smartSelect.${key}`, { overrideIdentifier: languageId }) !== false;
+            this.configuration.get(`editor.smartSelect.${key}`, textResourceOverrides(editor)) !== false;
         return {
             selectLeadingAndTrailingWhitespace: read("selectLeadingAndTrailingWhitespace"),
             selectSubwords: read("selectSubwords"),

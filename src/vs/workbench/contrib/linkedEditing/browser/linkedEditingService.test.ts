@@ -100,10 +100,13 @@ describe("LinkedEditingService", () => {
         t.dispose();
     });
 
-    it("the setting is read for the editor's language", async () => {
+    it("the setting is read for the editor's file and language", async () => {
         const t = setup();
         await vi.advanceTimersByTimeAsync(SETTLE_MS);
-        expect(t.get).toHaveBeenCalledWith("editor.linkedEditing", { overrideIdentifier: t.pane.languageId });
+        expect(t.get).toHaveBeenCalledWith("editor.linkedEditing", {
+            resource: t.pane.uri,
+            overrideIdentifier: t.pane.languageId,
+        });
         t.dispose();
     });
 

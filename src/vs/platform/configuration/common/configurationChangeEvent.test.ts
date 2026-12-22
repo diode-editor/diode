@@ -65,6 +65,12 @@ describe("createConfigurationChangeEvent", () => {
         expect(createConfigurationChangeEvent(["editor.tabSize"]).overrideIdentifiers).toEqual([]);
     });
 
+    it("affectsConfiguration with overrides: an event that does not compare values answers by the key", () => {
+        const event = createConfigurationChangeEvent(["editor.tabSize"]);
+        expect(event.affectsConfiguration("editor.tabSize", { overrideIdentifier: "go" })).toBe(true);
+        expect(event.affectsConfiguration("workbench", { overrideIdentifier: "go" })).toBe(false);
+    });
+
     it("affectsConfiguration — one matching key out of several is enough", () => {
         const event = createConfigurationChangeEvent(["editor.tabSize", "files.exclude"]);
         expect(event.affectsConfiguration("files.exclude")).toBe(true);

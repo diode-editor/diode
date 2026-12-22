@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { Uri } from "../../../base/common/uri.ts";
+
 import type { IConfigurationNode } from "./configurationRegistry.ts";
 import { ConfigurationRegistry } from "./configurationRegistry.ts";
 import type { IConfigurationChangeEvent } from "./iConfigurationService.ts";
@@ -208,5 +210,48 @@ describe("InMemoryConfigurationService — workspace layer", () => {
         await expect(
             new InMemoryConfigurationService(scopedRegistry()).updateValue("editor.tabSize", 8, "workspaceFolder"),
         ).rejects.toThrow("no workspace is opened");
+    });
+});
+
+describe("InMemoryConfigurationService — folders of a .code-workspace window", () => {
+    const A = Uri.file("/ws/a/x.ts");
+    const B = Uri.file("/ws/b/x.ts");
+
+    function service(): InMemoryConfigurationService {
+        return new InMemoryConfigurationService(registry(), {}, { "editor.tabSize": 3 }, [
+            { uri: Uri.file("/ws/a"), settings: { "editor.tabSize": 2 } },
+            { uri: Uri.file("/ws/b"), settings: {} },
+        ]);
+    }
+
+    it("a resource reads its folder's settings, no resource the workspace's", () => {
+        const config = service();
+
+        expect(config.get("editor.tabSize", { resource: A })).toBe(2);
+        expect(config.get("editor.tabSize", { resource: B })).toBe(3);
+        expect(config.get("editor.tabSize")).toBe(3);
+        expect(config.inspect("editor.tabSize", { resource: A })).toMatchObject({ workspace: 3, workspaceFolder: 2 });
+    });
+
+    it("the folder target without a folder's resource is refused, as in the real service", async () => {
+        const config = service();
+
+        for (const resource of [undefined, Uri.file("/other/x.ts")]) {
+            await expect(config.updateValue("editor.tabSize", 5, "workspaceFolder", resource)).rejects.toThrow(
+                "Unable to write to Folder Settings because no resource is provided.",
+            );
+        }
+        expect(config.get("editor.tabSize")).toBe(3);
+    });
+
+    it("the folder target writes to the resource's folder, the workspace target to the workspace", async () => {
+        const config = service();
+
+        await config.updateValue("editor.tabSize", 5, "workspaceFolder", B);
+        await config.updateValue("editor.tabSize", 6, "workspace", A);
+
+        expect(config.get("editor.tabSize", { resource: A })).toBe(2);
+        expect(config.get("editor.tabSize", { resource: B })).toBe(5);
+        expect(config.get("editor.tabSize")).toBe(6);
     });
 });

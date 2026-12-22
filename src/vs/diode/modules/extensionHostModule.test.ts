@@ -137,10 +137,10 @@ describe("extensionHostConfigProvider", () => {
         const { service, provider } = setup();
         const changes: (readonly string[])[] = [];
         provider.onDidChange((keys) => changes.push(keys));
-        await provider.updateValue("t.flag", true, "user");
+        await provider.updateValue("t.flag", true, "user", undefined);
         expect(service.inspect("t.flag").user).toBe(true);
         expect(changes).toEqual([["t.flag"]]);
-        await expect(provider.updateValue("t.flag", true, "workspace")).rejects.toThrow(
+        await expect(provider.updateValue("t.flag", true, "workspace", undefined)).rejects.toThrow(
             "can be written only into User settings",
         );
     });

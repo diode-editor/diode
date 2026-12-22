@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 import { MenuRegistry } from "../../../../platform/actions/common/menuRegistry.ts";
 import { MenuService } from "../../../../platform/actions/common/menuService.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -52,7 +53,7 @@ function setup(text = "hello world\nsecond line", configuration?: IConfiguration
         ),
     );
     const controller = new ContextMenuController(contextMenuService, configuration ?? createTestConfigurationService());
-    controller.attach(view);
+    controller.attach(view, { uri: Uri.file("/repo/b/app.ts"), languageId: "typescript" });
 
     return { app, editor, view, executed };
 }
@@ -193,6 +194,15 @@ describe("editor/contrib/contextmenu — ContextMenuController", () => {
         expect(app.root.overlayLayer.hasVisibleItems()).toBe(false);
         expect(editor.viewState.selections[0].active).toEqual({ line: 0, character: 6 });
         expect(editor.isFocused).toBe(true);
+    });
+
+    it("editor.contextmenu is read for the document's folder", () => {
+        const folder = { uri: Uri.file("/repo/b"), settings: { "editor.contextmenu": false } };
+        const { app, editor } = setup(undefined, createTestConfigurationService({}, [folder]));
+
+        rightClick(app, editor, GUTTER + 6, 0);
+
+        expect(app.root.overlayLayer.hasVisibleItems()).toBe(false);
     });
 
     it("ignores contextmenu events whose target is not inside an editor", () => {

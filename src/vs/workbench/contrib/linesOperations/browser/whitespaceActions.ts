@@ -1,5 +1,6 @@
 import { trimTrailingWhitespaceRanges } from "../../../../editor/common/commands/trimTrailingWhitespace.ts";
 import { createInsertEdit, createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
@@ -14,7 +15,7 @@ export const trimTrailingWhitespaceAction: CommandAction = {
 
         const trimInRegexAndStrings = accessor
             .get(IConfigurationServiceDIToken)
-            .get("files.trimTrailingWhitespaceInRegexAndStrings", { overrideIdentifier: editor.languageId });
+            .get("files.trimTrailingWhitespaceInRegexAndStrings", textResourceOverrides(editor));
         const edits = trimTrailingWhitespaceRanges(
             editor.getText().split("\n"),
             trimInRegexAndStrings,

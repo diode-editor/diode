@@ -6,7 +6,11 @@ import type { IConfigurationService } from "../../../../platform/configuration/c
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
-import { readUseIgnoreFiles, searchExcludeGlobs } from "../../../common/configuration/excludeSettings.ts";
+import {
+    excludeReaderFor,
+    readUseIgnoreFiles,
+    searchExcludeGlobs,
+} from "../../../common/configuration/excludeSettings.ts";
 import type {
     FileSearchResult,
     IFileIndexRequest,
@@ -72,15 +76,16 @@ export class FileSearchService extends Disposable implements IFileSearchService 
     }
 
     public createSession(): IFileSearchSession {
-        const folder = this.workspace.getWorkspace().folders.at(0)?.uri.fsPath;
+        const folder = this.workspace.getWorkspace().folders.at(0)?.uri;
         const provider = this.provider;
         if (folder === undefined || provider === undefined) return new EmptySession();
+        const settings = excludeReaderFor(this.configuration, folder);
         const order = this.nextOrder++;
         const request: IFileIndexRequest = {
             cacheKey: `file-search-${String(order)}`,
-            folder,
-            excludes: searchExcludeGlobs(this.configuration),
-            useIgnoreFiles: readUseIgnoreFiles(this.configuration),
+            folder: folder.fsPath,
+            excludes: searchExcludeGlobs(settings),
+            useIgnoreFiles: readUseIgnoreFiles(settings),
         };
         return new ProviderSession(this, provider, request, order);
     }
