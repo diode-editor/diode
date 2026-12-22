@@ -1470,6 +1470,18 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
         else await this.activateByWorkspaceContains();
     }
 
+    /**
+     * The folders changed in place and the first one stayed (upstream `$acceptWorkspaceData`): the subprocess lives on,
+     * its extensions get `onDidChangeWorkspaceFolders`.
+     */
+    public async acceptWorkspaceFolders(): Promise<void> {
+        // The pass below searches the new set.
+        this.cancelWorkspaceContainsSearches();
+        // Before the activations: an extension the new folder starts sees it in `workspaceFolders`.
+        this.configurationCustomer?.pushWorkspaceFolders();
+        await this.activateByWorkspaceContains();
+    }
+
     private async shutdownSubprocess(): Promise<void> {
         const rpc = this.rpc;
         const subprocess = this.process;

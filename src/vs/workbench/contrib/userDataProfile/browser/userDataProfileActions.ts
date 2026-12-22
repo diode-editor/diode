@@ -1,5 +1,6 @@
-import { applyEdits, type FormattingOptions, modify, parse as parseJsonc } from "jsonc-parser";
+import { parse as parseJsonc } from "jsonc-parser";
 
+import { setProperty } from "../../../../base/common/jsonEdit.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import type { ConfigurationScope } from "../../../../platform/configuration/common/configurationRegistry.ts";
@@ -164,17 +165,9 @@ export function withoutKeys(content: string, keys: readonly string[]): string {
     let next = content;
     for (const key of keys) {
         if (!Object.hasOwn(parsed, key)) continue;
-        next = applyEdits(next, modify(next, [key], undefined, { formattingOptions: formattingOptionsOf(next) }));
+        next = setProperty(next, [key], undefined);
     }
     return next;
-}
-
-/** With a foreign indent `modify` reformats the removed key's neighbor. Without indents (one line) — 4 spaces. */
-export function formattingOptionsOf(content: string): FormattingOptions {
-    const indent = /^[ \t]+(?=\S)/m.exec(content)?.[0];
-    if (indent === undefined) return { insertSpaces: true, tabSize: 4 };
-    // Any tab in the indent means tabs; the width then doesn't reach the output, only the indent kind.
-    return indent.includes("\t") ? { insertSpaces: false, tabSize: 4 } : { insertSpaces: true, tabSize: indent.length };
 }
 
 /** Deleting the current profile reloads the window into the workspace profile (upstream offers a reload via a message). */

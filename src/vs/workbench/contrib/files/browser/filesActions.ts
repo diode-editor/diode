@@ -33,6 +33,12 @@ import {
     filePasteAction,
 } from "./fileTreeClipboardActions.ts";
 import { explorerNewFileAction, explorerNewFolderAction } from "./fileTreeCreateActions.ts";
+import {
+    addRootFolderAction,
+    addRootFolderCommandAction,
+    removeRootFolderAction,
+    removeRootFolderPickAction,
+} from "./workspaceActions.ts";
 
 export const FILES_ACTIONS: readonly CommandAction[] = [
     fileSaveAction,
@@ -44,6 +50,10 @@ export const FILES_ACTIONS: readonly CommandAction[] = [
     fileOpenAction,
     fileOpenFolderAction,
     openWorkspaceAction,
+    addRootFolderAction,
+    addRootFolderCommandAction,
+    removeRootFolderPickAction,
+    removeRootFolderAction,
     toggleActiveEditorReadonlyInSessionAction,
     fileDeleteAction,
     fileRenameAction,

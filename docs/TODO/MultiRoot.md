@@ -13,7 +13,11 @@
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Воркспейс без папок — состояние
   `workspace` с приветствием в Explorer; папки нет на диске — окно открывается. `getWorkspaceFolder` ядра отдаёт
   самую глубокую папку; context key `workspaceFolderCount`. Поиск, терминал, задачи и слой настроек папки — пока у первой.
-  Кнопка приветствия открывает Open Folder: команды Add Folder to Workspace ещё нет (#1455).
+- **Add/Remove Folder в открытом воркспейсе** (#1455) — команды в палитре, меню File и меню корня; правка `folders`
+  руками подхватывается на ходу
+  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Первая папка та же — хост
+  расширений живёт и получает `onDidChangeWorkspaceFolders`, другая — перезапуск
+  ([arch/Extensions.md](../arch/Extensions.md)). Из окна папки и пустого окна — #1456.
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
@@ -33,7 +37,7 @@
 |---|---|
 | Папки | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468) |
 | Настройки | слой папки только у первой, запись расширения в настройки остальных отвергается; `getConfiguration(section, scope)` берёт из scope только язык |
-| Жизненный цикл | любая смена папок перезапускает хост; `onDidChangeWorkspaceFolders` не стреляет и не объявлено в `vscode.d.ts` |
+| Жизненный цикл | Add Folder из окна папки и пустого окна нет; `updateWorkspaceFolders` не правит `folders` файла |
 | Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути |
 | Задачи | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается |
 | Терминал | одна cwd, команда создания синхронная |
@@ -60,7 +64,7 @@
 |---|---|---|---|
 | A, C | [#1453](https://github.com/diode-editor/diode/issues/1453) | корни строками в Explorer — **сделано** | — |
 | A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается — **сделано** | #1453 |
-| E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` | #1454 |
+| E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` — **сделано** | #1454 |
 | E | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As | #1455 |
 | E | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` | #1456 |
 | F | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью | #1456 |

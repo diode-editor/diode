@@ -642,6 +642,11 @@ import {
 } from "../../workbench/services/userActivity/common/userActivityService.ts";
 import { IUserDataProfileServiceDIToken } from "../../workbench/services/userDataProfile/common/userDataProfile.ts";
 import {
+    WorkspaceEditingService,
+    WorkspaceEditingServiceDIToken,
+    WorkspaceFoldersTargetDIToken,
+} from "../../workbench/services/workspaces/browser/workspaceEditingService.ts";
+import {
     MENU_CONTRIBUTIONS,
     WORKBENCH_ACTIONS,
     WORKBENCH_CONTEXT_KEY_CONTRIBUTORS,
@@ -745,6 +750,8 @@ export const workbenchModule: ContainerModule = (container) => {
                 container.get(ILogServiceDIToken).createLogger("profiles"),
             ),
     );
+    container.bind(WorkspaceFoldersTargetDIToken, () => container.get(WorkbenchComponentDIToken));
+    container.bind(WorkspaceEditingServiceDIToken, WorkspaceEditingService);
     container.bind(TextFileModelServiceDIToken, TextFileModelService);
     container.bind(TextEditorPaneBuilderDIToken, TextEditorPaneBuilder);
     container.bind(DocumentSemanticTokensFeatureDIToken, DocumentSemanticTokensFeature);

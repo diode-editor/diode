@@ -1550,13 +1550,14 @@
 
 ### Активация (activationEvents)
 Расширения активируются **лениво** по `manifest.activationEvents` — до триггера код расширения не грузится и subprocess под него не поднимается. Механика целиком на родительской стороне `ExtensionHost`; ядро про activation-events не знает.
-- **Смена воркспейса окна** (Open Folder, File: Open Workspace from File…): у эталона это
+- **Смена воркспейса окна** (Open Folder, File: Open Workspace from File…, другая первая папка в открытом
+  `.code-workspace`): у эталона это
   перезагрузка окна, и процесс расширений поднимается заново. Расширения читают `workspaceFolders`,
   `workspaceFile`, `storageUri` в `activate()` и больше не перечитывают — языковой клиент отдаёт
   папки серверу один раз, в `initialize`. Без перезапуска redhat.java в открытом командой
   `.code-workspace` отдавал jdt.ls пустой набор папок, и Java не работала. Поэтому
   `IWorkspaceContextService.onDidChangeWorkspaceFolders` →
-  `ExtensionService.restartForWorkspaceChange()` → `ExtensionHost.restartForWorkspaceChange()`:
+  `ExtensionService.acceptWorkspace()` → `ExtensionHost.restartForWorkspaceChange()`:
   живой субпроцесс вежливо выключается (`deactivate()` расширений, как при выходе), активные
   возвращаются в `pending` тем же путём, что после смерти (`armRevival`: журнал, заглушки-активаторы
   команд), и журнал проигрывается в новом спавне — его семя `workspace.initialize` несёт уже новый
@@ -1565,10 +1566,17 @@
   сразу поднимает новый спавн. Субпроцесса нет (или до барьера старта) — перезапускать нечего,
   остаётся проход `workspaceContains:` по новым папкам. Окно при этом не перезагружается: вкладки,
   раскладка и терминалы живут дальше.
-  Поэтому API-событие `vscode.workspace.onDidChangeWorkspaceFolders` молчит, как у эталона вне
-  multi-root: там оно стреляет только при смене папок на месте в состоянии WORKSPACE, а из
-  EMPTY/FOLDER смена идёт через перезапуск хоста (`abstractWorkspaceEditingService.ts`). Тест —
-  `extensionHost.onDidChangeWorkspaceFolders.test.ts`.
+- **Правка папок открытого `.code-workspace`** (Add/Remove Folder, правка `folders` руками) с той же первой
+  папкой процесс не перезапускает — `keepsExtensionHost` (`extensions.ts`), правило эталона: перезапуск нужен
+  только из-за `rootPath`. `ExtensionHost.acceptWorkspaceFolders()` обрывает идущие проходы `workspaceContains:`,
+  шлёт `workspace.foldersChanged` со всем набором и проходит `workspaceContains:` заново: расширение, поднятое
+  новой папкой, уже видит её. На стороне расширений `workspaceNamespace.ts` считает дельту по URI: оставшаяся
+  папка — тот же объект `WorkspaceFolder` (`name` и `index` меняются в нём), переименование и перестановка дают
+  событие с пустыми `added`/`removed`, `workspaceFolders` в обработчике уже новый, событие заморожено. Настройки
+  той же записи файла приходят раньше папок (`WorkspaceEditingService`). При перезапуске API-событие
+  `vscode.workspace.onDidChangeWorkspaceFolders` молчит, как у эталона
+  (`abstractWorkspaceEditingService.ts`). Тесты — `extensionHost.onDidChangeWorkspaceFolders.test.ts` (живой
+  субпроцесс), `extensionHostModule.workspaceFolders.test.ts` (кто и когда шлёт).
 - **Владелец цикла — `ExtensionService`** (`services/extensions/node/extensionService.ts`, интерфейс
   `IExtensionService` и токен — `services/extensions/common/extensions.ts`; аналог vscode
   `IExtensionService`, узкий срез). Политика «что и когда активировать» — у сервиса, механика (RPC,
@@ -1714,8 +1722,8 @@
     проход делает `ExtensionService.start()` (последним из стартовых событий — поиск
     единственный из них ходит на диск), а смену набора папок ловит
     `IWorkspaceContextService.onDidChangeWorkspaceFolders` →
-    `ExtensionService.restartForWorkspaceChange()` в `extensionHostModule.ts`: перезапуск живого
-    субпроцесса (см. «Смена воркспейса окна») и проход по новым папкам (до барьера проход ждёт
+    `ExtensionService.acceptWorkspace()` в `extensionHostModule.ts`: перезапуск живого
+    субпроцесса или смена папок на месте (см. «Смена воркспейса окна») и проход по новым папкам (до барьера проход ждёт
     стартовый). Повторный проход дешёвый: активное расширение ушло из `pending`, кандидатов нет — ФС
     не трогается вовсе.
 - **`extensionDependencies` — зависимости активируются раньше зависимого**

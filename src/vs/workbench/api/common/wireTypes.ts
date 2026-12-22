@@ -59,6 +59,11 @@ export interface IWireWorkspaceFolder {
     readonly index: number;
 }
 
+/** The whole new set: the subprocess computes what was added and removed. */
+export interface IWireWorkspaceFoldersChanged {
+    readonly workspaceFolders: readonly IWireWorkspaceFolder[];
+}
+
 export interface IWireWorkspaceInitialize {
     readonly configuration: IConfigurationData;
     /**

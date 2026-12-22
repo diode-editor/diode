@@ -21,7 +21,7 @@ export interface FileTreeNode {
      * is the node's key in the tree, so expansion survives both lengthening and breaking of the chain.
      */
     compactParents?: readonly string[];
-    /** Index of the workspace folder the row is under (`ExplorerTreeDataProvider`); absent means the first. */
+    /** Id of the workspace folder the row is under (`ExplorerTreeDataProvider`); absent means the only one. */
     root?: number;
     /** The workspace folder's own row: shown only in a `.code-workspace` window. */
     isRoot?: boolean;
@@ -211,6 +211,8 @@ export class FileTreeDataProvider extends Disposable implements ITreeDataProvide
             clearTimeout(timer);
         }
         this.debounceTimers.clear();
+        // A reread still running must not watch its directories again.
+        this.watchedChains.clear();
         super.dispose();
     }
 

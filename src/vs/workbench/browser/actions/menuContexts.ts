@@ -20,6 +20,8 @@ export const explorerTargetsArg = (context: unknown): readonly unknown[] => [(co
 /** Evaluated imperatively when the menu opens. */
 export const explorerCanPaste = (context: unknown): boolean => (context as ExplorerMenuContext).canPaste;
 
+export const explorerIsRoot = (context: unknown): boolean => (context as ExplorerMenuContext).isRoot;
+
 /** Evaluated with the menu's own row: the global `explorerResourceIsRoot` follows the cursor, not the right-clicked row. */
 export const explorerIsNotRoot = (context: unknown): boolean => !(context as ExplorerMenuContext).isRoot;
 

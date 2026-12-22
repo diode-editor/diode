@@ -49,8 +49,7 @@
       "class": "ok"
     },
     "workspace.onDidChangeWorkspaceFolders": {
-      "class": "ok",
-      "note": "works at runtime, not declared in vscode.d.ts yet; never fires, as upstream outside a multi-root workspace: Diode is single-root and every folder change restarts the extension host"
+      "class": "ok"
     },
     "workspace.onDidCloseNotebookDocument": {
       "class": "X",
