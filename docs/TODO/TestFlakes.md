@@ -62,7 +62,9 @@
   Тот же пустой файл у «writes formatted line per entry» и «appends args separated by tabs» (run 46153049458,
   PR #1279, дифф — разделители quick pick): оба в `test-flakes.json`. Четвёртый — «falls back to String() for
   non-serializable (circular) args» (run 50650820145, PR #1451, дифф — статус-бар), тоже в `test-flakes.json`.
-  Четыре теста одного файла — повод разобрать саму запись `FileSink` в тестах, а не копить повторы.
+  Пятый — «serializes Error without stack via name and message fallback» (run 50960234662, PR #1472, дифф — строки
+  корней в Explorer), тоже в `test-flakes.json`.
+  Пять тестов одного файла — повод разобрать саму запись `FileSink` в тестах, а не копить повторы.
 - [ ] `e2e/sea-extensions.test.ts`, «env.appRoot holds rg at VS Code's path…» (только Windows): `waitFor timed out
   after 20000ms`, на кадре только строка меню — workbench не отрисовался за 20 с. Run 49649925337 (PR #1424, дифф —
   активация `onFileSystem:` при открытии): обе попытки; предыдущий прогон того же кода (разница — комментарий) на

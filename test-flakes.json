@@ -350,6 +350,12 @@
             "note": "the same empty log file (expected '' to contain 'circ\\t[object Object]\\n') under coverage on CI (run 50650820145, PR #1451, whose diff is the status bar; logging is untouched)"
         },
         {
+            "file": "src/vs/platform/log/node/fileSink.test.ts",
+            "test": "FileSink > serializes Error without stack via name and message fallback",
+            "action": "retry",
+            "note": "the log file is still empty when read (expected '' to contain 'fail\\tError: boom') under coverage on CI (run 50960234662, PR #1472, diff: Explorer root rows)"
+        },
+        {
             "file": "e2e/scenarios/terminalWordSelection.scenario.ts",
             "test": "terminal-word-selection",
             "action": "retry",
