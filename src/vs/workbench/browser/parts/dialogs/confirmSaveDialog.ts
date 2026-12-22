@@ -55,10 +55,8 @@ export class ConfirmSaveDialog extends DialogComponent {
 
         const message = question.message.map((line, index) => (index === 0 ? "! " : INDENT) + line);
         const detail = question.detail.map((line) => INDENT + line);
-        for (const [index, line] of message.entries()) {
-            const label = addLine(line);
-            if (index === 0) label.setCharStyle(0, { fg: DIALOG_STYLES.warningFg });
-        }
+        const [firstLine] = message.map(addLine);
+        firstLine.setCharStyle(0, { fg: DIALOG_STYLES.warningFg });
         addLine("");
         for (const line of detail) addLine(line).style = { fg: DIALOG_STYLES.descriptionFg };
         addLine("");

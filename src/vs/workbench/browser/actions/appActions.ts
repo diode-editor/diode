@@ -25,9 +25,9 @@ function closeWindow(
     );
 }
 
-/** Can also request a different profile or workspace for the next window. */
-export function reloadWindow(accessor: ServiceAccessor, relaunch?: IRelaunchRequest): Promise<void> {
-    return closeWindow(accessor, relaunch?.workspace === undefined ? "reload" : "load", relaunch);
+/** With a different profile or workspace for the next window. */
+export function reloadWindow(accessor: ServiceAccessor, relaunch: IRelaunchRequest): Promise<void> {
+    return closeWindow(accessor, relaunch.workspace === undefined ? "reload" : "load", relaunch);
 }
 
 export const quitAction: CommandAction = {

@@ -123,6 +123,7 @@ describe("Workbench — leaving an untitled workspace", () => {
         question.onCancel?.();
         await leaving;
         expect(exit).not.toHaveBeenCalled();
+        expect(saveDialog.shown).toEqual([]);
         expect(currentFile()).toBe(file);
         expect(fs.existsSync(file)).toBe(true);
         expect(dialog()).toBeNull();
@@ -301,6 +302,24 @@ describe("Workbench — leaving an untitled workspace", () => {
         expect(exit).toHaveBeenCalledOnce();
     });
 
+    it("a folder window goes at once, without a turn of the event loop", async () => {
+        await open({ folderOnly: true });
+        const proceed = vi.fn();
+        void h.container.get(LifecycleServiceDIToken).requestShutdown(proceed, "quit");
+        expect(proceed).toHaveBeenCalledOnce();
+    });
+
+    it("an edit replaces the workspace file at once: another window never reads half of it", async () => {
+        await open();
+        const file = currentFile();
+        const before = fs.statSync(file).ino;
+        await h.container.get(WorkspaceEditingServiceDIToken).removeFolders([ws.path("b")]);
+        expect(JSON.parse(fs.readFileSync(file, "utf-8"))).toMatchObject({
+            folders: [{ path: ws.path("a") }],
+        });
+        expect(fs.statSync(file).ino).not.toBe(before);
+    });
+
     it("startup deletes only the untitled workspaces that cannot be made out", async () => {
         const write = (id: string, content?: string): string => {
             const dir = path.join(paths.untitledWorkspacesHome, id);
@@ -312,11 +331,12 @@ describe("Workbench — leaving an untitled workspace", () => {
         write("2", '{ "settings": {} }');
         write("3", JSON.stringify({ folders: [{ path: "/gone" }] }));
         write("4", '{ "folders": [{ "path": "/x" ');
-        write("5");
+        // Listed first: it does not stop the cleanup of the others.
+        write("0");
         fs.mkdirSync(storeOf(broken), { recursive: true });
         await open({ folderOnly: true });
         await vi.waitFor(() => {
-            expect(untitled()).toEqual(["3", "4", "5"]);
+            expect(untitled()).toEqual(["0", "3", "4"]);
             expect(fs.existsSync(storeOf(broken))).toBe(false);
         });
     });

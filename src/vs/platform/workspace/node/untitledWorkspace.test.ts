@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createTempWorkspace, type ITempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
 import { isUntitledWorkspaceFile } from "../common/workspaceFile.ts";
@@ -27,4 +27,16 @@ it("createUntitledWorkspace writes a workspace of the folders with absolute path
         { path: "/p/web", name: "web" },
         { path: "/p/api", name: "api" },
     ]);
+});
+
+it("the file appears at once, never half-written: another window starting would delete it", async () => {
+    const rename = vi.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("no rename"));
+    try {
+        await expect(createUntitledWorkspace(ws.path("Workspaces"), ["/p/web", "/p/api"])).rejects.toThrow("no rename");
+    } finally {
+        rename.mockRestore();
+    }
+
+    const [id] = fs.readdirSync(ws.path("Workspaces"));
+    expect(fs.readdirSync(ws.path(`Workspaces/${id}`))).toEqual([]);
 });
