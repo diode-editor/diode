@@ -33,6 +33,10 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `inlineSuggestSettings.scenario.ts`, «inline-suggest-settings» (только Linux): последний шаг ждёт «Col 43» в
+  статус-баре 5 с, а на 100 колонках бар прячет «Ln, Col», пока висит «Initializing JS/TS language features…». Обе
+  попытки run 51061313353, PR #1475, дифф — настройки папок; на `main` сценарий прошёл на грани (9,8 с, run
+  51056745204). Лечится как `inline-completion` ниже: расширить сценарий до 140 колонок.
 - [ ] `workbench.output.test.ts`, «Ctrl+S with focus in Output saves the tab instead of going to Save As»: вкладка
   осталась изменённой дольше таймаута `vi.waitFor` по умолчанию («expected true to be false») в initial test run
   локального мутационного гейта на загруженной машине. PR #1448, дифф — текст Output-канала, сохранения не касается;
