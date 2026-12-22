@@ -21,43 +21,59 @@ export const INITIALLY_EXPANDED_ROOTS = 5;
  * contents, a workspace window shows its folders as top-level rows. Each root has its own
  * {@link FileTreeDataProvider}, so excludes, watchers and compact chains are counted from that root.
  *
- * With root rows the key carries the root's index: nested roots (`/a` and `/a/b`) list one file twice,
- * and the two rows expand and select independently.
+ * With root rows the key carries the root's id: nested roots (`/a` and `/a/b`) list one file twice,
+ * and the two rows expand and select independently. A root keeps its id while the set changes around it, so its
+ * expanded folders and the selection survive; a folder that was removed and added again is a new root.
  */
 export class ExplorerTreeDataProvider extends Disposable implements ITreeDataProvider<FileTreeNode> {
-    public readonly roots: readonly FileTreeDataProvider[];
-    /** `null` in a folder window: the root has no row. */
-    public readonly rootNodes: readonly FileTreeNode[] | null;
+    public roots: readonly FileTreeDataProvider[] = [];
+    /** `null` in a folder window: the root has no row. In the order of {@link roots}. */
+    public rootNodes: readonly FileTreeNode[] | null = null;
+    /** By root id. A removed root stays here, disposed: a reread that began before the removal still asks for it. */
+    private readonly providers: FileTreeDataProvider[] = [];
     private readonly unresolved = new Set<number>();
 
     public onChange?: (element?: FileTreeNode) => void;
 
     public constructor(
         roots: readonly IExplorerRoot[],
-        showRoots: boolean,
-        createRoot: (rootPath: string) => FileTreeDataProvider,
+        private readonly showRoots: boolean,
+        private readonly createRoot: (rootPath: string) => FileTreeDataProvider,
         private readonly files: IFileService,
         /** `list.invalidItemForeground`, resolved: upstream `explorerDecorationsProvider` paints an unresolved root with it. */
         private readonly unresolvedColor: () => number | undefined,
     ) {
         super();
-        this.rootNodes = showRoots
-            ? roots.map((root, index) => ({
-                  name: root.name,
-                  path: root.path,
-                  isDirectory: true,
-                  isRoot: true,
-                  root: index,
-              }))
-            : null;
-        this.roots = roots.map((root, index) => {
-            const provider = this.register(createRoot(root.path));
-            // A change of the root folder itself is `undefined` there: here it rereads that root's row.
-            provider.onChange = (element) => {
-                this.onChange?.(element ? withRoot(element, index) : this.rootNodes?.[index]);
-            };
-            return provider;
+        this.setRoots(roots);
+    }
+
+    /** Takes the new set, keeping the roots that are still in it; returns the rows of the added ones. */
+    public setRoots(roots: readonly IExplorerRoot[]): readonly FileTreeNode[] {
+        const added: FileTreeNode[] = [];
+        const nodes = roots.map((root) => {
+            const kept = this.roots.find((provider) => provider.rootPath === root.path);
+            const id = kept === undefined ? this.addRoot(root.path) : this.providers.indexOf(kept);
+            const node = { name: root.name, path: root.path, isDirectory: true, isRoot: true, root: id };
+            if (kept === undefined) added.push(node);
+            return node;
         });
+        const providers = nodes.map((node) => this.providers[node.root]);
+        for (const provider of this.roots) {
+            if (!providers.includes(provider)) provider.dispose();
+        }
+        this.roots = providers;
+        this.rootNodes = this.showRoots ? nodes : null;
+        return added;
+    }
+
+    private addRoot(rootPath: string): number {
+        const provider = this.register(this.createRoot(rootPath));
+        const id = this.providers.push(provider) - 1;
+        // A change of the root folder itself is `undefined` there: here it rereads that root's row.
+        provider.onChange = (element) => {
+            this.onChange?.(element ? withRoot(element, id) : this.rootNodes?.find((node) => node.root === id));
+        };
+        return id;
     }
 
     public getTreeItem(element: FileTreeNode): ITreeItem {
@@ -71,11 +87,11 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
             await Promise.all(this.rootNodes.map((node) => this.resolveRoot(node)));
             return [...this.rootNodes];
         }
-        const index = element ? rootOf(element) : 0;
+        const id = element ? rootOf(element) : 0;
         // A change of the root folder itself (deleted, moved away) rereads its row: the row's mark follows.
         if (element?.isRoot) await this.resolveRoot(element);
-        const children = await this.roots[index].getChildren(element?.isRoot ? undefined : element);
-        return children.map((child) => withRoot(child, index));
+        const children = await this.providers[id].getChildren(element?.isRoot ? undefined : element);
+        return children.map((child) => withRoot(child, id));
     }
 
     public getKey(element: FileTreeNode): string {
@@ -86,12 +102,14 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
     /** Keys of every row that shows the path: with nested roots there can be one per root. */
     public keysForPath(filePath: string): string[] {
         if (this.rootNodes === null) return [this.roots[0].keyForPath(filePath)];
-        return this.roots.map((root, index) => `${index}:${root.keyForPath(filePath)}`);
+        return this.rootNodes.map((node) => `${rootOf(node)}:${this.ownerOf(node).keyForPath(filePath)}`);
     }
 
     /** The root is watched for its provider's whole life, expanded or not. */
     public watchNode(node: FileTreeNode): void {
-        if (!node.isRoot) this.ownerOf(node).watchNode(node);
+        const owner = this.ownerOf(node);
+        // An expansion that outlived its root must not watch again.
+        if (!node.isRoot && this.roots.includes(owner)) owner.watchNode(node);
     }
 
     public unwatchNode(node: FileTreeNode): void {
@@ -103,7 +121,7 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
     }
 
     private ownerOf(element: FileTreeNode): FileTreeDataProvider {
-        return this.roots[rootOf(element)];
+        return this.providers[rootOf(element)];
     }
 
     /**
@@ -111,15 +129,15 @@ export class ExplorerTreeDataProvider extends Disposable implements ITreeDataPro
      * `stat`, not a listing: the top level is reread on every decoration change.
      */
     private async resolveRoot(node: FileTreeNode): Promise<void> {
-        const index = rootOf(node);
+        const id = rootOf(node);
         let isDirectory = false;
         try {
             isDirectory = (await this.files.stat(Uri.file(node.path))).isDirectory;
         } catch {
             // Missing or unreachable: unresolved, like a path that isn't a folder.
         }
-        if (isDirectory) this.unresolved.delete(index);
-        else this.unresolved.add(index);
+        if (isDirectory) this.unresolved.delete(id);
+        else this.unresolved.add(id);
     }
 }
 
@@ -128,7 +146,7 @@ function rootOf(node: FileTreeNode): number {
 }
 
 /** The node object stays the one its provider holds: chains found later are written into it. */
-function withRoot(node: FileTreeNode, index: number): FileTreeNode {
-    node.root = index;
+function withRoot(node: FileTreeNode, id: number): FileTreeNode {
+    node.root = id;
     return node;
 }

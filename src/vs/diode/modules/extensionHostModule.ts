@@ -577,11 +577,11 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
         // Stryker disable next-line CallExpression,ArrowFunction: production module wiring; `${extensionInstallFolder:…}` is covered by the resolver unit tests
         container.get(ConfigurationResolverServiceDIToken).setExtensions((id) => service.getExtension(id));
 
-        // Running extensions saw the old folders and storage, so the subprocess restarts (like the upstream window reload).
-        // Stryker disable CallExpression,BlockStatement,StringLiteral: production module wiring (like `storageHomes`/`secrets` above) — the decision lives in `ExtensionHost.restartForWorkspaceChange`, covered by its unit tests; end-to-end — e2e scenarios activation-workspace-contains and workspaceFile
-        container.get(IWorkspaceContextServiceDIToken).onDidChangeWorkspaceFolders(() => {
-            void service.restartForWorkspaceChange().catch((err: unknown) => {
-                logger.error("extension host restart on workspace change failed", err);
+        // Stryker disable CallExpression,BlockStatement,StringLiteral: production module wiring (like `storageHomes`/`secrets` above) — the decision lives in `ExtensionService.acceptWorkspace`, covered by its unit tests; end-to-end — e2e scenarios activation-workspace-contains, workspaceFile and multiRoot
+        const workspaceContext = container.get(IWorkspaceContextServiceDIToken);
+        workspaceContext.onDidChangeWorkspaceFolders(() => {
+            void service.acceptWorkspace(workspaceContext.getWorkspace()).catch((err: unknown) => {
+                logger.error("extension host update on workspace change failed", err);
             });
         });
         // Stryker restore CallExpression,BlockStatement,StringLiteral

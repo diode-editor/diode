@@ -13,11 +13,15 @@
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Воркспейс без папок — состояние
   `workspace` с приветствием в Explorer; папки нет на диске — окно открывается. `getWorkspaceFolder` ядра отдаёт
   самую глубокую папку; context key `workspaceFolderCount`. Поиск, терминал и задачи — пока у первой.
-  Кнопка приветствия открывает Open Folder: команды Add Folder to Workspace ещё нет (#1455).
 - **Настройки каждой папки в ядре** (#1460) — у каждой папки свой слой `.diode/settings.json` с разделами `tasks` и
   `launch`; чтение, запись и событие выбирают его ресурсом
   ([arch/Configuration.md](../arch/Configuration.md#настройки-каждой-папки)). Редактор, сохранение, Explorer и вотчер
   читают настройки папки своего файла.
+- **Add/Remove Folder в открытом воркспейсе** (#1455) — команды в палитре, меню File и меню корня; правка `folders`
+  руками подхватывается на ходу
+  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Первая папка та же — хост
+  расширений живёт и получает `onDidChangeWorkspaceFolders`, другая — перезапуск
+  ([arch/Extensions.md](../arch/Extensions.md)). Из окна папки и пустого окна — #1456.
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
@@ -33,17 +37,17 @@
 
 ## Чего нет
 
-| Где | Что зашито на одну папку |
-|---|---|
-| Папки | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468) |
-| Настройки | расширения получают слой только первой папки, их запись в настройки остальных отвергается; `getConfiguration(section, scope)` берёт из scope только язык (#1461) |
-| Жизненный цикл | любая смена папок перезапускает хост; `onDidChangeWorkspaceFolders` не стреляет и не объявлено в `vscode.d.ts` |
-| Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути |
-| Задачи | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается |
-| Терминал | одна cwd, команда создания синхронная |
-| API | `asRelativePath` не ставит префикс папки по умолчанию; строковый `createFileSystemWatcher` — первая папка |
-| Подписи | семь копий «пути относительно папки», ни одна не называет папку |
-| Source Control | один репозиторий на окно — от расширения и провода до поля коммита; берётся только первая папка |
+| Где               | Что зашито на одну папку                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Папки             | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468)                                                               |
+| Настройки         | расширения получают слой только первой папки, их запись в настройки остальных отвергается; `getConfiguration(section, scope)` берёт из scope только язык (#1461) |
+| Жизненный цикл    | Add Folder из окна папки и пустого окна нет; `updateWorkspaceFolders` не правит `folders` файла                                                                  |
+| Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути                                                                                                 |
+| Задачи            | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается                                                                                             |
+| Терминал          | одна cwd, команда создания синхронная                                                                                                                            |
+| API               | `asRelativePath` не ставит префикс папки по умолчанию; строковый `createFileSystemWatcher` — первая папка                                                        |
+| Подписи           | семь копий «пути относительно папки», ни одна не называет папку                                                                                                  |
+| Source Control    | один репозиторий на окно — от расширения и провода до поля коммита; берётся только первая папка                                                                  |
 
 ## Как устроена смена папок в эталоне
 
@@ -60,27 +64,27 @@
 Порядок держит «Blocked by» на GitHub. Буквы — этапы первого исследования, на них ссылаются комментарии в коде.
 Там же встречаются M6 (`scope` у каждого ключа настроек) и M8 (идентичность воркспейса) — обе механики сделаны.
 
-| Этап | Issue | Что | Ждёт |
-|---|---|---|---|
-| A, C | [#1453](https://github.com/diode-editor/diode/issues/1453) | корни строками в Explorer — **сделано** | — |
-| A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается — **сделано** | #1453 |
-| E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` | #1454 |
-| E | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As | #1455 |
-| E | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` | #1456 |
-| F | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью | #1456 |
-| E | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File | #1457 |
-| D | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано** | #1454 |
-| D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update` | #1460 |
-| C, H | [#1462](https://github.com/diode-editor/diode/issues/1462) | подписи «папка • путь», выбор папки, Open Folder Settings | #1454 |
-| C | [#1463](https://github.com/diode-editor/diode/issues/1463) | поиск по всем папкам | #1460 |
-| C | [#1464](https://github.com/diode-editor/diode/issues/1464) | Quick Open по всем папкам | #1460, #1462 |
-| H | [#1465](https://github.com/diode-editor/diode/issues/1465) | задачи папок и файла воркспейса | #1460, #1462 |
-| H | [#1466](https://github.com/diode-editor/diode/issues/1466) | папка нового терминала | #1462 |
-| H | [#1467](https://github.com/diode-editor/diode/issues/1467) | отладка по папкам | #1465 |
-| F | [#1468](https://github.com/diode-editor/diode/issues/1468) | `asRelativePath`, `getWorkspaceFolder`, watcher | #1454 |
-| G | [#1469](https://github.com/diode-editor/diode/issues/1469) | Source Control: первая папка с репозиторием | #1455 |
-| G | [#1470](https://github.com/diode-editor/diode/issues/1470) | Source Control на несколько репозиториев — **ждёт человека**, без метки для лупа | #1469 |
-| — | [#1471](https://github.com/diode-editor/diode/issues/1471) | приёмка на стоковых расширениях, встроенный TypeScript | #1458, #1461, #1468 |
+| Этап | Issue                                                      | Что                                                                              | Ждёт                |
+| ---- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------- |
+| A, C | [#1453](https://github.com/diode-editor/diode/issues/1453) | корни строками в Explorer — **сделано**                                          | —                   |
+| A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается — **сделано**                          | #1453               |
+| E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` — **сделано**                   | #1454               |
+| E    | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As                                          | #1455               |
+| E    | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b`                                                   | #1456               |
+| F    | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью                                               | #1456               |
+| E    | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File                               | #1457               |
+| D    | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано**                                      | #1454               |
+| D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update`                           | #1460               |
+| C, H | [#1462](https://github.com/diode-editor/diode/issues/1462) | подписи «папка • путь», выбор папки, Open Folder Settings                        | #1454               |
+| C    | [#1463](https://github.com/diode-editor/diode/issues/1463) | поиск по всем папкам                                                             | #1460               |
+| C    | [#1464](https://github.com/diode-editor/diode/issues/1464) | Quick Open по всем папкам                                                        | #1460, #1462        |
+| H    | [#1465](https://github.com/diode-editor/diode/issues/1465) | задачи папок и файла воркспейса                                                  | #1460, #1462        |
+| H    | [#1466](https://github.com/diode-editor/diode/issues/1466) | папка нового терминала                                                           | #1462               |
+| H    | [#1467](https://github.com/diode-editor/diode/issues/1467) | отладка по папкам                                                                | #1465               |
+| F    | [#1468](https://github.com/diode-editor/diode/issues/1468) | `asRelativePath`, `getWorkspaceFolder`, watcher                                  | #1454               |
+| G    | [#1469](https://github.com/diode-editor/diode/issues/1469) | Source Control: первая папка с репозиторием                                      | #1455               |
+| G    | [#1470](https://github.com/diode-editor/diode/issues/1470) | Source Control на несколько репозиториев — **ждёт человека**, без метки для лупа | #1469               |
+| —    | [#1471](https://github.com/diode-editor/diode/issues/1471) | приёмка на стоковых расширениях, встроенный TypeScript                           | #1458, #1461, #1468 |
 
 ## Решения человека
 
@@ -89,7 +93,7 @@
 - `.code-workspace` нужен и сам по себе — как закоммиченный набор настроек над одним каталогом; формат эталона,
   `.diode/settings.json` папки ложится поверх файла.
 
-21.12.2026:
+    21.12.2026:
 
 - Строка корня в Explorer показывается и при одной папке в `.code-workspace`, как в эталоне.
 - При выходе из безымянного воркспейса спрашиваем Save / Don't Save / Cancel. Отступление: эталон на Linux и

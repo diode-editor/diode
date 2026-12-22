@@ -289,6 +289,7 @@ import { EditorHistoryServiceDIToken } from "./services/history/browser/editorHi
 import { HistoryServiceDIToken } from "./services/history/browser/historyService.ts";
 import { TerminalEnvContextKeysContributionDIToken } from "./services/terminalEnvironment/node/terminalEnvContextKeysContribution.ts";
 import { TerminalEnvStatusContributionDIToken } from "./services/terminalEnvironment/node/terminalEnvStatusContribution.ts";
+import { WorkspaceEditingServiceDIToken } from "./services/workspaces/browser/workspaceEditingService.ts";
 
 /**
  * The only place in the core allowed to know all features (`scripts/check-layers.mjs`).
@@ -367,6 +368,8 @@ export const WORKBENCH_CONTRIBUTIONS: readonly IWorkbenchContributionRegistratio
     // Environment keys are needed before the first key press.
     { token: TerminalEnvContextKeysContributionDIToken, phase: "ready" },
     { token: AutoRevealContributionDIToken, phase: "ready" },
+    // Follows the open `.code-workspace` file.
+    { token: WorkspaceEditingServiceDIToken, phase: "ready" },
     { token: ThemeConfigContributionDIToken, phase: "ready" },
     { token: WindowTitleContributionDIToken, phase: "ready" },
     { token: OpenFileCommandContributionDIToken, phase: "ready" },

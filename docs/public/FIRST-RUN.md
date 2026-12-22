@@ -15,7 +15,8 @@ diode                   # an empty window
 ```
 
 The first argument becomes the folder if it is a directory, or the workspace if it is a
-`.code-workspace` file (all its folders open, as in VS Code); every other argument opens as a file. An empty window doesn't open the
+`.code-workspace` file (all its folders open, as in VS Code, and **Add Folder to Workspace...** and
+**Remove Folder from Workspace** change them); every other argument opens as a file. An empty window doesn't open the
 current directory: pick a folder from inside with the **Open Folder** button in the Explorer or
 **File: Open Folder...** in the command palette (`Ctrl+K Ctrl+O`).
 

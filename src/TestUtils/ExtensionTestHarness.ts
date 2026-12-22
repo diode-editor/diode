@@ -62,6 +62,7 @@ import { NULL_LOG_SERVICE } from "../vs/platform/log/common/nullLogService.ts";
 import type { IEnvironmentVariableCollectionStore } from "../vs/platform/terminal/common/environmentVariable.ts";
 import { UndoRedoService } from "../vs/platform/undoRedo/common/undoRedoService.ts";
 import { WorkspaceContextService } from "../vs/platform/workspace/common/workspaceContextService.ts";
+import type { IWorkspaceFileFolder } from "../vs/platform/workspace/common/workspaceFile.ts";
 import { CommandServiceAdapter } from "../vs/workbench/api/browser/commandServiceAdapter.ts";
 import { openDocumentSyncSources } from "../vs/workbench/api/browser/documentSyncAdapter.ts";
 import { EditorLayoutServiceAdapter } from "../vs/workbench/api/browser/editorLayoutServiceAdapter.ts";
@@ -107,6 +108,7 @@ import type { ISaveDialogService } from "../vs/workbench/services/dialogs/browse
 import { EditorService } from "../vs/workbench/services/editor/browser/editorService.ts";
 import { TextEditorPaneBuilder } from "../vs/workbench/services/editor/browser/textEditorPaneBuilder.ts";
 import { ExtensionConfigurationContributor } from "../vs/workbench/services/extensions/common/extensionConfigurationContributor.ts";
+import { keepsExtensionHost } from "../vs/workbench/services/extensions/common/extensions.ts";
 import type { IMarkerReader } from "../vs/workbench/services/extensions/node/customers/diagnosticsCustomer.ts";
 import type { IExtensionHostEnvironment } from "../vs/workbench/services/extensions/node/customers/envCustomer.ts";
 import type { IExtensionHostWindowState } from "../vs/workbench/services/extensions/node/customers/windowStateCustomer.ts";
@@ -205,8 +207,6 @@ export interface IExtensionHarnessOptions {
     readonly activateEvents?: readonly string[];
     readonly configuration?: Readonly<Record<string, unknown>>;
     readonly workspaceConfiguration?: Readonly<Record<string, unknown>>;
-    /** `uri.toString()`; absent — a folder window. */
-    readonly workspaceFile?: string;
     /** The app's `IEnvironmentService.userRoamingDataHome`; absent — none. */
     readonly userRoamingDataHome?: string;
     /** What the host injects in the app (`builtinConfigInjection`); the harness collects manifest defaults itself. */
@@ -282,6 +282,11 @@ export interface IExtensionHarness {
     writeFile(name: string, content: string): string;
     /** Open Folder as the workbench does it: the workspace switches and the subprocess restarts (extensionHostModule). */
     openFolder(folder: string): Promise<void>;
+    /**
+     * A `.code-workspace` with these folders, as the workbench opens it and, for the file already open, as it changes
+     * its folders: the host restarts or gets the new set by the app's own rule.
+     */
+    setWorkspaceFile(filePath: string, folders: readonly IWorkspaceFileFolder[]): Promise<void>;
     /** One RPC round trip over `queueMicrotask` takes two turns (request → handler → response). */
     flushRpc(turns?: number): Promise<void>;
     dispose(): Promise<void>;
@@ -383,7 +388,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         extensionConfigurationService,
         configurationRegistry,
         () => folders,
-        () => options.workspaceFile,
+        () => workspaceContext.getWorkspace().configuration?.toString(),
         options.userRoamingDataHome,
     );
     const editorLayout = new EditorLayoutServiceAdapter(
@@ -498,6 +503,14 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         await host.restartForWorkspaceChange();
     };
 
+    const setWorkspaceFile = async (filePath: string, fileFolders: readonly IWorkspaceFileFolder[]): Promise<void> => {
+        const previous = workspaceContext.getWorkspace();
+        workspaceContext.setWorkspaceFile(filePath, { folders: fileFolders });
+        folders = workspaceFoldersProvider(workspaceContext)();
+        if (keepsExtensionHost(previous, workspaceContext.getWorkspace())) await host.acceptWorkspaceFolders();
+        else await host.restartForWorkspaceChange();
+    };
+
     const dispose = async (): Promise<void> => {
         // Wait for the subprocess to exit, not a fixed window: while alive it writes to `tmpDir`, and removal
         // either fails or its `mkdir` resurrects the directory — that is how gigabytes of `diode-ext-*` piled up.
@@ -523,6 +536,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         fileService: files,
         writeFile,
         openFolder,
+        setWorkspaceFile,
         flushRpc,
         dispose,
     };

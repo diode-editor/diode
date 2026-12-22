@@ -6646,12 +6646,10 @@
       "class": "ok"
     },
     "WorkspaceFoldersChangeEvent.added": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "WorkspaceFoldersChangeEvent.removed": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "WorkspaceSymbolProvider.provideWorkspaceSymbols": {
       "class": "ok"

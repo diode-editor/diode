@@ -38,6 +38,11 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         });
     }
 
+    /** Without a subprocess a no-op: the next one gets the folders in its seed. */
+    public pushWorkspaceFolders(): void {
+        this.rpc?.notify("workspace.foldersChanged", { workspaceFolders: this.configuration.getWorkspaceFolders() });
+    }
+
     public attach({ rpc }: IExtensionHostContext): IDisposable {
         this.rpc = rpc;
         const store = new DisposableStore();

@@ -452,5 +452,16 @@ describe("FileTreeDataProvider", () => {
             vi.advanceTimersByTime(1000);
             expect(callback).not.toHaveBeenCalled();
         });
+
+        it("a reread that outlived the provider does not watch its directory again", async () => {
+            fs.mkdirSync(ws.path("sub"));
+            const [sub] = await provider.getChildren();
+            provider.watchNode(sub);
+            const watched = watcher.watches.length;
+
+            provider.dispose();
+            await provider.getChildren(sub);
+            expect(watcher.watches).toHaveLength(watched);
+        });
     });
 });

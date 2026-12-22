@@ -190,8 +190,8 @@ describe("Workbench — window without a workspace", () => {
             const shown = screen();
             // The sidebar's 28 inner columns wrap the sentence.
             expect(shown).toMatch(/You have not yet added a\s*│[^\n]*\n│ folder to the workspace\./u);
-            expect(shown).toContain("[ Open Folder ]");
-            expect(welcomeButton().getLabel()).toBe("Open Folder");
+            expect(shown).toContain("[ Add Folder ]");
+            expect(welcomeButton().getLabel()).toBe("Add Folder");
         });
 
         it("after a window with a folder the tree goes away, and the next folder brings it back", async () => {

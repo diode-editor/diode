@@ -1,10 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { applyEdits, modify, parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc-parser";
+import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc-parser";
 
 import { equals } from "../../../base/common/arrays.ts";
 import { Emitter } from "../../../base/common/event.ts";
+import { setProperty } from "../../../base/common/jsonEdit.ts";
 import { combinedDisposable, Disposable, type IDisposable, MutableDisposable } from "../../../base/common/lifecycle.ts";
 import { Uri } from "../../../base/common/uri.ts";
 import { isFileNotFound } from "../../../base/node/fsErrors.ts";
@@ -535,23 +536,12 @@ async function editJsonFile(
         if (errors.length > 0) throw new Error(options.invalidContentError);
     }
 
-    const edits = modify(content, [...jsonPath], value, { formattingOptions: indentationOf(content) });
-    const next = applyEdits(content, edits);
+    const next = setProperty(content, [...jsonPath], value);
 
     await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
     // Stryker disable next-line StringLiteral: an empty encoding for writeFile is the same default utf-8
     await fs.promises.writeFile(filePath, next, "utf-8");
     return next;
-}
-
-/**
- * The edit keeps the file's indentation, as upstream's edit through the text model with detected indentation: the
- * first indented line tells tabs or the number of spaces; a file without one gets 4 spaces.
- */
-function indentationOf(content: string): { insertSpaces: boolean; tabSize: number } {
-    const indent = /^([ \t]+)\S/m.exec(content)?.[1];
-    // For tabs `tabSize` does not matter.
-    return { insertSpaces: indent?.includes("\t") !== true, tabSize: indent?.length ?? 4 };
 }
 
 function sectionOf(parsed: unknown, section: string | undefined): unknown {

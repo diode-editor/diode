@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { enablePerformanceMarks, getMarks, resetPerformanceMarks } from "../../../../base/common/performance.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
+import type { IWorkspace } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import { ActivationKind } from "../common/extensions.ts";
 
 import type { IDeclarativeExtension, IExtensionRegistrationEnv } from "./extensionRegistration.ts";
@@ -64,6 +66,11 @@ class FakeHost implements IExtensionActivationHost {
         this.log.push("restart");
         return Promise.resolve();
     }
+
+    public acceptWorkspaceFolders(): Promise<void> {
+        this.log.push("folders");
+        return Promise.resolve();
+    }
 }
 
 function recordingLogger(): ILogger & { errors: string[] } {
@@ -86,7 +93,78 @@ afterEach(() => {
     resetPerformanceMarks();
 });
 
+function folderWindow(folder: string): IWorkspace {
+    const context = new WorkspaceContextService();
+    context.setWorkspaceFolder(folder);
+    return context.getWorkspace();
+}
+
+function workspaceWindow(file: string, ...folders: readonly string[]): IWorkspace {
+    const context = new WorkspaceContextService();
+    context.setWorkspaceFile(file, { folders: folders.map((folder) => ({ path: folder, name: folder.slice(1) })) });
+    return context.getWorkspace();
+}
+
 describe("ExtensionService", () => {
+    describe("acceptWorkspace: which change of the workspace restarts the process", () => {
+        /** What the host was asked to do for `next` in a started window that had `opened`. */
+        async function afterChange(opened: IWorkspace, next: IWorkspace): Promise<string[]> {
+            const host = new FakeHost();
+            const service = new ExtensionService(host, [], ENV, recordingLogger());
+            void service.acceptWorkspace(opened);
+            await service.start();
+            host.log.length = 0;
+            await service.acceptWorkspace(next);
+            return host.log;
+        }
+
+        it("folders of the open workspace file changed and the first one stayed: the process lives", async () => {
+            const opened = workspaceWindow("/w.code-workspace", "/a");
+            expect(await afterChange(opened, workspaceWindow("/w.code-workspace", "/a", "/b"))).toEqual(["folders"]);
+            const empty = workspaceWindow("/w.code-workspace");
+            expect(await afterChange(empty, empty)).toEqual(["folders"]);
+        });
+
+        it("another first folder restarts it, also the first one added and the only one removed", async () => {
+            const two = workspaceWindow("/w.code-workspace", "/a", "/b");
+            expect(await afterChange(two, workspaceWindow("/w.code-workspace", "/b"))).toEqual(["restart"]);
+            expect(await afterChange(two, workspaceWindow("/w.code-workspace", "/b", "/a"))).toEqual(["restart"]);
+            expect(await afterChange(two, workspaceWindow("/w.code-workspace"))).toEqual(["restart"]);
+            expect(await afterChange(workspaceWindow("/w.code-workspace"), two)).toEqual(["restart"]);
+        });
+
+        it("another workspace file over the same folders restarts it", async () => {
+            const opened = workspaceWindow("/w.code-workspace", "/a");
+            expect(await afterChange(opened, workspaceWindow("/v.code-workspace", "/a"))).toEqual(["restart"]);
+        });
+
+        it("a folder window: every opening restarts it, the same folder included", async () => {
+            expect(await afterChange(folderWindow("/a"), folderWindow("/a"))).toEqual(["restart"]);
+            expect(await afterChange(workspaceWindow("/w.code-workspace", "/a"), folderWindow("/a"))).toEqual([
+                "restart",
+            ]);
+        });
+
+        it("compares with the previous change, not with the workspace opened first", async () => {
+            const host = new FakeHost();
+            const service = new ExtensionService(host, [], ENV, recordingLogger());
+            void service.acceptWorkspace(workspaceWindow("/w.code-workspace", "/a"));
+            await service.start();
+            host.log.length = 0;
+            await service.acceptWorkspace(workspaceWindow("/w.code-workspace", "/b"));
+            await service.acceptWorkspace(workspaceWindow("/w.code-workspace", "/b", "/a"));
+            expect(host.log).toEqual(["restart", "folders"]);
+        });
+
+        it("before the barrier a change that keeps the first folder reaches the host at once", () => {
+            const host = new FakeHost();
+            const service = new ExtensionService(host, [], ENV, recordingLogger());
+            void service.acceptWorkspace(workspaceWindow("/w.code-workspace", "/a"));
+            void service.acceptWorkspace(workspaceWindow("/w.code-workspace", "/a", "/b"));
+            expect(host.log).toEqual(["folders"]);
+        });
+    });
+
     it("registers the set in order, extensions without main as declarative (for extensionDependencies); * and workspaceContains in parallel, onStartupFinished after them", async () => {
         const host = new FakeHost();
         const logger = recordingLogger();
@@ -195,7 +273,7 @@ describe("ExtensionService", () => {
         expect(host.log.at(-1)).toBe("onStartupFinished");
 
         await service.activateByEvent("onLanguage:go");
-        await service.restartForWorkspaceChange();
+        await service.acceptWorkspace(folderWindow("/other"));
         expect(host.log.slice(-2)).toEqual(["onLanguage:go", "restart"]);
 
         startupFinished.resolve();
@@ -206,7 +284,7 @@ describe("ExtensionService", () => {
         const host = new FakeHost();
         const service = new ExtensionService(host, [], ENV, recordingLogger());
 
-        const early = service.restartForWorkspaceChange();
+        const early = service.acceptWorkspace(folderWindow("/work"));
         await Promise.resolve();
         expect(host.log).toEqual([]);
 

@@ -34,7 +34,6 @@ import {
     copyProfileContents,
     createProfileAction,
     deleteProfileAction,
-    formattingOptionsOf,
     NEW_PROFILE_COPY_LABEL,
     NEW_PROFILE_EMPTY_LABEL,
     profileNameExistsMessage,
@@ -520,11 +519,6 @@ describe("profile actions", () => {
                 `{\n  "a": false,\n  "z": 1\n}\n`,
             );
             expect(withoutKeys(`{\n\t"a": false,\n\t// c\n\t"b": "x"\n}\n`, ["b"])).toBe(`{\n\t"a": false\n}\n`);
-            expect(formattingOptionsOf(`{\n   "a": 1\n}`)).toEqual({ insertSpaces: true, tabSize: 3 });
-            // A whitespace-only line is not an indent.
-            expect(formattingOptionsOf(`{\n \n  "a": 1\n}`)).toEqual({ insertSpaces: true, tabSize: 2 });
-            expect(formattingOptionsOf(`{ "a": 1 }`)).toEqual({ insertSpaces: true, tabSize: 4 });
-            expect(formattingOptionsOf(`{\n\t"a": 1\n}`)).toMatchObject({ insertSpaces: false });
         });
     });
 });

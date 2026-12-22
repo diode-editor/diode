@@ -194,6 +194,18 @@ export class ExplorerService extends Disposable {
         this.setRoots(roots, true);
     }
 
+    /**
+     * The folders of the open workspace changed: the tree stays, with what is expanded and selected, and the added
+     * roots expand (upstream `setTreeInput`). The first folder and the last one gone change the view itself.
+     */
+    public updateWorkspaceRoots(roots: readonly IExplorerRoot[]): void {
+        if (this.provider === null || this.provider.roots.length === 0 || roots.length === 0) {
+            this.setWorkspaceRoots(roots);
+            return;
+        }
+        this.rootsToExpand = [...this.rootsToExpand, ...this.provider.setRoots(roots)];
+    }
+
     private setRoots(roots: readonly IExplorerRoot[], showRoots: boolean): void {
         this.provider = new ExplorerTreeDataProvider(
             roots,
@@ -255,7 +267,7 @@ export class ExplorerService extends Disposable {
         if (root < 0) return false;
         const rootNode = provider.rootNodes?.[root];
         if (rootNode) await this.view.expand(rootNode);
-        const chain = await revealChain(this.view, provider.roots[root], root, filePath);
+        const chain = await revealChain(this.view, provider.roots[root], rootNode?.root ?? 0, filePath);
         await this.view.reveal(rootNode ? [rootNode, ...chain] : chain);
         return true;
     }

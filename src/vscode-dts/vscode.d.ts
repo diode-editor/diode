@@ -3932,6 +3932,21 @@ declare module "vscode" {
 	}
 
 	/**
+	 * An event describing a change to the set of {@link workspace.workspaceFolders workspace folders}.
+	 */
+	export interface WorkspaceFoldersChangeEvent {
+		/**
+		 * Added workspace folders.
+		 */
+		readonly added: readonly WorkspaceFolder[];
+
+		/**
+		 * Removed workspace folders.
+		 */
+		readonly removed: readonly WorkspaceFolder[];
+	}
+
+	/**
 	 * A workspace folder is one of potentially many roots opened by the editor. All workspace folders
 	 * are equal which means there is no notion of an active or primary workspace folder.
 	 */
@@ -4713,6 +4728,16 @@ declare module "vscode" {
 		 * on workspaces.
 		 */
 		export const workspaceFolders: readonly WorkspaceFolder[] | undefined;
+
+		/**
+		 * An event that is emitted when a workspace folder is added or removed.
+		 *
+		 * **Note:** this event will not fire if the first workspace folder is added, removed or changed,
+		 * because in that case the currently executing extensions (including the one that listens to this
+		 * event) will be terminated and restarted so that the (deprecated) `rootPath` property is updated
+		 * to point to the first workspace folder.
+		 */
+		export const onDidChangeWorkspaceFolders: Event<WorkspaceFoldersChangeEvent>;
 
 		/**
 		 * Returns the {@link WorkspaceFolder workspace folder} that contains a given uri.
