@@ -19,6 +19,8 @@ exports.activate = function activate(context) {
         vscode.commands.registerCommand(`folderUpdateDemo.${name}`, () => {
             run();
             render();
+            // A change that failed is taken back without an event.
+            setTimeout(render, 500);
         });
     render();
     item.show();

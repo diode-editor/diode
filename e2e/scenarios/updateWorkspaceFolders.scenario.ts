@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { defineScenario, palette, repoRoot } from "./framework.ts";
 
 // The `folder-update-demo` extension shows the folders it sees and the number of events its process got.
+// The status bar cuts long texts, so its message is matched by the beginning.
 
 const sampleDir = mkdtempSync(join(tmpdir(), "diode-folder-update-demo-"));
 
@@ -35,7 +36,7 @@ export default defineScenario({
             (t) =>
                 /web[^]*app\.ts[^]*api[^]*server\.py/u.test(t) &&
                 t.includes("seen=web,api events=0") &&
-                t.includes("Extension 'Folder Update Demo' added 1 folder to the workspace"),
+                t.includes("Extension 'Folder Update Demo' added 1 folder to"),
             opts,
         );
         await editor.capture("added");
@@ -46,14 +47,14 @@ export default defineScenario({
             (t) =>
                 /app\.ts[^]*Backend[^]*server\.py/u.test(t) &&
                 t.includes("seen=web,Backend events=1") &&
-                t.includes("Extension 'Folder Update Demo' changed folders of the workspace"),
+                t.includes("Extension 'Folder Update Demo' changed folders of"),
             opts,
         );
         await editor.capture("renamed");
 
         await palette(editor, "Folder Update Demo: Add a Remote Folder");
         await editor.waitForText(
-            (t) => t.includes("failed to update workspace folders") && t.includes("seen=web,Backend events=1"),
+            (t) => t.includes("Only local") && t.includes("seen=web,Backend events=1"),
             opts,
         );
         await editor.capture("failed");
