@@ -138,7 +138,19 @@ describe("Workbench — folders changed by an extension (WorkspaceEditingService
         await update(0, 1);
         expect(workspace().isUntitled).toBe(true);
         expect(folders()).toEqual([]);
+        h.dispose();
+
+        open("a");
+        await h.container.get(WorkspaceEditingServiceDIToken).removeFolders([ws.path("a")]);
+        expect(stored()).toEqual([]);
         expect(h.container.get(IWorkspaceContextServiceDIToken).getWorkbenchState()).toBe("workspace");
+    });
+
+    // As upstream: only an open workspace looks at the disk.
+    it("a folder window, a file: an untitled workspace that names it", async () => {
+        open("a");
+        await update(1, 0, folder("b/two.txt"));
+        expect(folders()).toEqual(["a=a", "two.txt=b/two.txt"]);
     });
 
     it("a folder window, the same folder again: nothing", async () => {

@@ -8,6 +8,7 @@ import { makeStubRpc } from "./testStubRpc.ts";
 import { ExtensionOwner, type IVscodeHostContext } from "./vscodeHostContext.ts";
 import { Uri } from "./vscodeTypes.ts";
 import { WorkspaceConfigStore } from "./workspaceConfigStore.ts";
+import { ExtHostWorkspaceFolders } from "./workspaceFoldersUpdate.ts";
 import { createWorkspaceNamespace } from "./workspaceNamespace.ts";
 
 const A = Uri.file("/ws/a");
@@ -220,5 +221,16 @@ describe("workspace.updateWorkspaceFolders: until the host confirms", () => {
         await flushMicrotasks();
         expect(workspace.workspaceFolders).toBeUndefined();
         expect(workspace.updateWorkspaceFolders(0, 0, { uri: A })).toBe(true);
+    });
+
+    it("an empty window has nothing to take back, and becoming one removes the folders", () => {
+        const folders = new ExtHostWorkspaceFolders();
+        folders.update(0, 0, [{ uri: A }])?.settle();
+        expect(folders.current).toBeUndefined();
+
+        folders.accept(wire(["a"]));
+        const removed = folders.current;
+        expect(folders.accept(undefined)).toEqual({ added: [], removed });
+        expect(folders.current).toBeUndefined();
     });
 });

@@ -29,9 +29,9 @@ export interface IStoredFoldersUpdate {
  * @throws {WorkspaceFileError} the file has parse errors or no `folders` list: it must not be edited
  */
 export function updateStoredFolders(content: string, filePath: string, update: IStoredFoldersUpdate): string {
-    const { remove = [], add = [], index = Infinity } = update;
+    const { remove, add = [], index = Infinity } = update;
     const baseDir = path.dirname(filePath);
-    const isRemoved = (folder: string): boolean => remove.some((removed) => isSamePath(removed, folder));
+    const isRemoved = (folder: string) => remove?.some((removed) => isSamePath(removed, folder));
     const folders = parseWorkspaceFile(content, filePath).folders.filter((folder) => !isRemoved(folder.path));
     const stored = storedFolders(content);
     // An entry that names no folder is not ours to drop.

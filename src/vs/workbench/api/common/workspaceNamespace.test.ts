@@ -461,6 +461,8 @@ describe("WorkspaceNamespace — folders & documents", () => {
         });
         expect(workspace.asRelativePath("/repo/src/a.ts")).toBe("src/a.ts");
         expect(workspace.asRelativePath(Uri.file("/repo/src/a.ts") as never)).toBe("src/a.ts");
+        // The folder name only matters where there are several.
+        expect(workspace.asRelativePath("/repo/src/a.ts", true)).toBe("src/a.ts");
         expect(workspace.asRelativePath("/repo")).toBe("/repo");
         expect(workspace.asRelativePath("/other/b.ts")).toBe("/other/b.ts");
     });
@@ -475,6 +477,7 @@ describe("WorkspaceNamespace — folders & documents", () => {
             ],
         });
         expect(workspace.asRelativePath("/b/x.ts", true)).toBe("b/x.ts");
+        expect(workspace.asRelativePath("/b/x.ts")).toBe("x.ts");
     });
 
     it("textDocuments mirrors the registry", () => {

@@ -221,9 +221,9 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
             await this.edit(file, (content) => updateStoredFolders(content, file, update));
             return;
         }
-        const { remove = [], add = [], index = Infinity } = update;
+        const { remove, add = [], index = Infinity } = update;
         const current = this.currentFolders();
-        const kept = current.filter((folder) => !remove.some((removed) => isSamePath(removed, folder.path)));
+        const kept = current.filter((folder) => !remove?.some((removed) => isSamePath(removed, folder.path)));
         const added = add.filter((folder) => !kept.some((existing) => isSamePath(existing.path, folder.path)));
         if (added.length === 0 && kept.length === current.length) return;
         await this.enterUntitled(kept.toSpliced(index, 0, ...added));
