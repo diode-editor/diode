@@ -20,6 +20,8 @@ import { largeFileOptionsFromConfiguration, TextFileModelService } from "./textF
 /** Two lines are "many" here: the mode is about the decision, not the megabytes. */
 const TINY: ILargeFileOptions = { largeFileOptimizations: true, sizeThresholdMb: 1, lineCountThreshold: 2 };
 
+const PLAINTEXT = { uri: Uri.file("/repo/a.txt"), languageId: "plaintext" };
+
 describe("TextFileModel — the large-file mode", () => {
     let ws: ITempWorkspace;
 
@@ -50,7 +52,7 @@ describe("TextFileModel — the large-file mode", () => {
         const at = open("at.txt", "\n".repeat(LARGE_FILE_LINE_COUNT_THRESHOLD - 1));
         expect(at.document.lineCount).toBe(LARGE_FILE_LINE_COUNT_THRESHOLD);
         expect(at.isTooLargeForTokenization).toBe(false);
-        expect(model().largeFileOptions("plaintext")).toBe(DEFAULT_LARGE_FILE_OPTIONS);
+        expect(model().largeFileOptions(PLAINTEXT)).toBe(DEFAULT_LARGE_FILE_OPTIONS);
     });
 
     it("the size axis counts characters against `sizeThresholdMb`", () => {
@@ -108,7 +110,7 @@ describe("TextFileModel — the large-file mode", () => {
 
     describe("largeFileOptionsFromConfiguration", () => {
         it("without a configuration — the upstream constants", () => {
-            expect(largeFileOptionsFromConfiguration(undefined)("plaintext")).toBe(DEFAULT_LARGE_FILE_OPTIONS);
+            expect(largeFileOptionsFromConfiguration(undefined)(PLAINTEXT)).toBe(DEFAULT_LARGE_FILE_OPTIONS);
         });
 
         it("reads the three keys per language", () => {
@@ -118,12 +120,19 @@ describe("TextFileModel — the large-file mode", () => {
                 "[log]": { "editor.largeFileOptimizations": false },
             });
             const options = largeFileOptionsFromConfiguration(configuration);
-            expect(options("plaintext")).toEqual({
+            expect(options(PLAINTEXT)).toEqual({
                 largeFileOptimizations: true,
                 sizeThresholdMb: 3,
                 lineCountThreshold: 7,
             });
-            expect(options("log").largeFileOptimizations).toBe(false);
+            expect(options({ ...PLAINTEXT, languageId: "log" }).largeFileOptimizations).toBe(false);
+        });
+
+        it("reads them for the document's folder", () => {
+            const folder = { uri: Uri.file("/repo"), settings: { "editor.largeFileLineCountThreshold": 7 } };
+            const options = largeFileOptionsFromConfiguration(createTestConfigurationService({}, [folder]));
+            expect(options(PLAINTEXT).lineCountThreshold).toBe(7);
+            expect(options({ ...PLAINTEXT, uri: Uri.file("/other/a.txt") }).lineCountThreshold).not.toBe(7);
         });
 
         it("TextFileModelService hands them to every model it creates", () => {

@@ -1,3 +1,4 @@
+import { textResourceOverrides } from "../../../editor/common/services/textResourceOverrides.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import { inMemoryClipboardMetadata } from "../../../platform/clipboard/common/clipboardMetadata.ts";
@@ -12,7 +13,12 @@ import { NotificationServiceDIToken } from "../../services/notification/browser/
 export const COPY_TOO_LARGE_MESSAGE = "The selection is too large to copy: it does not fit in memory. Select less.";
 
 function isEmptySelectionClipboardEnabled(accessor: ServiceAccessor): boolean {
-    return accessor.get(IConfigurationServiceDIToken).get("editor.emptySelectionClipboard");
+    return accessor
+        .get(IConfigurationServiceDIToken)
+        .get(
+            "editor.emptySelectionClipboard",
+            textResourceOverrides(accessor.get(EditorServiceDIToken).getActiveEditor()),
+        );
 }
 
 export const clipboardCopyAction: CommandAction = {

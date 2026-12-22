@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeFileWatcher, testRegistry } from "../../../../TestUtils/configurationLayersFixture.ts";
 import { ensureNoDisposablesAreLeakedInTestSuite } from "../../../../TestUtils/disposableLeaks.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
+import { Uri } from "../../../base/common/uri.ts";
 import { resolveUserDataPaths } from "../../environment/node/userDataPaths.ts";
 import type { IFileWatcher } from "../../files/common/iFileWatcher.ts";
 import { LAUNCH_INVALID_CONFIGURATION_ERROR, NO_WORKSPACE_OPENED_ERROR } from "../common/workspaceSettings.ts";
@@ -78,7 +79,7 @@ describe("ConfigurationService — the standalone launch section", () => {
 
             const cfg = await load({ folder: folder.dir, configuration: workspaceFile, watcher });
 
-            expect(cfg.inspect("launch")).toMatchObject({
+            expect(cfg.inspect("launch", { resource: Uri.file(folder.dir) })).toMatchObject({
                 workspace: { configurations: [RUN] },
                 workspaceFolder: { version: "0.2.0" },
             });

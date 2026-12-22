@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import type { ICancellationToken } from "../../../../base/common/cancellation.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 import { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { ISelection } from "../../../../editor/common/core/iSelection.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
@@ -99,6 +100,20 @@ describe("createFormatOnSaveParticipant: editor.defaultFormatter", () => {
         expect(runs).toEqual(["acme.first"]);
     });
 
+    it("format on save and its formatter come from the file's folder", async () => {
+        const folder = (path: string, settings: Record<string, unknown>) => ({ uri: Uri.file(path), settings });
+        const configuration = createTestConfigurationService({ "editor.defaultFormatter": "acme.first" }, [
+            folder("/a", { "editor.formatOnSave": true, "editor.defaultFormatter": "acme.second" }),
+            folder("/b", {}),
+        ]);
+        const runs: string[] = [];
+        const save = createFormatOnSaveParticipant({ ...savingHost({}, runs), configuration });
+        await save({ ...SNAPSHOT, uri: "file:///b/x.py" });
+        expect(runs).toEqual([]);
+        await save({ ...SNAPSHOT, uri: "file:///a/x.py" });
+        expect(runs).toEqual(["acme.second"]);
+    });
+
     it("the request is cancelled at the save participant's deadline, not before", async () => {
         vi.useFakeTimers();
         try {
@@ -185,11 +200,23 @@ describe("enabledCodeActionKindsOnSave", () => {
             "editor.codeActionsOnSave": { "source.fixAll": true },
             "[python]": { "editor.codeActionsOnSave": { "source.organizeImports": true } },
         });
-        expect(enabledCodeActionKindsOnSave(configuration, "python")).toEqual([
+        const uri = Uri.file("/repo/a");
+        expect(enabledCodeActionKindsOnSave(configuration, { uri, languageId: "python" })).toEqual([
             "source.fixAll",
             "source.organizeImports",
         ]);
-        expect(enabledCodeActionKindsOnSave(configuration, "go")).toEqual(["source.fixAll"]);
+        expect(enabledCodeActionKindsOnSave(configuration, { uri, languageId: "go" })).toEqual(["source.fixAll"]);
+    });
+
+    it("the document's folder adds its kinds", () => {
+        const configuration = createTestConfigurationService(
+            { "editor.codeActionsOnSave": { "source.fixAll": true } },
+            [{ uri: Uri.file("/a"), settings: { "editor.codeActionsOnSave": { "source.organizeImports": true } } }],
+        );
+        const kindsAt = (path: string) =>
+            enabledCodeActionKindsOnSave(configuration, { uri: Uri.file(path), languageId: "python" });
+        expect(kindsAt("/a/x.py")).toEqual(["source.fixAll", "source.organizeImports"]);
+        expect(kindsAt("/b/x.py")).toEqual(["source.fixAll"]);
     });
 
     it("unset / null / non-object → empty", () => {

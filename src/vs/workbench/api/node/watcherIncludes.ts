@@ -10,18 +10,24 @@ export const WATCHER_INCLUDE_SETTING = "files.watcherInclude";
  * the path is mixed into those whose base covers it. Paths are resolved as in
  * `workspaceWatcher.watchWorkspace`. A plain directory is skipped: the `base` walk reaches
  * it on its own, and a second watch would duplicate events (upstream's `removeDuplicateRequests`).
+ *
+ * @param settingOf the raw value of {@link WATCHER_INCLUDE_SETTING} for a folder: each folder has its own.
  */
-export function watcherIncludesUnder(base: string, setting: unknown, folders: readonly string[]): string[] {
-    if (!Array.isArray(setting)) return [];
+export function watcherIncludesUnder(
+    base: string,
+    folders: readonly string[],
+    settingOf: (folder: string) => unknown,
+): string[] {
+    // A set: nested folders may name one path.
     const resolved = new Set<string>();
-    // An empty string resolves to the folder itself and is filtered out below as the base.
-    for (const entry of setting) {
-        if (typeof entry !== "string") continue;
-        if (path.isAbsolute(entry)) {
-            const candidate = path.resolve(entry);
-            if (folders.some((folder) => isEqualOrInside(folder, candidate))) resolved.add(candidate);
-        } else {
-            for (const folder of folders) resolved.add(path.resolve(folder, entry));
+    for (const folder of folders) {
+        const setting = settingOf(folder);
+        if (!Array.isArray(setting)) continue;
+        // An empty string resolves to the folder itself and is filtered out below as the base.
+        for (const entry of setting) {
+            if (typeof entry !== "string") continue;
+            const candidate = path.resolve(folder, entry);
+            if (!path.isAbsolute(entry) || isEqualOrInside(folder, candidate)) resolved.add(candidate);
         }
     }
     const result: string[] = [];

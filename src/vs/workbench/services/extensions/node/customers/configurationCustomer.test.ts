@@ -118,6 +118,7 @@ function setupWrite(options: { folders?: readonly IWorkspaceFolderInfo[]; worksp
     const folders = options.folders ?? [{ uri: Uri.file("/ws").toString(), name: "ws", index: 0 }];
     const service = new InMemoryConfigurationService(registry, {}, folders.length === 0 ? undefined : {});
     const targets: string[] = [];
+    const resources: (string | undefined)[] = [];
     const provider: IExtensionHostConfigProvider = {
         getSnapshot: () => service.getConfigurationData(),
         getWorkspaceFolders: () => folders,
@@ -126,9 +127,10 @@ function setupWrite(options: { folders?: readonly IWorkspaceFolderInfo[]; worksp
             service.onDidChangeConfiguration((event) => {
                 cb(event.affectedKeys);
             }),
-        updateValue: (key, value, target) => {
+        updateValue: (key, value, target, resource) => {
             targets.push(target);
-            return service.updateValue(key, value, target);
+            resources.push(resource?.toString());
+            return service.updateValue(key, value, target, resource);
         },
         getConfigurationScopes: () => registry.getConfigurationScopes(),
     };
@@ -144,7 +146,7 @@ function setupWrite(options: { folders?: readonly IWorkspaceFolderInfo[]; worksp
         await peer.request("configuration.update", params);
         order.push("response");
     };
-    return { service, update, order, targets };
+    return { service, update, order, targets, resources };
 }
 
 describe("ConfigurationCustomer — configuration.update", () => {
@@ -266,6 +268,8 @@ describe("ConfigurationCustomer — configuration.update", () => {
         await h.update({ key: "t.resource", value: 4 });
 
         expect(h.targets).toEqual(["workspaceFolder", "workspaceFolder", "workspace", "workspace"]);
+        // The service picks the folder's file by the resource.
+        expect(h.resources.slice(0, 2)).toEqual([resource, resource]);
     });
 
     it("window from a folder: no target — always the workspace, even with a resource", async () => {

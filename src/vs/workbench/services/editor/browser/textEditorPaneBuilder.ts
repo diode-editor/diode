@@ -90,7 +90,7 @@ export class TextEditorPaneBuilder {
         const editor = new TextEditorPane(model, component, modelOwnership);
         // The editor context menu policy listens for "contextmenu" on the pair's wrapper;
         // the controller takes the element itself from the event target.
-        this.contextMenuController.attach(component.view);
+        this.contextMenuController.attach(component.view, editor);
         return editor;
     }
 }

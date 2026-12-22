@@ -17,7 +17,11 @@ import {
     NERD_FONT_ICONS,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
-import { FILES_EXCLUDE_SETTING, filesExcludeGlobs } from "../../../common/configuration/excludeSettings.ts";
+import {
+    excludeReaderFor,
+    FILES_EXCLUDE_SETTING,
+    filesExcludeGlobs,
+} from "../../../common/configuration/excludeSettings.ts";
 import {
     DecorationsServiceDIToken,
     type IDecorationsService,
@@ -197,7 +201,7 @@ export class ExplorerService extends Disposable {
             (rootPath) =>
                 new FileTreeDataProvider(
                     rootPath,
-                    () => filesExcludeGlobs(this.configurationService),
+                    () => filesExcludeGlobs(excludeReaderFor(this.configurationService, Uri.file(rootPath))),
                     this.files,
                     this.treeWatcher,
                     () => this.configurationService.get(COMPACT_FOLDERS_SETTING),

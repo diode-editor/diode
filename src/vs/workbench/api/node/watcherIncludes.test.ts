@@ -4,11 +4,16 @@ import * as path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { watcherIncludesUnder } from "./watcherIncludes.ts";
+import { watcherIncludesUnder as includesUnder } from "./watcherIncludes.ts";
 
 /** `junction` is a link that needs no admin rights on Windows. */
 let base: string;
 let ws: string;
+
+/** Every folder with the same `setting`. */
+function watcherIncludesUnder(root: string, setting: unknown, folders: readonly string[]): string[] {
+    return includesUnder(root, folders, () => setting);
+}
 
 beforeEach(() => {
     base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "diode-watcher-include-")));
@@ -45,6 +50,15 @@ describe("watcherIncludesUnder", () => {
         fs.mkdirSync(other);
         const link = path.join(ws, "bazel-out");
         expect(watcherIncludesUnder(ws, [link], [other, ws])).toEqual([link]);
+    });
+
+    it("each folder is read with its own setting; a path named by two nested folders is one watch", () => {
+        const inner = path.join(ws, "src");
+        const settings: Record<string, unknown> = { [ws]: ["bazel-out", "src/gen"], [inner]: ["gen", "bazel-out"] };
+        expect(includesUnder(ws, [ws, inner], (folder) => settings[folder])).toEqual([
+            path.join(ws, "bazel-out"),
+            path.join(inner, "gen"),
+        ]);
     });
 
     it("an ancestor of a workspace folder is not inside it", () => {

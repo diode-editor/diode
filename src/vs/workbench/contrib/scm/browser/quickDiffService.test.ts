@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { Event } from "../../../../base/common/event.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -318,6 +319,23 @@ describe("QuickDiffService", () => {
         await settle();
 
         expect(ed.last).toEqual([]);
+    });
+
+    it("the settings of the file's folder apply", async () => {
+        const { src, originals, registry, theme } = setup();
+        const folder = { uri: Uri.file("/repo"), settings: { "git.gutter.enabled": false } };
+        const ed = fakeEditor(FILE, "a\nX\nc");
+        const service = new QuickDiffService(
+            { ...src.source, ...fakeSource(ed.editor).source },
+            originals,
+            registry,
+            createTestConfigurationService({ "git.refreshDebounce": 0 }, [folder]),
+            theme.service,
+        );
+        await settle();
+
+        expect(ed.last).toEqual([]);
+        service.dispose();
     });
 
     it("a setting outside the git section does not trigger a recompute", async () => {

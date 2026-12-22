@@ -3,20 +3,23 @@ import * as path from "node:path";
 
 import { applyEdits, modify, parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc-parser";
 
+import { equals } from "../../../base/common/arrays.ts";
 import { Emitter } from "../../../base/common/event.ts";
 import { combinedDisposable, Disposable, type IDisposable, MutableDisposable } from "../../../base/common/lifecycle.ts";
+import { Uri } from "../../../base/common/uri.ts";
 import { isFileNotFound } from "../../../base/node/fsErrors.ts";
 import type { IUserDataPaths } from "../../environment/node/userDataPaths.ts";
 import type { IFileWatcher } from "../../files/common/iFileWatcher.ts";
 import type { ILogger } from "../../log/common/iLogger.ts";
 import { WORKSPACE_FILE_SETTINGS_KEY } from "../../workspace/common/workspaceFile.ts";
+import { findWorkspaceFolder } from "../../workspace/common/workspaceFolder.ts";
 import { ConfigurationModel } from "../common/configurationModel.ts";
 import type {
     ConfigurationRegistry,
     ConfigurationScope,
     IConfigurationPropertySchema,
 } from "../common/configurationRegistry.ts";
-import { ConfigurationSnapshot } from "../common/configurationSnapshot.ts";
+import { ConfigurationSnapshot, type IFolderConfiguration } from "../common/configurationSnapshot.ts";
 import { filterWorkspaceSettings, pickRegisteredSettings } from "../common/configurationValidation.ts";
 import type {
     ConfigurationTarget,
@@ -58,10 +61,22 @@ interface ISettingsSource {
     /** The folder's `.diode/tasks.json`: the `tasks` section of the same layer (a `.code-workspace` file has none). */
     readonly tasksFile: string | undefined;
     /**
-     * Where the layer's `launch` section comes from: the folder's `.diode/launch.json`, or the top-level `launch`
-     * block of the `.code-workspace` file itself (upstream's standalone `launch` of `WorkspaceConfiguration`).
+     * The folder's `.diode/launch.json`: the `launch` section of the same layer. A `.code-workspace` file has none,
+     * its section is its own top-level `launch` block (upstream's standalone `launch` of `WorkspaceConfiguration`).
      */
-    readonly launch: { readonly file: string } | "section";
+    readonly launchFile: string | undefined;
+}
+
+interface IFolderSource {
+    readonly uri: Uri;
+    readonly source: ISettingsSource & { readonly tasksFile: string; readonly launchFile: string };
+}
+
+interface IWorkspaceSources {
+    /** Absent in an empty window. */
+    readonly workspace: ISettingsSource | undefined;
+    /** In the workspace's order; the source of a folder window's one folder is the workspace source itself. */
+    readonly folders: readonly IFolderSource[];
 }
 
 /**
@@ -70,7 +85,8 @@ interface ISettingsSource {
  *   2. user: `User/settings.json`; for a named profile, trimmed to `APPLICATION_SCOPES`;
  *   3. profile: the named profile's file, `PROFILE_SCOPES` keys;
  *   4. workspace: the folder's `.diode/settings.json` or the `settings` block of the `.code-workspace` file;
- *   5. workspaceFolder: only for a `.code-workspace` window: the folder's file, `FOLDER_SCOPES` keys.
+ *   5. workspaceFolder: only for a `.code-workspace` window: one per folder, its file's `FOLDER_SCOPES` keys, for
+ *      reads with a resource inside the folder.
  *
  * The `tasks` section is standalone, as upstream's `WORKSPACE_STANDALONE_CONFIGURATIONS`: the layer of a folder
  * (and of the profile) takes it from its `tasks.json` next to `settings.json`, on top of the settings file. So is
@@ -83,15 +99,13 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     private userLayer: ConfigurationModel;
     private profileLayer: ConfigurationModel;
     private workspaceLayer = ConfigurationModel.EMPTY;
-    private folderLayer = ConfigurationModel.EMPTY;
+    /** In the workspace's order; empty in a folder window. */
+    private folders: readonly IFolderConfiguration[] = [];
+    /** Replaced by a workspace change at once, ahead of the layers: these are applied when loaded. */
+    private sources: IWorkspaceSources = { workspace: undefined, folders: [] };
     private snapshot: ConfigurationSnapshot;
-    private workspaceSource: ISettingsSource | undefined;
-    private folderSource: ISettingsSource | undefined;
-    private readonly workspaceWatch = this.register(new MutableDisposable());
-    private readonly folderWatch = this.register(new MutableDisposable());
+    private readonly workspaceWatches = this.register(new MutableDisposable());
     private readonly fileWatcher: IFileWatcher | undefined;
-    /** A layer load that finishes after the next folder change does not apply its result. */
-    private workspaceGeneration = 0;
     /** Read-modify-write cycles on one file must not overlap. */
     private writeQueue: Promise<void> = Promise.resolve();
     private readonly writeTargetPath: string | undefined;
@@ -176,7 +190,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
             defaults: this.defaultsLayer.toRaw(),
             user: ConfigurationModel.merge(this.userLayer, this.profileLayer).toRaw(),
             workspace: this.workspaceLayer.toRaw(),
-            workspaceFolder: this.folderLayer.toRaw(),
+            workspaceFolder: this.folders.at(0)?.layer.toRaw() ?? {},
         };
     }
 
@@ -186,15 +200,16 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
             user: this.userLayer.get<T>(key),
             profile: this.profileLayer.get<T>(key),
             workspace: this.workspaceLayer.get<T>(key),
-            workspaceFolder: this.folderLayer.get<T>(key),
+            workspaceFolder: this.snapshot.folderLayer(overrides?.resource).get<T>(key),
             value: this.snapshot.model(overrides).get<T>(key),
         };
     }
 
     private computeSnapshot(): ConfigurationSnapshot {
         return new ConfigurationSnapshot(
-            [this.defaultsLayer, this.userLayer, this.profileLayer, this.workspaceLayer, this.folderLayer],
+            [this.defaultsLayer, this.userLayer, this.profileLayer, this.workspaceLayer],
             this.schemas,
+            this.folders,
         );
     }
 
@@ -203,7 +218,6 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     }
 
     public async reload(): Promise<void> {
-        const prev = this.snapshot;
         if (this.userSettingsPath !== undefined) {
             const tasksFile = this.writesToProfileLayer ? undefined : this.userTasksPath;
             this.userLayer = this.toUserLayer(await loadLayer(this.userSettingsPath, tasksFile, this.logger));
@@ -213,8 +227,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
                 await loadLayer(this.profileSettingsPath, this.userTasksPath, this.logger),
             );
         }
-        await this.reloadWorkspaceLayers();
-        this.recompute(prev);
+        await this.reloadWorkspace();
     }
 
     /** Dropped keys are not logged: this is normal inheritance, not a file error. */
@@ -237,73 +250,61 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
         return filtered;
     }
 
-    /** `IWorkspace.folders`; for now only the first one has a settings layer (`docs/TODO/MultiRoot.md`, stage D). */
+    /** The folders of `IWorkspace.folders`; `configuration` is the `.code-workspace` file, if the window has one. */
     public async setWorkspace(folders: readonly string[], configuration?: string): Promise<void> {
         const sources = workspaceSources(folders, configuration);
-        if (sameSource(sources.workspace, this.workspaceSource) && sameSource(sources.folder, this.folderSource))
-            return;
-        this.workspaceSource = sources.workspace;
-        this.folderSource = sources.folder;
-        // Stryker disable next-line UpdateOperator: the generation only needs the value to change, not the direction
-        const generation = ++this.workspaceGeneration;
-        // The folder watch is removed BEFORE adding new ones: its file moves from the folder layer to the
-        // workspace layer (window from a file → the same folder directly), and removing the old
-        // watch on the same path after the new one would remove the new one too. The reverse transition
-        // is safe anyway: the workspace watch is moved first.
-        this.folderWatch.clear();
-        this.workspaceWatch.value = this.watchSource(sources.workspace);
-        this.folderWatch.value = this.watchSource(sources.folder);
-        const prev = this.snapshot;
-        const [workspaceLayer, folderLayer] = await Promise.all([
-            this.loadSourceLayer(sources.workspace),
-            this.loadSourceLayer(sources.folder),
-        ]);
-        if (generation !== this.workspaceGeneration) return;
-        this.workspaceLayer = workspaceLayer;
-        this.folderLayer = folderLayer;
-        this.recompute(prev);
+        if (sameSources(sources, this.sources)) return;
+        this.sources = sources;
+        // Cleared BEFORE the new watches are added: a file may move between the folder and the workspace layer
+        // (window from a file → the same folder directly), and removing its old watch later would remove the new one.
+        this.workspaceWatches.clear();
+        this.workspaceWatches.value = this.watchSources(sources);
+        await this.reloadWorkspace();
     }
 
-    private watchSource(source: ISettingsSource | undefined): IDisposable | undefined {
+    private watchSources({ workspace, folders }: IWorkspaceSources): IDisposable | undefined {
         const fileWatcher = this.fileWatcher;
-        if (source === undefined || fileWatcher === undefined) return undefined;
-        const files = [source.file];
-        if (source.tasksFile !== undefined) files.push(source.tasksFile);
-        if (source.launch !== "section") files.push(source.launch.file);
+        if (fileWatcher === undefined) return undefined;
+        // A set: a folder window has one source for both.
+        const sources = new Set([workspace, ...folders.map((folder) => folder.source)]);
+        const files = [...sources].flatMap((source) => [source?.file, source?.tasksFile, source?.launchFile]);
         return combinedDisposable(
-            ...files.map((file) =>
-                fileWatcher.watchFile(file, () => {
-                    void this.reloadWorkspace();
-                }),
-            ),
+            ...files
+                .filter((file) => file !== undefined)
+                .map((file) =>
+                    fileWatcher.watchFile(file, () => {
+                        void this.reloadWorkspace();
+                    }),
+                ),
         );
     }
 
     private async reloadWorkspace(): Promise<void> {
-        const prev = this.snapshot;
-        await this.reloadWorkspaceLayers();
-        this.recompute(prev);
-    }
-
-    private async reloadWorkspaceLayers(): Promise<void> {
-        const generation = this.workspaceGeneration;
-        const [workspaceLayer, folderLayer] = await Promise.all([
-            this.loadSourceLayer(this.workspaceSource),
-            this.loadSourceLayer(this.folderSource),
+        const sources = this.sources;
+        const [workspaceLayer, folders] = await Promise.all([
+            this.loadSourceLayer(sources.workspace),
+            Promise.all(
+                sources.folders
+                    .filter(({ source }) => source !== sources.workspace)
+                    .map(async ({ uri, source }) => ({ uri, layer: await this.loadSourceLayer(source) })),
+            ),
         ]);
-        if (generation !== this.workspaceGeneration) return;
-        this.workspaceLayer = workspaceLayer;
-        this.folderLayer = folderLayer;
+        // A load that finishes after the next workspace change does not apply its result.
+        if (sources === this.sources) {
+            this.workspaceLayer = workspaceLayer;
+            this.folders = folders;
+        }
+        this.recompute();
     }
 
     private async loadSourceLayer(source: ISettingsSource | undefined): Promise<ConfigurationModel> {
         if (source === undefined) return ConfigurationModel.EMPTY;
         // The settings file, its tasks.json and its launch.json are read together; a workspace file is read once
         // for both its `settings` and its `launch` block.
-        const [parsed, tasksLayer, launchFile] = await Promise.all([
+        const [parsed, tasksLayer, launchContent] = await Promise.all([
             readJsoncFile(source.file, this.logger),
             source.tasksFile === undefined ? ConfigurationModel.EMPTY : loadTasksLayer(source.tasksFile, this.logger),
-            source.launch === "section" ? undefined : readJsoncFile(source.launch.file, this.logger),
+            source.launchFile === undefined ? undefined : readJsoncFile(source.launchFile, this.logger),
         ]);
         const { model, excludedKeys } = filterWorkspaceSettings(
             ConfigurationModel.fromRaw(sectionOf(parsed, source.section)),
@@ -315,7 +316,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
                 `${source.file}: ignored settings that ${source.ignoredReason}: ${excludedKeys.join(", ")}`,
             );
         }
-        const launch = source.launch === "section" ? sectionOf(parsed, LAUNCH_CONFIGURATION_KEY) : launchFile;
+        const launch = source.launchFile === undefined ? sectionOf(parsed, LAUNCH_CONFIGURATION_KEY) : launchContent;
         const launchLayer =
             launch === undefined
                 ? ConfigurationModel.EMPTY
@@ -324,48 +325,53 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     }
 
     /** An empty diff fires no event: reload after our own write stays silent. */
-    private recompute(prev: ConfigurationSnapshot): void {
+    private recompute(): void {
+        const prev = this.snapshot;
         this.snapshot = this.computeSnapshot();
         const event = this.snapshot.changeFrom(prev);
         if (event !== null) this.onDidChangeConfigurationEmitter.fire(event);
     }
 
     // Stryker disable next-line StringLiteral: any target other than "workspace" writes to user; the default matters only to the type checker
-    public updateValue(key: string, value: unknown, target: ConfigurationTarget = "user"): Promise<void> {
+    public updateValue(
+        key: string,
+        value: unknown,
+        target: ConfigurationTarget = "user",
+        resource?: Uri,
+    ): Promise<void> {
         // Otherwise two concurrent edits of one file (extensions at startup) would read
         // the same content and the second would clobber the first. One failure does not break the queue.
-        const write = this.writeQueue.then(() => this.doUpdateValue(key, value, target));
+        const write = this.writeQueue.then(() => this.doUpdateValue(key, value, target, resource));
         this.writeQueue = write.catch(() => undefined);
         return write;
     }
 
-    private async doUpdateValue(key: string, value: unknown, target: ConfigurationTarget): Promise<void> {
+    private async doUpdateValue(
+        key: string,
+        value: unknown,
+        target: ConfigurationTarget,
+        resource: Uri | undefined,
+    ): Promise<void> {
         const jsonPath = tasksJsonPath(key);
         if (jsonPath !== undefined) {
-            await this.updateTasksValue(jsonPath, value, target);
+            await this.updateTasksValue(jsonPath, value, target, resource);
             return;
         }
         const launchPath = launchJsonPath(key);
         if (launchPath !== undefined && (target === "workspace" || target === "workspaceFolder")) {
-            await this.updateLaunchValue(launchPath, value);
+            await this.updateLaunchValue(launchPath, value, target, resource);
             return;
         }
         if (target === "workspace" || target === "workspaceFolder") {
-            // In a folder window the folder target is the same file as the workspace one (upstream's `getConfigurationFileResource`).
-            const source = target === "workspace" ? this.workspaceSource : (this.folderSource ?? this.workspaceSource);
+            const source = target === "workspace" ? this.sources.workspace : this.folderSource(resource);
             if (source === undefined) throw new Error(NO_WORKSPACE_OPENED_ERROR);
-            // A `.code-workspace` without folders: the workspace file must not stand in for a folder's settings.
-            if (target === "workspaceFolder" && source.section !== undefined) throw new Error(NO_FOLDER_RESOURCE_ERROR);
             const scope = this.scopes.get(key);
             const scopeError =
                 target === "workspace" ? workspaceScopeWriteError(key, scope) : folderScopeWriteError(key, scope);
             if (scopeError !== null) throw new Error(scopeError);
-            const model = await writeSettingsKey(source.file, key, value, source.section);
-            const prev = this.snapshot;
-            const layer = filterWorkspaceSettings(model, this.scopes, source.scopes).model;
-            if (source === this.folderSource) this.folderLayer = layer;
-            else this.workspaceLayer = layer;
-            this.recompute(prev);
+            await editSettingsFile(source.file, source.section === undefined ? [key] : [source.section, key], value);
+            // Reread whole: the layer also holds the sections of `tasks.json` and `launch.json`.
+            await this.reloadWorkspace();
             return;
         }
 
@@ -377,36 +383,55 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
         const userSettingsPath = toDefaultProfile ? this.userSettingsPath : undefined;
         if (userSettingsPath !== undefined) {
             const model = await writeSettingsKey(userSettingsPath, key, value);
-            const prev = this.snapshot;
             this.userLayer = this.toUserLayer(model);
-            this.recompute(prev);
+            this.recompute();
             return;
         }
         const model = await writeSettingsKey(this.writeTargetPath, key, value);
-        const prev = this.snapshot;
         if (this.writesToProfileLayer) {
             this.profileLayer = this.toProfileLayer(model);
         } else {
             this.userLayer = model;
         }
-        this.recompute(prev);
+        this.recompute();
+    }
+
+    /** The source of the folder target: the folder `resource` is in. */
+    private folderSource(resource: Uri | undefined): IFolderSource["source"] {
+        const { workspace, folders } = this.sources;
+        if (workspace === undefined) throw new Error(NO_WORKSPACE_OPENED_ERROR);
+        // A folder window has one folder, no resource is needed to name it.
+        const only = workspace.section === undefined ? folders.at(0) : undefined;
+        const folder = resource === undefined ? only : findWorkspaceFolder(folders, resource);
+        if (folder === undefined) throw new Error(NO_FOLDER_RESOURCE_ERROR);
+        return folder.source;
+    }
+
+    /**
+     * Where a `tasks` or `launch` edit goes: always a folder's own file. The workspace target of a `.code-workspace`
+     * window is the first folder's.
+     */
+    private standaloneSource(
+        target: "workspace" | "workspaceFolder",
+        resource: Uri | undefined,
+    ): IFolderSource["source"] {
+        const source = target === "workspace" ? this.sources.folders.at(0)?.source : this.folderSource(resource);
+        if (source === undefined) throw new Error(NO_WORKSPACE_OPENED_ERROR);
+        return source;
     }
 
     /**
      * Upstream `ConfigurationEditing` for a standalone key: no scope checks, the edit goes to the tasks file. In a
-     * `.code-workspace` window the workspace target is the folder's file too (upstream writes the `tasks` block of
+     * `.code-workspace` window the workspace target is the first folder's file (upstream writes the `tasks` block of
      * the workspace file, which Diode's task service does not read).
      */
     private async updateTasksValue(
         jsonPath: readonly string[],
         value: unknown,
         target: ConfigurationTarget,
+        resource: Uri | undefined,
     ): Promise<void> {
-        let tasksFile = this.userTasksPath;
-        if (target === "workspace" || target === "workspaceFolder") {
-            tasksFile = (this.folderSource ?? this.workspaceSource)?.tasksFile;
-            if (tasksFile === undefined) throw new Error(NO_WORKSPACE_OPENED_ERROR);
-        }
+        const tasksFile = target === "user" ? this.userTasksPath : this.standaloneSource(target, resource).tasksFile;
         if (tasksFile === undefined) return;
         // Upstream creates a missing file with `TASKS_DEFAULT` (tab-indented) before the edit, and refuses to edit a
         // file with parse errors unless the edit replaces it whole (`hasParseErrors`).
@@ -421,11 +446,13 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
      * As {@link updateTasksValue} for the launch file of the folder (a user `launch` is an ordinary settings key). A
      * missing file is created by the edit itself: upstream has no default content for it.
      */
-    private async updateLaunchValue(jsonPath: readonly string[], value: unknown): Promise<void> {
-        // In a `.code-workspace` window the edit goes to the folder's launch.json; without a folder there is none.
-        const launch = this.folderSource?.launch ?? this.workspaceSource?.launch;
-        if (typeof launch !== "object") throw new Error(NO_WORKSPACE_OPENED_ERROR);
-        await editJsonFile(launch.file, jsonPath, value, {
+    private async updateLaunchValue(
+        jsonPath: readonly string[],
+        value: unknown,
+        target: "workspace" | "workspaceFolder",
+        resource: Uri | undefined,
+    ): Promise<void> {
+        await editJsonFile(this.standaloneSource(target, resource).launchFile, jsonPath, value, {
             missingContent: "",
             invalidContentError: jsonPath.length > 0 ? LAUNCH_INVALID_CONFIGURATION_ERROR : undefined,
         });
@@ -433,21 +460,26 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     }
 }
 
-function workspaceSources(
-    folders: readonly string[],
-    configuration: string | undefined,
-): {
-    readonly workspace?: ISettingsSource;
-    readonly folder?: ISettingsSource;
-} {
-    const first = folders.at(0);
-    const folder = first === undefined ? undefined : folderFiles(path.resolve(first));
+function workspaceSources(folders: readonly string[], configuration: string | undefined): IWorkspaceSources {
     const userOnly = "can be set only in User settings";
-    if (configuration === undefined) {
-        return folder === undefined
-            ? {}
-            : { workspace: { ...folder, scopes: WORKSPACE_SCOPES, ignoredReason: userOnly } };
-    }
+    const folderSources = folders.map((folder): IFolderSource => {
+        const folderPath = path.resolve(folder);
+        return {
+            uri: Uri.file(folderPath),
+            source: {
+                file: workspaceSettingsPath(folderPath),
+                section: undefined,
+                scopes: configuration === undefined ? WORKSPACE_SCOPES : FOLDER_SCOPES,
+                ignoredReason:
+                    configuration === undefined
+                        ? userOnly
+                        : "cannot be applied in this workspace (set them in the workspace file)",
+                tasksFile: workspaceTasksPath(folderPath),
+                launchFile: workspaceLaunchPath(folderPath),
+            },
+        };
+    });
+    if (configuration === undefined) return { workspace: folderSources.at(0)?.source, folders: folderSources };
     return {
         workspace: {
             file: path.resolve(configuration),
@@ -455,43 +487,30 @@ function workspaceSources(
             scopes: WORKSPACE_SCOPES,
             ignoredReason: userOnly,
             tasksFile: undefined,
-            launch: "section",
+            launchFile: undefined,
         },
-        folder: folder && {
-            ...folder,
-            scopes: FOLDER_SCOPES,
-            ignoredReason: "cannot be applied in this workspace (set them in the workspace file)",
-        },
+        folders: folderSources,
     };
 }
 
-function folderFiles(folder: string): Omit<ISettingsSource, "scopes" | "ignoredReason"> {
-    return {
-        file: workspaceSettingsPath(folder),
-        section: undefined,
-        tasksFile: workspaceTasksPath(folder),
-        launch: { file: workspaceLaunchPath(folder) },
-    };
+/** By file: whether it is read whole or by the settings block depends on the file kind. */
+function sameSources(a: IWorkspaceSources, b: IWorkspaceSources): boolean {
+    const files = ({ workspace, folders }: IWorkspaceSources): (string | undefined)[] => [
+        workspace?.file,
+        ...folders.map(({ source }) => source.file),
+    ];
+    return equals(files(a), files(b));
 }
 
-/** Same source, same file: the settings block inside it depends on the file kind. */
-function sameSource(a: ISettingsSource | undefined, b: ISettingsSource | undefined): boolean {
-    return a?.file === b?.file;
+/** `jsonPath` ends with a flat dotted key, as VS Code writes it: ONE segment, not `key.split(".")`. */
+function editSettingsFile(filePath: string, jsonPath: readonly string[], value: unknown): Promise<string> {
+    return editJsonFile(filePath, jsonPath, value, { missingContent: "", invalidContentError: undefined });
 }
 
-async function writeSettingsKey(
-    filePath: string,
-    key: string,
-    value: unknown,
-    section?: string,
-): Promise<ConfigurationModel> {
-    // A flat dotted key, as VS Code writes it: ONE JSONPath segment, not `key.split(".")`.
-    const next = await editJsonFile(filePath, section === undefined ? [key] : [section, key], value, {
-        missingContent: "",
-        invalidContentError: undefined,
-    });
+async function writeSettingsKey(filePath: string, key: string, value: unknown): Promise<ConfigurationModel> {
+    const next = await editSettingsFile(filePath, [key], value);
     // Stryker disable next-line ArrayDeclaration,ObjectLiteral,BooleanLiteral: parse errors are not read here, and the parser tolerates a trailing comma without the option too, so the model is the same
-    return ConfigurationModel.fromRaw(sectionOf(parseJsonc(next, [], { allowTrailingComma: true }), section));
+    return ConfigurationModel.fromRaw(parseJsonc(next, [], { allowTrailingComma: true }));
 }
 
 async function editJsonFile(

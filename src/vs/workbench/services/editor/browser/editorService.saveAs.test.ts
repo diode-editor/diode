@@ -28,14 +28,19 @@ describe("EditorService.save with saveAs (extensions' workspace.saveAs)", () => 
     const logger = createLoggerSpy();
 
     beforeEach(() => {
-        ws = createTempWorkspace({ prefix: "diode-save-as-", files: { "a.txt": "alpha\n", "c.txt": "gamma\n" } });
+        ws = createTempWorkspace({
+            prefix: "diode-save-as-",
+            files: { "a.txt": "alpha\n", "c.txt": "gamma\n", "sub/d.txt": "" },
+        });
         dialog = scriptedSaveDialog(() => service.getActiveEditor()?.label);
         service = new EditorService(
             new ThemeService(WorkbenchTheme.fromThemeFile(darkPlusTheme)),
             new TokenizationRegistry(),
             NULL_TOKEN_STYLE_RESOLVER,
             NULL_LANGUAGE_SERVICE,
-            createTestConfigurationService(),
+            createTestConfigurationService({ "editor.detectIndentation": false }, [
+                { uri: Uri.file(ws.path("sub")), settings: { "editor.tabSize": 2 } },
+            ]),
             new UndoRedoService(),
             NULL_FILE_WATCHER,
             createTestEditorContextMenuController(),
@@ -71,6 +76,27 @@ describe("EditorService.save with saveAs (extensions' workspace.saveAs)", () => 
         expect(dialog.shown.map((entry) => entry.options?.defaultUri?.fsPath)).toEqual([ws.path("a.txt")]);
         expect(fs.readFileSync(ws.path("b.txt"), "utf8")).toBe("alpha\n");
         expect(service.getEditors().map((editor) => editor.label)).toEqual(["b.txt"]);
+    });
+
+    it("a save into another workspace folder applies that folder's settings", async () => {
+        service.openFile(ws.path("a.txt"));
+        const editor = service.getActiveEditor()!;
+        expect(editor.viewState.tabSize).toBe(4);
+        dialog.answers.push(ws.path("sub/b.txt"));
+
+        await saveAs("a.txt");
+
+        expect(editor.viewState.tabSize).toBe(2);
+    });
+
+    it("the folder's settings reach every split of the saved file", async () => {
+        service.openFile(ws.path("a.txt"));
+        service.splitActiveGroup();
+        dialog.answers.push(ws.path("sub/b.txt"));
+
+        await saveAs("a.txt");
+
+        expect(service.getEditors().map((editor) => editor.viewState.tabSize)).toEqual([2, 2]);
     });
 
     it("[api:workspace.saveAs] Escape or a failed write: undefined, nothing thrown", async () => {

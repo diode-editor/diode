@@ -40,11 +40,11 @@ describe("createRipgrepWorkspaceScanner — real rg on fixtures", () => {
     }
 
     function find(globs: readonly string[], reader: IExcludeConfigReader = config()): Promise<string | null> {
-        return createRipgrepWorkspaceScanner(reader).findFile(root, globs, CancellationTokenNone);
+        return createRipgrepWorkspaceScanner(() => reader).findFile(root, globs, CancellationTokenNone);
     }
 
     it("exists: file, directory, missing path", async () => {
-        const scanner = createRipgrepWorkspaceScanner(config());
+        const scanner = createRipgrepWorkspaceScanner(() => config());
         write("pom.xml");
         fs.mkdirSync(path.join(root, "src"));
         await expect(scanner.exists(path.join(root, "pom.xml"))).resolves.toBe(true);
@@ -112,12 +112,25 @@ describe("createRipgrepWorkspaceScanner — real rg on fixtures", () => {
     it("settings are read per search: a changed value applies to the next one", async () => {
         write("vendor/main.tf");
         let excluded = true;
-        const scanner = createRipgrepWorkspaceScanner({
+        const scanner = createRipgrepWorkspaceScanner(() => ({
             get: (key) => (key === "files.exclude" ? { "**/vendor": excluded } : undefined),
-        });
+        }));
         await expect(scanner.findFile(root, ["**/*.tf"], CancellationTokenNone)).resolves.toBeNull();
         excluded = false;
         await expect(scanner.findFile(root, ["**/*.tf"], CancellationTokenNone)).resolves.toBe("vendor/main.tf");
+    });
+
+    it("each folder is searched with its own settings", async () => {
+        write("a/vendor/main.tf");
+        write("b/vendor/main.tf");
+        const a = path.join(root, "a");
+        const scanner = createRipgrepWorkspaceScanner((folder) =>
+            config({ "files.exclude": { "**/vendor": folder === a } }),
+        );
+        await expect(scanner.findFile(a, ["**/*.tf"], CancellationTokenNone)).resolves.toBeNull();
+        await expect(scanner.findFile(path.join(root, "b"), ["**/*.tf"], CancellationTokenNone)).resolves.toBe(
+            "vendor/main.tf",
+        );
     });
 
     it("spaces and unicode in the folder path need no quoting", async () => {
@@ -126,7 +139,7 @@ describe("createRipgrepWorkspaceScanner — real rg on fixtures", () => {
         fs.mkdirSync(path.join(folder, "infra"), { recursive: true });
         fs.writeFileSync(path.join(folder, "infra", "main.tf"), "");
         await expect(
-            createRipgrepWorkspaceScanner(config()).findFile(folder, ["**/*.tf"], CancellationTokenNone),
+            createRipgrepWorkspaceScanner(() => config()).findFile(folder, ["**/*.tf"], CancellationTokenNone),
         ).resolves.toBe("infra/main.tf");
     });
 
@@ -139,17 +152,21 @@ describe("createRipgrepWorkspaceScanner — real rg on fixtures", () => {
     it("end to end with matchWorkspaceContains: the reason is the glob the file fits", async () => {
         write("module-a/pom.xml");
         await expect(
-            matchWorkspaceContains(createRipgrepWorkspaceScanner(config()), [root], {
-                paths: ["pom.xml"],
-                globs: ["**/*.gradle", "*/pom.xml"],
-            }),
+            matchWorkspaceContains(
+                createRipgrepWorkspaceScanner(() => config()),
+                [root],
+                {
+                    paths: ["pom.xml"],
+                    globs: ["**/*.gradle", "*/pom.xml"],
+                },
+            ),
         ).resolves.toBe("*/pom.xml");
     });
 
     // A workspace file may name a folder that isn't there: Explorer marks it, extensions just find nothing in it.
     it("a folder missing on disk has no files", async () => {
         await expect(
-            createRipgrepWorkspaceScanner(config()).findFile(
+            createRipgrepWorkspaceScanner(() => config()).findFile(
                 path.join(root, "gone"),
                 ["**/*.tf"],
                 CancellationTokenNone,
@@ -158,14 +175,20 @@ describe("createRipgrepWorkspaceScanner — real rg on fixtures", () => {
     });
 
     it("rg that cannot start (broken asset) is a failure", async () => {
-        const scanner = createRipgrepWorkspaceScanner(config(), () => path.join(root, "no-such-rg"));
+        const scanner = createRipgrepWorkspaceScanner(
+            () => config(),
+            () => path.join(root, "no-such-rg"),
+        );
         await expect(scanner.findFile(root, ["**/*.tf"], CancellationTokenNone)).rejects.toThrow(/ENOENT/);
     });
 
     it("a path resolver that throws (asset failed to load) rejects the search", async () => {
-        const scanner = createRipgrepWorkspaceScanner(config(), () => {
-            throw new Error("rg.bundle is corrupt");
-        });
+        const scanner = createRipgrepWorkspaceScanner(
+            () => config(),
+            () => {
+                throw new Error("rg.bundle is corrupt");
+            },
+        );
         await expect(scanner.findFile(root, ["**/*.tf"], CancellationTokenNone)).rejects.toThrow(
             "rg.bundle is corrupt",
         );
@@ -192,7 +215,10 @@ describe.skipIf(process.platform === "win32")("createRipgrepWorkspaceScanner —
     ): ReturnType<typeof createRipgrepWorkspaceScanner> {
         const rg = writeFakeRipgrep(options);
         fake = rg;
-        return createRipgrepWorkspaceScanner(config(), () => rg.path);
+        return createRipgrepWorkspaceScanner(
+            () => config(),
+            () => rg.path,
+        );
     }
 
     it("runs in the folder with Quick Open's flags plus the globs as includes", async () => {

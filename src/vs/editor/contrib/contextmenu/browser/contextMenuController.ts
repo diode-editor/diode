@@ -12,6 +12,8 @@ import { EditorElement } from "../../../browser/editorElement.ts";
 import type { IPosition } from "../../../common/core/iPosition.ts";
 import { rangeContainsPosition } from "../../../common/core/iRange.ts";
 import { createCursorSelection, selectionToRange } from "../../../common/core/iSelection.ts";
+import type { ILanguageFeatureTarget } from "../../../common/languageFeatureRegistry.ts";
+import { textResourceOverrides } from "../../../common/services/textResourceOverrides.ts";
 
 export const ContextMenuControllerDIToken = token<ContextMenuController>("EditorContextMenuController");
 
@@ -44,13 +46,14 @@ export class ContextMenuController {
         private readonly configurationService: IConfigurationService,
     ) {}
 
-    public attach(view: TUIElement): void {
+    /** `document` is the one `view` shows. */
+    public attach(view: TUIElement, document: ILanguageFeatureTarget): void {
         view.addEventListener("contextmenu", (event) => {
-            this.onContextMenu(event as TUIContextMenuEvent);
+            this.onContextMenu(event as TUIContextMenuEvent, document);
         });
     }
 
-    private onContextMenu(event: TUIContextMenuEvent): void {
+    private onContextMenu(event: TUIContextMenuEvent, document: ILanguageFeatureTarget): void {
         const editor = findEditor(event.target);
         if (!editor || event.defaultPrevented) return;
 
@@ -72,7 +75,7 @@ export class ContextMenuController {
             anchor = { screenX: cell.x, screenY: cell.y };
         }
 
-        if (!this.configurationService.get("editor.contextmenu")) return;
+        if (!this.configurationService.get("editor.contextmenu", textResourceOverrides(document))) return;
 
         event.preventDefault();
         this.contextMenuService.showContextMenu({

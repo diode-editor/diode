@@ -7,6 +7,7 @@ import type {
     CompletionItemProvider,
     ICoreCompletionItem,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -85,7 +86,7 @@ export class TabCompletionController implements IContextKeyContributor {
     private activeSnippets(): { readonly snippet: Snippet; readonly range: IRange }[] {
         const editor = this.editors.getActiveEditor();
         if (editor === null) return [];
-        const mode = this.configuration.get("editor.tabCompletion", { overrideIdentifier: editor.languageId });
+        const mode = this.configuration.get("editor.tabCompletion", textResourceOverrides(editor));
         if (mode !== "onlySnippets") return [];
 
         const { viewState } = editor;

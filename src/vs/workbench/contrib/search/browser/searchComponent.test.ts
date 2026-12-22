@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
+import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { Emitter } from "../../../../base/common/event.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
 import { ConfigurationRegistry } from "../../../../platform/configuration/common/configurationRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -27,6 +29,7 @@ import {
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import type { WorkspaceId } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { CONFIGURATION_CONTRIBUTIONS } from "../../../common/configuration/configurationContributions.ts";
 import { SEARCH_VIEW_MODE_STATE } from "../../../common/stateKeys.ts";
@@ -399,6 +402,25 @@ describe("SearchComponent", () => {
             "**/*.min.js/**",
             "**/*.min.js",
         ]);
+    });
+
+    it("the searched folder's own settings apply", () => {
+        const { service } = fakeSearch([]);
+        const spy = vi.spyOn(service, "search");
+        const folder = {
+            uri: Uri.file(ROOT),
+            settings: { "files.exclude": { gen: true }, "search.useIgnoreFiles": false },
+        };
+        const workspace = new WorkspaceContextService();
+        workspace.setWorkspaceFolder(ROOT);
+        const component = make(service, workspace, {
+            configuration: createTestConfigurationService({}, [folder]),
+        });
+        typeQuery(component, "foo");
+
+        const query = spy.mock.calls.at(-1)![0];
+        expect(query.excludes).toContain("gen");
+        expect(query.useIgnoreFiles.local).toBe(false);
     });
 
     it("appends to the same file group when its matches span several events", () => {

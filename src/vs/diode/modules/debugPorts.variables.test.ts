@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Uri } from "../../base/common/uri.ts";
+import type { IConfigurationOverrides } from "../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { ServiceAccessor, Token } from "../../platform/instantiation/common/diContainer.ts";
 import type { IWorkspaceFolder, WorkbenchState } from "../../platform/workspace/common/iWorkspaceContextService.ts";
@@ -39,12 +40,12 @@ describe("debugVariableResolver", () => {
             [
                 IConfigurationServiceDIToken,
                 {
-                    inspect: (key: string) => {
-                        expect(key).toBe("launch");
+                    inspect: (key: string, overrides?: IConfigurationOverrides) => {
+                        expect([key, overrides]).toEqual(["launch", { resource: FOLDER.uri }]);
                         return layers;
                     },
-                    get: (key: string) => {
-                        expect(key).toBe("launch");
+                    get: (key: string, overrides?: IConfigurationOverrides) => {
+                        expect([key, overrides]).toEqual(["launch", { resource: FOLDER.uri }]);
                         return merged;
                     },
                 },

@@ -34,7 +34,11 @@ import { UnderlineElement } from "../../../browser/parts/views/underlineElement.
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import type { IViewWelcomeBlock } from "../../../browser/parts/views/viewWelcomeElement.ts";
-import { readUseIgnoreFiles, searchExcludeGlobs } from "../../../common/configuration/excludeSettings.ts";
+import {
+    excludeReaderFor,
+    readUseIgnoreFiles,
+    searchExcludeGlobs,
+} from "../../../common/configuration/excludeSettings.ts";
 import { SEARCH_QUERY_DETAILS_STATE, SEARCH_VIEW_MODE_STATE, type SearchViewMode } from "../../../common/stateKeys.ts";
 import type { IJumpRecorder } from "../../../services/history/browser/historyService.ts";
 import { JumpRecorderDIToken } from "../../../services/history/browser/historyService.ts";
@@ -702,6 +706,10 @@ export class SearchComponent extends Component implements IContextKeyContributor
     }
 
     private buildQuery(): ITextSearchQuery {
+        const settings = excludeReaderFor(
+            this.configurationService,
+            this.workspaceContext.getWorkspace().folders.at(0)?.uri,
+        );
         return {
             pattern: this.queryInput.inputState.value,
             isRegExp: this.regex,
@@ -710,11 +718,8 @@ export class SearchComponent extends Component implements IContextKeyContributor
             includes: parseSearchFieldGlobs(this.includeInput.inputState.value),
             // Settings come before the typed patterns, not instead of them: the field refines the query on top, like upstream.
             // Setting patterns are root-relative (`common` is only `<root>/common`), typed ones match at any depth (`**/…`).
-            excludes: [
-                ...searchExcludeGlobs(this.configurationService),
-                ...parseSearchFieldGlobs(this.excludeInput.inputState.value),
-            ],
-            useIgnoreFiles: readUseIgnoreFiles(this.configurationService),
+            excludes: [...searchExcludeGlobs(settings), ...parseSearchFieldGlobs(this.excludeInput.inputState.value)],
+            useIgnoreFiles: readUseIgnoreFiles(settings),
         };
     }
 

@@ -12,13 +12,17 @@
   `diode web.code-workspace`, Open Workspace from File, идентичность по пути файла, слои настроек
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Воркспейс без папок — состояние
   `workspace` с приветствием в Explorer; папки нет на диске — окно открывается. `getWorkspaceFolder` ядра отдаёт
-  самую глубокую папку; context key `workspaceFolderCount`. Поиск, терминал, задачи и слой настроек папки — пока у первой.
+  самую глубокую папку; context key `workspaceFolderCount`. Поиск, терминал и задачи — пока у первой.
   Кнопка приветствия открывает Open Folder: команды Add Folder to Workspace ещё нет (#1455).
+- **Настройки каждой папки в ядре** (#1460) — у каждой папки свой слой `.diode/settings.json` с разделами `tasks` и
+  `launch`; чтение, запись и событие выбирают его ресурсом
+  ([arch/Configuration.md](../arch/Configuration.md#настройки-каждой-папки)). Редактор, сохранение, Explorer и вотчер
+  читают настройки папки своего файла.
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
 - **Почти готовы к N папкам:** `${workspaceFolder:имя}` в резолвере переменных, сниппеты по папкам,
-  `Launch` на папку в отладке (не хватает настроек по папкам), Loaded Scripts, ссылки терминала.
+  `Launch` на папку в отладке, Loaded Scripts, ссылки терминала.
 - **`updateWorkspaceFolders`** — однопапочный срез: итог в одну папку открывается как Open Folder,
   иначе `false` и тост. Самый крупный пробел API вне webview и lm: 16 расширений, ~192 млн скачиваний.
 - **Explorer держит N корней** (#1453): в окне из `.code-workspace` папки — строки верхнего уровня в порядке
@@ -32,7 +36,7 @@
 | Где | Что зашито на одну папку |
 |---|---|
 | Папки | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468) |
-| Настройки | слой папки только у первой, запись расширения в настройки остальных отвергается; `getConfiguration(section, scope)` берёт из scope только язык |
+| Настройки | расширения получают слой только первой папки, их запись в настройки остальных отвергается; `getConfiguration(section, scope)` берёт из scope только язык (#1461) |
 | Жизненный цикл | любая смена папок перезапускает хост; `onDidChangeWorkspaceFolders` не стреляет и не объявлено в `vscode.d.ts` |
 | Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути |
 | Задачи | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается |
@@ -65,7 +69,7 @@
 | E | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` | #1456 |
 | F | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью | #1456 |
 | E | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File | #1457 |
-| D | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре | #1454 |
+| D | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано** | #1454 |
 | D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update` | #1460 |
 | C, H | [#1462](https://github.com/diode-editor/diode/issues/1462) | подписи «папка • путь», выбор папки, Open Folder Settings | #1454 |
 | C | [#1463](https://github.com/diode-editor/diode/issues/1463) | поиск по всем папкам | #1460 |

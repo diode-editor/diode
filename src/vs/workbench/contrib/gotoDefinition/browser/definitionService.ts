@@ -10,6 +10,7 @@ import type {
 } from "../../../../editor/common/languages/iDefinitionSource.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -212,7 +213,7 @@ export class DefinitionService {
         // Stryker restore BlockStatement
         if (ticket.isStale()) return;
 
-        const overrides = { overrideIdentifier: editor.languageId };
+        const overrides = textResourceOverrides(editor);
         if (model.references.length === 0) {
             const word = wordAt(editor.getText(), caret);
             this.showInfo(word === null ? navigation.noResults : navigation.noResultsForWord(word));
@@ -258,9 +259,10 @@ export class DefinitionService {
         }
         const multiple =
             args.multiple ??
-            this.configuration.get("editor.gotoLocation.multipleReferences", {
-                overrideIdentifier: this.group.getActiveEditor()?.languageId,
-            });
+            this.configuration.get(
+                "editor.gotoLocation.multipleReferences",
+                textResourceOverrides(this.group.getActiveEditor()),
+            );
         await this.show(model, {
             title: "Locations",
             multiple,

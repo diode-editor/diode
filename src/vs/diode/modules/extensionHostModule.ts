@@ -1,3 +1,4 @@
+import { Uri } from "../../base/common/uri.ts";
 import { LanguageConfigurationServiceDIToken } from "../../editor/common/languages/iLanguageConfigurationService.ts";
 import { LanguageServiceDIToken } from "../../editor/common/languages/iLanguageService.ts";
 import {
@@ -62,7 +63,7 @@ import type { WireMarker } from "../../workbench/api/common/wireTypes.ts";
 import { WATCHER_INCLUDE_SETTING, watcherIncludesUnder } from "../../workbench/api/node/watcherIncludes.ts";
 import { QuickInputServiceDIToken } from "../../workbench/browser/parts/quickinput/quickInputService.ts";
 import { ViewsServiceDIToken } from "../../workbench/browser/parts/views/viewsService.ts";
-import { watcherExcludeGlobs } from "../../workbench/common/configuration/excludeSettings.ts";
+import { excludeReaderFor, watcherExcludeGlobs } from "../../workbench/common/configuration/excludeSettings.ts";
 import {
     type WorkspaceEditService,
     WorkspaceEditServiceDIToken,
@@ -208,7 +209,7 @@ export function configProviderOver(
             configService.onDidChangeConfiguration((event) => {
                 cb(event.affectedKeys);
             }),
-        updateValue: (key, value, target) => configService.updateValue(key, value, target),
+        updateValue: (key, value, target, resource) => configService.updateValue(key, value, target, resource),
         getConfigurationScopes: () => configurationRegistry.getConfigurationScopes(),
     };
 }
@@ -331,12 +332,12 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
         // Stryker disable ArrowFunction: production module wiring; the decisions live in `watcherExcludeGlobs`/`watcherIncludesUnder` and `FileWatcherAdapter`, covered by unit tests; end-to-end — live run on a Bazel workspace
         const fileWatcher = new FileWatcherAdapter(
             container.get(ITreeFileWatcherDIToken),
-            () => watcherExcludeGlobs(configService),
+            (base) => watcherExcludeGlobs(excludeReaderFor(configService, Uri.file(base))),
             (base) =>
                 watcherIncludesUnder(
                     base,
-                    configService.get(WATCHER_INCLUDE_SETTING),
-                    workspaceContext.getWorkspace().folders.map((folder) => folder.uri.fsPath),
+                    workspaceContext.getWorkspace().folders.map(({ uri }) => uri.fsPath),
+                    (folder) => configService.get(WATCHER_INCLUDE_SETTING, { resource: Uri.file(folder) }),
                 ),
         );
         // Stryker restore ArrowFunction
@@ -395,7 +396,9 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             extensionState,
             authenticationSink,
             // The same `files.exclude`/`search.exclude`/ignore files as Quick Open.
-            workspaceScanner: createRipgrepWorkspaceScanner(configService),
+            workspaceScanner: createRipgrepWorkspaceScanner((folder) =>
+                excludeReaderFor(configService, Uri.file(folder)),
+            ),
             diagnosticsSink,
             markers: markerService,
             languageConfigurations: container.get(LanguageConfigurationServiceDIToken),

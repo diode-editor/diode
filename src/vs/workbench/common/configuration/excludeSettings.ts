@@ -1,4 +1,6 @@
 import { matchAnyGlob } from "../../../base/common/glob.ts";
+import type { Uri } from "../../../base/common/uri.ts";
+import type { IConfigurationService } from "../../../platform/configuration/common/iConfigurationService.ts";
 
 /**
  * Three settings answer three different questions, as upstream:
@@ -23,6 +25,14 @@ export const WATCHER_EXCLUDE_SETTING = "files.watcherExclude";
  */
 export interface IExcludeConfigReader {
     get(key: string): unknown;
+}
+
+/** Reads with the settings of the folder `resource` is in. */
+export function excludeReaderFor(
+    configuration: IConfigurationService,
+    resource: Uri | undefined,
+): IExcludeConfigReader {
+    return { get: (key) => configuration.get(key, { resource }) };
 }
 
 /** Not a map → empty set: a broken setting means "no exclusions", not a failure in the consumer. */

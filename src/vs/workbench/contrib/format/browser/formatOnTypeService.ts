@@ -3,6 +3,7 @@ import {
     type ILanguageFeaturesService,
     LanguageFeaturesServiceDIToken,
 } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import { FormatOnTypeController } from "../../../../editor/contrib/format/browser/formatOnType.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
@@ -32,8 +33,7 @@ export class FormatOnTypeService extends Disposable {
                 store.add(
                     new FormatOnTypeController(editor, {
                         providers: languageFeatures.onTypeFormattingEditProvider,
-                        isSettingEnabled: () =>
-                            configuration.get("editor.formatOnType", { overrideIdentifier: editor.languageId }),
+                        isSettingEnabled: () => configuration.get("editor.formatOnType", textResourceOverrides(editor)),
                     }),
                 );
             }),

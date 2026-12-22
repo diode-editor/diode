@@ -166,7 +166,7 @@ export class ConfigurationResolverService implements IConfigurationResolverServi
             cwd: process.cwd(),
             execPath: process.execPath,
             execInstallFolder: paths.dirname(process.execPath),
-            getConfiguration: (key) => this.configuration.get(key),
+            getConfiguration: (key) => this.configuration.get(key, { resource: folder?.uri }),
             getExtensionLocation: (id) => this.extensions(id)?.location,
         };
     }

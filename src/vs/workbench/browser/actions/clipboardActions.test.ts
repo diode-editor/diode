@@ -52,7 +52,12 @@ function memoryClipboard(initial = ""): IClipboard {
 
 let ws: ITempWorkspace;
 
-function openEditor(content: string, clipboard: IClipboard, emptySelectionClipboard = true) {
+function openEditor(
+    content: string,
+    clipboard: IClipboard,
+    emptySelectionClipboard = true,
+    folders?: Parameters<typeof createTestConfigurationService>[1],
+) {
     const editor = createEditorPane();
     editor.openFile(Uri.file(ws.writeFile("doc.txt", content)));
     const ctrl = createTestActiveEditorService(editor);
@@ -64,7 +69,7 @@ function openEditor(content: string, clipboard: IClipboard, emptySelectionClipbo
     accessor.bind(ClipboardDIToken, () => clipboard);
     accessor.bind(NotificationServiceDIToken, () => notifications);
     accessor.bind(IConfigurationServiceDIToken, () =>
-        createTestConfigurationService({ "editor.emptySelectionClipboard": emptySelectionClipboard }),
+        createTestConfigurationService({ "editor.emptySelectionClipboard": emptySelectionClipboard }, folders),
     );
 
     async function exec(action: CommandAction): Promise<void> {
@@ -117,6 +122,17 @@ describe("clipboardCopyAction", () => {
 
         expect(await clipboard.readText()).toBe("hello world\n");
         expect(editor.getText()).toBe("hello world\nsecond");
+    });
+
+    it("emptySelectionClipboard of the document's folder decides", async () => {
+        const clipboard = memoryClipboard("previous");
+        const folder = { uri: Uri.file(ws.dir), settings: { "editor.emptySelectionClipboard": false } };
+        const { editor, exec } = openEditor("hello world", clipboard, true, [folder]);
+        editor.viewState.selections = [createCursorSelection(0, 3)];
+
+        await exec(clipboardCopyAction);
+
+        expect(await clipboard.readText()).toBe("previous");
     });
 
     it("with emptySelectionClipboard off, an empty selection leaves the clipboard alone", async () => {

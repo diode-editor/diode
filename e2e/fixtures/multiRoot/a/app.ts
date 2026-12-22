@@ -1,1 +1,3 @@
-export const root = "a";
+export function root(): string {
+	return "a";
+}
