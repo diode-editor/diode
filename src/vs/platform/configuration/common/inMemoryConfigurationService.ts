@@ -1,4 +1,6 @@
 import { Emitter } from "../../../base/common/event.ts";
+import type { Uri } from "../../../base/common/uri.ts";
+import { findWorkspaceFolder } from "../../workspace/common/workspaceFolder.ts";
 
 import { ConfigurationModel } from "./configurationModel.ts";
 import type {
@@ -17,11 +19,23 @@ import type {
     IConfigurationOverrides,
     IConfigurationService,
 } from "./iConfigurationService.ts";
-import { folderScopeWriteError, NO_WORKSPACE_OPENED_ERROR, workspaceScopeWriteError } from "./workspaceSettings.ts";
+import {
+    FOLDER_SCOPES,
+    folderScopeWriteError,
+    NO_FOLDER_RESOURCE_ERROR,
+    NO_WORKSPACE_OPENED_ERROR,
+    workspaceScopeWriteError,
+} from "./workspaceSettings.ts";
+
+/** A folder of a `.code-workspace` window with the contents of its settings file. */
+export interface IInMemoryFolderSettings {
+    readonly uri: Uri;
+    readonly settings: Record<string, unknown>;
+}
 
 /**
- * No profile: a single user layer. No `.code-workspace` window: the folder target writes to
- * the workspace layer with its own scope check.
+ * No profile: a single user layer. The folder target writes to the folder of its resource; without `folders` (a folder
+ * window) to the workspace layer, with the folder's scope check.
  */
 export class InMemoryConfigurationService implements IConfigurationService {
     private readonly defaultsLayer: ConfigurationModel;
@@ -37,11 +51,15 @@ export class InMemoryConfigurationService implements IConfigurationService {
     private readonly onDidChangeConfigurationEmitter = new Emitter<IConfigurationChangeEvent>();
     public readonly onDidChangeConfiguration = this.onDidChangeConfigurationEmitter.event;
 
-    /** @param workspace omitted means no folder is open (an empty `{}` means open). */
+    /**
+     * @param workspace omitted means no folder is open (an empty `{}` means open).
+     * @param folders the folder layers of a `.code-workspace` window.
+     */
     public constructor(
         registry?: ConfigurationRegistry,
         initial: Readonly<Record<string, unknown>> = {},
         workspace?: Readonly<Record<string, unknown>>,
+        private readonly folders: readonly IInMemoryFolderSettings[] = [],
     ) {
         this.defaultsLayer = ConfigurationModel.fromRaw(registry?.getDefaultConfiguration() ?? {});
         this.schemas = registry?.getConfigurationProperties() ?? new Map();
@@ -60,7 +78,14 @@ export class InMemoryConfigurationService implements IConfigurationService {
     }
 
     private computeSnapshot(): ConfigurationSnapshot {
-        return new ConfigurationSnapshot([this.defaultsLayer, this.userLayer, this.workspaceLayer], this.schemas);
+        return new ConfigurationSnapshot(
+            [this.defaultsLayer, this.userLayer, this.workspaceLayer],
+            this.schemas,
+            this.folders.map(({ uri, settings }) => ({
+                uri,
+                layer: filterWorkspaceSettings(ConfigurationModel.fromRaw(settings), this.scopes, FOLDER_SCOPES).model,
+            })),
+        );
     }
 
     public get<K extends keyof IConfigurationKeys>(key: K, overrides?: IConfigurationOverrides): IConfigurationKeys[K];
@@ -89,13 +114,18 @@ export class InMemoryConfigurationService implements IConfigurationService {
             user: this.userLayer.get<T>(key),
             profile: undefined,
             workspace: this.workspaceLayer.get<T>(key),
-            workspaceFolder: undefined,
+            workspaceFolder: this.snapshot.folderLayer(overrides?.resource).get<T>(key),
             value: this.snapshot.model(overrides).get<T>(key),
         };
     }
 
-    // Stryker disable next-line StringLiteral: any target other than "workspace" writes to user; the default matters only to the type checker
-    public updateValue(key: string, value: unknown, target: ConfigurationTarget = "user"): Promise<void> {
+    public updateValue(
+        key: string,
+        value: unknown,
+        // Stryker disable next-line StringLiteral: any target other than "workspace" writes to user; the default matters only to the type checker
+        target: ConfigurationTarget = "user",
+        resource?: Uri,
+    ): Promise<void> {
         const prev = this.snapshot;
         if (target === "workspace" || target === "workspaceFolder") {
             if (this.workspaceSettings === null) return Promise.reject(new Error(NO_WORKSPACE_OPENED_ERROR));
@@ -103,7 +133,15 @@ export class InMemoryConfigurationService implements IConfigurationService {
             const scopeError =
                 target === "workspace" ? workspaceScopeWriteError(key, scope) : folderScopeWriteError(key, scope);
             if (scopeError !== null) return Promise.reject(new Error(scopeError));
-            writeKey(this.workspaceSettings, key, value);
+            const folder =
+                target === "workspaceFolder" && resource !== undefined
+                    ? findWorkspaceFolder(this.folders, resource)
+                    : undefined;
+            // As in the real service: with folder layers, the folder target has to name one.
+            if (target === "workspaceFolder" && this.folders.length > 0 && folder === undefined) {
+                return Promise.reject(new Error(NO_FOLDER_RESOURCE_ERROR));
+            }
+            writeKey(folder?.settings ?? this.workspaceSettings, key, value);
             this.workspaceLayer = this.computeWorkspaceLayer();
         } else {
             writeKey(this.userSettings, key, value);

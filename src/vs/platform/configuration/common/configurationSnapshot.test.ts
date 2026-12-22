@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { Uri } from "../../../base/common/uri.ts";
+
 import { ConfigurationModel } from "./configurationModel.ts";
 import { ConfigurationRegistry } from "./configurationRegistry.ts";
 import { ConfigurationSnapshot } from "./configurationSnapshot.ts";
@@ -61,6 +63,25 @@ describe("ConfigurationSnapshot — values for a language", () => {
         const s = snapshot({ "editor.tabSize": 2, "[go]": { "editor.tabSize": 0 } });
 
         expect(s.model({ overrideIdentifier: "go" }).get("editor.tabSize")).toBe(4);
+    });
+});
+
+describe("ConfigurationSnapshot — values for a folder", () => {
+    it("a repeated read in one folder returns the same (cached) model; another folder has its own", () => {
+        const folder = (path: string, tabSize: number) => ({
+            uri: Uri.file(path),
+            layer: ConfigurationModel.fromRaw({ "editor.tabSize": tabSize }),
+        });
+        const s = new ConfigurationSnapshot(
+            [ConfigurationModel.fromRaw(registry.getDefaultConfiguration())],
+            registry.getConfigurationProperties(),
+            [folder("/a", 2), folder("/b", 8)],
+        );
+        const a = s.model({ resource: Uri.file("/a/x.ts") });
+
+        expect(s.model({ resource: Uri.file("/a/y.ts") })).toBe(a);
+        expect(a.get("editor.tabSize")).toBe(2);
+        expect(s.model({ resource: Uri.file("/b/x.ts") }).get("editor.tabSize")).toBe(8);
     });
 });
 

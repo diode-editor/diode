@@ -149,7 +149,8 @@ export function debugVariableResolver(container: ServiceAccessor): IDebugVariabl
     const workspace = container.get(IWorkspaceContextServiceDIToken);
     return (folder, config, variables) =>
         resolver.resolveWithInteractionReplace(folder, config, "launch", variables, () => {
-            const inspected = configuration.inspect<{ readonly inputs?: unknown } | undefined>("launch");
+            const overrides = { resource: folder?.uri };
+            const inspected = configuration.inspect<{ readonly inputs?: unknown } | undefined>("launch", overrides);
             let section: { readonly inputs?: unknown } | undefined;
             switch (config.__configurationTarget) {
                 case "user":
@@ -164,7 +165,8 @@ export function debugVariableResolver(container: ServiceAccessor): IDebugVariabl
                         workspace.getWorkbenchState() === "workspace" ? inspected.workspaceFolder : inspected.workspace;
             }
             const inputs =
-                section?.inputs ?? configuration.get<{ readonly inputs?: unknown } | undefined>("launch")?.inputs;
+                section?.inputs ??
+                configuration.get<{ readonly inputs?: unknown } | undefined>("launch", overrides)?.inputs;
             return Promise.resolve(Array.isArray(inputs) ? (inputs as unknown[]) : undefined);
         });
 }

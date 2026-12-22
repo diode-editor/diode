@@ -147,7 +147,7 @@ export class QuickDiffService extends Disposable {
         this.debounceTimer = setTimeout(() => {
             this.debounceTimer = undefined;
             void this.refresh(editor);
-        }, this.debounceMs());
+        }, this.debounceMs(editor));
     }
 
     /** A disabled setting or a missing original clears the bars — otherwise the previous set would remain. */
@@ -155,7 +155,7 @@ export class QuickDiffService extends Disposable {
         if (editor === null) return;
         const ticket = this.latest.start();
 
-        if (!this.isEnabled() || editor.isTooLargeForTokenization) {
+        if (!this.isEnabled(editor) || editor.isTooLargeForTokenization) {
             editor.setGutterChangeDecorations([]);
             return;
         }
@@ -199,15 +199,15 @@ export class QuickDiffService extends Disposable {
         }
     }
 
-    private isEnabled(): boolean {
+    private isEnabled({ uri: resource }: IQuickDiffEditor): boolean {
         return (
-            this.configurationService.get<boolean>("git.enabled") !== false &&
-            this.configurationService.get<boolean>("git.gutter.enabled") !== false
+            this.configurationService.get<boolean>("git.enabled", { resource }) !== false &&
+            this.configurationService.get<boolean>("git.gutter.enabled", { resource }) !== false
         );
     }
 
-    private debounceMs(): number {
-        const configured = this.configurationService.get<number>("git.refreshDebounce");
+    private debounceMs({ uri: resource }: IQuickDiffEditor): number {
+        const configured = this.configurationService.get<number>("git.refreshDebounce", { resource });
         if (configured === undefined || !Number.isFinite(configured) || configured < 0) return DEFAULT_DEBOUNCE_MS;
         return Math.min(configured, 5000);
     }

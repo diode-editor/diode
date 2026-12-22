@@ -11,6 +11,7 @@ import { InlineCompletionTriggerKind } from "../../../../editor/common/languages
 import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { SnippetParser, Text } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import {
@@ -215,8 +216,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         if (providers.length === 0) return;
         if (editor.readOnly) return;
         if (this.suppressedInSnippetMode(editor)) return;
-        if (triggerKind === InlineCompletionTriggerKind.Automatic && !this.autoTriggerEnabled(editor.languageId))
-            return;
+        if (triggerKind === InlineCompletionTriggerKind.Automatic && !this.autoTriggerEnabled(editor)) return;
 
         const selections = editor.viewState.selections;
         if (selections.length !== 1 || !isSelectionCollapsed(selections[0])) return;
@@ -234,7 +234,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
                 line: caret.line,
                 character: caret.character,
                 triggerKind,
-                timeoutMs: this.requestTimeoutMs(editor.languageId),
+                timeoutMs: this.requestTimeoutMs(editor),
             },
             ticket.token,
         );
@@ -260,8 +260,8 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         this.clearSession();
     }
 
-    private autoTriggerEnabled(languageId: string): boolean {
-        return this.configuration.get("editor.inlineSuggest.enabled", { overrideIdentifier: languageId });
+    private autoTriggerEnabled(editor: TextEditorPane): boolean {
+        return this.configuration.get("editor.inlineSuggest.enabled", textResourceOverrides(editor));
     }
 
     /**
@@ -270,20 +270,19 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
      */
     private suppressedInSnippetMode(editor: TextEditorPane): boolean {
         return (
-            this.configuration.get("editor.inlineSuggest.suppressInSnippetMode", {
-                overrideIdentifier: editor.languageId,
-            }) && SnippetController2.get(editor).isInSnippet
+            this.configuration.get("editor.inlineSuggest.suppressInSnippetMode", textResourceOverrides(editor)) &&
+            SnippetController2.get(editor).isInSnippet
         );
     }
 
     /** Ms. */
-    private autoTriggerDelayMs(languageId: string | undefined): number {
-        return this.configuration.get("editor.inlineSuggest.delay", { overrideIdentifier: languageId });
+    private autoTriggerDelayMs(editor: TextEditorPane | null): number {
+        return this.configuration.get("editor.inlineSuggest.delay", textResourceOverrides(editor));
     }
 
     /** Ms. */
-    private requestTimeoutMs(languageId: string): number {
-        return this.configuration.get("editor.inlineSuggest.requestTimeout", { overrideIdentifier: languageId });
+    private requestTimeoutMs(editor: TextEditorPane): number {
+        return this.configuration.get("editor.inlineSuggest.requestTimeout", textResourceOverrides(editor));
     }
 
     public acceptCurrent(): void {
@@ -446,7 +445,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
     }
 
     private scheduleAutoTrigger(): void {
-        this.autoTrigger.schedule(this.autoTriggerDelayMs(this.group.getActiveEditor()?.languageId));
+        this.autoTrigger.schedule(this.autoTriggerDelayMs(this.group.getActiveEditor()));
     }
 
     private cancelAutoTrigger(): void {

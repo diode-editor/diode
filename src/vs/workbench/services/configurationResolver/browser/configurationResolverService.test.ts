@@ -104,7 +104,9 @@ function harness(options: { folders?: readonly IWorkspaceFolder[]; editor?: IEdi
             return Promise.resolve(opts.items.find((item) => (item as { value?: string }).value === value));
         }),
     } as unknown as QuickInputService;
-    const configuration = createTestConfigurationService({ "editor.tabSize": 3 });
+    const configuration = createTestConfigurationService({ "editor.tabSize": 3 }, [
+        { uri: Uri.file("/other"), settings: { "editor.tabSize": 5 } },
+    ]);
     const state = new StateFileStore(undefined);
     const service = new ConfigurationResolverService(configuration, workspace, editors, commands, quickInput, state);
     /** Resolves with interaction in the `tasks` section with these inputs. */
@@ -151,6 +153,19 @@ const ATTACH = {
     sourceMaps: false,
     outDir: null,
 };
+
+describe("ConfigurationResolverService — ${config:…}", () => {
+    it("reads the settings of the folder it resolves for", async () => {
+        const h = harness();
+        const other: IWorkspaceFolder = { uri: Uri.file("/other"), name: "other", index: 1 };
+        const config = { size: "${config:editor.tabSize}" };
+
+        expect(await h.askReplace(config)).toEqual({ size: "3" });
+        expect(await h.askReplace(config, INPUTS, other)).toEqual({ size: "5" });
+        // No folder: the workspace's value.
+        expect(h.service.resolveWithValues(undefined, config)).toEqual({ size: "3" });
+    });
+});
 
 describe("ConfigurationResolverService — commands", () => {
     it("a single command variable: executed with the configuration, its result substituted", async () => {

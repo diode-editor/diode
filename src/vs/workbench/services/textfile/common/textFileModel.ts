@@ -6,6 +6,7 @@ import { Emitter } from "../../../../base/common/event.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import { mark } from "../../../../base/common/performance.ts";
 import { Uri } from "../../../../base/common/uri.ts";
+import type { ILanguageFeatureTarget } from "../../../../editor/common/languageFeatureRegistry.ts";
 import type { ILanguageService } from "../../../../editor/common/languages/iLanguageService.ts";
 import {
     DISK_TAIL_CHECK_BYTES,
@@ -174,9 +175,9 @@ export class TextFileModel extends BaseTextEditorModel {
 
     /**
      * Upstream `ModelService.getCreationOptions`: `editor.largeFileOptimizations` and the thresholds, read
-     * per language at the first load. Injected by the owning service; the default is the upstream constants.
+     * per folder and language at the first load. Injected by the owning service; the default is the upstream constants.
      */
-    public largeFileOptions: (languageId: string) => ILargeFileOptions = () => DEFAULT_LARGE_FILE_OPTIONS;
+    public largeFileOptions: (document: ILanguageFeatureTarget) => ILargeFileOptions = () => DEFAULT_LARGE_FILE_OPTIONS;
 
     /**
      * Positional reads for the document on disk (docs/arch/Editor.md). Injected by the owning service; without
@@ -384,7 +385,7 @@ export class TextFileModel extends BaseTextEditorModel {
      * encoding, external change) keeps it. Measured on the built document: the piece tree knows both numbers.
      */
     private decideLargeFile(): void {
-        const options = this.largeFileOptions(this.doc.languageId);
+        const options = this.largeFileOptions(this);
         if (isTooLargeForTokenization(this.doc.getValueLength(), this.doc.lineCount, options)) {
             this.markTooLargeForTokenization();
         }
@@ -402,7 +403,8 @@ export class TextFileModel extends BaseTextEditorModel {
         if (opener === null) return false;
         const languageId = this.resolveLanguageId(filePath);
         const stat = this.readDiskStat(filePath);
-        if (stat === null || !isTooLargeForTokenization(stat.size, 0, this.largeFileOptions(languageId))) {
+        const options = this.largeFileOptions({ uri: this.uriValue, languageId });
+        if (stat === null || !isTooLargeForTokenization(stat.size, 0, options)) {
             return false;
         }
         let file;
@@ -695,8 +697,7 @@ export class TextFileModel extends BaseTextEditorModel {
     /** Above the size threshold: the opener of the document on disk; `null` — a small file, or no means to stream. */
     private streamsOnReload(filePath: string): IRandomAccessFileOpener | null {
         const stat = this.readDiskStat(filePath);
-        const large =
-            stat !== null && isTooLargeForTokenization(stat.size, 0, this.largeFileOptions(this.doc.languageId));
+        const large = stat !== null && isTooLargeForTokenization(stat.size, 0, this.largeFileOptions(this));
         return large ? this.randomAccessFiles : null;
     }
 

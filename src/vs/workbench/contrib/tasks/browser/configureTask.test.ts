@@ -220,7 +220,7 @@ describe("Configure Task — provider task customization", () => {
             "\t]",
             "}",
         ].join("\n");
-        const h = build({ tasksJson: text, settings: { "editor.insertSpaces": false } });
+        const h = build({ tasksJson: text, folderSettings: { "editor.insertSpaces": false } });
         h.withNpm(["lint"]);
         h.answerPicks("npm: lint");
         await configureTaskAction.run(h.accessor);
@@ -325,7 +325,7 @@ describe("Configure Task — provider task customization", () => {
 
 describe("Configure Task — templates", () => {
     it("Create: upstream template picker; the picked one is written with the editor indent and opened", async () => {
-        const h = build({ settings: { "editor.tabSize": 2 } });
+        const h = build({ folderSettings: { "editor.tabSize": 2 } });
         h.answerPicks(CREATE_TASKS_JSON, "Others");
         await configureTaskAction.run(h.accessor);
         expect(h.picks[1].placeholder).toBe(TASK_TEMPLATE_PLACEHOLDER);

@@ -87,6 +87,37 @@ describe("TextEditorConfiguration", () => {
             expect(editor.viewState.insertSpaces).toBe(false);
         });
 
+        it("each editor takes the settings of its folder, live", async () => {
+            const configurationService = createTestConfigurationService({ "editor.detectIndentation": false }, [
+                { uri: Uri.file(path.join(tmpDir, "a")), settings: { "editor.tabSize": 2 } },
+                { uri: Uri.file(path.join(tmpDir, "b")), settings: { "editor.tabSize": 8, "editor.wordWrap": "on" } },
+            ]);
+            const ctrl = createEditorService({ configurationService });
+            ctrl.openFile(writeFile("a/x.ts", "x"));
+            const first = ctrl.getActiveEditor()!;
+            ctrl.openFile(writeFile("b/x.ts", "x"));
+            const second = ctrl.getActiveEditor()!;
+            ctrl.openFile(writeFile("x.ts", "x"));
+
+            expect([first, second, ctrl.getActiveEditor()!].map((editor) => editor.viewState.tabSize)).toEqual([
+                2, 8, 4,
+            ]);
+
+            // The word wrap toggle starts from what the active editor shows.
+            ctrl.openFile(path.join(tmpDir, "b/x.ts"));
+            ctrl.editorConfiguration.toggleWordWrap(second);
+            expect(second.viewState.wordWrap).toBe("off");
+
+            await configurationService.updateValue(
+                "editor.tabSize",
+                3,
+                "workspaceFolder",
+                Uri.file(path.join(tmpDir, "a")),
+            );
+            expect(first.viewState.tabSize).toBe(3);
+            expect(second.viewState.tabSize).toBe(8);
+        });
+
         it("a detached pane (Output) is configured on creation, like a tab", () => {
             const ctrl = createEditorService({
                 configurationService: stubConfigurationService({ "editor.wordWrap": "on" }),
@@ -377,12 +408,12 @@ describe("TextEditorConfiguration", () => {
             ctrl.openFile(writeFile("a.ts", "a"));
             ctrl.openFile(writeFile("b.ts", "b"));
             spy.mockClear();
-            ctrl.editorConfiguration.toggleInlayHints("typescript");
+            ctrl.editorConfiguration.toggleInlayHints(ctrl.getActiveEditor());
             expect(spy.mock.calls.map(([options]) => options.enabled)).toEqual([false, false]);
             ctrl.openFile(writeFile("c.ts", "c"));
             expect(spy.mock.lastCall?.[0].enabled).toBe(false);
             spy.mockClear();
-            ctrl.editorConfiguration.toggleInlayHints("typescript");
+            ctrl.editorConfiguration.toggleInlayHints(ctrl.getActiveEditor());
             expect(spy.mock.calls.every(([options]) => options.enabled)).toBe(true);
             spy.mockRestore();
         });
@@ -395,7 +426,7 @@ describe("TextEditorConfiguration", () => {
             ctrl.openFile(writeFile("a.css", "a {}"));
             ctrl.getActiveEditor()!.setLanguage("css");
             expect(spy.mock.lastCall?.[0].enabled).toBe(false);
-            ctrl.editorConfiguration.toggleInlayHints("css");
+            ctrl.editorConfiguration.toggleInlayHints(ctrl.getActiveEditor());
             expect(spy.mock.lastCall?.[0].enabled).toBe(true);
             spy.mockRestore();
         });
@@ -407,8 +438,8 @@ describe("TextEditorConfiguration", () => {
             });
             ctrl.openFile(writeFile("a.ts", "a"));
             ctrl.getActiveEditor()!.setLanguage("typescript");
-            ctrl.editorConfiguration.toggleInlayHints("typescript");
-            ctrl.editorConfiguration.toggleInlayHints("typescript");
+            ctrl.editorConfiguration.toggleInlayHints(ctrl.getActiveEditor());
+            ctrl.editorConfiguration.toggleInlayHints(ctrl.getActiveEditor());
             ctrl.openFile(writeFile("b.css", "b {}"));
             ctrl.getActiveEditor()!.setLanguage("css");
             expect(spy.mock.lastCall?.[0].enabled).toBe(false);
@@ -434,7 +465,7 @@ describe("TextEditorConfiguration", () => {
             ctrl.openFile(writeFile("a.ts", "a"));
             ctrl.getActiveEditor()!.setLanguage("typescript");
 
-            ctrl.editorConfiguration.toggleInlayHints("typescript");
+            ctrl.editorConfiguration.toggleInlayHints(ctrl.getActiveEditor());
             expect(spy.mock.lastCall?.[0].enabled).toBe(false);
             expect(fs.readFileSync(paths.settingsFile, "utf-8")).toBe("{}");
 
@@ -446,7 +477,7 @@ describe("TextEditorConfiguration", () => {
             await cfg.reload();
             expect(spy.mock.lastCall?.[0].enabled).toBe(true);
 
-            ctrl.editorConfiguration.toggleInlayHints("typescript");
+            ctrl.editorConfiguration.toggleInlayHints(ctrl.getActiveEditor());
             expect(spy.mock.lastCall?.[0].enabled).toBe(false);
             write(`{ "[typescript]": { "editor.inlayHints.enabled": "on" } }`);
             await cfg.reload();
@@ -466,11 +497,11 @@ describe("TextEditorConfiguration", () => {
             const [first, second] = [ctrl.getEditors()[0], ctrl.getEditors()[1]];
             expect(first.viewState.wordWrap).toBe("off");
 
-            ctrl.editorConfiguration.toggleWordWrap();
+            ctrl.editorConfiguration.toggleWordWrap(ctrl.getActiveEditor());
             expect(first.viewState.wordWrap).toBe("on");
             expect(second.viewState.wordWrap).toBe("on");
 
-            ctrl.editorConfiguration.toggleWordWrap();
+            ctrl.editorConfiguration.toggleWordWrap(ctrl.getActiveEditor());
             expect(first.viewState.wordWrap).toBe("off");
             expect(second.viewState.wordWrap).toBe("off");
         });
@@ -486,10 +517,10 @@ describe("TextEditorConfiguration", () => {
             const viewState = ctrl.getActiveEditor()!.viewState;
             expect(viewState.wordWrap).toBe("wordWrapColumn");
 
-            ctrl.editorConfiguration.toggleWordWrap();
+            ctrl.editorConfiguration.toggleWordWrap(ctrl.getActiveEditor());
             expect(viewState.wordWrap).toBe("off");
 
-            ctrl.editorConfiguration.toggleWordWrap();
+            ctrl.editorConfiguration.toggleWordWrap(ctrl.getActiveEditor());
             expect(viewState.wordWrap).toBe("wordWrapColumn");
             expect(viewState.wordWrapColumn).toBe(60);
         });
@@ -497,7 +528,7 @@ describe("TextEditorConfiguration", () => {
         it("the override survives applying config to a new editor", () => {
             const ctrl = createEditorService();
             ctrl.openFile(writeFile("a.ts", "a"));
-            ctrl.editorConfiguration.toggleWordWrap();
+            ctrl.editorConfiguration.toggleWordWrap(ctrl.getActiveEditor());
 
             ctrl.openFile(writeFile("b.ts", "b"));
             expect(ctrl.getActiveEditor()!.viewState.wordWrap).toBe("on");

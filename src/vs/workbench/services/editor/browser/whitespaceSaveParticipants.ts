@@ -3,10 +3,12 @@ import {
     trimTrailingWhitespaceRanges,
 } from "../../../../editor/common/commands/trimTrailingWhitespace.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import type { ILanguageFeatureTarget } from "../../../../editor/common/languageFeatureRegistry.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import type { ISaveEdit, SaveParticipant } from "../../textfile/common/iSaveParticipant.ts";
 
-import type { IOnSaveParticipantHost } from "./onSaveParticipants.ts";
+import { type IOnSaveParticipantHost, snapshotDocument } from "./onSaveParticipants.ts";
 
 // Upstream `saveParticipants.ts`: `TrimWhitespaceParticipant`, `FinalNewLineParticipant`,
 // `TrimFinalNewLinesParticipant`. Settings are read at save time with the file's language override;
@@ -20,17 +22,18 @@ export type WhitespaceSaveSetting =
 export function isWhitespaceSaveSettingOn(
     configuration: IConfigurationService,
     setting: WhitespaceSaveSetting,
-    languageId: string,
+    document: ILanguageFeatureTarget,
 ): boolean {
-    return configuration.get(setting, { overrideIdentifier: languageId });
+    return configuration.get(setting, textResourceOverrides(document));
 }
 
 /** Tokens come from the pane; a save without a tab has none, so `InRegexAndStrings: false` skips every line. */
 export function createTrimWhitespaceOnSaveParticipant(host: IOnSaveParticipantHost): SaveParticipant {
     return (snapshot) => {
-        const trimInRegexAndStrings = host.configuration.get("files.trimTrailingWhitespaceInRegexAndStrings", {
-            overrideIdentifier: snapshot.languageId,
-        });
+        const trimInRegexAndStrings = host.configuration.get(
+            "files.trimTrailingWhitespaceInRegexAndStrings",
+            textResourceOverrides(snapshotDocument(snapshot)),
+        );
         const tokens = host.paneForUri(snapshot.uri)?.viewState.tokenStore;
         const ranges = trimTrailingWhitespaceRanges(snapshot.text.split("\n"), trimInRegexAndStrings, tokens);
         return Promise.resolve(ranges.map((range): ISaveEdit => ({ kind: "text", range, text: "" })));

@@ -1,12 +1,14 @@
 import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
+import type { ILanguageFeatureTarget } from "../../../../editor/common/languageFeatureRegistry.ts";
 import type { ILanguageService } from "../../../../editor/common/languages/iLanguageService.ts";
 import { LanguageServiceDIToken } from "../../../../editor/common/languages/iLanguageService.ts";
 import {
     DEFAULT_LARGE_FILE_OPTIONS,
     type ILargeFileOptions,
 } from "../../../../editor/common/model/largeFileOptions.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { type IFileContent, type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
@@ -31,16 +33,16 @@ export const TextFileModelServiceDIToken = token<TextFileModelService>("TextFile
 export type SaveParticipantProvider = (model: TextFileModel) => SaveParticipant | null;
 
 /**
- * Upstream `ModelService.getCreationOptions`: read at the model's first load, per language
+ * Upstream `ModelService.getCreationOptions`: read at the model's first load, per folder and language
  * (`"[log]": { "editor.largeFileOptimizations": false }` works). Without a configuration service — the
  * upstream constants. No fallback of our own: the schema guarantees the defaults.
  */
 export function largeFileOptionsFromConfiguration(
     configuration: IConfigurationService | undefined,
-): (languageId: string) => ILargeFileOptions {
+): (document: ILanguageFeatureTarget) => ILargeFileOptions {
     if (configuration === undefined) return () => DEFAULT_LARGE_FILE_OPTIONS;
-    return (languageId) => {
-        const overrides = { overrideIdentifier: languageId };
+    return (document) => {
+        const overrides = textResourceOverrides(document);
         return {
             largeFileOptimizations: configuration.get("editor.largeFileOptimizations", overrides),
             sizeThresholdMb: configuration.get("editor.largeFileSizeThreshold", overrides),
@@ -87,7 +89,7 @@ export class TextFileModelService extends Disposable {
     /** Upstream `ITextFileEditorModelManager.onDidChangeOrphaned`. */
     public readonly onDidChangeModelOrphaned = this.onDidChangeModelOrphanedEmitter.event;
 
-    private readonly largeFileOptions: (languageId: string) => ILargeFileOptions;
+    private readonly largeFileOptions: (document: ILanguageFeatureTarget) => ILargeFileOptions;
 
     public constructor(
         private readonly languageService: ILanguageService,

@@ -10,7 +10,10 @@ import {
     FuzzyScoreOptions,
 } from "../../../../base/common/filters.ts";
 import { firstNonWhitespaceIndex } from "../../../../base/common/strings.ts";
-import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
+import type {
+    IConfigurationOverrides,
+    IConfigurationService,
+} from "../../../../platform/configuration/common/iConfigurationService.ts";
 
 export interface ICompletionMatcherOptions {
     /** `editor.suggest.filterGraceful`: forgive a typo (`cnosole` finds `console`). */
@@ -19,14 +22,14 @@ export interface ICompletionMatcherOptions {
     readonly matchOnWordStartOnly: boolean;
 }
 
-/** The two settings now, for a language (`overrideIdentifier`) or without its overrides. */
+/** The two settings now, for a document or without its overrides. */
 export function readSuggestFilterOptions(
     configuration: IConfigurationService,
-    overrideIdentifier?: string,
+    overrides?: IConfigurationOverrides,
 ): ICompletionMatcherOptions {
     return {
-        filterGraceful: configuration.get("editor.suggest.filterGraceful", { overrideIdentifier }),
-        matchOnWordStartOnly: configuration.get("editor.suggest.matchOnWordStartOnly", { overrideIdentifier }),
+        filterGraceful: configuration.get("editor.suggest.filterGraceful", overrides),
+        matchOnWordStartOnly: configuration.get("editor.suggest.matchOnWordStartOnly", overrides),
     };
 }
 

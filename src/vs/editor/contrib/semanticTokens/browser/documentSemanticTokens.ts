@@ -120,7 +120,7 @@ export class DocumentSemanticTokensFeature extends Disposable {
                     attached.store,
                     this.languageFeatures.documentRangeSemanticTokensProvider,
                     this.viewportDebounce,
-                    () => isSemanticColoringEnabled(attached.model.languageId, this.configuration, this.theme),
+                    () => isSemanticColoringEnabled(attached.model, this.configuration, this.theme),
                     viewport,
                     this.onDidChangeEnablementEmitter.event,
                 ),
@@ -141,7 +141,7 @@ export class DocumentSemanticTokensFeature extends Disposable {
     }
 
     private update(entry: IEntry): void {
-        const enabled = isSemanticColoringEnabled(entry.model.languageId, this.configuration, this.theme);
+        const enabled = isSemanticColoringEnabled(entry.model, this.configuration, this.theme);
         if (enabled && entry.coloring === null) {
             entry.coloring = new ModelSemanticColoring(
                 entry.model,

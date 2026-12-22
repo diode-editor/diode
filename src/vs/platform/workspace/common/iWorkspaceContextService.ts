@@ -32,7 +32,7 @@ export interface IWorkspace {
 export type WorkbenchState =
     | "empty"
     | "folder"
-    /** Workspace settings are the file's `settings` block, and the folder's `.diode/settings.json` is the folder layer. */
+    /** Workspace settings are the file's `settings` block, and each folder's `.diode/settings.json` its folder layer. */
     | "workspace";
 
 /** No writer here: the owner sets the folder set via `WorkspaceContextServiceDIToken`, everyone else only reads. */

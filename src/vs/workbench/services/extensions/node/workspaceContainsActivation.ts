@@ -59,17 +59,17 @@ function matchedGlob(globs: readonly string[], relativePath: string): string {
     return globs.find((glob) => matchGlob(glob, relativePath)) ?? globs[0];
 }
 
-const NO_SETTINGS: IExcludeConfigReader = { get: () => undefined };
+const NO_SETTINGS = (): IExcludeConfigReader => ({ get: () => undefined });
 
 /**
  * Globs go to an rg subprocess, as upstream `checkGlobFileExists` (a file search with `exists`): a `readdir`
  * on a slow FUSE/network mount would sit in the libuv pool, and `process.exit` waits for that pool. Flags and
  * exclusions are Quick Open's (`buildRgFilesArgs`, `search.exclude` + `files.exclude`, ignore files), so the
- * file sets don't diverge. Settings are read per search: the next pass sees a changed value. Without `config`
- * nothing is excluded but ignore files.
+ * file sets don't diverge. Settings of the folder are read per search: the next pass sees a changed value. Without
+ * `settingsOf` nothing is excluded but ignore files.
  */
 export function createRipgrepWorkspaceScanner(
-    config: IExcludeConfigReader = NO_SETTINGS,
+    settingsOf: (folder: string) => IExcludeConfigReader = NO_SETTINGS,
     ripgrepPath: () => string = loadRipgrepPath,
 ): IWorkspaceScanner {
     return {
@@ -84,6 +84,7 @@ export function createRipgrepWorkspaceScanner(
         // `async`: an rg path that fails to resolve rejects like any other failure instead of throwing.
         findFile: async (folder, globs, token) => {
             if (token.isCancellationRequested) return null;
+            const config = settingsOf(folder);
             const args = buildRgFilesArgs(searchExcludeGlobs(config), readUseIgnoreFiles(config), globs);
             // The folder is `cwd`, not a shell word: spaces and unicode in the path need no quoting. stderr is
             // dropped, not piped: nobody reads it, and a full pipe would stall rg before it prints the answer.

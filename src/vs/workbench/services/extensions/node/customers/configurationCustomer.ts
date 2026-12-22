@@ -87,8 +87,8 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         const { key, value } = request;
         const scopes = this.configuration.getConfigurationScopes();
         const scope = scopes.get(key);
-        const target: WireConfigurationTarget =
-            request.target ?? this.deriveConfigurationTarget(scope, request.resource);
+        const resource = request.resource === undefined ? undefined : Uri.parse(request.resource);
+        const target: WireConfigurationTarget = request.target ?? this.deriveConfigurationTarget(scope, resource);
         // Only a registered key can be written; removal, language sections and the standalone `tasks` and `launch`
         // are allowed for any key.
         if (
@@ -109,31 +109,28 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
                     `Unable to write to ${targetLabel(target)} because no workspace is opened. Please open a workspace first and try again.`,
                 );
             }
-            const resource = request.resource;
             const folder =
                 resource === undefined
                     ? undefined
                     : findWorkspaceFolder(
                           folders.map((info) => ({ uri: Uri.parse(info.uri), info })),
-                          Uri.parse(resource),
+                          resource,
                       )?.info;
             if (folder === undefined) throw new Error(NO_FOLDER_RESOURCE_ERROR);
-            // The service has a layer for the first folder only (#1460): another folder's value would land in its file.
+            // Extensions receive the first folder's layer only (#1461): they could not read the value back.
             if (folder !== folders[0]) {
                 throw new Error(
                     `Unable to write to Folder Settings of '${folder.name}': only the settings of the first workspace folder are supported.`,
                 );
             }
         }
-        // The service itself knows where the first folder's settings are (for a folder window it's the
-        // same file as the workspace's).
-        await this.configuration.updateValue(key, value, target);
+        await this.configuration.updateValue(key, value, target, resource);
     }
 
     /** Upstream `mainThreadConfiguration` `deriveConfigurationTarget`. */
     private deriveConfigurationTarget(
         scope: ConfigurationScope | undefined,
-        resource: string | undefined,
+        resource: Uri | undefined,
     ): WireConfigurationTarget {
         if (
             resource !== undefined &&

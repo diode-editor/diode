@@ -6,6 +6,7 @@ import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
 import { createTempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { Emitter } from "../../../../base/common/event.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 import { InMemoryFileClipboard } from "../../../../platform/clipboard/common/inMemoryFileClipboard.ts";
 import { createConfigurationChangeEvent } from "../../../../platform/configuration/common/configurationChangeEvent.ts";
 import type {
@@ -407,6 +408,31 @@ describe("ExplorerService — files.exclude", () => {
         service.setRootPath(ws.dir);
 
         expect((await service.provider?.getChildren())?.map((n) => n.name)).toEqual(["app.py"]);
+        service.dispose();
+        ws.dispose();
+    });
+
+    it("each workspace root is filtered by its own folder's settings", async () => {
+        const ws = createTempWorkspace({
+            prefix: "diode-explorer-exclude-roots-",
+            files: { "a/dist/x.js": "", "a/a.ts": "", "b/dist/x.js": "", "b/b.ts": "" },
+        });
+        const service = createService({
+            configurationService: createTestConfigurationService({}, [
+                { uri: Uri.file(ws.path("a")), settings: { "files.exclude": { dist: true } } },
+                { uri: Uri.file(ws.path("b")), settings: {} },
+            ]),
+        });
+        service.setWorkspaceRoots([
+            { name: "a", path: ws.path("a") },
+            { name: "b", path: ws.path("b") },
+        ]);
+
+        const roots = await service.provider!.getChildren();
+        const names = await Promise.all(
+            roots.map(async (root) => (await service.provider!.getChildren(root)).map((node) => node.name)),
+        );
+        expect(names).toEqual([["a.ts"], ["dist", "b.ts"]]);
         service.dispose();
         ws.dispose();
     });

@@ -480,7 +480,8 @@ export const toggleWordWrapAction: CommandAction = {
     menus: [{ menuId: MenuId.MenubarViewMenu, group: "5_editor", order: 10 }],
     keybinding: parseKeybinding("alt+z"),
     run(accessor) {
-        accessor.get(EditorServiceDIToken).editorConfiguration.toggleWordWrap();
+        const editors = accessor.get(EditorServiceDIToken);
+        editors.editorConfiguration.toggleWordWrap(editors.getActiveEditor());
     },
 };
 
@@ -491,7 +492,7 @@ export const toggleInlayHintsAction: CommandAction = {
     when: "textInputFocus",
     run(accessor) {
         const editors = accessor.get(EditorServiceDIToken);
-        editors.editorConfiguration.toggleInlayHints(editors.getActiveEditor()?.languageId);
+        editors.editorConfiguration.toggleInlayHints(editors.getActiveEditor());
     },
 };
 

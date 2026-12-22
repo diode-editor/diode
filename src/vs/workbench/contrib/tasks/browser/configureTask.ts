@@ -103,7 +103,7 @@ async function customize(context: IConfigureContext, uri: Uri, task: ITask): Pro
         });
         return;
     }
-    const appended = appendTaskEntry(text, customizationEntryOf(task), indentationOf(context.configuration));
+    const appended = appendTaskEntry(text, customizationEntryOf(task), indentationOf(context.configuration, uri));
     if (!(await writeTasksJson(context, uri, appended.text))) return;
     await openAtEntry(context, uri, appended.text, appended.index);
 }
@@ -117,7 +117,7 @@ async function openTaskFile(context: IConfigureContext, uri: Uri): Promise<void>
             items: getTaskTemplates(),
         })) as ITaskTemplate | undefined;
         if (template === undefined) return;
-        const next = applyTaskTemplate(text ?? "", template.content, indentationOf(context.configuration));
+        const next = applyTaskTemplate(text ?? "", template.content, indentationOf(context.configuration, uri));
         if (!(await writeTasksJson(context, uri, next))) return;
     }
     await context.editors.openUri(uri);
@@ -153,8 +153,11 @@ async function openAtEntry(context: IConfigureContext, uri: Uri, text: string, i
     editor.revealRange({ start, end: positionAt(text, range.end) });
 }
 
-function indentationOf(configuration: IConfigurationService): ITasksJsonIndentation {
-    return { insertSpaces: configuration.get("editor.insertSpaces"), tabSize: configuration.get("editor.tabSize") };
+function indentationOf(configuration: IConfigurationService, resource: Uri): ITasksJsonIndentation {
+    return {
+        insertSpaces: configuration.get("editor.insertSpaces", { resource }),
+        tabSize: configuration.get("editor.tabSize", { resource }),
+    };
 }
 
 async function readText(files: IFileService, uri: Uri | undefined): Promise<string | undefined> {

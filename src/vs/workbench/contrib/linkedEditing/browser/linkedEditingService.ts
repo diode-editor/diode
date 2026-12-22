@@ -8,6 +8,7 @@ import {
     type ILanguageFeaturesService,
     LanguageFeaturesServiceDIToken,
 } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import { LinkedEditingController } from "../../../../editor/contrib/linkedEditing/browser/linkedEditingController.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
@@ -48,7 +49,7 @@ export class LinkedEditingService extends Disposable {
                     new LinkedEditingController(editor, {
                         providers: this.languageFeatures.linkedEditingRangeProvider,
                         isSettingEnabled: () =>
-                            this.configuration.get("editor.linkedEditing", { overrideIdentifier: editor.languageId }),
+                            this.configuration.get("editor.linkedEditing", textResourceOverrides(editor)),
                         languageWordPattern: (languageId) => this.languageConfiguration.get(languageId)?.wordPattern,
                         debounce: this.debounce,
                     }),

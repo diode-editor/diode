@@ -549,8 +549,9 @@ export class ConfigurationManager implements IConfigurationManager {
                 : initialConfigurationContent([]);
         }
         // fix formatting
-        if (this.ports.configuration.get<boolean>("editor.insertSpaces") === true) {
-            const tabSize = this.ports.configuration.get<number>("editor.tabSize") ?? 4;
+        const overrides = { resource: folderUri };
+        if (this.ports.configuration.get<boolean>("editor.insertSpaces", overrides) === true) {
+            const tabSize = this.ports.configuration.get<number>("editor.tabSize", overrides) ?? 4;
             return content.replace(/\t/g, " ".repeat(tabSize));
         }
         return content;
@@ -672,7 +673,7 @@ class Launch extends AbstractLaunch {
 
     /** The folder layer of a `.code-workspace` window; in a folder window the folder's files are the workspace layer. */
     protected getConfig(): IGlobalConfig | undefined {
-        const inspected = this.ports.configuration.inspect<IGlobalConfig>("launch");
+        const inspected = this.ports.configuration.inspect<IGlobalConfig>("launch", { resource: this.workspace.uri });
         return this.ports.workspace.getWorkbenchState() === "workspace"
             ? inspected.workspaceFolder
             : inspected.workspace;

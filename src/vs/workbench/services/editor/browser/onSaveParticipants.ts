@@ -1,14 +1,16 @@
 import { CancellationTokenNone, CancellationTokenSource } from "../../../../base/common/cancellation.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange, type IRange } from "../../../../editor/common/core/iRange.ts";
+import type { ILanguageFeatureTarget } from "../../../../editor/common/languageFeatureRegistry.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import { getCodeActions } from "../../../../editor/contrib/codeAction/codeAction.ts";
 import { formatDocument } from "../../../../editor/contrib/format/format.ts";
 import { documentRange } from "../../../../editor/contrib/smartSelect/lineText.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { applyFormattingEdits } from "../../../browser/parts/editor/applyFormattingEdits.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
-import type { SaveParticipant } from "../../textfile/common/iSaveParticipant.ts";
+import type { ISaveSnapshot, SaveParticipant } from "../../textfile/common/iSaveParticipant.ts";
 import { SAVE_PARTICIPANT_TIMEOUT_MS } from "../../textfile/common/textFileSaveParticipant.ts";
 
 // Source actions (`editor.codeActionsOnSave`) first, then format: edits land in the buffer BEFORE the write.
@@ -25,8 +27,11 @@ export interface IOnSaveParticipantHost {
  * VS Code shape: `true | "explicit" | "always"` enable a kind (all diode saves are manual, so
  * `"explicit"` ≡ `true`); an array enables all listed kinds. Run order is key order.
  */
-export function enabledCodeActionKindsOnSave(configuration: IConfigurationService, languageId?: string): string[] {
-    const raw: unknown = configuration.get("editor.codeActionsOnSave", { overrideIdentifier: languageId });
+export function enabledCodeActionKindsOnSave(
+    configuration: IConfigurationService,
+    document?: ILanguageFeatureTarget,
+): string[] {
+    const raw: unknown = configuration.get("editor.codeActionsOnSave", textResourceOverrides(document));
     if (Array.isArray(raw)) {
         return raw.filter((kind): kind is string => typeof kind === "string");
     }
@@ -43,9 +48,9 @@ export function enabledCodeActionKindsOnSave(configuration: IConfigurationServic
  */
 export function createCodeActionsOnSaveParticipant(host: IOnSaveParticipantHost): SaveParticipant {
     return async (snapshot) => {
-        const target = { uri: Uri.parse(snapshot.uri), languageId: snapshot.languageId };
+        const target = snapshotDocument(snapshot);
         if (!host.languageFeatures.codeActionProvider.has(target)) return [];
-        for (const kind of enabledCodeActionKindsOnSave(host.configuration, snapshot.languageId)) {
+        for (const kind of enabledCodeActionKindsOnSave(host.configuration, target)) {
             // Fresh range and version come from the pane: the previous kind's actions may already have edited the buffer.
             const pane = host.paneForUri(snapshot.uri);
             const items = await getCodeActions(
@@ -77,11 +82,12 @@ export function createCodeActionsOnSaveParticipant(host: IOnSaveParticipantHost)
  */
 export function createFormatOnSaveParticipant(host: IOnSaveParticipantHost): SaveParticipant {
     return async (snapshot) => {
-        if (!host.configuration.get("editor.formatOnSave", { overrideIdentifier: snapshot.languageId })) return [];
+        const target = snapshotDocument(snapshot);
+        const overrides = textResourceOverrides(target);
+        if (!host.configuration.get("editor.formatOnSave", overrides)) return [];
         const pane = host.paneForUri(snapshot.uri);
         if (pane === null) return [];
         const versionId = pane.model.document.versionId;
-        const target = { uri: Uri.parse(snapshot.uri), languageId: snapshot.languageId };
         // The save goes on without this participant at the deadline: an answer after it would edit the saved file.
         const deadline = new CancellationTokenSource();
         const timer = setTimeout(() => {
@@ -101,9 +107,7 @@ export function createFormatOnSaveParticipant(host: IOnSaveParticipantHost): Sav
                 },
                 documentRange(pane.model.document),
                 deadline.token,
-                host.configuration.get("editor.defaultFormatter", {
-                    overrideIdentifier: snapshot.languageId,
-                }),
+                host.configuration.get("editor.defaultFormatter", overrides),
             );
         } finally {
             clearTimeout(timer);
@@ -119,4 +123,9 @@ export function createFormatOnSaveParticipant(host: IOnSaveParticipantHost): Sav
 function textRange(text: string): IRange {
     const lines = text.split("\n");
     return createRange(0, 0, lines.length - 1, lines[lines.length - 1].length);
+}
+
+/** The document of the snapshot, to pick language features and settings for. */
+export function snapshotDocument({ uri, languageId }: ISaveSnapshot): ILanguageFeatureTarget {
+    return { uri: Uri.parse(uri), languageId };
 }

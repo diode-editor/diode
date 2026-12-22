@@ -1,6 +1,9 @@
 import type { IDisposable } from "../../../base/common/lifecycle.ts";
+import type { Uri } from "../../../base/common/uri.ts";
 
-/** Read layers: registry defaults → user → profile → workspace. */
+/**
+ * Read layers: registry defaults → user → profile → workspace → the folder of {@link IConfigurationOverrides.resource}.
+ */
 export interface IConfigurationService {
     /** Never `undefined`: the implementation replaces a value outside the schema (type, `enum`, `minimum`/`maximum`) with the default. */
     get<K extends keyof IConfigurationKeys>(key: K, overrides?: IConfigurationOverrides): IConfigurationKeys[K];
@@ -27,8 +30,9 @@ export interface IConfigurationService {
      * Writes are serialized, so concurrent calls do not lose each other. A key with `scope`
      * `application`/`machine` targeting the workspace and a key outside `FOLDER_SCOPES` targeting the folder
      * are rejected; reads would not place them there either (`filterWorkspaceSettings`).
+     * `resource` picks the folder of the `workspaceFolder` target.
      */
-    updateValue(key: string, value: unknown, target?: ConfigurationTarget): Promise<void>;
+    updateValue(key: string, value: unknown, target?: ConfigurationTarget, resource?: Uri): Promise<void>;
 
     /**
      * Upstream `reloadConfiguration`: rereads the files now, without waiting for the file watcher (a debug start
@@ -37,7 +41,6 @@ export interface IConfigurationService {
     reloadConfiguration?(): Promise<void>;
 }
 
-/** There is only one folder for now, so the folder target carries no resource. */
 export type ConfigurationTarget = "user" | "workspace" | "workspaceFolder";
 
 /**
@@ -52,7 +55,10 @@ export interface IConfigurationData {
     readonly user: Readonly<Record<string, unknown>>;
     /** Already stripped of keys whose `scope` is not allowed in the workspace. */
     readonly workspace: Readonly<Record<string, unknown>>;
-    /** Only for a window opened from `.code-workspace`; for a folder window its file already is the workspace layer. */
+    /**
+     * The FIRST folder's layer, for the extension host (#1461 sends them all). Only for a window opened from
+     * `.code-workspace`; for a folder window its file already is the workspace layer.
+     */
     readonly workspaceFolder?: Readonly<Record<string, unknown>>;
 }
 
@@ -61,17 +67,23 @@ export interface IConfigurationInspectResult<T> {
     readonly user: T | undefined;
     readonly profile: T | undefined;
     readonly workspace: T | undefined;
+    /** The layer of the folder `overrides.resource` is in. */
     readonly workspaceFolder: T | undefined;
     readonly value: T | undefined;
 }
 
 export interface IConfigurationOverrides {
     readonly overrideIdentifier?: string;
+    /**
+     * Adds the layer of the deepest workspace folder it is in. Without it, or outside every folder, no folder layer
+     * takes part, even with a single folder (as upstream).
+     */
+    readonly resource?: Uri;
 }
 
 export interface IConfigurationChangeEvent {
     readonly affectedKeys: readonly string[];
     readonly overrideIdentifiers: readonly string[];
-    /** Whether the key or its prefix is affected. */
-    affectsConfiguration(key: string): boolean;
+    /** Whether the key or its prefix is affected; with `overrides`, whether the value read with them differs. */
+    affectsConfiguration(key: string, overrides?: IConfigurationOverrides): boolean;
 }

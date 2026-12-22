@@ -19,6 +19,7 @@ import { encodeStream } from "../../../../editor/common/model/encodingStream.ts"
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import type { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 import type { ContextMenuController } from "../../../../editor/contrib/contextmenu/browser/contextMenuController.ts";
 import { ContextMenuControllerDIToken } from "../../../../editor/contrib/contextmenu/browser/contextMenuController.ts";
@@ -354,7 +355,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         const formatOnSave = createFormatOnSaveParticipant(onSaveHost);
         // Off means no participant at all: the write stays in the same tick, no whole-file `getText()`.
         const whenOn = (setting: WhitespaceSaveSetting, participant: SaveParticipant) => (model: TextFileModel) =>
-            isWhitespaceSaveSettingOn(configurationService, setting, model.languageId) ? participant : null;
+            isWhitespaceSaveSettingOn(configurationService, setting, model) ? participant : null;
         this.register(
             this.textFileModels.addSaveParticipant(
                 whenOn("files.trimTrailingWhitespace", createTrimWhitespaceOnSaveParticipant(onSaveHost)),
@@ -366,7 +367,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
                 // Stryker disable next-line ConditionalExpression,LogicalOperator: equivalent, see above
                 languageFeatures.codeActionProvider.has(model) &&
                 // Stryker disable next-line EqualityOperator,ConditionalExpression: a participant with no enabled kinds is a no-op (doesn't call the provider), and the write is async anyway; the filter only saves a pass
-                enabledCodeActionKindsOnSave(configurationService, model.languageId).length > 0
+                enabledCodeActionKindsOnSave(configurationService, model).length > 0
                     ? codeActionsOnSave
                     : null,
             ),
@@ -376,7 +377,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
                 // Same for format: without a formatter formatDocument returns null, a no-op.
                 // Stryker disable next-line ConditionalExpression,LogicalOperator: equivalent, see above
                 hasDocumentFormatter(languageFeatures, model) &&
-                configurationService.get("editor.formatOnSave", { overrideIdentifier: model.languageId })
+                configurationService.get("editor.formatOnSave", textResourceOverrides(model))
                     ? formatOnSave
                     : null,
             ),
@@ -399,6 +400,8 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
                 // extensions the active editor is a different one.
                 const active = this.getActiveEditor();
                 if (active?.model === model && this.activeEditorUri !== model.uri.toString()) {
+                    // The new path may be in another workspace folder, with settings of its own; every split shows it.
+                    this.editorConfiguration.reapply();
                     this.fireActiveEditorChanged(active);
                 }
                 this.fireModelSaved(model);
@@ -940,7 +943,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
                 editor = this.paneBuilder.build(
                     ref.model,
                     ref,
-                    this.editorConfiguration.indentConfigurationFor(ref.model.languageId),
+                    this.editorConfiguration.indentConfigurationFor(ref.model),
                 );
                 this.editorConfiguration.apply(editor);
             }
