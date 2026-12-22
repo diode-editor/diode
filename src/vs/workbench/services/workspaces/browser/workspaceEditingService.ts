@@ -287,15 +287,13 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
 
     /** Rejects while the file cannot be read or parsed: the folders stay. */
     private async applyFile(file: string): Promise<void> {
-        // Another workspace was opened while the task waited in the queue.
-        if (this.workspaceFile !== file) return;
         const contents = parseWorkspaceFile(await this.read(file), file);
         if (equals(contents.folders, this.currentFolders(), (a, b) => a.name === b.name && isSamePath(a.path, b.path)))
             return;
         // Upstream `onWorkspaceConfigurationChanged`: the settings event goes before the folders event, and one save may
         // change both blocks.
         await this.configuration.reloadConfiguration?.();
-        // Or while the settings were being reread.
+        // Another workspace was opened while the task waited in the queue or the settings were being reread.
         if (this.workspaceFile !== file) return;
         this.target.updateWorkspaceFolders(file, contents);
     }

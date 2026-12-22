@@ -112,7 +112,6 @@ export function makeViewsHarness(
         store<T>(descriptor: IStateDescriptor<T>, value: T): void {
             stored.set(descriptor.key, value);
         },
-        enterWorkspace: () => undefined,
         openWorkspace(workspaceId: WorkspaceId): void {
             openWorkspaceEmitter.fire(workspaceId);
         },

@@ -424,6 +424,13 @@ describe("Workbench — folders of an open .code-workspace", () => {
         expect(folders()).toHaveLength(2);
     });
 
+    it("Save Workspace As without extension hosts to stop: the window goes on in the copy", async () => {
+        await h.container.get(WorkspaceEditingServiceDIToken).saveWorkspaceAs(Uri.file(ws.path("copy.code-workspace")));
+        expect(h.container.get(IWorkspaceContextServiceDIToken).getWorkspace().configuration?.fsPath).toBe(
+            ws.path("copy.code-workspace"),
+        );
+    });
+
     it("without folders there is nothing to remove: the picker does not open", async () => {
         await editOnDisk('{ "folders": [] }');
         void h.commands.execute("workbench.action.removeRootFolder");
