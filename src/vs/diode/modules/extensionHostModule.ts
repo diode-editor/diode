@@ -329,7 +329,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             container.get(LanguageServiceDIToken),
         );
 
-        // Stryker disable ArrowFunction: production module wiring; the decisions live in `watcherExcludeGlobs`/`watcherIncludesUnder` and `FileWatcherAdapter`, covered by unit tests; end-to-end — live run on a Bazel workspace
+        // Stryker disable ArrowFunction,ObjectLiteral: production module wiring; the decisions live in `watcherExcludeGlobs`/`watcherIncludesUnder` and `FileWatcherAdapter`, covered by unit tests; end-to-end — live run on a Bazel workspace
         const fileWatcher = new FileWatcherAdapter(
             container.get(ITreeFileWatcherDIToken),
             (base) => watcherExcludeGlobs(excludeReaderFor(configService, Uri.file(base))),
@@ -340,7 +340,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                     (folder) => configService.get(WATCHER_INCLUDE_SETTING, { resource: Uri.file(folder) }),
                 ),
         );
-        // Stryker restore ArrowFunction
+        // Stryker restore ArrowFunction,ObjectLiteral
 
         // Lazy, like `getWorkspaceFolders`: `storageUri` depends on a folder that is set after the host is created.
         // Stryker disable next-line ArrowFunction: production module wiring; the choice of roots lives in `extensionStorageHomes`, covered by unit tests; end-to-end — e2e scenario extension-storage
@@ -396,6 +396,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             extensionState,
             authenticationSink,
             // The same `files.exclude`/`search.exclude`/ignore files as Quick Open.
+            // Stryker disable next-line ArrowFunction: production module wiring — the folder's settings are covered by unit tests of `createRipgrepWorkspaceScanner` and `ConfigurationService`
             workspaceScanner: createRipgrepWorkspaceScanner((folder) =>
                 excludeReaderFor(configService, Uri.file(folder)),
             ),

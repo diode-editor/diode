@@ -9,6 +9,7 @@ import { Uri } from "../../../../base/common/uri.ts";
 import type {
     IConfigurationChangeEvent,
     IConfigurationInspectResult,
+    IConfigurationOverrides,
 } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import type {
@@ -77,11 +78,17 @@ describe("ConfigurationManager", () => {
         };
         ports = {
             configuration: {
-                inspect: <T>(key: string) => {
+                // As the service: the folder's values are only for a resource of the folder.
+                inspect: <T>(key: string, overrides?: IConfigurationOverrides) => {
                     expect(key).toBe("launch");
-                    return { ...layers } as IConfigurationInspectResult<T>;
+                    const inFolder = overrides?.resource?.toString() === FOLDER.uri.toString();
+                    return {
+                        ...layers,
+                        workspaceFolder: inFolder ? layers.workspaceFolder : undefined,
+                    } as IConfigurationInspectResult<T>;
                 },
-                get: ((key: string) => settings[key]) as never,
+                get: ((key: string, overrides?: IConfigurationOverrides) =>
+                    overrides?.resource?.toString() === FOLDER.uri.toString() ? settings[key] : undefined) as never,
                 onDidChangeConfiguration: (listener) => configurationChange.event(listener),
             },
             workspace: {
