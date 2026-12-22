@@ -111,7 +111,7 @@
         },
         {
             "file": "src/vs/workbench/services/extensions/node/extensionHost.onDidChangeWorkspaceFolders.test.ts",
-            "test": "ExtensionHost — workspace.onDidChangeWorkspaceFolders in single-root Diode > [api:workspace.onDidChangeWorkspaceFolders] updateWorkspaceFolders onto one folder: true, no event, the restarted extension sees the new folder",
+            "test": "ExtensionHost — workspace.onDidChangeWorkspaceFolders > [api:workspace.onDidChangeWorkspaceFolders] updateWorkspaceFolders onto one folder: true, no event, the restarted extension sees the new folder",
             "action": "retry",
             "note": "expect.poll (1 s) saw only the first subprocess's two journal lines: the restart did not finish under a full local load, twice (check:diff and Stryker's initial test run, PR #1178, whose diff is the debug adapters of extensions); green alone"
         },

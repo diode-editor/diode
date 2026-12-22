@@ -12,6 +12,20 @@ describe("setProperty", () => {
         expect(setProperty(content, ["b"], 2)).toBe(expected);
     });
 
+    it("a list written into a one-line file keeps its indentation when it is written again", () => {
+        const list = [{ path: "a" }, { path: "b" }];
+        const once = setProperty('{ "folders": [] }', ["folders"], list);
+        expect(once).toContain('\n        {\n            "path": "a"\n        },');
+        expect(setProperty(once, ["folders"], list)).toBe(once);
+        expect(setProperty(setProperty(once, ["folders"], [list[0]]), ["folders"], list)).toBe(once);
+    });
+
+    it("the most frequent step wins, the smaller one of equally frequent", () => {
+        const body = '{\n     // aside\n  "a": {\n    "x": 1\n  }\n}';
+        expect(setProperty(body, ["b"], 2)).toBe('{\n     // aside\n  "a": {\n    "x": 1\n  },\n  "b": 2\n}');
+        expect(setProperty('{\n    "a": 1,\n  "b": 2\n}', ["c"], 3)).toContain('\n  "c": 3');
+    });
+
     it("undefined removes the key; comments around it stay", () => {
         expect(setProperty('// c\n{\n  "a": 1,\n  "b": 2 // d\n}', ["a"], undefined)).toBe('// c\n{\n  "b": 2 // d\n}');
     });
