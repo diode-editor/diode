@@ -1,8 +1,5 @@
 import { Uri } from "../../../base/common/uri.ts";
-import {
-    diffOverrideIdentifiers,
-    valuesEqual,
-} from "../../../platform/configuration/common/configurationChangeEvent.ts";
+import { valuesEqual } from "../../../platform/configuration/common/configurationChangeEvent.ts";
 import { ConfigurationModel, isOverrideKey } from "../../../platform/configuration/common/configurationModel.ts";
 import type { IFolderConfiguration } from "../../../platform/configuration/common/configurationSnapshot.ts";
 import type {
