@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { defineScenario, palette } from "./framework.ts";
 
 const sampleDir = mkdtempSync(join(tmpdir(), "diode-several-folders-"));
-const QUESTION = "Do you want to save your workspace configuration as a file?";
+const QUESTION = "Do you want to save your workspace";
 
 /** Both roots with their files, in the order of the arguments. */
 const hasRoots = (text: string): boolean => /web[^]*app\.ts[^]*api[^]*server\.py/u.test(text);

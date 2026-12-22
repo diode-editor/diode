@@ -10,7 +10,7 @@ const MAX_INNER_WIDTH = 70;
 const INDENT = "   ";
 const MAX_FILENAME_DISPLAY = MAX_INNER_WIDTH - INDENT.length - 1; // the "?" suffix
 
-/** Lines of at most 67 columns: they are not wrapped. */
+/** Lines are not wrapped: about 50 columns fit a split terminal pane. */
 export interface IConfirmSaveQuestion {
     readonly message: readonly string[];
     readonly detail: readonly string[];

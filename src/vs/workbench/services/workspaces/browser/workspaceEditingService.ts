@@ -161,7 +161,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         if (file === undefined) return true;
         const choice = this.configuration.get("window.confirmSaveUntitledWorkspace")
             ? await this.dialogs.askToSave({
-                  message: ["Do you want to save your workspace configuration as a file?"],
+                  message: ["Do you want to save your workspace", "configuration as a file?"],
                   detail: ["Save your workspace if you plan to open it again."],
               })
             : "dontSave";

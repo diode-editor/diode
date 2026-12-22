@@ -31,7 +31,7 @@ import { WorkspaceEditingServiceDIToken } from "../services/workspaces/browser/w
 
 import { reloadWindow } from "./actions/appActions.ts";
 
-const QUESTION = "Do you want to save your workspace configuration as a file?";
+const QUESTION = "Do you want to save your workspace";
 
 /** An untitled workspace is not lost silently: the question on the way out, and what each answer leaves on disk. */
 describe("Workbench — leaving an untitled workspace", () => {
