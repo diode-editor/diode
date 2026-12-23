@@ -55,7 +55,7 @@ function fakeSearch(
     opts: { complete?: ITextSearchComplete; onCancel?: () => void } = {},
 ): { service: ITextSearchService } {
     const service: ITextSearchService = {
-        search(_query, _folder, onResult): ISearchHandle {
+        search(_queries, onResult): ISearchHandle {
             for (const r of results) onResult(r);
             return {
                 complete: Promise.resolve(opts.complete ?? { matchCount: 0, fileCount: 0, limitHit: false }),
@@ -66,10 +66,10 @@ function fakeSearch(
     return { service };
 }
 
-/** The root as a raw string: the Windows path test relies on the string, and `Uri.file` would normalize it. */
 function fakeWorkspace(root: string | null): IWorkspaceContextService {
-    const folders = root === null ? [] : [{ uri: { fsPath: root }, name: "", index: 0 }];
-    return { getWorkspace: () => ({ id: root, folders }) } as unknown as IWorkspaceContextService;
+    const workspace = new WorkspaceContextService();
+    if (root !== null) workspace.setWorkspaceFolder(root);
+    return workspace;
 }
 
 function fileMatch(absolutePath: string, lines: [number, string, string, string][]): IFileMatch {
@@ -348,7 +348,7 @@ describe("SearchComponent", () => {
         const regexButton = component.view.querySelectorAll("ButtonElement")[2] as ButtonElement;
         regexButton.onActivate?.();
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(spy.mock.calls[1][0]).toMatchObject({ isRegExp: true });
+        expect(spy.mock.calls[1][0]).toMatchObject([{ isRegExp: true }]);
     });
 
     it("passes include/exclude globs and all toggle state to the query", () => {
@@ -365,7 +365,7 @@ describe("SearchComponent", () => {
         caseBtn.onActivate?.();
         wordBtn.onActivate?.();
         typeQuery(component, "foo");
-        expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({
+        expect(spy.mock.calls.at(-1)?.[0][0]).toMatchObject({
             pattern: "foo",
             isCaseSensitive: true,
             isWholeWord: true,
@@ -397,7 +397,7 @@ describe("SearchComponent", () => {
 
         // A setting pattern goes as is (root-anchored by `buildRgArgs`),
         // a typed field pattern expands to "at any depth".
-        expect(spy.mock.calls.at(-1)?.[0].excludes).toEqual([
+        expect(spy.mock.calls.at(-1)?.[0][0].excludes).toEqual([
             "**/.git",
             "common",
             "**/node_modules",
@@ -420,7 +420,7 @@ describe("SearchComponent", () => {
         });
         typeQuery(component, "foo");
 
-        const query = spy.mock.calls.at(-1)![0];
+        const query = spy.mock.calls.at(-1)![0][0];
         expect(query.excludes).toContain("gen");
         expect(query.useIgnoreFiles.local).toBe(false);
     });
@@ -435,26 +435,10 @@ describe("SearchComponent", () => {
         expect(render(component).screenToString()).toContain("2 results in 1 file");
     });
 
-    it("shows workspace-relative, forward-slash labels for Windows paths", () => {
-        const results = [fileMatch("C:\\work\\sub\\gamma.md", [[1, "", "foo", ""]])];
-        const component = make(fakeSearch(results).service, fakeWorkspace("C:\\work"));
-        typeQuery(component, "foo");
-        const screen = render(component).screenToString();
-        expect(screen).toContain("sub/gamma.md");
-        expect(screen).not.toContain("C:\\work");
-    });
-
-    it("shows an absolute path for a match outside the workspace root", () => {
-        const results = [fileMatch("/elsewhere/x.ts", [[1, "", "foo", ""]])];
-        const component = make(fakeSearch(results).service, fakeWorkspace(ROOT));
-        typeQuery(component, "foo");
-        expect(render(component).screenToString()).toContain("/elsewhere/x.ts");
-    });
-
     it("ignores results and completion from a superseded search", async () => {
         const captured: ((m: IFileMatch) => void)[] = [];
         const service: ITextSearchService = {
-            search(_q, _f, onResult): ISearchHandle {
+            search(_queries, onResult): ISearchHandle {
                 captured.push(onResult);
                 return {
                     complete: Promise.resolve({ matchCount: 0, fileCount: 0, limitHit: false }),
@@ -552,7 +536,7 @@ describe("SearchComponent", () => {
             typeQuery(component, "foo");
             // The cursor is on the first row (file:a.ts); the letter "b" must not jump to b.ts.
             component.results.dispatchEvent(new TUIKeyboardEvent("keypress", { key: "b" }));
-            expect(component.results.inspectState()).toMatchObject({ cursorId: "file:a.ts" });
+            expect(component.results.inspectState()).toMatchObject({ cursorId: "file:/work/project/a.ts" });
         });
 
         it("list mode (default): matches collapse under the file row", () => {
@@ -561,7 +545,7 @@ describe("SearchComponent", () => {
             typeQuery(component, "foo");
             expect(component.results.contentHeight).toBe(5); // 2 files + 3 matches
 
-            component.results.toggleCollapsed("file:a.ts");
+            component.results.toggleCollapsed("file:/work/project/a.ts");
             expect(component.results.contentHeight).toBe(3);
         });
 
@@ -570,7 +554,7 @@ describe("SearchComponent", () => {
             typeQuery(component, "foo");
             // The default cursor is on the first row (file:a.ts).
             component.results.dispatchEvent(new TUIKeyboardEvent("keypress", { key: "Enter" }));
-            expect(component.results.isCollapsed("file:a.ts")).toBe(true);
+            expect(component.results.isCollapsed("file:/work/project/a.ts")).toBe(true);
         });
 
         it("tree mode builds a folder hierarchy without a new rg; files show the basename", () => {
@@ -588,7 +572,7 @@ describe("SearchComponent", () => {
             expect(screen).toContain("a.ts");
             expect(screen).not.toContain("src/x/a.ts");
 
-            component.results.toggleCollapsed("dir:src");
+            component.results.toggleCollapsed("dir:/work/project/src");
             expect(component.results.contentHeight).toBe(1);
         });
 
@@ -608,9 +592,9 @@ describe("SearchComponent", () => {
             const component = make(fakeSearch(nestedFiles()).service, fakeWorkspace(ROOT));
             typeQuery(component, "foo");
             component.setViewMode("tree");
-            component.results.setCursorTo("dir:src");
+            component.results.setCursorTo("dir:/work/project/src");
             component.results.dispatchEvent(new TUIKeyboardEvent("keypress", { key: "Enter" }));
-            expect(component.results.isCollapsed("dir:src")).toBe(true);
+            expect(component.results.isCollapsed("dir:/work/project/src")).toBe(true);
         });
 
         it("streaming in tree mode rebuilds rows on a throttle", () => {
@@ -653,16 +637,16 @@ describe("SearchComponent", () => {
         it("collapsed state and cursor survive a mode switch via stable ids", () => {
             const component = make(fakeSearch(nestedFiles()).service, fakeWorkspace(ROOT));
             typeQuery(component, "foo");
-            component.results.toggleCollapsed("file:src/x/a.ts");
-            component.results.setCursorTo("file:src/y/b.ts");
+            component.results.toggleCollapsed("file:/work/project/src/x/a.ts");
+            component.results.setCursorTo("file:/work/project/src/y/b.ts");
 
             component.setViewMode("tree");
-            expect(component.results.isCollapsed("file:src/x/a.ts")).toBe(true);
-            expect(component.results.inspectState()).toMatchObject({ cursorId: "file:src/y/b.ts" });
+            expect(component.results.isCollapsed("file:/work/project/src/x/a.ts")).toBe(true);
+            expect(component.results.inspectState()).toMatchObject({ cursorId: "file:/work/project/src/y/b.ts" });
 
             component.setViewMode("list");
-            expect(component.results.isCollapsed("file:src/x/a.ts")).toBe(true);
-            expect(component.results.inspectState()).toMatchObject({ cursorId: "file:src/y/b.ts" });
+            expect(component.results.isCollapsed("file:/work/project/src/x/a.ts")).toBe(true);
+            expect(component.results.inspectState()).toMatchObject({ cursorId: "file:/work/project/src/y/b.ts" });
         });
 
         it("v2 state migration: any old value (tree/flat) becomes list", () => {
@@ -675,7 +659,7 @@ describe("SearchComponent", () => {
             const component = make(fakeSearch(nestedFiles()).service, fakeWorkspace(ROOT));
             typeQuery(component, "foo");
             component.setViewMode("tree");
-            component.results.toggleCollapsed("dir:src");
+            component.results.toggleCollapsed("dir:/work/project/src");
             expect(component.results.contentHeight).toBe(1);
 
             component.setViewMode("list"); // no more dir: rows — their collapse is discarded
@@ -792,8 +776,8 @@ describe("SearchComponent", () => {
             component.collapseDeepestLevel();
             // Folders expanded, files collapsed: src, x, a.ts, y, b.ts.
             expect(component.results.contentHeight).toBe(5);
-            expect(component.results.isCollapsed("file:src/x/a.ts")).toBe(true);
-            expect(component.results.isCollapsed("dir:src")).toBe(false);
+            expect(component.results.isCollapsed("file:/work/project/src/x/a.ts")).toBe(true);
+            expect(component.results.isCollapsed("dir:/work/project/src")).toBe(false);
 
             component.collapseDeepestLevel();
             expect(component.results.contentHeight).toBe(1); // only dir:src
@@ -837,8 +821,8 @@ describe("SearchComponent", () => {
             const keys = new ContextKeyService();
             const component = make(fakeSearch(nested()).service, fakeWorkspace(ROOT), { contextKeys: keys });
             typeQuery(component, "foo");
-            component.results.toggleCollapsed("file:src/x/a.ts");
-            component.results.toggleCollapsed("file:src/y/b.ts");
+            component.results.toggleCollapsed("file:/work/project/src/x/a.ts");
+            component.results.toggleCollapsed("file:/work/project/src/y/b.ts");
             vi.advanceTimersByTime(100);
             expect(keys.get("viewHasSomeCollapsibleResult")).toBe(false);
         });
@@ -910,7 +894,7 @@ describe("SearchComponent", () => {
             typeQuery(component, "foo");
 
             expect(firstMatchFocus(component.results)).toBe(true); // the cursor is on file:a.ts
-            component.results.setCursorTo("match:a.ts:0");
+            component.results.setCursorTo("match:/work/project/a.ts:0");
             expect(firstMatchFocus(component.results)).toBe(false);
             expect(firstMatchFocus(null)).toBe(false);
         });
@@ -994,13 +978,13 @@ describe("SearchComponent", () => {
 
             // The cursor starts on file:a.ts — the first match is the one under it.
             component.focusNextResult();
-            expect(cursorId(component)).toBe("match:a.ts:0");
+            expect(cursorId(component)).toBe("match:/work/project/a.ts:0");
             component.focusNextResult();
-            expect(cursorId(component)).toBe("match:a.ts:1");
+            expect(cursorId(component)).toBe("match:/work/project/a.ts:1");
             component.focusNextResult();
-            expect(cursorId(component)).toBe("match:b.ts:0");
+            expect(cursorId(component)).toBe("match:/work/project/b.ts:0");
             component.focusNextResult();
-            expect(cursorId(component)).toBe("match:a.ts:0");
+            expect(cursorId(component)).toBe("match:/work/project/a.ts:0");
 
             expect(reveal.opened).toEqual([
                 "/work/project/a.ts",
@@ -1021,25 +1005,25 @@ describe("SearchComponent", () => {
             typeQuery(component, "foo");
 
             component.focusPreviousResult();
-            expect(cursorId(component)).toBe("match:b.ts:0");
+            expect(cursorId(component)).toBe("match:/work/project/b.ts:0");
             component.focusPreviousResult();
-            expect(cursorId(component)).toBe("match:a.ts:1");
+            expect(cursorId(component)).toBe("match:/work/project/a.ts:1");
 
-            component.results.setCursorTo("file:b.ts");
+            component.results.setCursorTo("file:/work/project/b.ts");
             component.focusPreviousResult();
-            expect(cursorId(component)).toBe("match:a.ts:1");
+            expect(cursorId(component)).toBe("match:/work/project/a.ts:1");
         });
 
         it("a match inside a collapsed group expands it", () => {
             const component = make(fakeSearch(twoFiles()).service, fakeWorkspace(ROOT));
             typeQuery(component, "foo");
-            component.results.toggleCollapsed("file:b.ts");
+            component.results.toggleCollapsed("file:/work/project/b.ts");
 
-            component.results.setCursorTo("match:a.ts:1");
+            component.results.setCursorTo("match:/work/project/a.ts:1");
             component.focusNextResult();
 
-            expect(cursorId(component)).toBe("match:b.ts:0");
-            expect(component.results.isCollapsed("file:b.ts")).toBe(false);
+            expect(cursorId(component)).toBe("match:/work/project/b.ts:0");
+            expect(component.results.isCollapsed("file:/work/project/b.ts")).toBe(false);
         });
 
         it("tree mode: folder rows are skipped like file rows", () => {
@@ -1052,7 +1036,7 @@ describe("SearchComponent", () => {
             vi.runOnlyPendingTimers();
 
             component.focusNextResult();
-            expect(cursorId(component)).toBe("match:src/a.ts:0");
+            expect(cursorId(component)).toBe("match:/work/project/src/a.ts:0");
         });
 
         it("a lone match under the cursor is opened again", () => {
@@ -1067,7 +1051,7 @@ describe("SearchComponent", () => {
             component.focusNextResult();
             component.focusNextResult();
 
-            expect(cursorId(component)).toBe("match:a.ts:0");
+            expect(cursorId(component)).toBe("match:/work/project/a.ts:0");
             expect(reveal.positions).toEqual([
                 [3, 0],
                 [3, 0],

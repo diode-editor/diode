@@ -1,9 +1,10 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isProcessAlive } from "../../../../../TestUtils/fakeRipgrep.ts";
 import type { IFileMatch, ITextSearchQuery } from "../common/textSearch.ts";
 
 import { TextSearchService } from "./textSearchService.ts";
@@ -63,7 +64,7 @@ describe.skipIf(process.platform === "win32")("TextSearchService: against a fake
 
     async function run(rg: string, onResult: (match: IFileMatch) => void = () => undefined) {
         service = new TextSearchService(rg);
-        return service.search(QUERY, dir, onResult).complete;
+        return service.search([{ ...QUERY, folder: dir }], onResult).complete;
     }
 
     it("exactly the match limit: limitHit, and no more than the limit", async () => {
@@ -84,7 +85,7 @@ describe.skipIf(process.platform === "win32")("TextSearchService: against a fake
         service = new TextSearchService(
             fakeRg({ stdoutLines: [matchLine(path.join(dir, "a.ts")), matchLine(path.join(dir, "b.ts"))] }),
         );
-        const handle = service.search(QUERY, dir, (match) => {
+        const handle = service.search([{ ...QUERY, folder: dir }], (match) => {
             results.push(match);
             handle.cancel();
         });
@@ -103,7 +104,7 @@ describe.skipIf(process.platform === "win32")("TextSearchService: against a fake
 
     it("a cancelled search with code 2 does not count as an error", async () => {
         service = new TextSearchService(fakeRg({ stderr: "killed\n", code: 2 }));
-        const handle = service.search(QUERY, dir, () => undefined);
+        const handle = service.search([{ ...QUERY, folder: dir }], () => undefined);
         handle.cancel();
 
         expect((await handle.complete).error).toBeUndefined();
@@ -111,11 +112,114 @@ describe.skipIf(process.platform === "win32")("TextSearchService: against a fake
 
     it("dispose kills a hanging rg: the search completes instead of waiting for it forever", async () => {
         service = new TextSearchService(fakeRg({ hang: true }));
-        const handle = service.search(QUERY, dir, () => undefined);
+        const handle = service.search([{ ...QUERY, folder: dir }], () => undefined);
 
         service.dispose();
         service = null;
 
         await expect(handle.complete).resolves.toMatchObject({ matchCount: 0 });
+    });
+
+    describe("several folders", () => {
+        const folders = (...names: string[]) =>
+            names.map((name) => {
+                const folder = path.join(dir, name);
+                mkdirSync(folder);
+                return { ...QUERY, folder };
+            });
+
+        /** Every folder's rg prints `<folder>/out` and, with `hang`, stays. */
+        function perFolderRg(options: { hang?: boolean } = {}): string {
+            const script = path.join(dir, "rg");
+            const tail = options.hang === true ? "exec sleep 30\n" : "";
+            writeFileSync(script, `#!/bin/sh\necho $$ > pid\ncat out 2>/dev/null\n${tail}exit 0\n`);
+            chmodSync(script, 0o755);
+            return script;
+        }
+
+        const write = (folder: string, count: number): void => {
+            const lines = Array.from({ length: count }, (_, i) => matchLine(path.join(folder, `f${String(i)}.ts`)));
+            writeFileSync(path.join(folder, "out"), lines.map((line) => `${line}\n`).join(""));
+        };
+
+        async function pidOf(folder: string): Promise<number> {
+            const file = path.join(folder, "pid");
+            await vi.waitFor(() => {
+                expect(existsSync(file) && readFileSync(file, "utf8")).toMatch(/\d+\n/u);
+            });
+            return Number(readFileSync(file, "utf8"));
+        }
+
+        async function expectDead(...pids: number[]): Promise<void> {
+            await vi.waitFor(() => {
+                expect(pids.filter(isProcessAlive)).toEqual([]);
+            });
+        }
+
+        it("all are searched, the totals are common", async () => {
+            const queries = folders("a", "b");
+            write(queries[0].folder, 2);
+            write(queries[1].folder, 3);
+            const seen: string[] = [];
+            service = new TextSearchService(perFolderRg());
+            const complete = await service.search(queries, (m) =>
+                seen.push(path.basename(path.dirname(m.absolutePath))),
+            ).complete;
+            expect(seen.sort()).toEqual(["a", "a", "b", "b", "b"]);
+            expect(complete).toEqual({ matchCount: 5, fileCount: 5, limitHit: false, error: undefined });
+        });
+
+        it("the limit is common, and reaching it stops every process", async () => {
+            const queries = folders("a", "b", "c");
+            write(queries[0].folder, 6000);
+            write(queries[1].folder, 6000);
+            service = new TextSearchService(perFolderRg({ hang: true }));
+            const handle = service.search(queries, () => undefined);
+            const pids = await Promise.all(queries.map(({ folder }) => pidOf(folder)));
+
+            const complete = await handle.complete;
+            expect(complete).toMatchObject({ matchCount: 10_000, limitHit: true });
+            await expectDead(...pids);
+        });
+
+        it("cancel stops every process", async () => {
+            const queries = folders("a", "b");
+            service = new TextSearchService(perFolderRg({ hang: true }));
+            const handle = service.search(queries, () => undefined);
+            const pids = await Promise.all(queries.map(({ folder }) => pidOf(folder)));
+            expect(pids.every(isProcessAlive)).toBe(true);
+
+            handle.cancel();
+            await expect(handle.complete).resolves.toMatchObject({ matchCount: 0, limitHit: false });
+            await expectDead(...pids);
+        });
+
+        it.each<[string, (folder: string) => void]>([
+            ["is missing", () => undefined],
+            [
+                "is a file",
+                (folder) => {
+                    writeFileSync(folder, "");
+                },
+            ],
+        ])("a folder that %s does not stop the others", async (_title, prepare) => {
+            const [good] = folders("good");
+            write(good.folder, 1);
+            const bad = { ...QUERY, folder: path.join(dir, "bad") };
+            prepare(bad.folder);
+            service = new TextSearchService(perFolderRg());
+            const complete = await service.search([bad, good], () => undefined).complete;
+            expect(complete.matchCount).toBe(1);
+            expect(complete.error).toContain("spawn");
+        });
+
+        it("no folders: completes at once", async () => {
+            service = new TextSearchService("/no/such/rg");
+            await expect(service.search([], () => undefined).complete).resolves.toEqual({
+                matchCount: 0,
+                fileCount: 0,
+                limitHit: false,
+            });
+        });
     });
 });

@@ -42,14 +42,19 @@ import {
 import { SEARCH_QUERY_DETAILS_STATE, SEARCH_VIEW_MODE_STATE, type SearchViewMode } from "../../../common/stateKeys.ts";
 import type { IJumpRecorder } from "../../../services/history/browser/historyService.ts";
 import { JumpRecorderDIToken } from "../../../services/history/browser/historyService.ts";
+import {
+    type ISearchedFolder,
+    relativePathInFolder,
+    resolveSearchFolders,
+} from "../../../services/search/common/searchFolders.ts";
 import type {
     IFileMatch,
+    IFolderTextQuery,
     ISearchHandle,
     ITextMatch,
-    ITextSearchQuery,
     ITextSearchService,
 } from "../../../services/search/common/textSearch.ts";
-import { parseSearchFieldGlobs, TextSearchServiceDIToken } from "../../../services/search/common/textSearch.ts";
+import { TextSearchServiceDIToken } from "../../../services/search/common/textSearch.ts";
 
 import {
     buildFileRow,
@@ -68,7 +73,7 @@ export const SEARCH_VIEWLET_ID = "search";
 export const SEARCH_VIEW_ID = "workbench.search.results";
 
 // Not the upstream text ("Only open editors are currently searched"): we have no search over
-// open editors, the query goes to ripgrep over the root.
+// open editors, the query goes to ripgrep over the folders.
 const SEARCH_WELCOME: readonly IViewWelcomeBlock[] = [
     { kind: "text", text: "Search needs an open folder." },
     { kind: "text", text: "" },
@@ -89,8 +94,8 @@ export const SearchRevealTargetDIToken = token<ISearchRevealTarget>("SearchRevea
 
 const SEARCH_DEBOUNCE_MS = 150;
 // ListViewElement can only append, and a new file may split a compact folder chain —
-// tree mode is rebuilt entirely, but at most once per interval.
-const TREE_REBUILD_THROTTLE_MS = 100;
+// the tree mode, and the list once it is grouped by folder, is rebuilt entirely, but at most once per interval.
+const REBUILD_THROTTLE_MS = 100;
 
 const CASE_GLYPH = "Aa";
 const WORD_GLYPH = "ab";
@@ -112,8 +117,17 @@ interface IFileGroup {
     readonly matches: ITextMatch[];
 }
 
+interface IFolderResults {
+    /** By absolute path, in the order they were found. */
+    readonly files: Map<string, IFileGroup>;
+    matchCount: number;
+}
+
+type SearchStatus = "idle" | "searching" | "done" | { readonly error: string };
+
 type RowMeta =
-    | { readonly kind: "folder"; readonly element: TextLabelElement; readonly path: string }
+    /** A workspace folder or a directory inside one. */
+    | { readonly kind: "folder"; readonly element: TextLabelElement }
     | { readonly kind: "file"; readonly element: TextLabelElement; readonly group: IFileGroup }
     | {
           readonly kind: "match";
@@ -162,12 +176,14 @@ export class SearchComponent extends Component implements IContextKeyContributor
 
     private detailsExpanded: boolean;
     private viewMode: SearchViewMode;
-    private groups = new Map<string, IFileGroup>();
+    /** By `fsPath` of the workspace folder; only folders with matches. */
+    private readonly folderResults = new Map<string, IFolderResults>();
     private rowMeta = new Map<string, RowMeta>();
-    private matchCount = 0;
+    private status: SearchStatus = "idle";
+    private searchedFolders: readonly string[] = [];
     private handle: ISearchHandle | null = null;
     private debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    private treeRebuildTimer: ReturnType<typeof setTimeout> | null = null;
+    private rebuildTimer: ReturnType<typeof setTimeout> | null = null;
     private resultKeysTimer: ReturnType<typeof setTimeout> | null = null;
     private rowParents = new Map<string, string | null>();
     private firstRowId: string | null = null;
@@ -192,6 +208,11 @@ export class SearchComponent extends Component implements IContextKeyContributor
         this.register(
             this.stateService.onDidOpenWorkspace(() => {
                 this.restoreViewState();
+            }),
+        );
+        this.register(
+            this.workspaceContext.onDidChangeWorkspaceFolders(() => {
+                this.onFoldersChanged();
             }),
         );
         // ContextMenuService doesn't call updateContextKeys — the key for `toggled` in "⋯" is set on change.
@@ -266,7 +287,7 @@ export class SearchComponent extends Component implements IContextKeyContributor
             title: "SEARCH",
             order: 10,
             body: this.root,
-            // The query root is the workspace folder (runSearch): without it the field would silently answer "No results".
+            // The query roots are the workspace folders (runSearch): without it the field would silently answer "No results".
             requiresWorkspaceFolder: true,
             placeholder: SEARCH_WELCOME,
             focus: () => {
@@ -518,47 +539,77 @@ export class SearchComponent extends Component implements IContextKeyContributor
     private runSearch(): void {
         this.cancelSearch();
         const ticket = this.latestSearch.start();
-        this.groups.clear();
-        this.rowMeta.clear();
-        this.rowParents.clear();
-        this.firstRowId = null;
-        this.matchCount = 0;
-        this.results.clear();
+        this.folderResults.clear();
+        this.clearRows();
         this.scheduleResultKeysUpdate();
 
-        // `folders.at(0)` is a deliberate narrowing to one folder (multi-root is stage C in docs/TODO/MultiRoot.md).
-        const root = this.workspaceContext.getWorkspace().folders.at(0)?.uri.fsPath ?? null;
-        const query = this.buildQuery();
-        if (root === null || query.pattern === "") {
-            this.updateCount(false);
+        const folders = this.workspaceContext.getWorkspace().folders;
+        if (folders.length === 0 || this.queryInput.inputState.value === "") {
+            this.setStatus("idle");
+            return;
+        }
+        const resolved = resolveSearchFolders(
+            this.includeInput.inputState.value,
+            this.excludeInput.inputState.value,
+            folders,
+        );
+        if (resolved.kind === "unknownFolder") {
+            this.setStatus({ error: `Workspace folder does not exist: ${resolved.name}` });
             return;
         }
 
-        this.updateCount(true);
-        this.handle = this.searchService.search(query, root, (match) => {
-            if (!ticket.isStale()) this.onResult(match, root);
+        this.setStatus("searching");
+        const queries = resolved.folders.map((searched) => this.buildQuery(searched));
+        this.searchedFolders = queries.map((query) => query.folder);
+        this.handle = this.searchService.search(queries, (match) => {
+            if (!ticket.isStale()) this.onResult(match);
         });
         void this.handle.complete.then(() => {
             if (!ticket.isStale()) {
-                this.flushTreeRebuild();
-                this.updateCount(false);
+                this.flushRebuild();
+                this.setStatus("done");
             }
         });
     }
 
-    private onResult(match: IFileMatch, root: string): void {
-        const relPath = labelFor(match.absolutePath, root);
-        let group = this.groups.get(relPath);
+    /** As upstream, the search is not repeated by itself: an added folder is seen by the next one. */
+    private onFoldersChanged(): void {
+        const current = new Set(this.workspaceContext.getWorkspace().folders.map((folder) => folder.uri.fsPath));
+        for (const folder of this.folderResults.keys()) {
+            if (!current.has(folder)) this.folderResults.delete(folder);
+        }
+        if (!this.searchedFolders.some((folder) => current.has(folder))) {
+            // Nothing of the search is left, neither its results nor its answer "No results".
+            this.latestSearch.start();
+            this.handle?.cancel();
+            this.status = "idle";
+        }
+        this.rebuildRows();
+        this.updateCount();
+        this.scheduleResultKeysUpdate();
+    }
+
+    private onResult(match: IFileMatch): void {
+        const uri = Uri.file(match.absolutePath);
+        const folder = this.workspaceContext.getWorkspaceFolder(uri);
+        // The folder was removed while the search is running.
+        if (folder === null) return;
+        const folderKey = folder.uri.fsPath;
+        let results = this.folderResults.get(folderKey);
+        if (results === undefined) {
+            results = { files: new Map(), matchCount: 0 };
+            this.folderResults.set(folderKey, results);
+        }
+        let group = results.files.get(match.absolutePath);
         const isNewGroup = group === undefined;
         if (group === undefined) {
+            const relPath = relativePathInFolder(folder, uri.path);
             group = { absolutePath: match.absolutePath, relPath, matches: [] };
-            this.groups.set(relPath, group);
+            results.files.set(match.absolutePath, group);
         }
-        for (const m of match.matches) {
-            group.matches.push(m);
-            this.matchCount++;
-        }
-        if (this.viewMode === "list") {
+        for (const m of match.matches) group.matches.push(m);
+        results.matchCount += match.matches.length;
+        if (this.viewMode === "list" && !this.isGroupedByFolder()) {
             if (isNewGroup) this.appendFileRow(group, group.relPath);
             for (let i = group.matches.length - match.matches.length; i < group.matches.length; i++) {
                 this.appendMatchRow(group, group.matches[i], i, fileRowId(group));
@@ -566,9 +617,20 @@ export class SearchComponent extends Component implements IContextKeyContributor
             const fileMeta = this.rowMeta.get(fileRowId(group)) as Extract<RowMeta, { kind: "file" }>;
             formatFileRow(fileMeta.element, group.relPath, group.matches.length, this.rowStyles());
         } else {
-            this.scheduleTreeRebuild();
+            this.scheduleRebuild();
         }
-        this.updateCount(true);
+        this.updateCount();
+    }
+
+    /** As upstream: matches of a single folder are shown without its row. */
+    private isGroupedByFolder(): boolean {
+        return this.folderResults.size > 1;
+    }
+
+    private matchCount(): number {
+        let count = 0;
+        for (const results of this.folderResults.values()) count += results.matchCount;
+        return count;
     }
 
     private appendFileRow(group: IFileGroup, label: string, parentId?: string): void {
@@ -581,17 +643,23 @@ export class SearchComponent extends Component implements IContextKeyContributor
     private appendMatchRow(group: IFileGroup, match: ITextMatch, index: number, parentId: string): void {
         // The index within the group instead of a running counter: the id is stable across full
         // rebuilds — otherwise the cursor and collapsed state can't be restored.
-        const id = `match:${group.relPath}:${String(index)}`;
+        const id = `match:${group.absolutePath}:${String(index)}`;
         const element = buildMatchRow(id, match, this.rowStyles());
         this.registerRow(id, { kind: "match", element, group, match }, parentId);
         this.results.appendRow(element, { parentId });
     }
 
-    private appendFolderRow(path: string, label: string, parentId?: string): void {
-        const id = folderRowId(path);
+    private appendFolderRow(id: string, label: string, parentId?: string): void {
         const element = buildFolderRow(id, label);
-        this.registerRow(id, { kind: "folder", element, path }, parentId);
+        this.registerRow(id, { kind: "folder", element }, parentId);
         this.results.appendRow(element, { label, parentId });
+    }
+
+    private appendRootRow(id: string, name: string, matchCount: number): void {
+        // Looks like a file row: the name and the number of matches under it.
+        const element = buildFileRow(id, name, matchCount, this.rowStyles());
+        this.registerRow(id, { kind: "folder", element }, undefined);
+        this.results.appendRow(element, { label: name });
     }
 
     private registerRow(id: string, meta: RowMeta, parentId: string | undefined): void {
@@ -608,16 +676,25 @@ export class SearchComponent extends Component implements IContextKeyContributor
         return true;
     }
 
-    private appendTreeNodes(nodes: readonly SearchTreeNode<IFileGroup>[], parentId: string | undefined): void {
+    private appendFileWithMatches(group: IFileGroup, label: string, parentId: string | undefined): void {
+        this.appendFileRow(group, label, parentId);
+        group.matches.forEach((match, index) => {
+            this.appendMatchRow(group, match, index, fileRowId(group));
+        });
+    }
+
+    private appendTreeNodes(
+        folder: string,
+        nodes: readonly SearchTreeNode<IFileGroup>[],
+        parentId: string | undefined,
+    ): void {
         for (const node of nodes) {
             if (node.kind === "folder") {
-                this.appendFolderRow(node.path, node.label, parentId);
-                this.appendTreeNodes(node.children, folderRowId(node.path));
+                const id = `dir:${folder}/${node.path}`;
+                this.appendFolderRow(id, node.label, parentId);
+                this.appendTreeNodes(folder, node.children, id);
             } else {
-                this.appendFileRow(node.item, node.name, parentId);
-                node.item.matches.forEach((match, index) => {
-                    this.appendMatchRow(node.item, match, index, fileRowId(node.item));
-                });
+                this.appendFileWithMatches(node.item, node.name, parentId);
             }
         }
     }
@@ -632,23 +709,30 @@ export class SearchComponent extends Component implements IContextKeyContributor
     }
 
     private refreshResultKeys(): void {
-        this.contextKeys.set("hasSearchResult", this.matchCount > 0);
+        this.contextKeys.set("hasSearchResult", this.folderResults.size > 0);
         this.contextKeys.set("viewHasSomeCollapsibleResult", this.results.hasVisibleExpandedRow());
     }
 
-    private scheduleTreeRebuild(): void {
-        if (this.treeRebuildTimer !== null) return;
-        this.treeRebuildTimer = setTimeout(() => {
-            this.treeRebuildTimer = null;
+    private scheduleRebuild(): void {
+        if (this.rebuildTimer !== null) return;
+        this.rebuildTimer = setTimeout(() => {
+            this.rebuildTimer = null;
             this.rebuildRows();
-        }, TREE_REBUILD_THROTTLE_MS);
+        }, REBUILD_THROTTLE_MS);
     }
 
-    private flushTreeRebuild(): void {
-        if (this.treeRebuildTimer === null) return;
-        clearTimeout(this.treeRebuildTimer);
-        this.treeRebuildTimer = null;
+    private flushRebuild(): void {
+        if (this.rebuildTimer === null) return;
+        clearTimeout(this.rebuildTimer);
+        this.rebuildTimer = null;
         this.rebuildRows();
+    }
+
+    private clearRows(): void {
+        this.results.clear();
+        this.rowMeta.clear();
+        this.rowParents.clear();
+        this.firstRowId = null;
     }
 
     // Collapsed state and cursor survive a rebuild via stable ids; a collapsed compact chain
@@ -656,19 +740,21 @@ export class SearchComponent extends Component implements IContextKeyContributor
     private rebuildRows(): void {
         const cursorId = this.results.getCursorElement()?.id ?? null;
         const collapsedIds = this.results.getCollapsedIds();
-        this.results.clear();
-        this.rowMeta.clear();
-        this.rowParents.clear();
-        this.firstRowId = null;
-        if (this.viewMode === "list") {
-            for (const group of this.groups.values()) {
-                this.appendFileRow(group, group.relPath);
-                group.matches.forEach((match, index) => {
-                    this.appendMatchRow(group, match, index, fileRowId(group));
-                });
+        this.clearRows();
+        for (const { uri, name } of this.workspaceContext.getWorkspace().folders) {
+            const folder = uri.fsPath;
+            const results = this.folderResults.get(folder);
+            if (results === undefined) continue;
+            let rootId: string | undefined;
+            if (this.isGroupedByFolder()) {
+                rootId = `root:${folder}`;
+                this.appendRootRow(rootId, name, results.matchCount);
             }
-        } else {
-            this.appendTreeNodes(buildSearchTree(this.groups.values()), undefined);
+            if (this.viewMode === "list") {
+                for (const group of results.files.values()) this.appendFileWithMatches(group, group.relPath, rootId);
+            } else {
+                this.appendTreeNodes(folder, buildSearchTree(results.files.values()), rootId);
+            }
         }
         for (const id of collapsedIds) {
             if (this.rowMeta.has(id)) this.results.setCollapsed(id, true);
@@ -683,12 +769,8 @@ export class SearchComponent extends Component implements IContextKeyContributor
         /* v8 ignore start -- defensive: every appended row has meta under its id */
         if (meta === undefined) return;
         /* v8 ignore stop */
-        if (meta.kind === "folder") {
-            this.results.toggleCollapsed(folderRowId(meta.path));
-            return;
-        }
-        if (meta.kind === "file") {
-            this.results.toggleCollapsed(fileRowId(meta.group));
+        if (meta.kind !== "match") {
+            this.results.toggleCollapsed(rowId);
             return;
         }
         this.jumps.jump(() => {
@@ -705,34 +787,40 @@ export class SearchComponent extends Component implements IContextKeyContributor
         });
     }
 
-    private buildQuery(): ITextSearchQuery {
-        const settings = excludeReaderFor(
-            this.configurationService,
-            this.workspaceContext.getWorkspace().folders.at(0)?.uri,
-        );
+    private buildQuery({ folder, includes, excludes }: ISearchedFolder): IFolderTextQuery {
+        const settings = excludeReaderFor(this.configurationService, folder.uri);
         return {
+            folder: folder.uri.fsPath,
             pattern: this.queryInput.inputState.value,
             isRegExp: this.regex,
             isCaseSensitive: this.caseSensitive,
             isWholeWord: this.wholeWord,
-            includes: parseSearchFieldGlobs(this.includeInput.inputState.value),
+            includes,
             // Settings come before the typed patterns, not instead of them: the field refines the query on top, like upstream.
             // Setting patterns are root-relative (`common` is only `<root>/common`), typed ones match at any depth (`**/…`).
-            excludes: [...searchExcludeGlobs(settings), ...parseSearchFieldGlobs(this.excludeInput.inputState.value)],
+            excludes: [...searchExcludeGlobs(settings), ...excludes],
             useIgnoreFiles: readUseIgnoreFiles(settings),
         };
     }
 
-    private updateCount(searching: boolean): void {
-        this.countLabel.setText(this.countText(searching));
+    private setStatus(status: SearchStatus): void {
+        this.status = status;
+        this.updateCount();
+    }
+
+    private updateCount(): void {
+        this.countLabel.setText(this.countText());
         this.countLabel.markDirty();
     }
 
-    private countText(searching: boolean): string {
-        if (this.queryInput.inputState.value === "") return "";
-        if (this.matchCount === 0) return searching ? "Searching…" : "No results";
-        const files = this.groups.size === 1 ? "file" : "files";
-        return `${this.matchCount} results in ${this.groups.size} ${files}`;
+    private countText(): string {
+        if (typeof this.status === "object") return this.status.error;
+        if (this.status === "idle") return "";
+        const matchCount = this.matchCount();
+        if (matchCount === 0) return this.status === "searching" ? "Searching…" : "No results";
+        let fileCount = 0;
+        for (const results of this.folderResults.values()) fileCount += results.files.size;
+        return `${matchCount} results in ${fileCount} ${fileCount === 1 ? "file" : "files"}`;
     }
 
     private cancelSearch(): void {
@@ -740,9 +828,9 @@ export class SearchComponent extends Component implements IContextKeyContributor
             clearTimeout(this.debounceTimer);
             this.debounceTimer = null;
         }
-        if (this.treeRebuildTimer !== null) {
-            clearTimeout(this.treeRebuildTimer);
-            this.treeRebuildTimer = null;
+        if (this.rebuildTimer !== null) {
+            clearTimeout(this.rebuildTimer);
+            this.rebuildTimer = null;
         }
         this.handle?.cancel();
         this.handle = null;
@@ -758,17 +846,7 @@ export class SearchComponent extends Component implements IContextKeyContributor
     }
 }
 
+/** Row ids carry absolute paths: equal files of two folders differ, and grouping by folder does not change them. */
 function fileRowId(group: IFileGroup): string {
-    return `file:${group.relPath}`;
-}
-
-function folderRowId(path: string): string {
-    return `dir:${path}`;
-}
-
-// ripgrep returns native separators (`/` and `\`); an unstripped absolute path would cut off
-// the basename at the right edge of the list.
-function labelFor(absolutePath: string, root: string): string {
-    const rel = absolutePath.startsWith(root) ? absolutePath.slice(root.length).replace(/^[/\\]+/u, "") : absolutePath;
-    return rel.replace(/\\/gu, "/");
+    return `file:${group.absolutePath}`;
 }
