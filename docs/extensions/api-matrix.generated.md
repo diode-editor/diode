@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1552 |
+| ok | 1553 |
 | A | 4 |
-| B | 91 |
+| B | 90 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 281 |
+| test | 282 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -36,7 +36,6 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `LanguageModelTextPart` | C | 23 | 224,344,652 | needs a chat surface and a model backend |
 | `window.registerWebviewPanelSerializer` | X | 21 | 192,869,105 | webview |
 | `LanguageModelToolResult` | C | 17 | 192,817,227 | needs a chat surface and a model backend |
-| `workspace.updateWorkspaceFolders` | B | 16 | 192,384,332 | only an outcome of one folder is carried out |
 | `TestRunProfileKind.Coverage` | C | 9 | 191,365,180 | coverage is not shown: no coverage view or gutter |
 | `lm.registerTool` | C | 16 | 189,583,362 | needs a chat surface and a model backend |
 | `window.registerWebviewViewProvider` | X | 41 | 182,197,706 | webview |
@@ -137,10 +136,8 @@ Up to 15 extensions whose whole gap is class A or B, nearest first. **Candidates
 
 | extension | downloads | gap | why |
 | --- | --- | --- | --- |
-| `vscjava.vscode-gradle` | 28,299,349 | `workspace.updateWorkspaceFolders` (B) | 1 A/B gap(s), no C or X; 171 of 172 used members ready |
-| `vscjava.vscode-spring-initializr` | 650,195 | `workspace.updateWorkspaceFolders` (B) | 1 A/B gap(s), no C or X; 38 of 39 used members ready |
-| `vscjava.vscode-maven` | 28,842,361 | `window.registerFileDecorationProvider` (A), `workspace.updateWorkspaceFolders` (B) | 2 A/B gap(s), no C or X; 136 of 138 used members ready |
-| `salesforce.salesforcedx-vscode-services` | 585,352 | `workspace.registerFileSystemProvider` (A), `workspace.updateWorkspaceFolders` (B) | 2 A/B gap(s), no C or X; 58 of 60 used members ready |
+| `vscjava.vscode-maven` | 28,842,361 | `window.registerFileDecorationProvider` (A) | 1 A/B gap(s), no C or X; 137 of 138 used members ready |
+| `salesforce.salesforcedx-vscode-services` | 585,352 | `workspace.registerFileSystemProvider` (A) | 1 A/B gap(s), no C or X; 59 of 60 used members ready |
 
 ## Extension ranking
 
@@ -152,6 +149,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `ms-python.debugpy` | 2026.6.0 | 64,112,874 |  | 57 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `devsense.composer-php-vscode` | 1.76.19524 | 44,513,463 |  | 61 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `llvm-vs-code-extensions.vscode-clangd` | 0.6.0 | 31,987,099 | yes | 189 | 0 | 0 | 0 | 0 | 0 | 8 |
+| `vscjava.vscode-gradle` | 3.18.0 | 28,299,349 |  | 172 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `esbenp.prettier-vscode` | 12.4.0 | 9,989,319 | yes | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `redhat.vscode-yaml` | 2.1.2026111808 | 9,375,322 | yes | 194 | 0 | 0 | 0 | 0 | 0 | 9 |
 | `PKief.material-icon-theme` | 5.40.0 | 6,957,880 |  | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -211,6 +209,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `vscode.json-language-features` | 1.95.3 | 666,647 |  | 186 | 0 | 0 | 0 | 0 | 0 | 9 |
 | `k--kato.intellij-idea-keybindings` | 1.7.8 | 663,783 |  | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `yandeu.five-server` | 0.5.0 | 650,789 |  | 22 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `vscjava.vscode-spring-initializr` | 0.12.1 | 650,195 |  | 39 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `salesforce.salesforcedx-vscode-lwc` | 68.13.8 | 643,111 |  | 189 | 0 | 0 | 0 | 0 | 0 | 8 |
 | `waderyan.gitblame` | 14.0.0 | 640,668 |  | 15 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `salesforce.salesforcedx-vscode-apex-replay-debugger` | 68.13.8 | 639,496 |  | 26 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -243,9 +242,10 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `bufbuild.vscode-buf` | 0.8.19 | 41,840 | yes | 176 | 0 | 0 | 0 | 0 | 0 | 8 |
 | `sainnhe.everforest` | 0.3.0 | 20,636 | yes | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `tihonove.bazel-java-tihonove` | 1.4.7 | 8,095 | yes | 40 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `vscjava.vscode-gradle` | 3.18.0 | 28,299,349 |  | 172 | 1 | 0 | 1 | 0 | 0 | 0 |
+| `vscjava.vscode-maven` | 0.45.3 | 28,842,361 | yes | 138 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `ms-toolsai.jupyter-renderers` | 1.3.0 | 11,093,414 |  | 3 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `devsense.intelli-php-vscode` | 0.12.17700 | 7,978,911 |  | 145 | 1 | 0 | 0 | 0 | 1 | 0 |
+| `rust-lang.rust-analyzer` | 0.4.3124 | 7,758,292 |  | 224 | 1 | 0 | 0 | 0 | 1 | 8 |
 | `charliermarsh.ruff` | 2026.96.0 | 4,285,593 | yes | 189 | 1 | 0 | 0 | 0 | 1 | 9 |
 | `mechatroner.rainbow-csv` | 3.24.1 | 3,497,025 |  | 48 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `hashicorp.terraform` | 2.40.1 | 2,604,571 | yes | 202 | 1 | 0 | 0 | 1 | 0 | 8 |
@@ -259,7 +259,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `googlecloudtools.firebase-dataconnect-vscode` | 2.4.4 | 832,770 |  | 188 | 1 | 0 | 0 | 0 | 1 | 7 |
 | `kombai.kombai` | 2.0.189 | 748,989 |  | 7 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `donjayamanne.githistory` | 0.6.20 | 687,374 |  | 42 | 1 | 0 | 0 | 0 | 1 | 0 |
-| `vscjava.vscode-spring-initializr` | 0.12.1 | 650,195 |  | 39 | 1 | 0 | 1 | 0 | 0 | 0 |
+| `salesforce.salesforcedx-vscode-services` | 68.13.8 | 585,352 |  | 60 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `ChakrounAnas.turbo-console-log` | 3.30.0 | 579,013 |  | 34 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `tldraw-org.tldraw-vscode` | 2.404.3 | 578,088 |  | 11 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `vscjava.vscode-spring-boot-dashboard` | 0.15.0 | 573,149 |  | 102 | 1 | 0 | 0 | 0 | 1 | 0 |
@@ -267,9 +267,9 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `yoavbls.pretty-ts-errors` | 0.8.7 | 495,220 |  | 56 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `wgsl-analyzer.wgsl-analyzer` | 0.12.542 | 484,295 |  | 202 | 1 | 0 | 0 | 0 | 1 | 9 |
 | `Supermaven.supermaven` | 1.1.5 | 42,885 | yes | 36 | 1 | 0 | 0 | 0 | 1 | 0 |
+| `ms-python.vscode-python-envs` | 1.44.0 | 47,304,307 |  | 109 | 2 | 1 | 0 | 0 | 1 | 0 |
 | `devsense.profiler-php-vscode` | 1.76.19524 | 44,467,045 |  | 29 | 2 | 0 | 0 | 0 | 2 | 0 |
-| `vscjava.vscode-maven` | 0.45.3 | 28,842,361 | yes | 138 | 2 | 1 | 1 | 0 | 0 | 0 |
-| `rust-lang.rust-analyzer` | 0.4.3124 | 7,758,292 |  | 224 | 2 | 0 | 1 | 0 | 1 | 8 |
+| `golang.Go` | 0.58.0 | 43,657,071 | yes | 251 | 2 | 0 | 0 | 0 | 2 | 9 |
 | `rangav.vscode-thunder-client` | 3.2.6 | 3,186,695 |  | 36 | 2 | 0 | 0 | 2 | 0 | 0 |
 | `shd101wyy.markdown-preview-enhanced` | 0.8.40 | 2,561,043 |  | 70 | 2 | 0 | 0 | 0 | 2 | 0 |
 | `VMware.vscode-spring-boot` | 2.5.2026111700 | 2,075,622 |  | 191 | 2 | 1 | 0 | 1 | 0 | 8 |
@@ -281,33 +281,31 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `huijbzhou.githd` | 2.5.7 | 1,049,700 |  | 50 | 2 | 1 | 0 | 0 | 1 | 0 |
 | `moonshot-ai.kimi-code` | 0.9.0 | 634,031 |  | 33 | 2 | 0 | 0 | 0 | 2 | 0 |
 | `salesforce.salesforcedx-vscode-soql` | 68.13.8 | 619,542 |  | 175 | 2 | 0 | 0 | 0 | 2 | 8 |
-| `salesforce.salesforcedx-vscode-services` | 68.13.8 | 585,352 |  | 60 | 2 | 1 | 1 | 0 | 0 | 0 |
 | `muhammad-ahmad.xlsx-viewer` | 2.0.9 | 541,420 |  | 41 | 2 | 0 | 0 | 0 | 2 | 0 |
 | `sumneko.lua` | 3.19.2 | 519,363 |  | 182 | 2 | 0 | 0 | 0 | 2 | 8 |
 | `denoland.vscode-deno` | 3.53.1 | 496,880 |  | 205 | 2 | 0 | 0 | 1 | 1 | 9 |
+| `Slint.slint-nightly` | 2026.11.1718 | 475,544 |  | 183 | 2 | 0 | 0 | 0 | 2 | 8 |
 | `jbangdev.jbang-vscode` | 0.12.2026111659 | 44,339 | yes | 188 | 2 | 0 | 1 | 1 | 0 | 8 |
 | `redhat.java` | 1.59.2026111808 | 48,456,343 | yes | 226 | 3 | 0 | 0 | 1 | 2 | 9 |
-| `ms-python.vscode-python-envs` | 1.44.0 | 47,304,307 |  | 109 | 3 | 1 | 1 | 0 | 1 | 0 |
-| `golang.Go` | 0.58.0 | 43,657,071 | yes | 251 | 3 | 0 | 1 | 0 | 2 | 9 |
 | `vscjava.vscode-java-pack` | 0.31.2 | 24,592,110 |  | 60 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `Vue.volar` | 3.3.14 | 11,432,586 |  | 185 | 3 | 0 | 0 | 2 | 1 | 8 |
 | `jlcodes.antigravity-cockpit` | 2.1.53 | 5,079,015 |  | 37 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `ms-vscode.live-server` | 0.4.20 | 2,326,741 |  | 47 | 3 | 1 | 0 | 0 | 2 | 0 |
+| `amazonwebservices.amazon-q-vscode` | 2.10.0 | 2,310,695 |  | 252 | 3 | 1 | 0 | 0 | 2 | 8 |
 | `ms-dotnettools.vscode-dotnet-runtime` | 3.2.0 | 2,214,078 |  | 29 | 3 | 0 | 0 | 3 | 0 | 0 |
 | `NexrallCode.nexrall-code-vscode` | 2.0.27 | 1,173,876 |  | 46 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `salesforce.salesforcedx-einstein-gpt` | 4.44.1 | 726,379 |  | 80 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `dotnetdev-kr-custom.csharp` | 11.9.41 | 637,387 |  | 248 | 3 | 0 | 0 | 1 | 2 | 9 |
-| `Slint.slint-nightly` | 2026.11.1718 | 475,544 |  | 183 | 3 | 0 | 1 | 0 | 2 | 8 |
 | `vscjava.vscode-java-dependency` | 0.27.7 | 42,375,946 |  | 101 | 4 | 0 | 1 | 3 | 0 | 0 |
 | `vscjava.vscode-java-debug` | 0.60.0 | 28,929,299 |  | 88 | 4 | 1 | 0 | 3 | 0 | 0 |
 | `ms-azuretools.vscode-containers` | 2.4.5 | 15,165,562 |  | 238 | 4 | 1 | 0 | 3 | 0 | 9 |
 | `openai.chatgpt` | 26.51111.21308 | 13,732,117 |  | 97 | 4 | 0 | 0 | 0 | 4 | 0 |
-| `amazonwebservices.amazon-q-vscode` | 2.10.0 | 2,310,695 |  | 252 | 4 | 1 | 1 | 0 | 2 | 8 |
 | `Prisma.prisma-insider` | 31.12.17 | 2,139,643 |  | 161 | 4 | 0 | 0 | 3 | 1 | 0 |
 | `Prisma.prisma` | 31.13.0 | 1,583,385 |  | 161 | 4 | 0 | 0 | 3 | 1 | 0 |
 | `vadimcn.vscode-lldb` | 1.12.3 | 1,412,074 | yes | 75 | 4 | 0 | 0 | 3 | 1 | 0 |
 | `mtxr.sqltools` | 0.28.6 | 1,154,202 |  | 160 | 4 | 0 | 1 | 2 | 1 | 0 |
 | `James-Yu.latex-workshop` | 10.20.0 | 931,094 |  | 122 | 4 | 0 | 0 | 0 | 4 | 0 |
+| `redhat.ansible` | 26.11.0 | 734,108 |  | 229 | 4 | 0 | 0 | 2 | 2 | 9 |
 | `mongodb.mongodb-vscode` | 1.18.3 | 514,183 |  | 215 | 4 | 1 | 0 | 2 | 1 | 9 |
 | `vscjava.vscode-java-test` | 0.47.0 | 28,740,156 |  | 101 | 5 | 0 | 0 | 5 | 0 | 0 |
 | `ms-toolsai.vscode-jupyter-slideshow` | 0.1.6 | 9,310,259 |  | 15 | 5 | 0 | 0 | 0 | 5 | 0 |
@@ -315,7 +313,6 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `cweijan.vscode-office` | 4.2.3 | 2,415,441 |  | 107 | 5 | 0 | 0 | 2 | 3 | 0 |
 | `Continue.continue` | 2.1.0 | 1,798,670 |  | 102 | 5 | 0 | 0 | 0 | 5 | 0 |
 | `coderabbit.coderabbit-vscode` | 0.26.2 | 904,406 |  | 75 | 5 | 0 | 0 | 4 | 1 | 0 |
-| `redhat.ansible` | 26.11.0 | 734,108 |  | 229 | 5 | 0 | 1 | 2 | 2 | 9 |
 | `WallabyJs.console-ninja` | 1.0.549 | 620,136 |  | 5 | 5 | 0 | 0 | 5 | 0 | 0 |
 | `streetsidesoftware.code-spell-checker` | 4.10.0 | 2,270,064 |  | 235 | 6 | 0 | 0 | 0 | 6 | 9 |
 | `firsttris.vscode-jest-runner` | 0.4.151 | 927,481 |  | 40 | 6 | 0 | 0 | 6 | 0 | 0 |
@@ -323,35 +320,35 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `TabNine.tabnine-vscode` | 3.346.8 | 632,189 |  | 130 | 6 | 0 | 0 | 3 | 3 | 0 |
 | `pokey.cursorless` | 1.1.1878 | 591,656 |  | 83 | 6 | 0 | 0 | 0 | 6 | 0 |
 | `devsense.phptools-vscode` | 1.76.19524 | 43,758,154 |  | 235 | 7 | 0 | 0 | 6 | 1 | 9 |
+| `ms-vscode.cmake-tools` | 1.25.10 | 2,453,343 |  | 123 | 7 | 0 | 0 | 6 | 1 | 0 |
 | `SonarSource.sonarlint-vscode` | 6.3.0 | 2,285,845 |  | 225 | 7 | 0 | 0 | 4 | 3 | 9 |
 | `vitest.explorer` | 1.52.2 | 888,838 | yes | 79 | 7 | 0 | 0 | 6 | 1 | 0 |
 | `ms-toolsai.vscode-jupyter-cell-tags` | 0.1.9 | 9,360,257 |  | 22 | 8 | 0 | 0 | 0 | 8 | 0 |
-| `ms-vscode.cmake-tools` | 1.25.10 | 2,453,343 |  | 123 | 8 | 0 | 1 | 6 | 1 | 0 |
 | `Alibaba-Cloud.tongyi-lingma` | 2.6.11 | 925,710 |  | 135 | 8 | 0 | 0 | 5 | 3 | 0 |
 | `RooVeterinaryInc.roo-cline` | 3.54.0 | 2,059,733 |  | 81 | 9 | 0 | 0 | 7 | 2 | 0 |
 | `Shopify.ruby-lsp` | 0.10.8 | 44,908,181 |  | 234 | 10 | 0 | 0 | 9 | 1 | 9 |
 | `qwenlm.qwen-code-vscode-ide-companion` | 0.28.0 | 977,742 |  | 76 | 10 | 1 | 0 | 0 | 9 | 0 |
 | `atlassian.atlascode` | 4.1.205 | 835,989 |  | 221 | 10 | 2 | 1 | 5 | 2 | 8 |
 | `quarto.quarto` | 1.139.0 | 4,871,022 |  | 256 | 11 | 0 | 0 | 2 | 9 | 9 |
+| `posit.publisher` | 2.13.33 | 1,796,333 |  | 85 | 11 | 1 | 0 | 3 | 7 | 0 |
 | `kade.kade` | 4.0.4 | 927,948 |  | 113 | 11 | 0 | 0 | 7 | 4 | 0 |
+| `Oracle.oracle-java` | 27.0.1 | 898,572 |  | 231 | 11 | 0 | 0 | 0 | 11 | 8 |
 | `saoudrizwan.claude-dev` | 4.1.26 | 7,463,060 |  | 86 | 12 | 0 | 0 | 10 | 2 | 0 |
 | `Dart-Code.dart-code` | 3.147.20261109 | 6,283,229 |  | 266 | 12 | 1 | 0 | 9 | 2 | 9 |
-| `posit.publisher` | 2.13.33 | 1,796,333 |  | 85 | 12 | 1 | 1 | 3 | 7 | 0 |
-| `Oracle.oracle-java` | 27.0.1 | 898,572 |  | 231 | 12 | 0 | 1 | 0 | 11 | 8 |
 | `posit.shiny` | 1.5.1 | 3,233,865 |  | 62 | 14 | 0 | 0 | 14 | 0 | 0 |
+| `GitLab.gitlab-workflow` | 7.7.1 | 3,091,208 |  | 253 | 15 | 2 | 2 | 7 | 4 | 9 |
 | `Anthropic.claude-code` | 2.1.327 | 67,710,897 | yes | 110 | 16 | 1 | 0 | 4 | 11 | 0 |
 | `ms-python.python` | 2026.4.0 | 62,908,918 |  | 282 | 16 | 1 | 0 | 8 | 7 | 9 |
-| `GitLab.gitlab-workflow` | 7.7.1 | 3,091,208 |  | 253 | 16 | 2 | 3 | 7 | 4 | 9 |
 | `kilocode.kilo-code` | 7.8.30 | 4,823,564 |  | 124 | 17 | 0 | 0 | 0 | 17 | 0 |
 | `cweijan.vscode-mysql-client2` | 9.0.2 | 1,396,472 |  | 140 | 17 | 1 | 0 | 6 | 10 | 0 |
 | `malloydata.malloy-vscode` | 0.3.1794611227 | 676,595 |  | 206 | 17 | 0 | 0 | 0 | 17 | 9 |
 | `cweijan.vscode-database-client2` | 9.0.2 | 566,811 |  | 140 | 17 | 1 | 0 | 6 | 10 | 0 |
 | `MermaidChart.vscode-mermaid-chart` | 2.8.3 | 2,145,632 |  | 111 | 20 | 1 | 0 | 17 | 2 | 0 |
-| `amazonwebservices.aws-toolkit-vscode` | 4.19.0 | 3,996,764 |  | 286 | 25 | 2 | 1 | 0 | 22 | 8 |
+| `amazonwebservices.aws-toolkit-vscode` | 4.19.0 | 3,996,764 |  | 286 | 24 | 2 | 0 | 0 | 22 | 8 |
 | `GitHub.vscode-pull-request-github` | 0.174.0 | 6,761,099 |  | 147 | 26 | 3 | 3 | 13 | 7 | 0 |
 | `REditorSupport.r` | 3.5.20261116 | 2,352,863 |  | 265 | 26 | 0 | 0 | 0 | 26 | 9 |
+| `eamodio.gitlens` | 2026.11.180409 | 19,530,838 |  | 217 | 30 | 3 | 2 | 17 | 8 | 0 |
 | `ms-toolsai.jupyter` | 2025.9.1 | 11,619,036 |  | 268 | 30 | 0 | 0 | 4 | 26 | 8 |
-| `eamodio.gitlens` | 2026.11.180409 | 19,530,838 |  | 217 | 31 | 3 | 3 | 17 | 8 | 0 |
 
 ## Bundles without a visible API
 
@@ -2581,7 +2578,7 @@ Proposed API or a false hit: class X when real.
 | `workspace.saveAll` | ok | yes | 14 | 115,810,762 |  |
 | `workspace.saveAs` | ok | yes | 0 | 0 |  |
 | `workspace.textDocuments` | ok | yes | 104 | 787,885,720 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, yzhang.markdown-all-in-one |
-| `workspace.updateWorkspaceFolders` | B |  | 16 | 192,384,332 |  |
+| `workspace.updateWorkspaceFolders` | ok | yes | 16 | 192,384,332 |  |
 | `workspace.workspaceFile` | ok | yes | 19 | 213,682,898 | bradlc.vscode-tailwindcss |
 | `workspace.workspaceFolders` | ok | yes | 142 | 1,049,614,597 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscjava.vscode-maven, yzhang.markdown-all-in-one |
 | `WorkspaceConfiguration.get` | ok | yes | 0 | 0 |  |

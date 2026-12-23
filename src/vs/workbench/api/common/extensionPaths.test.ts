@@ -42,6 +42,12 @@ describe("ExtensionPaths", () => {
         expect(paths.findByPath(p("ext", "foo", "lib", "..", "main.js"))).toBe("pub.foo");
     });
 
+    it("a folder called like a drive is an ordinary name", () => {
+        const paths = new ExtensionPaths();
+        paths.add(p("ext", "B:"), "pub.foo");
+        expect(paths.findByPath(p("ext", "b:", "main.js"))).toBeUndefined();
+    });
+
     it("a repeated add of the same root overwrites the id", () => {
         const paths = new ExtensionPaths();
         paths.add(p("ext", "foo"), "pub.old");

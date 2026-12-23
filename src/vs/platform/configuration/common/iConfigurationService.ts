@@ -41,6 +41,13 @@ export interface IConfigurationService {
     reloadConfiguration?(): Promise<void>;
 
     /**
+     * Runs `task` in the queue of {@link updateValue}: somebody else's read-modify-write of a file with settings in it
+     * (the folders of a `.code-workspace`). It must not wait for an `updateValue`. Absent as
+     * {@link reloadConfiguration} is.
+     */
+    queueWrite?(task: () => Promise<void>): Promise<void>;
+
+    /**
      * The folders and the `.code-workspace` file to take the workspace layers from; resolves once they are read and
      * the event has fired. Absent as {@link reloadConfiguration} is.
      */

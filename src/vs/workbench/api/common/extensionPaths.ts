@@ -18,17 +18,17 @@ export class ExtensionPaths {
     }
 
     public add(root: string, id: string): void {
-        const normalized = path.resolve(root);
+        const normalized = normalize(root);
         this.roots.set(normalized, id);
         try {
-            this.roots.set(path.resolve(this.realpath(normalized)), id);
+            this.roots.set(normalize(this.realpath(normalized)), id);
         } catch {
             // The root isn't on disk (a builtin's synthetic path); the name as is suffices.
         }
     }
 
     public findByPath(fsPath: string): string | undefined {
-        let candidate = path.resolve(fsPath);
+        let candidate = normalize(fsPath);
         for (;;) {
             const id = this.roots.get(candidate);
             if (id !== undefined) return id;
@@ -37,4 +37,9 @@ export class ExtensionPaths {
             candidate = parent;
         }
     }
+}
+
+/** On Windows `Uri.fsPath` lowers the drive letter, while Node and the catalog keep it upper. */
+function normalize(p: string): string {
+    return path.resolve(p).replace(/^[A-Z]:/, (drive) => drive.toLowerCase());
 }

@@ -38,8 +38,9 @@
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
 - **Почти готовы к N папкам:** `${workspaceFolder:имя}` в резолвере переменных, сниппеты по папкам,
   `Launch` на папку в отладке, Loaded Scripts, ссылки терминала.
-- **`updateWorkspaceFolders`** — однопапочный срез: итог в одну папку открывается как Open Folder,
-  иначе `false` и тост. Самый крупный пробел API вне webview и lm: 16 расширений, ~192 млн скачиваний.
+- **`updateWorkspaceFolders`** (#1458) — добавить, убрать, заменить и переименовать папки, как в эталоне: в воркспейсе
+  правится файл, из окна папки и пустого окна — вход в безымянный воркспейс; список у расширения меняется сразу
+  ([arch/Extensions.md](../arch/Extensions.md)).
 - **Explorer держит N корней** (#1453): в окне из `.code-workspace` папки — строки верхнего уровня в порядке
   `folders`, подпись — `name`; первые пять раскрыты; у каждого корня свой провайдер (`files.exclude` от своего
   корня, свой вотчер), ключ строки несёт номер корня — вложенные корни независимы; reveal идёт в самый
@@ -51,7 +52,6 @@
 | Где               | Что зашито на одну папку                                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Папки             | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468)                                                               |
-| Жизненный цикл    | `updateWorkspaceFolders` не правит `folders` файла                                                                                                               |
 | Поиск, Quick Open | первая папка; группы результатов поиска — по относительному пути                                                                                                 |
 | Задачи            | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается                                                                                             |
 | Терминал          | одна cwd, команда создания синхронная                                                                                                                            |
@@ -81,7 +81,7 @@
 | E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` — **сделано**                   | #1454               |
 | E    | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As                                          | #1455               |
 | E    | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` — **сделано**                                     | #1456               |
-| F    | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью                                               | #1456               |
+| F    | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью — **сделано**                                 | #1456               |
 | E    | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File — **сделано**                 | #1457               |
 | D    | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано**                                      | #1454               |
 | D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update` — **сделано**            | #1460               |

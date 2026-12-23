@@ -1,12 +1,9 @@
+import * as path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { WorkspaceFileError } from "./workspaceFile.ts";
-import {
-    addStoredFolder,
-    createStoredWorkspace,
-    relocateStoredFolders,
-    removeStoredFolders,
-} from "./workspaceFileFolders.ts";
+import { createStoredWorkspace, relocateStoredFolders, updateStoredFolders } from "./workspaceFileFolders.ts";
 
 const FILE = "/work/project/web.code-workspace";
 
@@ -22,7 +19,12 @@ function foldersOf(content: string): unknown {
     return (JSON.parse(content) as { folders: unknown }).folders;
 }
 
-describe("addStoredFolder", () => {
+/** As Add Folder: last, under its own name. */
+function addStoredFolder(content: string, filePath: string, folder: string): string {
+    return updateStoredFolders(content, filePath, { add: [{ path: folder, name: path.basename(folder) }] });
+}
+
+describe("updateStoredFolders: add", () => {
     it("appends a relative path; comments, other keys and the indentation of the file stay", () => {
         expect(addStoredFolder(CONTENT, FILE, "/work/project/docs/api")).toBe(`// Shared by the team.
 {
@@ -57,11 +59,11 @@ describe("addStoredFolder", () => {
     });
 });
 
-describe("removeStoredFolders", () => {
+describe("updateStoredFolders: remove", () => {
     it("drops every entry of the folder and keeps the rest as written, unusable entries too", () => {
         const content =
             '{ "folders": [{ "path": "a" }, { "name": 1 }, { "uri": "file:///work/project/a" }, { "path": "b", "x": 1 }] }';
-        expect(foldersOf(removeStoredFolders(content, FILE, ["/work/project/a"]))).toEqual([
+        expect(foldersOf(updateStoredFolders(content, FILE, { remove: ["/work/project/a"] }))).toEqual([
             { name: 1 },
             { path: "b", x: 1 },
         ]);
@@ -69,11 +71,55 @@ describe("removeStoredFolders", () => {
 
     it("several at once, down to an empty list", () => {
         const content = '{ "folders": [{ "path": "a" }, { "path": "b" }] }';
-        expect(foldersOf(removeStoredFolders(content, FILE, ["/work/project/b", "/work/project/a"]))).toEqual([]);
+        expect(
+            foldersOf(updateStoredFolders(content, FILE, { remove: ["/work/project/b", "/work/project/a"] })),
+        ).toEqual([]);
     });
 
     it("a folder that isn't in the list leaves the text alone", () => {
-        expect(removeStoredFolders(CONTENT, FILE, ["/work/project/elsewhere"])).toBe(CONTENT);
+        expect(updateStoredFolders(CONTENT, FILE, { remove: ["/work/project/elsewhere"] })).toBe(CONTENT);
+    });
+});
+
+describe("updateStoredFolders: at an index", () => {
+    const folder = (name: string, label = name) => ({ path: `/work/project/${name}`, name: label });
+    const content = '{ "folders": [{ "path": "a" }, { "name": 1 }, { "path": "b" }, { "path": "c" }] }';
+
+    it("before the folder that has the index now; an unusable entry has none", () => {
+        expect(foldersOf(updateStoredFolders(content, FILE, { add: [folder("x"), folder("y")], index: 1 }))).toEqual([
+            { path: "a" },
+            { name: 1 },
+            { path: "x" },
+            { path: "y" },
+            { path: "b" },
+            { path: "c" },
+        ]);
+        expect(foldersOf(updateStoredFolders(content, FILE, { add: [folder("x")], index: 3 }))).toEqual([
+            { path: "a" },
+            { name: 1 },
+            { path: "b" },
+            { path: "c" },
+            { path: "x" },
+        ]);
+    });
+
+    it("the index counts the folders left after the removal", () => {
+        const update = { remove: ["/work/project/a", "/work/project/b"], add: [folder("x", "X")], index: 0 };
+        expect(foldersOf(updateStoredFolders(content, FILE, update))).toEqual([
+            { name: 1 },
+            { name: "X", path: "x" },
+            { path: "c" },
+        ]);
+    });
+
+    it("a folder removed and added at once moves and takes the new name; one that stays is not doubled", () => {
+        const update = { remove: ["/work/project/a"], add: [folder("a", "Front"), folder("b", "B")], index: 2 };
+        expect(foldersOf(updateStoredFolders(content, FILE, update))).toEqual([
+            { name: 1 },
+            { path: "b" },
+            { path: "c" },
+            { name: "Front", path: "a" },
+        ]);
     });
 });
 
@@ -137,7 +183,7 @@ describe("relocateStoredFolders", () => {
 describe("a file that cannot be parsed is refused, not repaired", () => {
     it.each(['{ "folders": [{ "path": "a" } ', '{ "settings": {} }'])("%s", (content) => {
         expect(() => addStoredFolder(content, FILE, "/work/b")).toThrow(WorkspaceFileError);
-        expect(() => removeStoredFolders(content, FILE, ["/work/project/a"])).toThrow(WorkspaceFileError);
+        expect(() => updateStoredFolders(content, FILE, { remove: ["/work/project/a"] })).toThrow(WorkspaceFileError);
         expect(() => relocateStoredFolders(content, FILE, "/w.code-workspace", false)).toThrow(WorkspaceFileError);
     });
 });

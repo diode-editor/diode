@@ -1879,10 +1879,17 @@ export function parseWireSaveDialogResult(raw: unknown): IWireSaveDialogResult {
     return { uri: typeof uri === "string" ? uri : null };
 }
 
-/** Upstream checks have already passed; `folders` is the resulting `fsPath` set, the host opens it only if there is a single folder. */
+export interface IWireWorkspaceFolderToAdd {
+    readonly uri: string;
+    readonly name: string;
+}
+
+/** Upstream `$updateWorkspaceFolders`; its checks have already passed. */
 export interface IWireUpdateWorkspaceFolders {
     readonly extensionId: string | null;
-    readonly folders: readonly string[];
+    readonly index: number;
+    readonly deleteCount: number;
+    readonly foldersToAdd: readonly IWireWorkspaceFolderToAdd[];
 }
 
 // A message with buttons is a request: it waits for a choice. There is no prompt address:
