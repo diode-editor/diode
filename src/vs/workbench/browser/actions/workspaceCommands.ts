@@ -8,7 +8,10 @@ import type { QuickPickItem } from "../../common/quickPickItem.ts";
 import { QuickInputServiceDIToken } from "../parts/quickinput/quickInputService.ts";
 
 /** Asks for a workspace folder, also when there is only one (upstream); `undefined` when cancelled or without folders. */
-export async function pickWorkspaceFolder(accessor: ServiceAccessor): Promise<IWorkspaceFolder | undefined> {
+export async function pickWorkspaceFolder(
+    accessor: ServiceAccessor,
+    placeholder = "Select workspace folder",
+): Promise<IWorkspaceFolder | undefined> {
     const workspace = accessor.get(IWorkspaceContextServiceDIToken);
     const { folders } = workspace.getWorkspace();
     if (folders.length === 0) return undefined;
@@ -19,7 +22,7 @@ export async function pickWorkspaceFolder(accessor: ServiceAccessor): Promise<IW
     });
     const picked = await accessor
         .get(QuickInputServiceDIToken)
-        .quickPick({ placeholder: "Select workspace folder", items, matchOnDescription: true });
+        .quickPick({ placeholder, items, matchOnDescription: true });
     return folders.find((_, index) => items[index] === picked);
 }
 
@@ -28,5 +31,5 @@ export const pickWorkspaceFolderAction: CommandAction = {
     id: "_workbench.pickWorkspaceFolder",
     title: "Select workspace folder",
     menus: HIDDEN_FROM_PALETTE,
-    run: pickWorkspaceFolder,
+    run: (accessor) => pickWorkspaceFolder(accessor),
 };

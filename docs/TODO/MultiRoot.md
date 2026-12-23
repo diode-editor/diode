@@ -12,7 +12,7 @@
   `diode web.code-workspace`, Open Workspace from File, идентичность по пути файла, слои настроек
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Воркспейс без папок — состояние
   `workspace` с приветствием в Explorer; папки нет на диске — окно открывается. `getWorkspaceFolder` ядра отдаёт
-  самую глубокую папку; context key `workspaceFolderCount`. Терминал и задачи — пока у первой.
+  самую глубокую папку; context key `workspaceFolderCount`. Задачи — пока у первой.
 - **Настройки каждой папки в ядре** (#1460) — у каждой папки свой слой `.diode/settings.json` с разделами `tasks` и
   `launch`; чтение, запись и событие выбирают его ресурсом
   ([arch/Configuration.md](../arch/Configuration.md#настройки-каждой-папки)). Редактор, сохранение, Explorer и вотчер
@@ -40,6 +40,8 @@
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
 - **Quick Open по всем папкам** (#1464) — один индекс на все папки со своими настройками, `web/index` сужает до папки
   ([arch/workbench/QuickInput.md](../arch/workbench/QuickInput.md#поиск-файлов-quick-open-вне-процесса-редактора)).
+- **Папка нового терминала** (#1466) — Create New Terminal, `+` и создание с профилем спрашивают папку; без вопроса —
+  первая ([arch/workbench/Terminal.md](../arch/workbench/Terminal.md)).
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
@@ -60,7 +62,6 @@
 | -------------- | --------------------------------------------------------------------------------------------------------- |
 | Папки          | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468)        |
 | Задачи         | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается                                      |
-| Терминал       | одна cwd, команда создания синхронная                                                                     |
 | API            | `asRelativePath` не ставит префикс папки по умолчанию; строковый `createFileSystemWatcher` — первая папка |
 | Source Control | один репозиторий на окно — от расширения и провода до поля коммита; берётся только первая папка           |
 
@@ -94,7 +95,7 @@
 | C    | [#1463](https://github.com/diode-editor/diode/issues/1463) | поиск по всем папкам — **сделано**                                               | #1460               |
 | C    | [#1464](https://github.com/diode-editor/diode/issues/1464) | Quick Open по всем папкам — **сделано**                                          | #1460, #1462        |
 | H    | [#1465](https://github.com/diode-editor/diode/issues/1465) | задачи папок и файла воркспейса                                                  | #1460, #1462        |
-| H    | [#1466](https://github.com/diode-editor/diode/issues/1466) | папка нового терминала                                                           | #1462               |
+| H    | [#1466](https://github.com/diode-editor/diode/issues/1466) | папка нового терминала — **сделано**                                             | #1462               |
 | H    | [#1467](https://github.com/diode-editor/diode/issues/1467) | отладка по папкам                                                                | #1465               |
 | F    | [#1468](https://github.com/diode-editor/diode/issues/1468) | `asRelativePath`, `getWorkspaceFolder`, watcher                                  | #1454               |
 | G    | [#1469](https://github.com/diode-editor/diode/issues/1469) | Source Control: первая папка с репозиторием                                      | #1455               |

@@ -11,12 +11,14 @@ import {
     type IProductIconService,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { resolveTabTarget } from "../../../browser/actions/editorTabTarget.ts";
 import {
     editorTabTargetArg,
     type EditorTitleMenuContext,
     viewMenuVisible,
 } from "../../../browser/actions/menuContexts.ts";
+import { pickWorkspaceFolder } from "../../../browser/actions/workspaceCommands.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import { WorkbenchContextKeysDIToken } from "../../../browser/workbenchContextKeys.ts";
@@ -110,21 +112,37 @@ export const newTerminalAction: CommandAction = {
         { menuId: MenuId.MenubarTerminalMenu, group: "1_create", order: 1 },
     ],
     run(accessor) {
-        createTerminal(accessor);
+        return inPickedFolder(accessor, (cwd) => {
+            createTerminal(accessor, cwd);
+        });
     },
 };
 
 /**
- * Upstream `createTerminal()` + reveal: in the default location, active and focused. The focus change refreshes the
- * context keys.
+ * Upstream `pickTerminalCwd`: a window with several folders asks where the terminal starts, and a cancelled picker
+ * creates nothing. With one folder or none `create` runs at once, without a cwd: the service knows the default.
  */
-export function createTerminal(accessor: ServiceAccessor): ITerminalInstance {
+function inPickedFolder(
+    accessor: ServiceAccessor,
+    create: (cwd: string | undefined) => void | Promise<void>,
+): void | Promise<void> {
+    if (accessor.get(IWorkspaceContextServiceDIToken).getWorkspace().folders.length <= 1) return create(undefined);
+    return pickWorkspaceFolder(accessor, "Select current working directory for new terminal").then((folder) =>
+        folder === undefined ? undefined : create(folder.uri.fsPath),
+    );
+}
+
+/**
+ * Upstream `createTerminal()` + reveal: in the default location, active and focused. The focus change refreshes the
+ * context keys. Never asks for the folder: without `cwd` it is the first one.
+ */
+export function createTerminal(accessor: ServiceAccessor, cwd?: string): ITerminalInstance {
     let instance: ITerminalInstance;
     if (accessor.get(IConfigurationServiceDIToken).get("terminal.integrated.defaultLocation") === "editor") {
-        instance = accessor.get(TerminalEditorServiceDIToken).createTerminal();
+        instance = accessor.get(TerminalEditorServiceDIToken).createTerminal({ cwd });
     } else {
         showTerminalView(accessor);
-        instance = accessor.get(TerminalServiceDIToken).newTerminal();
+        instance = accessor.get(TerminalServiceDIToken).newTerminal({ cwd });
     }
     return instance;
 }
@@ -144,53 +162,56 @@ function profileLabel(icons: IProductIconService, icon: string | undefined, titl
 export const newWithProfileAction: CommandAction = {
     id: "workbench.action.terminal.newWithProfile",
     title: "Terminal: Create New Terminal (With Profile)",
-    async run(accessor) {
-        const icons = accessor.get(ProductIconServiceDIToken);
-        const profiles = accessor.get(TerminalProfileServiceDIToken);
-        const shell = accessor.get(DefaultShellResolverDIToken)();
-        const contributed = [...profiles.contributedProfiles].sort((a, b) => a.title.localeCompare(b.title));
-        const shellItem: QuickPickItem = {
-            label: profileLabel(icons, undefined, basename(shell)),
-            description: shell,
-            hint: "profiles",
-        };
-        const contributedItems = new Map<QuickPickItem, IExtensionTerminalProfile>(
-            contributed.map((profile, index) => [
-                {
-                    label: profileLabel(icons, profile.icon, profile.title),
-                    ...(index === 0 ? { hint: "contributed" } : {}),
-                },
-                profile,
-            ]),
-        );
-        const picked = await accessor.get(QuickInputServiceDIToken).quickPick({
-            placeholder: "Select the terminal profile to create",
-            items: [shellItem, ...contributedItems.keys()],
-        });
-        if (picked === undefined) return;
-        const profile = contributedItems.get(picked);
-        if (profile === undefined) {
-            newTerminalAction.run(accessor);
-            return;
-        }
-        const editor =
-            accessor.get(IConfigurationServiceDIToken).get("terminal.integrated.defaultLocation") === "editor";
-        try {
-            await profiles.createContributedTerminalProfile(profile, editor ? "editor" : "panel");
-        } catch (error) {
-            // Both the service and the RPC reject with an `Error`.
-            accessor.get(NotificationServiceDIToken).show({
-                severity: "error",
-                message: (error as Error).message,
-                modal: false,
-                items: [],
-            });
-            return;
-        }
-        // The focus change (the panel's terminal, or the new editor tab) refreshes the keys.
-        if (!editor) showPanel(accessor);
+    run(accessor) {
+        return inPickedFolder(accessor, (cwd) => createWithProfile(accessor, cwd));
     },
 };
+
+async function createWithProfile(accessor: ServiceAccessor, cwd: string | undefined): Promise<void> {
+    const icons = accessor.get(ProductIconServiceDIToken);
+    const profiles = accessor.get(TerminalProfileServiceDIToken);
+    const shell = accessor.get(DefaultShellResolverDIToken)();
+    const contributed = [...profiles.contributedProfiles].sort((a, b) => a.title.localeCompare(b.title));
+    const shellItem: QuickPickItem = {
+        label: profileLabel(icons, undefined, basename(shell)),
+        description: shell,
+        hint: "profiles",
+    };
+    const contributedItems = new Map<QuickPickItem, IExtensionTerminalProfile>(
+        contributed.map((profile, index) => [
+            {
+                label: profileLabel(icons, profile.icon, profile.title),
+                ...(index === 0 ? { hint: "contributed" } : {}),
+            },
+            profile,
+        ]),
+    );
+    const picked = await accessor.get(QuickInputServiceDIToken).quickPick({
+        placeholder: "Select the terminal profile to create",
+        items: [shellItem, ...contributedItems.keys()],
+    });
+    if (picked === undefined) return;
+    const profile = contributedItems.get(picked);
+    if (profile === undefined) {
+        createTerminal(accessor, cwd);
+        return;
+    }
+    const editor = accessor.get(IConfigurationServiceDIToken).get("terminal.integrated.defaultLocation") === "editor";
+    try {
+        await profiles.createContributedTerminalProfile(profile, editor ? "editor" : "panel", cwd);
+    } catch (error) {
+        // Both the service and the RPC reject with an `Error`.
+        accessor.get(NotificationServiceDIToken).show({
+            severity: "error",
+            message: (error as Error).message,
+            modal: false,
+            items: [],
+        });
+        return;
+    }
+    // The focus change (the panel's terminal, or the new editor tab) refreshes the keys.
+    if (!editor) showPanel(accessor);
+}
 
 export const createTerminalEditorAction: CommandAction = {
     id: "workbench.action.createTerminalEditor",
@@ -418,7 +439,7 @@ async function pickTerminal(accessor: ServiceAccessor): Promise<void> {
     if (picked === undefined) return;
     const index = items.indexOf(picked);
     if (index === instances.length) {
-        newTerminalAction.run(accessor);
+        await newTerminalAction.run(accessor);
         return;
     }
     terminal.setActiveInstance(instances[index].id);

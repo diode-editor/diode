@@ -71,6 +71,18 @@ describe("terminal.createContributedProfile — the host asks for the profile's 
         expect(opened).toStrictEqual([{ columns: 40, rows: 10 }]);
     });
 
+    it("the picked folder is the cwd of a shell profile without its own", async () => {
+        const { ns, sent, stub } = setup();
+        ns.registerProfileProvider("plain", provider(new TerminalProfile({ name: "Plain" })));
+        ns.registerProfileProvider("own", provider(new TerminalProfile({ name: "Own", cwd: "/own" })));
+        for (const id of ["plain", "own"])
+            await stub.callRequest("terminal.createContributedProfile", { id, location: 1, cwd: "/work/api" });
+        expect(sent("terminal.create")).toStrictEqual([
+            { extHostId: 1, name: "Plain", cwd: "/work/api", location: 1 },
+            { extHostId: 2, name: "Own", cwd: "/own", location: 1 },
+        ]);
+    });
+
     it("bare options in place of a TerminalProfile are taken as its options, as upstream", async () => {
         const { ns, sent, create } = setup();
         ns.registerProfileProvider("bare", provider({ name: "Bare" } as unknown as vscode.TerminalProfile));

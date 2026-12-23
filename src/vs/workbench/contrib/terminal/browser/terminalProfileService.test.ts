@@ -39,8 +39,8 @@ describe("TerminalProfileService.createContributedTerminalProfile", () => {
         const service = new TerminalProfileService();
         const create = vi.fn(() => Promise.resolve());
         service.registerProvider("debug", create);
-        await service.createContributedTerminalProfile(PROFILE, "panel");
-        expect(create).toHaveBeenCalledWith("panel");
+        await service.createContributedTerminalProfile(PROFILE, "panel", "/work/api");
+        expect(create).toHaveBeenCalledWith("panel", "/work/api");
     });
 
     it("a provider of another id does not answer; the rejection names the id", async () => {
