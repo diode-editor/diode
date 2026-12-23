@@ -396,6 +396,16 @@ describe("SearchComponent: several workspace folders", () => {
             expect(t.contextKeys.get("hasSearchResult")).toBe(false);
         });
 
+        it("the last searched folder is removed after the search: its answer goes too", async () => {
+            const t = make([WEB]);
+            t.type(0, "foo");
+            t.search.last.finish();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(t.count()).toBe("No results");
+            t.setFolders([API]);
+            expect(t.count()).toBe("");
+        });
+
         it("a finished search stays finished: its answer is not turned back into a running one", async () => {
             const t = make([WEB, API]);
             t.type(0, "foo");

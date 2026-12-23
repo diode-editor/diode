@@ -208,9 +208,14 @@ describe.skipIf(process.platform === "win32")("TextSearchService: against a fake
             const bad = { ...QUERY, folder: path.join(dir, "bad") };
             prepare(bad.folder);
             service = new TextSearchService(perFolderRg());
-            const complete = await service.search([bad, good], () => undefined).complete;
-            expect(complete.matchCount).toBe(1);
-            expect(complete.error).toContain("spawn");
+            for (const queries of [
+                [bad, good],
+                [good, bad],
+            ]) {
+                const complete = await service.search(queries, () => undefined).complete;
+                expect(complete.matchCount).toBe(1);
+                expect(complete.error).toContain("spawn");
+            }
         });
 
         it("no folders or an invalid regex: completes at once, rg is not started", async () => {

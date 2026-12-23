@@ -308,7 +308,6 @@ export class SearchComponent extends Component implements IContextKeyContributor
     public collapseDeepestLevel(): void {
         const anyMatchVisible = [...this.rowMeta].some(([id, meta]) => meta?.kind === "match" && this.isRowVisible(id));
         for (const [id, meta] of this.rowMeta) {
-            if (meta?.kind === "match") continue;
             if (anyMatchVisible && meta?.kind !== "file") continue; // stage 1: files only
             this.results.setCollapsed(id, true);
         }
