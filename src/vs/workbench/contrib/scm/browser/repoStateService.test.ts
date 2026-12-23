@@ -13,6 +13,7 @@ function setup(): { service: ScmRepoStateService; commands: CommandRegistry; con
 }
 
 const STATE = {
+    root: "/repo",
     branch: "main",
     detached: false,
     upstream: "origin/main",
@@ -80,7 +81,7 @@ describe("ScmRepoStateService", () => {
         commands.execute(PUBLISH_REPO_STATE_COMMAND, null);
         expect(changed).toHaveBeenCalledTimes(2);
         expect(service.hasRepository).toBe(false);
-        expect(service.state.branch).toBeNull();
+        expect(service.state).toMatchObject({ root: null, branch: null });
         expect(contextKeys.get("gitHasRepo")).toBe(false);
         expect(contextKeys.get("gitHasRemotes")).toBe(false);
     });
@@ -97,6 +98,7 @@ describe("ScmRepoStateService", () => {
         for (const garbage of [
             undefined,
             42,
+            { ...STATE, root: undefined },
             { ...STATE, detached: "no" },
             { ...STATE, ahead: "1" },
             { ...STATE, branch: 5 },

@@ -68,6 +68,7 @@ import {
     TabSwitcherComponent,
     TabSwitcherComponentDIToken,
 } from "../../workbench/browser/parts/editor/tabSwitcherComponent.ts";
+import { TextEditorPane } from "../../workbench/browser/parts/editor/textEditorPane.ts";
 import {
     NotificationsComponent,
     NotificationsComponentDIToken,
@@ -1036,6 +1037,11 @@ export const workbenchModule: ContainerModule = (container) => {
                 const editor = editors.getActiveEditor();
                 return editor !== null && !editor.detached ? editor : null;
             },
+            getVisibleEditors: () =>
+                container
+                    .get(EditorGroupsServiceDIToken)
+                    .groups.map((group) => group.activePane)
+                    .filter((pane) => pane instanceof TextEditorPane),
             onActiveEditorChanged: (listener) => editors.onActiveEditorChanged(listener),
         };
     });

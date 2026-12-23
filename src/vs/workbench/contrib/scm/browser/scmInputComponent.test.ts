@@ -64,6 +64,7 @@ function fakeState(): { service: IStateService; stored: Map<string, unknown> } {
 }
 
 const REPO_STATE = {
+    root: "/repo",
     branch: "main",
     detached: false,
     // `null` is a branch without upstream (git.publish); the type must allow it.

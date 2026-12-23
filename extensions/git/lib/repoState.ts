@@ -1,5 +1,7 @@
 /** Payload `diode.scm.publishRepoState`. */
 export interface IRepoStatePayload {
+    /** Tells one repository from another: the core returns it with an operation. */
+    readonly root: string;
     /** null for a detached or unborn HEAD. */
     readonly branch: string | null;
     readonly detached: boolean;
