@@ -549,7 +549,7 @@ export class SearchComponent extends Component implements IContextKeyContributor
             folders,
         );
         if ("unknownFolder" in resolved) {
-            this.setCountText(`Workspace folder does not exist: ${resolved.unknownFolder}`);
+            this.countLabel.setText(`Workspace folder does not exist: ${resolved.unknownFolder}`);
             return;
         }
 
@@ -587,7 +587,7 @@ export class SearchComponent extends Component implements IContextKeyContributor
         // Nothing of the search is left, neither its results nor its answer "No results".
         this.latestSearch.start();
         this.handle?.cancel();
-        this.setCountText("");
+        this.countLabel.setText("");
     }
 
     private onResult(match: IFileMatch): void {
@@ -789,12 +789,7 @@ export class SearchComponent extends Component implements IContextKeyContributor
     }
 
     private updateCount(searching: boolean): void {
-        this.setCountText(this.countText(searching));
-    }
-
-    private setCountText(text: string): void {
-        this.countLabel.setText(text);
-        this.countLabel.markDirty();
+        this.countLabel.setText(this.countText(searching));
     }
 
     private countText(searching: boolean): string {
