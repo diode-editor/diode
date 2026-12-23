@@ -1045,12 +1045,13 @@ function inlayHintFrom(raw: unknown, range: IRange, cacheId: WireInlayHintCacheI
         paddingLeft?: unknown;
         paddingRight?: unknown;
     };
-    const details = serializeInlayHintDetails(raw);
     const line = hint.position?.line;
     const character = hint.position?.character;
-    if (details === null || !isFiniteNumber(line) || !isFiniteNumber(character)) return null;
+    if (!isFiniteNumber(line) || !isFiniteNumber(character)) return null;
     const position = createPosition(line, character);
     if (comparePositions(position, range.start) < 0 || comparePositions(position, range.end) > 0) return null;
+    const details = serializeInlayHintDetails(raw);
+    if (details === null) return null;
     return {
         cacheId,
         position,

@@ -1,22 +1,16 @@
 import { Emitter } from "../../../../base/common/event.ts";
 import { type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
-import type { MarkdownTrust } from "../../../../platform/hover/common/markdownPlainText.ts";
+import type { IMarkdownTooltip } from "../../../../platform/hover/common/markdownPlainText.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IStateService } from "../../../../platform/state/common/iStateService.ts";
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
 import { STATUS_BAR_HIDDEN_STATE } from "../../../common/stateKeys.ts";
 
-/** `vscode.MarkdownString` as the status bar keeps it: the popup strips the markup but the links, as the editor hover does. */
-export interface IStatusBarMarkdownTooltip {
-    readonly value: string;
-    /** Which `command:` links the popup lets a click run. */
-    readonly isTrusted?: MarkdownTrust;
-    /** `$(name)` is drawn as an icon; without it the markup stays literal. */
-    readonly supportThemeIcons?: boolean;
-}
-
-/** Upstream `IStatusbarEntry.tooltip`: a string is shown literally. */
-export type StatusBarTooltip = string | IStatusBarMarkdownTooltip;
+/**
+ * Upstream `IStatusbarEntry.tooltip`: a string is shown literally, of a markdown the popup strips the markup but the
+ * links, as the editor hover does.
+ */
+export type StatusBarTooltip = string | IMarkdownTooltip;
 
 export type StatusBarEntryKind = "error" | "warning";
 

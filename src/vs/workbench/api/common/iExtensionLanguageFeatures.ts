@@ -42,7 +42,11 @@ import type {
     IOnTypeFormattingRequest,
 } from "../../../editor/common/languages/iFormattingSource.ts";
 import type { ICoreHover, IHoverRequest } from "../../../editor/common/languages/iHoverSource.ts";
-import type { IInlayHintsRequest, InlayHint, InlayHintDetails } from "../../../editor/common/languages/iInlayHintsSource.ts";
+import type {
+    IInlayHintsRequest,
+    InlayHint,
+    InlayHintDetails,
+} from "../../../editor/common/languages/iInlayHintsSource.ts";
 import type {
     ICoreInlineCompletionItem,
     IInlineCompletionRequest,

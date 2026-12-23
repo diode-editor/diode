@@ -68,8 +68,9 @@ describe("loggingRequest", () => {
 
 describe("DEFAULT_REQUEST_TIMEOUTS", () => {
     // Intentionally absent, they wait without a deadline as upstream: `languages.provideCompletionItems`,
-    // `languages.provideInlayHints`, `languages.provideCodeLenses`, `languages.resolveCodeLens`, on type formatting, the
-    // navigation the user asked for: definition and its kin, references, call and type hierarchy; document colors and links.
+    // `languages.provideInlayHints`, `languages.resolveInlayHint`, `languages.provideCodeLenses`,
+    // `languages.resolveCodeLens`, on type formatting, the navigation the user asked for: definition and its
+    // kin, references, call and type hierarchy; document colors and links.
     it("per-method wire deadlines match the previous host option defaults", () => {
         expect(DEFAULT_REQUEST_TIMEOUTS).toEqual({
             "workspace.willSaveTextDocument": 1500,

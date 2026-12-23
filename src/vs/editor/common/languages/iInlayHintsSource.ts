@@ -1,6 +1,6 @@
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import type { Event } from "../../../base/common/event.ts";
-import type { MarkdownTrust } from "../../../platform/hover/common/markdownPlainText.ts";
+import type { IMarkdownTooltip } from "../../../platform/hover/common/markdownPlainText.ts";
 import type { IPosition } from "../core/iPosition.ts";
 import type { IRange } from "../core/iRange.ts";
 import type { ITextEdit } from "../core/iTextEdit.ts";
@@ -16,9 +16,7 @@ export enum InlayHintKind {
 }
 
 /** upstream `string | IMarkdownString`: a string is shown literally. */
-export type InlayHintTooltip =
-    | string
-    | { readonly value: string; readonly isTrusted?: MarkdownTrust; readonly supportThemeIcons?: boolean };
+export type InlayHintTooltip = string | IMarkdownTooltip;
 
 /**
  * upstream `languages.InlayHintLabelPart`. `tooltip`, `location` and `command` are carried, not used yet:

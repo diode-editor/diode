@@ -106,7 +106,6 @@ import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import type { IEnvironmentVariableCollectionStore } from "../../../../platform/terminal/common/environmentVariable.ts";
 import type { IProductIconService } from "../../../../platform/theme/common/productIconService.ts";
 import type { HostRpc } from "../../../api/common/extHostProtocol.ts";
-import type { IExtensionInlayHintList } from "../../../api/common/iExtensionLanguageFeatures.ts";
 import type { ICommandService } from "../../../api/common/iCommandService.ts";
 import type { IDocumentSyncSource, IDocumentSyncTarget } from "../../../api/common/iDocumentSyncTarget.ts";
 import {
@@ -118,6 +117,7 @@ import type { IEditorOptionsService } from "../../../api/common/iEditorOptionsSe
 import type { IExtensionAuthenticationSink } from "../../../api/common/iExtensionAuthenticationSink.ts";
 import type { IExtensionDebugSink } from "../../../api/common/iExtensionDebugSink.ts";
 import { type IExtensionFileWatcher, NULL_EXTENSION_FILE_WATCHER } from "../../../api/common/iExtensionFileWatcher.ts";
+import type { IExtensionInlayHintList } from "../../../api/common/iExtensionLanguageFeatures.ts";
 import type { IExtensionTaskSink } from "../../../api/common/iExtensionTaskSink.ts";
 import type { IExtensionTestingSink } from "../../../api/common/iExtensionTestingSink.ts";
 import type { IExtensionTreeViewsSink } from "../../../api/common/iExtensionTreeViewsSink.ts";

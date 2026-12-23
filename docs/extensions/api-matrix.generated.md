@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 285 |
+| test | 291 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1167,19 +1167,19 @@ Proposed API or a false hit: class X when real.
 | `InlayHint.paddingLeft` | ok | yes | 0 | 0 |  |
 | `InlayHint.paddingRight` | ok | yes | 0 | 0 |  |
 | `InlayHint.position` | ok | yes | 0 | 0 |  |
-| `InlayHint.textEdits` | B |  | 0 | 0 |  |
-| `InlayHint.tooltip` | B |  | 0 | 0 |  |
+| `InlayHint.textEdits` | B | yes | 0 | 0 |  |
+| `InlayHint.tooltip` | B | yes | 0 | 0 |  |
 | `InlayHintKind` | ok | yes | 0 | 0 |  |
 | `InlayHintKind.Parameter` | ok | yes | 1 | 31,987,099 |  |
 | `InlayHintKind.Type` | ok | yes | 2 | 76,500,562 |  |
 | `InlayHintLabelPart` | ok | yes | 71 | 569,174,115 |  |
-| `InlayHintLabelPart.command` | B |  | 0 | 0 |  |
-| `InlayHintLabelPart.location` | B |  | 0 | 0 |  |
-| `InlayHintLabelPart.tooltip` | B |  | 0 | 0 |  |
+| `InlayHintLabelPart.command` | B | yes | 0 | 0 |  |
+| `InlayHintLabelPart.location` | B | yes | 0 | 0 |  |
+| `InlayHintLabelPart.tooltip` | B | yes | 0 | 0 |  |
 | `InlayHintLabelPart.value` | ok | yes | 0 | 0 |  |
 | `InlayHintsProvider.onDidChangeInlayHints` | ok | yes | 0 | 0 |  |
 | `InlayHintsProvider.provideInlayHints` | ok | yes | 0 | 0 |  |
-| `InlayHintsProvider.resolveInlayHint` | B |  | 0 | 0 |  |
+| `InlayHintsProvider.resolveInlayHint` | B | yes | 0 | 0 |  |
 | `InlineCompletionContext.selectedCompletionInfo` | B |  | 0 | 0 |  |
 | `InlineCompletionContext.triggerKind` | ok |  | 0 | 0 |  |
 | `InlineCompletionItem` | ok |  | 66 | 517,919,735 |  |

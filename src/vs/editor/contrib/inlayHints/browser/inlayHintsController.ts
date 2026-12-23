@@ -63,6 +63,11 @@ export interface IInlayHintsViewport {
     readonly onDidChangeVisibleRange: Event<void>;
 }
 
+interface IAnswer {
+    readonly list: InlayHintList;
+    readonly items: readonly InlayHintItem[];
+}
+
 interface IDecorator {
     readonly id: string;
     readonly item: InlayHintItem;
@@ -166,7 +171,7 @@ export class InlayHintsController extends Disposable {
             dispose: () => {
                 this.stop();
                 // Stryker disable next-line ArrayDeclaration: only the decorations of the closing editor are dropped here, nothing paints after
-                this.replaceHints([], []);
+                this.replaceHints([]);
             },
         });
         this.update();
@@ -196,7 +201,7 @@ export class InlayHintsController extends Disposable {
     private update(): void {
         this.stop();
         if (!this.options.enabled || !this.registry.has(this.model)) {
-            this.replaceHints([], []);
+            this.replaceHints([]);
             return;
         }
         this.session.add(
@@ -272,19 +277,15 @@ export class InlayHintsController extends Disposable {
             }),
         );
         const received = answers.filter((answer) => answer !== null);
-        const lists = received.map(({ list }) => list);
         // Superseded, stopped, or the text moved under the answer (an edit cancels the request): whoever did that has
         // scheduled the next one.
         if (request.token.isCancellationRequested) {
-            for (const list of lists) disposeList(list);
+            for (const { list } of received) disposeList(list);
             return;
         }
         this.request = null;
         inlayHintsDebounce.update(this.model.uri.toString(), sw.elapsed());
-        this.replaceHints(
-            received.flatMap(({ items }) => items),
-            lists,
-        );
+        this.replaceHints(received);
     }
 
     private stop(): void {
@@ -296,9 +297,10 @@ export class InlayHintsController extends Disposable {
     }
 
     /** Sorted by position, a stable sort: at one offset the provider order stays. The limit keeps the first hints. */
-    private replaceHints(items: readonly InlayHintItem[], lists: readonly InlayHintList[]): void {
+    private replaceHints(answers: readonly IAnswer[]): void {
         const document = this.model.document;
-        const shown = items
+        const shown = answers
+            .flatMap(({ items }) => items)
             .filter(
                 ({ hint }) =>
                     hint.position.line >= 0 &&
@@ -329,7 +331,7 @@ export class InlayHintsController extends Disposable {
         );
         this.decorators = ids.map((id, i) => ({ id, item: shown[i].item, graphemes: shown[i].graphemes }));
         for (const list of this.lists) disposeList(list);
-        this.lists = lists;
+        this.lists = answers.map(({ list }) => list);
         this.publish();
     }
 

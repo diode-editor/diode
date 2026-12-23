@@ -35,6 +35,7 @@ import { CallHierarchySessions } from "./extHostCallHierarchy.ts";
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
 import { createSetLanguageConfiguration } from "./extHostLanguageConfiguration.ts";
 import { createLanguageStatusItemFactory } from "./extHostLanguageStatus.ts";
+import { ProviderSessions } from "./extHostProviderSessions.ts";
 import { DocumentRangeSemanticTokensAdapter, DocumentSemanticTokensAdapter } from "./extHostSemanticTokens.ts";
 import {
     documentLinkTarget,
@@ -185,14 +186,14 @@ export interface IInlayHintsRegistration {
     readonly selector: vscode.DocumentSelector;
     readonly provider: vscode.InlayHintsProvider;
     /** Upstream `InlayHintsAdapter._cache`: the original hints of an answer until the core releases it. */
-    readonly sessions: Map<number, (vscode.InlayHint | null | undefined)[]>;
+    readonly sessions: ProviderSessions<vscode.InlayHint>;
 }
 
 export interface ICodeLensRegistration {
     readonly selector: vscode.DocumentSelector;
     readonly provider: vscode.CodeLensProvider;
     /** Upstream `CodeLensAdapter._cache`: the original lenses of an answer until the core releases it. */
-    readonly sessions: Map<number, (vscode.CodeLens | null | undefined)[]>;
+    readonly sessions: ProviderSessions<vscode.CodeLens>;
 }
 
 export interface IDocumentSemanticTokensRegistration {
@@ -526,8 +527,6 @@ export function createLanguagesNamespace(
     const inlayHintsProviders = new Map<number, Owned<IInlayHintsRegistration>>();
     const inlineValuesProviders = new Map<number, Owned<IInlineValuesRegistration>>();
     const codeLensProviders = new Map<number, Owned<ICodeLensRegistration>>();
-    let nextCodeLensSession = 1;
-    let nextInlayHintsSession = 1;
     const semanticTokensProviders = new Map<number, Owned<IDocumentSemanticTokensRegistration>>();
     const rangeSemanticTokensProviders = new Map<number, Owned<IRangeSemanticTokensRegistration>>();
     let nextProviderHandle = 0;
@@ -1072,24 +1071,14 @@ export function createLanguagesNamespace(
                 return null;
             }
             if (!Array.isArray(answer) || cancellation.isCancellationRequested) return null;
-            const originals = (answer as (vscode.InlayHint | null | undefined)[]).slice();
-            // Stryker disable next-line UpdateOperator: any ids that differ will do
-            const cacheId = nextInlayHintsSession++;
+            const originals = answer as (vscode.InlayHint | null | undefined)[];
+            const cacheId = reg.sessions.add(originals);
             const hints = serializeInlayHints(originals, p.range, cacheId);
-            if (hints.length === 0) return null;
-            reg.sessions.set(cacheId, originals);
-            return { cacheId, hints };
+            if (hints.length > 0) return { cacheId, hints };
+            reg.sessions.release(cacheId);
+            return null;
         },
     );
-
-    function findInlayHint(p: Partial<IWireInlayHintAddress>) {
-        const [session, index] = p.cacheId ?? [-1, -1];
-        const reg = inlayHintsProviders.get(p.handle ?? -1);
-        const originals = reg?.sessions.get(session);
-        const hint = originals?.[index] ?? null;
-        if (reg === undefined || originals === undefined || hint === null) return null;
-        return { reg, session, index, originals, hint };
-    }
 
     /**
      * Upstream `InlayHintsAdapter.resolveInlayHint`. What it answers replaces the original: the commands of its parts
@@ -1098,35 +1087,36 @@ export function createLanguagesNamespace(
     rpc.handleRequest(
         "languages.resolveInlayHint",
         async (params, cancellation): Promise<IWireInlayHintDetails | null> => {
-            const found = findInlayHint(params);
-            if (found === null) return null;
-            const { reg, session, index, originals, hint } = found;
-            let resolved: vscode.InlayHint | null | undefined;
+            const p: Received<IWireInlayHintAddress, "cacheId"> = params;
+            const reg = inlayHintsProviders.get(p.handle ?? -1);
+            const hint = reg?.sessions.find(p.cacheId) ?? null;
+            if (reg === undefined || hint === null) return null;
+            let resolved: vscode.InlayHint;
             try {
-                resolved = await callWithVscodeToken(cancellation, (token) =>
+                // An answer that is no hint, nothing included, has no details below and never replaces the original.
+                resolved = (await callWithVscodeToken(cancellation, (token) =>
                     reg.provider.resolveInlayHint?.(hint, token),
-                );
+                )) as vscode.InlayHint;
             } catch (err) {
                 reportProviderFailure("resolveInlayHint", err, reg.owner);
                 throw err;
             }
             // Cancelled, or released while the provider was thinking.
-            if (cancellation.isCancellationRequested || !reg.sessions.has(session)) return null;
+            if (cancellation.isCancellationRequested || !reg.sessions.has(p.cacheId[0])) return null;
             const details = serializeInlayHintDetails(resolved);
-            if (details !== null) originals[index] = resolved;
+            if (details !== null) reg.sessions.replace(p.cacheId, resolved);
             return details;
         },
     );
 
     rpc.handleNotification("languages.releaseInlayHints", (params) => {
         const p = (params as Partial<IWireReleaseInlayHints> | null | undefined) ?? {};
-        inlayHintsProviders.get(p.handle ?? -1)?.sessions.delete(p.cacheId ?? -1);
+        inlayHintsProviders.get(p.handle ?? -1)?.sessions.release(p.cacheId ?? -1);
     });
 
     rpc.handleRequest("languages.executeInlayHintCommand", async (params): Promise<undefined> => {
-        const parts: readonly (vscode.InlayHintLabelPart | undefined)[] = inlayHintLabelParts(
-            findInlayHint(params)?.hint.label,
-        );
+        const hint = inlayHintsProviders.get(params.handle)?.sessions.find(params.cacheId);
+        const parts: readonly (vscode.InlayHintLabelPart | undefined)[] = inlayHintLabelParts(hint?.label);
         await runProviderCommand(parts[params.part]?.command);
         return undefined;
     });
@@ -1170,9 +1160,8 @@ export function createLanguagesNamespace(
             }
             // A reply to a cancelled request is dropped by the host, nobody would release its session.
             if (!Array.isArray(answer) || cancellation.isCancellationRequested) return null;
-            const originals = (answer as (vscode.CodeLens | null | undefined)[]).slice();
-            // Stryker disable next-line UpdateOperator: any ids that differ will do
-            const cacheId = nextCodeLensSession++;
+            const originals = answer as (vscode.CodeLens | null | undefined)[];
+            const cacheId = reg.sessions.add(originals);
             const lenses: IWireCodeLens[] = [];
             originals.forEach((lens, index) => {
                 const range = rangeFrom(lens?.range);
@@ -1184,29 +1173,18 @@ export function createLanguagesNamespace(
                 const command = serializeCodeLensCommand(lens?.command);
                 lenses.push({ cacheId: [cacheId, index], range, ...(command === null ? {} : { command }) });
             });
-            if (lenses.length === 0) return null;
-            reg.sessions.set(cacheId, originals);
-            return { cacheId, lenses };
+            if (lenses.length > 0) return { cacheId, lenses };
+            reg.sessions.release(cacheId);
+            return null;
         },
     );
 
-    function findCodeLens(p: Partial<IWireCodeLensAddress>) {
-        if (p.cacheId === undefined) return null;
-        const [session, index] = p.cacheId;
-        const reg = codeLensProviders.get(p.handle ?? -1);
-        if (reg === undefined) return null;
-        const originals = reg.sessions.get(session);
-        if (originals === undefined) return null;
-        const lens = originals[index] ?? null;
-        if (lens === null) return null;
-        return { cacheId: p.cacheId, reg, session, index, originals, lens };
-    }
-
     /** Upstream `CodeLensAdapter.resolveCodeLens`. What it answers replaces the original: the command runs from there. */
     rpc.handleRequest("languages.resolveCodeLens", async (params, cancellation): Promise<IWireCodeLens | null> => {
-        const found = findCodeLens(params);
-        if (found === null) return null;
-        const { cacheId, reg, session, index, originals, lens } = found;
+        const { handle, cacheId }: Received<IWireCodeLensAddress, "cacheId"> = params;
+        const reg = codeLensProviders.get(handle ?? -1);
+        const lens = reg?.sessions.find(cacheId) ?? null;
+        if (reg === undefined || lens === null) return null;
         let resolved: vscode.CodeLens = lens;
         if ((lens.command ?? null) === null) {
             try {
@@ -1220,7 +1198,7 @@ export function createLanguagesNamespace(
             }
         }
         // Cancelled, or released while the provider was thinking.
-        if (cancellation.isCancellationRequested || !reg.sessions.has(session)) return null;
+        if (cancellation.isCancellationRequested || !reg.sessions.has(cacheId[0])) return null;
         const command = serializeCodeLensCommand(resolved.command);
         if (command === null) {
             console.error(`[ext-host] ${ownerTag(reg.owner)}INVALID code lens resolved, lacks command`);
@@ -1228,13 +1206,13 @@ export function createLanguagesNamespace(
         }
         const range = rangeFrom(lens.range);
         if (range === null) return null;
-        originals[index] = resolved;
+        reg.sessions.replace(cacheId, resolved);
         return { cacheId, range, command };
     });
 
     rpc.handleNotification("languages.releaseCodeLenses", (params) => {
         const p = (params as Partial<IWireReleaseCodeLenses> | null | undefined) ?? {};
-        codeLensProviders.get(p.handle ?? -1)?.sessions.delete(p.cacheId ?? -1);
+        codeLensProviders.get(p.handle ?? -1)?.sessions.release(p.cacheId ?? -1);
     });
 
     /**
@@ -1254,7 +1232,7 @@ export function createLanguagesNamespace(
     }
 
     rpc.handleRequest("languages.executeCodeLensCommand", async (params): Promise<undefined> => {
-        await runProviderCommand(findCodeLens(params)?.lens.command);
+        await runProviderCommand(codeLensProviders.get(params.handle)?.sessions.find(params.cacheId)?.command);
         return undefined;
     });
 
@@ -2089,7 +2067,7 @@ export function createLanguagesNamespace(
                 codeLensProviders,
                 "codeLens",
                 selector,
-                { selector, provider, sessions: new Map() },
+                { selector, provider, sessions: new ProviderSessions() },
                 typeof onDidChange === "function" ? { hasOnDidChange: true } : {},
                 undefined,
                 (handle) =>
@@ -2165,7 +2143,7 @@ export function createLanguagesNamespace(
                 inlayHintsProviders,
                 "inlayHints",
                 selector,
-                { selector, provider, sessions: new Map() },
+                { selector, provider, sessions: new ProviderSessions() },
                 {
                     ...(typeof onDidChange === "function" ? { hasOnDidChange: true } : {}),
                     ...(typeof provider.resolveInlayHint === "function" ? { hasResolve: true } : {}),

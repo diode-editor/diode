@@ -187,6 +187,15 @@ export function splitMarkdownSections(value: string): string[] {
 /** `vscode.MarkdownString.isTrusted`: every `command:` link runs, only those of `enabledCommands`, or none. */
 export type MarkdownTrust = boolean | { readonly enabledCommands: readonly string[] };
 
+/** Upstream `IMarkdownString`, what the tooltips read of it. */
+export interface IMarkdownTooltip {
+    readonly value: string;
+    /** Which `command:` links the popup lets a click run. */
+    readonly isTrusted?: MarkdownTrust;
+    /** `$(name)` is drawn as an icon; without it the markup stays literal. */
+    readonly supportThemeIcons?: boolean;
+}
+
 /** Upstream `markdownRenderer`: whether a link's `href` stays a link; any other scheme is its label. */
 function isAllowedLink(href: string, trust: MarkdownTrust | undefined): boolean {
     // Upstream markdown renderer's `allowedLinkSchemes`, `command` aside: it needs trust.
