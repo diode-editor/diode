@@ -2,6 +2,15 @@
     "$comment": "Known flaky tests, unit and e2e: vitest retries (retry) or skips (skip) them, see src/TestUtils/flakeTestRunner.ts. A screenshot scenario is keyed by its *.scenario.ts file and name (e2e/scenarios/suite.ts); optional platforms limits an entry to those process.platform values. Process and details: docs/TODO/TestFlakes.md.",
     "flakes": [
         {
+            "file": "e2e/scenarios/debugBreakpointKinds.scenario.ts",
+            "test": "debug-breakpoint-kinds",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(screen text predicate) timed out after 10000ms at line 86, the status bar still at dap:terminated of the first run, in the first e2e pass on ubuntu (run 51263550667, PR #1482, whose diff is text search over several folders); green in the second pass"
+        },
+        {
             "file": "src/vs/workbench/contrib/authentication/browser/actions/manageAccountPreferencesForExtensionAction.test.ts",
             "test": "Accounts: Manage Extension Account Preferences... — upstream's action on the frame > a provider without accounts: upstream's message with Back, which starts over from the extensions",
             "action": "retry",
@@ -69,7 +78,16 @@
         },
         {
             "file": "e2e/sea-extensions.test.ts",
-            "test": "env.appRoot holds rg at VS Code's path, unpacked from rg.bundle (Todo Tree looks there in activate())",
+            "test": "SEA binary — user extensions > boots with --user-data-dir and renders hello-lang fixture",
+            "action": "retry",
+            "platforms": [
+                "win32"
+            ],
+            "note": "waitFor timed out after 30000ms: the frame has the menu and the status bar with Hello Language, the text of the editor is missing (run 51265229334, PR #1483, whose diff is Quick Open over several folders); green in the second e2e pass, where the env.appRoot sibling timed out the same way"
+        },
+        {
+            "file": "e2e/sea-extensions.test.ts",
+            "test": "SEA binary — user extensions > env.appRoot holds rg at VS Code's path, unpacked from rg.bundle (Todo Tree looks there in activate())",
             "action": "retry",
             "platforms": [
                 "win32"

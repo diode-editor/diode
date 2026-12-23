@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `debugBreakpointKinds.scenario.ts`, «debug-breakpoint-kinds» (только Linux): строка 86 (`await editor.waitForText((t) => t.includes("Pick the program to debug"));`)
+  не дождалась за 10 с, на кадре статус-бар ещё с `dap:terminated` от первого запуска. Run 51263550667, первая попытка
+  e2e (PR #1482, дифф — поиск по нескольким папкам); вторая попытка зелёная.
 - [ ] `manageAccountPreferencesForExtensionAction.test.ts`, «a provider without accounts: upstream's message with Back…»:
   в `afterEach` уборка каталога данных (`rmSync` в `AppTestHarness.dispose`) упала с `ENOTEMPTY` под покрытием в CI
   (run 51256065831, PR #1482, дифф — поиск по нескольким папкам); предыдущий прогон того же PR зелёный. Похоже, кто-то
@@ -79,6 +82,10 @@
   Пятый — «serializes Error without stack via name and message fallback» (run 50960234662, PR #1472, дифф — строки
   корней в Explorer), тоже в `test-flakes.json`.
   Пять тестов одного файла — повод разобрать саму запись `FileSink` в тестах, а не копить повторы.
+- [ ] `e2e/sea-extensions.test.ts`, «boots with --user-data-dir…» (только Windows): `waitFor timed out after 30000ms`,
+  на кадре меню и статус-бар с Hello Language, текста редактора нет. Run 51265229334 (PR #1483, дифф — Quick Open по
+  нескольким папкам); во второй попытке прошёл, зато так же упал сосед «env.appRoot…»: его запись в `test-flakes.json`
+  была без имени `describe` и `retry` не получала, исправлено.
 - [ ] `e2e/sea-extensions.test.ts`, «env.appRoot holds rg at VS Code's path…» (только Windows): `waitFor timed out
   after 20000ms`, на кадре только строка меню — workbench не отрисовался за 20 с. Run 49649925337 (PR #1424, дифф —
   активация `onFileSystem:` при открытии): обе попытки; предыдущий прогон того же кода (разница — комментарий) на
@@ -91,7 +98,7 @@
   волнистой линии от buf. Run 49876059778, попытка 2 (PR #1427, дифф — vscode.authentication): сценарий, обе
   попытки, `Failed to install buf: Error: Can't fetch release 'latest':` через 100 мс — ответ GitHub не OK, тихий
   `getSession("github")` уже отвечает сразу. Run 49637624449 (PR #1424): только проверка магазина, обе попытки; теперь и она в `test-flakes.json`. Run 46259453512 (PR #1289, дифф — сценарий rename-symbol): оба теста, обе попытки e2e;
-  run 46201872433 (PR #1282): только проверка, вторая попытка зелёная; `main` зелёный. Как vscode-buf 0.8.19 берёт
+  run 46201872433 (PR #1282): только проверка, вторая попытка зелёная; `main` зелёный. Run 51263550667 (PR #1482, дифф — поиск по нескольким папкам): сценарий, вторая попытка e2e, все три повтора, первая зелёная. Как vscode-buf 0.8.19 берёт
   бинарь (`out/src/state.js`, `github.js`): без `buf.commandLine.path` и `buf` в PATH — `GET
   api.github.com/repos/bufbuild/buf/releases/latest` с таймаутом 5 с, токен только из `GITHUB_TOKEN`/`GH_TOKEN`
   или входа в GitHub; шаг e2e в CI его не даёт, значит анонимно, 60 запросов в час на IP. Неудача — `Failed to
