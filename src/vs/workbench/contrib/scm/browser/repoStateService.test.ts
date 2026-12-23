@@ -69,6 +69,22 @@ describe("ScmRepoStateService", () => {
         expect(contextKeys.get("gitMerging")).toBe(false);
     });
 
+    it("null: there is no repository any more; before any publish it changes nothing", () => {
+        const { service, commands, contextKeys } = setup();
+        const changed = vi.fn();
+        service.onDidChangeState(changed);
+        commands.execute(PUBLISH_REPO_STATE_COMMAND, null);
+        expect(changed).not.toHaveBeenCalled();
+
+        commands.execute(PUBLISH_REPO_STATE_COMMAND, STATE);
+        commands.execute(PUBLISH_REPO_STATE_COMMAND, null);
+        expect(changed).toHaveBeenCalledTimes(2);
+        expect(service.hasRepository).toBe(false);
+        expect(service.state.branch).toBeNull();
+        expect(contextKeys.get("gitHasRepo")).toBe(false);
+        expect(contextKeys.get("gitHasRemotes")).toBe(false);
+    });
+
     it("an identical repeated publish is suppressed, garbage is dropped", () => {
         const { service, commands } = setup();
         const changed = vi.fn();
@@ -79,7 +95,7 @@ describe("ScmRepoStateService", () => {
         expect(changed).toHaveBeenCalledTimes(1);
 
         for (const garbage of [
-            null,
+            undefined,
             42,
             { ...STATE, detached: "no" },
             { ...STATE, ahead: "1" },

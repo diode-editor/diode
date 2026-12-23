@@ -20,7 +20,6 @@ export const WorkspaceContextServiceDIToken = token<WorkspaceContextService>("Wo
 
 const EMPTY_WORKSPACE: IWorkspace = { id: null, folders: [] };
 
-/** There is no "Close Folder", so no transition back to `empty` either. */
 export class WorkspaceContextService implements IWorkspaceContextService {
     private workspace: IWorkspace = EMPTY_WORKSPACE;
     private readonly onDidChangeWorkspaceFoldersEmitter = new Emitter<void>();
@@ -87,5 +86,11 @@ export class WorkspaceContextService implements IWorkspaceContextService {
         };
         this.onDidChangeWorkspaceFoldersEmitter.fire();
         return id;
+    }
+
+    /** Back to the empty window. */
+    public closeWorkspace(): void {
+        this.workspace = EMPTY_WORKSPACE;
+        this.onDidChangeWorkspaceFoldersEmitter.fire();
     }
 }

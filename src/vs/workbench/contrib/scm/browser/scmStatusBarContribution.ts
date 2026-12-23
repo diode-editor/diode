@@ -27,7 +27,7 @@ function syncTooltipOf({ ahead, behind }: IScmRepoState, upstream: string): stri
 
 export const ScmStatusBarContributionDIToken = token<ScmStatusBarContribution>("ScmStatusBarContribution");
 
-/** Appears with the first repo-state publish — only in a git repository. */
+/** Only in a git repository. */
 export class ScmStatusBarContribution extends Disposable {
     public static dependencies = [
         StatusBarServiceDIToken,
@@ -58,15 +58,24 @@ export class ScmStatusBarContribution extends Disposable {
         );
         this.register({
             dispose: () => {
-                this.branchHandle?.dispose();
-                this.syncHandle?.dispose();
+                this.clear();
             },
         });
         this.update();
     }
 
+    private clear(): void {
+        this.branchHandle?.dispose();
+        this.branchHandle = null;
+        this.syncHandle?.dispose();
+        this.syncHandle = null;
+    }
+
     private update(): void {
-        if (!this.repoState.hasRepository) return;
+        if (!this.repoState.hasRepository) {
+            this.clear();
+            return;
+        }
         const state = this.repoState.state;
 
         const branchLabel = state.detached ? "detached" : (state.branch ?? "unborn");

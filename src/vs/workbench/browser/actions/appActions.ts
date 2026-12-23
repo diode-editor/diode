@@ -33,7 +33,7 @@ export function reloadWindow(accessor: ServiceAccessor, relaunch: IRelaunchReque
 export const quitAction: CommandAction = {
     id: "workbench.action.quit",
     title: "Quit",
-    menus: [{ menuId: MenuId.MenubarFileMenu, title: "Exit", group: "5_quit", order: 10 }],
+    menus: [{ menuId: MenuId.MenubarFileMenu, title: "Exit", group: "z_Exit", order: 10 }],
     keybinding: parseKeybinding("mod+q"),
     run(accessor) {
         return closeWindow(accessor, "quit");
@@ -47,7 +47,7 @@ export const quitAction: CommandAction = {
 export const reloadWindowAction: CommandAction = {
     id: "workbench.action.reloadWindow",
     title: "Reload Window",
-    menus: [{ menuId: MenuId.MenubarFileMenu, group: "5_quit", order: 5 }],
+    menus: [{ menuId: MenuId.MenubarFileMenu, group: "z_Exit", order: 5 }],
     run(accessor) {
         return closeWindow(accessor, "reload");
     },

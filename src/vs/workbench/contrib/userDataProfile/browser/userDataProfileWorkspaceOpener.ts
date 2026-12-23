@@ -15,6 +15,7 @@ import type { WorkspaceEditingService } from "../../../services/workspaces/brows
 export interface IWrappedWorkspaceOpener {
     setWorkspaceFolder(dirPath: string): void;
     openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): void;
+    closeWorkspace(): void;
 }
 
 /**
@@ -42,6 +43,11 @@ export class UserDataProfileWorkspaceOpener {
     public async openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): Promise<void> {
         if (this.reloadsInto(profileWorkspaceKeyOf(filePath)) || !(await this.workspaces.leaveWorkspace())) return;
         this.inner.openWorkspaceFile(filePath, contents);
+    }
+
+    /** The profile stays: upstream gives a reused window without a workspace the profile it had. */
+    public async closeWorkspace(): Promise<void> {
+        if (await this.workspaces.leaveWorkspace()) this.inner.closeWorkspace();
     }
 
     private reloadsInto(workspace: ProfileWorkspaceKey): boolean {
