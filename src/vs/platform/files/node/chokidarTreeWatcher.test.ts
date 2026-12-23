@@ -226,6 +226,102 @@ describe("ChokidarTreeWatcher — real chokidar", () => {
     }, 20000);
 });
 
+describe("ChokidarTreeWatcher — a root that comes and goes", () => {
+    async function setup(recursive: boolean, rootExists: boolean) {
+        const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "diode-tree-root-")));
+        const root = path.join(base, "ws");
+        if (rootExists) fs.mkdirSync(root);
+        const seen: string[] = [];
+        const subscription = new ChokidarTreeWatcher().watchTree(root, { recursive, excludes: [] }, (changes) =>
+            seen.push(...changes.map((c) => `${c.type} ${path.relative(base, c.path).split(path.sep).join("/")}`)),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 400)); // `ready`, see the test above
+        const heard = (event: string) => expect.poll(() => seen, { timeout: 10000 }).toContain(event);
+        /** Written until heard: a file created while chokidar still takes the root in belongs to its initial state. */
+        const write = (file: string) =>
+            expect
+                .poll(
+                    () => {
+                        fs.writeFileSync(path.join(root, file), String(Date.now()));
+                        return seen.some((event) => event.endsWith(` ws/${file}`));
+                    },
+                    { timeout: 10000, interval: 200 },
+                )
+                .toBe(true);
+        const dispose = () => {
+            subscription.dispose();
+            fs.rmSync(base, { recursive: true, force: true });
+        };
+        return { base, root, seen, heard, write, subscription, dispose };
+    }
+
+    it.each([
+        [true, "with files"],
+        [false, "with files"],
+        [true, "empty"],
+        [false, "empty"],
+    ])(
+        "deleted and created again, twice: its files are heard (recursive: %s, %s)",
+        async (recursive, content) => {
+            const { base, root, seen, heard, write, dispose } = await setup(recursive, true);
+            try {
+                for (const file of ["first.ts", "second.ts"]) {
+                    if (content === "with files") {
+                        await write("before.ts");
+                    } else {
+                        // As `git checkout` does it: the files first, the emptied directory after them.
+                        for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name));
+                        await new Promise((resolve) => setTimeout(resolve, 200));
+                    }
+                    fs.rmSync(root, { recursive: true });
+                    await new Promise((resolve) => setTimeout(resolve, 300));
+                    seen.length = 0;
+                    fs.mkdirSync(root);
+                    await heard("created ws");
+                    await write(file);
+                }
+                // The parent, watched only for the root's return, stays out of it.
+                fs.writeFileSync(path.join(base, "outside.ts"), "");
+                await write("last.ts");
+                expect(seen.filter((event) => event.includes("outside"))).toEqual([]);
+            } finally {
+                dispose();
+            }
+        },
+        40000,
+    );
+
+    it("a watch disposed right after its empty root is gone stays closed", async () => {
+        const { root, seen, dispose, subscription } = await setup(true, true);
+        try {
+            fs.rmdirSync(root);
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            subscription.dispose();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            fs.mkdirSync(root);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            expect(seen).toEqual([]);
+        } finally {
+            dispose();
+        }
+    });
+
+    it.each([true, false])(
+        "missing at first: its files are heard once it is there (recursive: %s)",
+        async (recursive) => {
+            const { root, heard, write, dispose } = await setup(recursive, false);
+            try {
+                fs.mkdirSync(root);
+                await heard("created ws");
+                await write("a.ts");
+            } finally {
+                dispose();
+            }
+        },
+        40000,
+    );
+});
+
 describe("ChokidarTreeWatcher — symlinks (like upstream parcel-watcher)", () => {
     /** Waits until `expected` shows up in `seen` (a positive marker instead of a blind pause). */
     async function waitFor(seen: readonly string[], expected: string): Promise<void> {

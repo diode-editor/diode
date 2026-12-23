@@ -16,6 +16,9 @@ import type {
 
 const COALESCE_MS = 50;
 
+/** Room for the `unlinkDir` of a root that was not empty: chokidar sends it after a read of the directory. */
+const EMPTY_ROOT_MS = 100;
+
 /** Directories and files are indistinguishable, as in VS Code. */
 const EVENT_TYPES: Partial<Record<string, TreeFileChangeType>> = {
     add: "created",
@@ -68,7 +71,29 @@ export class ChokidarTreeWatcher implements ITreeFileWatcher {
             ready = true;
         });
 
+        // chokidar goes deaf once the root is deleted (a branch switch, a clean checkout): added again, it waits for the
+        // root to appear. An appeared root counts as one level of `depth`, so a non-recursive watch hears its files only
+        // after one more `add`.
+        const rootEvents = options.recursive ? ["unlinkDir"] : ["unlinkDir", "addDir"];
+        let emptyRootTimer: ReturnType<typeof setTimeout> | undefined;
+
+        // It notices a deleted root by the entries that went with it, so an empty one goes only as this raw event.
+        watcher.on("raw", (_event, name, details) => {
+            const { watchedPath } = details as { readonly watchedPath?: string };
+            if (watchedPath !== watchPath || name !== path.basename(watchPath) || fs.existsSync(watchPath)) return;
+            clearTimeout(emptyRootTimer);
+            emptyRootTimer = setTimeout(() => {
+                // The dead watch is still registered, a plain `add` would join it.
+                watcher.unwatch(watchPath);
+                watcher.add(watchPath);
+            }, EMPTY_ROOT_MS);
+        });
+
         watcher.on("all", (event, changedPath, stats?: fs.Stats) => {
+            if (changedPath === watchPath && rootEvents.includes(event)) {
+                clearTimeout(emptyRootTimer);
+                watcher.add(watchPath);
+            }
             const type = EVENT_TYPES[event];
             if (type === undefined || typeof changedPath !== "string") return;
             if (!ready && event === "add" && stats?.isSymbolicLink() === true) return;
@@ -81,11 +106,14 @@ export class ChokidarTreeWatcher implements ITreeFileWatcher {
         watcher.on("error", (error) => {
             const { code, hint } = describeFileWatchError(error);
             this.logger?.warn(`tree watcher error${hint}`, { rootPath, code, error: String(error) });
+            clearTimeout(emptyRootTimer);
             void watcher.close();
         });
 
         return {
             dispose: () => {
+                // `add` would reopen a closed watcher.
+                clearTimeout(emptyRootTimer);
                 if (timer !== null) {
                     clearTimeout(timer);
                     timer = null;
