@@ -89,10 +89,7 @@ export function parseSearchFieldGlobs(value: string): string[] {
     for (const raw of splitGlobAware(value, ",")) {
         const segment = raw.trim();
         if (isRootRelativeSegment(segment)) {
-            const relative = segment
-                .replace(/\\/gu, "/")
-                .replace(/^\.(\/|$)/u, "")
-                .replace(/\/+$/u, "");
+            const relative = rootRelativePath(segment);
             // `.` is the root itself: upstream makes it a search root without a glob.
             // A `**` glob is not the same — rg's `--glob` overrides `.gitignore`.
             if (relative === "" || relative.startsWith("..")) continue;
@@ -111,6 +108,14 @@ export function parseSearchFieldGlobs(value: string): string[] {
 /** `.`, `./x`, `..`, `../x`: a path, not a pattern for any depth. */
 export function isRootRelativeSegment(segment: string): boolean {
     return /^\.\.?([/\\]|$)/u.test(segment);
+}
+
+/** `./src/` → `src`, `.` → `""`; `../x` stays as is. */
+export function rootRelativePath(segment: string): string {
+    return segment
+        .replace(/\\/gu, "/")
+        .replace(/^\.(\/|$)/u, "")
+        .replace(/\/+$/u, "");
 }
 
 /** The path itself and everything under it. */

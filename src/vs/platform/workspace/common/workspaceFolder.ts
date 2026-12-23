@@ -17,6 +17,11 @@ export function findWorkspaceFolder<T extends { readonly uri: Uri }>(
     return deepest;
 }
 
+/** `/`-separated; `resource` is inside `folder` ({@link findWorkspaceFolder}), so its path starts with the folder's. */
+export function relativePathInFolder(folder: { readonly uri: Uri }, resource: Uri): string {
+    return resource.path.slice(folder.uri.path.length).replace(/^\//u, "");
+}
+
 /**
  * Compared with the slash, a folder contains itself but not a neighbor whose name only starts the same.
  * A Windows drive letter's case means nothing, and it differs in practice: `Uri.toString()` lowers it, so an

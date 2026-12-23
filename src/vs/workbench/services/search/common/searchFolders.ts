@@ -1,8 +1,9 @@
 import { splitGlobAware } from "../../../../base/common/glob.ts";
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
-import { findWorkspaceFolder } from "../../../../platform/workspace/common/workspaceFolder.ts";
+import { findWorkspaceFolder, relativePathInFolder } from "../../../../platform/workspace/common/workspaceFolder.ts";
 
-import { isRootRelativeSegment, parseSearchFieldGlobs, pathGlobs } from "./textSearch.ts";
+import { escapeRgGlob } from "./ripgrepArgs.ts";
+import { isRootRelativeSegment, parseSearchFieldGlobs, pathGlobs, rootRelativePath } from "./textSearch.ts";
 
 export interface ISearchedFolder {
     readonly folder: IWorkspaceFolder;
@@ -75,10 +76,7 @@ function parseField(value: string, folders: readonly IWorkspaceFolder[]): IMulti
             globs.push(...parseSearchFieldGlobs(segment));
             continue;
         }
-        const target = segment
-            .replace(/\\/gu, "/")
-            .replace(/^\.(\/|$)/u, "")
-            .replace(/\/+$/u, "");
+        const target = rootRelativePath(segment);
         const named = folders.filter(({ name }) => target === name || target.startsWith(`${name}/`));
         for (const folder of named) {
             paths.set(folder, [...(paths.get(folder) ?? []), target.slice(folder.name.length + 1)]);
@@ -108,15 +106,5 @@ function folderGlobs(paths: readonly string[] | undefined): string[] {
 function nestedFolderGlobs(outer: IWorkspaceFolder, folders: readonly IWorkspaceFolder[]): string[] {
     return folders
         .filter((folder) => folder !== outer && findWorkspaceFolder([outer], folder.uri) !== undefined)
-        .map((folder) => escapeGlob(relativePathInFolder(outer, folder.uri.path)));
-}
-
-/** `uriPath` is a `Uri.path` inside the folder. */
-export function relativePathInFolder(folder: IWorkspaceFolder, uriPath: string): string {
-    return uriPath.slice(folder.uri.path.length).replace(/^\//u, "");
-}
-
-/** Upstream `escapeGlobPattern`, plus braces: rg reads `{a,b}` as alternatives. */
-function escapeGlob(path: string): string {
-    return path.replace(/[?*[\]{}]/gu, "[$&]");
+        .map((folder) => escapeRgGlob(relativePathInFolder(outer, folder.uri)));
 }

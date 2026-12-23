@@ -10,6 +10,7 @@ import { ListViewElement } from "@tuidom/elements/list/listViewElement";
 import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
+import { sumBy } from "../../../../base/common/arrays.ts";
 import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { listRowId } from "../../../../base/common/listRowId.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -27,6 +28,7 @@ import type { IProductIconService } from "../../../../platform/theme/common/prod
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { relativePathInFolder } from "../../../../platform/workspace/common/workspaceFolder.ts";
 import { Component } from "../../../browser/component.ts";
 import { FIELD_ICON_WIDTH, FieldIconElement } from "../../../browser/parts/views/fieldIconElement.ts";
 import { HeaderBodyViewElement } from "../../../browser/parts/views/headerBodyViewElement.ts";
@@ -42,11 +44,7 @@ import {
 import { SEARCH_QUERY_DETAILS_STATE, SEARCH_VIEW_MODE_STATE, type SearchViewMode } from "../../../common/stateKeys.ts";
 import type { IJumpRecorder } from "../../../services/history/browser/historyService.ts";
 import { JumpRecorderDIToken } from "../../../services/history/browser/historyService.ts";
-import {
-    type ISearchedFolder,
-    relativePathInFolder,
-    resolveSearchFolders,
-} from "../../../services/search/common/searchFolders.ts";
+import { type ISearchedFolder, resolveSearchFolders } from "../../../services/search/common/searchFolders.ts";
 import type {
     IFileMatch,
     IFolderTextQuery,
@@ -603,7 +601,7 @@ export class SearchComponent extends Component implements IContextKeyContributor
         let group = results.files.get(match.absolutePath);
         const isNewGroup = group === undefined;
         if (group === undefined) {
-            const relPath = relativePathInFolder(folder, uri.path);
+            const relPath = relativePathInFolder(folder, uri);
             group = { absolutePath: match.absolutePath, relPath, matches: [] };
             results.files.set(match.absolutePath, group);
         }
@@ -625,12 +623,6 @@ export class SearchComponent extends Component implements IContextKeyContributor
     /** As upstream: matches of a single folder are shown without its row. */
     private isGroupedByFolder(): boolean {
         return this.folderResults.size > 1;
-    }
-
-    private matchCount(): number {
-        let count = 0;
-        for (const results of this.folderResults.values()) count += results.matchCount;
-        return count;
     }
 
     private appendFileRow(group: IFileGroup, label: string, parentId?: string): void {
@@ -816,10 +808,10 @@ export class SearchComponent extends Component implements IContextKeyContributor
     private countText(): string {
         if (typeof this.status === "object") return this.status.error;
         if (this.status === "idle") return "";
-        const matchCount = this.matchCount();
+        const results = [...this.folderResults.values()];
+        const matchCount = sumBy(results, (folder) => folder.matchCount);
         if (matchCount === 0) return this.status === "searching" ? "Searching…" : "No results";
-        let fileCount = 0;
-        for (const results of this.folderResults.values()) fileCount += results.files.size;
+        const fileCount = sumBy(results, (folder) => folder.files.size);
         return `${matchCount} results in ${fileCount} ${fileCount === 1 ? "file" : "files"}`;
     }
 
