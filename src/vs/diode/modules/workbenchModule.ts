@@ -593,6 +593,7 @@ import {
     HistoryServiceDIToken,
     JumpRecorderDIToken,
 } from "../../workbench/services/history/browser/historyService.ts";
+import { LastActiveWorkspaceRootDIToken } from "../../workbench/services/history/browser/lastActiveWorkspaceRoot.ts";
 import { HostService, HostServiceDIToken } from "../../workbench/services/host/browser/hostService.ts";
 import {
     KeybindingDispatcher,
@@ -803,6 +804,10 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(HistoryServiceDIToken, HistoryService);
     container.bind(JumpRecorderDIToken, () => container.get(HistoryServiceDIToken));
     container.bind(EditorHistoryServiceDIToken, EditorHistoryService);
+    // Resolved on the call: the history depends on the editor service, which asks for the root.
+    container.bind(LastActiveWorkspaceRootDIToken, () => ({
+        getLastActiveWorkspaceRoot: () => container.get(EditorHistoryServiceDIToken).getLastActiveWorkspaceRoot(),
+    }));
     container.bind(FindComponentDIToken, FindComponent);
     container.bind(FindServiceDIToken, FindService);
     container.bind(ActiveEditorStatusSourceDIToken, () => container.get(EditorServiceDIToken));

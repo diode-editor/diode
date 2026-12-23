@@ -1,14 +1,13 @@
 import * as fs from "node:fs";
 
 import { ButtonElement } from "@tuidom/elements/button/buttonElement";
-import { PopupMenuElement } from "@tuidom/elements/menu/popupMenuElement";
 import type { TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { FakeFileWatcher } from "../../../TestUtils/configurationLayersFixture.ts";
-import { rightClickTreeRow } from "../../../TestUtils/domQueries.ts";
+import { activateMenuItem, rightClickTreeRow } from "../../../TestUtils/domQueries.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
 import { settle } from "../../../TestUtils/timing.ts";
 import { Uri } from "../../base/common/uri.ts";
@@ -25,6 +24,7 @@ import { loadWorkspaceFile } from "../../platform/workspace/common/workspaceFile
 import { DialogServiceDIToken } from "../services/dialogs/browser/dialogService.ts";
 import { FileDialogServiceDIToken } from "../services/dialogs/browser/fileDialogService.ts";
 import { NO_EXTENSION_HOSTS } from "../services/extensions/common/extensions.ts";
+import { LastActiveWorkspaceRootDIToken } from "../services/history/browser/lastActiveWorkspaceRoot.ts";
 import { LifecycleServiceDIToken } from "../services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../services/notification/browser/notificationService.ts";
 import { IUserDataProfileServiceDIToken } from "../services/userDataProfile/common/userDataProfile.ts";
@@ -230,7 +230,7 @@ describe("Workbench — folders of an open .code-workspace", () => {
         const menu = openContextMenu(2);
         expect(menu).toContain("Add Folder to Workspace...");
         expect(menu).toMatch(/Remove Folder from Workspace\s/u);
-        activateMenuItem("Remove Folder from Workspace");
+        activateMenuItem(h.testApp, "Remove Folder from Workspace");
 
         await vi.waitFor(() => {
             expect(folders()).toEqual([]);
@@ -241,15 +241,6 @@ describe("Workbench — folders of an open .code-workspace", () => {
         expect(fs.existsSync(ws.path("b/two.txt"))).toBe(true);
         expect(h.activeEditor().absoluteFilePath).toBe(ws.path("b/two.txt"));
     });
-
-    function activateMenuItem(label: string): void {
-        const menu = h.testApp.querySelector("PopupMenuElement");
-        if (!(menu instanceof PopupMenuElement)) throw new Error("no menu");
-        const target = menu.entries.findIndex((entry) => entry.type !== "separator" && entry.label === label);
-        for (let i = 0; i < menu.entries.length && menu.selectedIndex !== target; i++) h.testApp.sendKey("ArrowDown");
-        expect(menu.selectedIndex).toBe(target);
-        h.testApp.sendKey("Enter");
-    }
 
     it("the menu of a file has neither command", () => {
         // Rows: a, src, Backend, two.txt.
@@ -344,6 +335,7 @@ describe("Workbench — folders of an open .code-workspace", () => {
             get(CommandRegistryDIToken),
             { updateWorkspaceFolders: vi.fn(), enterWorkspace: vi.fn() },
             get(FileDialogServiceDIToken),
+            get(LastActiveWorkspaceRootDIToken),
             get(IEnvironmentServiceDIToken),
             get(ConfigurationRegistryDIToken),
             get(IUserDataProfilesServiceDIToken),

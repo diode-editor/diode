@@ -10,6 +10,7 @@ import { Emitter } from "../../../../base/common/event.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { FileOperation, type IFileOperationEvent } from "../../../../platform/files/common/files.ts";
 import { StateService } from "../../../../platform/state/node/stateService.ts";
+import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 
 import { EDITOR_HISTORY_STATE, EditorHistoryService, MAX_HISTORY_ITEMS } from "./editorHistoryService.ts";
 
@@ -20,6 +21,7 @@ describe("EditorHistoryService", () => {
     let changes: Emitter<readonly Uri[]>;
     let states: StateService[];
     let services: EditorHistoryService[];
+    let workspace: WorkspaceContextService;
 
     // Missing files drop out by a disk check, so the resources are real.
     beforeEach(() => {
@@ -32,6 +34,7 @@ describe("EditorHistoryService", () => {
         changes = new Emitter();
         states = [];
         services = [];
+        workspace = new WorkspaceContextService();
     });
 
     afterEach(() => {
@@ -66,10 +69,47 @@ describe("EditorHistoryService", () => {
                 onDidFilesChange: changes.event,
             },
             state,
+            workspace,
         );
         services.push(service);
         return service;
     }
+
+    describe("getLastActiveWorkspaceRoot", () => {
+        const openFolders = (...folders: string[]): void => {
+            workspace.setWorkspaceFile(ws.path("w.code-workspace"), {
+                folders: folders.map((folder) => ({ path: ws.path(folder), name: folder })),
+            });
+        };
+        const root = (service: EditorHistoryService): string | undefined => {
+            const uri = service.getLastActiveWorkspaceRoot();
+            return uri && path.relative(ws.dir, uri.fsPath);
+        };
+
+        it("the folder of the last active file; a file outside the folders does not count", () => {
+            const service = createService();
+            openFolders("lib", "src");
+            open("src/d.ts");
+            open("a.ts");
+            expect(root(service)).toBe("src");
+        });
+
+        it("the first folder while no file of the folders was active; none in an empty window", () => {
+            const service = createService();
+            open("a.ts");
+            expect(root(service)).toBeUndefined();
+            openFolders("lib", "src");
+            expect(root(service)).toBe("lib");
+        });
+
+        it("a folder that has left the workspace is not a candidate", () => {
+            const service = createService();
+            openFolders("lib", "src");
+            open("src/d.ts");
+            openFolders("lib");
+            expect(root(service)).toBe("lib");
+        });
+    });
 
     it("activating a file puts it on top, without duplicates", () => {
         const service = createService();

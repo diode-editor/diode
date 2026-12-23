@@ -148,10 +148,10 @@ describe("ReferencesComponent — title and active row", () => {
         const component = make({ reveal: reveal.target });
 
         component.setResults(twoFiles(), { active: at("src/b.ts", 2, 9) });
-        expect(cursor(component)).toBe("ref:src/b.ts:0");
+        expect(cursor(component)).toBe("ref:file:///work/project/src/b.ts:0");
 
         component.goToNextReference();
-        expect(cursor(component)).toBe("ref:src/a.ts:0");
+        expect(cursor(component)).toBe("ref:file:///work/project/src/a.ts:0");
     });
 
     it.each([
@@ -163,7 +163,7 @@ describe("ReferencesComponent — title and active row", () => {
 
         component.setResults(twoFiles(), { active });
 
-        expect(cursor(component)).toBe("ref:src/a.ts:0");
+        expect(cursor(component)).toBe("ref:file:///work/project/src/a.ts:0");
     });
 
     it("a non-disk row reopens its resource by uri and sets the position after it has opened", async () => {
@@ -253,7 +253,7 @@ describe("ReferencesComponent — filling the panel", () => {
     it("the cursor lands on the first reference, not on the file row", () => {
         const component = make();
         component.setResults(twoFiles());
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/a.ts:0");
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/a.ts:0");
     });
 });
 
@@ -320,7 +320,7 @@ describe("ReferencesComponent — list keyboard", () => {
         for (const key of ["s", "r", "c", "/", "b"]) {
             component.results.dispatchEvent(new TUIKeyboardEvent("keypress", { key }));
         }
-        expect(component.results.getCursorElement()?.id).toBe("file:src/b.ts");
+        expect(component.results.getCursorElement()?.id).toBe("file:file:///work/project/src/b.ts");
     });
 });
 
@@ -332,14 +332,14 @@ describe("ReferencesComponent — collapsing", () => {
 
         component.collapseDeepestLevel();
         expect(component.results.contentHeight).toBe(2);
-        expect(component.results.isCollapsed("file:src/a.ts")).toBe(true);
+        expect(component.results.isCollapsed("file:file:///work/project/src/a.ts")).toBe(true);
         // Only files collapse: references themselves have no children, and there's no point
         // marking them collapsed.
-        expect(component.results.isCollapsed("ref:src/a.ts:0")).toBe(false);
+        expect(component.results.isCollapsed("ref:file:///work/project/src/a.ts:0")).toBe(false);
 
         component.expandAll();
         expect(component.results.contentHeight).toBe(5);
-        expect(component.results.isCollapsed("file:src/a.ts")).toBe(false);
+        expect(component.results.isCollapsed("file:file:///work/project/src/a.ts")).toBe(false);
     });
 
     it("context keys follow the panel state", () => {
@@ -367,7 +367,7 @@ describe("ReferencesComponent — opening a reference", () => {
         const component = make({ reveal: reveal.target });
         component.setResults(twoFiles());
 
-        component.results.onActivate!({ id: "ref:src/a.ts:1" } as never);
+        component.results.onActivate!({ id: "ref:file:///work/project/src/a.ts:1" } as never);
 
         expect(reveal.opened).toEqual(["/work/project/src/a.ts"]);
         // lineNumber 7 (1-based) → editor line 6; columns come from the preview.
@@ -380,10 +380,10 @@ describe("ReferencesComponent — opening a reference", () => {
         const component = make({ reveal: reveal.target });
         component.setResults(twoFiles());
 
-        component.results.onActivate!({ id: "file:src/a.ts" } as never);
+        component.results.onActivate!({ id: "file:file:///work/project/src/a.ts" } as never);
 
         expect(reveal.opened).toEqual([]);
-        expect(component.results.isCollapsed("file:src/a.ts")).toBe(true);
+        expect(component.results.isCollapsed("file:file:///work/project/src/a.ts")).toBe(true);
     });
 
     it("after clear() old rows are dead: activating a vanished reference is a no-op", () => {
@@ -392,8 +392,8 @@ describe("ReferencesComponent — opening a reference", () => {
         component.setResults(twoFiles());
         component.clear();
 
-        component.results.onActivate!({ id: "ref:src/a.ts:0" } as never);
-        component.results.onActivate!({ id: "file:src/a.ts" } as never);
+        component.results.onActivate!({ id: "ref:file:///work/project/src/a.ts:0" } as never);
+        component.results.onActivate!({ id: "file:file:///work/project/src/a.ts" } as never);
 
         expect(reveal.opened).toEqual([]);
     });
@@ -414,7 +414,7 @@ describe("ReferencesComponent — opening a reference", () => {
         const component = make({ reveal: reveal.target });
         component.setResults(twoFiles());
 
-        component.results.onActivate!({ id: "ref:src/a.ts:0" } as never);
+        component.results.onActivate!({ id: "ref:file:///work/project/src/a.ts:0" } as never);
 
         expect(reveal.opened).toEqual(["/work/project/src/a.ts"]);
         expect(reveal.positions).toEqual([]);
@@ -428,11 +428,11 @@ describe("ReferencesComponent — F4 navigation", () => {
         component.setResults(twoFiles());
 
         component.goToNextReference();
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/a.ts:1");
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/a.ts:1");
         component.goToNextReference();
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/b.ts:0");
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/b.ts:0");
         component.goToNextReference();
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/a.ts:0");
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/a.ts:0");
 
         expect(reveal.opened).toEqual(["/work/project/src/a.ts", "/work/project/src/b.ts", "/work/project/src/a.ts"]);
     });
@@ -442,9 +442,9 @@ describe("ReferencesComponent — F4 navigation", () => {
         component.setResults(twoFiles());
 
         component.goToPreviousReference();
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/b.ts:0");
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/b.ts:0");
         component.goToPreviousReference();
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/a.ts:1");
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/a.ts:1");
     });
 
     it("a collapsed file expands so the cursor does not move into hidden rows", () => {
@@ -453,31 +453,31 @@ describe("ReferencesComponent — F4 navigation", () => {
         // Everything collapsed: the cursor left the reference (its row is hidden), so a step
         // forward goes to the first reference and expands its file.
         component.collapseDeepestLevel();
-        expect(component.results.getCursorElement()?.id).not.toBe("ref:src/a.ts:0");
+        expect(component.results.getCursorElement()?.id).not.toBe("ref:file:///work/project/src/a.ts:0");
 
         component.goToNextReference();
 
-        expect(component.results.isCollapsed("file:src/a.ts")).toBe(false);
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/a.ts:0");
+        expect(component.results.isCollapsed("file:file:///work/project/src/a.ts")).toBe(false);
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/a.ts:0");
 
         component.goToNextReference();
         component.goToNextReference();
-        expect(component.results.getCursorElement()?.id).toBe("ref:src/b.ts:0");
-        expect(component.results.isCollapsed("file:src/b.ts")).toBe(false);
+        expect(component.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/b.ts:0");
+        expect(component.results.isCollapsed("file:file:///work/project/src/b.ts")).toBe(false);
     });
 
     it("cursor on a file row: forward goes to the first reference, back to the last", () => {
         const forward = make();
         forward.setResults(twoFiles());
-        forward.results.setCursorTo("file:src/b.ts");
+        forward.results.setCursorTo("file:file:///work/project/src/b.ts");
         forward.goToNextReference();
-        expect(forward.results.getCursorElement()?.id).toBe("ref:src/a.ts:0");
+        expect(forward.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/a.ts:0");
 
         const backward = make();
         backward.setResults(twoFiles());
-        backward.results.setCursorTo("file:src/b.ts");
+        backward.results.setCursorTo("file:file:///work/project/src/b.ts");
         backward.goToPreviousReference();
-        expect(backward.results.getCursorElement()?.id).toBe("ref:src/b.ts:0");
+        expect(backward.results.getCursorElement()?.id).toBe("ref:file:///work/project/src/b.ts:0");
     });
 
     it("navigation on an empty panel is a no-op", () => {

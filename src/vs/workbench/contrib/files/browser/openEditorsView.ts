@@ -1,11 +1,10 @@
-import * as nodePath from "node:path";
-
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerElement";
 import type { ITreeDataProvider, ITreeItem } from "@tuidom/elements/tree/iTreeDataProvider";
 import type { TreeActivateOptions } from "@tuidom/elements/tree/treeViewElement";
 import { TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
+import { getDirectoryLabel } from "../../../../base/common/labels.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -282,15 +281,11 @@ export class OpenEditorsView extends Component implements IContextKeyContributor
     }
 
     /**
-     * Upstream's label description: the folder relative to the workspace root, the absolute one outside
-     * it; nothing for an untitled or non-file editor, nor for a file right in the root.
+     * Upstream's label description: the directory relative to its workspace folder, the absolute one outside;
+     * nothing for an untitled or non-file editor, nor for a file right in the only folder.
      */
     private descriptionOf(pane: IEditorPane): string {
-        if (pane.uri.scheme !== "file") return "";
-        const directory = nodePath.dirname(pane.uri.fsPath);
-        const folder = this.workspace.getWorkspaceFolder(pane.uri);
-        if (folder === null) return directory;
-        return nodePath.relative(folder.uri.fsPath, directory).split(nodePath.sep).join("/");
+        return pane.uri.scheme === "file" ? getDirectoryLabel(pane.uri, this.workspace) : "";
     }
 
     /**

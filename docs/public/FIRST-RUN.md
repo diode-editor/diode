@@ -26,6 +26,9 @@ untitled workspace and your tabs stay. So does naming several folders on the com
 **File → Save Workspace As...** writes it to a `.code-workspace` file. Leave an untitled workspace and Diode asks whether to
 save it; with `"window.confirmSaveUntitledWorkspace": false` it is discarded without asking.
 
+With several folders open, lists name the folder of a file (`web • src`), and **Preferences: Open Folder Settings** asks
+which folder's `.diode/settings.json` to open.
+
 `diode --help` lists the rest: `--profile`, `--user-data-dir`, `--log`, extension management
 ([extensions](EXTENSIONS.md)).
 

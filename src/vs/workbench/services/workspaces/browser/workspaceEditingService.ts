@@ -52,6 +52,10 @@ import type { IWorkbenchContribution } from "../../../common/iWorkbenchContribut
 import { type DialogService, DialogServiceDIToken } from "../../dialogs/browser/dialogService.ts";
 import { FileDialogServiceDIToken, type IFileDialogService } from "../../dialogs/browser/fileDialogService.ts";
 import { ExtensionHostStopperDIToken, type IExtensionHostStopper } from "../../extensions/common/extensions.ts";
+import {
+    type ILastActiveWorkspaceRoot,
+    LastActiveWorkspaceRootDIToken,
+} from "../../history/browser/lastActiveWorkspaceRoot.ts";
 import { type LifecycleService, LifecycleServiceDIToken } from "../../lifecycle/browser/lifecycleService.ts";
 import type { NotificationService } from "../../notification/browser/notificationService.ts";
 import { NotificationServiceDIToken } from "../../notification/browser/notificationService.ts";
@@ -98,6 +102,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         CommandRegistryDIToken,
         WorkspaceFoldersTargetDIToken,
         FileDialogServiceDIToken,
+        LastActiveWorkspaceRootDIToken,
         IEnvironmentServiceDIToken,
         ConfigurationRegistryDIToken,
         IUserDataProfilesServiceDIToken,
@@ -122,6 +127,7 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
         private readonly commands: CommandRegistry,
         private readonly target: IWorkspaceFoldersTarget,
         private readonly fileDialog: IFileDialogService,
+        private readonly history: ILastActiveWorkspaceRoot,
         private readonly environment: IEnvironmentService,
         private readonly configurationRegistry: ConfigurationRegistry,
         private readonly profiles: IUserDataProfilesService,
@@ -203,14 +209,12 @@ export class WorkspaceEditingService extends Disposable implements IWorkbenchCon
     /** Upstream `pickNewWorkspacePath`: `undefined` when cancelled. */
     public pickNewWorkspacePath(): Promise<Uri | undefined> {
         const { configuration, folders, isUntitled } = this.workspace.getWorkspace();
-        const folder = folders.at(0)?.uri.fsPath;
+        const folder = this.history.getLastActiveWorkspaceRoot()?.fsPath;
+        const name = folders.at(0)?.uri.fsPath ?? "workspace";
         const defaultPath =
             configuration !== undefined && isUntitled !== true
                 ? configuration.fsPath
-                : path.join(
-                      folder ?? this.environment.userHome,
-                      `${folder === undefined ? "workspace" : path.basename(folder)}.${WORKSPACE_EXTENSION}`,
-                  );
+                : path.join(folder ?? this.environment.userHome, `${path.basename(name)}.${WORKSPACE_EXTENSION}`);
         return this.fileDialog.showSaveDialog({
             title: "Save Workspace",
             saveLabel: "Save",

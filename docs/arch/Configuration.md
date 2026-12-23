@@ -126,7 +126,7 @@
 - **Слой папки — у каждой**, действует для чтений с её ресурсом ([ниже](#настройки-каждой-папки)).
 - **Слои, как у эталона** (`WorkspaceConfiguration` + `FolderConfiguration` при `WorkbenchState.WORKSPACE`): воркспейс — блок `settings` файла (`WORKSPACE_SCOPES`), поверх него папка — `.diode/settings.json` с `FOLDER_SCOPES` (`resource`/`language-overridable`/`machine-overridable`). Следствие для монорепы (решение человека, вариант эталона): общее для всех режимов кладут в `.diode/settings.json`, а различия режимов — только в файлы воркспейса, потому что по ключам папки (`files.exclude`, `search.exclude`, большинство `editor.*`) файл папки перебивает файл воркспейса. `window`-ключ из `.diode/settings.json` в таком окне не действует — warn в лог и подсказка эталона в редакторе (`folderUnsupportedSettingMessage`, «This setting cannot be applied in this workspace…»). Live-reload — файл воркспейса и файлы каждой папки; Open Folder на ту же папку возвращает `.diode/settings.json` в слой воркспейса.
 - **Запись** `"workspace"` идёт в блок `settings` файла (JSONC-правка с сохранением комментариев; блока нет — заводится), `"workspaceFolder"` — в `.diode/settings.json` папки ресурса.
-- **Команды.** `openWorkspaceSettings(File)` в таком окне открывает сам файл воркспейса; `workbench.action.openFolderSettings(File)` — `.diode/settings.json` папки, в палитре только при `workbenchState == 'workspace'`.
+- **Команды.** `openWorkspaceSettings(File)` в таком окне открывает сам файл воркспейса; `workbench.action.openFolderSettings(File)` — `.diode/settings.json` папки, в палитре только при `workbenchState == 'workspace'`. Папку спрашивает пикер (`pickWorkspaceFolder`, `workbench/browser/actions/workspaceCommands.ts`; команда `_workbench.pickWorkspaceFolder`), даже если она одна, как эталон; Remove Folder в палитре — тем же пикером. В меню корня Explorer — «Open Folder Settings» (`_workbench.action.openFolderSettings`), без вопроса.
 - **Редактор.** `.code-workspace`, `settings.json`, `keybindings.json`, `launch.json`, `tasks.json` и прочие конфиги из списка `configuration-editing` эталона — язык `jsonc` (`contributes.languages` встроенного `diode-settings`, дословно как у эталона; `files.associations` у нас не реализован); `DiagnosticsService` проверяет блок `settings` файла ТЕКУЩЕГО окна, `diode-settings` дополняет ключи внутри него.
 - **Расширениям** — `workspace.workspaceFile` (поле `workspaceFile` семени `workspace.initialize`) и `workspace.name` вида `web (Workspace)` (`getWorkspaceLabel` эталона); о безымянном — ниже.
 - **Набор папок меняется на ходу** — `WorkspaceEditingService` (`workbench/services/workspaces/browser/`): следит за открытым файлом и переносит его `folders` (состав, имена, порядок) в окно; пока файл не разбирается, набор остаётся прежним. Команды Add Folder to Workspace… и Remove Folder from Workspace (палитра, меню File, меню корня в Explorer) только правят файл (`platform/workspace/common/workspaceFileFolders.ts`), окно берёт результат с диска тем же путём, что и ручную правку. Новая папка дописывается в конец относительным путём; комментарии и ключи вне `folders` целы, сам список переписывается целиком, как у эталона. Битый файл команда не трогает: сообщение эталона с кнопкой «Open Workspace Configuration». Перед папками перечитываются настройки (`reloadConfiguration`): одна запись файла может менять оба блока, и событие настроек идёт первым. Удаление последней папки оставляет воркспейс без папок; файлы на диске и вкладки не трогаются. **Отступления:** диалог Add Folder берёт одну папку; правка идёт в файл на диске, а не через открытый несохранённый редактор.
@@ -151,8 +151,19 @@
   разбор терпимый, как в эталоне). Недописанная правка руками и каталог, где файла ещё нет, остаются: это может быть
   живое окно другого процесса.
 
+- **Подпись файла.** Путь относительно папки везде даёт одна функция — `getPathLabel` / `getDirectoryLabel`
+  (`base/common/labels.ts`, `getPathLabel` эталона с `relative`): одна папка — `src/index.ts`, несколько —
+  `web • src/index.ts`, сам корень — только имя, вне папок — абсолютный путь. На ней Open Editors, пикеры `edt ` и `#`,
+  история Quick Open, References, Breakpoints, ссылки терминала и деревья расширений. Copy Relative Path — от папки
+  самого файла, без имени.
+- **Папка без явного выбора** — `getLastActiveWorkspaceRoot()` (`EditorHistoryService`, как в эталоне): папка последнего
+  активного файла, иначе первая. От неё начинают диалоги файлов, Save As безымянного и относительный ввод пути. Токен
+  `LastActiveWorkspaceRootDIToken` отдельный: история зависит от `EditorService`, а он спрашивает папку.
+  **Отступление:** `defaultFilePath` эталона берёт сперва каталог самого файла, у нас — корень его папки.
+
 Демо — сценарии `e2e/scenarios/workspaceFile.scenario.ts`, `multiRoot.scenario.ts`, `workspaceFolders.scenario.ts` и
-`untitledWorkspace.scenario.ts`, `leaveUntitledWorkspace.scenario.ts`, настройки папок — `multiRootSettings.scenario.ts`.
+`untitledWorkspace.scenario.ts`, `leaveUntitledWorkspace.scenario.ts`, настройки папок — `multiRootSettings.scenario.ts`,
+подписи и выбор папки — `multiRootLabels.scenario.ts`.
 
 ### Настройки каждой папки
 

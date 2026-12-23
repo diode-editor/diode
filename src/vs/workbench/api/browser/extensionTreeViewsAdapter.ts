@@ -1,5 +1,6 @@
 import { codicon } from "../../../base/common/codicons.ts";
 import { Emitter } from "../../../base/common/event.ts";
+import { getDirectoryLabel } from "../../../base/common/labels.ts";
 import { DisposableStore, type IDisposable } from "../../../base/common/lifecycle.ts";
 import { Uri } from "../../../base/common/uri.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
@@ -90,7 +91,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             },
             // `typeof`: a theme table answers `toString` too.
             hasColor: (token) => typeof services.colors.resolve(token) === "number",
-            relativeDirectory: (uri) => relativeDirectory(workspace, uri),
+            relativeDirectory: (uri) => getDirectoryLabel(Uri.parse(uri), workspace),
             icons: services.icons ?? NERD_FONT_ICONS,
             itemMenu: (viewId, contextValue) => this.itemMenu(viewId, contextValue),
             onDidChangeItemMenu: this.onDidChangeItemMenu.event,
@@ -272,18 +273,4 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
         this.services.views.refreshTitleActions();
         return store;
     }
-}
-
-/** Upstream's resource label path: the parent folder relative to the workspace folder that holds it. */
-function relativeDirectory(workspace: IWorkspaceContextService, uri: string): string {
-    const resource = Uri.parse(uri);
-    const directory = resource.path.slice(0, Math.max(0, resource.path.lastIndexOf("/")));
-    for (const folder of workspace.getWorkspace().folders) {
-        const root = folder.uri.path;
-        if (folder.uri.scheme !== resource.scheme) continue;
-        if (directory === root) return "";
-        if (directory.startsWith(`${root}/`)) return directory.slice(root.length + 1);
-    }
-    // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral,ObjectLiteral: equivalent on POSIX — `fsPath` is the path there; it differs on Windows (drive letter, backslashes)
-    return resource.scheme === "file" ? resource.with({ path: directory }).fsPath : directory;
 }

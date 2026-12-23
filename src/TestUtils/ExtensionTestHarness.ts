@@ -346,7 +346,7 @@ export async function createExtensionTestHarness(options: IExtensionHarnessOptio
         undefined,
         undefined,
         options.fileDialog,
-        workspaceContext,
+        { getLastActiveWorkspaceRoot: () => workspaceContext.getWorkspace().folders.at(0)?.uri },
         options.labels,
     );
     const groupComponent = new EditorGroupComponent(

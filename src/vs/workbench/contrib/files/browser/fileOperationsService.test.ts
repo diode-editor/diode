@@ -6,13 +6,13 @@ import { describe, expect, it, vi } from "vitest";
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
 import { createTempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 import { createTestEnvironment } from "../../../../diode/modules/testProfile.ts";
 import { InMemoryFileClipboard } from "../../../../platform/clipboard/common/inMemoryFileClipboard.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { KeybindingRegistry, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import type { UndoRedoService } from "../../../../platform/undoRedo/common/undoRedoService.ts";
-import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import type { DialogService } from "../../../services/dialogs/browser/dialogService.ts";
 import type { WorkspaceEditService } from "../../bulkEdit/browser/workspaceEditService.ts";
 
@@ -20,7 +20,10 @@ import type { ExplorerService } from "./explorerService.ts";
 import { FileOperationsService } from "./fileOperationsService.ts";
 
 /** The main flows are covered by integration tests (Workbench.FileCreate/FileRename/FileDelete/…). */
-function makeService(explorer: Partial<ExplorerService>): { service: FileOperationsService; edits: unknown[] } {
+function makeService(
+    explorer: Partial<ExplorerService>,
+    lastActiveRoot?: string,
+): { service: FileOperationsService; edits: unknown[] } {
     const edits: unknown[] = [];
     const workspaceEdits = {
         applyFileEdits: (list: unknown) => {
@@ -41,7 +44,9 @@ function makeService(explorer: Partial<ExplorerService>): { service: FileOperati
         cancelledPrompt,
         new KeybindingRegistry(),
         new ContextKeyService(),
-        new WorkspaceContextService(),
+        {
+            getLastActiveWorkspaceRoot: () => (lastActiveRoot === undefined ? undefined : Uri.file(lastActiveRoot)),
+        },
         diskFileService(),
         createTestEnvironment(),
     );
@@ -54,6 +59,13 @@ describe("FileOperationsService.resolveInputPath", () => {
         expect(service.resolveInputPath("~")).toBe(os.homedir());
         expect(service.resolveInputPath(" ~/notes.md ")).toBe(path.join(os.homedir(), "notes.md"));
         expect(service.resolveInputPath("   ")).toBeNull();
+    });
+
+    it("a relative path starts from the folder of the last active file, without folders from the cwd", () => {
+        expect(makeService({}, "/ws/web").service.resolveInputPath("docs/a.md")).toBe(
+            path.resolve("/ws/web/docs/a.md"),
+        );
+        expect(makeService({}).service.resolveInputPath("docs/a.md")).toBe(path.resolve("docs/a.md"));
     });
 });
 
@@ -94,7 +106,7 @@ describe("FileOperationsService — undo hint in the move-to-trash dialog", () =
             { input: () => Promise.resolve(undefined) },
             keybindings,
             contextKeys,
-            new WorkspaceContextService(),
+            { getLastActiveWorkspaceRoot: () => undefined },
             diskFileService(),
             createTestEnvironment(),
         );
@@ -156,7 +168,7 @@ describe("FileOperationsService — what reaches the edit executor", () => {
             { input: () => Promise.resolve(answer) },
             new KeybindingRegistry(),
             new ContextKeyService(),
-            new WorkspaceContextService(),
+            { getLastActiveWorkspaceRoot: () => undefined },
             diskFileService(),
             createTestEnvironment(),
         );
