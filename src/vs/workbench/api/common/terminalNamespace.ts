@@ -15,6 +15,7 @@ import {
 import { callWithVscodeToken } from "./vscodeCancellation.ts";
 import { DisposableImpl, EventEmitter, TerminalExitReason, Uri } from "./vscodeTypes.ts";
 import {
+    type IWireCreateContributedProfileTerminal,
     type IWireTerminalCreate,
     type IWireTerminalLaunch,
     type IWireTerminalLocation,
@@ -245,8 +246,9 @@ function toWireCreate(
     extHostId: number,
     options: vscode.TerminalOptions,
     location: IWireTerminalLocation | undefined,
+    defaultCwd: string | undefined,
 ): IWireTerminalCreate {
-    const { shellArgs, cwd, env } = options;
+    const { shellArgs, cwd = defaultCwd, env } = options;
     const args = typeof shellArgs === "string" ? shellArgs.split(/\s/u).filter((a) => a !== "") : shellArgs;
     const wireEnv: Record<string, string | null> = {};
     for (const [key, value] of Object.entries(env ?? {})) {
@@ -400,8 +402,8 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
         nameOrOptions?: string | vscode.TerminalOptions | vscode.ExtensionTerminalOptions,
         shellPath?: string,
         shellArgs?: readonly string[] | string,
-        /** Upstream's internal `location`: the place the person picked wins over the profile's own. */
-        locationOverride?: IWireTerminalLocation,
+        /** Upstream `ITerminalInternalOptions`: `location` wins over the options' own, `cwd` only fills in. */
+        internal: Partial<Pick<IWireCreateContributedProfileTerminal, "location" | "cwd">> = {},
     ): vscode.Terminal {
         const extHostId = nextExtHostId++;
         if (typeof nameOrOptions === "object" && "pty" in nameOrOptions) {
@@ -409,7 +411,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
             record.pty = new ExtensionPty(nameOrOptions.pty, { extHostId }, rpc);
             byExtHostId.set(extHostId, record);
             order.push(record);
-            const location = locationOverride ?? toWireLocation(nameOrOptions.location, refOf);
+            const location = internal.location ?? toWireLocation(nameOrOptions.location, refOf);
             const nonce = nameOrOptions.shellIntegrationNonce;
             rpc.notify("terminal.create", {
                 extHostId,
@@ -422,11 +424,11 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
         }
         const options = normalizeOptions(nameOrOptions, shellPath, shellArgs);
         // Resolve the parent before creating the record: a terminal cannot be its own parent.
-        const location = locationOverride ?? toWireLocation(options.location, refOf);
+        const location = internal.location ?? toWireLocation(options.location, refOf);
         const record = new TerminalRecord({ extHostId }, options.name ?? "", options, rpc);
         byExtHostId.set(extHostId, record);
         order.push(record);
-        rpc.notify("terminal.create", toWireCreate(extHostId, options, location));
+        rpc.notify("terminal.create", toWireCreate(extHostId, options, location, internal.cwd));
         return record.value;
     }
 
@@ -447,7 +449,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
 
     const profileProviders = new Map<string, vscode.TerminalProfileProvider>();
 
-    rpc.handleRequest("terminal.createContributedProfile", async ({ id, location }, token): Promise<null> => {
+    rpc.handleRequest("terminal.createContributedProfile", async ({ id, location, cwd }, token): Promise<null> => {
         const provider = profileProviders.get(id);
         if (provider === undefined) throw new Error(`No terminal profile provider registered for id "${id}"`);
         const profile = await callWithVscodeToken(token, (vsToken) => provider.provideTerminalProfile(vsToken));
@@ -457,7 +459,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
                 ? (profile as vscode.TerminalOptions | vscode.ExtensionTerminalOptions)
                 : profile?.options;
         if (options === undefined) throw new Error(`No terminal profile options provided for id "${id}"`);
-        createTerminal(options, undefined, undefined, location);
+        createTerminal(options, undefined, undefined, { location, cwd });
         return null;
     });
 

@@ -54,11 +54,12 @@ export class TerminalProfileService implements IExtensionTerminalProfileSink {
     public async createContributedTerminalProfile(
         profile: IExtensionTerminalProfile,
         target: TerminalTarget,
+        cwd?: string,
     ): Promise<void> {
         await this.activate(`${ON_TERMINAL_PROFILE_PREFIX}${profile.id}`);
         const create = this.providers.get(profile.id);
         if (create === undefined) throw new Error(`No terminal profile provider registered for id "${profile.id}"`);
-        await create(target);
+        await create(target, cwd);
     }
 }
 

@@ -297,8 +297,8 @@ export class TerminalService extends Disposable implements IContextKeyContributo
         this.ensureAndFocus();
     }
 
-    public newTerminal(): ITerminalInstance {
-        const instance = this.createInstance();
+    public newTerminal(options?: ITerminalCreateOptions): ITerminalInstance {
+        const instance = this.createInstance(options);
         this.fireFocus();
         return instance;
     }

@@ -279,6 +279,12 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
   **Terminal: Create New Terminal (With Profile)** (`newWithProfile`), реестр — `TerminalProfileService`
   ([../Extensions.md](../Extensions.md)). Не поддержаны `terminal.integrated.profiles.*`/`defaultProfile.*`,
   профили в выпадашке «+» и в меню пустого места списка вкладок.
+- **Папка нового терминала** — `inPickedFolder` (`terminalActions.ts`, `pickTerminalCwd` эталона): в окне с несколькими
+  папками Create New Terminal, `+` и `newWithProfile` (до выбора профиля) сперва спрашивают папку, Escape ничего не
+  создаёт. Профилю расширения она едет как `cwd` в `terminal.createContributedProfile` и действует, если своего `cwd` у
+  профиля нет. Остальные — первый показ панели, `createTerminalEditor(Side)`, `window.createTerminal`, Record Terminal
+  Session — не спрашивают, как в эталоне: cwd первой папки (`setWorkingDirectory`). Ключей `terminal.integrated.cwd` и
+  `splitCwd` нет.
 
 ### Ширина списка вкладок
 

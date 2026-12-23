@@ -1041,10 +1041,14 @@ export interface IWireTerminalProfileProvider {
     readonly id: string;
 }
 
-/** Upstream `$createContributedProfileTerminal`; `location` overrides the profile's own, as upstream's internal options. */
+/**
+ * Upstream `$createContributedProfileTerminal`; `location` overrides the profile's own, as upstream's internal options,
+ * while `cwd` only fills in for a shell profile without one.
+ */
 export interface IWireCreateContributedProfileTerminal {
     readonly id: string;
     readonly location: 1 | 2;
+    readonly cwd?: string;
 }
 
 /** Upstream `$provideLinks`: the host asks the extensions for the links of a terminal's wrapped line. */

@@ -115,7 +115,8 @@ export interface IExtensionTerminalProfileSink {
     registerProvider(id: string, create: ContributedProfileCreator): IDisposable;
 }
 
-export type ContributedProfileCreator = (target: "panel" | "editor") => Promise<void>;
+/** `cwd` is the folder the person picked; the profile's own one wins. */
+export type ContributedProfileCreator = (target: "panel" | "editor", cwd?: string) => Promise<void>;
 
 /** Upstream `ITerminalExternalLinkProvider`'s link: `startIndex`/`length` are string indices on the asked line. */
 export interface IExtensionTerminalLink {
