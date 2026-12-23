@@ -404,10 +404,10 @@ export class ConfigurationManager implements IConfigurationManager {
     private selectAgain({ launch: previous, name }: ISelection): boolean {
         const launch = this.launches.find(
             (l) =>
+                // Stryker disable next-line OptionalChaining: equivalent, the constructor has selected a launch
                 l.hidden === previous?.hidden &&
                 isSameFolder(l.workspace, previous.workspace) &&
-                name !== undefined &&
-                l.getConfigurationNames().includes(name),
+                l.getConfigurationNames().some((n) => n === name),
         );
         void this.selectConfiguration(launch, launch && name);
         return launch !== undefined;

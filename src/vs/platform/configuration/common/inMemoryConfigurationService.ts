@@ -92,7 +92,7 @@ export class InMemoryConfigurationService implements IConfigurationService {
             uri,
             layer: ConfigurationModel.merge(
                 filterWorkspaceSettings(ConfigurationModel.fromRaw(settings), this.scopes, FOLDER_SCOPES).model,
-                ConfigurationModel.fromRaw(launch === undefined ? {} : { launch }),
+                ConfigurationModel.fromRaw({ launch }),
             ),
         }));
     }

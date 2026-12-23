@@ -99,7 +99,8 @@ describe("ConfigurationService — the standalone launch section", () => {
         it("launch.<x> in Workspace creates .diode/launch.json and edits <x>", async () => {
             const cfg = await load({ folder: folder.dir });
 
-            await cfg.updateValue("launch.configurations", [RUN], "workspace");
+            // The workspace target is the folder's file whatever the resource.
+            await cfg.updateValue("launch.configurations", [RUN], "workspace", Uri.file("/elsewhere/a.ts"));
 
             expect(JSON.parse(fs.readFileSync(launchFile, "utf-8"))).toEqual({ configurations: [RUN] });
             expect(cfg.inspect("launch").workspace).toEqual({ configurations: [RUN] });

@@ -171,7 +171,8 @@
 
 Демо — сценарии `e2e/scenarios/workspaceFile.scenario.ts`, `multiRoot.scenario.ts`, `workspaceFolders.scenario.ts` и
 `untitledWorkspace.scenario.ts`, `leaveUntitledWorkspace.scenario.ts`, `closeWorkspace.scenario.ts`, настройки папок —
-`multiRootSettings.scenario.ts`, подписи и выбор папки — `multiRootLabels.scenario.ts`.
+`multiRootSettings.scenario.ts`, подписи и выбор папки — `multiRootLabels.scenario.ts`,
+папка нового терминала — `multiRootTerminal.scenario.ts`.
 
 ### Настройки каждой папки
 

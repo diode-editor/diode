@@ -202,10 +202,11 @@ function attachProfileProviders(rpc: HostRpc, profiles: IExtensionTerminalProfil
             const { id } = request;
             providers.set(
                 id,
-                profiles.registerProvider(id, async (target) => {
+                profiles.registerProvider(id, async (target, cwd) => {
                     await rpc.request("terminal.createContributedProfile", {
                         id,
                         location: target === "editor" ? 2 : 1,
+                        cwd,
                     });
                 }),
             );

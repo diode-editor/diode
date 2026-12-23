@@ -103,6 +103,16 @@ describe("contributed terminal profiles — over the wire", () => {
         h.service.dispose();
     });
 
+    it("the picked folder reaches the profile's shell", async () => {
+        const h = setup();
+        h.ns.registerProfileProvider("demo", { provideTerminalProfile: () => new TerminalProfile({ name: "Shell" }) });
+        await flush();
+        await h.profiles.createContributedTerminalProfile(PROFILE, "panel", "/work/api");
+        await flush();
+        expect(h.service.getInstances().map((instance) => instance.launch.cwd)).toStrictEqual(["/work/api"]);
+        h.service.dispose();
+    });
+
     it("the subprocess's rejection reaches the caller with its message", async () => {
         const h = setup();
         h.ns.registerProfileProvider("demo", { provideTerminalProfile: () => undefined });
