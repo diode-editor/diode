@@ -1563,8 +1563,9 @@
   команд), и журнал проигрывается в новом спавне — его семя `workspace.initialize` несёт уже новый
   воркспейс, а `storageUri` считается от новой идентичности. Повод активации в логе —
   `workspaceChanged`. Оживление взводится до ожидания выхода: событие, пришедшее за время прощания,
-  сразу поднимает новый спавн. Субпроцесса нет (или до барьера старта) — перезапускать нечего,
-  остаётся проход `workspaceContains:` по новым папкам. Окно при этом не перезагружается: вкладки,
+  сразу поднимает новый спавн. Субпроцесса нет — перезапускать нечего, остаётся проход `workspaceContains:`
+  по новым папкам; до регистрации расширений его делает сам старт. После неё смена папок перезапускает хост и до
+  барьера: её мог вызвать чей-то `activate()`. Окно при этом не перезагружается: вкладки,
   раскладка и терминалы живут дальше.
 - **Вход в воркспейс-файл** (Add Folder из окна папки, Save Workspace As — [Configuration.md](Configuration.md#файл-воркспейса-code-workspace))
   останавливает хост ДО смены идентичности: `IExtensionHostStopper.stopExtensionHosts()` → `ExtensionHost.stop()`.
@@ -1581,6 +1582,16 @@
   `vscode.workspace.onDidChangeWorkspaceFolders` молчит, как у эталона
   (`abstractWorkspaceEditingService.ts`). Тесты — `extensionHost.onDidChangeWorkspaceFolders.test.ts` и
   `extensionHost.folderConfiguration.test.ts` (живой субпроцесс), `extensionHostModule.workspaceFolders.test.ts` (кто и когда шлёт).
+- **`workspace.updateWorkspaceFolders`** — проверки эталона на стороне расширений (`ExtHostWorkspaceFolders`,
+  `workspaceFoldersUpdate.ts`): там же подтверждённый набор и временный, который расширение видит сразу после
+  `true`. Хосту уходит запрос `{ extensionId, index, deleteCount, foldersToAdd }`; `WorkspaceFoldersExtensionAdapter`
+  пишет в статус-бар, кто меняет папки, и зовёт `WorkspaceEditingService.updateFolders`
+  ([Configuration.md](Configuration.md#файл-воркспейса-code-workspace)). Временный набор снимает либо
+  `workspace.foldersChanged`, либо ответ на запрос — он приходит всегда, после ошибки (тост показывает хост) и когда
+  набор не изменился. **Отступление:** эталон снимает его только новым набором или ошибкой, поэтому путь-файл там
+  запирает метод до перезапуска. Тесты — `workspaceFoldersUpdate.test.ts`,
+  `extensionHost.updateWorkspaceFolders.test.ts` (живой субпроцесс), `workbench.updateWorkspaceFolders.test.ts` (файл
+  и окно), e2e-сценарий `update-workspace-folders`.
 - **Владелец цикла — `ExtensionService`** (`services/extensions/node/extensionService.ts`, интерфейс
   `IExtensionService` и токен — `services/extensions/common/extensions.ts`; аналог vscode
   `IExtensionService`, узкий срез). Политика «что и когда активировать» — у сервиса, механика (RPC,

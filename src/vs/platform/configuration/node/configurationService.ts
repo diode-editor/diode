@@ -343,9 +343,13 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
         target: ConfigurationTarget = "user",
         resource?: Uri,
     ): Promise<void> {
+        return this.queueWrite(() => this.doUpdateValue(key, value, target, resource));
+    }
+
+    public queueWrite(task: () => Promise<void>): Promise<void> {
         // Otherwise two concurrent edits of one file (extensions at startup) would read
         // the same content and the second would clobber the first. One failure does not break the queue.
-        const write = this.writeQueue.then(() => this.doUpdateValue(key, value, target, resource));
+        const write = this.writeQueue.then(task);
         this.writeQueue = write.catch(() => undefined);
         return write;
     }

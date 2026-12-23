@@ -648,6 +648,9 @@ export interface ISubprocessToHost {
         /** Responds after the write; the new value arrives before it via `workspace.configurationChanged`. */
         readonly "configuration.update": readonly [IWireConfigurationUpdate, null];
 
+        /** Responds when the change is over, a failed one too; the new folders arrive before it via `workspace.foldersChanged`. */
+        readonly "workspace.updateWorkspaceFolders": readonly [IWireUpdateWorkspaceFolders, null];
+
         readonly "tasks.fetch": readonly [IWireTaskFilter, IWireTask[]];
         /** Responds when the task has started, not when it has finished. */
         readonly "tasks.execute": readonly [WireTaskExecuteRequest, IWireTaskExecution];
@@ -693,7 +696,6 @@ export interface ISubprocessToHost {
         readonly "workspace.updateSubscriptions": IWireSubscriptions;
         /** Without "will" listeners the host doesn't wait for the subprocess before a file operation. */
         readonly "workspace.updateFileOperationSubscriptions": IWireFileOperationSubscriptions;
-        readonly "workspace.updateWorkspaceFolders": IWireUpdateWorkspaceFolders;
 
         readonly "editor.setSelection": IWireSetSelectionParams;
         readonly "editor.setDecorations": IWireSetDecorations;

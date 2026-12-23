@@ -3,12 +3,7 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-    createExtensionTestHarness,
-    extensionFixture,
-    type IExtensionHarness,
-} from "../../../../../TestUtils/ExtensionTestHarness.ts";
-import { WorkspaceFoldersExtensionAdapter } from "../../../api/browser/workspaceFoldersExtensionAdapter.ts";
+import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 
 const ID = "test.rootFolderJournal";
 
@@ -17,18 +12,9 @@ const ID = "test.rootFolderJournal";
  * another first folder, another workspace and any change of a folder window restart the extension host.
  */
 async function setup() {
-    // The sink is created before the harness it opens folders in.
-    const late: { harness?: IExtensionHarness } = {};
-    const sink = new WorkspaceFoldersExtensionAdapter(
-        (folder) => void late.harness?.openFolder(folder),
-        { show: () => ({ dispose: () => undefined }) as never },
-        () => undefined,
-    );
     const harness = await createExtensionTestHarness({
         extensions: [extensionFixture(ID, "rootFolderJournal.cjs")],
-        workspaceFoldersSink: sink,
     });
-    late.harness = harness;
     const other = path.join(harness.tmpDir, "other");
     fs.mkdirSync(other);
     const journalPath = path.join(harness.tmpDir, "globalStorage", ID.toLowerCase(), "journal.txt");
@@ -140,17 +126,6 @@ describe("ExtensionHost — workspace.onDidChangeWorkspaceFolders", { timeout: 2
                 "utf-8",
             );
             expect(journal.split("\n")[0]?.split(" ")[2]).toBe(`${a.path},${java.path}`);
-        } finally {
-            await harness.dispose();
-        }
-    });
-
-    it("[api:workspace.onDidChangeWorkspaceFolders] updateWorkspaceFolders onto one folder: true, no event, the restarted extension sees the new folder", async () => {
-        const { harness, other, journal } = await setup();
-        try {
-            await expect(harness.commandRegistry.execute("test.replaceFolder", other)).resolves.toBe(true);
-
-            await expectRestartedWithoutEvent(journal, harness.tmpDir, other);
         } finally {
             await harness.dispose();
         }
