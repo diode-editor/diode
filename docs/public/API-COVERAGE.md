@@ -467,7 +467,7 @@ reason: everything is declared and implemented, but `save` is a 🟡 stub.
 | `DocumentFilter` | 3/4 | `notebookType` |
 | `CompletionItem` | 16/16 | — (everything is declared). A `range` of `{ inserting, replacing }` follows `editor.suggest.insertMode` (`insert` by default keeps the text right of the cursor); Shift+Enter / Shift+Tab accept with the other mode. Lines 2+ of a multi-line insert text get the indentation of the current line, unless `keepWhitespace`. A commit character of the selected item accepts it and is typed after it, unless `editor.acceptSuggestionOnCommitCharacter` is off. A `Deprecated` tag strikes the label through; `preselect` selects the item among the best matches; the old `textEdit` inserts its text on its range. `additionalTextEdits` works both in the list and when loaded by resolve |
 | `QuickPickItem` | 8/9 | `iconPath`. `buttons` is declared but not drawn: `onDidTriggerItemButton` never fires |
-| `QuickPickOptions` | 4/8 | `matchOnDescription`, `matchOnDetail`, `prompt`, `ignoreFocusOut` |
+| `QuickPickOptions` | 7/8 | `ignoreFocusOut` |
 | `InputBoxOptions` | 7/8 | `ignoreFocusOut` |
 | `LanguageStatusItem` | 9/10 | `accessibilityInformation` |
 | `DataTransferFile` | 3/3 | — (declared for `createFile({ contents })`; there is no drag-and-drop, so such `contents` is ignored) |
