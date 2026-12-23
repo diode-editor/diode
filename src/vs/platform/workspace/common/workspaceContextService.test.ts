@@ -148,6 +148,22 @@ describe("WorkspaceContextService", () => {
         });
     });
 
+    it.each([
+        ["a folder", (service: WorkspaceContextService) => service.setWorkspaceFolder("/repo")],
+        [
+            "a workspace file",
+            (service: WorkspaceContextService) => service.setWorkspaceFile("/repo/w.code-workspace", { folders: [] }),
+        ],
+    ])("closeWorkspace after %s: the listener already sees the empty window", (_what, open) => {
+        const service = new WorkspaceContextService();
+        open(service);
+        const seen: unknown[] = [];
+        service.onDidChangeWorkspaceFolders(() => seen.push([service.getWorkbenchState(), service.getWorkspace()]));
+
+        service.closeWorkspace();
+        expect(seen).toEqual([["empty", { id: null, folders: [] }]]);
+    });
+
     describe("getWorkspaceFolder", () => {
         function opened(): WorkspaceContextService {
             const service = new WorkspaceContextService();

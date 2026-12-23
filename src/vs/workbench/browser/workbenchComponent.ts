@@ -23,7 +23,7 @@ import type { WorkspaceId } from "../../platform/workspace/common/iWorkspaceCont
 import type { WorkspaceContextService } from "../../platform/workspace/common/workspaceContextService.ts";
 import { WorkspaceContextServiceDIToken } from "../../platform/workspace/common/workspaceContextService.ts";
 import type { IWorkspaceFileContents } from "../../platform/workspace/common/workspaceFile.ts";
-import { computeWorkspaceId } from "../../platform/workspace/common/workspaceId.ts";
+import { computeWorkspaceId, EMPTY_WINDOW_WORKSPACE_ID } from "../../platform/workspace/common/workspaceId.ts";
 import {
     WorkbenchContributionsRegistry,
     WorkbenchContributionsRegistryDIToken,
@@ -311,6 +311,13 @@ export class WorkbenchComponent extends Component {
         const workspaceId = this.workspaceContext.setWorkspaceFile(filePath, contents);
         this.explorerService.setWorkspaceRoots(contents.folders);
         this.openWorkspaceFolder(contents.folders.at(0)?.path, workspaceId);
+    }
+
+    /** The window goes on empty; the tabs stay, as when another folder is opened. */
+    public closeWorkspace(): void {
+        this.workspaceContext.closeWorkspace();
+        this.explorerService.setWorkspaceRoots([]);
+        this.openWorkspaceFolder(undefined, EMPTY_WINDOW_WORKSPACE_ID);
     }
 
     /** The open workspace file names other folders now: the tabs, the layout and the store stay. */

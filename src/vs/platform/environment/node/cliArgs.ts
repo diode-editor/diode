@@ -325,22 +325,26 @@ export function parseCliArgs(argv: readonly string[]): ICliArgs {
 
 export interface IRelaunchOverrides {
     readonly profile: string;
-    /** Replaces this window's positionals along with `--goto`/`--diff`: they described the previous workspace. */
-    readonly workspace?: string | undefined;
+    /** Replaces this window's positionals along with `--goto`/`--diff`: they described the previous workspace. Empty: an empty window. */
+    readonly targets?: readonly string[] | undefined;
 }
 
 /**
  * The current workspace, if the window changed it after startup: Open Folder into the same
  * profile needs no reload, and without this Reload Window would bring up
  * the startup folder from argv, and an explicit `--profile` would bind that folder to the profile.
+ * Closed since then: an empty window. `undefined`: the arguments do as they are.
+ *
+ * @param startup what the arguments open again: `undefined` for no workspace, `null` for one more new workspace
  */
-export function relaunchWorkspace(
+export function relaunchTargets(
     requested: string | undefined,
-    startup: string | undefined,
+    startup: string | null | undefined,
     current: string | undefined,
-): string | undefined {
-    if (requested !== undefined) return requested;
-    return current !== startup ? current : undefined;
+): string[] | undefined {
+    if (requested !== undefined) return [requested];
+    if (current === startup) return undefined;
+    return current === undefined ? [] : [current];
 }
 
 const VALUE_FLAGS: ReadonlySet<string> = new Set([...Object.keys(FLAG_SPECS), "--log"]);
@@ -367,10 +371,7 @@ export function relaunchArgs(args: readonly string[], overrides: IRelaunchOverri
             i += 1;
             continue;
         }
-        if (
-            overrides.workspace !== undefined &&
-            (arg === "-g" || arg === "--goto" || arg === "-d" || arg === "--diff")
-        ) {
+        if (overrides.targets !== undefined && (arg === "-g" || arg === "--goto" || arg === "-d" || arg === "--diff")) {
             i += 1;
             continue;
         }
@@ -388,6 +389,6 @@ export function relaunchArgs(args: readonly string[], overrides: IRelaunchOverri
         positional.push(arg);
         i += 1;
     }
-    const targets = overrides.workspace === undefined ? positional : [overrides.workspace];
+    const targets = overrides.targets ?? positional;
     return [...flags, "--profile", overrides.profile, ...(targets.length > 0 ? ["--", ...targets] : [])];
 }

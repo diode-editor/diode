@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CliArgsError, DEFAULT_INSPECT_TUI, parseCliArgs, relaunchArgs, relaunchWorkspace } from "./cliArgs.ts";
+import { CliArgsError, DEFAULT_INSPECT_TUI, parseCliArgs, relaunchArgs, relaunchTargets } from "./cliArgs.ts";
 
 describe("parseCliArgs", () => {
     it("returns empty result for empty argv", () => {
@@ -192,19 +192,27 @@ describe("relaunchArgs", () => {
 
     it("a workspace change replaces positional args and the --goto/--diff modes", () => {
         expect(
-            relaunchArgs(["--diff", "a", "b", "--user-data-dir=/u"], { profile: "work", workspace: "/other" }),
+            relaunchArgs(["--diff", "a", "b", "--user-data-dir=/u"], { profile: "work", targets: ["/other"] }),
         ).toEqual(["--user-data-dir=/u", "--profile", "work", "--", "/other"]);
         expect(
-            relaunchArgs(["--goto", "a.ts:1", "--", "-x"], { profile: "work", workspace: "/p/web.code-workspace" }),
+            relaunchArgs(["--goto", "a.ts:1", "--", "-x"], { profile: "work", targets: ["/p/web.code-workspace"] }),
         ).toEqual(["--profile", "work", "--", "/p/web.code-workspace"]);
     });
 
     it("short -g/-d are dropped on a workspace change just like the long forms", () => {
-        expect(relaunchArgs(["-g", "a.ts:1", "-d", "a", "b"], { profile: "work", workspace: "/o" })).toEqual([
+        expect(relaunchArgs(["-g", "a.ts:1", "-d", "a", "b"], { profile: "work", targets: ["/o"] })).toEqual([
             "--profile",
             "work",
             "--",
             "/o",
+        ]);
+    });
+
+    it("a closed workspace drops them and opens nothing", () => {
+        expect(relaunchArgs(["-g", "/work", "a.ts:1", "--verbose"], { profile: "work", targets: [] })).toEqual([
+            "--verbose",
+            "--profile",
+            "work",
         ]);
     });
 
@@ -232,7 +240,7 @@ describe("relaunchArgs", () => {
         const parsed = parseCliArgs(
             relaunchArgs(["--headless=80x24", "--inspect-tui", "/old", "--profile", "x"], {
                 profile: "My Work",
-                workspace: "/new",
+                targets: ["/new"],
             }),
         );
         expect(parsed.profile).toBe("My Work");
@@ -242,18 +250,27 @@ describe("relaunchArgs", () => {
     });
 });
 
-describe("relaunchWorkspace", () => {
+describe("relaunchTargets", () => {
     it("the requested workspace wins", () => {
-        expect(relaunchWorkspace("/next", "/start", "/current")).toBe("/next");
+        expect(relaunchTargets("/next", "/start", "/current")).toEqual(["/next"]);
     });
 
     it("the window changed workspace after startup: the next window starts with the current one", () => {
-        expect(relaunchWorkspace(undefined, "/start", "/current")).toBe("/current");
-        expect(relaunchWorkspace(undefined, undefined, "/current")).toBe("/current");
+        expect(relaunchTargets(undefined, "/start", "/current")).toEqual(["/current"]);
+        expect(relaunchTargets(undefined, undefined, "/current")).toEqual(["/current"]);
+    });
+
+    it("the workspace was closed: the next window starts empty", () => {
+        expect(relaunchTargets(undefined, "/start", undefined)).toEqual([]);
+    });
+
+    it("several folders on the command line: never started from again, they would make one more workspace", () => {
+        expect(relaunchTargets(undefined, null, "/untitled")).toEqual(["/untitled"]);
+        expect(relaunchTargets(undefined, null, undefined)).toEqual([]);
     });
 
     it("same workspace: this window's positional args are left alone", () => {
-        expect(relaunchWorkspace(undefined, "/start", "/start")).toBeUndefined();
-        expect(relaunchWorkspace(undefined, undefined, undefined)).toBeUndefined();
+        expect(relaunchTargets(undefined, "/start", "/start")).toBeUndefined();
+        expect(relaunchTargets(undefined, undefined, undefined)).toBeUndefined();
     });
 });

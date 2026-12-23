@@ -65,6 +65,15 @@ describe("ScmStatusBarContribution", () => {
         expect(h.texts()).toEqual([`${BRANCH_GLYPH} main`, "↓2 ↑1"]);
     });
 
+    it("the repository is gone with its folder: so are the entries, the next one brings them back", () => {
+        const h = setup();
+        h.publish(STATE);
+        h.publish(null);
+        expect(h.texts()).toEqual([]);
+        h.publish({ ...STATE, branch: "dev" });
+        expect(h.texts()).toEqual([`${BRANCH_GLYPH} dev`, "↓2 ↑1"]);
+    });
+
     it("diode.icons.nerdFont: the branch glyph follows the setting live", async () => {
         const { icons, set } = createSwitchableIcons(true);
         const h = setup(icons);
