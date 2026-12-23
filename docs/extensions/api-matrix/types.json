@@ -5084,7 +5084,8 @@
       "class": "ok"
     },
     "TaskScope.Workspace": {
-      "class": "ok"
+      "class": "ok",
+      "note": "in a .code-workspace window the task stays the workspace's, not the first folder's: ${workspaceFolder} without a name is an error among several folders"
     },
     "TaskStartEvent.execution": {
       "class": "ok"

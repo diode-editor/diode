@@ -3,13 +3,8 @@ import { describe, expect, it } from "vitest";
 import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { buildTaskServiceHarness, tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
 import { Uri } from "../../../../base/common/uri.ts";
-import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import { type IFileContent, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
-import type { ServiceAccessor, Token } from "../../../../platform/instantiation/common/diContainer.ts";
+import type { IFileContent } from "../../../../platform/files/common/files.ts";
 import type { ITaskDefinitionSchema } from "../../../api/common/taskIdentity.ts";
-import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
-import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
-import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
 
 import {
     CONFIGURE_TASK_PLACEHOLDER,
@@ -18,7 +13,6 @@ import {
     TASK_TEMPLATE_PLACEHOLDER,
 } from "./configureTask.ts";
 import { configureTaskAction, runTaskAction } from "./taskActions.ts";
-import { TaskServiceDIToken } from "./taskService.ts";
 
 const npmDefinition: ITaskDefinitionSchema = {
     extensionId: "pub.ext",
@@ -30,15 +24,6 @@ const npmDefinition: ITaskDefinitionSchema = {
 
 function build(options: Parameters<typeof buildTaskServiceHarness>[0] = {}) {
     const h = buildTaskServiceHarness(options);
-    const services = new Map<Token<unknown>, unknown>([
-        [TaskServiceDIToken, h.service],
-        [QuickInputServiceDIToken, h.quickInput],
-        [IConfigurationServiceDIToken, h.configuration],
-        [IFileServiceDIToken, h.files],
-        [EditorServiceDIToken, h.editors],
-        [NotificationServiceDIToken, h.notifications],
-    ]);
-    const accessor = { get: (token: Token<unknown>) => services.get(token) } as unknown as ServiceAccessor;
     /** Task command is `npm run <script>`. */
     const withNpm = (labels: string[], extra: Parameters<typeof makeTask>[0] = {}): void => {
         h.service.registerTaskDefinitions([npmDefinition]);
@@ -53,7 +38,7 @@ function build(options: Parameters<typeof buildTaskServiceHarness>[0] = {}) {
         h.service.registerTaskProvider({ provideTasks: () => Promise.resolve(labels.map(task)) }, "npm");
     };
     const launched = (): string[] => h.terminals.getInstances().map((i) => i.title);
-    return { ...h, accessor, withNpm, launched };
+    return { ...h, withNpm, launched };
 }
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -118,7 +103,7 @@ describe("Configure Task — picker", () => {
 
     it("without a folder — picker without the file item, picking writes nothing", async () => {
         const h = build({ folder: null });
-        h.withNpm(["lint"]);
+        h.withNpm(["lint"], { folder: null });
         h.answerPicks("npm: lint");
         await configureTaskAction.run(h.accessor);
         expect(h.lastPickLabels()).toStrictEqual(["npm: lint"]);

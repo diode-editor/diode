@@ -5,6 +5,7 @@ import {
     applyEdits,
     findNodeAtLocation,
     type FormattingOptions,
+    type JSONPath,
     modify,
     type Node,
     parse,
@@ -13,7 +14,7 @@ import {
     visit,
 } from "jsonc-parser";
 
-import type { ITask, ITaskGroup } from "./tasks.ts";
+import type { ITask, ITaskConfigEntry, ITaskGroup } from "./tasks.ts";
 
 export interface ITasksJsonIndentation {
     readonly insertSpaces: boolean;
@@ -99,7 +100,7 @@ export function appendTaskEntry(
     if (parseObject(next)?.version === undefined) {
         next = applyEdits(next, modify(next, ["version"], "2.0.0", options));
     }
-    const tasks = findTasksNode(next, []);
+    const tasks = findTasksNode(next, ["tasks"]);
     // Stryker disable next-line ConditionalExpression: equivalent: a jsonc-parser array node always has `children` ([] when empty); the check narrows the type
     if (tasks?.type !== "array" || tasks.children === undefined) {
         return { text: applyEdits(next, modify(next, ["tasks"], [entry], options)), index: 0 };
@@ -109,11 +110,11 @@ export function appendTaskEntry(
 }
 
 /** Empty text gives `undefined`. */
-function findTasksNode(text: string, rest: readonly number[]): Node | undefined {
+function findTasksNode(text: string, path: JSONPath): Node | undefined {
     // The parse is tolerant itself: trailing commas are an error in `errors`, the tree is built anyway.
     const root = parseTree(text);
     // Stryker disable next-line ConditionalExpression: equivalent: findNodeAtLocation without a root returns undefined itself; the check is for types
-    return root === undefined ? undefined : findNodeAtLocation(root, ["tasks", ...rest]);
+    return root === undefined ? undefined : findNodeAtLocation(root, path);
 }
 
 function lineStartOf(text: string, offset: number): number {
@@ -186,8 +187,9 @@ export function applyTaskTemplate(text: string, template: string, indentation: I
 
 export function taskEntryRange(
     text: string,
-    index: number,
+    { source, index }: ITaskConfigEntry,
 ): { readonly start: number; readonly end: number } | undefined {
-    const node = findTasksNode(text, [index]);
+    const list = source.kind === "workspaceFile" ? ["tasks", "tasks"] : ["tasks"];
+    const node = findTasksNode(text, [...list, index]);
     return node === undefined ? undefined : { start: node.offset, end: node.offset + node.length };
 }

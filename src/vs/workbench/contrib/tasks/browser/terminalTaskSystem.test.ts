@@ -55,6 +55,35 @@ describe("TerminalTaskSystem — running a shell task", () => {
         h.dispose();
     });
 
+    it("a `.code-workspace` window: name and message carry the folder; a command line — the directory it runs in", () => {
+        const h = buildTerminalTaskSystemHarness();
+        const context = taskRunContext({}, { qualifyFolder: true });
+        const inFolder = (folder: string, text: string): string =>
+            formatMessageForTerminal(`Executing task in folder ${folder}: ${text}`, { excludeLeadingNewLine: true });
+        h.system.run(makeTask({ label: "a", command: { name: "make" } }), context);
+        h.system.run(makeTask({ label: "b", command: { name: "make", options: { cwd: "x/sub" } } }), context);
+        const process = { runtime: "process", name: "node", args: ["i.js"], options: { cwd: "x/sub" } } as const;
+        h.system.run(makeTask({ label: "c", command: process }), context);
+        const ext = { type: "npm", extensionId: "e", source: "npm" };
+        h.system.run(makeTask({ label: "d", extension: ext, command: { name: "make" } }), context);
+        h.system.run(makeTask({ label: "e", extension: ext, folder: null, command: { name: "make" } }), context);
+        expect(h.terminals.getInstances().map((i) => i.title)).toStrictEqual([
+            "a (ws)",
+            "b (ws)",
+            "c (ws)",
+            "npm: d (ws)",
+            "npm: e",
+        ]);
+        expect(h.factoryCalls.map((c) => c.message)).toStrictEqual([
+            inFolder("ws", "make"),
+            inFolder("sub", "make"),
+            inFolder("ws", "node i.js"),
+            inFolder("ws", "make"),
+            executing("make"),
+        ]);
+        h.dispose();
+    });
+
     it("definition in the start event — without _key, with resolved variables", () => {
         const h = buildTerminalTaskSystemHarness();
         h.system.run(
@@ -109,7 +138,7 @@ describe("TerminalTaskSystem — running a shell task", () => {
         h.dispose();
     });
 
-    it("absolute cwd as is; without a folder and cwd — the terminal cwd", () => {
+    it("absolute cwd as is; a task of no folder runs in the context's one, without it in the terminal cwd", () => {
         const h = buildTerminalTaskSystemHarness();
         h.system.run(makeTask({ label: "a", command: { options: { cwd: "/abs" } } }), h.context());
         h.system.run(
@@ -125,7 +154,18 @@ describe("TerminalTaskSystem — running a shell task", () => {
             }),
             h.context(),
         );
-        expect(h.factoryCalls.map((c) => c.cwd)).toStrictEqual(["/abs", process.cwd(), "rel"]);
+        for (const cwd of [undefined, "rel"]) {
+            h.system.run(
+                makeTask({
+                    label: "d",
+                    folder: null,
+                    extension: { type: `t${String(cwd)}`, extensionId: "e", source: "S" },
+                    command: { options: { cwd } },
+                }),
+                taskRunContext({}, { folder: undefined }),
+            );
+        }
+        expect(h.factoryCalls.map((c) => c.cwd)).toStrictEqual(["/abs", "/ws", "/ws/rel", process.cwd(), "rel"]);
         h.dispose();
     });
 

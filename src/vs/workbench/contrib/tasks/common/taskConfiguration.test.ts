@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { Uri } from "../../../../base/common/uri.ts";
-import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 
 import { currentTaskPlatform, parseTasksJson } from "./taskConfiguration.ts";
-import { DEFAULT_PRESENTATION, DEFAULT_RUN_OPTIONS } from "./tasks.ts";
+import { DEFAULT_PRESENTATION, DEFAULT_RUN_OPTIONS, folderTaskSource, workspaceFileTaskSource } from "./tasks.ts";
 
-const folder: IWorkspaceFolder = { uri: Uri.file("/ws"), name: "ws", index: 0 };
+const source = folderTaskSource({ uri: Uri.file("/ws"), name: "ws", index: 0 });
 
 function parse(json: unknown, platform: "linux" | "osx" | "windows" = "linux") {
-    return parseTasksJson(JSON.stringify(json), folder, platform);
+    return parseTasksJson(JSON.stringify(json), source, platform);
 }
 
 function one(task: unknown, extra: Record<string, unknown> = {}) {
@@ -49,7 +48,7 @@ describe("parseTasksJson — shell/process task", () => {
             _label: "build",
             name: "build",
             type: "shell",
-            source: { kind: "workspace", label: "Workspace", folder },
+            source,
             definition: { type: "shell", _key: "$core.build", id: "$core.build" },
             command: {
                 runtime: "shell",
@@ -75,7 +74,7 @@ describe("parseTasksJson — shell/process task", () => {
             problemMatchers: ["$tsc"],
             hasDefinedMatchers: true,
             runOptions: { reevaluateOnRerun: false, instanceLimit: 1, instancePolicy: "silent" },
-            configIndex: 0,
+            config: { source, index: 0 },
         });
     });
 
@@ -266,7 +265,7 @@ describe("parseTasksJson — unsupported and errors", () => {
     });
 
     it("broken JSON — no tasks and an error with a code; comments and trailing commas are allowed", () => {
-        const broken = parseTasksJson('{ "version": "2.0.0", "tasks": [ }', folder, "linux");
+        const broken = parseTasksJson('{ "version": "2.0.0", "tasks": [ }', source, "linux");
         expect(broken.tasks).toStrictEqual([]);
         expect(broken.problems[0]).toBe(
             "Error: The content of the tasks.json file has syntax errors. Please correct them before executing a task.",
@@ -274,7 +273,7 @@ describe("parseTasksJson — unsupported and errors", () => {
         expect(broken.problems[1]).toMatch(/^\w+ at offset \d+\.$/u);
         const jsonc = parseTasksJson(
             '{ // c\n "version": "2.0.0", "tasks": [ { "label": "a", "command": "x", }, ], }',
-            folder,
+            source,
             "linux",
         );
         expect(jsonc.tasks).toHaveLength(1);
@@ -350,5 +349,42 @@ describe("currentTaskPlatform", () => {
         expect(currentTaskPlatform("linux")).toBe("linux");
         expect(currentTaskPlatform("freebsd")).toBe("linux");
         expect(["windows", "osx", "linux"]).toContain(currentTaskPlatform());
+    });
+});
+
+describe("parseTasksJson — the tasks block of a workspace file", () => {
+    const file = workspaceFileTaskSource(Uri.file("/w/x.code-workspace"));
+    const parseFile = (json: unknown) => parseTasksJson(JSON.stringify(json), file, "linux");
+
+    it("tasks and inputs of the block; a task of no folder gets no default cwd; the version may be left out", () => {
+        const inputs = [{ id: "a" }];
+        const {
+            tasks,
+            problems,
+            inputs: read,
+        } = parseFile({
+            folders: [],
+            tasks: { tasks: [{ label: "a", command: "x", options: { env: { A: "1" } } }], inputs },
+        });
+        expect(problems).toStrictEqual([]);
+        expect(read).toStrictEqual(inputs);
+        expect(tasks).toHaveLength(1);
+        expect(tasks[0]).toMatchObject({ _id: "$core.a", source: file, config: { source: file, index: 0 } });
+        expect(tasks[0].command.options).toStrictEqual({ env: { A: "1" } });
+    });
+
+    it("no block — nothing; another version and broken JSON — messages naming the workspace file", () => {
+        expect(parseFile({ folders: [] })).toStrictEqual({ tasks: [], configuring: [], problems: [] });
+        expect(parseFile([]).problems).toStrictEqual([]);
+        expect(parseFile({ tasks: { version: "0.1.0", tasks: [{ label: "a", command: "x" }] } })).toStrictEqual({
+            tasks: [],
+            configuring: [],
+            problems: ["Error: Only tasks version 2.0.0 permitted in workspace configuration files."],
+        });
+        expect(parseTasksJson('{ "tasks": ', file, "linux").problems[0]).toBe(
+            "Error: The content of the tasks json in workspace file has syntax errors. Please correct them before executing a task.",
+        );
+        // In tasks.json the version stays required.
+        expect(parse({ tasks: [] }).problems).toHaveLength(1);
     });
 });

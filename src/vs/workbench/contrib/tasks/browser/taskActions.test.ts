@@ -3,13 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { buildTaskServiceHarness, tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
 import { CODICON_GLYPHS } from "../../../../base/common/codicons.generated.ts";
-import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import { IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
-import type { ServiceAccessor, Token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { ITaskDefinitionSchema } from "../../../api/common/taskIdentity.ts";
-import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
-import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
-import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
 
 import {
     reRunTaskAction,
@@ -20,7 +14,6 @@ import {
     terminateTaskAction,
 } from "./taskActions.ts";
 import { GO_BACK, SHOW_ALL_TASKS } from "./taskQuickPick.ts";
-import { TaskServiceDIToken } from "./taskService.ts";
 
 const definition = (taskType: string): ITaskDefinitionSchema => ({
     extensionId: "pub.ext",
@@ -32,15 +25,6 @@ const definition = (taskType: string): ITaskDefinitionSchema => ({
 
 function build(options: Parameters<typeof buildTaskServiceHarness>[0] = {}) {
     const h = buildTaskServiceHarness(options);
-    const services = new Map<Token<unknown>, unknown>([
-        [TaskServiceDIToken, h.service],
-        [QuickInputServiceDIToken, h.quickInput],
-        [IConfigurationServiceDIToken, h.configuration],
-        [IFileServiceDIToken, h.files],
-        [EditorServiceDIToken, h.editors],
-        [NotificationServiceDIToken, h.notifications],
-    ]);
-    const accessor = { get: (token: Token<unknown>) => services.get(token) } as unknown as ServiceAccessor;
     const npm = (label: string, extra: Record<string, unknown> = {}) =>
         makeTask({
             label,
@@ -53,7 +37,7 @@ function build(options: Parameters<typeof buildTaskServiceHarness>[0] = {}) {
         h.service.registerTaskProvider({ provideTasks: () => Promise.resolve(labels.map((l) => npm(l))) }, "npm");
     };
     const launched = (): string[] => h.terminals.getInstances().map((i) => i.title);
-    return { ...h, accessor, withNpm, launched };
+    return { ...h, withNpm, launched };
 }
 
 /** The run happens in the background after saving editors; wait for it. */

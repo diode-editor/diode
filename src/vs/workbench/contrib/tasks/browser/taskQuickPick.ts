@@ -97,7 +97,7 @@ async function firstLevel(
     const { tasks, configuring } = await (configured ?? configuredTasks(service));
     const configuredEntries: IRunTaskEntry[] = [
         ...service.taskEntries(tasks),
-        ...configuring.map((entry) => ({ label: entry._label, configuring: entry })),
+        ...configuring.map((entry) => ({ ...service.configuringEntryBase(entry), configuring: entry })),
     ].sort((a, b) => a.label.localeCompare(b.label));
     if (configuredEntries.length === 0)
         configuredEntries.push({ label: icons.renderCodicons(CONFIGURE_A_TASK), configure: true });

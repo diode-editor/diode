@@ -3,6 +3,9 @@ import type { IConfigurationService } from "../../../../platform/configuration/c
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
+import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { pickWorkspaceFolder } from "../../../browser/actions/workspaceCommands.ts";
 import {
     type QuickInputService,
     QuickInputServiceDIToken,
@@ -12,7 +15,13 @@ import {
     type NotificationService,
     NotificationServiceDIToken,
 } from "../../../services/notification/browser/notificationService.ts";
-import { compareTasks, isConfiguredTask, type ITask } from "../common/tasks.ts";
+import {
+    compareTasks,
+    folderTaskSource,
+    isConfiguredTask,
+    type ITask,
+    type ITaskConfigEntry,
+} from "../common/tasks.ts";
 import {
     appendTaskEntry,
     applyTaskTemplate,
@@ -25,7 +34,13 @@ import {
 } from "../common/tasksJsonEdits.ts";
 import { getTaskTemplates, type ITaskTemplate } from "../common/taskTemplates.ts";
 
-import { type ITaskQuickPickEntry, type TaskService, TaskServiceDIToken } from "./taskService.ts";
+import {
+    type ITaskQuickPickEntry,
+    taskFileOf,
+    type TaskService,
+    TaskServiceDIToken,
+    tasksJsonUri,
+} from "./taskService.ts";
 
 export const CONFIGURE_TASK_PLACEHOLDER = "Select a task to configure";
 export const CREATE_TASKS_JSON = "Create tasks.json file from template";
@@ -53,13 +68,14 @@ export async function configureTaskCommand(accessor: ServiceAccessor): Promise<v
         notifications: accessor.get(NotificationServiceDIToken),
     };
     const { service } = context;
-    const uri = service.tasksJsonUri();
-    const [tasks, text] = await Promise.all([service.groupedTasks(), readText(context.files, uri)]);
-    const sorted = [...tasks].sort(compareTasks);
+    const { folders } = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace();
+    const sorted = [...(await service.groupedTasks())].sort(compareTasks);
     const entries: IConfigureTaskEntry[] = service.taskEntries(sorted);
     const needsCreateOrOpen = !sorted.some(isConfiguredTask);
-    if (needsCreateOrOpen && uri !== undefined) {
-        entries.push({ label: text === undefined ? CREATE_TASKS_JSON : OPEN_TASKS_JSON });
+    if (needsCreateOrOpen && folders.length > 0) {
+        const texts = await Promise.all(folders.map((folder) => readText(context.files, tasksJsonUri(folder))));
+        const exists = texts.some((text) => text !== undefined);
+        entries.push({ label: exists ? OPEN_TASKS_JSON : CREATE_TASKS_JSON });
     }
     // A single configured task and nothing else goes straight to it, without a picker (as upstream).
     const entry =
@@ -68,30 +84,28 @@ export async function configureTaskCommand(accessor: ServiceAccessor): Promise<v
             : ((await context.quickInput.quickPick({ placeholder: CONFIGURE_TASK_PLACEHOLDER, items: entries })) as
                   | IConfigureTaskEntry
                   | undefined);
-    if (entry === undefined || uri === undefined) return;
-    if (entry.task !== undefined) {
-        const { configIndex } = entry.task;
-        await (configIndex === undefined
-            ? customize(context, uri, entry.task)
-            : openConfig(context, uri, text, configIndex));
-    } else {
-        // An entry without a task is only "Create/Open tasks.json file".
-        await openTaskFile(context, uri);
+    if (entry === undefined) return;
+    const { task } = entry;
+    if (task?.config !== undefined) {
+        await openConfig(context, task.config);
+        return;
     }
+    // A provider task of no folder and the "Create/Open tasks.json file" row name no file: with several folders the
+    // user picks one (upstream does nothing for the task and takes the first folder for the row).
+    const folder = task?.source.folder ?? (folders.length > 1 ? await pickWorkspaceFolder(accessor) : folders.at(0));
+    if (folder === undefined) return;
+    await (task === undefined ? openTaskFile(context, tasksJsonUri(folder)) : customize(context, folder, task));
 }
 
-/** No text: the file went away between the two reads, and no entry is found in any text. */
-async function openConfig(
-    context: IConfigureContext,
-    uri: Uri,
-    text: string | undefined,
-    index: number,
-): Promise<void> {
+/** No text: the file went away after the tasks were read, and no entry is found in any text. */
+async function openConfig(context: IConfigureContext, config: ITaskConfigEntry): Promise<void> {
+    const text = await readText(context.files, taskFileOf(config.source));
     // Stryker disable next-line StringLiteral: equivalent: no text has the entry, whatever stands in for it
-    await openAtEntry(context, uri, text ?? "", index);
+    await openAtEntry(context, text ?? "", config);
 }
 
-async function customize(context: IConfigureContext, uri: Uri, task: ITask): Promise<void> {
+async function customize(context: IConfigureContext, folder: IWorkspaceFolder, task: ITask): Promise<void> {
+    const uri = tasksJsonUri(folder);
     const text = (await readText(context.files, uri)) ?? "";
     if (!isWritableTasksJson(text)) {
         context.notifications.show({
@@ -105,7 +119,7 @@ async function customize(context: IConfigureContext, uri: Uri, task: ITask): Pro
     }
     const appended = appendTaskEntry(text, customizationEntryOf(task), indentationOf(context.configuration, uri));
     if (!(await writeTasksJson(context, uri, appended.text))) return;
-    await openAtEntry(context, uri, appended.text, appended.index);
+    await openAtEntry(context, appended.text, { source: folderTaskSource(folder), index: appended.index });
 }
 
 async function openTaskFile(context: IConfigureContext, uri: Uri): Promise<void> {
@@ -143,9 +157,10 @@ async function writeTasksJson(context: IConfigureContext, uri: Uri, text: string
     return true;
 }
 
-async function openAtEntry(context: IConfigureContext, uri: Uri, text: string, index: number): Promise<void> {
+async function openAtEntry(context: IConfigureContext, text: string, config: ITaskConfigEntry): Promise<void> {
+    const uri = taskFileOf(config.source);
     await context.editors.openUri(uri);
-    const range = taskEntryRange(text, index);
+    const range = taskEntryRange(text, config);
     const editor = context.editors.getActiveEditor();
     if (range === undefined || editor?.uri.toString() !== uri.toString()) return;
     const start = positionAt(text, range.start);
@@ -160,9 +175,7 @@ function indentationOf(configuration: IConfigurationService, resource: Uri): ITa
     };
 }
 
-async function readText(files: IFileService, uri: Uri | undefined): Promise<string | undefined> {
-    // Stryker disable next-line ConditionalExpression: equivalent: readFile(undefined) throws, catch yields undefined; check is for types
-    if (uri === undefined) return undefined;
+async function readText(files: IFileService, uri: Uri): Promise<string | undefined> {
     return files.readFile(uri).then(
         (content) => new TextDecoder().decode(content.value),
         () => undefined,

@@ -7,6 +7,7 @@ import type { ITaskRunContext } from "../vs/workbench/contrib/tasks/browser/term
 import {
     DEFAULT_PRESENTATION,
     DEFAULT_RUN_OPTIONS,
+    folderTaskSource,
     type ICommandConfiguration,
     type IPresentationOptions,
     type IRunOptions,
@@ -54,7 +55,7 @@ export function makeTask(options: ITaskFixtureOptions = {}): ITask {
     const id =
         keyed === undefined || extension === undefined
             ? `$core.${label}`
-            : contributedTaskId(extension.extensionId, keyed);
+            : contributedTaskId(extension.extensionId, keyed, folder === undefined ? 2 : { folder: folder.uri.fsPath });
     return {
         _id: id,
         _label: extension === undefined ? label : `${extension.source}: ${label}`,
@@ -62,7 +63,7 @@ export function makeTask(options: ITaskFixtureOptions = {}): ITask {
         type: extension?.type ?? runtime,
         source:
             extension === undefined
-                ? { kind: "workspace", label: "Workspace", folder: folder ?? TASK_FOLDER }
+                ? folderTaskSource(folder ?? TASK_FOLDER)
                 : {
                       kind: "extension",
                       label: extension.source,
@@ -103,7 +104,16 @@ export function taskVariables(overrides: Partial<IVariableResolveContext> = {}):
 }
 
 /** A run context that resolves the variables without interaction. */
-export function taskRunContext(overrides: Partial<IVariableResolveContext> = {}): ITaskRunContext {
+export function taskRunContext(
+    overrides: Partial<IVariableResolveContext> = {},
+    context: Partial<ITaskRunContext> = {},
+): ITaskRunContext {
     const variables = taskVariables(overrides);
-    return { platform: "linux", resolve: (value) => resolveVariables(value, () => variables) };
+    return {
+        platform: "linux",
+        resolve: (value) => resolveVariables(value, () => variables),
+        folder: TASK_FOLDER,
+        qualifyFolder: false,
+        ...context,
+    };
 }

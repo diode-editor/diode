@@ -1,3 +1,4 @@
+import type { Uri } from "../../../../base/common/uri.ts";
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { IKeyedTaskIdentifier } from "../../../api/common/taskIdentity.ts";
 
@@ -89,12 +90,40 @@ export interface ICommandConfiguration {
 
 export type TaskScopeKind = "global" | "workspace" | "folder";
 
-export type TaskSource =
+/** The file a configured task is written in. */
+export type ConfiguredTaskSource =
     | {
+          /** The folder's tasks.json. */
           readonly kind: "workspace";
           readonly label: "Workspace";
           readonly folder: IWorkspaceFolder;
+          readonly scope?: undefined;
       }
+    | {
+          /** The `tasks` block of the `.code-workspace` file: a task of no folder (upstream gives it the first one). */
+          readonly kind: "workspaceFile";
+          readonly label: "Workspace";
+          readonly folder: undefined;
+          readonly file: Uri;
+          readonly scope?: undefined;
+      };
+
+export function folderTaskSource(folder: IWorkspaceFolder): ConfiguredTaskSource {
+    return { kind: "workspace", label: "Workspace", folder };
+}
+
+export function workspaceFileTaskSource(file: Uri): ConfiguredTaskSource {
+    return { kind: "workspaceFile", label: "Workspace", folder: undefined, file };
+}
+
+/** Where an entry of the `tasks` list is. */
+export interface ITaskConfigEntry {
+    readonly source: ConfiguredTaskSource;
+    readonly index: number;
+}
+
+export type TaskSource =
+    | ConfiguredTaskSource
     | {
           readonly kind: "extension";
           /** The task label is "{label}: {name}". */
@@ -117,7 +146,10 @@ export interface ITaskGroup {
  * gives new objects; the same task is recognized by {@link getMapKey}.
  */
 export interface ITask {
-    /** Internal id: `${extension}.${_key}` for a provider task, `$core.${label}` for tasks.json. */
+    /**
+     * Unique among the tasks of all folders. A provider task: `contributedTaskId`; a configured one: `$core.${label}`,
+     * in a `.code-workspace` window with the folder's path before the label.
+     */
     readonly _id: string;
     /** Label in pickers and the terminal name: "{source}: {name}" for a provider task. */
     readonly _label: string;
@@ -134,8 +166,8 @@ export interface ITask {
     readonly problemMatchers: readonly TaskProblemMatcher[];
     readonly hasDefinedMatchers: boolean;
     readonly runOptions: IRunOptions;
-    /** Entry index in tasks.json `tasks`; absent for a provider task without customization. */
-    readonly configIndex?: number;
+    /** The task's entry; absent for a provider task without customization. */
+    readonly config?: ITaskConfigEntry;
 }
 
 /** Values set here override the provider's fields (upstream's `createCustomTask`). */
@@ -153,32 +185,38 @@ export interface ITaskCustomization {
 
 /** Not a task yet: it is looked up among provider tasks by definition key. */
 export interface IConfiguringTask {
-    /** `${extension}.${_key}`: the same id as the provider task this entry customizes. */
+    /** `${extension}.${_key}` of the provider task this entry customizes. */
     readonly _id: string;
     /** The entry's `label` or "{type}: {first required property}". */
     readonly _label: string;
     readonly type: string;
     readonly configures: IKeyedTaskIdentifier;
-    readonly folder: IWorkspaceFolder;
-    readonly configIndex: number;
+    readonly config: ITaskConfigEntry;
     readonly customization: ITaskCustomization;
     /** As in the file, for the "provider did not contribute such a task" message. */
     readonly element: Readonly<Record<string, unknown>>;
 }
 
 export function isConfiguredTask(task: ITask): boolean {
-    return task.configIndex !== undefined;
+    return task.config !== undefined;
 }
 
-export function getTaskFolder(task: ITask): IWorkspaceFolder | undefined {
-    return task.source.folder;
+export function isSameFolder(a: IWorkspaceFolder | undefined, b: IWorkspaceFolder | undefined): boolean {
+    return a?.uri.toString() === b?.uri.toString();
+}
+
+/** Upstream's `getQualifiedLabel`: the terminal name in a `.code-workspace` window. */
+export function qualifiedLabel(task: ITask): string {
+    const folder = task.source.folder;
+    return folder === undefined ? task._label : `${task._label} (${folder.name})`;
 }
 
 /** Used to find the running copy and the terminal to reuse. */
 export function getMapKey(task: ITask): string {
-    const folder = task.source.folder?.uri.toString();
-    if (task.source.kind === "workspace") return `${String(folder)}|${task._id}`;
-    return folder === undefined ? `${task.source.scope}|${task._id}` : `${task.source.scope}|${folder}|${task._id}`;
+    const { source, _id } = task;
+    const folder = source.folder?.uri.toString();
+    if (source.kind !== "extension") return `${folder ?? source.kind}|${_id}`;
+    return folder === undefined ? `${source.scope}|${_id}` : `${source.scope}|${folder}|${_id}`;
 }
 
 /** A string is a label (for a tasks.json task it is the `label`); a definition matches by `_key`. */

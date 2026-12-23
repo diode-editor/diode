@@ -118,7 +118,7 @@ describe("DebugService with launch.json", () => {
     describe("preLaunchTask and postDebugTask", () => {
         it("the preLaunchTask runs before the session; the postDebugTask after it ends, before its end is announced", async () => {
             create({ configurations: [synthetic("Run", { preLaunchTask: "build", postDebugTask: "clean" })] });
-            fx.tasks = [makeTask({ label: "build" }), makeTask({ label: "clean" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER }), makeTask({ label: "clean", folder: FOLDER })];
             const order: string[] = [];
             fx.service.onWillNewSession(() => order.push(`session ${fx.ran.join(",")}`));
             fx.service.onDidEndSession(() => order.push(`end ${fx.ran.join(",")}`));
@@ -133,7 +133,7 @@ describe("DebugService with launch.json", () => {
 
         it("a failing preLaunchTask the user aborts starts no session", async () => {
             create({ configurations: [synthetic("Run", { preLaunchTask: "build" })] });
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
             fx.taskExitCode = 1;
             fx.answer = 2;
 
@@ -159,7 +159,7 @@ describe("DebugService with launch.json", () => {
 
         it("a configuration without a folder runs its tasks in the workspace", async () => {
             create({});
-            fx.tasks = [makeTask({ label: "build" }), makeTask({ label: "clean" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER }), makeTask({ label: "clean", folder: FOLDER })];
 
             const config = synthetic("Run", { preLaunchTask: "build", postDebugTask: "clean" });
             expect(await fx.service.startDebugging(undefined, config)).toBe(true);
@@ -172,7 +172,7 @@ describe("DebugService with launch.json", () => {
 
         it("stopping with no session cancels a preLaunchTask that is still running", async () => {
             create({ configurations: [synthetic("Run", { preLaunchTask: "build" })] });
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
             fx.taskExitCode = "pending";
             const started = fx.service.startDebugging(folderLaunch(), "Run");
             await vi.waitFor(() => {
@@ -187,7 +187,7 @@ describe("DebugService with launch.json", () => {
 
         it("a session started while the task ran asks again before a second one", async () => {
             create({ configurations: [synthetic("Run", { preLaunchTask: "build" })] });
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
             fx.taskExitCode = "pending";
             fx.answer = undefined;
             const started = fx.service.startDebugging(folderLaunch(), "Run", { startedByUser: true });
@@ -206,7 +206,7 @@ describe("DebugService with launch.json", () => {
 
         it("a session already running: the question comes before the preLaunchTask, and a no runs no task", async () => {
             create({ configurations: [synthetic("Run", { preLaunchTask: "build" })] });
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
             await fx.service.startDebugging(folderLaunch(), "Run");
             await stopped("Run");
             fx.ran.length = 0;
@@ -221,7 +221,7 @@ describe("DebugService with launch.json", () => {
 
         it("a session started while the task ran: a yes to the question starts the second one", async () => {
             create({ configurations: [synthetic("Run", { preLaunchTask: "build" })] });
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
             fx.taskExitCode = "pending";
             fx.answer = 0;
             const started = fx.service.startDebugging(folderLaunch(), "Run", { startedByUser: true });
@@ -246,7 +246,7 @@ describe("DebugService with launch.json", () => {
 
         it("starts every configuration of the compound after its preLaunchTask", async () => {
             create(both);
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
 
             expect(await fx.service.startDebugging(folderLaunch(), "Both")).toBe(true);
 
@@ -258,7 +258,7 @@ describe("DebugService with launch.json", () => {
 
         it("a failing preLaunchTask of the compound starts none", async () => {
             create(both);
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
             fx.taskExitCode = 1;
             fx.answer = 2;
 
@@ -318,7 +318,7 @@ describe("DebugService with launch.json", () => {
 
         it("a compound of a launch without a folder runs its preLaunchTask in the workspace", async () => {
             create({ configurations: [synthetic("Run")] });
-            fx.tasks = [makeTask({ label: "build" })];
+            fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
             const user = fakeLaunch({
                 workspace: undefined,
                 getConfiguration: (name) => (name === "Run" ? synthetic("Run") : undefined),
@@ -386,7 +386,7 @@ describe("DebugService with launch.json", () => {
         it("runs preRestartTask, postDebugTask, preLaunchTask and postRestartTask in order", async () => {
             const tasks = { preRestartTask: "a", postDebugTask: "b", preLaunchTask: "c", postRestartTask: "d" };
             create({ configurations: [synthetic("Run", tasks)] });
-            fx.tasks = ["a", "b", "c", "d"].map((label) => makeTask({ label }));
+            fx.tasks = ["a", "b", "c", "d"].map((label) => makeTask({ label, folder: FOLDER }));
             await fx.service.startDebugging(folderLaunch(), "Run");
             const session = await stopped("Run");
             fx.ran.length = 0;
@@ -400,7 +400,7 @@ describe("DebugService with launch.json", () => {
 
         it("an automatic restart runs no tasks; a failing preLaunchTask leaves the session ended", async () => {
             create({ configurations: [synthetic("Run", { preLaunchTask: "c" })] });
-            fx.tasks = [makeTask({ label: "c" })];
+            fx.tasks = [makeTask({ label: "c", folder: FOLDER })];
             await fx.service.startDebugging(folderLaunch(), "Run");
             const session = await stopped("Run");
             fx.ran.length = 0;

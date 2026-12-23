@@ -114,6 +114,7 @@ export class ExtensionTaskAdapter implements IExtensionTaskSink {
     private context(): ITaskFromWireContext {
         return {
             folders: this.workspace.getWorkspace().folders,
+            isWorkspace: this.workspace.getWorkbenchState() === "workspace",
             schemaOf: (type) => this.tasks.getTaskDefinition(type),
             report: (message) => {
                 this.logger.warn(message);
