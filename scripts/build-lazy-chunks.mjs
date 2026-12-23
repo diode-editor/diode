@@ -63,9 +63,7 @@ export const LAZY_CHUNKS = [
         reason: "encodings other than utf-8 and UTF-16",
         // A single-byte encoding round trip, like encoding.ts on reopen and save; Cyrillic text ("Privet, mir!").
         warmup: (iconv) => {
-            const bytes = iconv.encode("\u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440!\n", "windows1251", {
-                addBOM: false,
-            });
+            const bytes = iconv.encode("\u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440!\n", "windows1251", { addBOM: false });
             iconv.decode(bytes, "windows1251", { stripBOM: false });
         },
     },
@@ -137,9 +135,7 @@ const LAZY_CHUNK_IDS = new Set(LAZY_CHUNKS.map(({ id }) => id));
  * @returns {import("esbuild").Plugin}
  */
 export function lazyEntryChunksPlugin(repoRoot) {
-    const byPath = new Map(
-        LAZY_CHUNKS.filter((c) => c.entry !== undefined).map((c) => [resolve(repoRoot, c.entry), c.id]),
-    );
+    const byPath = new Map(LAZY_CHUNKS.filter((c) => c.entry !== undefined).map((c) => [resolve(repoRoot, c.entry), c.id]));
     const names = [...byPath.keys()].map((p) => basename(p).replace(/[.]/g, "\\."));
     return {
         name: "diode-lazy-entry-chunks",
@@ -213,11 +209,7 @@ export async function buildLazyChunks({ repoRoot, distDir, write = true }) {
         const outfile = join(distDir, asset);
         const target = entry === undefined ? id : `./${entry}`;
         const result = await esbuild.build({
-            stdin: {
-                contents: `module.exports = require(${JSON.stringify(target)});`,
-                resolveDir: repoRoot,
-                loader: "js",
-            },
+            stdin: { contents: `module.exports = require(${JSON.stringify(target)});`, resolveDir: repoRoot, loader: "js" },
             bundle: true,
             platform: "node",
             format: "cjs",
@@ -278,9 +270,7 @@ export function verifyLazyChunks({ mainMetafile, chunks }) {
         if (entry === undefined) {
             for (const input of Object.keys(metafile.inputs)) {
                 if (input !== "<stdin>" && mainInputs.has(input)) {
-                    errors.push(
-                        `${id}: module ${input} is in both the chunk and main.cjs; a static import in the core pulls it in`,
-                    );
+                    errors.push(`${id}: module ${input} is in both the chunk and main.cjs; a static import in the core pulls it in`);
                 }
             }
         } else {
@@ -290,9 +280,7 @@ export function verifyLazyChunks({ mainMetafile, chunks }) {
         for (const [file, output] of mainOutputs) {
             for (const imp of output.imports) {
                 if (imp.path === id && imp.kind !== "dynamic-import") {
-                    errors.push(
-                        `${id}: ${basename(file)} imports the chunk statically (${imp.kind}); use loadLazyModule / importLazyModule`,
-                    );
+                    errors.push(`${id}: ${basename(file)} imports the chunk statically (${imp.kind}); use loadLazyModule / importLazyModule`);
                 }
             }
         }
@@ -352,9 +340,7 @@ export function describeEntryChunks({ mainMetafile, chunks }) {
  */
 function verifyEntryChunk({ id, metafile, entry, sharedBudgetKb, mainInputs }) {
     if (sharedBudgetKb === undefined) {
-        return [
-            `${id}: a chunk of our own code has no sharedBudgetKb, how much of shared core modules it may carry as a copy`,
-        ];
+        return [`${id}: a chunk of our own code has no sharedBudgetKb, how much of shared core modules it may carry as a copy`];
     }
     if (mainInputs.has(entry)) {
         return [`${id}: entry ${entry} is in main.cjs; the core imports the role statically, so the chunk is useless`];
