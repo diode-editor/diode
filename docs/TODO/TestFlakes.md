@@ -33,6 +33,10 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `manageAccountPreferencesForExtensionAction.test.ts`, «a provider without accounts: upstream's message with Back…»:
+  в `afterEach` уборка каталога данных (`rmSync` в `AppTestHarness.dispose`) упала с `ENOTEMPTY` под покрытием в CI
+  (run 51256065831, PR #1482, дифф — поиск по нескольким папкам); предыдущий прогон того же PR зелёный. Похоже, кто-то
+  ещё пишет в каталог во время удаления, так что упасть может любой тест на этом харнессе.
 - [ ] `extensionHost.angular.embeddedHtml.test.ts`, «hover in the inline template: Angular's where it has one, HTML's on a
   static attribute»: `until(the MDN hover of class) timed out after 120000ms` в initial test run Stryker'а мутационного
   гейта (run 51153013357, PR #1478, дифф — безымянные воркспейсы); юнит-job того же рана зелёный.
