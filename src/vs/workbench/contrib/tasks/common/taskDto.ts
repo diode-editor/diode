@@ -99,8 +99,7 @@ function commandFromWire(
     const env = execution.options?.env;
     if ("process" in execution) {
         // The variable would fail for a task of the whole workspace: the task system runs it in the first folder.
-        const ofWorkspace = source.kind === "extension" && source.scope === "workspace";
-        const cwd = execution.options?.cwd ?? (ofWorkspace ? undefined : "${workspaceFolder}");
+        const cwd = execution.options?.cwd ?? (source.scope === "workspace" ? undefined : "${workspaceFolder}");
         return {
             runtime: "process",
             name: execution.process,
@@ -191,7 +190,7 @@ export function taskFromWire(wire: IWireTask, context: ITaskFromWireContext): IT
 function scopeToWire(task: ITask): WireTaskScope {
     const folder = task.source.folder;
     if (folder !== undefined) return { folder: folder.uri.fsPath };
-    return task.source.kind === "extension" && task.source.scope === "global" ? SCOPE_GLOBAL : SCOPE_WORKSPACE;
+    return task.source.scope === "global" ? SCOPE_GLOBAL : SCOPE_WORKSPACE;
 }
 
 function executionToWire(command: ICommandConfiguration): WireTaskExecutionKind {

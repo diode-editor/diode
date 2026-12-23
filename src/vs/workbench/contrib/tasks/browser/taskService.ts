@@ -115,7 +115,7 @@ export interface IWorkspaceTaskConfiguration {
 /** What one file (a folder's tasks.json or the workspace file) gives. */
 interface ITaskFileConfiguration extends IWorkspaceTaskConfiguration {
     /** The `inputs` section next to the tasks, if it is an array. */
-    readonly inputs?: readonly unknown[];
+    readonly inputs: readonly unknown[] | undefined;
     /** Errors that were not reported yet. */
     readonly hasNewErrors: boolean;
 }
@@ -340,7 +340,7 @@ export class TaskService extends Disposable {
             const content = await this.files.readFile(uri);
             text = new TextDecoder().decode(content.value);
         } catch {
-            return { tasks: [], configuring: [], hasNewErrors: false };
+            return { tasks: [], configuring: [], inputs: undefined, hasNewErrors: false };
         }
         // A matcher of tasks.json may refer to a contributed pattern or base (upstream's `_computeWorkspaceFolderTasks`).
         await this.problemMatchers.onReady();
@@ -362,7 +362,7 @@ export class TaskService extends Disposable {
         return {
             tasks,
             configuring,
-            ...(inputs !== undefined ? { inputs } : {}),
+            inputs,
             hasNewErrors: isNew && problems.some((problem) => problem.startsWith("Error:")),
         };
     }
@@ -552,9 +552,7 @@ export class TaskService extends Disposable {
     public async restart(task: ITask): Promise<void> {
         // The terminal always closes: we have no termination refusal like upstream's process-not-found case.
         await this.system.terminate(task);
-        // Only a configured task may have changed: it is taken in the current form of its file.
-        const files = task.source.kind === "extension" ? [] : await this.readTaskFiles([task.source]);
-        const updated = files.flatMap(({ tasks }) => tasks).find(({ _id }) => _id === task._id);
+        const updated = (await this.getWorkspaceTasks()).find(({ _id }) => _id === task._id);
         // The task end is not awaited: the restart is done once the task runs again.
         void this.run(updated ?? task).catch(() => undefined);
     }
@@ -737,8 +735,7 @@ export class TaskService extends Disposable {
 
     /** Of the file the task is written in; a provider task takes those of its folder. */
     private async inputsOf(task: ITask): Promise<readonly unknown[] | undefined> {
-        const source = task.config?.source ?? task.source;
-        const folder = source.kind === "extension" ? this.variablesFolder(task) : source.folder;
+        const folder = task.config === undefined ? this.variablesFolder(task) : task.config.source.folder;
         const own = this.taskSources().filter((candidate) => isSameFolder(candidate.folder, folder));
         return (await this.readTaskFiles(own)).at(0)?.inputs;
     }
@@ -749,8 +746,8 @@ export class TaskService extends Disposable {
      */
     private variablesFolder({ source }: ITask): IWorkspaceFolder | undefined {
         if (source.folder !== undefined) return source.folder;
-        const isGlobal = source.kind === "extension" && source.scope === "global";
-        return isGlobal || this.workspace.getWorkspace().folders.length === 1 ? this.firstFolder() : undefined;
+        const isUnambiguous = source.scope === "global" || this.workspace.getWorkspace().folders.length === 1;
+        return isUnambiguous ? this.firstFolder() : undefined;
     }
 
     private contextWith(task: ITask, values: ReadonlyMap<string, string>): ITaskRunContext {

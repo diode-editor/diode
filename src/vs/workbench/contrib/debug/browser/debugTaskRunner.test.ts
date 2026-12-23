@@ -611,6 +611,8 @@ describe("DebugTaskRunner", () => {
             tasks = [own];
             expect(await run(OTHER_FOLDER, "npm: a")).toBe(own);
             expect(await run(workspace, "npm: a")).toBe(own);
+            tasks = [makeTask({ label: "a", extension })];
+            expect(await run(OTHER_FOLDER, "npm: a")).toBeUndefined();
             tasks = [{ ...makeTask({ label: "build" }), source: WORKSPACE_SOURCE }];
             expect(await run(TASK_FOLDER, "build")).toBeUndefined();
         });

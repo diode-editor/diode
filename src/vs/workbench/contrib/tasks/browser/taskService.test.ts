@@ -37,6 +37,7 @@ describe("TaskService — tasks.json tasks", () => {
     it("no file or folder — empty, no messages", async () => {
         const noFile = buildTaskServiceHarness();
         await expect(noFile.service.getWorkspaceTasks()).resolves.toStrictEqual([]);
+        expect(noFile.notifications.current()).toBeNull();
         noFile.dispose();
         const noFolder = buildTaskServiceHarness({
             folder: null,

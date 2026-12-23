@@ -236,6 +236,10 @@ describe("ConfigurationService — the standalone tasks section", () => {
                 );
                 expect(fs.readFileSync(workspaceFile, "utf-8")).toBe(`{ "folders": `);
             }
+            // A deleted one is created anew.
+            fs.rmSync(workspaceFile);
+            await cfg.updateValue("tasks.version", "2.0.0", "workspace");
+            expect(JSON.parse(fs.readFileSync(workspaceFile, "utf-8"))).toEqual({ tasks: { version: "2.0.0" } });
         });
 
         it("a one-line file gets 4-space indentation, a 2-space one keeps 2 spaces", async () => {

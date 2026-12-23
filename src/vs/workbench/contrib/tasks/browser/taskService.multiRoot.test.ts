@@ -6,6 +6,7 @@ import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { buildTaskServiceHarness, tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { getBuiltinProblemMatcher } from "../common/problemMatcher.ts";
 import type { ITask } from "../common/tasks.ts";
 
 import { CREATE_TASKS_JSON, OPEN_TASKS_JSON } from "./configureTask.ts";
@@ -62,6 +63,8 @@ function build(
 
 const BUILD = { label: "build", type: "shell", command: "make" };
 const workspaceFile = (tasks: Record<string, unknown>): string => JSON.stringify({ folders: [], tasks });
+
+const asGlobal = (task: ITask): ITask => ({ ...task, source: { ...task.source, scope: "global" } }) as ITask;
 
 describe("TaskService — several folders", () => {
     it("the tasks of every folder in order, then of the workspace file; same labels are different tasks", async () => {
@@ -252,8 +255,75 @@ describe("TaskService — several folders", () => {
         const h = build({});
         const own = h.npm("${workspaceFolder}", null);
         await expect(h.service.run(own)).rejects.toThrow("multi folder workspace");
-        await h.start({ ...own, source: { ...own.source, scope: "global" } } as ITask);
+        await h.start(asGlobal(own));
         expect(h.launches()).toStrictEqual(["npm run /w/a"]);
+        h.dispose();
+    });
+
+    it("with one folder the inputs of the file stay the file's; a global task takes the first folder's", async () => {
+        const inputs = (description: string) => [{ id: "x", type: "promptString", description }];
+        const h = build(
+            {
+                [A_TASKS]: JSON.stringify({ version: "2.0.0", tasks: [], inputs: inputs("of a") }),
+                [FILE]: workspaceFile({
+                    tasks: [{ ...BUILD, command: "echo ${input:x}" }],
+                    inputs: inputs("of the file"),
+                }),
+            },
+            [A],
+        );
+        h.answerInputs("1", "2");
+        const [own] = await h.service.getWorkspaceTasks();
+        await h.start(own);
+        await h.start(asGlobal(h.npm("${input:x}", null)));
+        expect(h.inputs.map((i) => i.prompt)).toStrictEqual(["of the file", "of a"]);
+        expect(h.launches()).toStrictEqual(["echo 1", "npm run 2"]);
+        h.dispose();
+    });
+
+    it("a searching matcher given ${workspaceFolder} searches the folder the task runs in", async () => {
+        const matcher = (fileLocation: unknown) => ({
+            fileLocation,
+            pattern: { regexp: "^(.*):(\\d+): (.*)$", file: 1, line: 2, message: 3 },
+        });
+        const list = { include: ["${workspaceFolder}"], exclude: "${workspaceFolder}" };
+        const h = build({
+            [FILE]: workspaceFile({
+                tasks: [
+                    { ...BUILD, problemMatcher: matcher("search") },
+                    { ...BUILD, label: "list", problemMatcher: matcher(["search", list]) },
+                ],
+            }),
+        });
+        for (const task of await h.service.getWorkspaceTasks()) await h.start(task);
+        expect(h.launched()).toStrictEqual(["build", "list"]);
+        h.dispose();
+    });
+});
+
+describe("TaskService — a window without folders", () => {
+    it("a global task runs; what needs a folder or its tasks.json is refused with the reason", async () => {
+        const h = buildTaskServiceHarness({ folder: null });
+        const global = (script: string, problemMatchers: ITask["problemMatchers"] = []): ITask =>
+            asGlobal(
+                makeTask({
+                    label: script,
+                    extension: { type: "npm", extensionId: "pub.ext", source: "npm" },
+                    definition: { script },
+                    command: { name: `npm run ${script}` },
+                    folder: null,
+                    problemMatchers,
+                }),
+            );
+        void h.service.run(global("lint"));
+        await vi.waitFor(() => {
+            expect(h.terminals.getInstances().map((i) => i.title)).toStrictEqual(["lint"]);
+        });
+        await expect(h.service.run(global("${input:x}"))).rejects.toThrow(
+            "Variable 'x' must be defined in an 'inputs' section of the debug or task configuration.",
+        );
+        const matcher = { ...getBuiltinProblemMatcher("$go")!, filePrefix: "${workspaceFolder}" };
+        await expect(h.service.run(global("build", [matcher]))).rejects.toThrow("Please open a folder");
         h.dispose();
     });
 });

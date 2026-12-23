@@ -534,7 +534,7 @@ export class TerminalTaskSystem extends Disposable {
             };
         }
         const options = command.options ?? {};
-        const cwd = cwdOf(context.folder, options.cwd === undefined ? undefined : resolve(options.cwd));
+        const cwd = cwdOf(context.folder, resolve(options.cwd));
         const env = resolve(options.env);
         const unresolvedCommand = command.name ?? "";
         const commandName = resolve(unresolvedCommand);

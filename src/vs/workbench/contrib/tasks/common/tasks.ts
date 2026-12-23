@@ -97,6 +97,7 @@ export type ConfiguredTaskSource =
           readonly kind: "workspace";
           readonly label: "Workspace";
           readonly folder: IWorkspaceFolder;
+          readonly scope?: undefined;
       }
     | {
           /** The `tasks` block of the `.code-workspace` file: a task of no folder (upstream gives it the first one). */
@@ -104,6 +105,7 @@ export type ConfiguredTaskSource =
           readonly label: "Workspace";
           readonly folder: undefined;
           readonly file: Uri;
+          readonly scope?: undefined;
       };
 
 export function folderTaskSource(folder: IWorkspaceFolder): ConfiguredTaskSource {

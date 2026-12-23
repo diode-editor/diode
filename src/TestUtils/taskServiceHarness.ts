@@ -92,9 +92,8 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
     );
     /** tasks.json of the first folder. */
     const tasksJsonKey = Uri.joinPath(folders.at(0)?.uri ?? TASK_FOLDER.uri, ".diode/tasks.json").toString();
-    const setText = (key: string, text: string | undefined): void => {
-        if (text === undefined) texts.delete(key);
-        else texts.set(key, text);
+    const setText = (key: string, text: string): void => {
+        texts.set(key, text);
     };
     if (options.tasksJson !== undefined) setText(tasksJsonKey, options.tasksJson);
     const readFile = vi.fn((uri: Uri): Promise<IFileContent> => {
@@ -236,7 +235,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         },
         tasksJson: (): string | undefined => texts.get(tasksJsonKey),
         fileText: (path: string): string | undefined => texts.get(Uri.file(path).toString()),
-        setFileText: (path: string, text: string | undefined): void => {
+        setFileText: (path: string, text: string): void => {
             setText(Uri.file(path).toString(), text);
         },
         openTasksJsonModel: (isModified: boolean) => {
@@ -266,7 +265,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         answerPicks: (...labels: (string | undefined)[]): void => {
             answers.push(...labels);
         },
-        setTasksJson: (text: string | undefined): void => {
+        setTasksJson: (text: string): void => {
             setText(tasksJsonKey, text);
         },
         setDirty: (items: unknown[]): void => {
