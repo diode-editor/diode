@@ -38,7 +38,8 @@ export default defineScenario({
         await editor.sendKey("Ctrl+A");
         await editor.sendText("orders");
         await editor.sendKey("Enter");
-        await editor.waitForText((t) => t.includes("Select Destination Folder"));
+        // The folder dialog starts in the open folder.
+        await editor.waitForText((t) => t.includes(`shop${sep}`));
         await editor.sendKey("Ctrl+A");
         await editor.sendText(join(sampleDir, "services") + sep);
         await editor.sendKey("Enter");
