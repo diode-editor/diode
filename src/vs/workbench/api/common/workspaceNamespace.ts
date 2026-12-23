@@ -3,10 +3,12 @@ import * as nodePath from "node:path";
 import type * as vscode from "vscode";
 
 import { toDisposable } from "../../../base/common/lifecycle.ts";
+import { UriUtils } from "../../../base/common/uri.ts";
 import { detectEndOfLine, EndOfLine as CoreEndOfLine } from "../../../editor/common/core/endOfLine.ts";
 import { decodeBuffer } from "../../../editor/common/model/encoding.ts";
 import type { IConfigurationOverrides } from "../../../platform/configuration/common/iConfigurationService.ts";
 import { UNTITLED_WORKSPACE_LABEL, workspaceFileLabel } from "../../../platform/workspace/common/workspaceFile.ts";
+import { findWorkspaceFolder } from "../../../platform/workspace/common/workspaceFolder.ts";
 import {
     excludeReaderFor,
     filesExcludeGlobs,
@@ -65,10 +67,7 @@ import { ExtHostWorkspaceFolders, type IExtHostWorkspaceFolder } from "./workspa
 /** For each waitUntil thenable separately. */
 const WILL_SAVE_LISTENER_TIMEOUT_MS = 1500;
 
-/**
- * A string pattern searches ALL workspace folders (`createFileSystemWatcher` uses
- * only the first): search results add up, folders must not be lost.
- */
+/** A string pattern searches all workspace folders. */
 function findFilesBases(
     include: unknown,
     workspaceFolders: readonly IExtHostWorkspaceFolder[],
@@ -76,7 +75,7 @@ function findFilesBases(
     if (typeof include === "string") {
         return workspaceFolders.map((folder) => ({ base: folder.uri.fsPath, pattern: include }));
     }
-    const resolved = resolveGlobPattern(include, undefined);
+    const resolved = resolveGlobPattern(include);
     return resolved === null ? [] : [{ base: resolved.base, pattern: resolved.pattern }];
 }
 
@@ -87,7 +86,7 @@ function findFilesBases(
  */
 function findFilesExcludes(exclude: unknown, base: string, configStore: WorkspaceConfigStore): readonly string[] {
     if (exclude === undefined) return filesExcludeGlobs(excludeReaderFor(configStore, Uri.file(base)));
-    const pattern = resolveGlobPattern(exclude, base)?.pattern;
+    const pattern = typeof exclude === "string" ? exclude : resolveGlobPattern(exclude)?.pattern;
     // Stryker disable next-line ArrayDeclaration: equivalent mutant — "no patterns" and "a pattern matching no path" are indistinguishable for the traversal; the contract itself ("a garbage exclude excludes nothing") is covered by a test
     return pattern === undefined ? [] : [pattern];
 }
@@ -370,6 +369,12 @@ export function createWorkspace(
         if (events !== null) fsWatchers.dispatch(events);
     });
 
+    function acceptFolders(folders: readonly IWireWorkspaceFolder[] | undefined): vscode.WorkspaceFoldersChangeEvent {
+        const change = folderSet.accept(folders);
+        fsWatchers.setFolders(workspaceFolders().map((folder) => folder.uri.fsPath));
+        return change;
+    }
+
     const fileOperations = new ExtHostFileOperations(rpc);
     const onDidChangeConfigurationEmitter = new EventEmitter<vscode.ConfigurationChangeEvent>();
     const onDidOpenTextDocumentEmitter = documentSync.onDidOpenEmitter;
@@ -440,7 +445,7 @@ export function createWorkspace(
         userRoamingDataHome = typeof p.userRoamingDataHome === "string" ? p.userRoamingDataHome : undefined;
         const folders = p.workspaceFolders ?? [];
         // As upstream: a workspace file without folders is still a workspace.
-        folderSet.accept(folders.length === 0 && workspaceFile === undefined ? undefined : folders);
+        acceptFolders(folders.length === 0 && workspaceFile === undefined ? undefined : folders);
     });
 
     const fireConfigurationChange = (
@@ -459,7 +464,7 @@ export function createWorkspace(
     // Upstream `$acceptWorkspaceData`: a rename or a reorder fires too, with nothing in the event.
     rpc.handleNotification("workspace.foldersChanged", (params) => {
         const valueChanged = configStore.setData(params.configuration, params.settingIds);
-        const folders = Object.freeze(folderSet.accept(params.workspaceFolders));
+        const folders = Object.freeze(acceptFolders(params.workspaceFolders));
         if (params.affectedKeys !== undefined) fireConfigurationChange(params.affectedKeys, valueChanged);
         onDidChangeWorkspaceFoldersEmitter.fire(folders);
     });
@@ -581,17 +586,18 @@ export function createWorkspace(
         });
     }
 
-    function asRelativePath(pathOrUri: string | vscode.Uri, includeWorkspaceFolder?: boolean): string {
-        const p = typeof pathOrUri === "string" ? pathOrUri : pathOrUri.fsPath;
-        for (const folder of workspaceFolders()) {
-            const root = folder.uri.fsPath;
-            if (p === root || p.startsWith(root + "/")) {
-                const rel = p.slice(root.length).replace(/^\/+/, "");
-                if (rel === "") return p;
-                return includeWorkspaceFolder === true && workspaceFolders().length > 1 ? folder.name + "/" + rel : rel;
-            }
-        }
-        return p;
+    /** Upstream `getRelativePath`: the folder's name goes first by default when there are several folders. */
+    function asRelativePath(
+        pathOrUri: string | vscode.Uri,
+        includeWorkspaceFolder = workspaceFolders().length > 1,
+    ): string {
+        const resource = typeof pathOrUri === "string" ? Uri.file(pathOrUri) : pathOrUri;
+        // By the directory: a folder itself is relative to the folder around it.
+        const folder = findWorkspaceFolder(workspaceFolders(), UriUtils.dirname(resource));
+        if (folder === undefined) return typeof pathOrUri === "string" ? pathOrUri : pathOrUri.fsPath;
+        const relativePath = nodePath.relative(folder.uri.fsPath, resource.fsPath).split(nodePath.sep).join("/");
+        // The folder `/` has no name.
+        return includeWorkspaceFolder && folder.name !== "" ? `${folder.name}/${relativePath}` : relativePath;
     }
 
     /** As upstream, the extension's own `$tryOpenDocument` holds the document: a command's reference no longer closes it. */
@@ -886,36 +892,31 @@ export function createWorkspace(
         saveAll: (includeUntitled?: boolean): Thenable<boolean> =>
             rpc.request("workspace.saveAll", includeUntitled === true ? { includeUntitled: true } : {}),
         // No fallback to `workspaceFolders[0]`: a file outside the folders gets `undefined`, as upstream.
-        getWorkspaceFolder: (uri: vscode.Uri): vscode.WorkspaceFolder | undefined => {
-            const p = uri.fsPath;
-            const found = workspaceFolders().find((f) => p === f.uri.fsPath || p.startsWith(f.uri.fsPath + "/"));
-            return found;
-        },
+        getWorkspaceFolder: (uri: vscode.Uri): vscode.WorkspaceFolder | undefined =>
+            findWorkspaceFolder(workspaceFolders(), uri),
         createFileSystemWatcher: (
             globPattern: vscode.GlobPattern,
             ignoreCreateEvents = false,
             ignoreChangeEvents = false,
             ignoreDeleteEvents = false,
         ): vscode.FileSystemWatcher => {
+            const flags = { ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents };
+            if (typeof globPattern === "string") return fsWatchers.createInFolders(globPattern, flags);
             const provided = providerWatchTarget(globPattern, (scheme) => fsProviders.get(scheme));
             if (provided !== null) {
                 // As upstream: a watcher that ignores every kind of event does not ask the provider to watch.
-                if (ignoreCreateEvents && ignoreChangeEvents && ignoreDeleteEvents) {
-                    return fsWatchers.createInert(ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents);
-                }
+                if (ignoreCreateEvents && ignoreChangeEvents && ignoreDeleteEvents)
+                    return fsWatchers.createInert(flags);
                 return watchProviderFiles(
                     provided,
-                    { ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents },
+                    flags,
                     watcherExcludeGlobs(excludeReaderFor(configStore, provided.base)),
                 );
             }
-            const resolved = resolveGlobPattern(globPattern, workspaceFolders().at(0)?.uri.fsPath);
-            // Empty window, a scheme without a provider or a garbage pattern gives a silent watcher: the extension
-            // does not have to check for this.
-            if (resolved === null) {
-                return fsWatchers.createInert(ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents);
-            }
-            return fsWatchers.create(resolved, ignoreCreateEvents, ignoreChangeEvents, ignoreDeleteEvents);
+            const resolved = resolveGlobPattern(globPattern);
+            // A scheme without a provider or a garbage pattern gives a silent watcher: the extension does not have to
+            // check for this.
+            return resolved === null ? fsWatchers.createInert(flags) : fsWatchers.create(resolved, flags);
         },
         /** Our own traversal in the subprocess, not the core's ripgrep as upstream — see `findFiles.ts` for why. */
         findFiles: async (
@@ -924,9 +925,11 @@ export function createWorkspace(
             maxResults?: number,
             token?: vscode.CancellationToken,
         ): Promise<vscode.Uri[]> => {
-            const results: Uri[] = [];
+            // By path: nested folders find the same file.
+            const results = new Map<string, Uri>();
+            const limit = maxResults ?? Number.POSITIVE_INFINITY;
             const isCancelled = (): boolean => token?.isCancellationRequested === true;
-            // Cancellation and a zero remainder are not handled separately: the traversal returns an empty list for them.
+            // Cancellation and a zero limit are not handled separately: the traversal returns an empty list for them.
             for (const resolved of findFilesBases(include, workspaceFolders())) {
                 const relativePaths = await walkForFiles(
                     ctx.disk.findFilesScanner,
@@ -934,15 +937,19 @@ export function createWorkspace(
                         base: resolved.base,
                         include: resolved.pattern,
                         excludes: findFilesExcludes(exclude, resolved.base, configStore),
-                        // `maxResults` applies to the whole result, not per folder.
-                        maxResults: (maxResults ?? Number.POSITIVE_INFINITY) - results.length,
+                        // Not the remainder: some of these may be found already.
+                        maxResults: limit,
                     },
                     { isCancelled },
                 );
-                for (const relativePath of relativePaths)
-                    results.push(Uri.file(nodePath.join(resolved.base, relativePath)));
+                for (const relativePath of relativePaths) {
+                    const absolutePath = nodePath.join(resolved.base, relativePath);
+                    results.set(absolutePath, Uri.file(absolutePath));
+                    // `maxResults` applies to the whole result, not per folder.
+                    if (results.size >= limit) return [...results.values()];
+                }
             }
-            return results;
+            return [...results.values()];
         },
 
         registerTextDocumentContentProvider: (

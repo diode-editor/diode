@@ -79,6 +79,8 @@ describe("ConfigurationManager — configuration providers", () => {
                 getWorkbenchState: () => "folder",
                 onDidChangeWorkspaceFolders: (listener) => new Emitter<void>().event(listener),
             },
+            history: { getLastActiveWorkspaceRoot: () => undefined },
+            editorsRestored: Promise.resolve(),
             state: mockStateService(),
             contextKeys: new ContextKeyService(),
             files: {

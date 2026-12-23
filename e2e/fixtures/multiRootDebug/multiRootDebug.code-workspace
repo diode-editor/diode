@@ -1,0 +1,17 @@
+{
+    "folders": [{ "path": "a" }, { "path": "b", "name": "backend" }],
+    "settings": {},
+    "launch": {
+        "version": "0.2.0",
+        "configurations": [],
+        "compounds": [
+            {
+                "name": "Both",
+                "configurations": [
+                    { "name": "Run", "folder": "a" },
+                    { "name": "Run", "folder": "backend" },
+                ],
+            },
+        ],
+    },
+}

@@ -77,16 +77,18 @@ describe("WorkspaceNamespace — naive LSP surface", () => {
 
     describe("getWorkspaceFolder", () => {
         /** Two folders: a single-folder set cannot verify matching — "the first" and "the right one" coincide. */
-        function folderLookup(): (p: string) => string | undefined {
+        function folderLookup(...folders: string[]): (p: string | Uri) => string | undefined {
+            if (folders.length === 0) folders = ["/proj/a", "/proj/b"];
             const { stub, naive } = makeWorkspace();
             stub.fire("workspace.initialize", {
                 configuration: { defaults: {}, user: {} },
-                workspaceFolders: [
-                    { uri: Uri.file("/proj/a").toString(), name: "a", index: 0 },
-                    { uri: Uri.file("/proj/b").toString(), name: "b", index: 1 },
-                ],
+                workspaceFolders: folders.map((folder, index) => ({
+                    uri: Uri.file(folder).toString(),
+                    name: folder.slice(folder.lastIndexOf("/") + 1),
+                    index,
+                })),
             });
-            return (p: string) => naive.getWorkspaceFolder(Uri.file(p))?.name;
+            return (p) => naive.getWorkspaceFolder(typeof p === "string" ? Uri.file(p) : p)?.name;
         }
 
         it("file inside a folder gives that folder, not the first one listed", () => {
@@ -105,6 +107,17 @@ describe("WorkspaceNamespace — naive LSP surface", () => {
 
         it("a sibling sharing a name prefix does not count as the folder", () => {
             expect(folderLookup()("/proj/abc/x.ts")).toBeUndefined();
+        });
+
+        it("[api:workspace.getWorkspaceFolder] of nested folders gives the deepest one", () => {
+            const name = folderLookup("/mono", "/mono/app");
+            expect(name("/mono/app/x.ts")).toBe("app");
+            expect(name("/mono/app")).toBe("app");
+            expect(name("/mono/x.ts")).toBe("mono");
+        });
+
+        it("[api:workspace.getWorkspaceFolder] the same path of another scheme gives undefined", () => {
+            expect(folderLookup()(Uri.parse("git:/proj/a/x.ts"))).toBeUndefined();
         });
 
         it("empty window gives undefined for any file", () => {

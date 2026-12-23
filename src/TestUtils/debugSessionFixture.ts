@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { Event } from "../vs/base/common/event.ts";
 import { ContextKeyService } from "../vs/platform/contextkey/common/contextKeyService.ts";
 import { NULL_LOGGER } from "../vs/platform/log/common/nullLogService.ts";
+import type { IWorkspaceFolder } from "../vs/platform/workspace/common/iWorkspaceContextService.ts";
 import {
     DebugSession,
     type IDebugServiceConfiguration,
@@ -52,6 +53,8 @@ export interface ITestSessionServices extends IDebugSessionServices {
     /** The test runs of the core by id, and what was asked of them. */
     readonly testRuns: Map<string, ICorrelatedTestRun>;
     readonly cancelledTestRuns: string[];
+    /** The folders of the window. */
+    folders: IWorkspaceFolder[];
 }
 
 export function testSessionServices(
@@ -67,6 +70,8 @@ export function testSessionServices(
                 notifications.push({ message, severity, source }),
         },
         logger: NULL_LOGGER,
+        folders: [] as IWorkspaceFolder[],
+        workspace: { getWorkspace: () => ({ id: "w" as never, folders: services.folders }) },
         replConfiguration: () => replConfiguration,
         configuration: { ...DEFAULT_DEBUG_CONFIGURATION },
         viewletOpenings: 0,
