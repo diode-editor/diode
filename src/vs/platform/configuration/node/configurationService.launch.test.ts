@@ -117,14 +117,38 @@ describe("ConfigurationService — the standalone launch section", () => {
             expect(JSON.parse(fs.readFileSync(launchFile, "utf-8"))).toEqual({ version: "0.2.0" });
         });
 
-        it("a .code-workspace window writes Workspace to the folder's launch.json", async () => {
-            const workspaceFile = folder.writeFile("web.code-workspace", `{ "folders": [{ "path": "." }] }`);
+        it("a .code-workspace window writes Workspace to the file's launch block, WorkspaceFolder to the folder's launch.json", async () => {
+            const workspaceFile = folder.writeFile(
+                "web.code-workspace",
+                `{\n    // keep me\n    "folders": [{ "path": "." }]\n}`,
+            );
             const cfg = await load({ folder: folder.dir, configuration: workspaceFile });
 
-            await cfg.updateValue("launch.version", "0.2.0", "workspace");
+            await cfg.updateValue("launch.configurations", [RUN], "workspace");
+            expect(fs.existsSync(launchFile)).toBe(false);
+            await cfg.updateValue("launch.version", "0.2.0", "workspaceFolder", Uri.file(folder.dir));
 
+            expect(fs.readFileSync(workspaceFile, "utf-8")).toContain("// keep me");
             expect(JSON.parse(fs.readFileSync(launchFile, "utf-8"))).toEqual({ version: "0.2.0" });
-            expect(fs.readFileSync(workspaceFile, "utf-8")).not.toContain("0.2.0");
+            expect(cfg.inspect("launch", { resource: Uri.file(folder.dir) })).toMatchObject({
+                workspace: { configurations: [RUN] },
+                workspaceFolder: { version: "0.2.0" },
+            });
+
+            await cfg.updateValue("launch", { version: "0.3.0" }, "workspace");
+            expect(cfg.inspect("launch").workspace).toEqual({ version: "0.3.0" });
+        });
+
+        it("a broken .code-workspace file is refused, for the whole launch key too", async () => {
+            const workspaceFile = folder.writeFile("web.code-workspace", `{ "folders": `);
+            const cfg = await load({ folder: folder.dir, configuration: workspaceFile });
+
+            for (const key of ["launch", "launch.version"]) {
+                await expect(cfg.updateValue(key, "x", "workspace")).rejects.toThrow(
+                    LAUNCH_INVALID_CONFIGURATION_ERROR,
+                );
+            }
+            expect(fs.readFileSync(workspaceFile, "utf-8")).toBe(`{ "folders": `);
         });
 
         it("Workspace without a folder is refused as upstream; User is an ordinary settings key", async () => {

@@ -3,11 +3,12 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 //@diode:shim microsoft/vscode@1.127.0 src/vs/workbench/contrib/debug/browser/debugSession.ts
-// Deviations: the services come in as one object, not by injection; the label is the name alone (one folder per
-// window, upstream adds the folder only with several); `debug.autoExpandLazyVariables: auto` is off (no screen
-// reader mode); breakpoint paths go out without the Windows drive-letter normalization. Not here yet, each with its
+// Deviations: the services come in as one object, not by injection; `debug.autoExpandLazyVariables: auto` is off (no
+// screen reader mode); breakpoint paths go out without the Windows drive-letter normalization. Not here yet, each with its
 // task: the test run a session is correlated with (#1162). Not planned: telemetry, aria
 // announcements, focusing the OS window on a break, the memory view (`getMemory`).
+
+import { posix } from "node:path";
 
 import { distinct } from "../../../../base/common/arrays.ts";
 import { raceTimeout, RunOnceScheduler } from "../../../../base/common/async.ts";
@@ -20,7 +21,10 @@ import type { Uri as URI } from "../../../../base/common/uri.ts";
 import { generateUuid } from "../../../../base/common/uuid.ts";
 import type { IPosition, Position } from "../../../../editor/common/core/position.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
-import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import type {
+    IWorkspaceContextService,
+    IWorkspaceFolder,
+} from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import {
     type AdapterEndEvent,
     type IBreakpoint,
@@ -76,6 +80,7 @@ export interface IDebugSessionServices {
         notify(message: string, severity: ReplSeverity, source: string): void;
     };
     readonly logger: ILogger;
+    readonly workspace: Pick<IWorkspaceContextService, "getWorkspace">;
     readonly replConfiguration: () => IReplConsoleConfiguration;
     /** The `debug.*` settings of {@link IDebugServiceConfiguration}. */
     readonly debugConfiguration: () => IDebugServiceConfiguration;
@@ -306,7 +311,8 @@ export class DebugSession implements IDebugSession {
     }
 
     public getLabel(): string {
-        return this.name;
+        const includeRoot = this.services.workspace.getWorkspace().folders.length > 1;
+        return includeRoot && this.root ? `${this.name} (${posix.basename(this.root.uri.path)})` : this.name;
     }
 
     public setName(name: string): void {

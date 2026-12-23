@@ -17,8 +17,13 @@ import { ViewsServiceDIToken } from "../../workbench/browser/parts/views/viewsSe
 import { DebugExtensionActivatorDIToken } from "../../workbench/contrib/debug/browser/debugService.ts";
 import { PROBLEMS_VIEW_ID } from "../../workbench/contrib/markers/browser/problemsComponent.ts";
 import { TaskServiceDIToken } from "../../workbench/contrib/tasks/browser/taskService.ts";
-import { DialogServiceDIToken } from "../../workbench/services/dialogs/browser/dialogService.ts";
+import { type DialogService, DialogServiceDIToken } from "../../workbench/services/dialogs/browser/dialogService.ts";
 import { EditorServiceDIToken } from "../../workbench/services/editor/common/editorService.ts";
+import { LastActiveWorkspaceRootDIToken } from "../../workbench/services/history/browser/lastActiveWorkspaceRoot.ts";
+import {
+    LifecycleService,
+    LifecycleServiceDIToken,
+} from "../../workbench/services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../../workbench/services/notification/browser/notificationService.ts";
 
 import {
@@ -69,10 +74,13 @@ describe("the ports of the debug service", () => {
             }),
         };
         const views = { openView: vi.fn() };
+        const lifecycle = new LifecycleService({} as DialogService);
         const services = new Map<Token<unknown>, unknown>([
             [CommandRegistryDIToken, commands],
             [IConfigurationServiceDIToken, configuration],
             [IWorkspaceContextServiceDIToken, { name: "workspace" }],
+            [LastActiveWorkspaceRootDIToken, { name: "history" }],
+            [LifecycleServiceDIToken, lifecycle],
             [StateServiceDIToken, { name: "state" }],
             [ContextKeyServiceDIToken, { name: "contextKeys" }],
             [IFileServiceDIToken, { name: "files" }],
@@ -87,6 +95,7 @@ describe("the ports of the debug service", () => {
             accessor: accessorOf(services),
             services,
             commands,
+            lifecycle,
             editors,
             configuration,
             views,
@@ -100,16 +109,32 @@ describe("the ports of the debug service", () => {
 
         const ports = configurationManagerPorts(accessor);
 
-        expect([ports.configuration, ports.workspace, ports.state, ports.contextKeys, ports.files]).toEqual(
+        const { configuration, workspace, history, state, contextKeys, files } = ports;
+        expect([configuration, workspace, history, state, contextKeys, files]).toEqual(
             [
                 IConfigurationServiceDIToken,
                 IWorkspaceContextServiceDIToken,
+                LastActiveWorkspaceRootDIToken,
                 StateServiceDIToken,
                 ContextKeyServiceDIToken,
                 IFileServiceDIToken,
             ].map((token) => services.get(token)),
         );
         expect(ports.userSettings.resource.toString()).toBe("file:///user/settings.json");
+    });
+
+    it("the editors are restored at the `restored` phase", async () => {
+        const { accessor, lifecycle } = setup();
+        const restored = vi.fn();
+        const done = configurationManagerPorts(accessor).editorsRestored.then(restored);
+
+        lifecycle.setPhase("ready");
+        await Promise.resolve();
+        expect(restored).not.toHaveBeenCalled();
+
+        lifecycle.setPhase("restored");
+        await done;
+        expect(restored).toHaveBeenCalled();
     });
 
     it("opens a configuration at column 4 of its line, focused unless asked to preserve the focus", async () => {

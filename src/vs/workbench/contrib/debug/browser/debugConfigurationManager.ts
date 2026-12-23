@@ -10,10 +10,11 @@
 // launch.json, whose debugger is guessed when none is given. The `Dynamic` ones are asked lazily, when the user opens
 // their type (`onDebugDynamicConfigurations` activates the extension only then); a picked one is selected and
 // remembered among the recent dynamic configurations. IntelliSense in launch.json is not here: the builtin
-// diode-settings extension reads the debuggers' `configurationAttributes` from their manifests. Deviations: there is no
-// last active folder (one folder per window); a `.code-workspace` file without a `launch` block is opened as is,
-// nothing is written into it; the picker of dynamic configurations has no "Edit Debug Configuration in launch.json"
-// button (the picker has no item buttons).
+// diode-settings extension reads the debuggers' `configurationAttributes` from their manifests. Deviations: a change of
+// the folders or of a launch.json keeps the selected configuration while its launch still has it (upstream goes to the
+// last active folder's); a `.code-workspace` file without a `launch` block is opened as is, nothing is written into it;
+// the picker of dynamic configurations has no "Edit Debug Configuration in launch.json" button (the picker has no item
+// buttons).
 
 import { distinct } from "../../../../base/common/arrays.ts";
 import {
@@ -36,6 +37,7 @@ import type {
 import { workspaceConfigFilePath } from "../../../../platform/workspace/common/workspaceConfigFolder.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 import type { IExtensionService } from "../../../services/extensions/common/extensions.ts";
+import type { ILastActiveWorkspaceRoot } from "../../../services/history/browser/lastActiveWorkspaceRoot.ts";
 import { positionAt } from "../../tasks/common/tasksJsonEdits.ts";
 import {
     DebugConfigurationProviderTriggerKind,
@@ -81,6 +83,11 @@ const DEBUG_RECENT_DYNAMIC_CONFIGURATIONS: IStateDescriptor<{ name: string; type
 };
 const ON_DEBUG_DYNAMIC_CONFIGURATIONS_NAME = "onDebugDynamicConfigurations";
 
+interface ISelection {
+    readonly launch: ILaunch | undefined;
+    readonly name: string | undefined;
+}
+
 type IDynamicPickItem = IDynamicConfigurationPick & QuickPickItem;
 
 /** What the configuration manager talks to; the DI module builds it from the workbench services. */
@@ -90,6 +97,9 @@ export interface IConfigurationManagerPorts {
         IWorkspaceContextService,
         "getWorkspace" | "getWorkbenchState" | "onDidChangeWorkspaceFolders"
     >;
+    readonly history: ILastActiveWorkspaceRoot;
+    /** The files of the startup are open: there is an active one. Upstream creates the manager only then. */
+    readonly editorsRestored: Promise<void>;
     readonly state: Pick<IStateService, "get" | "store" | "remove" | "onDidOpenWorkspace">;
     readonly contextKeys: Pick<ContextKeyService, "set" | "reset">;
     readonly files: Pick<IFileService, "readFile" | "writeFile" | "exists" | "createFolder">;
@@ -115,6 +125,10 @@ export class ConfigurationManager implements IConfigurationManager {
     private selectedLaunch: ILaunch | undefined;
     private selectedType: string | undefined;
     private selectedDynamic = false;
+    /** The selection a change of the folders lost: their launch.json files are read only after that event. */
+    private lostSelection: ISelection | undefined;
+    /** Nothing was stored and nobody has selected since. */
+    private selectedByDefault = false;
     // Set by the selection in the constructor.
     private getSelectedConfig!: () => Promise<IConfig | undefined>;
     private readonly toDispose = new DisposableStore();
@@ -129,6 +143,9 @@ export class ConfigurationManager implements IConfigurationManager {
         this.initLaunches();
         this.registerListeners();
         this.restoreSelection();
+        void ports.editorsRestored.then(() => {
+            if (this.selectedByDefault) void this.selectConfiguration(undefined);
+        });
     }
 
     public get onDidChangeConfigurationProviders(): Event<void> {
@@ -340,6 +357,7 @@ export class ConfigurationManager implements IConfigurationManager {
             void this.selectConfiguration(previousSelectedLaunch, previousSelectedName, undefined, dynamicConfig);
         } else {
             void this.selectConfiguration(undefined, previousSelectedName, undefined, dynamicConfig);
+            this.selectedByDefault = previousSelectedName === undefined;
         }
     }
 
@@ -360,8 +378,9 @@ export class ConfigurationManager implements IConfigurationManager {
     private registerListeners(): void {
         this.toDispose.add(
             this.ports.workspace.onDidChangeWorkspaceFolders(() => {
+                const wanted = this.lostSelection ?? this.selectedConfiguration;
                 this.initLaunches();
-                void this.selectConfiguration(undefined);
+                if (!this.selectAgain(wanted)) this.lostSelection = wanted;
             }),
         );
         this.toDispose.add(
@@ -369,7 +388,7 @@ export class ConfigurationManager implements IConfigurationManager {
                 // Stryker disable next-line ConditionalExpression: equivalent, selecting again over an unchanged launch section changes nothing, fires nothing and stores nothing
                 if (e.affectsConfiguration("launch")) {
                     // A change happen in the launch.json. If there is already a launch configuration selected, do not change the selection.
-                    void this.selectConfiguration(undefined);
+                    this.selectAgain(this.lostSelection ?? this.selectedConfiguration);
                 }
             }),
         );
@@ -378,6 +397,19 @@ export class ConfigurationManager implements IConfigurationManager {
                 this.restoreSelection();
             }),
         );
+    }
+
+    /** Selects `wanted` if it is still there, else as without a selection. The launches may be new objects. */
+    private selectAgain({ launch: previous, name }: ISelection): boolean {
+        const launch = this.launches.find(
+            (l) =>
+                l.hidden === previous?.hidden &&
+                l.workspace?.uri.toString() === previous.workspace?.uri.toString() &&
+                name !== undefined &&
+                l.getConfigurationNames().includes(name),
+        );
+        void this.selectConfiguration(launch, launch && name);
+        return launch !== undefined;
     }
 
     private initLaunches(): void {
@@ -422,9 +454,10 @@ export class ConfigurationManager implements IConfigurationManager {
         config?: IConfig,
         dynamicConfig?: { type?: string },
     ): Promise<void> {
+        this.lostSelection = undefined;
+        this.selectedByDefault = false;
         if (typeof launch === "undefined") {
-            // Upstream starts from the last active folder; a window has one.
-            launch = this.getLaunch(this.ports.workspace.getWorkspace().folders.at(0)?.uri);
+            launch = this.getLaunch(this.ports.history.getLastActiveWorkspaceRoot());
             if (!launch || launch.getConfigurationNames().length === 0) {
                 launch = this.launches.find((l) => l.getConfigurationNames().length > 0) ?? launch ?? this.launches[0];
             }
