@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type * as vscode from "vscode";
 
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
@@ -157,9 +158,9 @@ describe("workspace.updateWorkspaceFolders: until the host confirms", () => {
 
         confirm(["c", "b"]);
         expect(events).toHaveBeenCalledTimes(1);
-        expect(events.mock.calls[0]).toEqual([
-            { added: [{ uri: C, name: "c", index: 0 }], removed: [expect.objectContaining({ uri: A })] },
-        ]);
+        const [{ added, removed }] = events.mock.calls[0] as [vscode.WorkspaceFoldersChangeEvent];
+        expect(added.map(({ uri, name, index }) => [uri.path, name, index])).toEqual([["/ws/c", "c", 0]]);
+        expect(removed.map(({ uri }) => uri.path)).toEqual(["/ws/a"]);
         // The object the extension got from the unconfirmed list stays the folder's object.
         expect(workspace.workspaceFolders?.[0]).toBe(c);
         expect(workspace.updateWorkspaceFolders(0, 1)).toBe(true);

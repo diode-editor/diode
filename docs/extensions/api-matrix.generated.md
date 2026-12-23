@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 284 |
+| test | 285 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1734,7 +1734,7 @@ Proposed API or a false hit: class X when real.
 | `Range.with` | ok |  | 0 | 0 |  |
 | `ReferenceContext.includeDeclaration` | ok |  | 0 | 0 |  |
 | `ReferenceProvider.provideReferences` | ok |  | 0 | 0 |  |
-| `RelativePattern` | ok |  | 110 | 904,135,371 |  |
+| `RelativePattern` | ok | yes | 110 | 904,135,371 |  |
 | `RelativePattern.base` | ok |  | 0 | 0 |  |
 | `RelativePattern.baseUri` | ok |  | 0 | 0 |  |
 | `RelativePattern.pattern` | ok |  | 0 | 0 |  |
