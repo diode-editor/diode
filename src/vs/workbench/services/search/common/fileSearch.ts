@@ -14,13 +14,21 @@ export const BASENAME_BONUS = 200;
  */
 export const MAX_INDEXED_FILES = 500_000;
 
+/** Upstream's `IFolderQuery`. */
+export interface IFileIndexFolder {
+    readonly path: string;
+    /** Only with several folders: matched as the first segment of the path, like upstream's `folderName`. */
+    readonly name?: string;
+    /** `files.exclude` + `search.exclude` globs (`searchExcludeGlobs`) and the workspace folders nested in this one. */
+    readonly excludes: readonly string[];
+    readonly useIgnoreFiles: IUseIgnoreFiles;
+}
+
 /** What to walk; the cache key names the index, like upstream's `IFileQuery.cacheKey`. */
 export interface IFileIndexRequest {
     readonly cacheKey: string;
-    readonly folder: string;
-    /** `files.exclude` + `search.exclude` globs (`searchExcludeGlobs`). */
-    readonly excludes: readonly string[];
-    readonly useIgnoreFiles: IUseIgnoreFiles;
+    /** One index of all the folders, under one {@link MAX_INDEXED_FILES}. */
+    readonly folders: readonly IFileIndexFolder[];
 }
 
 export interface IFileIndexResult {
@@ -34,11 +42,19 @@ export interface IFileQueryRequest {
     readonly maxResults: number;
 }
 
-/** Posix path relative to the indexed folder; indices point into it. */
 export interface IRawFileMatch {
+    /** Position in {@link IFileIndexRequest.folders}. */
+    readonly folder: number;
+    /** Posix. */
     readonly relativePath: string;
     readonly score: number;
+    /** Into `<folder name>/<relativePath>` when the folder has a name, else into {@link relativePath}. */
     readonly matchedIndices: readonly number[];
+}
+
+/** What goes before the relative path in the text a query is matched against, like upstream `getSearchPath`. */
+export function searchPathPrefix(folderName: string | undefined): string {
+    return folderName === undefined ? "" : `${folderName}/`;
 }
 
 export interface IFileQueryResult {
@@ -65,11 +81,13 @@ export interface IFileSearchProvider {
 }
 
 export interface FileSearchResult {
+    /** The workspace folder of the file; only with several folders. */
+    readonly folderName?: string;
     readonly relativePath: string;
     readonly absolutePath: string;
     readonly basename: string;
     readonly score: number;
-    /** Into {@link relativePath}. */
+    /** As {@link IRawFileMatch.matchedIndices}. */
     readonly matchedIndices: readonly number[];
 }
 
@@ -82,7 +100,7 @@ export interface IFileSearchResults {
 
 /**
  * One showing of a picker, like upstream `FileQueryCacheState`: opening it starts a fresh walk; until
- * the walk completes, queries are answered from the previous completed index of the same folder.
+ * the walk completes, queries are answered from the previous completed index of the same folders and settings.
  */
 export interface IFileSearchSession extends IDisposable {
     /** The results for the same query may have changed: the index grew or completed. */

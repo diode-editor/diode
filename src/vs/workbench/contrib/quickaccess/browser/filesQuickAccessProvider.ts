@@ -2,10 +2,16 @@ import * as nodePath from "node:path";
 
 import type { PreparedQuery } from "../../../../base/common/fuzzySearch.ts";
 import { fuzzyMatchPrepared, prepareQuery } from "../../../../base/common/fuzzySearch.ts";
-import { getDirectoryLabel, type IRelativePathProvider } from "../../../../base/common/labels.ts";
+import {
+    FOLDER_NAME_SEPARATOR,
+    formatPathLabel,
+    getPathLabelParts,
+    type IPathLabelParts,
+    type IRelativePathProvider,
+} from "../../../../base/common/labels.ts";
 import type { ParsedGoto } from "../../../../base/common/lineColumnQuery.ts";
 import { splitFileQuery } from "../../../../base/common/lineColumnQuery.ts";
-import type { Uri } from "../../../../base/common/uri.ts";
+import { type Uri, UriUtils } from "../../../../base/common/uri.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -26,7 +32,7 @@ import type {
     IFileSearchService,
     IFileSearchSession,
 } from "../../../services/search/common/fileSearch.ts";
-import { FileSearchServiceDIToken } from "../../../services/search/common/fileSearch.ts";
+import { FileSearchServiceDIToken, searchPathPrefix } from "../../../services/search/common/fileSearch.ts";
 import type { IQuickAccessProvider, QuickAccessItem } from "../common/iQuickAccessProvider.ts";
 
 import type { IGotoLineEditorSource } from "./gotoLineQuickAccessProvider.ts";
@@ -65,18 +71,20 @@ export const FilesQuickAccessProviderDIToken = token<FilesQuickAccessProvider>("
 
 export type IEditorHistory = Pick<EditorHistoryService, "getHistory" | "removeMissing">;
 
-interface HistoryEntry {
+interface FileEntry {
     readonly absolutePath: string;
     readonly label: string;
-    /** `""` for a file at the root of the only folder. */
-    readonly description: string;
+    readonly directory: IPathLabelParts;
 }
 
-interface MatchedHistoryEntry {
-    readonly entry: HistoryEntry;
-    readonly score: number;
+interface MatchedFile {
+    readonly entry: FileEntry;
     /** Into {@link searchTextOf}. */
     readonly matchedIndices: readonly number[];
+}
+
+interface MatchedHistoryFile extends MatchedFile {
+    readonly score: number;
 }
 
 export class FilesQuickAccessProvider implements IQuickAccessProvider {
@@ -175,9 +183,7 @@ export class FilesQuickAccessProvider implements IQuickAccessProvider {
         if (this.files !== undefined) this.files.wanted = filter.terms.length === 0 ? undefined : filePart;
         if (filter.terms.length === 0) {
             this.requestSymbols("");
-            return this.historyEntries().map((entry) =>
-                this.buildHistoryItem({ entry, score: 0, matchedIndices: [] }, goto),
-            );
+            return this.historyEntries().map((entry) => this.buildItem({ entry, matchedIndices: [] }, goto));
         }
 
         const history = this.configuration.get("search.quickOpen.includeHistory")
@@ -186,8 +192,8 @@ export class FilesQuickAccessProvider implements IQuickAccessProvider {
         const shown = new Set(history.map((match) => match.entry.absolutePath));
         this.requestFiles(filePart);
         const results = (this.files?.results ?? []).filter((r) => !shown.has(r.absolutePath));
-        const historyItems = history.map((match) => this.buildHistoryItem(match, goto));
-        const fileItems = this.buildFileItems(results, goto);
+        const historyItems = history.map((match) => this.buildItem(match, goto));
+        const fileItems = results.map((result) => this.buildItem(toMatchedFile(result), goto));
         if (!this.configuration.get("search.quickOpen.includeSymbols")) return [...historyItems, ...fileItems];
         // A `:line` says the query is about files, as upstream.
         this.requestSymbols(goto === null ? filePart : "");
@@ -246,7 +252,7 @@ export class FilesQuickAccessProvider implements IQuickAccessProvider {
     }
 
     /** By name only unless the query has a path separator, as upstream (`labelOnlyEditorHistoryPickAccessor`). */
-    private matchHistory(filter: PreparedQuery, byPath: boolean): MatchedHistoryEntry[] {
+    private matchHistory(filter: PreparedQuery, byPath: boolean): MatchedHistoryFile[] {
         const matched = this.historyEntries().flatMap((entry) => {
             const searchText = searchTextOf(entry);
             const match = fuzzyMatchPrepared(filter, byPath ? searchText : entry.label);
@@ -259,59 +265,38 @@ export class FilesQuickAccessProvider implements IQuickAccessProvider {
         return matched.sort((a, b) => b.score - a.score);
     }
 
-    private historyEntries(): HistoryEntry[] {
+    private historyEntries(): FileEntry[] {
         return this.history.getHistory().map((uri) => this.describe(uri));
     }
 
-    private describe(uri: Uri): HistoryEntry {
+    private describe(uri: Uri): FileEntry {
         const absolutePath = uri.fsPath;
         return {
             absolutePath,
             label: nodePath.basename(absolutePath),
-            description: getDirectoryLabel(uri, this.workspace),
+            directory: getPathLabelParts(UriUtils.dirname(uri), this.workspace),
         };
     }
 
-    private buildHistoryItem(match: MatchedHistoryEntry, goto: ParsedGoto | null): QuickAccessItem {
-        const { entry } = match;
+    private buildItem({ entry, matchedIndices }: MatchedFile, goto: ParsedGoto | null): QuickAccessItem {
+        const { folderName } = entry.directory;
+        // The slash after the folder's name is shown as a longer separator: what comes after it moves.
+        const shift = folderName === undefined ? 0 : FOLDER_NAME_SEPARATOR.length - 1;
+        const nameEnd = folderName?.length ?? 0;
         const { labelRanges, descriptionRanges } = splitPathMatchRanges(
-            match.matchedIndices,
-            searchTextOf(entry).length - entry.label.length,
+            matchedIndices.map((index) => (index > nameEnd ? index + shift : index)),
+            searchTextOf(entry).length - entry.label.length + shift,
         );
         return {
             icon: this.icons.fileIcon(entry.label)?.icon,
             label: entry.label,
-            description: entry.description,
+            description: formatPathLabel(entry.directory),
             labelMatchRanges: labelRanges,
             descriptionMatchRanges: descriptionRanges,
             accept: () => {
                 this.open(entry.absolutePath, goto);
             },
         };
-    }
-
-    private buildFileItems(results: readonly FileSearchResult[], goto: ParsedGoto | null): QuickAccessItem[] {
-        return results.map((r) => {
-            const basename = r.basename;
-            const dir = nodePath.posix.dirname(r.relativePath);
-
-            const { labelRanges, descriptionRanges } = splitPathMatchRanges(
-                r.matchedIndices,
-                r.relativePath.length - basename.length,
-            );
-
-            const absolutePath = r.absolutePath;
-            return {
-                icon: this.icons.fileIcon(basename)?.icon,
-                label: basename,
-                description: dir === "." ? "" : dir,
-                labelMatchRanges: labelRanges,
-                descriptionMatchRanges: descriptionRanges,
-                accept: () => {
-                    this.open(absolutePath, goto);
-                },
-            };
-        });
     }
 
     private open(absolutePath: string, goto: ParsedGoto | null): void {
@@ -328,6 +313,13 @@ export class FilesQuickAccessProvider implements IQuickAccessProvider {
     }
 }
 
-function searchTextOf(entry: HistoryEntry): string {
-    return entry.description === "" ? entry.label : `${entry.description}/${entry.label}`;
+function toMatchedFile(result: FileSearchResult): MatchedFile {
+    const { absolutePath, basename, folderName, relativePath, matchedIndices } = result;
+    const path = relativePath.slice(0, -basename.length - 1);
+    return { entry: { absolutePath, label: basename, directory: { folderName, path } }, matchedIndices };
+}
+
+/** `web/src/index.ts`: what the file index matches too, so a query finds the same files in the history. */
+function searchTextOf({ directory: { folderName, path }, label }: FileEntry): string {
+    return searchPathPrefix(folderName) + (path === "" ? label : `${path}/${label}`);
 }

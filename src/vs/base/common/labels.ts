@@ -8,17 +8,36 @@ export interface IRelativePathProvider {
     getWorkspaceFolder(resource: Uri): { readonly uri: Uri; readonly name: string } | null;
 }
 
+export interface IPathLabelParts {
+    /** Only with several workspace folders. */
+    readonly folderName?: string;
+    /** From the workspace folder (`/` separators, `""` for the folder itself), absolute outside every folder. */
+    readonly path: string;
+}
+
 /**
  * Upstream `getPathLabel` with `relative`: the path from the workspace folder of the resource (`/` separators, `""` for
  * the folder itself), absolute outside every folder. With several folders the name of the folder goes first:
  * `web • src/index.ts`, and only `web` for the folder itself.
  */
 export function getPathLabel(resource: Uri, workspace: IRelativePathProvider): string {
+    return formatPathLabel(getPathLabelParts(resource, workspace));
+}
+
+export function getPathLabelParts(resource: Uri, workspace: IRelativePathProvider): IPathLabelParts {
     const folder = workspace.getWorkspaceFolder(resource);
-    if (folder === null) return resource.fsPath;
+    if (folder === null) return { path: resource.fsPath };
     const relative = path.relative(folder.uri.fsPath, resource.fsPath).split(path.sep).join("/");
-    if (workspace.getWorkspace().folders.length <= 1) return relative;
-    return relative === "" ? folder.name : `${folder.name} • ${relative}`;
+    return workspace.getWorkspace().folders.length <= 1
+        ? { path: relative }
+        : { folderName: folder.name, path: relative };
+}
+
+export const FOLDER_NAME_SEPARATOR = " • ";
+
+export function formatPathLabel({ folderName, path }: IPathLabelParts): string {
+    if (folderName === undefined) return path;
+    return path === "" ? folderName : `${folderName}${FOLDER_NAME_SEPARATOR}${path}`;
 }
 
 /** The description of a file's row: {@link getPathLabel} of the directory the file is in. */

@@ -1475,13 +1475,15 @@ export function parseWireFileQueryResult(raw: unknown): IFileQueryResult {
     if (!Array.isArray(matches)) throw new Error("search.fileQuery: the result must carry a matches array");
     return {
         matches: matches.flatMap((m: unknown): IRawFileMatch[] => {
-            const { relativePath, score, matchedIndices } = (m ?? {}) as {
+            const { folder, relativePath, score, matchedIndices } = (m ?? {}) as {
+                folder?: unknown;
                 relativePath?: unknown;
                 score?: unknown;
                 matchedIndices?: unknown;
             };
-            if (typeof relativePath !== "string" || !isFiniteNumber(score) || !Array.isArray(matchedIndices)) return [];
-            return [{ relativePath, score, matchedIndices: matchedIndices.filter(isFiniteNumber) }];
+            if (!isFiniteNumber(folder) || typeof relativePath !== "string") return [];
+            if (!isFiniteNumber(score) || !Array.isArray(matchedIndices)) return [];
+            return [{ folder, relativePath, score, matchedIndices: matchedIndices.filter(isFiniteNumber) }];
         }),
         complete: complete === true,
         limitHit: limitHit === true,

@@ -63,6 +63,48 @@ describe("Workbench — several workspace folders", () => {
         });
     });
 
+    describe("Quick Open", () => {
+        async function expectRows(query: string, assert: (shown: string) => void): Promise<void> {
+            h.commands.execute("workbench.action.quickOpen", query);
+            await vi.waitFor(() => {
+                assert(screen());
+            });
+            h.testApp.sendKey("Escape");
+        }
+
+        it("finds the files of every folder, and the name of a folder narrows to it", async () => {
+            await expectRows("index", (shown) => {
+                expect(shown).toMatch(/index\.ts +web • src/u);
+                expect(shown).toMatch(/index\.ts +server • src/u);
+            });
+            await expectRows("server/index", (shown) => {
+                expect(shown).toMatch(/index\.ts +server • src/u);
+                expect(shown).not.toContain("web • src");
+            });
+        });
+
+        it("a missing folder does not stop the others; an added one is searched on the next opening", async () => {
+            openFolders(["gone", "gone"], ["web", "web"]);
+            await expectRows("index", (shown) => {
+                expect(shown).toMatch(/index\.ts +web • src/u);
+                expect(shown).not.toContain("server • src");
+            });
+            openFolders(["gone", "gone"], ["web", "web"], ["api", "server"]);
+            await expectRows("index", (shown) => {
+                expect(shown).toMatch(/index\.ts +server • src/u);
+            });
+        });
+
+        it("a file of a nested folder is one row, of the nested folder", async () => {
+            openFolders(["api", "server"], ["api/src", "nested"]);
+            await expectRows(".ts", (shown) => {
+                expect(shown).toMatch(/main\.ts +server/u);
+                expect(shown).toMatch(/index\.ts +nested/u);
+                expect(shown).not.toContain("server • src");
+            });
+        });
+    });
+
     it("references to files of two folders of one name are two groups with rows of their own", async () => {
         openFolders(["web", "app"], ["api", "app"]);
         const location = (file: string) => ({

@@ -28,9 +28,7 @@ describe("SearchCustomer ↔ extHostFileSearch over RPC", () => {
     function request(cacheKey = "k"): IFileIndexRequest {
         return {
             cacheKey,
-            folder: ws.dir,
-            excludes: [],
-            useIgnoreFiles: { local: true, parent: false, global: false },
+            folders: [{ path: ws.dir, excludes: [], useIgnoreFiles: { local: true, parent: false, global: false } }],
         };
     }
 
@@ -61,6 +59,26 @@ describe("SearchCustomer ↔ extHostFileSearch over RPC", () => {
 
         expect(result.complete).toBe(true);
         expect(result.matches.map((m) => m.relativePath)).toEqual(["src/main.ts"]);
+    });
+
+    it("several folders cross the wire with their settings, and a match comes back with its folder", async () => {
+        for (const name of ["web", "api"]) {
+            ws.writeFile(`${name}/src/index.ts`, "");
+            ws.writeFile(`${name}/gen/index.ts`, "");
+        }
+        const { customer } = setup();
+        const [folder] = request().folders;
+
+        await customer.index({
+            cacheKey: "k",
+            folders: [
+                { ...folder, path: ws.path("web"), name: "web" },
+                { ...folder, path: ws.path("api"), name: "server", excludes: ["gen"] },
+            ],
+        });
+        const { matches } = await customer.query({ cacheKey: "k", query: "server/index", maxResults: 10 });
+
+        expect(matches.map((m) => [m.folder, m.relativePath])).toEqual([[1, "src/index.ts"]]);
     });
 
     it("every request goes through ensureSubprocess: Quick Open starts the host when it is not up", async () => {

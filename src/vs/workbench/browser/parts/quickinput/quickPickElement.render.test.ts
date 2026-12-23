@@ -137,6 +137,73 @@ describe("QuickPickElement — layout", () => {
         expect(row).toContain("…");
     });
 
+    describe("matches in the description", () => {
+        /** The text of the row over `^` under every highlighted cell; the selected row and another one look the same. */
+        function highlighted(description: string, matched: [number, number][], width: number): string[] {
+            const picker = makePicker(width);
+            const item: QuickPickItem = {
+                label: "m",
+                labelMatchRanges: [[0, 1]],
+                description,
+                descriptionMatchRanges: matched,
+            };
+            picker.items = [item, { ...item }];
+            const backend = render(picker, width);
+            const [selected, plain] = [3, 4].map((y) => {
+                const color = backend.getFgAt(new Point(2, y));
+                const marks = Array.from({ length: width - 4 }, (_, i) =>
+                    backend.getFgAt(new Point(i + 2, y)) === color ? "^" : " ",
+                );
+                return [backend.getTextAt(new Point(2, y), width - 4), marks.join("").trimEnd()];
+            });
+            expect(selected).toEqual(plain);
+            return plain;
+        }
+
+        it("are highlighted like those in the label", () => {
+            const ranges: [number, number][] = [
+                [0, 2],
+                [7, 8],
+            ];
+            expect(highlighted("web • src", ranges, 20)).toEqual([
+                "m      web • src", //
+                "^      ^^     ^",
+            ]);
+        });
+
+        it("a range past the end of the description highlights nothing there", () => {
+            expect(highlighted("web", [[2, 4]], 12)).toEqual([
+                "m    web", //
+                "^      ^",
+            ]);
+        });
+
+        it("an abbreviated description keeps them on what is left of its head and tail, not on the ellipsis", () => {
+            const path = "src/one/two/three";
+            expect(highlighted(path, [[0, 17]], 18)).toEqual([
+                "m  src/…/three", //
+                "^  ^^^^ ^^^^^^",
+            ]);
+            expect(highlighted(path, [[5, 11]], 18)[1]).toBe("^");
+            const ranges: [number, number][] = [
+                [2, 5],
+                [12, 13],
+            ];
+            expect(highlighted(path, ranges, 18)[1]).toBe("^    ^^  ^");
+        });
+
+        it("an abbreviated absolute path has lost its leading slash", () => {
+            const ranges: [number, number][] = [
+                [0, 2],
+                [13, 14],
+            ];
+            expect(highlighted("/srv/one/two/three", ranges, 18)).toEqual([
+                "m  srv/…/three", //
+                "^  ^     ^",
+            ]);
+        });
+    });
+
     it("the selected row uses the active selection color", () => {
         const picker = makePicker(24);
         picker.items = makeItems(2);
