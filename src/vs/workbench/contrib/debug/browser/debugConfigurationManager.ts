@@ -38,6 +38,7 @@ import { workspaceConfigFilePath } from "../../../../platform/workspace/common/w
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 import type { IExtensionService } from "../../../services/extensions/common/extensions.ts";
 import type { ILastActiveWorkspaceRoot } from "../../../services/history/browser/lastActiveWorkspaceRoot.ts";
+import { isSameFolder } from "../../tasks/common/tasks.ts";
 import { positionAt } from "../../tasks/common/tasksJsonEdits.ts";
 import {
     DebugConfigurationProviderTriggerKind,
@@ -125,7 +126,7 @@ export class ConfigurationManager implements IConfigurationManager {
     private selectedLaunch: ILaunch | undefined;
     private selectedType: string | undefined;
     private selectedDynamic = false;
-    /** The selection a change of the folders lost: their launch.json files are read only after that event. */
+    /** The selection lost when a folder window became a workspace: the settings are read only after that event. */
     private lostSelection: ISelection | undefined;
     /** Nothing was stored and nobody has selected since. */
     private selectedByDefault = false;
@@ -378,7 +379,7 @@ export class ConfigurationManager implements IConfigurationManager {
     private registerListeners(): void {
         this.toDispose.add(
             this.ports.workspace.onDidChangeWorkspaceFolders(() => {
-                const wanted = this.lostSelection ?? this.selectedConfiguration;
+                const wanted = this.selectedConfiguration;
                 this.initLaunches();
                 if (!this.selectAgain(wanted)) this.lostSelection = wanted;
             }),
@@ -404,7 +405,7 @@ export class ConfigurationManager implements IConfigurationManager {
         const launch = this.launches.find(
             (l) =>
                 l.hidden === previous?.hidden &&
-                l.workspace?.uri.toString() === previous.workspace?.uri.toString() &&
+                isSameFolder(l.workspace, previous.workspace) &&
                 name !== undefined &&
                 l.getConfigurationNames().includes(name),
         );

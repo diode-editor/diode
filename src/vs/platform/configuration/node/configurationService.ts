@@ -366,12 +366,12 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     ): Promise<void> {
         const jsonPath = tasksJsonPath(key);
         if (jsonPath !== undefined) {
-            await this.updateTasksValue(jsonPath, value, target, resource);
+            await this.updateStandaloneValue(TASKS_CONFIGURATION_KEY, jsonPath, value, target, resource);
             return;
         }
         const launchPath = launchJsonPath(key);
         if (launchPath !== undefined && (target === "workspace" || target === "workspaceFolder")) {
-            await this.updateLaunchValue(launchPath, value, target, resource);
+            await this.updateStandaloneValue(LAUNCH_CONFIGURATION_KEY, launchPath, value, target, resource);
             return;
         }
         if (target === "workspace" || target === "workspaceFolder") {
@@ -419,71 +419,55 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
         return folder.source;
     }
 
-    /** The folder with the standalone files of the target: the workspace target is a folder window's only folder. */
-    private standaloneSource(
-        target: "workspace" | "workspaceFolder",
-        resource: Uri | undefined,
-    ): IFolderSource["source"] {
-        return this.folderSource(target === "workspace" ? undefined : resource);
-    }
-
     /**
-     * The workspace target of a standalone key in a `.code-workspace` window is the section's block of that file;
-     * `false` in any other window. A file with parse errors is refused even for the whole section: its other blocks
-     * are at stake.
+     * Upstream `ConfigurationEditing` for a standalone key: no scope checks, the edit goes to the section's own file.
+     * The workspace target of a `.code-workspace` window is the section's block of that file.
      */
-    private async updateWorkspaceFileBlock(
+    private async updateStandaloneValue(
+        section: keyof typeof STANDALONE_SECTIONS,
         jsonPath: readonly string[],
         value: unknown,
         target: ConfigurationTarget,
-        invalidContentError: string,
-    ): Promise<boolean> {
+        resource: Uri | undefined,
+    ): Promise<void> {
+        const { fileKey, missingContent, invalidContentError } = STANDALONE_SECTIONS[section];
         const { workspace } = this.sources;
-        if (target !== "workspace" || workspace?.section === undefined) return false;
-        await editJsonFile(workspace.file, jsonPath, value, { missingContent: "", invalidContentError });
-        await this.reload();
-        return true;
-    }
-
-    /** Upstream `ConfigurationEditing` for a standalone key: no scope checks, the edit goes to the tasks file. */
-    private async updateTasksValue(
-        jsonPath: readonly string[],
-        value: unknown,
-        target: ConfigurationTarget,
-        resource: Uri | undefined,
-    ): Promise<void> {
-        const blockPath = [TASKS_CONFIGURATION_KEY, ...jsonPath];
-        if (await this.updateWorkspaceFileBlock(blockPath, value, target, TASKS_INVALID_CONFIGURATION_ERROR)) return;
-        const tasksFile = target === "user" ? this.userTasksPath : this.standaloneSource(target, resource).tasksFile;
-        if (tasksFile === undefined) return;
-        // Upstream creates a missing file with `TASKS_DEFAULT` (tab-indented) before the edit, and refuses to edit a
-        // file with parse errors unless the edit replaces it whole (`hasParseErrors`).
-        await editJsonFile(tasksFile, jsonPath, value, {
-            missingContent: TASKS_DEFAULT,
-            invalidContentError: jsonPath.length > 0 ? TASKS_INVALID_CONFIGURATION_ERROR : undefined,
-        });
-        await this.reload();
-    }
-
-    /**
-     * As {@link updateTasksValue} for the launch file of the folder (a user `launch` is an ordinary settings key). A
-     * missing file is created by the edit itself: upstream has no default content for it.
-     */
-    private async updateLaunchValue(
-        jsonPath: readonly string[],
-        value: unknown,
-        target: "workspace" | "workspaceFolder",
-        resource: Uri | undefined,
-    ): Promise<void> {
-        const blockPath = [LAUNCH_CONFIGURATION_KEY, ...jsonPath];
-        if (await this.updateWorkspaceFileBlock(blockPath, value, target, LAUNCH_INVALID_CONFIGURATION_ERROR)) return;
-        await editJsonFile(this.standaloneSource(target, resource).launchFile, jsonPath, value, {
-            missingContent: "",
-            invalidContentError: jsonPath.length > 0 ? LAUNCH_INVALID_CONFIGURATION_ERROR : undefined,
-        });
+        if (target === "workspace" && workspace?.section !== undefined) {
+            // A file with parse errors is refused even for the whole section: its other blocks are at stake.
+            await editJsonFile(workspace.file, [section, ...jsonPath], value, {
+                missingContent: "",
+                invalidContentError,
+            });
+        } else {
+            // The workspace target of a folder window is its only folder. A user `launch` does not come here.
+            const file =
+                target === "user"
+                    ? this.userTasksPath
+                    : this.folderSource(target === "workspace" ? undefined : resource)[fileKey];
+            if (file === undefined) return;
+            // Upstream refuses to edit a file with parse errors unless the edit replaces it whole (`hasParseErrors`).
+            await editJsonFile(file, jsonPath, value, {
+                missingContent,
+                invalidContentError: jsonPath.length > 0 ? invalidContentError : undefined,
+            });
+        }
         await this.reload();
     }
 }
+
+/** Upstream creates a missing tasks file with `TASKS_DEFAULT` (tab-indented); it has no default for a launch file. */
+const STANDALONE_SECTIONS = {
+    [TASKS_CONFIGURATION_KEY]: {
+        fileKey: "tasksFile",
+        missingContent: TASKS_DEFAULT,
+        invalidContentError: TASKS_INVALID_CONFIGURATION_ERROR,
+    },
+    [LAUNCH_CONFIGURATION_KEY]: {
+        fileKey: "launchFile",
+        missingContent: "",
+        invalidContentError: LAUNCH_INVALID_CONFIGURATION_ERROR,
+    },
+} as const;
 
 function workspaceSources(folders: readonly string[], configuration: string | undefined): IWorkspaceSources {
     const userOnly = "can be set only in User settings";

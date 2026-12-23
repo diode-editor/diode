@@ -8,8 +8,6 @@
 // task: the test run a session is correlated with (#1162). Not planned: telemetry, aria
 // announcements, focusing the OS window on a break, the memory view (`getMemory`).
 
-import { posix } from "node:path";
-
 import { distinct } from "../../../../base/common/arrays.ts";
 import { raceTimeout, RunOnceScheduler } from "../../../../base/common/async.ts";
 import { CancellationTokenSource, type ICancellationToken } from "../../../../base/common/cancellation.ts";
@@ -17,7 +15,7 @@ import { CancellationError, isCancellationError } from "../../../../base/common/
 import { Emitter, type Event } from "../../../../base/common/event.ts";
 import { Lazy } from "../../../../base/common/lazy.ts";
 import { Disposable, DisposableMap, DisposableStore, MutableDisposable } from "../../../../base/common/lifecycle.ts";
-import type { Uri as URI } from "../../../../base/common/uri.ts";
+import { type Uri as URI, UriUtils } from "../../../../base/common/uri.ts";
 import { generateUuid } from "../../../../base/common/uuid.ts";
 import type { IPosition, Position } from "../../../../editor/common/core/position.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
@@ -312,7 +310,7 @@ export class DebugSession implements IDebugSession {
 
     public getLabel(): string {
         const includeRoot = this.services.workspace.getWorkspace().folders.length > 1;
-        return includeRoot && this.root ? `${this.name} (${posix.basename(this.root.uri.path)})` : this.name;
+        return includeRoot && this.root ? `${this.name} (${UriUtils.basename(this.root.uri)})` : this.name;
     }
 
     public setName(name: string): void {

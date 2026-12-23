@@ -62,7 +62,12 @@ describe("ConfigurationManager — several folders", () => {
         } as never);
     }
 
-    /** As main.ts: the settings of changed folders are read after the event. */
+    /** Add/Remove Folder (`WorkspaceEditingService`): the settings are read first. */
+    async function changeFolders(...folders: string[]): Promise<void> {
+        await configuration.setWorkspace(folders.map(ws.path), ws.path("w.code-workspace"));
+        open(...folders);
+    }
+
     async function create(openWindow: () => void): Promise<ConfigurationManager> {
         workspace = new WorkspaceContextService();
         openWindow();
@@ -79,6 +84,7 @@ describe("ConfigurationManager — several folders", () => {
                 window(),
             ),
         );
+        // As main.ts: the settings are read after the event, unless `changeFolders` has done it.
         disposables.add(
             workspace.onDidChangeWorkspaceFolders(() => {
                 const { folders, configuration: file } = window();
@@ -146,16 +152,6 @@ describe("ConfigurationManager — several folders", () => {
         await restored.promise;
         expect(selected(manager)).toEqual(["b", "Run"]);
 
-        // Stored now: another start with a file of `a` keeps it.
-        restored = Promise.withResolvers();
-        lastActive = "a";
-        const reopened = await create(() => {
-            open("a", "b");
-        });
-        restored.resolve();
-        await restored.promise;
-        expect(selected(reopened)).toEqual(["b", "Run"]);
-
         state.values.clear();
         restored = Promise.withResolvers();
         const chosen = await create(() => {
@@ -177,6 +173,8 @@ describe("ConfigurationManager — several folders", () => {
         const reopened = await create(() => {
             open("a", "b");
         });
+        restored.resolve();
+        await restored.promise;
 
         expect(selected(reopened)).toEqual(["b", "Run"]);
     });
@@ -218,15 +216,13 @@ describe("ConfigurationManager — several folders", () => {
         const changed = vi.fn();
         disposables.add(manager.onDidSelectConfiguration(changed));
 
-        open("c", "a", "b");
-        await applied;
+        await changeFolders("c", "a", "b");
         expect(names(manager)).toEqual(["a: Run", "a: Only a", "b: Run", "b: Only b", "workspace: Shared"]);
         expect(selected(manager)).toEqual(["a", "Only a"]);
         expect(manager.selectedConfiguration.launch).toBe(manager.getLaunch(uri("a")));
         expect(changed).toHaveBeenCalled();
 
-        open("c", "b");
-        await applied;
+        await changeFolders("c", "b");
         expect(selected(manager)).toEqual(["b", "Run"]);
         expect(state.values.get("debug.selectedroot")).toBe(Uri.file(ws.path("b/.diode/launch.json")).toString());
     });
@@ -244,30 +240,17 @@ describe("ConfigurationManager — several folders", () => {
         expect(state.values.get("debug.selectedconfigname")).toBe("Only a");
     });
 
-    it("two changes of the folders before their files are read still keep it", async () => {
+    it("what the user selects while it becomes one is not given up for the earlier selection", async () => {
         const manager = await create(() => {
             workspace.setWorkspaceFolder(ws.path("a"));
         });
+        await configuration.updateValue("launch", JSON.parse(launchJson("Mine")), "user");
         await manager.selectConfiguration(manager.getLaunch(uri("a")), "Only a");
 
         open("a", "b");
-        open("a", "b", "c");
+        await manager.selectConfiguration(manager.getLaunches().at(-1), "Mine");
         await applied;
 
-        expect(selected(manager)).toEqual(["a", "Only a"]);
-    });
-
-    it("a configuration selected after its folder went is not given up when the folder is back", async () => {
-        const manager = await create(() => {
-            open("a", "b");
-        });
-        await manager.selectConfiguration(manager.getLaunch(uri("b")), "Only b");
-        open("a");
-        await manager.selectConfiguration(manager.getLaunch(uri("a")), "Only a");
-
-        open("a", "b");
-        await applied;
-
-        expect(selected(manager)).toEqual(["a", "Only a"]);
+        expect(selected(manager)).toEqual(["user settings", "Mine"]);
     });
 });
