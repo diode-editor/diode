@@ -24,7 +24,7 @@ function query(overrides: Partial<ITextSearchQuery> = {}): ITextSearchQuery {
 
 async function runSearch(service: TextSearchService, q: ITextSearchQuery, folder: string) {
     const results: IFileMatch[] = [];
-    const complete = await service.search(q, folder, (m) => results.push(m)).complete;
+    const complete = await service.search([{ ...q, folder }], (m) => results.push(m)).complete;
     return { results, complete };
 }
 
@@ -111,7 +111,7 @@ describe("TextSearchService (against real ripgrep)", () => {
 
     it("completes immediately with no results for an empty query", async () => {
         setup({ "a.ts": "foo\n" });
-        const handle = service.search(query({ pattern: "" }), ws.dir, () => {});
+        const handle = service.search([{ ...query({ pattern: "" }), folder: ws.dir }], () => {});
         handle.cancel(); // no-op on an already-finished search
         expect(await handle.complete).toEqual({ matchCount: 0, fileCount: 0, limitHit: false });
     });
@@ -130,7 +130,7 @@ describe("TextSearchService (against real ripgrep)", () => {
         const manyLines = Array.from({ length: 20_000 }, () => "foo").join("\n") + "\n";
         setup({ "big.txt": manyLines });
         let seen = 0;
-        const handle: ISearchHandle = service.search(query(), ws.dir, () => {
+        const handle: ISearchHandle = service.search([{ ...query(), folder: ws.dir }], () => {
             seen++;
             handle.cancel();
         });
@@ -142,7 +142,7 @@ describe("TextSearchService (against real ripgrep)", () => {
     it("cancel() is idempotent and resolves the search", async () => {
         const manyLines = Array.from({ length: 5000 }, () => "foo").join("\n") + "\n";
         setup({ "big.txt": manyLines });
-        const handle = service.search(query(), ws.dir, () => {});
+        const handle = service.search([{ ...query(), folder: ws.dir }], () => {});
         handle.cancel();
         handle.cancel();
         await expect(handle.complete).resolves.toMatchObject({ limitHit: false });
@@ -166,7 +166,7 @@ describe("TextSearchService (against real ripgrep)", () => {
     it("kills in-flight searches on dispose", async () => {
         const manyLines = Array.from({ length: 5000 }, () => "foo").join("\n") + "\n";
         setup({ "big.txt": manyLines });
-        const handle = service.search(query(), ws.dir, () => {});
+        const handle = service.search([{ ...query(), folder: ws.dir }], () => {});
         service.dispose();
         await expect(handle.complete).resolves.toBeDefined();
     });

@@ -11,6 +11,11 @@ export function anchorRgGlob(glob: string): string {
     return glob.startsWith("**") || glob.startsWith("/") ? glob : `/${glob}`;
 }
 
+/** Upstream `escapeGlobPattern`, plus braces: rg reads `{a,b}` as alternatives. */
+export function escapeRgGlob(path: string): string {
+    return path.replace(/[?*[\]{}]/gu, "[$&]");
+}
+
 /** The "files to exclude" field arrives already expanded (`foo` → `**\/foo`, `parseSearchFieldGlobs`). */
 export function rgExcludeArgs(excludes: readonly string[]): string[] {
     const args: string[] = [];

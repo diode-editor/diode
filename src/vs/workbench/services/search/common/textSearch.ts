@@ -20,6 +20,11 @@ export interface ITextSearchQuery {
     useIgnoreFiles: IUseIgnoreFiles;
 }
 
+/** One folder of a search: the globs and the ignore files are its own. */
+export interface IFolderTextQuery extends ITextSearchQuery {
+    readonly folder: string;
+}
+
 export interface ITextMatch {
     /** 1-based line number, as reported by ripgrep. */
     lineNumber: number;
@@ -49,7 +54,8 @@ export interface ISearchHandle {
 }
 
 export interface ITextSearchService {
-    search(query: ITextSearchQuery, folder: string, onResult: (match: IFileMatch) => void): ISearchHandle;
+    /** The folders are searched side by side as one search: a common match limit, one {@link ISearchHandle.cancel}. */
+    search(queries: readonly IFolderTextQuery[], onResult: (match: IFileMatch) => void): ISearchHandle;
 }
 
 export const TextSearchServiceDIToken = token<ITextSearchService>("TextSearchService");
@@ -68,7 +74,7 @@ export function validateRegex(pattern: string): string | null {
 /**
  * Parses the "files to include" / "files to exclude" field into
  * {@link ITextSearchQuery} globs (relative to the search root) — upstream
- * `parseSearchPaths` for a single folder:
+ * `parseSearchPaths` for a single folder (several: `resolveSearchFolders`):
  * - comma-separated list; a comma inside `{…}`/`[…]` does not split;
  * - `foo` matches at any depth: `**\/foo` and everything under it `**\/foo/**`;
  * - `.js` is shorthand for `*.js`; a trailing `/` is trimmed;
@@ -82,15 +88,12 @@ export function parseSearchFieldGlobs(value: string): string[] {
     const globs: string[] = [];
     for (const raw of splitGlobAware(value, ",")) {
         const segment = raw.trim();
-        if (/^\.\.?([/\\]|$)/u.test(segment)) {
-            const relative = segment
-                .replace(/\\/gu, "/")
-                .replace(/^\.(\/|$)/u, "")
-                .replace(/\/+$/u, "");
+        if (isRootRelativeSegment(segment)) {
+            const relative = rootRelativePath(segment);
             // `.` is the root itself: upstream makes it a search root without a glob.
             // A `**` glob is not the same — rg's `--glob` overrides `.gitignore`.
             if (relative === "" || relative.startsWith("..")) continue;
-            globs.push(relative, `${relative}/**`);
+            globs.push(...pathGlobs(relative));
             continue;
         }
         let glob = segment.replace(/[/\\]+$/u, "");
@@ -100,6 +103,24 @@ export function parseSearchFieldGlobs(value: string): string[] {
         globs.push(...[`**/${glob}/**`, `**/${glob}`].map((g) => g.replace(/\*\*\/\*\*/gu, "**")));
     }
     return globs;
+}
+
+/** `.`, `./x`, `..`, `../x`: a path, not a pattern for any depth. */
+export function isRootRelativeSegment(segment: string): boolean {
+    return /^\.\.?([/\\]|$)/u.test(segment);
+}
+
+/** `./src/` → `src`, `.` → `""`; `../x` stays as is. */
+export function rootRelativePath(segment: string): string {
+    return segment
+        .replace(/\\/gu, "/")
+        .replace(/^\.(\/|$)/u, "")
+        .replace(/\/+$/u, "");
+}
+
+/** The path itself and everything under it. */
+export function pathGlobs(relativePath: string): string[] {
+    return [relativePath, `${relativePath}/**`];
 }
 
 /** No `node:path`: this is a browser module. */

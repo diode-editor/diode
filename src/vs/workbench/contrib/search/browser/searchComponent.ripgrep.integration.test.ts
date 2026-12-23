@@ -8,7 +8,7 @@ import { NULL_CONFIGURATION_SERVICE } from "../../../../platform/configuration/c
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 import { StaticProductIconService } from "../../../../platform/theme/common/productIconService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { NULL_JUMP_RECORDER } from "../../../services/history/browser/historyService.ts";
 import type { ISearchHandle } from "../../../services/search/common/textSearch.ts";
@@ -38,10 +38,14 @@ describe("SearchComponent + real ripgrep", () => {
         ws.dispose();
     });
 
-    function make(settings: Record<string, unknown>): SearchComponent {
-        const workspace = {
-            getWorkspace: () => ({ id: ws.dir, folders: [{ uri: { fsPath: ws.dir }, name: "", index: 0 }] }),
-        } as unknown as IWorkspaceContextService;
+    function make(settings: Record<string, unknown>, folders?: [path: string, name: string][]): SearchComponent {
+        const workspace = new WorkspaceContextService();
+        if (folders === undefined) workspace.setWorkspaceFolder(ws.dir);
+        else {
+            workspace.setWorkspaceFile(ws.path("x.code-workspace"), {
+                folders: folders.map(([path, name]) => ({ path, name })),
+            });
+        }
         const configuration: IConfigurationService = {
             ...NULL_CONFIGURATION_SERVICE,
             get: (key: string) => settings[key] as never,
@@ -104,5 +108,48 @@ describe("SearchComponent + real ripgrep", () => {
         const frame = await search(component, "TopicStreamConsumer", "2 results in 2 files");
         expect(frame).toContain("RootOnly.java");
         expect(frame).toContain("TopicStreamConsumer.java");
+    });
+
+    it("several folders, one inside another and one missing: every file once, under its own folder", async () => {
+        ws.writeFile("nci/[lib]/README.md", "needle\n");
+        ws.writeFile("README.md", "needle\n");
+        const component = make({}, [
+            [ws.dir, "mono"],
+            [ws.path("missing"), "missing"],
+            [ws.path("nci/[lib]"), "lib"],
+        ]);
+        const frame = await search(component, "needle", "2 results in 2 files");
+        expect(frame).toMatch(/mono {2}1[^]*README\.md {2}1[^]*lib {2}1[^]*README\.md {2}1/u);
+        expect(frame).not.toContain("nci");
+    });
+
+    // Adding a nested folder to the workspace must not take away what the same pattern finds without it.
+    it.each(["common", "nci/common"])(
+        "'files to include' %j leads into a nested folder from the outer one: its files are found, under it",
+        async (include) => {
+            const component = make({}, [
+                [ws.dir, "mono"],
+                [ws.path("nci/common"), "inner"],
+            ]);
+            component.toggleQueryDetails(true, false);
+            setInput(component, 1, include);
+            // "common" also matches the file of the outer folder.
+            const summary = include === "common" ? "2 results in 2 files" : "1 results in 1 file";
+            const frame = await search(component, "TopicStreamConsumer", summary);
+            expect(frame).toContain("ydb/TopicStreamConsumer.java");
+            expect(frame).not.toContain("nci/common/ydb");
+        },
+    );
+
+    it("`./name/path` searches only there", async () => {
+        const component = make({}, [
+            [ws.path("common"), "common"],
+            [ws.path("nci"), "backend"],
+        ]);
+        component.toggleQueryDetails(true, false);
+        setInput(component, 1, "./backend/common");
+        const frame = await search(component, "TopicStreamConsumer", "1 results in 1 file");
+        expect(frame).toContain("common/ydb/TopicStreamConsumer.java");
+        expect(frame).not.toContain("RootOnly.java");
     });
 });
