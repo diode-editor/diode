@@ -7,7 +7,7 @@ import type { IWireTask } from "../../../api/common/taskWireTypes.ts";
 
 import { getBuiltinProblemMatcher } from "./problemMatcher.ts";
 import { type ITaskFromWireContext, taskFromWire, taskToWire } from "./taskDto.ts";
-import { DEFAULT_PRESENTATION, DEFAULT_RUN_OPTIONS } from "./tasks.ts";
+import { DEFAULT_PRESENTATION, DEFAULT_RUN_OPTIONS, workspaceFileTaskSource } from "./tasks.ts";
 
 const other = { uri: Uri.file("/other"), name: "other", index: 1 };
 const schema: ITaskDefinitionSchema = {
@@ -21,6 +21,7 @@ const schema: ITaskDefinitionSchema = {
 function context(overrides: Partial<ITaskFromWireContext> = {}): ITaskFromWireContext {
     return {
         folders: [TASK_FOLDER, other],
+        isWorkspace: false,
         schemaOf: (type) => (type === "demo" ? schema : undefined),
         report: () => undefined,
         ...overrides,
@@ -58,6 +59,37 @@ describe("taskFromWire", () => {
 
     it("no execution — no task", () => {
         expect(taskFromWire(wire({ execution: undefined }), context())).toBeUndefined();
+    });
+
+    it("a `.code-workspace` window: Workspace and no scope are the workspace's own, a folder task keeps its folder [api:Task.scope]", () => {
+        const inWorkspace = context({ isWorkspace: true });
+        const own = taskFromWire(wire(), inWorkspace);
+        expect(own?.source).toStrictEqual({
+            kind: "extension",
+            label: "demo",
+            extensionId: "pub.ext",
+            scope: "workspace",
+            folder: undefined,
+        });
+        expect(taskToWire(own!).source.scope).toBe(2);
+        const scoped = (scope: IWireTask["source"]["scope"]) =>
+            taskFromWire(wire({ source: { label: "s", extensionId: "e", scope } }), inWorkspace);
+        expect(scoped(1)?.source).toMatchObject({ scope: "global", folder: undefined });
+        expect(scoped({ folder: "/other" })?.source).toMatchObject({ scope: "folder", folder: other });
+        // One definition in two folders: two tasks.
+        expect(scoped({ folder: "/other" })?._id).not.toBe(scoped({ folder: "/ws" })?._id);
+        // A process gets `${workspaceFolder}` only where there is one.
+        const process = (scope: IWireTask["source"]["scope"]) =>
+            taskFromWire(
+                wire({
+                    source: { label: "s", extensionId: "e", scope },
+                    execution: { process: "node", args: [], options: { env: { A: "1" } } },
+                }),
+                inWorkspace,
+            )?.command.options;
+        expect(process(2)).toStrictEqual({ env: { A: "1" } });
+        expect(process(1)).toStrictEqual({ cwd: "${workspaceFolder}", env: { A: "1" } });
+        expect(process({ folder: "/other" })).toStrictEqual({ cwd: "${workspaceFolder}", env: { A: "1" } });
     });
 
     it("scope: global — no folder; workspace without folders — global; folder — by path, unknown one — no folder", () => {
@@ -333,10 +365,13 @@ describe("taskToWire", () => {
                 .scope,
         ).toBe(1);
         const workspace = makeTask();
+        const file = Uri.file("/w.code-workspace");
         expect(
-            taskToWire({ ...workspace, source: { kind: "workspace", label: "Workspace", folder: undefined as never } })
-                .source.scope,
-        ).toBe(1);
+            taskToWire({
+                ...workspace,
+                source: workspaceFileTaskSource(file),
+            }).source,
+        ).toStrictEqual({ label: "Workspace", extensionId: "$core", scope: 2 });
         expect(taskToWire({ ...workspace, group: { id: "test" } }).group).toStrictEqual({ id: "test" });
         expect(taskToWire(makeTask({ extension: ext, definition: { target: "x" } })).definition).toStrictEqual({
             type: "demo",

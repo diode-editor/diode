@@ -261,11 +261,11 @@ describe("tasks.executeTask", () => {
         expect(request.task.source).toStrictEqual({ label: "demo", extensionId: "pub.ext", scope: { folder: "/ws" } });
         expect(s.ns.taskExecutions).toStrictEqual([result]);
         // A start with this id is the same execution, without rebuilding the task.
-        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,a,type,demo,"), terminalId: 1 });
+        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,a,type,demo,|/ws"), terminalId: 1 });
         await settle();
         expect(s.events).toStrictEqual(["start:build"]);
         result.terminate();
-        expect(s.sent("tasks.terminate")).toStrictEqual([{ id: "pub.ext.target,a,type,demo," }]);
+        expect(s.sent("tasks.terminate")).toStrictEqual([{ id: "pub.ext.target,a,type,demo,|/ws" }]);
     });
 
     it("core task goes by its id; an already known execution is reused", async () => {
@@ -291,7 +291,7 @@ describe("tasks.executeTask", () => {
         const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const task = new Task({ type: "demo", target: "sh" }, FOLDER, "sh", "demo", new ShellExecution("make"));
         await s.owner.runAs("pub.ext", () => s.ns.executeTask(task));
-        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,sh,type,demo,"), terminalId: 1 });
+        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,sh,type,demo,|/ws"), terminalId: 1 });
         await settle();
         expect(errors).not.toHaveBeenCalled();
         expect(s.attachPty).not.toHaveBeenCalled();
@@ -362,7 +362,7 @@ describe("tasks.executeTask", () => {
             },
         ]);
         const result = await s.ns.executeTask(new Task({ type: "demo" }, FOLDER, "x", "demo", new ShellExecution("x")));
-        expect((result as unknown as { id: string }).id).toMatch(/^\.[0-9a-f-]{36}$/u);
+        expect((result as unknown as { id: string }).id).toMatch(/^\.[0-9a-f-]{36}\|\/ws$/u);
         expect(errors.mock.calls.map((c) => String(c[0]))).toStrictEqual([
             "[ext-host] The task type configuration is missing the required 'taskType' property",
             `[ext-host] Error: the task identifier '{"type":"demo"}' is missing the required property 'o'. The task identifier will be ignored.`,
@@ -507,7 +507,7 @@ describe("CustomExecution", () => {
         const callback = vi.fn(() => Promise.resolve(pty()));
         const task = new Task({ type: "demo", target: "own" }, FOLDER, "own", "demo", new CustomExecution(callback));
         await s.owner.runAs("pub.ext", () => s.ns.executeTask(task));
-        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,own,type,demo,"), terminalId: 2 });
+        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,own,type,demo,|/ws"), terminalId: 2 });
         await settle();
         expect(callback).toHaveBeenCalledWith({ type: "demo", target: "a" });
         expect(s.attachPty).toHaveBeenCalledWith(2, expect.anything());
@@ -524,7 +524,7 @@ describe("CustomExecution", () => {
             new CustomExecution(() => Promise.reject(new Error("no pty"))),
         );
         await s.owner.runAs("pub.ext", () => s.ns.executeTask(task));
-        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,b,type,demo,"), terminalId: 3 });
+        s.stub.fire("tasks.didStart", { execution: execution("pub.ext.target,b,type,demo,|/ws"), terminalId: 3 });
         await settle();
         expect(s.attachPty).not.toHaveBeenCalled();
         expect(s.events).toStrictEqual(["start:bad"]);

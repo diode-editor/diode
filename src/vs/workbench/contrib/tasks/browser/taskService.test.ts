@@ -235,7 +235,7 @@ describe("TaskService — providers and types", () => {
         const h = buildTaskServiceHarness({ tasksJson: tasksJsonOf([{ label: "w", command: "x" }]) });
         h.service.registerTaskProvider(provider([{ label: "a", extension: ext("npm") }]), "npm");
         expect((await h.service.getTaskById("$core.w"))?.name).toBe("w");
-        expect((await h.service.getTaskById("pub.ext.type,npm,"))?.name).toBe("a");
+        expect((await h.service.getTaskById("pub.ext.type,npm,|/ws"))?.name).toBe("a");
         expect(await h.service.getTaskById("nope")).toBeUndefined();
         h.dispose();
     });

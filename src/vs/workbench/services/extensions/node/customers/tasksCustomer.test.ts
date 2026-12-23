@@ -39,8 +39,8 @@ async function flush(): Promise<void> {
     for (let i = 0; i < 8; i++) await new Promise<void>((r) => setTimeout(r, 0));
 }
 
-function setup() {
-    const h = buildTaskServiceHarness();
+function setup(options: Parameters<typeof buildTaskServiceHarness>[0] = {}) {
+    const h = buildTaskServiceHarness(options);
     const ptySessions: FakeExtensionPtySession[] = [];
     const terminalAdapter = new ExtensionTerminalAdapter(
         h.terminals,
@@ -53,11 +53,7 @@ function setup() {
         new FakeEditorTerminals(h.terminals),
         h.configuration,
     );
-    const taskAdapter = new ExtensionTaskAdapter(
-        h.service,
-        { getWorkspace: () => ({ id: "ws", folders: [{ uri: Uri.file("/ws"), name: "ws", index: 0 }] }) } as never,
-        h.logger,
-    );
+    const taskAdapter = new ExtensionTaskAdapter(h.service, h.workspace, h.logger);
     const activated: string[] = [];
     const extensionService = {
         extensions: [
@@ -88,7 +84,8 @@ function setup() {
     const tasks = createTasksNamespace({
         rpc: subRpc,
         owner,
-        workspaceFolders: () => [FOLDER],
+        workspaceFolders: () =>
+            (options.workspace?.folders as readonly vscode.WorkspaceFolder[] | undefined) ?? [FOLDER],
         attachPty: (id, pty) => {
             terminals.attachPty(id, pty);
         },
@@ -217,6 +214,47 @@ describe("vscode.tasks — over the wire", () => {
         await s.owner.runAs(EXT, () => s.tasks.executeTask(fetched[0]));
         await flush();
         expect(s.h.sessions[0].relaunches.at(-1)?.args).toStrictEqual(["-c", "echo changed"]);
+        s.dispose();
+    });
+
+    it("a `.code-workspace` window: tasks of every folder and of the file, each with its scope [api:tasks.fetchTasks] [api:Task.scope]", async () => {
+        const folders = ["a", "b"].map((name, index) => ({ uri: Uri.file(`/w/${name}`), name, index }));
+        const tasks = [{ label: "build", type: "shell", command: "make" }];
+        const text = JSON.stringify({ version: "2.0.0", tasks });
+        const s = setup({
+            workspace: {
+                file: "/w/x.code-workspace",
+                folders,
+                files: {
+                    "/w/a/.diode/tasks.json": text,
+                    "/w/b/.diode/tasks.json": text,
+                    "/w/x.code-workspace": JSON.stringify({ folders: [], tasks: { tasks } }),
+                },
+            },
+        });
+        const own = (scope: vscode.WorkspaceFolder | vscode.TaskScope): vscode.Task =>
+            new Task({ type: "demo", target: "x" }, scope as never, "x", "demo", new ShellExecution("x"));
+        const [a, b] = folders as unknown as vscode.WorkspaceFolder[];
+        s.register({ provideTasks: () => [own(a), own(b), own(TaskScope.Workspace), own(TaskScope.Global)] });
+        await flush();
+        const fetched = await s.tasks.fetchTasks();
+        const scopeOf = (task: vscode.Task): unknown =>
+            typeof task.scope === "object" ? task.scope.name : task.scope && TaskScope[task.scope];
+        expect(fetched.map((t) => `${t.name}: ${String(scopeOf(t))}`).sort()).toStrictEqual([
+            "build: Workspace",
+            "build: a",
+            "build: b",
+            "x: Global",
+            "x: Workspace",
+            "x: a",
+            "x: b",
+        ]);
+        // The same definition in two folders: the execution of one is not taken for the other's.
+        const second = fetched.find((t) => t.name === "x" && scopeOf(t) === "b")!;
+        const execution = await s.tasks.executeTask(second);
+        await flush();
+        expect(execution.task).toBe(second);
+        expect(s.h.factoryCalls.map((call) => call.cwd)).toStrictEqual(["/w/b"]);
         s.dispose();
     });
 

@@ -2,13 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { buildTaskServiceHarness, tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
-import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import type { ServiceAccessor, Token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { ITaskDefinitionSchema } from "../../../api/common/taskIdentity.ts";
-import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 
 import { runTaskAction } from "./taskActions.ts";
-import { TaskServiceDIToken } from "./taskService.ts";
 
 const npmDefinition: ITaskDefinitionSchema = {
     extensionId: "pub.ext",
@@ -40,14 +36,8 @@ function build(options: Parameters<typeof buildTaskServiceHarness>[0] = {}) {
             "npm",
         );
     };
-    const services = new Map<Token<unknown>, unknown>([
-        [TaskServiceDIToken, h.service],
-        [QuickInputServiceDIToken, h.quickInput],
-        [IConfigurationServiceDIToken, h.configuration],
-    ]);
-    const accessor = { get: (token: Token<unknown>) => services.get(token) } as unknown as ServiceAccessor;
     const launched = (): string[] => h.terminals.getInstances().map((i) => i.title);
-    return { ...h, withNpm, accessor, launched, providedCount: () => provided };
+    return { ...h, withNpm, launched, providedCount: () => provided };
 }
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -57,7 +47,7 @@ describe("TaskService — provider task customizations", () => {
         const h = build({ tasksJson: tasksJsonOf([{ type: "npm", script: "lint", label: "Lint!" }]) });
         h.withNpm(["lint", "build"]);
         const grouped = await h.service.groupedTasks();
-        expect(grouped.map((t) => [t._label, t.configIndex])).toStrictEqual([
+        expect(grouped.map((t) => [t._label, t.config?.index])).toStrictEqual([
             ["Lint!", 0],
             ["npm: build", undefined],
         ]);
@@ -147,15 +137,6 @@ describe("TaskService — provider task customizations", () => {
         expect((await h.service.resolveConfiguringTask(a))?._label).toBe("A");
         await expect(h.service.resolveConfiguringTask(b)).resolves.toBeUndefined();
         h.dispose();
-    });
-
-    it("tasksJsonUri — tasks.json of the first folder; without a folder — undefined", () => {
-        const h = build();
-        expect(h.service.tasksJsonUri()?.fsPath).toBe("/ws/.diode/tasks.json");
-        h.dispose();
-        const none = build({ folder: null });
-        expect(none.service.tasksJsonUri()).toBeUndefined();
-        none.dispose();
     });
 });
 

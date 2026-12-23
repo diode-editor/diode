@@ -1,3 +1,5 @@
+import * as path from "node:path";
+
 import { Emitter, type Event } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -57,7 +59,18 @@ import {
     parseTasksJson,
     type TaskPlatform,
 } from "../common/taskConfiguration.ts";
-import { compareTasks, type IConfiguringTask, type ITask, taskMatches } from "../common/tasks.ts";
+import {
+    compareTasks,
+    type ConfiguredTaskSource,
+    folderTaskSource,
+    getMapKey,
+    type IConfiguringTask,
+    isSameFolder,
+    type ITask,
+    taskMatches,
+    type TaskSource,
+    workspaceFileTaskSource,
+} from "../common/tasks.ts";
 
 import {
     type ITaskEditorTerminals,
@@ -97,14 +110,27 @@ const TASKS_LOG_CHANNEL = "tasks";
 export interface IWorkspaceTaskConfiguration {
     readonly tasks: readonly ITask[];
     readonly configuring: readonly IConfiguringTask[];
-    /** The `inputs` section of tasks.json, if it is an array. */
-    readonly inputs: readonly unknown[] | undefined;
 }
 
-const NO_WORKSPACE_TASKS: IWorkspaceTaskConfiguration = { tasks: [], configuring: [], inputs: undefined };
+/** What one file (a folder's tasks.json or the workspace file) gives. */
+interface ITaskFileConfiguration extends IWorkspaceTaskConfiguration {
+    /** The `inputs` section next to the tasks, if it is an array. */
+    readonly inputs?: readonly unknown[];
+    /** Errors that were not reported yet. */
+    readonly hasNewErrors: boolean;
+}
 
 function messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+}
+
+/** The file to read the tasks from and to edit them in. */
+export function taskFileOf(source: ConfiguredTaskSource): Uri {
+    return source.kind === "workspaceFile" ? source.file : tasksJsonUri(source.folder);
+}
+
+export function tasksJsonUri(folder: IWorkspaceFolder): Uri {
+    return Uri.joinPath(folder.uri, TASKS_JSON_PATH);
 }
 
 /** Installs the extension host bridge; `undefined` means providers of all types. */
@@ -153,8 +179,8 @@ export class TaskService extends Disposable {
     private readonly definitions = new Map<string, ITaskDefinitionSchema>();
     // Stryker disable next-line ArrowFunction: equivalent: the timeout race awaits undefined and an empty promise alike
     private activator: TaskProviderActivator = () => Promise.resolve();
-    /** tasks.json text and known types whose problems were already logged. */
-    private reportedTasksJson: string | undefined;
+    /** By file: its text and the known types whose problems were already logged. */
+    private readonly reportedFiles = new Map<string, string>();
     private readonly reportedUnmatched = new Set<string>();
     private readonly platform: TaskPlatform = currentTaskPlatform();
 
@@ -278,45 +304,72 @@ export class TaskService extends Disposable {
             .map((definition) => definition.taskType);
     }
 
-    /** Of the first folder (no multi-root); reread on every request. */
+    /** Of every folder and of the workspace file; reread on every request. */
     public async getWorkspaceTasks(): Promise<readonly ITask[]> {
         return (await this.getWorkspaceConfiguration()).tasks;
     }
 
     public async getWorkspaceConfiguration(): Promise<IWorkspaceTaskConfiguration> {
-        const folder = this.folder();
-        // Stryker disable next-line ConditionalExpression: equivalent: without a folder the read below hits catch and gives the same empty list
-        if (folder === undefined) return NO_WORKSPACE_TASKS;
+        const files = await this.readTaskFiles(this.taskSources());
+        return {
+            tasks: files.flatMap(({ tasks }) => tasks),
+            configuring: files.flatMap(({ configuring }) => configuring),
+        };
+    }
+
+    /** The folders' files in the workspace's order, then the workspace file. */
+    private taskSources(): ConfiguredTaskSource[] {
+        const { folders, configuration } = this.workspace.getWorkspace();
+        const sources: ConfiguredTaskSource[] = folders.map(folderTaskSource);
+        if (configuration !== undefined) sources.push(workspaceFileTaskSource(configuration));
+        return sources;
+    }
+
+    /** A broken file does not hide the tasks of the others. */
+    private async readTaskFiles(sources: readonly ConfiguredTaskSource[]): Promise<ITaskFileConfiguration[]> {
+        const files = await Promise.all(sources.map((source) => this.readTaskFile(source)));
+        // Errors (not warnings) also get a toast (upstream's `_showOutput`), one for all files.
+        if (files.some(({ hasNewErrors }) => hasNewErrors)) this.promptToShowOutput();
+        return files;
+    }
+
+    private async readTaskFile(source: ConfiguredTaskSource): Promise<ITaskFileConfiguration> {
+        const uri = taskFileOf(source);
         let text: string;
         try {
-            const content = await this.files.readFile(Uri.joinPath(folder.uri, TASKS_JSON_PATH));
+            const content = await this.files.readFile(uri);
             text = new TextDecoder().decode(content.value);
         } catch {
-            return NO_WORKSPACE_TASKS;
+            return { tasks: [], configuring: [], hasNewErrors: false };
         }
         // A matcher of tasks.json may refer to a contributed pattern or base (upstream's `_computeWorkspaceFolderTasks`).
         await this.problemMatchers.onReady();
         const { tasks, configuring, problems, inputs } = parseTasksJson(
             text,
-            folder,
+            source,
             this.platform,
             (type) => this.definitions.get(type),
             this.problemMatchers,
+            source.folder !== undefined && this.isWorkspace() ? `${source.folder.uri.fsPath}|` : "",
         );
         // A provider type may have appeared since the last read; report again then.
         const reportKey = JSON.stringify([text, this.taskDefinitionTypes()]);
-        if (reportKey !== this.reportedTasksJson) {
-            this.reportedTasksJson = reportKey;
+        const isNew = reportKey !== this.reportedFiles.get(uri.toString());
+        if (isNew) {
+            this.reportedFiles.set(uri.toString(), reportKey);
             for (const problem of problems) this.logger.warn(problem);
-            // Errors (not warnings) also get a toast (upstream's `_showOutput`).
-            if (problems.some((problem) => problem.startsWith("Error:"))) this.promptToShowOutput();
         }
-        return { tasks, configuring, inputs };
+        return {
+            tasks,
+            configuring,
+            ...(inputs !== undefined ? { inputs } : {}),
+            hasNewErrors: isNew && problems.some((problem) => problem.startsWith("Error:")),
+        };
     }
 
-    public tasksJsonUri(): Uri | undefined {
-        const folder = this.folder();
-        return folder === undefined ? undefined : Uri.joinPath(folder.uri, TASKS_JSON_PATH);
+    /** Upstream's `needsFolderQualification`: a `.code-workspace` window, also of one folder. */
+    private isWorkspace(): boolean {
+        return this.workspace.getWorkbenchState() === "workspace";
     }
 
     /** With a filter, only tasks of that type's providers; each is awaited at most {@link TASK_PROVIDER_TIMEOUT_MS}. */
@@ -337,24 +390,43 @@ export class TaskService extends Disposable {
             this.getWorkspaceConfiguration(),
             this.contributedTasks(type),
         ]);
-        // By definition key, not by id: the extension itself sets the id of a `CustomExecution` task.
-        const byKey = new Map(workspace.configuring.map((configuring) => [configuring.configures._key, configuring]));
-        const merged = contributed.map((task) => {
-            const configuring = byKey.get(task.definition._key);
-            if (configuring === undefined) return task;
-            byKey.delete(task.definition._key);
-            return createCustomizedTask(task, configuring);
+        // The last of the same entries of one file counts.
+        const entries = [
+            ...new Map(
+                workspace.configuring.map((entry) => [
+                    JSON.stringify([taskFileOf(entry.config.source).toString(), entry.configures._key]),
+                    entry,
+                ]),
+            ).values(),
+        ];
+        const unused = new Set(entries);
+        const merged = contributed.flatMap((task) => {
+            const own = entries.filter((entry) => this.customizes(entry, task));
+            for (const entry of own) unused.delete(entry);
+            return own.length === 0 ? [task] : own.map((entry) => createCustomizedTask(task, entry));
         });
-        for (const unmatched of byKey.values()) {
+        for (const unmatched of unused) {
             if (type === undefined || unmatched.type === type) this.reportUnmatched(unmatched);
         }
         return [...workspace.tasks, ...merged];
     }
 
+    /**
+     * By definition key, not by id: the extension itself sets the id of a `CustomExecution` task. An entry customizes
+     * the tasks of its folder and those of no folder; one of the workspace file, as upstream, the first folder's.
+     */
+    private customizes(entry: IConfiguringTask, task: ITask): boolean {
+        if (entry.configures._key !== task.definition._key) return false;
+        const { folder } = task.source;
+        return folder === undefined || isSameFolder(folder, entry.config.source.folder ?? this.firstFolder());
+    }
+
     public async resolveConfiguringTask(configuring: IConfiguringTask): Promise<ITask | undefined> {
         return (await this.groupedTasks(configuring.type)).find(
-            // Only the task from this entry carries its entry index (configured tasks sit at other indexes).
-            (task) => task.configIndex === configuring.configIndex,
+            // Only the task from this entry carries its place (configured tasks sit at other indexes).
+            ({ config }) =>
+                config?.index === configuring.config.index &&
+                taskFileOf(config.source).toString() === taskFileOf(configuring.config.source).toString(),
         );
     }
 
@@ -438,7 +510,9 @@ export class TaskService extends Disposable {
             // A task run before the extensions' matchers are registered waits for them (upstream's `_executeTask`).
             await this.problemMatchers.onReady();
             // A running task asks for no inputs: its instancePolicy decides (upstream checks before acquiring input).
-            const context = this.system.isActive(task) ? this.contextWith(new Map()) : await this.acquireInput(task);
+            const context = this.system.isActive(task)
+                ? this.contextWith(task, new Map())
+                : await this.acquireInput(task);
             // A cancelled input or command cancels the run.
             if (context === undefined) return undefined;
             return await this.handleExecuteResult(this.system.run(task, context));
@@ -478,8 +552,9 @@ export class TaskService extends Disposable {
     public async restart(task: ITask): Promise<void> {
         // The terminal always closes: we have no termination refusal like upstream's process-not-found case.
         await this.system.terminate(task);
-        // tasks.json task ids (`$core.…`) do not collide with provider tasks.
-        const updated = (await this.getWorkspaceTasks()).find((candidate) => candidate._id === task._id);
+        // Only a configured task may have changed: it is taken in the current form of its file.
+        const files = task.source.kind === "extension" ? [] : await this.readTaskFiles([task.source]);
+        const updated = files.flatMap(({ tasks }) => tasks).find(({ _id }) => _id === task._id);
         // The task end is not awaited: the restart is done once the task runs again.
         void this.run(updated ?? task).catch(() => undefined);
     }
@@ -543,10 +618,27 @@ export class TaskService extends Disposable {
         });
     }
 
-    /** The picker has no second line, so `detail` goes into the description: without multi-root it never holds a folder. */
     public taskEntryBase(task: ITask): QuickPickItem {
-        const detail = this.configuration.get("task.quickOpen.detail") ? task.detail : undefined;
-        return { label: task._label, ...(detail !== undefined ? { description: detail } : {}) };
+        return this.entryBase(task._label, task.config?.source ?? task.source, task.detail);
+    }
+
+    public configuringEntryBase({ _label, config, customization }: IConfiguringTask): QuickPickItem {
+        return this.entryBase(_label, config.source, customization.detail);
+    }
+
+    /** The picker has no second line, so `detail` goes into the description, after the task's place. */
+    private entryBase(label: string, source: TaskSource, detail: string | undefined): QuickPickItem {
+        const parts = [
+            this.placeOf(source),
+            this.configuration.get("task.quickOpen.detail") ? detail : undefined,
+        ].filter((part) => part !== undefined);
+        return { label, ...(parts.length > 0 ? { description: parts.join(" • ") } : {}) };
+    }
+
+    /** Upstream's `getTaskDescription`: the workspace file, or the folder in a `.code-workspace` window. */
+    private placeOf(source: TaskSource): string | undefined {
+        if (source.kind === "workspaceFile") return path.basename(source.file.fsPath);
+        return this.isWorkspace() ? source.folder?.name : undefined;
     }
 
     /** A single task or a single group reveals its terminal directly, otherwise a picker. */
@@ -602,7 +694,7 @@ export class TaskService extends Disposable {
     }
 
     private async promptInstanceToTerminate(task: ITask): Promise<void> {
-        const instances = this.getActiveTasks().filter((t) => t._id === task._id);
+        const instances = this.getActiveTasks().filter((t) => getMapKey(t) === getMapKey(task));
         // Stryker disable ObjectLiteral,StringLiteral: the "empty" entry (upstream text) is unreachable:
         // the running task itself is always among the instances.
         const entry = await this.pickTask(instances, "Select an instance to terminate", {
@@ -629,30 +721,54 @@ export class TaskService extends Disposable {
     }
 
     /**
-     * Upstream's `_acquireInput` (variables are resolved against the first folder: no multi-root,
-     * `docs/TODO/MultiRoot.md`): the task's commands and inputs are asked for (each once) before it starts, along
+     * Upstream's `_acquireInput`: the task's commands and inputs are asked for (each once) before it starts, along
      * with all its other variables; `undefined` — the user cancelled.
      */
     private async acquireInput(task: ITask): Promise<ITaskRunContext | undefined> {
         const values = await this.resolver.resolveWithInteraction(
-            this.folder(),
-            variableSourcesOf(task),
+            this.variablesFolder(task),
+            variableSourcesOf(task, this.runFolder(task)),
             "tasks",
             undefined,
-            async () => (await this.getWorkspaceConfiguration()).inputs,
+            () => this.inputsOf(task),
         );
-        return values === undefined ? undefined : this.contextWith(values);
+        return values === undefined ? undefined : this.contextWith(task, values);
     }
 
-    private contextWith(values: ReadonlyMap<string, string>): ITaskRunContext {
-        const folder = this.folder();
+    /** Of the file the task is written in; a provider task takes those of its folder. */
+    private async inputsOf(task: ITask): Promise<readonly unknown[] | undefined> {
+        const source = task.config?.source ?? task.source;
+        const folder = source.kind === "extension" ? this.variablesFolder(task) : source.folder;
+        const own = this.taskSources().filter((candidate) => isSameFolder(candidate.folder, folder));
+        return (await this.readTaskFiles(own)).at(0)?.inputs;
+    }
+
+    /**
+     * The folder of `${workspaceFolder}`. A task of the whole workspace has none among several: the variable must name
+     * the folder. A global one takes the first, as upstream.
+     */
+    private variablesFolder({ source }: ITask): IWorkspaceFolder | undefined {
+        if (source.folder !== undefined) return source.folder;
+        const isGlobal = source.kind === "extension" && source.scope === "global";
+        return isGlobal || this.workspace.getWorkspace().folders.length === 1 ? this.firstFolder() : undefined;
+    }
+
+    private contextWith(task: ITask, values: ReadonlyMap<string, string>): ITaskRunContext {
+        const folder = this.variablesFolder(task);
         return {
             platform: this.platform,
+            folder: this.runFolder(task),
+            qualifyFolder: this.isWorkspace(),
             resolve: (value) => this.resolver.resolveWithValues(folder, value, values),
         };
     }
 
-    private folder(): IWorkspaceFolder | undefined {
+    /** A task of no folder runs in the first one. */
+    private runFolder(task: ITask): IWorkspaceFolder | undefined {
+        return task.source.folder ?? this.firstFolder();
+    }
+
+    private firstFolder(): IWorkspaceFolder | undefined {
         return this.workspace.getWorkspace().folders.at(0);
     }
 

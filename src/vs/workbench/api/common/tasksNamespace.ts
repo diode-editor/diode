@@ -157,7 +157,7 @@ export function createTasksNamespace(deps: ITasksNamespaceDeps): ITasksNamespace
             type: "$executeOnly",
             _key: globalThis.crypto.randomUUID(),
         };
-        return contributedTaskId(wire.source.extensionId, keyed);
+        return contributedTaskId(wire.source.extensionId, keyed, wire.source.scope);
     };
 
     const taskFromWire = (wire: IWireTask): vscode.Task | undefined => {

@@ -2,8 +2,10 @@ import { vi } from "vitest";
 
 import { Uri } from "../vs/base/common/uri.ts";
 import { CommandRegistry } from "../vs/platform/commands/common/commandRegistry.ts";
+import { IConfigurationServiceDIToken } from "../vs/platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { ContextKeyService } from "../vs/platform/contextkey/common/contextKeyService.ts";
-import type { IFileContent, IFileService } from "../vs/platform/files/common/files.ts";
+import { type IFileContent, type IFileService, IFileServiceDIToken } from "../vs/platform/files/common/files.ts";
+import type { ServiceAccessor, Token } from "../vs/platform/instantiation/common/diContainer.ts";
 import type { ILogService } from "../vs/platform/log/common/iLogService.ts";
 import { MarkerService } from "../vs/platform/markers/common/markerService.ts";
 import { StateFileStore } from "../vs/platform/state/node/stateService.ts";
@@ -11,23 +13,30 @@ import type {
     IWorkspaceContextService,
     IWorkspaceFolder,
 } from "../vs/platform/workspace/common/iWorkspaceContextService.ts";
-import type {
-    InputBoxOptions,
-    QuickInputService,
-    QuickPickOptions,
+import { IWorkspaceContextServiceDIToken } from "../vs/platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { findWorkspaceFolder } from "../vs/platform/workspace/common/workspaceFolder.ts";
+import {
+    type InputBoxOptions,
+    type QuickInputService,
+    QuickInputServiceDIToken,
+    type QuickPickOptions,
 } from "../vs/workbench/browser/parts/quickinput/quickInputService.ts";
 import { makeViewsHarness } from "../vs/workbench/browser/parts/views/viewsService.testUtils.ts";
 import type { QuickPickItem } from "../vs/workbench/common/quickPickItem.ts";
-import { TaskService } from "../vs/workbench/contrib/tasks/browser/taskService.ts";
+import { TaskService, TaskServiceDIToken } from "../vs/workbench/contrib/tasks/browser/taskService.ts";
 import {
     type IContributingExtension,
     ProblemMatcherRegistry,
 } from "../vs/workbench/contrib/tasks/common/problemMatcherRegistry.ts";
 import { TerminalService } from "../vs/workbench/contrib/terminal/browser/terminalService.ts";
+import type { ITerminalSessionOptions } from "../vs/workbench/contrib/terminal/common/terminalSessionFactory.ts";
 import { ConfigurationResolverService } from "../vs/workbench/services/configurationResolver/browser/configurationResolverService.ts";
 import type { DialogService } from "../vs/workbench/services/dialogs/browser/dialogService.ts";
-import type { IEditorService } from "../vs/workbench/services/editor/common/editorService.ts";
-import { NotificationService } from "../vs/workbench/services/notification/browser/notificationService.ts";
+import { EditorServiceDIToken, type IEditorService } from "../vs/workbench/services/editor/common/editorService.ts";
+import {
+    NotificationService,
+    NotificationServiceDIToken,
+} from "../vs/workbench/services/notification/browser/notificationService.ts";
 import type { OutputService } from "../vs/workbench/services/output/common/outputService.ts";
 
 import { FakeEditorTerminals } from "./FakeEditorTerminals.ts";
@@ -44,6 +53,12 @@ export interface ITaskServiceHarnessOptions {
     readonly folderSettings?: Record<string, unknown>;
     /** `null` — a window without a folder. */
     readonly folder?: IWorkspaceFolder | null;
+    /** A `.code-workspace` window of these folders; `files` — the texts on disk by path, the workspace file's too. */
+    readonly workspace?: {
+        readonly file: string;
+        readonly folders: readonly IWorkspaceFolder[];
+        readonly files: Readonly<Record<string, string>>;
+    };
     /** Registered into the matcher registry; `null` — not registered yet (the registry is not ready). */
     readonly matcherExtensions?: readonly IContributingExtension[] | null;
 }
@@ -57,8 +72,10 @@ export interface IFakeOpenedEditor {
 export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}) {
     const views = makeViewsHarness();
     const sessions: FakeTerminalSurface[] = [];
+    const factoryCalls: ITerminalSessionOptions[] = [];
     let nextPid = 100;
     const terminals = new TerminalService(views.service, createTestConfigurationService({}), (o) => {
+        factoryCalls.push(o);
         const session = new FakeTerminalSurface(o.shell ?? "/bin/sh", nextPid++);
         sessions.push(session);
         return session;
@@ -68,27 +85,45 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         options.settings ?? {},
         options.folderSettings && [{ uri: TASK_FOLDER.uri, settings: options.folderSettings }],
     );
-    let tasksJson = options.tasksJson;
+    const folder = options.folder === null ? undefined : (options.folder ?? TASK_FOLDER);
+    const folders = options.workspace?.folders ?? (folder === undefined ? [] : [folder]);
+    const texts = new Map(
+        Object.entries(options.workspace?.files ?? {}).map(([path, text]) => [Uri.file(path).toString(), text]),
+    );
+    /** tasks.json of the first folder. */
+    const tasksJsonKey = Uri.joinPath(folders.at(0)?.uri ?? TASK_FOLDER.uri, ".diode/tasks.json").toString();
+    const setText = (key: string, text: string | undefined): void => {
+        if (text === undefined) texts.delete(key);
+        else texts.set(key, text);
+    };
+    if (options.tasksJson !== undefined) setText(tasksJsonKey, options.tasksJson);
     const readFile = vi.fn((uri: Uri): Promise<IFileContent> => {
-        if (tasksJson === undefined) return Promise.reject(new Error(`ENOENT ${uri.fsPath}`));
-        return Promise.resolve({ value: new TextEncoder().encode(tasksJson) } as IFileContent);
+        const text = texts.get(uri.toString());
+        if (text === undefined) return Promise.reject(new Error(`ENOENT ${uri.fsPath}`));
+        return Promise.resolve({ value: new TextEncoder().encode(text) } as IFileContent);
     });
-    // The `.diode` directory exists while tasks.json does (or once it is created).
-    let configFolderExists = tasksJson !== undefined;
-    const exists = vi.fn(() => Promise.resolve(configFolderExists));
-    const createFolder = vi.fn(() => {
-        configFolderExists = true;
+    // A `.diode` directory exists while its tasks.json does (or once it is created).
+    const directories = new Set([...texts.keys()].map((key) => Uri.joinPath(Uri.parse(key), "..").toString()));
+    const exists = vi.fn((uri: Uri) => Promise.resolve(directories.has(uri.toString())));
+    const createFolder = vi.fn((uri: Uri) => {
+        directories.add(uri.toString());
         return Promise.resolve();
     });
-    const writeFile = vi.fn((_uri: Uri, value: Uint8Array) => {
-        tasksJson = new TextDecoder().decode(value);
+    const writeFile = vi.fn((uri: Uri, value: Uint8Array) => {
+        setText(uri.toString(), new TextDecoder().decode(value));
         return Promise.resolve({});
     });
     const files = { readFile, writeFile, exists, createFolder } as unknown as IFileService;
-    const folder = options.folder === null ? undefined : (options.folder ?? TASK_FOLDER);
+    const configurationFile = options.workspace === undefined ? undefined : Uri.file(options.workspace.file);
     const workspace = {
-        getWorkspace: () => ({ id: folder === undefined ? null : "ws", folders: folder === undefined ? [] : [folder] }),
-        getWorkspaceFolder: () => folder,
+        getWorkspace: () => ({
+            id: folders.length === 0 ? null : "ws",
+            folders,
+            ...(configurationFile === undefined ? {} : { configuration: configurationFile }),
+        }),
+        getWorkspaceFolder: (uri: Uri) => findWorkspaceFolder(folders, uri) ?? folders.at(0) ?? null,
+        getWorkbenchState: () =>
+            configurationFile !== undefined ? "workspace" : folders.length === 0 ? "empty" : "folder",
     } as unknown as IWorkspaceContextService;
     let dirty: unknown[] = [];
     let activeEditor: {
@@ -167,7 +202,18 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         );
     };
     if (options.matcherExtensions !== null) registerMatchers(options.matcherExtensions ?? []);
+    const services = new Map<Token<unknown>, unknown>([
+        [TaskServiceDIToken, service],
+        [QuickInputServiceDIToken, quickInput],
+        [IConfigurationServiceDIToken, configuration],
+        [IFileServiceDIToken, files],
+        [EditorServiceDIToken, editors],
+        [NotificationServiceDIToken, notifications],
+        [IWorkspaceContextServiceDIToken, workspace],
+    ]);
     return {
+        /** For the actions of `taskActions.ts`. */
+        accessor: { get: (token: Token<unknown>) => services.get(token) } as unknown as ServiceAccessor,
         matcherProblems,
         registerMatchers,
         output,
@@ -175,18 +221,24 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         views,
         terminals,
         sessions,
+        factoryCalls,
         configuration,
         readFile,
         writeFile,
         createFolder,
         files,
+        workspace,
         editors,
         openUri,
         opened: (): IFakeOpenedEditor | null => opened,
         setOpenFails: (fails: boolean): void => {
             openFails = fails;
         },
-        tasksJson: (): string | undefined => tasksJson,
+        tasksJson: (): string | undefined => texts.get(tasksJsonKey),
+        fileText: (path: string): string | undefined => texts.get(Uri.file(path).toString()),
+        setFileText: (path: string, text: string | undefined): void => {
+            setText(Uri.file(path).toString(), text);
+        },
         openTasksJsonModel: (isModified: boolean) => {
             openModel = { isModified, revertToDisk: vi.fn() };
             return openModel;
@@ -215,7 +267,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
             answers.push(...labels);
         },
         setTasksJson: (text: string | undefined): void => {
-            tasksJson = text;
+            setText(tasksJsonKey, text);
         },
         setDirty: (items: unknown[]): void => {
             dirty = items;

@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 282 |
+| test | 283 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1974,7 +1974,7 @@ Proposed API or a false hit: class X when real.
 | `Task.presentationOptions` | ok |  | 0 | 0 |  |
 | `Task.problemMatchers` | B |  | 0 | 0 |  |
 | `Task.runOptions` | ok |  | 0 | 0 |  |
-| `Task.scope` | ok |  | 0 | 0 |  |
+| `Task.scope` | ok | yes | 0 | 0 |  |
 | `Task.source` | ok |  | 0 | 0 |  |
 | `TaskDefinition.type` | ok |  | 0 | 0 |  |
 | `TaskEndEvent.execution` | ok |  | 0 | 0 |  |

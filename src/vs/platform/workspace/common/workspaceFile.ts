@@ -7,7 +7,7 @@ import { Uri } from "../../../base/common/uri.ts";
 
 /**
  * `*.code-workspace` (upstream's `IStoredWorkspace`): the window's folders, any number of them, and a
- * committed settings set with its own project identity. The `extensions` and `tasks` sections are not read.
+ * committed settings set with its own project identity. The `extensions` section is not read.
  */
 
 export const WORKSPACE_EXTENSION = "code-workspace";

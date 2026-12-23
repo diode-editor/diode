@@ -152,6 +152,9 @@ describe("createTaskIdentifier", () => {
 
 describe("contributedTaskId", () => {
     it("extension and definition key joined by a dot", () => {
-        expect(contributedTaskId("pub.ext", { type: "t", _key: "type,t," })).toBe("pub.ext.type,t,");
+        expect(contributedTaskId("pub.ext", { type: "t", _key: "type,t," }, 2)).toBe("pub.ext.type,t,");
+        expect(contributedTaskId("pub.ext", { type: "t", _key: "type,t," }, { folder: "/a" })).toBe(
+            "pub.ext.type,t,|/a",
+        );
     });
 });

@@ -2,6 +2,8 @@
 // computes it only on the main side (`$createTaskId`); here the subprocess computes it itself,
 // without an extra RPC round trip (a deviation), so the formula is shared by both sides.
 
+import type { WireTaskScope } from "./taskWireTypes.ts";
+
 export interface ITaskDefinitionPropertySchema {
     readonly type?: unknown;
     readonly default?: unknown;
@@ -118,7 +120,11 @@ const ZERO_VALUES: ReadonlyMap<string, unknown> = new Map<string, unknown>([
     ["string", ""],
 ]);
 
-/** As upstream `TaskDTO.to`. */
-export function contributedTaskId(extensionId: string, definition: IKeyedTaskIdentifier): string {
-    return `${extensionId}.${definition._key}`;
+/**
+ * As upstream `TaskDTO.to`, plus the folder of a folder task: providers give the same definition in several folders,
+ * and an execution is addressed by the id alone (upstream sends the folder next to it).
+ */
+export function contributedTaskId(extensionId: string, definition: IKeyedTaskIdentifier, scope: WireTaskScope): string {
+    const id = `${extensionId}.${definition._key}`;
+    return typeof scope === "number" ? id : `${id}|${scope.folder}`;
 }

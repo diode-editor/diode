@@ -8,6 +8,7 @@ import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { MarkerSeverity } from "../../../../platform/markers/common/iMarker.ts";
 import { formatMessageForTerminal } from "../../../../platform/terminal/common/terminalStrings.ts";
+import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { PROBLEMS_VIEW_ID } from "../../markers/browser/problemsComponent.ts";
 import type { TerminalEditorService } from "../../terminal/browser/terminalEditorService.ts";
@@ -22,16 +23,16 @@ import {
 import type { DefaultShellResolver } from "../../terminal/common/defaultShell.ts";
 import type { IExtensionPtyTerminals } from "../../terminal/common/extensionPtyTerminals.ts";
 import { type IProblemCollectorHost, StartStopProblemCollector } from "../common/problemCollectors.ts";
-import type { IProblemMatcher } from "../common/problemMatcher.ts";
+import type { IProblemMatcher, ISearchFileLocationArgs } from "../common/problemMatcher.ts";
 import type { TaskPlatform } from "../common/taskConfiguration.ts";
 import {
     type CommandString,
     getMapKey,
-    getTaskFolder,
     type IPresentationOptions,
     type IShellConfiguration,
     type IShellQuotingOptions,
     type ITask,
+    qualifiedLabel,
     type ShellQuoting,
 } from "../common/tasks.ts";
 
@@ -151,6 +152,10 @@ export interface ITaskRunContext {
     /** Substitutes the variables of a string or a JSON tree (a copy); an unresolvable one throws. */
     readonly resolve: <T>(value: T) => T;
     readonly platform: TaskPlatform;
+    /** Where the task runs: its folder, for a task of no folder the window's first one. */
+    readonly folder: IWorkspaceFolder | undefined;
+    /** Upstream's `needsFolderQualification`: names and messages carry the task's folder. */
+    readonly qualifyFolder: boolean;
 }
 
 /** Upstream's `_shellQuotes`. */
@@ -514,9 +519,10 @@ export class TerminalTaskSystem extends Disposable {
         const { command } = task;
         const { resolve } = context;
         const waitOnExit = waitOnExitOf(command.presentation, task.isBackground);
-        const name = task.name;
+        const name = context.qualifyFolder ? qualifiedLabel(task) : task.name;
+        const messageFolder = context.qualifyFolder ? task.source.folder : undefined;
         const { _key: _ignored, ...resolvedDefinition } = resolve(task.definition);
-        const matchers = this.resolveMatchers(task, resolve);
+        const matchers = this.resolveMatchers(task, context);
         if (command.runtime === "custom") {
             return {
                 kind: "custom",
@@ -528,7 +534,7 @@ export class TerminalTaskSystem extends Disposable {
             };
         }
         const options = command.options ?? {};
-        const cwd = this.cwdOf(task, options.cwd === undefined ? undefined : resolve(options.cwd));
+        const cwd = cwdOf(context.folder, options.cwd === undefined ? undefined : resolve(options.cwd));
         const env = resolve(options.env);
         const unresolvedCommand = command.name ?? "";
         const commandName = resolve(unresolvedCommand);
@@ -551,7 +557,7 @@ export class TerminalTaskSystem extends Disposable {
                 shellPath: executable,
                 shellArgs: argValues,
                 ...(command.presentation.echo
-                    ? { message: executingMessage(`${executable} ${argValues.join(" ")}`) }
+                    ? { message: executingMessage(`${executable} ${argValues.join(" ")}`, messageFolder?.name) }
                     : {}),
             };
         }
@@ -568,25 +574,31 @@ export class TerminalTaskSystem extends Disposable {
             ...base,
             shellPath: shell.executable,
             shellArgs: shellArgsOf(context.platform, shell, commandLine),
-            ...(command.presentation.echo ? { message: executingMessage(commandLine) } : {}),
+            ...(command.presentation.echo
+                ? {
+                      message: executingMessage(
+                          commandLine,
+                          // Upstream names the directory the command line runs in.
+                          messageFolder && paths.basename(String(cwd)),
+                      ),
+                  }
+                : {}),
         };
     }
 
     /** Upstream's `_resolveMatchers`: a name with or without `$`; an unknown one is reported and skipped. */
-    private resolveMatchers(task: ITask, resolve: (value: string) => string): IProblemMatcher[] {
+    private resolveMatchers(task: ITask, { folder, resolve }: ITaskRunContext): IProblemMatcher[] {
         const result: IProblemMatcher[] = [];
         for (const value of task.problemMatchers) {
             const matcher = typeof value === "string" ? this.namedMatcher(value) : value;
             if (matcher === undefined) continue;
-            const prefix = matcher.filePrefix;
+            const prefix = filePrefixIn(folder, matcher);
             if (prefix === undefined) result.push(matcher);
             else if (typeof prefix === "string") result.push({ ...matcher, filePrefix: resolve(prefix) });
             else {
-                const resolveAll = (v: string | readonly string[] | undefined): string | string[] | undefined =>
-                    typeof v === "string" ? resolve(v) : v?.map(resolve);
                 result.push({
                     ...matcher,
-                    filePrefix: { include: resolveAll(prefix.include), exclude: resolveAll(prefix.exclude) },
+                    filePrefix: mapLocations(prefix, resolve),
                 });
             }
         }
@@ -601,13 +613,6 @@ export class TerminalTaskSystem extends Disposable {
         return matcher;
     }
 
-    /** A relative `cwd` is resolved against the task folder; without `cwd`, the folder or the terminal's directory. */
-    private cwdOf(task: ITask, cwd: string | undefined): string | undefined {
-        const folder = getTaskFolder(task)?.uri.fsPath;
-        if (cwd === undefined) return folder;
-        return paths.isAbsolute(cwd) || folder === undefined ? cwd : paths.join(folder, cwd);
-    }
-
     private shellOf(
         shell: IShellConfiguration | undefined,
         resolve: (value: string) => string,
@@ -620,8 +625,15 @@ export class TerminalTaskSystem extends Disposable {
     }
 }
 
-function executingMessage(text: string): string {
-    return formatMessageForTerminal(`Executing task: ${text}`, { excludeLeadingNewLine: true });
+/** A relative `cwd` is resolved against the folder; without `cwd`, the folder or the terminal's directory. */
+function cwdOf(folder: IWorkspaceFolder | undefined, cwd: string | undefined): string | undefined {
+    if (cwd === undefined) return folder?.uri.fsPath;
+    return paths.isAbsolute(cwd) || folder === undefined ? cwd : paths.join(folder.uri.fsPath, cwd);
+}
+
+function executingMessage(text: string, folder?: string): string {
+    const executing = folder === undefined ? "Executing task" : `Executing task in folder ${folder}`;
+    return formatMessageForTerminal(`${executing}: ${text}`, { excludeLeadingNewLine: true });
 }
 
 function commandValue(value: CommandString): string {
@@ -632,12 +644,31 @@ function commandValue(value: CommandString): string {
  * What {@link TerminalTaskSystem} resolves variables in (upstream's `_collectTaskVariables`): the command with its
  * options, the definition and the `filePrefix` of inline matchers. A named matcher brings no `${input:…}`.
  */
-export function variableSourcesOf(task: ITask): unknown {
+export function variableSourcesOf(task: ITask, folder: IWorkspaceFolder | undefined): unknown {
     const prefixes = task.problemMatchers.map((matcher) =>
         // Stryker disable next-line ConditionalExpression,StringLiteral: equivalent: a string has no `filePrefix` either
-        typeof matcher === "string" ? undefined : matcher.filePrefix,
+        typeof matcher === "string" ? undefined : filePrefixIn(folder, matcher),
     );
     return [task.command, task.definition, prefixes];
+}
+
+/**
+ * `${workspaceFolder}` is what a matcher without a location gets, so it means the folder the task runs in: resolved as
+ * a variable, it would fail a task of no folder over something its author never wrote.
+ */
+function filePrefixIn(
+    folder: IWorkspaceFolder | undefined,
+    { filePrefix }: IProblemMatcher,
+): IProblemMatcher["filePrefix"] {
+    if (filePrefix === undefined || folder === undefined) return filePrefix;
+    const inFolder = (value: string): string => (value === "${workspaceFolder}" ? folder.uri.fsPath : value);
+    return typeof filePrefix === "string" ? inFolder(filePrefix) : mapLocations(filePrefix, inFolder);
+}
+
+function mapLocations(locations: ISearchFileLocationArgs, map: (value: string) => string): ISearchFileLocationArgs {
+    const mapAll = (value: string | readonly string[] | undefined): string | string[] | undefined =>
+        typeof value === "string" ? map(value) : value?.map(map);
+    return { include: mapAll(locations.include), exclude: mapAll(locations.exclude) };
 }
 
 /** By the shell's OS (upstream uses the process OS, which is the same thing). */
