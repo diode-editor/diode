@@ -154,6 +154,24 @@ describe("SubprocessFileSystemWatchers", () => {
         expect(seen).toEqual([]);
     });
 
+    it.each([
+        ["created", "onDidCreate"],
+        ["changed", "onDidChange"],
+        ["deleted", "onDidDelete"],
+    ] as const)("dispose in a listener silences the rest of the batch: %s", (type, event) => {
+        const watchers = new SubprocessFileSystemWatchers(makeTransport());
+        const watcher = watchers.create({ base: "/repo", pattern: "**" }, ALL_EVENTS);
+        const seen: string[] = [];
+        watcher[event]((uri) => {
+            seen.push(uri.path);
+            watcher.dispose();
+        });
+
+        watchers.dispatch({ id: 1, events: ["a", "b"].map((name) => ({ type, uri: `file:///repo/${name}` })) });
+
+        expect(seen).toEqual(["/repo/a"]);
+    });
+
     it("a batch for an unknown id (race with dispose) does not break the registry", () => {
         const watchers = new SubprocessFileSystemWatchers(makeTransport());
         expect(() => {

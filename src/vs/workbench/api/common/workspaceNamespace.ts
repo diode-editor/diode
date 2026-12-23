@@ -584,17 +584,12 @@ export function createWorkspace(
         includeWorkspaceFolder = workspaceFolders().length > 1,
     ): string {
         const resource = typeof pathOrUri === "string" ? Uri.file(pathOrUri) : pathOrUri;
-        const relativeTo = (folder: vscode.WorkspaceFolder): string =>
-            nodePath.relative(folder.uri.fsPath, resource.fsPath).split(nodePath.sep).join("/");
-        let folder = findWorkspaceFolder(workspaceFolders(), resource);
-        // A folder itself is relative to the folder around it.
-        if (folder !== undefined && relativeTo(folder) === "") {
-            folder = findWorkspaceFolder(workspaceFolders(), UriUtils.dirname(resource));
-        }
+        // By the directory: a folder itself is relative to the folder around it.
+        const folder = findWorkspaceFolder(workspaceFolders(), UriUtils.dirname(resource));
         if (folder === undefined) return typeof pathOrUri === "string" ? pathOrUri : pathOrUri.fsPath;
+        const relativePath = nodePath.relative(folder.uri.fsPath, resource.fsPath).split(nodePath.sep).join("/");
         // The folder `/` has no name.
-        const prefix = includeWorkspaceFolder && folder.name !== "" ? `${folder.name}/` : "";
-        return prefix + relativeTo(folder);
+        return includeWorkspaceFolder && folder.name !== "" ? `${folder.name}/${relativePath}` : relativePath;
     }
 
     /** As upstream, the extension's own `$tryOpenDocument` holds the document: a command's reference no longer closes it. */

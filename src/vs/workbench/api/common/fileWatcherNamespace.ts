@@ -209,6 +209,7 @@ export class SubprocessFileSystemWatchers {
 
     /** Valid but silent. */
     public createInert(flags: IWatcherIgnoreFlags): vscode.FileSystemWatcher {
+        // Stryker disable next-line StringLiteral: equivalent: without a base the pattern is neither sent nor matched
         return this.open("", [], flags).handle;
     }
 
