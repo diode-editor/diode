@@ -551,13 +551,13 @@ export class SearchComponent extends Component implements IContextKeyContributor
             this.excludeInput.inputState.value,
             folders,
         );
-        if (resolved.kind === "unknownFolder") {
-            this.setStatus({ error: `Workspace folder does not exist: ${resolved.name}` });
+        if ("unknownFolder" in resolved) {
+            this.setStatus({ error: `Workspace folder does not exist: ${resolved.unknownFolder}` });
             return;
         }
 
         this.setStatus("searching");
-        const queries = resolved.folders.map((searched) => this.buildQuery(searched));
+        const queries = resolved.map((searched) => this.buildQuery(searched));
         this.searchedFolders = queries.map((query) => query.folder);
         this.handle = this.searchService.search(queries, (match) => {
             if (!ticket.isStale()) this.onResult(match);

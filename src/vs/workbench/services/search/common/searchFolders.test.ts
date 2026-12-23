@@ -14,8 +14,8 @@ const TWO = folders(["/w/web", "web"], ["/w/api", "backend"]);
 /** `path +includes -excludes` per searched folder, or the unknown name. */
 function resolve(include: string, exclude: string, workspaceFolders = TWO): string[] | string {
     const resolved = resolveSearchFolders(include, exclude, workspaceFolders);
-    if (resolved.kind === "unknownFolder") return resolved.name;
-    return resolved.folders.map(({ folder, includes, excludes }) =>
+    if ("unknownFolder" in resolved) return resolved.unknownFolder;
+    return resolved.map(({ folder, includes, excludes }) =>
         [folder.uri.path, ...includes.map((glob) => `+${glob}`), ...excludes.map((glob) => `-${glob}`)].join(" "),
     );
 }
@@ -46,6 +46,7 @@ describe("resolveSearchFolders", () => {
             ["a lone `./` finds nothing", "./", []],
             ["a lone `.` finds nothing", ".", []],
             ["`./glob` names no folder either", "./*.ts", []],
+            ["`./part*` names no folder either", "./we*", []],
             ["`./**/x` names no folder either", "./**/x", []],
             [
                 "`./` next to a pattern is skipped",
@@ -83,6 +84,7 @@ describe("resolveSearchFolders", () => {
         ["./nope", "nope"],
         ["./nope/", "nope"],
         ["./nope/*.ts", "nope"],
+        ["./nope/a*.ts", "nope"],
         ["./nope/src/*.{ts,js}", "nope/src"],
         // The name is compared whole.
         ["./we", "we"],
@@ -120,8 +122,8 @@ describe("resolveSearchFolders", () => {
         /** The include globs of `core`. */
         const coreIncludes = (include: string): string[] | undefined => {
             const resolved = resolveSearchFolders(include, "", NESTED);
-            if (resolved.kind === "unknownFolder") return undefined;
-            return resolved.folders.find(({ folder }) => folder.name === "core")?.includes.slice();
+            if ("unknownFolder" in resolved) return undefined;
+            return resolved.find(({ folder }) => folder.name === "core")?.includes.slice();
         };
 
         it.each<[string, string, string[]]>([

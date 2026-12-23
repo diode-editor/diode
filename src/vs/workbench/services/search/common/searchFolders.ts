@@ -12,9 +12,10 @@ export interface ISearchedFolder {
     readonly excludes: readonly string[];
 }
 
-export type SearchFolders =
-    | { readonly kind: "folders"; readonly folders: readonly ISearchedFolder[] }
-    | { readonly kind: "unknownFolder"; readonly name: string };
+/** A `./name` in a field that names no workspace folder. */
+export interface IUnknownFolder {
+    readonly unknownFolder: string;
+}
 
 /**
  * Which folders the "files to include" / "files to exclude" fields leave to search, and with which globs — upstream
@@ -28,33 +29,29 @@ export function resolveSearchFolders(
     include: string,
     exclude: string,
     folders: readonly IWorkspaceFolder[],
-): SearchFolders {
+): readonly ISearchedFolder[] | IUnknownFolder {
     if (folders.length === 1) {
         const [folder] = folders;
-        const searched = { folder, includes: parseSearchFieldGlobs(include), excludes: parseSearchFieldGlobs(exclude) };
-        return { kind: "folders", folders: [searched] };
+        return [{ folder, includes: parseSearchFieldGlobs(include), excludes: parseSearchFieldGlobs(exclude) }];
     }
 
     const included = parseField(include, folders);
-    if (typeof included === "string") return { kind: "unknownFolder", name: included };
+    if (typeof included === "string") return { unknownFolder: included };
     const excluded = parseField(exclude, folders);
-    if (typeof excluded === "string") return { kind: "unknownFolder", name: excluded };
+    if (typeof excluded === "string") return { unknownFolder: excluded };
 
     const selected = selectFolders(included, folders);
-    return {
-        kind: "folders",
-        folders: selected
-            .filter((folder) => !isWhole(excluded.paths.get(folder)))
-            .map((folder) => ({
-                folder,
-                includes: includesOf(folder, included, selected),
-                excludes: [
-                    ...excluded.globs,
-                    ...folderGlobs(excluded.paths.get(folder)),
-                    ...nestedFolderGlobs(folder, selected),
-                ],
-            })),
-    };
+    return selected
+        .filter((folder) => !isWhole(excluded.paths.get(folder)))
+        .map((folder) => ({
+            folder,
+            includes: includesOf(folder, included, selected),
+            excludes: [
+                ...excluded.globs,
+                ...folderGlobs(excluded.paths.get(folder)),
+                ...nestedFolderGlobs(folder, selected),
+            ],
+        }));
 }
 
 interface IMultiRootField {
@@ -84,7 +81,7 @@ function parseField(value: string, folders: readonly IWorkspaceFolder[]): IMulti
         }
         if (named.length > 0) continue;
         // Upstream looks for the name in the part before the first segment with a glob character.
-        const name = target.replace(/(^|\/)[^/]*[*{}()[\]?].*$/u, "");
+        const name = target.replace(/(^|\/)[^/]*[*{}()[\]?].*/u, "");
         if (name !== "") return name;
         hasBareRoot = true;
     }
