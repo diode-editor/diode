@@ -387,6 +387,28 @@ describe("ExtensionTreeViewsAdapter", () => {
         expect(line("web.tf")).toBe("web.tf /scratch");
     });
 
+    it("`description: true` names the workspace folder when there are several", async () => {
+        const { h, adapter, frame } = setup();
+        h.workspace.setWorkspaceFile("/work/w.code-workspace", {
+            folders: [
+                { path: "/work/app", name: "app" },
+                { path: "/work/api", name: "server" },
+            ],
+        });
+        const described = (id: string, label: string, path: string) =>
+            item(id, label, { description: true, resourceUri: Uri.file(path).toString() });
+        const tree = source({
+            "": [
+                described("a", "main.tf", "/work/app/infra/main.tf"),
+                described("b", "root.tf", "/work/api/root.tf"),
+                described("c", "far.tf", "/elsewhere/x/far.tf"),
+            ],
+        });
+        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        await flushMicrotasks(10);
+        expect(frame()).toMatch(/main\.tf app • infra *\n[^\n]*root\.tf server *\n[^\n]*far\.tf \/elsewhere\/x/u);
+    });
+
     it("dispose drops every tree and stops listening", async () => {
         const { h, adapter, frame } = setup();
         const tree = source();
