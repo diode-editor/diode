@@ -449,12 +449,13 @@ export function createWorkspace(
     });
 
     const fireConfigurationChange = (
-        affectedKeys: readonly string[],
+        affectedKeys: readonly string[] | undefined,
         valueChanged: ReturnType<WorkspaceConfigStore["setData"]>,
     ): void => {
         onDidChangeConfigurationEmitter.fire({
             affectsConfiguration: (section: string, scope?: vscode.ConfigurationScope): boolean => {
-                if (!affectedKeys.some((key) => key === section || key.startsWith(section + "."))) return false;
+                if (affectedKeys?.some((key) => key === section || key.startsWith(section + ".")) !== true)
+                    return false;
                 const overrides = scopeToOverrides(scope);
                 return overrides === undefined || valueChanged(section, overrides);
             },
@@ -472,7 +473,7 @@ export function createWorkspace(
     rpc.handleNotification("workspace.configurationChanged", (params) => {
         const p: { configuration?: unknown; settingIds?: unknown; affectedKeys?: readonly string[] } = params;
         const valueChanged = configStore.setData(p.configuration, p.settingIds);
-        fireConfigurationChange(p.affectedKeys ?? [], valueChanged);
+        fireConfigurationChange(p.affectedKeys, valueChanged);
     });
 
     // The request carries no text: the document comes from the mirror; stale or not open — no edits.
