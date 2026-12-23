@@ -38,6 +38,7 @@ import { createLanguageStatusItemFactory } from "./extHostLanguageStatus.ts";
 import { DocumentRangeSemanticTokensAdapter, DocumentSemanticTokensAdapter } from "./extHostSemanticTokens.ts";
 import {
     documentLinkTarget,
+    inlayHintLabelParts,
     rangeFrom,
     readAdditionalTextEdits,
     readDocumentation,
@@ -51,6 +52,7 @@ import {
     serializeEvaluatableExpression,
     serializeFoldingRange,
     serializeHoverContents,
+    serializeInlayHintDetails,
     serializeInlayHints,
     serializeInlineCompletionItem,
     serializeInlineValues,
@@ -110,7 +112,9 @@ import type {
     IWireForeignMarkers,
     IWireFormattingParams,
     IWireHoverParams,
-    IWireInlayHint,
+    IWireInlayHintAddress,
+    IWireInlayHintDetails,
+    IWireInlayHintList,
     IWireInlayHintsParams,
     IWireInlineCompletionParams,
     IWireInlineValuesParams,
@@ -125,6 +129,7 @@ import type {
     IWireReferenceParams,
     IWireReleaseCallHierarchy,
     IWireReleaseCodeLenses,
+    IWireReleaseInlayHints,
     IWireReleaseSemanticTokens,
     IWireReleaseTypeHierarchy,
     IWireRenameParams,
@@ -179,6 +184,8 @@ export interface IInlineValuesRegistration {
 export interface IInlayHintsRegistration {
     readonly selector: vscode.DocumentSelector;
     readonly provider: vscode.InlayHintsProvider;
+    /** Upstream `InlayHintsAdapter._cache`: the original hints of an answer until the core releases it. */
+    readonly sessions: Map<number, (vscode.InlayHint | null | undefined)[]>;
 }
 
 export interface ICodeLensRegistration {
@@ -520,6 +527,7 @@ export function createLanguagesNamespace(
     const inlineValuesProviders = new Map<number, Owned<IInlineValuesRegistration>>();
     const codeLensProviders = new Map<number, Owned<ICodeLensRegistration>>();
     let nextCodeLensSession = 1;
+    let nextInlayHintsSession = 1;
     const semanticTokensProviders = new Map<number, Owned<IDocumentSemanticTokensRegistration>>();
     const rangeSemanticTokensProviders = new Map<number, Owned<IRangeSemanticTokensRegistration>>();
     let nextProviderHandle = 0;
@@ -1044,22 +1052,83 @@ export function createLanguagesNamespace(
         }
     });
 
-    rpc.handleRequest("languages.provideInlayHints", async (params, cancellation): Promise<IWireInlayHint[] | null> => {
-        const p: Received<IWireInlayHintsParams, "range"> = params;
-        // The provider may have been removed while the request was in flight: "no hints".
+    /** Upstream `InlayHintsAdapter.provideInlayHints`. */
+    rpc.handleRequest(
+        "languages.provideInlayHints",
+        async (params, cancellation): Promise<IWireInlayHintList | null> => {
+            const p: Received<IWireInlayHintsParams, "range"> = params;
+            // The provider may have been removed while the request was in flight: "no hints".
+            const reg = inlayHintsProviders.get(p.handle ?? -1);
+            if (reg === undefined) return null;
+            const doc = documentSync.resolve(p.uri, p.version, p.languageId);
+            if (doc === null) return null;
+            let answer: unknown;
+            try {
+                answer = await callWithVscodeToken(cancellation, (token) =>
+                    reg.provider.provideInlayHints(doc, toVscodeRange(p.range), token),
+                );
+            } catch (err) {
+                reportProviderFailure("provideInlayHints", err, reg.owner);
+                return null;
+            }
+            if (!Array.isArray(answer) || cancellation.isCancellationRequested) return null;
+            const originals = (answer as (vscode.InlayHint | null | undefined)[]).slice();
+            // Stryker disable next-line UpdateOperator: any ids that differ will do
+            const cacheId = nextInlayHintsSession++;
+            const hints = serializeInlayHints(originals, p.range, cacheId);
+            if (hints.length === 0) return null;
+            reg.sessions.set(cacheId, originals);
+            return { cacheId, hints };
+        },
+    );
+
+    function findInlayHint(p: Partial<IWireInlayHintAddress>) {
+        const [session, index] = p.cacheId ?? [-1, -1];
         const reg = inlayHintsProviders.get(p.handle ?? -1);
-        if (reg === undefined) return null;
-        const doc = documentSync.resolve(p.uri, p.version, p.languageId);
-        if (doc === null) return null;
-        let result: unknown;
-        try {
-            result = await callWithVscodeToken(cancellation, (token) =>
-                reg.provider.provideInlayHints(doc, toVscodeRange(p.range), token),
-            );
-        } catch (err) {
-            reportProviderFailure("provideInlayHints", err, reg.owner);
-        }
-        return serializeInlayHints(result, p.range);
+        const originals = reg?.sessions.get(session);
+        const hint = originals?.[index] ?? null;
+        if (reg === undefined || originals === undefined || hint === null) return null;
+        return { reg, session, index, originals, hint };
+    }
+
+    /**
+     * Upstream `InlayHintsAdapter.resolveInlayHint`. What it answers replaces the original: the commands of its parts
+     * run from there. A failure rejects, as upstream: the core then asks again at the next gesture.
+     */
+    rpc.handleRequest(
+        "languages.resolveInlayHint",
+        async (params, cancellation): Promise<IWireInlayHintDetails | null> => {
+            const found = findInlayHint(params);
+            if (found === null) return null;
+            const { reg, session, index, originals, hint } = found;
+            let resolved: vscode.InlayHint | null | undefined;
+            try {
+                resolved = await callWithVscodeToken(cancellation, (token) =>
+                    reg.provider.resolveInlayHint?.(hint, token),
+                );
+            } catch (err) {
+                reportProviderFailure("resolveInlayHint", err, reg.owner);
+                throw err;
+            }
+            // Cancelled, or released while the provider was thinking.
+            if (cancellation.isCancellationRequested || !reg.sessions.has(session)) return null;
+            const details = serializeInlayHintDetails(resolved);
+            if (details !== null) originals[index] = resolved;
+            return details;
+        },
+    );
+
+    rpc.handleNotification("languages.releaseInlayHints", (params) => {
+        const p = (params as Partial<IWireReleaseInlayHints> | null | undefined) ?? {};
+        inlayHintsProviders.get(p.handle ?? -1)?.sessions.delete(p.cacheId ?? -1);
+    });
+
+    rpc.handleRequest("languages.executeInlayHintCommand", async (params): Promise<undefined> => {
+        const parts: readonly (vscode.InlayHintLabelPart | undefined)[] = inlayHintLabelParts(
+            findInlayHint(params)?.hint.label,
+        );
+        await runProviderCommand(parts[params.part]?.command);
+        return undefined;
     });
 
     /** Upstream `InlineValuesAdapter.provideInlineValues`. */
@@ -1169,12 +1238,11 @@ export function createLanguagesNamespace(
     });
 
     /**
-     * The extension's own objects are the arguments, whatever they are. A lens released under the click (its answer
-     * was just replaced) has nothing to run. A failure of the command rejects: the host shows it.
+     * The extension's own objects are the arguments, whatever they are. A lens or a hint released under the click (its
+     * answer was just replaced) has nothing to run. A failure of the command rejects: the host shows it.
      */
-    rpc.handleRequest("languages.executeCodeLensCommand", async (params): Promise<undefined> => {
-        const command = findCodeLens(params)?.lens.command ?? null;
-        if (command === null) return undefined;
+    async function runProviderCommand(command: vscode.Command | null | undefined): Promise<void> {
+        if (command === undefined || command === null) return;
         const id = command.command;
         if (!(await codeActionDeps.hasCommand(id))) throw new Error(`command '${id}' not found`);
         try {
@@ -1183,6 +1251,10 @@ export function createLanguagesNamespace(
             // The wire would turn nothing into the text "undefined"; upstream shows no toast for it.
             if (err !== undefined && err !== null) throw err;
         }
+    }
+
+    rpc.handleRequest("languages.executeCodeLensCommand", async (params): Promise<undefined> => {
+        await runProviderCommand(findCodeLens(params)?.lens.command);
         return undefined;
     });
 
@@ -2088,12 +2160,16 @@ export function createLanguagesNamespace(
             provider: vscode.InlayHintsProvider,
         ): vscode.Disposable => {
             const onDidChange = provider.onDidChangeInlayHints;
+            // The sessions live in the registration, so its removal frees them.
             return registerByHandle(
                 inlayHintsProviders,
                 "inlayHints",
                 selector,
-                { selector, provider },
-                typeof onDidChange === "function" ? { hasOnDidChange: true } : {},
+                { selector, provider, sessions: new Map() },
+                {
+                    ...(typeof onDidChange === "function" ? { hasOnDidChange: true } : {}),
+                    ...(typeof provider.resolveInlayHint === "function" ? { hasResolve: true } : {}),
+                },
                 undefined,
                 (handle) =>
                     onDidChange?.(() => {

@@ -1,10 +1,12 @@
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
+import { CancellationError } from "../../../base/common/errorSerialization.ts";
 import type { Event } from "../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { CodeLens } from "../../../editor/common/languages/iCodeLensSource.ts";
+import type { InlayHint } from "../../../editor/common/languages/iInlayHintsSource.ts";
 import type { ICoreWorkspaceSymbol } from "../../../editor/common/languages/iWorkspaceSymbolSource.ts";
 import type { ILanguageFeaturesService } from "../../../editor/common/services/languageFeatures.ts";
-import type { IExtensionLanguageFeaturesBridge } from "../common/iExtensionLanguageFeatures.ts";
+import type { IExtensionInlayHint, IExtensionLanguageFeaturesBridge } from "../common/iExtensionLanguageFeatures.ts";
 import type {
     IWireCodeLens,
     IWireLanguageProviderRegistration,
@@ -12,6 +14,7 @@ import type {
     IWireWorkspaceSymbol,
     IWireWorkspaceSymbolProviderRegistration,
     WireCodeLensCacheId,
+    WireInlayHintCacheId,
     WireLanguageFeatureKind,
 } from "../common/wireTypes.ts";
 
@@ -239,12 +242,12 @@ export class LanguageFeaturesAdapter extends Disposable {
                     this.bridge.releaseTypeHierarchy(handle, sessionId);
                 },
             }),
-        // The hints die with their answer: there is no resolve cache in the subprocess to release.
         inlineValues: ({ handle, selector }) =>
             this.languageFeatures.inlineValuesProvider.register(selector, {
                 provideInlineValues: (request, token) => this.bridge.provideInlineValues(handle, request, token),
             }),
-        inlayHints: ({ handle, selector, hasOnDidChange }) =>
+        // Upstream `MainThreadLanguageFeatures.$registerInlayHintsProvider`.
+        inlayHints: ({ handle, selector, hasOnDidChange, hasResolve }) =>
             this.languageFeatures.inlayHintsProvider.register(selector, {
                 ...(hasOnDidChange === true ? { onDidChangeInlayHints: this.inlayHintsChangeEvent(handle) } : {}),
                 provideInlayHints: async (model, range, token) => {
@@ -254,9 +257,33 @@ export class LanguageFeaturesAdapter extends Disposable {
                         versionId: model.document.versionId,
                         range,
                     };
-                    const hints = await this.bridge.provideInlayHints(handle, request, token);
-                    return hints === null ? null : { hints, dispose: () => undefined };
+                    const list = await this.bridge.provideInlayHints(handle, request, token);
+                    if (list === null) return null;
+                    return {
+                        hints: list.hints.map((hint) => ({
+                            ...hint,
+                            label: this.runnableHintLabel(handle, hint.cacheId, hint.label),
+                        })),
+                        dispose: () => {
+                            this.bridge.releaseInlayHints(handle, list.cacheId);
+                        },
+                    };
                 },
+                ...(hasResolve === true
+                    ? {
+                          resolveInlayHint: async (hint: InlayHint, token: ICancellationToken) => {
+                              const { cacheId } = hint as IExtensionInlayHint;
+                              const details = await this.bridge.resolveInlayHint(handle, cacheId, token);
+                              if (token.isCancellationRequested) throw new CancellationError();
+                              if (details === null) return hint;
+                              return {
+                                  ...hint,
+                                  ...details,
+                                  label: this.runnableHintLabel(handle, cacheId, details.label),
+                              };
+                          },
+                      }
+                    : {}),
             }),
         // Upstream `MainThreadCodeLensProvider`, always able to resolve: the subprocess knows whether the provider can.
         codeLens: ({ handle, selector, hasOnDidChange }) =>
@@ -340,6 +367,26 @@ export class LanguageFeaturesAdapter extends Disposable {
                 ? {}
                 : { command: { ...command, run: () => this.bridge.executeCodeLensCommand(handle, cacheId) } }),
         };
+    }
+
+    /** The commands of the parts run in the subprocess, by the address of the part. */
+    private runnableHintLabel(
+        handle: number,
+        cacheId: WireInlayHintCacheId,
+        label: InlayHint["label"],
+    ): InlayHint["label"] {
+        if (typeof label === "string") return label;
+        return label.map((part, index) =>
+            part.command === undefined
+                ? part
+                : {
+                      ...part,
+                      command: {
+                          ...part.command,
+                          run: () => this.bridge.executeInlayHintCommand(handle, cacheId, index),
+                      },
+                  },
+        );
     }
 
     private registerProxy(reg: IWireLanguageProviderRegistration): IDisposable {

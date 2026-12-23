@@ -57,7 +57,10 @@ import type {
     IWireEditorEdit,
     IWireEvaluatableExpression,
     IWireInlayHint,
+    IWireInlayHintDetails,
+    IWireInlayHintLabelPart,
     IWireLinkedEditingRanges,
+    IWireMarkdownString,
     IWireSelection,
     IWireWorkspaceEditOp,
     IWireWorkspaceTextEdit,
@@ -68,6 +71,7 @@ import type {
     SerializedThemableDecorationInstanceRenderOptions,
     SerializedThemableDecorationRenderOptions,
     WireFoldingRange,
+    WireInlayHintCacheId,
     WireMarker,
     WireRenamePrepare,
     WireTextEdit,
@@ -984,32 +988,73 @@ export function documentLinkTarget(raw: unknown): string | null {
     return Uri.isUri(target) ? encodeURI(target.toString(true)) : null;
 }
 
-/** Part fields other than `value` have nothing to draw them yet. `null` is a label upstream calls invalid. */
-function inlayHintLabelFrom(raw: unknown): IWireInlayHint["label"] | null {
-    if (typeof raw === "string") return raw === "" ? null : raw;
-    if (!Array.isArray(raw)) return null;
-    const parts = (raw as unknown[]).map((part) => ({ value: (part as { value?: unknown } | null)?.value }));
-    const valid = parts.filter((part): part is { value: string } => typeof part.value === "string");
-    return valid.some((part) => part.value !== "") ? valid : null;
+/** Upstream `MarkdownString.fromStrict`, reduced to what the tooltips read; anything else is no tooltip. */
+export function tooltipField(raw: unknown): { tooltip?: string | IWireMarkdownString } {
+    if (typeof raw === "string") return { tooltip: raw };
+    const markdown = raw as Partial<vscode.MarkdownString> | null | undefined;
+    if (typeof markdown?.value !== "string") return {};
+    return {
+        tooltip: {
+            value: markdown.value,
+            ...(markdown.isTrusted === undefined ? {} : { isTrusted: markdown.isTrusted }),
+            ...(markdown.supportThemeIcons === undefined ? {} : { supportThemeIcons: markdown.supportThemeIcons }),
+        },
+    };
 }
 
-function inlayHintFrom(raw: unknown, range: IRange): IWireInlayHint | null {
+/** The parts that cross the wire, the extension's own objects: upstream skips an empty part. */
+export function inlayHintLabelParts(label: unknown): vscode.InlayHintLabelPart[] {
+    if (!Array.isArray(label)) return [];
+    return (label as (Partial<vscode.InlayHintLabelPart> | null | undefined)[]).filter(
+        (part): part is vscode.InlayHintLabelPart => typeof part?.value === "string" && part.value !== "",
+    );
+}
+
+function serializeInlayHintLabelPart(part: vscode.InlayHintLabelPart): IWireInlayHintLabelPart {
+    // Upstream `Location.isLocation`: anything else is no location.
+    const location = Uri.isUri(part.location?.uri) ? serializeDefinitionLocation(part.location) : null;
+    const command = serializeCodeLensCommand(part.command);
+    return {
+        value: part.value,
+        ...tooltipField(part.tooltip),
+        ...(location === null ? {} : { location }),
+        ...(command === null ? {} : { command }),
+    };
+}
+
+/** One broken edit drops them all: accepting a hint by a half of its edits would break the code. */
+function textEditsField(raw: unknown): { textEdits?: IWireEditorEdit[] } {
+    if (!Array.isArray(raw)) return {};
+    const textEdits = raw.map(serializeTextEdit).filter((edit) => edit !== null);
+    return textEdits.length === raw.length ? { textEdits } : {};
+}
+
+/** `null` — an empty label, which upstream calls invalid (`_isValidInlayHint`). */
+export function serializeInlayHintDetails(raw: unknown): IWireInlayHintDetails | null {
+    const hint = (raw ?? {}) as { label?: unknown; tooltip?: unknown; textEdits?: unknown };
+    const label =
+        typeof hint.label === "string" ? hint.label : inlayHintLabelParts(hint.label).map(serializeInlayHintLabelPart);
+    if (label.length === 0) return null;
+    return { label, ...tooltipField(hint.tooltip), ...textEditsField(hint.textEdits) };
+}
+
+function inlayHintFrom(raw: unknown, range: IRange, cacheId: WireInlayHintCacheId): IWireInlayHint | null {
     const hint = (raw ?? {}) as {
         position?: { line?: unknown; character?: unknown };
-        label?: unknown;
         kind?: unknown;
         paddingLeft?: unknown;
         paddingRight?: unknown;
     };
-    const label = inlayHintLabelFrom(hint.label);
+    const details = serializeInlayHintDetails(raw);
     const line = hint.position?.line;
     const character = hint.position?.character;
-    if (label === null || !isFiniteNumber(line) || !isFiniteNumber(character)) return null;
+    if (details === null || !isFiniteNumber(line) || !isFiniteNumber(character)) return null;
     const position = createPosition(line, character);
     if (comparePositions(position, range.start) < 0 || comparePositions(position, range.end) > 0) return null;
     return {
+        cacheId,
         position,
-        label,
+        ...details,
         // The host validates the kind: it drops the one hint with an unknown value.
         ...(hint.kind === undefined || hint.kind === null ? {} : { kind: hint.kind as 1 | 2 }),
         ...(hint.paddingLeft === true ? { paddingLeft: true } : {}),
@@ -1018,13 +1063,11 @@ function inlayHintFrom(raw: unknown, range: IRange): IWireInlayHint | null {
 }
 
 /**
- * Upstream `InlayHintsAdapter.provideInlayHints` without the resolve cache: an empty label or a position outside
- * the requested range costs that one hint (`_isValidInlayHint`). No hints at all is `null`.
+ * Upstream `InlayHintsAdapter.provideInlayHints`: an empty label or a position outside the requested range costs
+ * that one hint (`_isValidInlayHint`), the indices of the others in the `session` stay.
  */
-export function serializeInlayHints(raw: unknown, range: IRange): IWireInlayHint[] | null {
-    if (!Array.isArray(raw)) return null;
-    const hints = (raw as unknown[]).map((item) => inlayHintFrom(item, range)).filter((hint) => hint !== null);
-    return hints.length === 0 ? null : hints;
+export function serializeInlayHints(raw: readonly unknown[], range: IRange, session: number): IWireInlayHint[] {
+    return raw.map((item, index) => inlayHintFrom(item, range, [session, index])).filter((hint) => hint !== null);
 }
 
 /** `null` — no command to show: nothing, or no title. A command without an id is upstream's plain label. */

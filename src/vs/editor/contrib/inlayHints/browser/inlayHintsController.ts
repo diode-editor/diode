@@ -23,6 +23,8 @@ import type { ITextDocument } from "../../../common/model/iTextDocument.ts";
 import { TrackedRangeStickiness } from "../../../common/model/trackedDecorations.ts";
 import { FeatureDebounce } from "../../../common/services/languageFeatureDebounce.ts";
 
+import { InlayHintItem } from "./inlayHints.ts";
+
 /** Upstream `_MAX_DECORATORS`; here it counts hints, each hint being up to three insertions. */
 export const MAX_INLAY_HINTS = 1500;
 
@@ -63,7 +65,7 @@ export interface IInlayHintsViewport {
 
 interface IDecorator {
     readonly id: string;
-    readonly hint: InlayHint;
+    readonly item: InlayHintItem;
     /** Segmented once: `editor.inlayHints.maximumLength` counts what the user sees, not UTF-16 units. */
     readonly graphemes: readonly string[];
 }
@@ -104,8 +106,8 @@ function colorTokensOf(kind: InlayHintKind | undefined): { readonly fg: string; 
 }
 
 /**
- * Port of upstream `InlayHintsController` without the mouse gestures, the tab-switch cache, the modifier keys
- * and `resolveInlayHint` (docs/TODO/InlayHintsCodeLens.md). Asks the providers for the visible lines plus a
+ * Port of upstream `InlayHintsController` without the mouse gestures, the tab-switch cache and the modifier keys
+ * (docs/TODO/InlayHintsCodeLens.md), so nothing resolves an {@link InlayHintItem} yet. Asks the providers for the visible lines plus a
  * viewport above and below; each hint is a collapsed tracked decoration, so it follows the text until the
  * next answer replaces it.
  */
@@ -259,7 +261,9 @@ export class InlayHintsController extends Disposable {
         const answers = await Promise.all(
             this.registry.ordered(this.model).map(async (provider) => {
                 try {
-                    return await provider.provideInlayHints(this.model, range, request.token);
+                    const list = await provider.provideInlayHints(this.model, range, request.token);
+                    if (list === null || list === undefined) return null;
+                    return { list, items: list.hints.map((hint) => new InlayHintItem(hint, provider)) };
                 } catch (e) {
                     // One provider's failure must not cost the others their hints.
                     onUnexpectedError(e);
@@ -267,7 +271,8 @@ export class InlayHintsController extends Disposable {
                 }
             }),
         );
-        const lists = answers.filter((list) => list !== null && list !== undefined);
+        const received = answers.filter((answer) => answer !== null);
+        const lists = received.map(({ list }) => list);
         // Superseded, stopped, or the text moved under the answer (an edit cancels the request): whoever did that has
         // scheduled the next one.
         if (request.token.isCancellationRequested) {
@@ -277,7 +282,7 @@ export class InlayHintsController extends Disposable {
         this.request = null;
         inlayHintsDebounce.update(this.model.uri.toString(), sw.elapsed());
         this.replaceHints(
-            lists.flatMap((list) => list.hints),
+            received.flatMap(({ items }) => items),
             lists,
         );
     }
@@ -291,21 +296,21 @@ export class InlayHintsController extends Disposable {
     }
 
     /** Sorted by position, a stable sort: at one offset the provider order stays. The limit keeps the first hints. */
-    private replaceHints(hints: readonly InlayHint[], lists: readonly InlayHintList[]): void {
+    private replaceHints(items: readonly InlayHintItem[], lists: readonly InlayHintList[]): void {
         const document = this.model.document;
-        const shown = hints
+        const shown = items
             .filter(
-                (hint) =>
+                ({ hint }) =>
                     hint.position.line >= 0 &&
                     hint.position.line < document.lineCount &&
                     labelGraphemes(hint).length > 0,
             )
-            .map((hint) => ({
-                hint,
-                graphemes: labelGraphemes(hint),
+            .map((item) => ({
+                item,
+                graphemes: labelGraphemes(item.hint),
                 position: {
-                    line: hint.position.line,
-                    character: validCharacter(document, hint.position.line, hint.position.character),
+                    line: item.hint.position.line,
+                    character: validCharacter(document, item.hint.position.line, item.hint.position.character),
                 },
             }))
             .sort((a, b) => a.position.line - b.position.line || a.position.character - b.position.character)
@@ -322,7 +327,7 @@ export class InlayHintsController extends Disposable {
                 },
             })),
         );
-        this.decorators = ids.map((id, i) => ({ id, hint: shown[i].hint, graphemes: shown[i].graphemes }));
+        this.decorators = ids.map((id, i) => ({ id, item: shown[i].item, graphemes: shown[i].graphemes }));
         for (const list of this.lists) disposeList(list);
         this.lists = lists;
         this.publish();
@@ -346,7 +351,7 @@ export class InlayHintsController extends Disposable {
             lineLength += decorator.graphemes.length;
             const over = maximumLength !== 0 ? lineLength - maximumLength : 0;
             const label = over > 0 ? `${decorator.graphemes.slice(0, -over).join("")}…` : decorator.graphemes.join("");
-            this.pushHint(insertions, decorator.hint, line, range.start.character, label);
+            this.pushHint(insertions, decorator.item.hint, line, range.start.character, label);
         }
         this.onDidChangeInsertions(insertions);
     }

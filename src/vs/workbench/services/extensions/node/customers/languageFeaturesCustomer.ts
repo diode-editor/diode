@@ -43,7 +43,7 @@ import type {
     IOnTypeFormattingRequest,
 } from "../../../../../editor/common/languages/iFormattingSource.ts";
 import type { ICoreHover, IHoverRequest } from "../../../../../editor/common/languages/iHoverSource.ts";
-import type { IInlayHintsRequest, InlayHint } from "../../../../../editor/common/languages/iInlayHintsSource.ts";
+import type { IInlayHintsRequest, InlayHintDetails } from "../../../../../editor/common/languages/iInlayHintsSource.ts";
 import type {
     ICoreInlineCompletionItem,
     IInlineCompletionRequest,
@@ -81,6 +81,7 @@ import type { ICoreWorkspaceSymbolLocation } from "../../../../../editor/common/
 import type { IFoldingRegion } from "../../../../../editor/contrib/folding/iFoldingRegion.ts";
 import type { ILogger } from "../../../../../platform/log/common/iLogger.ts";
 import type { HostRpc, IHostToSubprocess } from "../../../../api/common/extHostProtocol.ts";
+import type { IExtensionInlayHintList } from "../../../../api/common/iExtensionLanguageFeatures.ts";
 import type { RequestParams, RequestResult } from "../../../../api/common/rpcEndpoint.ts";
 import type {
     IWireCodeLens,
@@ -92,6 +93,7 @@ import type {
     IWireWorkspaceSymbolProviderRegistration,
     IWireWorkspaceSymbols,
     WireCodeLensCacheId,
+    WireInlayHintCacheId,
 } from "../../../../api/common/wireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import { ProviderRequestBatcher } from "../../common/providerRequestBatcher.ts";
@@ -103,6 +105,7 @@ import {
     parseWireProviderHandle,
     parseWireWorkspaceSymbolProviderRegistration,
     wireToCoreFoldingRegions,
+    wireToCoreInlayHintDetails,
     wireToCoreInlayHints,
     wireToCoreRenameLocation,
     wireToCoreSemanticTokens,
@@ -117,6 +120,8 @@ type LanguageRequestMethod =
     | "languages.provideCodeLenses"
     | "languages.resolveCodeLens"
     | "languages.provideInlayHints"
+    | "languages.resolveInlayHint"
+    | "languages.executeInlayHintCommand"
     | "languages.provideInlineValues"
     | "languages.provideCompletionItems"
     | "languages.provideFormattingEdits"
@@ -751,14 +756,38 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
         handle: number,
         req: IInlayHintsRequest,
         token?: ICancellationToken,
-    ): Promise<readonly InlayHint[] | null> {
+    ): Promise<IExtensionInlayHintList | null> {
         const wire = await this.request(
             "languages.provideInlayHints",
             { handle, uri: req.uri, languageId: req.languageId, version: req.versionId, range: req.range },
             null,
             { token },
         );
-        return wire === null ? null : wireToCoreInlayHints(wire);
+        return wire === null ? null : { cacheId: wire.cacheId, hints: wireToCoreInlayHints(wire.hints) };
+    }
+
+    /** A failure rejects, unlike an empty answer: the core asks again after it. */
+    public async resolveInlayHint(
+        handle: number,
+        cacheId: WireInlayHintCacheId,
+        token?: ICancellationToken,
+    ): Promise<InlayHintDetails | null> {
+        const wire = await this.request("languages.resolveInlayHint", { handle, cacheId }, null, {
+            token,
+            rethrow: true,
+        });
+        return wireToCoreInlayHintDetails(wire);
+    }
+
+    public releaseInlayHints(handle: number, cacheId: number): void {
+        this.rpc?.notify("languages.releaseInlayHints", { handle, cacheId });
+    }
+
+    /** As {@link executeCodeLensCommand}: no timeout, the failure is the caller's to show. */
+    public executeInlayHintCommand(handle: number, cacheId: WireInlayHintCacheId, part: number): Promise<void> {
+        return this.request("languages.executeInlayHintCommand", { handle, cacheId, part }, undefined, {
+            rethrow: true,
+        });
     }
 
     /** `null` — no values, also when there is no subprocess, the document is not synced or the token cancelled it. */

@@ -537,13 +537,34 @@ export interface IWireInlayHintsParams extends IWireDocumentParams, IWireProvide
     readonly range: IRange;
 }
 
-/** Upstream `IInlayHintDto` without what nothing draws yet: tooltips, part locations and commands, text edits. */
-export interface IWireInlayHint {
+export interface IWireInlayHintLabelPart {
+    readonly value: string;
+    readonly tooltip?: string | IWireMarkdownString;
+    readonly location?: { readonly uri: string; readonly range: IRange };
+    readonly command?: IWireCodeLensCommand;
+}
+
+/** Upstream `$resolveInlayHint`'s reply, only the fields the host merges into the hint. */
+export interface IWireInlayHintDetails {
+    readonly label: string | readonly IWireInlayHintLabelPart[];
+    readonly tooltip?: string | IWireMarkdownString;
+    readonly textEdits?: readonly IWireEditorEdit[];
+}
+
+/** Upstream `IInlayHintDto`. */
+export interface IWireInlayHint extends IWireInlayHintDetails {
+    readonly cacheId: WireInlayHintCacheId;
     readonly position: IPosition;
-    readonly label: string | readonly { readonly value: string }[];
     readonly kind?: 1 | 2;
     readonly paddingLeft?: boolean;
     readonly paddingRight?: boolean;
+}
+
+/** Upstream `IInlayHintsDto`. */
+export interface IWireInlayHintList {
+    /** The session, released by `languages.releaseInlayHints`. */
+    readonly cacheId: number;
+    readonly hints: readonly IWireInlayHint[];
 }
 
 /** Upstream `$provideCodeLenses`: the reply is `null` when the provider gave no lenses. */
@@ -552,7 +573,10 @@ export type IWireCodeLensParams = IWireDocumentParams & IWireProviderHandle;
 /** The session of the answer and the index of the lens in what the provider returned. */
 export type WireCodeLensCacheId = readonly [number, number];
 
-/** Upstream `ICommandDto` without `arguments`: they stay in the subprocess, the command runs by the lens address. */
+/** The session of the answer and the index of the hint in what the provider returned. */
+export type WireInlayHintCacheId = WireCodeLensCacheId;
+
+/** Upstream `ICommandDto` without `arguments`: they stay in the subprocess, the command runs by the address of its owner. */
 export interface IWireCodeLensCommand {
     /** Empty: a plain label, as upstream. */
     readonly id: string;
@@ -580,6 +604,17 @@ export interface IWireCodeLensAddress extends IWireProviderHandle {
 export interface IWireReleaseCodeLenses extends IWireProviderHandle {
     readonly cacheId: number;
 }
+
+/** One hint of a session, for its resolve. */
+export type IWireInlayHintAddress = IWireCodeLensAddress;
+
+/** One label part of a hint, for running its command. */
+export interface IWireInlayHintPartAddress extends IWireInlayHintAddress {
+    /** The index in the label as it crossed the wire: empty parts do not count. */
+    readonly part: number;
+}
+
+export type IWireReleaseInlayHints = IWireReleaseCodeLenses;
 
 export type IWireDefinitionParams = IWirePositionParams & IWireProviderHandle;
 
@@ -656,7 +691,7 @@ export interface IWireLanguageProviderMetadata {
     readonly triggerCharacters?: readonly string[];
     /** Characters that re-request the hint while it is shown (signature help). */
     readonly retriggerCharacters?: readonly string[];
-    /** The provider has `resolveDocumentLink`. */
+    /** The provider has `resolveDocumentLink` or `resolveInlayHint`. */
     readonly hasResolve?: boolean;
     /** The core skips a provider whose kinds do not intersect the requested `only`. */
     readonly providedCodeActionKinds?: readonly string[];
