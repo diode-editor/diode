@@ -116,6 +116,12 @@ describe("OpenEditorsQuickAccessProvider — list and order", () => {
         expect(item.description).toBe("");
     });
 
+    it("a virtual document has no description, though its uri has a directory", () => {
+        const pane = { ...makePane(`${ROOT}/src/a.ts`), uri: Uri.parse(`git:${ROOT}/src/a.ts?HEAD`) };
+        const { provider } = createProvider([pane]);
+        expect(provider.getItems(query("")).map((item) => item.description)).toEqual([""]);
+    });
+
     it("no open tabs — a single info row, nothing to accept", () => {
         const { provider } = createProvider([]);
 

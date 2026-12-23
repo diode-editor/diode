@@ -20,7 +20,7 @@ export async function pickWorkspaceFolder(accessor: ServiceAccessor): Promise<IW
     const picked = await accessor
         .get(QuickInputServiceDIToken)
         .quickPick({ placeholder: "Select workspace folder", items, matchOnDescription: true });
-    return picked === undefined ? undefined : folders[items.indexOf(picked)];
+    return folders.find((_, index) => items[index] === picked);
 }
 
 /** Internal, as upstream: {@link pickWorkspaceFolder} for a caller that has only the id. */
