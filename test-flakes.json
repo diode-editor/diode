@@ -2,6 +2,12 @@
     "$comment": "Known flaky tests, unit and e2e: vitest retries (retry) or skips (skip) them, see src/TestUtils/flakeTestRunner.ts. A screenshot scenario is keyed by its *.scenario.ts file and name (e2e/scenarios/suite.ts); optional platforms limits an entry to those process.platform values. Process and details: docs/TODO/TestFlakes.md.",
     "flakes": [
         {
+            "file": "src/vs/workbench/contrib/authentication/browser/actions/manageAccountPreferencesForExtensionAction.test.ts",
+            "test": "Accounts: Manage Extension Account Preferences... — upstream's action on the frame > a provider without accounts: upstream's message with Back, which starts over from the extensions",
+            "action": "retry",
+            "note": "afterEach: AppTestHarness's rmSync of the user data directory failed with ENOTEMPTY under coverage on CI (run 51256065831, PR #1482, whose diff is text search over several folders); green in the previous run of the PR"
+        },
+        {
             "file": "e2e/scenarios/inlineSuggestSettings.scenario.ts",
             "test": "inline-suggest-settings",
             "action": "retry",
