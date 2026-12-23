@@ -44,7 +44,7 @@ describe("ExtensionHost — debug configuration providers reach the DebugService
     beforeEach(async () => {
         dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "diode-debug-")));
         folder = { uri: Uri.file(dir), name: path.basename(dir), index: 0 };
-        fx = createDebugServiceFixture({
+        await boot([dir], {
             folders: [folder],
             workspaceLaunch: {
                 version: "0.2.0",
@@ -56,6 +56,13 @@ describe("ExtensionHost — debug configuration providers reach the DebugService
                 ],
             },
         });
+    });
+
+    async function boot(
+        workspaceFolders: string[],
+        options: Parameters<typeof createDebugServiceFixture>[0],
+    ): Promise<void> {
+        fx = createDebugServiceFixture(options);
         // The core's adapter of the type, until the extension's own adapter (#1140).
         registerSyntheticDebugger(fx.service.getAdapterManager(), NO_DELAY_TIMING);
         const extension = {
@@ -72,19 +79,23 @@ describe("ExtensionHost — debug configuration providers reach the DebugService
         bindExtensionDebuggers(fx.service, [extension as never], { warn: vi.fn() } as never);
         harness = await createExtensionTestHarness({
             extensions: [extension],
-            workspaceFolders: [dir],
+            workspaceFolders,
             debugSink: new ExtensionDebugAdapter(() => fx.service),
         });
         fx.variables = commandVariables(async (id) => await harness.commandRegistry.execute(id));
         await waitUntil("the providers", () =>
             fx.service.getConfigurationManager().hasDebugConfigurationProvider("synthetic"),
         );
-    });
+    }
 
-    afterEach(async () => {
+    async function shutdown(): Promise<void> {
         await fx.service.stopSession(undefined);
         fx.service.dispose();
         await harness.dispose();
+    }
+
+    afterEach(async () => {
+        await shutdown();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -159,5 +170,25 @@ describe("ExtensionHost — debug configuration providers reach the DebugService
         await expect(harness.commandRegistry.execute("test.debug.start", "Missing")).rejects.toThrow(
             "Configuration 'Missing' is missing in 'launch.json'.",
         );
+    });
+
+    it("[api:debug.startDebugging] [api:DebugSession.workspaceFolder] of two folders with a configuration of one name, the folder's own starts; the session is of that folder", async () => {
+        await shutdown();
+        const roots = ["a", "b"].map((name) => path.join(dir, name));
+        await boot(roots, {
+            folders: roots.map((root, index) => ({ uri: Uri.file(root), name: path.basename(root), index })),
+            folderLaunches: ["1", "2"].map((pid) => ({
+                configurations: [{ type: "synthetic", request: "launch", name: "Launch", pid }],
+            })),
+        });
+
+        await expect(harness.commandRegistry.execute("test.debug.start", "Launch", 1)).resolves.toBe(true);
+        expect(await seen()).toEqual(["resolve:b:Launch", "resolve2:b:2"]);
+        await expect(harness.commandRegistry.execute("test.debug.start", "Launch", 0)).resolves.toBe(true);
+        expect(await seen()).toEqual(["resolve:a:Launch", "resolve2:a:1"]);
+
+        await vi.waitFor(async () => {
+            expect(await harness.commandRegistry.execute("test.debug.started")).toEqual(["Launch:b", "Launch:a"]);
+        });
     });
 });

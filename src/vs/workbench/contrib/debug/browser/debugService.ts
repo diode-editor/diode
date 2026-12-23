@@ -208,6 +208,7 @@ export class DebugService implements IDebugService {
                 },
             },
             logger: ports.logger,
+            workspace: ports.workspace,
             replConfiguration: ports.replConfiguration,
             debugConfiguration: ports.debugConfiguration,
             openViewlet: ports.openViewlet,
