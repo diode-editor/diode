@@ -131,6 +131,29 @@ describe("WorkspaceNamespace — getConfiguration with the scope of a folder", (
     });
 });
 
+describe("WorkspaceNamespace — the settings event of a new folder", () => {
+    it("[api:workspace.onDidChangeConfiguration] fires before the folders event and already sees the folder", () => {
+        const { stub, workspace, configuration } = makeWorkspace({ [A]: tabSize(2) });
+        const seen: unknown[] = [];
+        const count = () => workspace.workspaceFolders?.length;
+        workspace.onDidChangeConfiguration((e) => {
+            const affects = (uri: string) => e.affectsConfiguration("editor.tabSize", Uri.parse(uri));
+            seen.push(["settings", count(), affects(A), affects(B)]);
+        });
+        workspace.onDidChangeWorkspaceFolders(() => seen.push(["folders", count()]));
+        const next = { [A]: tabSize(2), [B]: tabSize(3) };
+        const folders = Object.keys(next).map((uri, index) => ({ uri, name: uri, index }));
+        const params = { configuration: configuration(next), settingIds: [], workspaceFolders: folders };
+        stub.fire("workspace.foldersChanged", { ...params, affectedKeys: ["editor.tabSize"] });
+        stub.fire("workspace.foldersChanged", params);
+        expect(seen).toEqual([
+            ["settings", 2, false, true],
+            ["folders", 2],
+            ["folders", 2],
+        ]);
+    });
+});
+
 describe("WorkspaceNamespace — its own reads of settings take the folder too", () => {
     it("[api:workspace.findFiles] files.exclude of each folder", async () => {
         const repo = createTempWorkspace({

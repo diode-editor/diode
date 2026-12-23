@@ -443,23 +443,31 @@ export function createWorkspace(
         folderSet.accept(folders.length === 0 && workspaceFile === undefined ? undefined : folders);
     });
 
+    const fireConfigurationChange = (
+        affectedKeys: readonly string[],
+        valueChanged: ReturnType<WorkspaceConfigStore["setData"]>,
+    ): void => {
+        onDidChangeConfigurationEmitter.fire({
+            affectsConfiguration: (section: string, scope?: vscode.ConfigurationScope): boolean => {
+                if (!affectedKeys.some((key) => key === section || key.startsWith(section + "."))) return false;
+                const overrides = scopeToOverrides(scope);
+                return overrides === undefined || valueChanged(section, overrides);
+            },
+        });
+    };
+
     // Upstream `$acceptWorkspaceData`: a rename or a reorder fires too, with nothing in the event.
     rpc.handleNotification("workspace.foldersChanged", (params) => {
-        configStore.setData(params.configuration, params.settingIds);
-        onDidChangeWorkspaceFoldersEmitter.fire(Object.freeze(folderSet.accept(params.workspaceFolders)));
+        const valueChanged = configStore.setData(params.configuration, params.settingIds);
+        const folders = Object.freeze(folderSet.accept(params.workspaceFolders));
+        if (params.affectedKeys !== undefined) fireConfigurationChange(params.affectedKeys, valueChanged);
+        onDidChangeWorkspaceFoldersEmitter.fire(folders);
     });
 
     rpc.handleNotification("workspace.configurationChanged", (params) => {
         const p: { configuration?: unknown; settingIds?: unknown; affectedKeys?: readonly string[] } = params;
         const valueChanged = configStore.setData(p.configuration, p.settingIds);
-        onDidChangeConfigurationEmitter.fire({
-            affectsConfiguration: (section: string, scope?: vscode.ConfigurationScope): boolean => {
-                const affected = p.affectedKeys?.some((key) => key === section || key.startsWith(section + "."));
-                if (affected !== true) return false;
-                const overrides = scopeToOverrides(scope);
-                return overrides === undefined || valueChanged(section, overrides);
-            },
-        });
+        fireConfigurationChange(p.affectedKeys ?? [], valueChanged);
     });
 
     // The request carries no text: the document comes from the mirror; stale or not open — no edits.

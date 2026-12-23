@@ -45,6 +45,11 @@
   ([arch/workbench/Tasks.md](../arch/workbench/Tasks.md)).
 - **Папка нового терминала** (#1466) — Create New Terminal, `+` и создание с профилем спрашивают папку; без вопроса —
   первая ([arch/workbench/Terminal.md](../arch/workbench/Terminal.md)).
+- **Приёмка на стоковых расширениях** (#1471) — встроенный TypeScript следит за набором папок
+  ([arch/StockExtensions.md](../arch/StockExtensions.md#typescript-встроенный-diode-lsp-typescript-typescript-language-server)),
+  `json.schemas` и `html.customData` добавленной папки действуют сразу, ESLint линтит каждую папку по её конфигу и
+  настройкам, клиент на `vscode-languageclient` шлёт серверу `workspace/didChangeWorkspaceFolders`, Maven for Java
+  добавляет созданный проект папкой. Демо — `multiRootTypescript`, `multiRootEslint`, `mavenAddFolder`.
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
@@ -87,7 +92,7 @@
 | A, C | [#1453](https://github.com/diode-editor/diode/issues/1453) | корни строками в Explorer — **сделано**                                          | —                   |
 | A, E | [#1454](https://github.com/diode-editor/diode/issues/1454) | `.code-workspace` с N папками открывается — **сделано**                          | #1453               |
 | E, F | [#1455](https://github.com/diode-editor/diode/issues/1455) | Add/Remove Folder, `onDidChangeWorkspaceFolders` — **сделано**                   | #1454               |
-| E    | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As                                          | #1455               |
+| E    | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As — **сделано**                            | #1455               |
 | E    | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` — **сделано**                                     | #1456               |
 | F    | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью — **сделано**                                 | #1456               |
 | E    | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File — **сделано**                 | #1457               |
@@ -102,7 +107,7 @@
 | F    | [#1468](https://github.com/diode-editor/diode/issues/1468) | `asRelativePath`, `getWorkspaceFolder`, watcher                                  | #1454               |
 | G    | [#1469](https://github.com/diode-editor/diode/issues/1469) | Source Control: первая папка с репозиторием                                      | #1455               |
 | G    | [#1470](https://github.com/diode-editor/diode/issues/1470) | Source Control на несколько репозиториев — **ждёт человека**, без метки для лупа | #1469               |
-| —    | [#1471](https://github.com/diode-editor/diode/issues/1471) | приёмка на стоковых расширениях, встроенный TypeScript                           | #1458, #1461, #1468 |
+| —    | [#1471](https://github.com/diode-editor/diode/issues/1471) | приёмка на стоковых расширениях, встроенный TypeScript — **сделано**             | #1458, #1461, #1468 |
 
 ## Решения человека
 

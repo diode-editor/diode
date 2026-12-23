@@ -65,6 +65,8 @@ export interface IWireWorkspaceFoldersChanged {
     readonly configuration: IConfigurationData;
     readonly settingIds: readonly string[];
     readonly workspaceFolders: readonly IWireWorkspaceFolder[];
+    /** The settings the new folders changed: their event fires before the folders event, over the new folders. */
+    readonly affectedKeys?: readonly string[];
 }
 
 export interface IWireWorkspaceInitialize {

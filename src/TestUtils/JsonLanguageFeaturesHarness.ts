@@ -31,7 +31,7 @@ const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SERVER = path.join(REPO_ROOT, "extensions/json-language-features/server/out/node/jsonServerMain.mjs");
 
 /** The setting `main.ts` of the app passes: where the client finds the server `build-extensions.mjs` built. */
-const JSON_SERVER_CONFIGURATION = { diode: { json: { bundledServerPath: SERVER } } };
+export const JSON_SERVER_CONFIGURATION = { diode: { json: { bundledServerPath: SERVER } } };
 
 /**
  * As the language registry: `.code-snippets` are Code Snippets, `.jsonc` and the editor's own config files are JSON
@@ -42,7 +42,7 @@ function languageIdOf(filePath: string): string {
     return filePath.endsWith(".jsonc") || path.basename(filePath) === "settings.json" ? "jsonc" : "json";
 }
 
-const JSON_LANGUAGE_SERVICE: ILanguageService = {
+export const JSON_LANGUAGE_SERVICE: ILanguageService = {
     ...NULL_LANGUAGE_SERVICE,
     getLanguageIdForResource: languageIdOf,
 };
