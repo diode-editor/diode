@@ -59,7 +59,10 @@ interface ISettingsSource {
     readonly section: string | undefined;
     readonly scopes: readonly ConfigurationScope[];
     readonly ignoredReason: string;
-    /** The folder's `.diode/tasks.json`: the `tasks` section of the same layer (a `.code-workspace` file has none). */
+    /**
+     * The folder's `.diode/tasks.json`: the `tasks` section of the same layer. A `.code-workspace` file has none, its
+     * section is its own top-level `tasks` block.
+     */
     readonly tasksFile: string | undefined;
     /**
      * The folder's `.diode/launch.json`: the `launch` section of the same layer. A `.code-workspace` file has none,
@@ -90,8 +93,8 @@ interface IWorkspaceSources {
  *      reads with a resource inside the folder.
  *
  * The `tasks` section is standalone, as upstream's `WORKSPACE_STANDALONE_CONFIGURATIONS`: the layer of a folder
- * (and of the profile) takes it from its `tasks.json` next to `settings.json`, on top of the settings file. So is
- * `launch`, of the workspace layers only: the folder's `launch.json`, the `launch` block of a `.code-workspace` file.
+ * (and of the profile) takes it from its `tasks.json` next to `settings.json`, on top of the settings file, that of
+ * a `.code-workspace` file from its `tasks` block. So is `launch`, of the workspace layers only.
  *
  * Broken JSONC yields an empty layer and a logged error: bootstrap must not fail because of settings.json.
  */
@@ -304,10 +307,10 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     private async loadSourceLayer(source: ISettingsSource | undefined): Promise<ConfigurationModel> {
         if (source === undefined) return ConfigurationModel.EMPTY;
         // The settings file, its tasks.json and its launch.json are read together; a workspace file is read once
-        // for both its `settings` and its `launch` block.
-        const [parsed, tasksLayer, launchContent] = await Promise.all([
+        // for its `settings`, `tasks` and `launch` blocks.
+        const [parsed, tasksContent, launchContent] = await Promise.all([
             readJsoncFile(source.file, this.logger),
-            source.tasksFile === undefined ? ConfigurationModel.EMPTY : loadTasksLayer(source.tasksFile, this.logger),
+            source.tasksFile === undefined ? undefined : readJsoncFile(source.tasksFile, this.logger),
             source.launchFile === undefined ? undefined : readJsoncFile(source.launchFile, this.logger),
         ]);
         const { model, excludedKeys } = filterWorkspaceSettings(
@@ -321,11 +324,12 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
             );
         }
         const launch = source.launchFile === undefined ? sectionOf(parsed, LAUNCH_CONFIGURATION_KEY) : launchContent;
-        const launchLayer =
-            launch === undefined
-                ? ConfigurationModel.EMPTY
-                : ConfigurationModel.fromRaw({ [LAUNCH_CONFIGURATION_KEY]: launch });
-        return ConfigurationModel.merge(model, tasksLayer, launchLayer);
+        const tasks = source.tasksFile === undefined ? sectionOf(parsed, TASKS_CONFIGURATION_KEY) : tasksContent;
+        return ConfigurationModel.merge(
+            model,
+            standaloneLayer(TASKS_CONFIGURATION_KEY, tasks),
+            standaloneLayer(LAUNCH_CONFIGURATION_KEY, launch),
+        );
     }
 
     /** An empty diff fires no event: reload after our own write stays silent. */
@@ -416,8 +420,8 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
     }
 
     /**
-     * Where a `tasks` or `launch` edit goes: always a folder's own file. The workspace target of a `.code-workspace`
-     * window is the first folder's.
+     * A folder's own standalone file. The workspace target is the first folder's: the only one of a folder window; of
+     * a `.code-workspace` one only for `launch` (`tasks` go to the workspace file).
      */
     private standaloneSource(
         target: "workspace" | "workspaceFolder",
@@ -430,8 +434,7 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
 
     /**
      * Upstream `ConfigurationEditing` for a standalone key: no scope checks, the edit goes to the tasks file. In a
-     * `.code-workspace` window the workspace target is the first folder's file (upstream writes the `tasks` block of
-     * the workspace file, which Diode's task service does not read).
+     * `.code-workspace` window the workspace target is the `tasks` block of the workspace file.
      */
     private async updateTasksValue(
         jsonPath: readonly string[],
@@ -439,6 +442,16 @@ export class ConfigurationService extends Disposable implements IConfigurationSe
         target: ConfigurationTarget,
         resource: Uri | undefined,
     ): Promise<void> {
+        const { workspace } = this.sources;
+        if (target === "workspace" && workspace?.section !== undefined) {
+            // A file with parse errors is refused even for the whole `tasks` key: its other blocks are at stake.
+            await editJsonFile(workspace.file, [TASKS_CONFIGURATION_KEY, ...jsonPath], value, {
+                missingContent: "",
+                invalidContentError: TASKS_INVALID_CONFIGURATION_ERROR,
+            });
+            await this.reload();
+            return;
+        }
         const tasksFile = target === "user" ? this.userTasksPath : this.standaloneSource(target, resource).tasksFile;
         if (tasksFile === undefined) return;
         // Upstream creates a missing file with `TASKS_DEFAULT` (tab-indented) before the edit, and refuses to edit a
@@ -602,14 +615,13 @@ async function loadLayer(
 ): Promise<ConfigurationModel> {
     const settings = await loadSettingsLayer(settingsFile, logger);
     if (tasksFile === undefined) return settings;
-    return ConfigurationModel.merge(settings, await loadTasksLayer(tasksFile, logger));
+    const tasks = await readJsoncFile(tasksFile, logger);
+    return ConfigurationModel.merge(settings, standaloneLayer(TASKS_CONFIGURATION_KEY, tasks));
 }
 
-/** Upstream reads a standalone file as the value of its section; a missing file gives no section. */
-async function loadTasksLayer(filePath: string, logger: ILogger | undefined): Promise<ConfigurationModel> {
-    const content = await readJsoncFile(filePath, logger);
-    if (content === undefined) return ConfigurationModel.EMPTY;
-    return ConfigurationModel.fromRaw({ [TASKS_CONFIGURATION_KEY]: content });
+/** Upstream reads a standalone file as the value of its section; a missing file or block gives no section. */
+function standaloneLayer(section: string, content: unknown): ConfigurationModel {
+    return content === undefined ? ConfigurationModel.EMPTY : ConfigurationModel.fromRaw({ [section]: content });
 }
 
 async function loadSettingsLayer(filePath: string, logger: ILogger | undefined): Promise<ConfigurationModel> {

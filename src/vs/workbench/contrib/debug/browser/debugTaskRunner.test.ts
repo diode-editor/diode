@@ -6,11 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type MockStateService, mockStateService } from "../../../../../TestUtils/mockDebug.ts";
 import { makeTask, TASK_FOLDER } from "../../../../../TestUtils/taskFixtures.ts";
 import { Emitter } from "../../../../base/common/event.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 import type { IMarker } from "../../../../platform/markers/common/iMarker.ts";
 import { MarkerSeverity } from "../../../../platform/markers/common/iMarker.ts";
 import type { INotificationMessage } from "../../../services/notification/browser/notificationService.ts";
 import type { ITaskEvent, ITaskSummary } from "../../tasks/browser/taskService.ts";
-import { type ITask, taskMatches } from "../../tasks/common/tasks.ts";
+import { type ITask, taskMatches, workspaceFileTaskSource } from "../../tasks/common/tasks.ts";
 
 import {
     DebugTaskRunner,
@@ -18,6 +19,10 @@ import {
     SLOW_TASK_WARNING_DELAY_MS,
     TaskRunResult,
 } from "./debugTaskRunner.ts";
+
+const OTHER_FOLDER = { uri: Uri.file("/other"), name: "other", index: 1 };
+const WORKSPACE_FILE = Uri.file("/w.code-workspace");
+const WORKSPACE_SOURCE = workspaceFileTaskSource(WORKSPACE_FILE);
 
 const ERROR_MARKER = { severity: MarkerSeverity.Error } as IMarker;
 
@@ -567,6 +572,49 @@ describe("DebugTaskRunner", () => {
 
             expect(shown).toHaveLength(1);
             expect(await result).toBe(TaskRunResult.Success);
+        });
+    });
+
+    describe("the folder of the configuration", () => {
+        const run = async (root: Parameters<DebugTaskRunner["runTask"]>[0], id: string): Promise<ITask | undefined> => {
+            let started: ITask | undefined;
+            const listener = events.event((e) => {
+                if (e.kind === "start") started = e.task;
+            });
+            await runner.runTask(root, id).catch(() => undefined);
+            listener.dispose();
+            return started;
+        };
+        const workspace = { id: "w", folders: [TASK_FOLDER, OTHER_FOLDER], configuration: WORKSPACE_FILE };
+
+        it("the task of the same label is taken from the configuration's folder, not the first one", async () => {
+            const [a, b] = [makeTask({ label: "build" }), makeTask({ label: "build", folder: OTHER_FOLDER })];
+            const own = { ...a, source: WORKSPACE_SOURCE };
+            tasks = [a, b, own];
+            expect(await run(TASK_FOLDER, "build")).toBe(a);
+            expect(await run(OTHER_FOLDER, "build")).toBe(b);
+            // A configuration of the workspace file: a task of the workspace file.
+            expect(await run(workspace, "build")).toBe(own);
+        });
+
+        it("a task of another folder is not found; a folder window without the configuration's folder takes any", async () => {
+            const other = makeTask({ label: "build", folder: OTHER_FOLDER });
+            tasks = [other];
+            await expect(runner.runTask(TASK_FOLDER, "build")).rejects.toThrow("Could not find the task 'build'.");
+            await expect(runner.runTask(workspace, "build")).rejects.toThrow("Could not find the task 'build'.");
+            expect(await run({ id: "w", folders: [OTHER_FOLDER] }, "build")).toBe(other);
+        });
+
+        it("a provider task of no folder is found from any; a task of the workspace file only from its configuration", async () => {
+            const extension = { type: "npm", extensionId: "e", source: "npm" };
+            const own = makeTask({ label: "a", extension, folder: null });
+            tasks = [own];
+            expect(await run(OTHER_FOLDER, "npm: a")).toBe(own);
+            expect(await run(workspace, "npm: a")).toBe(own);
+            tasks = [makeTask({ label: "a", extension })];
+            expect(await run(OTHER_FOLDER, "npm: a")).toBeUndefined();
+            tasks = [{ ...makeTask({ label: "build" }), source: WORKSPACE_SOURCE }];
+            expect(await run(TASK_FOLDER, "build")).toBeUndefined();
         });
     });
 });

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { Uri } from "../../../../base/common/uri.ts";
-import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { ITaskDefinitionSchema } from "../../../api/common/taskIdentity.ts";
 
 import { getBuiltinProblemMatcher } from "./problemMatcher.ts";
 import { createCustomizedTask, parseTasksJson } from "./taskConfiguration.ts";
+import { folderTaskSource } from "./tasks.ts";
 
-const folder: IWorkspaceFolder = { uri: Uri.file("/ws"), name: "ws", index: 0 };
+const source = folderTaskSource({ uri: Uri.file("/ws"), name: "ws", index: 0 });
 
 const npmSchema: ITaskDefinitionSchema = {
     extensionId: "pub.ext",
@@ -19,7 +19,7 @@ const npmSchema: ITaskDefinitionSchema = {
 };
 
 function parse(tasks: unknown[], platform: "linux" | "windows" = "linux") {
-    return parseTasksJson(JSON.stringify({ version: "2.0.0", tasks }), folder, platform, (type) =>
+    return parseTasksJson(JSON.stringify({ version: "2.0.0", tasks }), source, platform, (type) =>
         type === "npm" ? npmSchema : undefined,
     );
 }

@@ -1,0 +1,8 @@
+{
+    "folders": [{ "path": "a" }, { "path": "b", "name": "backend" }],
+    "settings": {},
+    "tasks": {
+        "version": "2.0.0",
+        "tasks": [{ "label": "ship", "type": "shell", "command": "echo shipping from $(basename \"$PWD\")" }],
+    },
+}

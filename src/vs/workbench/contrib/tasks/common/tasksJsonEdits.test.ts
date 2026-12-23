@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
+import { makeTask, TASK_FOLDER } from "../../../../../TestUtils/taskFixtures.ts";
+import { Uri } from "../../../../base/common/uri.ts";
 
 import { getBuiltinProblemMatcher } from "./problemMatcher.ts";
+import { folderTaskSource, workspaceFileTaskSource } from "./tasks.ts";
 import {
     appendTaskEntry,
     applyTaskTemplate,
@@ -18,6 +20,9 @@ import { getTaskTemplates } from "./taskTemplates.ts";
 const spaces4 = { insertSpaces: true, tabSize: 4 };
 const tabs = { insertSpaces: false, tabSize: 4 };
 const entry = { type: "npm", script: "lint" };
+
+const rangeAt = (text: string, index: number): ReturnType<typeof taskEntryRange> =>
+    taskEntryRange(text, { source: folderTaskSource(TASK_FOLDER), index });
 
 describe("appendTaskEntry", () => {
     it("empty single-line array — the entry goes on separate lines indented from the array line", () => {
@@ -141,10 +146,19 @@ describe("parsing and lookup", () => {
 
     it("taskEntryRange — entry offsets; no entry or text — undefined", () => {
         const text = '{ "tasks": [ {"a":1}, {"b":2} ] }';
-        expect(taskEntryRange(text, 1)).toStrictEqual({ start: text.indexOf('{"b"'), end: text.indexOf('{"b"') + 7 });
-        expect(taskEntryRange(text, 2)).toBeUndefined();
-        expect(taskEntryRange(text, -1)).toBeUndefined();
-        expect(taskEntryRange("", 0)).toBeUndefined();
+        expect(rangeAt(text, 1)).toStrictEqual({ start: text.indexOf('{"b"'), end: text.indexOf('{"b"') + 7 });
+        expect(rangeAt(text, 2)).toBeUndefined();
+        expect(rangeAt(text, -1)).toBeUndefined();
+        expect(rangeAt("", 0)).toBeUndefined();
+    });
+
+    it("taskEntryRange — an entry of a workspace file is in its `tasks` block", () => {
+        const text = '{"folders":[],"tasks":{"version":"2.0.0","tasks":[{"a":1},{"b":2}]}}';
+        const file = Uri.file("/w/x.code-workspace");
+        const source = workspaceFileTaskSource(file);
+        const start = text.indexOf('{"b"');
+        expect(taskEntryRange(text, { source, index: 1 })).toStrictEqual({ start, end: start + 7 });
+        expect(rangeAt(text, 1)).toBeUndefined();
     });
 });
 

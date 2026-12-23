@@ -75,7 +75,7 @@ describe("vscode.tasks in the namespace", () => {
         await host.owner.runAs("pub.ext", () => vscode.tasks.executeTask(task));
         stub.fire("tasks.didStart", {
             execution: {
-                id: "pub.ext.target,own,type,demo,",
+                id: "pub.ext.target,own,type,demo,|/ws",
                 task: {
                     name: "own",
                     execution: { customExecution: "customExecution" },

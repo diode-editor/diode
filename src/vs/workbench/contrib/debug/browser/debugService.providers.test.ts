@@ -220,7 +220,7 @@ describe("DebugService — configuration providers", () => {
 
     it("the second resolution runs after the preLaunchTask", async () => {
         create([synthetic("Run", { preLaunchTask: "build" })]);
-        fx.tasks = [makeTask({ label: "build" })];
+        fx.tasks = [makeTask({ label: "build", folder: FOLDER })];
         const order: string[] = [];
         fx.taskExitCode = "pending";
         provide({

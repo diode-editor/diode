@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { buildTerminalTaskSystemHarness } from "../../../../../TestUtils/terminalTaskSystemHarness.ts";
 import { Uri } from "../../../../base/common/uri.ts";
-import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { parseTasksJson } from "../common/taskConfiguration.ts";
+import { folderTaskSource } from "../common/tasks.ts";
 
 // A tasks.json pattern with `line` and no `column`: the column defaults to group 3 (upstream
 // `doCreateSingleProblemPattern`), and when that group is not a number the column is NaN. Upstream's
 // MarkerService sanitizes it to column 1. Here NaN reached the user: "Col NaN" in Problems, the cursor at
 // "Col NaN" after Enter on the problem, and no squiggle for any problem of that file.
 
-const folder: IWorkspaceFolder = { uri: Uri.file("/ws"), name: "ws", index: 0 };
+const source = folderTaskSource({ uri: Uri.file("/ws"), name: "ws", index: 0 });
 
 describe("TerminalTaskSystem — problem ranges from tasks.json", () => {
     it("a non-numeric column group gives column 1, not NaN", async () => {
@@ -29,7 +29,7 @@ describe("TerminalTaskSystem — problem ranges from tasks.json", () => {
                     },
                 ],
             }),
-            folder,
+            source,
             "linux",
             () => undefined,
         );

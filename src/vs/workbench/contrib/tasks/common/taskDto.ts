@@ -25,7 +25,6 @@ import {
     type PanelKind,
     type RevealKind,
     type ShellQuoting,
-    type TaskScopeKind,
     type TaskSource,
 } from "./tasks.ts";
 
@@ -41,6 +40,8 @@ export const CORE_TASK_EXTENSION_ID = "$core";
 
 export interface ITaskFromWireContext {
     readonly folders: readonly IWorkspaceFolder[];
+    /** A `.code-workspace` window. */
+    readonly isWorkspace: boolean;
     readonly schemaOf: (type: string) => ITaskDefinitionSchema | undefined;
     readonly report: (message: string) => void;
 }
@@ -86,18 +87,24 @@ function presentationToWire(presentation: IPresentationOptions): IWireTaskPresen
 }
 
 /**
- * A process without `cwd` gets `${workspaceFolder}`, a shell does not; `options.shell` only with an executable,
+ * A process of a folder without `cwd` gets `${workspaceFolder}`, a shell does not; `options.shell` only with an executable,
  * as upstream.
  */
-function commandFromWire(execution: WireTaskExecutionKind, presentation: IPresentationOptions): ICommandConfiguration {
+function commandFromWire(
+    execution: WireTaskExecutionKind,
+    presentation: IPresentationOptions,
+    source: TaskSource,
+): ICommandConfiguration {
     if ("customExecution" in execution) return { runtime: "custom", presentation };
     const env = execution.options?.env;
     if ("process" in execution) {
+        // The variable would fail for a task of the whole workspace: the task system runs it in the first folder.
+        const cwd = execution.options?.cwd ?? (source.scope === "workspace" ? undefined : "${workspaceFolder}");
         return {
             runtime: "process",
             name: execution.process,
             args: [...execution.args],
-            options: { cwd: execution.options?.cwd ?? "${workspaceFolder}", ...(env !== undefined ? { env } : {}) },
+            options: { ...(cwd !== undefined ? { cwd } : {}), ...(env !== undefined ? { env } : {}) },
             presentation,
         };
     }
@@ -127,11 +134,17 @@ function commandFromWire(execution: WireTaskExecutionKind, presentation: IPresen
     };
 }
 
-/** Workspace or no scope means the first folder (global without folders). */
-function sourceFromWire(wire: IWireTask, folders: readonly IWorkspaceFolder[]): TaskSource {
+/**
+ * Workspace or no scope: in a folder window its folder (global without one), in a `.code-workspace` one the workspace
+ * itself (upstream takes the first folder there too).
+ */
+function sourceFromWire(wire: IWireTask, { folders, isWorkspace }: ITaskFromWireContext): TaskSource {
     const { label, extensionId } = wire.source;
     const scope = wire.source.scope;
     if (typeof scope === "number") {
+        if (scope !== SCOPE_GLOBAL && isWorkspace) {
+            return { kind: "extension", label, extensionId, scope: "workspace", folder: undefined };
+        }
         const folder = scope === SCOPE_GLOBAL ? undefined : folders.at(0);
         return { kind: "extension", label, extensionId, scope: folder === undefined ? "global" : "folder", folder };
     }
@@ -146,17 +159,17 @@ function sourceFromWire(wire: IWireTask, folders: readonly IWorkspaceFolder[]): 
 export function taskFromWire(wire: IWireTask, context: ITaskFromWireContext): ITask | undefined {
     if (wire.execution === undefined) return undefined;
     const presentation = presentationFromWire(wire.presentationOptions);
-    const command = commandFromWire(wire.execution, presentation);
+    const source = sourceFromWire(wire, context);
+    const command = commandFromWire(wire.execution, presentation, source);
     const definition: IKeyedTaskIdentifier = createTaskIdentifier(
         wire.definition,
         context.schemaOf(wire.definition.type),
         context.report,
     ) ?? { type: "$executeOnly", _key: globalThis.crypto.randomUUID() };
-    const source = sourceFromWire(wire, context.folders);
     const id =
         command.runtime === "custom" && wire.id !== undefined
             ? wire.id
-            : contributedTaskId(wire.source.extensionId, definition);
+            : contributedTaskId(wire.source.extensionId, definition, wire.source.scope);
     return {
         _id: id,
         _label: `${source.label}: ${wire.name}`,
@@ -177,8 +190,7 @@ export function taskFromWire(wire: IWireTask, context: ITaskFromWireContext): IT
 function scopeToWire(task: ITask): WireTaskScope {
     const folder = task.source.folder;
     if (folder !== undefined) return { folder: folder.uri.fsPath };
-    const scope: TaskScopeKind = task.source.kind === "workspace" ? "global" : task.source.scope;
-    return scope === "global" ? SCOPE_GLOBAL : SCOPE_WORKSPACE;
+    return task.source.scope === "global" ? SCOPE_GLOBAL : SCOPE_WORKSPACE;
 }
 
 function executionToWire(command: ICommandConfiguration): WireTaskExecutionKind {
@@ -222,7 +234,7 @@ export function taskToWire(task: ITask): IWireTask {
         isBackground: task.isBackground,
         source: {
             label: task.source.label,
-            extensionId: task.source.kind === "workspace" ? CORE_TASK_EXTENSION_ID : task.source.extensionId,
+            extensionId: task.source.kind === "extension" ? task.source.extensionId : CORE_TASK_EXTENSION_ID,
             scope: scopeToWire(task),
         },
         ...(task.group !== undefined ? { group: task.group } : {}),

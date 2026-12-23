@@ -3,12 +3,12 @@
 
 import { parse, type ParseError, printParseErrorCode } from "jsonc-parser";
 
-import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { createTaskIdentifier, type ITaskDefinitionSchema } from "../../../api/common/taskIdentity.ts";
 
 import { BUILTIN_PROBLEM_MATCHERS, type IProblemMatcherLookup, parseProblemMatcher } from "./problemMatcher.ts";
 import {
     type CommandString,
+    type ConfiguredTaskSource,
     DEFAULT_PRESENTATION,
     DEFAULT_RUN_OPTIONS,
     type ICommandOptions,
@@ -19,6 +19,7 @@ import {
     type IShellConfiguration,
     type IShellQuotingOptions,
     type ITask,
+    type ITaskConfigEntry,
     type ITaskCustomization,
     type ITaskGroup,
     type PanelKind,
@@ -271,29 +272,43 @@ interface IGlobals {
     readonly presentation?: Partial<IPresentationOptions>;
 }
 
-/** Broken JSON or a version other than 2.0.0 (we have no 0.1.0 schema) gives an empty list and a message. */
+/**
+ * Broken JSON or a version other than 2.0.0 (we have no 0.1.0 schema) gives an empty list and a message. `text` is the
+ * whole file; of a workspace file only the `tasks` block is read, and there the version may be left out, as upstream:
+ * the block has no default content to bring one.
+ */
 export function parseTasksJson(
     text: string,
-    folder: IWorkspaceFolder,
+    source: ConfiguredTaskSource,
     platform: TaskPlatform,
     definitionOf: TaskDefinitionLookup = () => undefined,
     matchers: IProblemMatcherLookup = BUILTIN_PROBLEM_MATCHERS,
+    /** Tells apart the ids of same labels in several files. */
+    idScope = "",
 ): ITaskConfigurationParseResult {
     const problems: string[] = [];
     const errors: ParseError[] = [];
-    const root: unknown = parse(text, errors, { allowTrailingComma: true, disallowComments: false });
+    const file: unknown = parse(text, errors, { allowTrailingComma: true, disallowComments: false });
+    const inWorkspaceFile = source.kind === "workspaceFile";
     if (errors.length > 0) {
         const first = errors[0];
         // Upstream text (`TaskSystem.invalidTaskJson`) and the location of the first error.
         problems.push(
-            "Error: The content of the tasks.json file has syntax errors. Please correct them before executing a task.",
+            inWorkspaceFile
+                ? "Error: The content of the tasks json in workspace file has syntax errors. Please correct them before executing a task."
+                : "Error: The content of the tasks.json file has syntax errors. Please correct them before executing a task.",
             `${printParseErrorCode(first.error)} at offset ${String(first.offset)}.`,
         );
         return { tasks: [], configuring: [], problems };
     }
+    const root = inWorkspaceFile && isObject(file) ? file.tasks : file;
     if (!isObject(root)) return { tasks: [], configuring: [], problems };
-    if (root.version !== "2.0.0") {
-        problems.push(`Error: tasks.json version '${String(root.version)}' is not supported. Use version "2.0.0".`);
+    if (root.version !== "2.0.0" && !(inWorkspaceFile && root.version === undefined)) {
+        problems.push(
+            inWorkspaceFile
+                ? "Error: Only tasks version 2.0.0 permitted in workspace configuration files."
+                : `Error: tasks.json version '${String(root.version)}' is not supported. Use version "2.0.0".`,
+        );
         return { tasks: [], configuring: [], problems };
     }
     const globalParts = withPlatform(commandPartsFrom(root, problems), root, platform, problems);
@@ -308,9 +323,8 @@ export function parseTasksJson(
         if (runtime === undefined) {
             const configuringTask = configuringTaskFrom(
                 external,
-                folder,
+                { source, index },
                 platform,
-                index,
                 definitionOf,
                 matchers,
                 problems,
@@ -318,7 +332,7 @@ export function parseTasksJson(
             if (configuringTask !== undefined) configuring.push(configuringTask);
             return;
         }
-        const task = taskFrom(external, runtime, folder, platform, globals, index, matchers, problems);
+        const task = taskFrom(external, runtime, { source, index }, idScope, platform, globals, matchers, problems);
         if (task !== undefined) tasks.push(task);
     });
     // Read by the variable resolver on the first `${input:…}`; validated there, as upstream.
@@ -333,9 +347,8 @@ export function parseTasksJson(
 /** A type without a schema is an upstream error. */
 function configuringTaskFrom(
     external: Json,
-    folder: IWorkspaceFolder,
+    config: ITaskConfigEntry,
     platform: TaskPlatform,
-    index: number,
     definitionOf: TaskDefinitionLookup,
     matchers: IProblemMatcherLookup,
     problems: string[],
@@ -367,8 +380,7 @@ function configuringTaskFrom(
         _label: label ?? fallbackLabel(configures, schema),
         type,
         configures,
-        folder,
-        configIndex: index,
+        config,
         customization: customizationFrom(external, label, platform, matchers, problems),
         element: external,
     };
@@ -434,17 +446,17 @@ export function createCustomizedTask(contributed: ITask, configuring: IConfiguri
         ...(group !== undefined ? { group } : {}),
         problemMatchers: custom.problemMatchers ?? contributed.problemMatchers,
         runOptions: custom.runOptions,
-        configIndex: configuring.configIndex,
+        config: configuring.config,
     };
 }
 
 function taskFrom(
     external: Json,
     runtime: RuntimeType,
-    folder: IWorkspaceFolder,
+    config: ITaskConfigEntry,
+    idScope: string,
     platform: TaskPlatform,
     globals: IGlobals,
-    index: number,
     matchers: IProblemMatcherLookup,
     problems: string[],
 ): ITask | undefined {
@@ -464,21 +476,23 @@ function taskFrom(
     if (external.dependsOn !== undefined) {
         problems.push(`Warning: task '${label}': dependsOn is not supported; the task runs without its dependencies.`);
     }
-    // Default options are `cwd: ${workspaceFolder}` (`CommandOptions.defaults`).
-    const options = mergeOptions({ cwd: "${workspaceFolder}" }, mergeOptions(globals.options, parts.options));
+    // Default options are `cwd: ${workspaceFolder}` (`CommandOptions.defaults`). A task of no folder gets none: the
+    // variable would fail in a multi-folder window, the task system runs it in the first folder.
+    const defaults = config.source.folder === undefined ? {} : { cwd: "${workspaceFolder}" };
+    const options = mergeOptions(defaults, mergeOptions(globals.options, parts.options));
     const presentation: IPresentationOptions = {
         ...DEFAULT_PRESENTATION,
         ...globals.presentation,
         ...parts.presentation,
     };
     const problemMatchers = matchersWithOs(external, platformSection(external, platform), matchers, problems);
-    const id = `${WORKSPACE_TASK_ID_PREFIX}${label}`;
+    const id = `${WORKSPACE_TASK_ID_PREFIX}${idScope}${label}`;
     return {
         _id: id,
         _label: label,
         name: label,
         type: runtime,
-        source: { kind: "workspace", label: "Workspace", folder },
+        source: config.source,
         // The tasks.json task definition (upstream's `CustomTask.getDefinition`).
         definition: { type: runtime, _key: id, id },
         command: {
@@ -495,7 +509,7 @@ function taskFrom(
         problemMatchers: problemMatchers.problemMatchers ?? [],
         hasDefinedMatchers: problemMatchers.problemMatchers !== undefined,
         runOptions: runOptionsFrom(external.runOptions, label, problems),
-        configIndex: index,
+        config,
     };
 }
 

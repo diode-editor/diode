@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { Uri } from "../../../../base/common/uri.ts";
-import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { ITaskDefinitionSchema } from "../../../api/common/taskIdentity.ts";
 
 import { createCustomizedTask, parseTasksJson } from "./taskConfiguration.ts";
-import { DEFAULT_RUN_OPTIONS } from "./tasks.ts";
+import { DEFAULT_RUN_OPTIONS, folderTaskSource } from "./tasks.ts";
 
-const folder: IWorkspaceFolder = { uri: Uri.file("/ws"), name: "ws", index: 0 };
+const source = folderTaskSource({ uri: Uri.file("/ws"), name: "ws", index: 0 });
 
 const npmSchema: ITaskDefinitionSchema = {
     extensionId: "pub.ext",
@@ -21,7 +20,7 @@ const npmSchema: ITaskDefinitionSchema = {
 const lookup = (type: string) => (type === "npm" ? npmSchema : undefined);
 
 function configure(tasks: unknown[], platform: "linux" | "windows" = "linux") {
-    return parseTasksJson(JSON.stringify({ version: "2.0.0", tasks }), folder, platform, lookup);
+    return parseTasksJson(JSON.stringify({ version: "2.0.0", tasks }), source, platform, lookup);
 }
 
 describe("parseTasksJson — provider task customizations", () => {
@@ -42,15 +41,14 @@ describe("parseTasksJson — provider task customizations", () => {
         };
         const { tasks, configuring, problems } = configure([{ label: "own", command: "x" }, element]);
         expect(problems).toStrictEqual([]);
-        expect(tasks.map((t) => [t._label, t.configIndex])).toStrictEqual([["own", 0]]);
+        expect(tasks.map((t) => [t._label, t.config?.index])).toStrictEqual([["own", 0]]);
         expect(configuring).toStrictEqual([
             {
                 _id: "pub.ext.script,build,type,npm,",
                 _label: "Build it",
                 type: "npm",
                 configures: { type: "npm", script: "build", _key: "script,build,type,npm," },
-                folder,
-                configIndex: 1,
+                config: { source, index: 1 },
                 customization: {
                     label: "Build it",
                     detail: "d",
@@ -97,7 +95,7 @@ describe("parseTasksJson — provider task customizations", () => {
         const objectSchema: ITaskDefinitionSchema = { ...npmSchema, required: ["spec"], properties: { spec: {} } };
         const [withObject] = parseTasksJson(
             JSON.stringify({ version: "2.0.0", tasks: [{ type: "npm", spec: { a: 1 } }] }),
-            folder,
+            source,
             "linux",
             () => objectSchema,
         ).configuring;
@@ -129,7 +127,7 @@ describe("parseTasksJson — provider task customizations", () => {
         const strict: ITaskDefinitionSchema = { ...npmSchema, required: ["obj"], properties: { obj: {} } };
         const { configuring, problems } = parseTasksJson(
             JSON.stringify({ version: "2.0.0", tasks: [{ type: "npm" }] }),
-            folder,
+            source,
             "linux",
             () => strict,
         );
@@ -144,7 +142,7 @@ describe("parseTasksJson — provider task customizations", () => {
     it("without schemas (default) — an entry with a provider type is an error, not a customization", () => {
         const result = parseTasksJson(
             JSON.stringify({ version: "2.0.0", tasks: [{ type: "npm", script: "a" }] }),
-            folder,
+            source,
             "linux",
         );
         expect(result.configuring).toStrictEqual([]);
@@ -177,7 +175,7 @@ describe("createCustomizedTask", () => {
                 presentation: { ...contributed.command.presentation, echo: false },
             },
             group: { id: "build" },
-            configIndex: 0,
+            config: { source, index: 0 },
         });
     });
 

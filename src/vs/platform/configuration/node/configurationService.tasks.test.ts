@@ -105,7 +105,7 @@ describe("ConfigurationService — the standalone tasks section", () => {
                 workspace: undefined,
                 workspaceFolder: "2.0.0",
             });
-            // The workspace file has no tasks file of its own: nothing else is read or watched.
+            // The tasks block is in the workspace file itself: nothing else is read or watched.
             expect(logger.error).not.toHaveBeenCalled();
             expect(watcher.watched()).toEqual([
                 paths().settingsFile,
@@ -115,6 +115,22 @@ describe("ConfigurationService — the standalone tasks section", () => {
                 tasksFile,
                 folder.path(".diode/launch.json"),
             ]);
+        });
+
+        it("the tasks block of a .code-workspace file is the workspace layer, under the folder's tasks.json", async () => {
+            const workspaceFile = folder.writeFile(
+                "web.code-workspace",
+                JSON.stringify({ folders: [{ path: "." }], tasks: { version: "2.0.0", tasks: [BUILD_TASK] } }),
+            );
+            folder.writeFile(".diode/tasks.json", `{ "version": "2.0.0", "tasks": [] }`);
+
+            const cfg = await load({ folder: folder.dir, configuration: workspaceFile });
+
+            expect(cfg.get("tasks.tasks")).toEqual([BUILD_TASK]);
+            expect(cfg.inspect("tasks.tasks", { resource: Uri.file(folder.dir) })).toMatchObject({
+                workspace: [BUILD_TASK],
+                workspaceFolder: [],
+            });
         });
 
         it("the profile's tasks.json is the tasks section of the user layer; a named profile has its own", async () => {
@@ -180,7 +196,7 @@ describe("ConfigurationService — the standalone tasks section", () => {
             expect(cfg.get("tasks.tasks")).toBeUndefined();
         });
 
-        it("a .code-workspace window writes Workspace and WorkspaceFolder to the folder's tasks.json", async () => {
+        it("a .code-workspace window writes Workspace to the file's tasks block, WorkspaceFolder to the folder's tasks.json", async () => {
             const workspaceFile = folder.writeFile("web.code-workspace", `{ "folders": [{ "path": "." }] }`);
             const cfg = await load({ folder: folder.dir, configuration: workspaceFile });
 
@@ -188,10 +204,42 @@ describe("ConfigurationService — the standalone tasks section", () => {
             await cfg.updateValue("tasks.tasks", [BUILD_TASK], "workspaceFolder", Uri.file(folder.dir));
 
             expect(JSON.parse(fs.readFileSync(tasksFile, "utf-8"))).toEqual({ version: "2.0.0", tasks: [BUILD_TASK] });
-            expect(fs.readFileSync(workspaceFile, "utf-8")).toBe(`{ "folders": [{ "path": "." }] }`);
-            expect(cfg.inspect("tasks.tasks", { resource: Uri.file(folder.dir) }).workspaceFolder).toEqual([
-                BUILD_TASK,
-            ]);
+            expect(JSON.parse(fs.readFileSync(workspaceFile, "utf-8"))).toEqual({
+                folders: [{ path: "." }],
+                tasks: { version: "2.0.0" },
+            });
+            expect(cfg.inspect("tasks.tasks", { resource: Uri.file(folder.dir) })).toMatchObject({
+                workspace: undefined,
+                workspaceFolder: [BUILD_TASK],
+            });
+        });
+
+        it("the tasks key replaces only the block of a .code-workspace file; a broken file is refused either way", async () => {
+            const workspaceFile = folder.writeFile(
+                "web.code-workspace",
+                `{\n    // keep me\n    "folders": [],\n    "tasks": { "version": "1.0.0" },\n    "settings": {}\n}`,
+            );
+            const cfg = await load({ folder: folder.dir, configuration: workspaceFile });
+
+            await cfg.updateValue("tasks", { version: "2.0.0", tasks: [BUILD_TASK] }, "workspace");
+
+            const written = fs.readFileSync(workspaceFile, "utf-8");
+            expect(written).toContain("// keep me");
+            expect(written).toContain(`"settings": {}`);
+            expect(cfg.inspect("tasks").workspace).toEqual({ version: "2.0.0", tasks: [BUILD_TASK] });
+            expect(fs.existsSync(tasksFile)).toBe(false);
+
+            for (const key of ["tasks", "tasks.version"]) {
+                folder.writeFile("web.code-workspace", `{ "folders": `);
+                await expect(cfg.updateValue(key, "x", "workspace")).rejects.toThrow(
+                    "Unable to write into the tasks configuration file.",
+                );
+                expect(fs.readFileSync(workspaceFile, "utf-8")).toBe(`{ "folders": `);
+            }
+            // A deleted one is created anew.
+            fs.rmSync(workspaceFile);
+            await cfg.updateValue("tasks.version", "2.0.0", "workspace");
+            expect(JSON.parse(fs.readFileSync(workspaceFile, "utf-8"))).toEqual({ tasks: { version: "2.0.0" } });
         });
 
         it("a one-line file gets 4-space indentation, a 2-space one keeps 2 spaces", async () => {

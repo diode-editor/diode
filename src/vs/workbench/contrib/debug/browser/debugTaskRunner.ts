@@ -20,7 +20,7 @@ import type { IStateDescriptor, IStateService } from "../../../../platform/state
 import type { IWorkspace, IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { NotificationService } from "../../../services/notification/browser/notificationService.ts";
 import type { ITaskEvent, ITaskSummary, TaskService } from "../../tasks/browser/taskService.ts";
-import { getMapKey, type ITask } from "../../tasks/common/tasks.ts";
+import { getMapKey, isSameFolder, type ITask } from "../../tasks/common/tasks.ts";
 import type { ITaskIdentifier } from "../common/debug.ts";
 
 export const enum TaskRunResult {
@@ -192,7 +192,7 @@ export class DebugTaskRunner implements IDisposable {
             );
         }
         // run a task before starting a debug session
-        const task = await this.getTask(taskId);
+        const task = await this.getTask(root, taskId);
         if (!task) {
             const errorMessage =
                 typeof taskId === "string"
@@ -277,7 +277,7 @@ export class DebugTaskRunner implements IDisposable {
     }
 
     private showSlowTaskWarning(task: ITask, store: DisposableStore, resolve: (summary: ITaskSummary) => void): void {
-        const canConfigure = task.source.kind === "workspace";
+        const canConfigure = task.source.kind !== "extension";
         const items = canConfigure
             ? [DEBUG_ANYWAY_LABEL, CONFIGURE_TASK_LABEL, ABORT_LABEL]
             : [DEBUG_ANYWAY_LABEL, ABORT_LABEL];
@@ -311,14 +311,30 @@ export class DebugTaskRunner implements IDisposable {
         });
     }
 
-    /** Upstream `ITaskService.getTask`: a label, or a definition matched by its key among the tasks of its type. */
-    private async getTask(taskId: string | ITaskIdentifier): Promise<ITask | undefined> {
+    /**
+     * Upstream `ITaskService.getTask`: a label, or a definition matched by its key among the tasks of its type, of the
+     * configuration's folder only (the workspace itself for a configuration of the workspace file).
+     */
+    private async getTask(
+        root: IWorkspace | IWorkspaceFolder,
+        taskId: string | ITaskIdentifier,
+    ): Promise<ITask | undefined> {
         const key = this.ports.tasks.taskIdentifierOf(taskId);
         if (key === undefined) {
             return undefined;
         }
         // Stryker disable next-line ConditionalExpression,StringLiteral: equivalent, a string has no `type` either
         const tasks = await this.ports.tasks.groupedTasks(typeof taskId === "string" ? undefined : taskId.type);
-        return this.ports.tasks.findTask(tasks, key);
+        return this.ports.tasks.findTask(
+            tasks.filter((task) => isTaskOf(task, root)),
+            key,
+        );
     }
+}
+
+/** A provider task of no folder may be referenced from anywhere, and a folder window has nothing to tell apart. */
+function isTaskOf({ source }: ITask, root: IWorkspace | IWorkspaceFolder): boolean {
+    if (source.kind === "extension" && source.folder === undefined) return true;
+    if ("uri" in root) return isSameFolder(source.folder, root);
+    return root.configuration === undefined || source.folder === undefined;
 }
