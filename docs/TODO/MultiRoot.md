@@ -43,11 +43,14 @@
 - **Задачи каждой папки и файла воркспейса** (#1465) — Run Task, Configure Task, `fetchTasks` и `preLaunchTask`
   различают папки, `tasks` с целью `Workspace` пишется в файл воркспейса
   ([arch/workbench/Tasks.md](../arch/workbench/Tasks.md)).
+- **Отладка по папкам** (#1467) — конфигурации `launch.json` каждой папки и блока `launch` файла воркспейса, запуск в
+  своей папке, выбор запоминается вместе с папкой, сеанс подписан `имя (папка)`
+  ([Debugger.md](Debugger.md#несколько-папок)).
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
 - **Почти готовы к N папкам:** `${workspaceFolder:имя}` в резолвере переменных, сниппеты по папкам,
-  `Launch` на папку в отладке, Loaded Scripts, ссылки терминала.
+  Loaded Scripts, ссылки терминала.
 - **`updateWorkspaceFolders`** (#1458) — добавить, убрать, заменить и переименовать папки, как в эталоне: в воркспейсе
   правится файл, из окна папки и пустого окна — вход в безымянный воркспейс; список у расширения меняется сразу
   ([arch/Extensions.md](../arch/Extensions.md)).
@@ -97,7 +100,7 @@
 | C    | [#1464](https://github.com/diode-editor/diode/issues/1464) | Quick Open по всем папкам — **сделано**                                          | #1460, #1462        |
 | H    | [#1465](https://github.com/diode-editor/diode/issues/1465) | задачи папок и файла воркспейса — **сделано**                                    | #1460, #1462        |
 | H    | [#1466](https://github.com/diode-editor/diode/issues/1466) | папка нового терминала                                                           | #1462               |
-| H    | [#1467](https://github.com/diode-editor/diode/issues/1467) | отладка по папкам                                                                | #1465               |
+| H    | [#1467](https://github.com/diode-editor/diode/issues/1467) | отладка по папкам — **сделано**                                                  | #1465               |
 | F    | [#1468](https://github.com/diode-editor/diode/issues/1468) | `asRelativePath`, `getWorkspaceFolder`, watcher                                  | #1454               |
 | G    | [#1469](https://github.com/diode-editor/diode/issues/1469) | Source Control: первая папка с репозиторием                                      | #1455               |
 | G    | [#1470](https://github.com/diode-editor/diode/issues/1470) | Source Control на несколько репозиториев — **ждёт человека**, без метки для лупа | #1469               |

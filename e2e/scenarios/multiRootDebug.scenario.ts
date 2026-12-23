@@ -33,7 +33,7 @@ export default defineScenario({
         await editor.sendKey("Escape");
 
         await editor.sendKey("F5");
-        await editor.waitForText((t) => t.includes("Hello from ./run-in-b") && t.includes("Run (b)"));
+        await editor.waitForText((t) => t.includes("Hello from ./run-in-b") && t.includes("in backend"));
         await editor.capture("run-of-backend");
         await editor.sendKey("Shift+F5");
         await editor.waitForText((t) => t.includes("dap:terminated"));
@@ -43,7 +43,8 @@ export default defineScenario({
         await editor.sendText("Both");
         await editor.waitForText((t) => !/Run +backend/u.test(t));
         await editor.sendKey("Enter");
-        await editor.waitForText((t) => t.includes("Run (a)") && t.includes("Run (b)"));
+        // Both sessions are in CALL STACK; the toolbar names the focused one with its folder.
+        await editor.waitForText((t) => t.split("PAUSED ON ENTRY").length === 3 && /Run \([ab]\)/u.test(t));
         await editor.capture("compound-of-two-folders");
     },
 });

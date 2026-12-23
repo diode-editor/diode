@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 283 |
+| test | 284 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -813,7 +813,7 @@ Proposed API or a false hit: class X when real.
 | `DebugSession.name` | ok |  | 0 | 0 |  |
 | `DebugSession.parentSession` | ok |  | 0 | 0 |  |
 | `DebugSession.type` | ok |  | 0 | 0 |  |
-| `DebugSession.workspaceFolder` | ok |  | 0 | 0 |  |
+| `DebugSession.workspaceFolder` | ok | yes | 0 | 0 |  |
 | `DebugSessionCustomEvent.body` | ok |  | 0 | 0 |  |
 | `DebugSessionCustomEvent.event` | ok |  | 0 | 0 |  |
 | `DebugSessionCustomEvent.session` | ok |  | 0 | 0 |  |
