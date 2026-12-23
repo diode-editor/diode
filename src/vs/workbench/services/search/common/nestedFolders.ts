@@ -3,9 +3,13 @@ import { findWorkspaceFolder, relativePathInFolder } from "../../../../platform/
 
 import { escapeRgGlob } from "./ripgrepArgs.ts";
 
-/** Excludes for the walk of `outer`: a nested folder is walked on its own, with its settings, so its files come once. */
+export function isNestedFolder(folder: IWorkspaceFolder, outer: IWorkspaceFolder): boolean {
+    return folder !== outer && findWorkspaceFolder([outer], folder.uri) !== undefined;
+}
+
+/** Excludes for the walk or search of `outer`: a nested folder is handled on its own, with its settings, so its files come once. */
 export function nestedFolderGlobs(outer: IWorkspaceFolder, folders: readonly IWorkspaceFolder[]): string[] {
     return folders
-        .filter((folder) => folder !== outer && findWorkspaceFolder([outer], folder.uri) !== undefined)
+        .filter((folder) => isNestedFolder(folder, outer))
         .map((folder) => escapeRgGlob(relativePathInFolder(outer, folder.uri)));
 }

@@ -1,0 +1,4 @@
+{
+    "folders": [{ "path": "web" }, { "path": "api", "name": "backend" }],
+    "settings": {}
+}

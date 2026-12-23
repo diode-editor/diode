@@ -70,16 +70,18 @@ describe("TextSearchService: which files the search finds (real rg, root `diode 
     async function found(spec: ISearchSpec): Promise<string[]> {
         const files: string[] = [];
         const complete = await service.search(
-            {
-                pattern: NEEDLE,
-                isRegExp: false,
-                isCaseSensitive: false,
-                isWholeWord: false,
-                includes: parseSearchFieldGlobs(spec.include ?? ""),
-                excludes: [...(spec.settings ?? []), ...parseSearchFieldGlobs(spec.exclude ?? "")],
-                useIgnoreFiles: spec.useIgnoreFiles ?? { local: true, parent: false, global: false },
-            },
-            ws.dir,
+            [
+                {
+                    folder: ws.dir,
+                    pattern: NEEDLE,
+                    isRegExp: false,
+                    isCaseSensitive: false,
+                    isWholeWord: false,
+                    includes: parseSearchFieldGlobs(spec.include ?? ""),
+                    excludes: [...(spec.settings ?? []), ...parseSearchFieldGlobs(spec.exclude ?? "")],
+                    useIgnoreFiles: spec.useIgnoreFiles ?? { local: true, parent: false, global: false },
+                },
+            ],
             (match) => files.push(path.relative(ws.dir, match.absolutePath).replace(/\\/gu, "/")),
         ).complete;
         expect(complete.error).toBeUndefined();

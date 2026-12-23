@@ -12,7 +12,7 @@
   `diode web.code-workspace`, Open Workspace from File, идентичность по пути файла, слои настроек
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Воркспейс без папок — состояние
   `workspace` с приветствием в Explorer; папки нет на диске — окно открывается. `getWorkspaceFolder` ядра отдаёт
-  самую глубокую папку; context key `workspaceFolderCount`. Поиск, терминал и задачи — пока у первой.
+  самую глубокую папку; context key `workspaceFolderCount`. Терминал и задачи — пока у первой.
 - **Настройки каждой папки в ядре** (#1460) — у каждой папки свой слой `.diode/settings.json` с разделами `tasks` и
   `launch`; чтение, запись и событие выбирают его ресурсом
   ([arch/Configuration.md](../arch/Configuration.md#настройки-каждой-папки)). Редактор, сохранение, Explorer и вотчер
@@ -33,9 +33,11 @@
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
 - **Close Workspace и Open Workspace Configuration File** (#1459) — папка или воркспейс закрывается в пустое окно того же
   процесса ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
+- **Поиск по всем папкам** (#1463) — результаты под строками папок, `./имя` в полях include и exclude
+  ([Search.md](Search.md#несколько-папок)).
 - **Подписи «папка • путь» и выбор папки** (#1462) — одна функция подписи на все списки, пикер папки,
   Open Folder Settings (палитра и меню корня), «папка последнего активного файла» для диалогов и относительного ввода
-  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Результаты поиска — #1463.
+  ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
 - **Quick Open по всем папкам** (#1464) — один индекс на все папки со своими настройками, `web/index` сужает до папки
   ([arch/workbench/QuickInput.md](../arch/workbench/QuickInput.md#поиск-файлов-quick-open-вне-процесса-редактора)).
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
@@ -57,7 +59,6 @@
 | Где            | Что зашито на одну папку                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------------------- |
 | Папки          | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468)        |
-| Поиск          | первая папка; группы результатов поиска — по относительному пути                                          |
 | Задачи         | `tasks.json` первой папки; блок `tasks` файла воркспейса не читается                                      |
 | Терминал       | одна cwd, команда создания синхронная                                                                     |
 | API            | `asRelativePath` не ставит префикс папки по умолчанию; строковый `createFileSystemWatcher` — первая папка |
@@ -90,7 +91,7 @@
 | D    | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано**                                      | #1454               |
 | D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update` — **сделано**             | #1460               |
 | C, H | [#1462](https://github.com/diode-editor/diode/issues/1462) | подписи «папка • путь», выбор папки, Open Folder Settings — **сделано**          | #1454               |
-| C    | [#1463](https://github.com/diode-editor/diode/issues/1463) | поиск по всем папкам                                                             | #1460               |
+| C    | [#1463](https://github.com/diode-editor/diode/issues/1463) | поиск по всем папкам — **сделано**                                               | #1460               |
 | C    | [#1464](https://github.com/diode-editor/diode/issues/1464) | Quick Open по всем папкам — **сделано**                                          | #1460, #1462        |
 | H    | [#1465](https://github.com/diode-editor/diode/issues/1465) | задачи папок и файла воркспейса                                                  | #1460, #1462        |
 | H    | [#1466](https://github.com/diode-editor/diode/issues/1466) | папка нового терминала                                                           | #1462               |

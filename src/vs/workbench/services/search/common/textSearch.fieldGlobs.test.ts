@@ -18,6 +18,8 @@ describe("parseSearchFieldGlobs", () => {
         ["`./x` is a path from the root", "./common", ["common", "common/**"]],
         ["`.\\x` is a path from the root in windows form", ".\\nci\\common", ["nci/common", "nci/common/**"]],
         ["`./x/`: the tail is stripped", "./common/", ["common", "common/**"]],
+        ["`./x//`: every trailing slash is stripped", "./common//", ["common", "common/**"]],
+        ["a dot before a slash in the middle is not `./`", "a./b", ["**/a./b/**", "**/a./b"]],
         // `**` would override `.gitignore` (rg's `--glob` beats ignore files)
         ["`.` is the root itself, gives no pattern", ".", []],
         ["`./` is the root itself, gives no pattern", "./", []],
