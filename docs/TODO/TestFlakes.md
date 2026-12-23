@@ -79,6 +79,10 @@
   Пятый — «serializes Error without stack via name and message fallback» (run 50960234662, PR #1472, дифф — строки
   корней в Explorer), тоже в `test-flakes.json`.
   Пять тестов одного файла — повод разобрать саму запись `FileSink` в тестах, а не копить повторы.
+- [ ] `e2e/sea-extensions.test.ts`, «boots with --user-data-dir…» (только Windows): `waitFor timed out after 30000ms`,
+  на кадре меню и статус-бар с Hello Language, текста редактора нет. Run 51265229334 (PR #1483, дифф — Quick Open по
+  нескольким папкам); во второй попытке прошёл, зато так же упал сосед «env.appRoot…»: его запись в `test-flakes.json`
+  была без имени `describe` и `retry` не получала, исправлено.
 - [ ] `e2e/sea-extensions.test.ts`, «env.appRoot holds rg at VS Code's path…» (только Windows): `waitFor timed out
   after 20000ms`, на кадре только строка меню — workbench не отрисовался за 20 с. Run 49649925337 (PR #1424, дифф —
   активация `onFileSystem:` при открытии): обе попытки; предыдущий прогон того же кода (разница — комментарий) на

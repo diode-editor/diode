@@ -69,7 +69,16 @@
         },
         {
             "file": "e2e/sea-extensions.test.ts",
-            "test": "env.appRoot holds rg at VS Code's path, unpacked from rg.bundle (Todo Tree looks there in activate())",
+            "test": "SEA binary — user extensions > boots with --user-data-dir and renders hello-lang fixture",
+            "action": "retry",
+            "platforms": [
+                "win32"
+            ],
+            "note": "waitFor timed out after 30000ms: the frame has the menu and the status bar with Hello Language, the text of the editor is missing (run 51265229334, PR #1483, whose diff is Quick Open over several folders); green in the second e2e pass, where the env.appRoot sibling timed out the same way"
+        },
+        {
+            "file": "e2e/sea-extensions.test.ts",
+            "test": "SEA binary — user extensions > env.appRoot holds rg at VS Code's path, unpacked from rg.bundle (Todo Tree looks there in activate())",
             "action": "retry",
             "platforms": [
                 "win32"
