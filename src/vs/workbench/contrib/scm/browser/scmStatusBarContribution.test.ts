@@ -13,6 +13,7 @@ import { BRANCH_ICON, ScmStatusBarContribution } from "./scmStatusBarContributio
 const BRANCH_GLYPH = BRANCH_ICON.nerdFont;
 
 const STATE = {
+    root: "/repo",
     branch: "main",
     detached: false,
     upstream: "origin/main",

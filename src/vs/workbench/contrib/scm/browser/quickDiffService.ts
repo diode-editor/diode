@@ -36,6 +36,8 @@ export interface IQuickDiffEditor {
 
 export interface IQuickDiffEditorSource {
     getActiveEditor(): IQuickDiffEditor | null;
+    /** The shown one of every group, the active included. */
+    getVisibleEditors(): readonly IQuickDiffEditor[];
     onActiveEditorChanged(listener: (editor: IQuickDiffEditor | null) => void): IDisposable;
 }
 
@@ -54,7 +56,7 @@ export const QuickDiffServiceDIToken = token<QuickDiffService>("QuickDiffService
 
 /**
  * Diffs the buffer (not the file on disk) against the git version on every edit — counterpart of
- * `quickDiffModel.ts`. Inactive tabs keep their last set and recompute when reactivated.
+ * `quickDiffModel.ts`. Hidden tabs keep their last set and recompute when shown.
  */
 export class QuickDiffService extends Disposable {
     public static dependencies = [
@@ -68,13 +70,15 @@ export class QuickDiffService extends Disposable {
     private readonly computer = new DefaultLinesDiffComputer();
     /**
      * Only successful reads are cached: "no original" may mean "the SCM extension has not activated
-     * yet", and a cached answer would leave the file without bars forever.
+     * yet", and a cached answer would leave the file without bars forever. Replaced, not cleared: a read in
+     * flight belongs to the old set.
      */
-    private readonly originals = new Map<string, string[]>();
+    private originals = new Map<string, string[]>();
     private activeContentSubscription: IDisposable | null = null;
     private activeModeSubscription: IDisposable | null = null;
     private debounceTimer: ReturnType<typeof setTimeout> | undefined;
-    private readonly latest = new LatestRequest();
+    /** Per editor: the groups are recomputed side by side. */
+    private readonly latest = new WeakMap<IQuickDiffEditor, LatestRequest>();
 
     public constructor(
         private readonly editorSource: IQuickDiffEditorSource,
@@ -94,26 +98,28 @@ export class QuickDiffService extends Disposable {
         // HEAD/index moved — cached originals are stale.
         this.register(
             this.providers.onDidFilesChange(() => {
-                this.originals.clear();
-                void this.refresh(this.editorSource.getActiveEditor());
+                this.originals = new Map();
+                this.refreshVisible();
             }),
         );
         // The SCM extension usually activates after the first file is opened —
         // without this subscription bars would not appear until the next edit.
         this.register(
-            this.providers.onDidChangeFileSystemProviderRegistrations(() => {
-                void this.refresh(this.editorSource.getActiveEditor());
+            this.providers.onDidChangeFileSystemProviderRegistrations(({ scheme }) => {
+                if (scheme !== "git") return;
+                this.originals = new Map();
+                this.refreshVisible();
             }),
         );
         this.register(
             this.configurationService.onDidChangeConfiguration((event) => {
                 if (!event.affectsConfiguration("git")) return;
-                void this.refresh(this.editorSource.getActiveEditor());
+                this.refreshVisible();
             }),
         );
         this.register(
             this.themeService.onThemeChange(() => {
-                void this.refresh(this.editorSource.getActiveEditor());
+                this.refreshVisible();
             }),
         );
         this.register({
@@ -150,10 +156,16 @@ export class QuickDiffService extends Disposable {
         }, this.debounceMs(editor));
     }
 
+    private refreshVisible(): void {
+        for (const editor of this.editorSource.getVisibleEditors()) void this.refresh(editor);
+    }
+
     /** A disabled setting or a missing original clears the bars — otherwise the previous set would remain. */
     private async refresh(editor: IQuickDiffEditor | null): Promise<void> {
         if (editor === null) return;
-        const ticket = this.latest.start();
+        let latest = this.latest.get(editor);
+        if (latest === undefined) this.latest.set(editor, (latest = new LatestRequest()));
+        const ticket = latest.start();
 
         if (!this.isEnabled(editor) || editor.isTooLargeForTokenization) {
             editor.setGutterChangeDecorations([]);
@@ -177,13 +189,14 @@ export class QuickDiffService extends Disposable {
 
     private async originalLines(uri: Uri): Promise<string[] | null> {
         const key = uri.toString();
-        const cached = this.originals.get(key);
+        const { originals } = this;
+        const cached = originals.get(key);
         if (cached !== undefined) return cached;
 
         const text = await this.loadOriginal(uri);
         if (text === null) return null;
         const lines = text.split("\n");
-        this.originals.set(key, lines);
+        originals.set(key, lines);
         return lines;
     }
 

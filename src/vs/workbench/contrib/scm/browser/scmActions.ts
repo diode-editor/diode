@@ -12,6 +12,7 @@ import {
 } from "./changesActions.ts";
 import { COMMIT_ACTIONS } from "./commitActions.ts";
 import { compareWithHeadAction } from "./compareWithHeadAction.ts";
+import { boundToRepository } from "./gitOpClient.ts";
 import { gitMutating } from "./gitProgress.ts";
 import { GRAPH_VIEW_ACTIONS } from "./graphActions.ts";
 import { GRAPH_COMMIT_ACTIONS } from "./graphCommitActions.ts";
@@ -57,5 +58,5 @@ export const SCM_ACTIONS: readonly CommandAction[] = [
         ...BRANCH_ACTIONS,
         ...STASH_ACTIONS,
         ...REMOTE_TAG_ACTIONS,
-    ].map(gitMutating),
+    ].map((action) => gitMutating(boundToRepository(action))),
 ];

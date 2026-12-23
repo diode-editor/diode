@@ -11,6 +11,15 @@
 
 ## Рамка
 
+- **Репозиторий окна один — первой папки воркспейса, у которой он есть** (`WindowRepository` в `extensions/git/main.ts`;
+  окно на несколько — [#1470](https://github.com/diode-editor/diode/issues/1470)). Папки проверяются по порядку,
+  репозиторий может лежать и выше папки (отступление от `git.openRepositoryInParentFolders: prompt`: открывается молча).
+  Он держится, пока в воркспейсе есть его папка или другая папка того же репозитория, — добавленная раньше него папка
+  его не сменит. Ушёл — берётся следующий: прежний `GitDecorations` снимается целиком (команды, декорации, схема `git:`,
+  вотчеры), ядру уходит `null` по трём каналам, и поднимается новый. Файлы остальных репозиториев — без декораций и полос.
+- **Команда принадлежит репозиторию, в котором начата** (`boundToRepository` на списке в `scmActions.ts`): пока открыт
+  пикер или диалог, репозиторий мог смениться. Операция везёт `root` из repo-state, расширение отказывает чужому
+  (`unavailable`), а ответ, пришедший после смены, ядро не применяет — ни сообщения в поле коммита, ни «Publish branch?».
 - **Все user-facing `git.*`-команды живут в ядре** (`CommandAction` в `SCM_ACTIONS` → `WORKBENCH_ACTIONS`):
   пикеры и диалоги — в ядре. Расширение `extensions/git` регистрирует только приватные мосты
   `diode.git.*` (одноимённая регистрация невозможна — `CommandRegistry` перезаписывает по id).
@@ -21,10 +30,12 @@
   repo-state и лога, поэтому спиннер держится до конца; секцию для спиннера задаёт вызывающий (`viewId`
   у `runGitOp`/`withGitProgress`).
 - **Мосты**: мутации staging (`diode.git.stage/unstage/clean` — списки uri), семантический диспетчер
-  `diode.git.op {op, params}` (не generic-exec: argv собирает расширение), запросы
+  `diode.git.op {op, params, root?}` (не generic-exec: argv собирает расширение), запросы
   `diode.git.query {kind: refs|stashes|remotes}` для пикеров, push-каналы `diode.scm.publishChanges`
   (+`group`), `diode.scm.publishRepoState`, `diode.scm.publishLog`. В окне без репозитория расширение шлёт по всем трём
   `null`: ядро держит последнее присланное, и без этого после смены или закрытия папки оставалась бы прежняя ветка.
+  Полосы пересчитывает приход и уход провайдера схемы `git` (`QuickDiffService`) — во всех видимых редакторах и без
+  кэша прочитанных оригиналов.
 - **Результат операции** — envelope `{ok:true} | {ok:false, kind, message, stderr}` с классификацией по
   stderr: `auth | conflict | dirty-worktree | push-rejected | no-upstream | not-merged | git-error`.
   Реакции — единый хелпер ядра: `auth` → «git не может спросить credentials в фоне — настройте

@@ -467,6 +467,7 @@ describe("File compare commands", () => {
                 ],
             }));
             h.commands.execute("diode.scm.publishRepoState", {
+                root: "/repo",
                 branch: "main",
                 detached: false,
                 upstream: "origin/main",

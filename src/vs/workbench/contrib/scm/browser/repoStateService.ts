@@ -11,6 +11,8 @@ export const PUBLISH_REPO_STATE_COMMAND = "diode.scm.publishRepoState";
 export type ScmRepoOpState = "idle" | "merging" | "rebasing" | "cherry-picking";
 
 export interface IScmRepoState {
+    /** `null` without a repository. */
+    readonly root: string | null;
     readonly branch: string | null;
     readonly detached: boolean;
     readonly upstream: string | null;
@@ -22,6 +24,7 @@ export interface IScmRepoState {
 
 /** No repository, or the extension has not published yet. */
 const NO_REPO: IScmRepoState = {
+    root: null,
     branch: null,
     detached: false,
     upstream: null,
@@ -40,7 +43,6 @@ export class ScmRepoStateService extends Disposable {
     public static dependencies = [CommandRegistryDIToken, ContextKeyServiceDIToken] as const;
 
     private repoState: IScmRepoState = NO_REPO;
-    private hasRepo = false;
     private signature = JSON.stringify(null);
     private readonly onDidChangeStateEmitter = this.register(new Emitter<void>());
 
@@ -63,7 +65,7 @@ export class ScmRepoStateService extends Disposable {
 
     /** The extension is active and a repository exists. */
     public get hasRepository(): boolean {
-        return this.hasRepo;
+        return this.repoState.root !== null;
     }
 
     public readonly onDidChangeState = this.onDidChangeStateEmitter.event;
@@ -76,13 +78,12 @@ export class ScmRepoStateService extends Disposable {
         if (signature === this.signature) return;
         this.signature = signature;
         this.repoState = parsed ?? NO_REPO;
-        this.hasRepo = parsed !== null;
         this.applyContextKeys();
         this.onDidChangeStateEmitter.fire();
     }
 
     private applyContextKeys(): void {
-        this.contextKeys.set("gitHasRepo", this.hasRepo);
+        this.contextKeys.set("gitHasRepo", this.hasRepository);
         this.contextKeys.set("gitHasRemotes", this.repoState.remotes.length > 0);
         this.contextKeys.set("gitHasUpstream", this.repoState.upstream !== null);
         this.contextKeys.set("gitMerging", this.repoState.state === "merging");
@@ -95,6 +96,7 @@ export class ScmRepoStateService extends Disposable {
 function parseRepoState(payload: unknown): IScmRepoState | null {
     if (typeof payload !== "object" || payload === null) return null;
     const raw = payload as Record<string, unknown>;
+    if (typeof raw.root !== "string") return null;
     if (raw.branch !== null && typeof raw.branch !== "string") return null;
     if (raw.upstream !== null && typeof raw.upstream !== "string") return null;
     if (typeof raw.detached !== "boolean") return null;
@@ -102,6 +104,7 @@ function parseRepoState(payload: unknown): IScmRepoState | null {
     if (!Array.isArray(raw.remotes) || !raw.remotes.every((r): r is string => typeof r === "string")) return null;
     if (!OP_STATES.includes(raw.state as ScmRepoOpState)) return null;
     return {
+        root: raw.root,
         branch: raw.branch,
         detached: raw.detached,
         upstream: raw.upstream,
