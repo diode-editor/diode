@@ -138,7 +138,7 @@ describe("QuickPickElement — layout", () => {
     });
 
     describe("matches in the description", () => {
-        /** The row with every highlighted cell in upper case, on the selected row and on another one. */
+        /** The text of the row over `^` under every highlighted cell; the selected row and another one look the same. */
         function highlighted(description: string, matched: [number, number][], width: number): string[] {
             const picker = makePicker(width);
             const item: QuickPickItem = {
@@ -149,56 +149,58 @@ describe("QuickPickElement — layout", () => {
             };
             picker.items = [item, { ...item }];
             const backend = render(picker, width);
-            return [3, 4].map((y) => {
+            const [selected, plain] = [3, 4].map((y) => {
                 const color = backend.getFgAt(new Point(2, y));
-                return Array.from({ length: width - 4 }, (_, i) => {
-                    const cell = new Point(i + 2, y);
-                    const text = backend.getTextAt(cell, 1);
-                    return backend.getFgAt(cell) === color ? text.toUpperCase() : text;
-                }).join("");
+                const marks = Array.from({ length: width - 4 }, (_, i) =>
+                    backend.getFgAt(new Point(i + 2, y)) === color ? "^" : " ",
+                );
+                return [backend.getTextAt(new Point(2, y), width - 4), marks.join("").trimEnd()];
             });
+            expect(selected).toEqual(plain);
+            return plain;
         }
 
         it("are highlighted like those in the label", () => {
-            const row = "M        WEb • sRc";
             const ranges: [number, number][] = [
                 [0, 2],
                 [7, 8],
             ];
-            expect(highlighted("web • src", ranges, 22)).toEqual([row, row]);
+            expect(highlighted("web • src", ranges, 20)).toEqual([
+                "m      web • src", //
+                "^      ^^     ^",
+            ]);
         });
 
         it("a range past the end of the description highlights nothing there", () => {
-            expect(highlighted("web", [[2, 4]], 12)[0]).toBe("M    weB");
+            expect(highlighted("web", [[2, 4]], 12)).toEqual([
+                "m    web", //
+                "^      ^",
+            ]);
         });
 
-        it("an abbreviated description keeps them on what is left of its head and tail", () => {
-            // "src/one/two/three" → "src/…/three"
-            expect(highlighted("src/one/two/three", [[0, 17]], 18)[0]).toBe("M  SRC/…/THREE");
-            expect(highlighted("src/one/two/three", [[5, 11]], 18)[0]).toBe("M  src/…/three");
-            expect(
-                highlighted(
-                    "src/one/two/three",
-                    [
-                        [2, 5],
-                        [12, 13],
-                    ],
-                    18,
-                )[0],
-            ).toBe("M  srC/…/Three");
+        it("an abbreviated description keeps them on what is left of its head and tail, not on the ellipsis", () => {
+            const path = "src/one/two/three";
+            expect(highlighted(path, [[0, 17]], 18)).toEqual([
+                "m  src/…/three", //
+                "^  ^^^^ ^^^^^^",
+            ]);
+            expect(highlighted(path, [[5, 11]], 18)[1]).toBe("^");
+            const ranges: [number, number][] = [
+                [2, 5],
+                [12, 13],
+            ];
+            expect(highlighted(path, ranges, 18)[1]).toBe("^    ^^  ^");
         });
 
         it("an abbreviated absolute path has lost its leading slash", () => {
-            expect(
-                highlighted(
-                    "/srv/one/two/three",
-                    [
-                        [0, 2],
-                        [13, 14],
-                    ],
-                    18,
-                )[0],
-            ).toBe("M  Srv/…/Three");
+            const ranges: [number, number][] = [
+                [0, 2],
+                [13, 14],
+            ];
+            expect(highlighted("/srv/one/two/three", ranges, 18)).toEqual([
+                "m  srv/…/three", //
+                "^  ^     ^",
+            ]);
         });
     });
 

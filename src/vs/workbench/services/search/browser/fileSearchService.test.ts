@@ -388,6 +388,8 @@ describe("FileSearchService", () => {
             expect(own[0].at(-1)).toBe("packages/[[]ui[]]");
             expect(own[0].slice(0, -1)).toEqual(own[1]);
             expect(own[2]).toEqual(own[1]);
+            // A folder is not nested in itself.
+            expect(own[2]).not.toContain("");
         });
 
         it.each<[change: string, () => void]>([

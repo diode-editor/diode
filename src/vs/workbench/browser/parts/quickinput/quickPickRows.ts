@@ -131,18 +131,22 @@ function buildDescription(item: QuickPickItem, budget: number): TextLabelElement
     if (dirBudget < 1) return null;
     const shown = new DisplayLine(text).displayWidth <= dirBudget ? text : abbreviatePath(text, dirBudget);
     const label = styled(`${GAP}${shown}`, "descriptionForeground");
-    const ranges = visibleRanges(text, shown, item.descriptionMatchRanges ?? []);
-    applyMatchHighlight(
-        label,
-        label.getText(),
-        ranges.map(([start, end]) => [start + GAP.length, end + GAP.length]),
-    );
+    if (item.descriptionMatchRanges !== undefined) {
+        const ranges = visibleRanges(text, shown, item.descriptionMatchRanges);
+        applyMatchHighlight(
+            label,
+            label.getText(),
+            ranges.map(([start, end]) => [start + GAP.length, end + GAP.length]),
+        );
+    }
     return label;
 }
 
-/** Ranges in `text` → in `shown`: `abbreviatePath` keeps its head and its tail around one ellipsis. */
+/**
+ * Ranges in `text` → in `shown`: `abbreviatePath` keeps its head and its tail around one ellipsis. Text shown in full
+ * has none: it is all tail, not shifted.
+ */
 function visibleRanges(text: string, shown: string, ranges: readonly [number, number][]): readonly [number, number][] {
-    if (shown === text) return ranges;
     const ellipsis = shown.indexOf("…");
     // The leading slash of an absolute path is dropped.
     const headOffset = text.indexOf(shown.slice(0, ellipsis));
