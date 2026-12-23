@@ -453,31 +453,68 @@ describe("WorkspaceNamespace — folders & documents", () => {
         expect(workspace.name).toBeUndefined();
     });
 
-    it("asRelativePath relative to the workspace folder", () => {
-        const { stub, workspace } = makeCtx();
-        stub.fire("workspace.initialize", {
-            configuration: { defaults: {}, user: {} },
-            workspaceFolders: [{ uri: "/repo", name: "repo", index: 0 }],
-        });
-        expect(workspace.asRelativePath("/repo/src/a.ts")).toBe("src/a.ts");
-        expect(workspace.asRelativePath(Uri.file("/repo/src/a.ts") as never)).toBe("src/a.ts");
-        // The folder name only matters where there are several.
-        expect(workspace.asRelativePath("/repo/src/a.ts", true)).toBe("src/a.ts");
-        expect(workspace.asRelativePath("/repo")).toBe("/repo");
-        expect(workspace.asRelativePath("/other/b.ts")).toBe("/other/b.ts");
-    });
+    describe("asRelativePath", () => {
+        function withFolders(...folders: [path: string, name: string][]): typeof vscode.workspace.asRelativePath {
+            const { stub, workspace } = makeCtx();
+            stub.fire("workspace.initialize", {
+                configuration: { defaults: {}, user: {} },
+                workspaceFolders: folders.map(([folder, name], index) => ({
+                    uri: Uri.file(folder).toString(),
+                    name,
+                    index,
+                })),
+            });
+            return workspace.asRelativePath;
+        }
 
-    it("asRelativePath with includeWorkspaceFolder in multi-root adds the folder name", () => {
-        const { stub, workspace } = makeCtx();
-        stub.fire("workspace.initialize", {
-            configuration: { defaults: {}, user: {} },
-            workspaceFolders: [
-                { uri: "/a", name: "a", index: 0 },
-                { uri: "/b", name: "b", index: 1 },
-            ],
+        it("[api:workspace.asRelativePath] one folder: its name goes first only on an explicit true", () => {
+            const asRelativePath = withFolders(["/repo", "Repo"]);
+            expect(asRelativePath("/repo/src/a.ts")).toBe("src/a.ts");
+            expect(asRelativePath(Uri.file("/repo/src/a.ts"))).toBe("src/a.ts");
+            expect(asRelativePath("/repo/src/a.ts", false)).toBe("src/a.ts");
+            expect(asRelativePath("/repo/src/a.ts", true)).toBe("Repo/src/a.ts");
+            expect(asRelativePath("/repo/src/")).toBe("src");
         });
-        expect(workspace.asRelativePath("/b/x.ts", true)).toBe("b/x.ts");
-        expect(workspace.asRelativePath("/b/x.ts")).toBe("x.ts");
+
+        it("[api:workspace.asRelativePath] several folders: the name goes first unless false", () => {
+            const asRelativePath = withFolders(["/a", "a"], ["/b", "Web"]);
+            expect(asRelativePath("/b/x.ts")).toBe("Web/x.ts");
+            expect(asRelativePath("/b/x.ts", true)).toBe("Web/x.ts");
+            expect(asRelativePath("/b/x.ts", false)).toBe("x.ts");
+        });
+
+        it("[api:workspace.asRelativePath] nested folders: relative to the deepest one, in any order", () => {
+            for (const folders of [
+                [
+                    ["/mono", "mono"],
+                    ["/mono/packages/app", "app"],
+                ],
+                [
+                    ["/mono/packages/app", "app"],
+                    ["/mono", "mono"],
+                ],
+            ] as [string, string][][]) {
+                const asRelativePath = withFolders(...folders);
+                expect(asRelativePath("/mono/packages/app/src/x.ts")).toBe("app/src/x.ts");
+                expect(asRelativePath("/mono/packages/app2/x.ts")).toBe("mono/packages/app2/x.ts");
+                // A folder itself is relative to the one around it.
+                expect(asRelativePath("/mono/packages/app")).toBe("mono/packages/app");
+                expect(asRelativePath("/mono/packages/app", false)).toBe("packages/app");
+            }
+        });
+
+        it("[api:workspace.asRelativePath] outside the folders, a root without a folder around it, another scheme: the input as is", () => {
+            const asRelativePath = withFolders(["/a", "a"], ["/b", "b"]);
+            expect(asRelativePath("/a")).toBe("/a");
+            expect(asRelativePath(Uri.file("/a"), true)).toBe(Uri.file("/a").fsPath);
+            expect(asRelativePath("/other/b.ts")).toBe("/other/b.ts");
+            expect(asRelativePath("src/x.ts")).toBe("src/x.ts");
+            expect(asRelativePath(Uri.parse("memfs:/a/x.ts"))).toBe(Uri.parse("memfs:/a/x.ts").fsPath);
+        });
+
+        it("the folder `/` has no name to put first", () => {
+            expect(withFolders(["/", ""])("/etc/hosts", true)).toBe("etc/hosts");
+        });
     });
 
     it("textDocuments mirrors the registry", () => {
