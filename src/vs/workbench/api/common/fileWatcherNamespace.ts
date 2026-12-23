@@ -18,19 +18,12 @@ export interface IResolvedGlobPattern {
     readonly pattern: string;
 }
 
-/**
- * A string pattern means "in all workspace folders", and we have a single folder. No
- * workspace: `null` — the watcher is valid but silent, as in an empty VS Code window.
- */
+/** A pattern with its own base; `null` for one without a place on disk, a string among them. */
 export function resolveGlobPattern(
     // `unknown`, not `vscode.GlobPattern`: a foreign object from another extension runtime
     // routinely arrives here, so the checks below are not decorative.
     globPattern: unknown,
-    workspaceRoot: string | undefined,
 ): IResolvedGlobPattern | null {
-    if (typeof globPattern === "string") {
-        return workspaceRoot === undefined ? null : { base: workspaceRoot, pattern: globPattern };
-    }
     if (typeof globPattern !== "object" || globPattern === null) return null;
     const raw = globPattern as { baseUri?: unknown; base?: unknown; pattern?: unknown };
     if (typeof raw.pattern !== "string") return null;
@@ -127,89 +120,120 @@ export function watchProviderFiles(
     };
 }
 
+interface IExtensionWatcher {
+    readonly pattern: string;
+    readonly flags: IWatcherIgnoreFlags;
+    readonly onDidCreate: EventEmitter<vscode.Uri>;
+    readonly onDidChange: EventEmitter<vscode.Uri>;
+    readonly onDidDelete: EventEmitter<vscode.Uri>;
+    /** The host's watchers behind it, id by base: one of a `RelativePattern`, one per folder of a string pattern. */
+    readonly hostIds: Map<string, number>;
+}
+
 /** The core does the watching: the subprocess must not hand out the inotify budget or know `files.watcherExclude`. */
 export class SubprocessFileSystemWatchers {
-    private readonly emitters = new Map<
-        number,
-        {
-            readonly onDidCreate: EventEmitter<vscode.Uri>;
-            readonly onDidChange: EventEmitter<vscode.Uri>;
-            readonly onDidDelete: EventEmitter<vscode.Uri>;
-        }
-    >();
+    private readonly byHostId = new Map<number, { readonly watcher: IExtensionWatcher; readonly base: string }>();
+    private readonly inFolders = new Set<IExtensionWatcher>();
+    private folders: readonly string[] = [];
     private nextId = 1;
 
     public constructor(private readonly transport: IWatcherTransport) {}
 
     /** `ignore*Events` flags go to the host: an unneeded event must not cross the process boundary. */
-    public create(
-        resolved: IResolvedGlobPattern,
-        ignoreCreateEvents: boolean,
-        ignoreChangeEvents: boolean,
-        ignoreDeleteEvents: boolean,
-    ): vscode.FileSystemWatcher {
-        const id = this.nextId++;
-        const emitters = {
+    public create(resolved: IResolvedGlobPattern, flags: IWatcherIgnoreFlags): vscode.FileSystemWatcher {
+        return this.open(resolved.pattern, [resolved.base], flags).handle;
+    }
+
+    /**
+     * A string pattern: every workspace folder, also one added later ({@link setFolders}). A pattern is relative to its
+     * folder, and a file of nested folders is reported once.
+     */
+    public createInFolders(pattern: string, flags: IWatcherIgnoreFlags): vscode.FileSystemWatcher {
+        const { watcher, handle } = this.open(pattern, this.folders, flags);
+        this.inFolders.add(watcher);
+        return handle;
+    }
+
+    /** The workspace folders have changed; a folder that stays keeps its watcher on the host. */
+    public setFolders(folders: readonly string[]): void {
+        this.folders = folders;
+        for (const watcher of this.inFolders) this.watchBases(watcher, folders);
+    }
+
+    private open(
+        pattern: string,
+        bases: readonly string[],
+        flags: IWatcherIgnoreFlags,
+    ): { watcher: IExtensionWatcher; handle: vscode.FileSystemWatcher } {
+        const watcher: IExtensionWatcher = {
+            pattern,
+            flags,
             onDidCreate: new EventEmitter<vscode.Uri>(),
             onDidChange: new EventEmitter<vscode.Uri>(),
             onDidDelete: new EventEmitter<vscode.Uri>(),
+            hostIds: new Map(),
         };
-        this.emitters.set(id, emitters);
-        this.transport.create({
-            id,
-            base: resolved.base,
-            pattern: resolved.pattern,
-            ignoreCreateEvents,
-            ignoreChangeEvents,
-            ignoreDeleteEvents,
-        });
-
-        const watcher = {
-            ignoreCreateEvents,
-            ignoreChangeEvents,
-            ignoreDeleteEvents,
-            onDidCreate: emitters.onDidCreate.event,
-            onDidChange: emitters.onDidChange.event,
-            onDidDelete: emitters.onDidDelete.event,
+        this.watchBases(watcher, bases);
+        const handle = {
+            ...flags,
+            onDidCreate: watcher.onDidCreate.event,
+            onDidChange: watcher.onDidChange.event,
+            onDidDelete: watcher.onDidDelete.event,
             dispose: () => {
-                if (!this.emitters.delete(id)) return; // a repeated dispose is a no-op
-                emitters.onDidCreate.dispose();
-                emitters.onDidChange.dispose();
-                emitters.onDidDelete.dispose();
-                this.transport.dispose(id);
+                this.inFolders.delete(watcher);
+                this.watchBases(watcher, []);
+                watcher.onDidCreate.dispose();
+                watcher.onDidChange.dispose();
+                watcher.onDidDelete.dispose();
             },
         };
-        return watcher;
+        return { watcher, handle };
     }
 
-    public createInert(
-        ignoreCreateEvents: boolean,
-        ignoreChangeEvents: boolean,
-        ignoreDeleteEvents: boolean,
-    ): vscode.FileSystemWatcher {
-        const emitter = new EventEmitter<vscode.Uri>();
-        return {
-            ignoreCreateEvents,
-            ignoreChangeEvents,
-            ignoreDeleteEvents,
-            onDidCreate: emitter.event,
-            onDidChange: emitter.event,
-            onDidDelete: emitter.event,
-            dispose: () => {
-                emitter.dispose();
-            },
-        };
+    private watchBases(watcher: IExtensionWatcher, bases: readonly string[]): void {
+        const { hostIds, pattern, flags } = watcher;
+        for (const [base, id] of hostIds) {
+            if (bases.includes(base)) continue;
+            hostIds.delete(base);
+            this.byHostId.delete(id);
+            this.transport.dispose(id);
+        }
+        for (const base of bases) {
+            if (hostIds.has(base)) continue;
+            const id = this.nextId++;
+            hostIds.set(base, id);
+            this.byHostId.set(id, { watcher, base });
+            this.transport.create({ id, base, pattern, ...flags });
+        }
+    }
+
+    /** Valid but silent. */
+    public createInert(flags: IWatcherIgnoreFlags): vscode.FileSystemWatcher {
+        return this.open("", [], flags).handle;
     }
 
     public dispatch(events: IWireWatcherEvents): void {
-        const emitters = this.emitters.get(events.id);
+        const source = this.byHostId.get(events.id);
         // Race on close: the host managed to send a batch before `workspace.watcher.dispose`.
-        if (emitters === undefined) return;
+        if (source === undefined) return;
+        const { watcher, base } = source;
         for (const event of events.events) {
             const uri = Uri.parse(event.uri);
-            if (event.type === "created") emitters.onDidCreate.fire(uri);
-            else if (event.type === "changed") emitters.onDidChange.fire(uri);
-            else emitters.onDidDelete.fire(uri);
+            if (isReportedByNestedBase(watcher, base, uri)) continue;
+            if (event.type === "created") watcher.onDidCreate.fire(uri);
+            else if (event.type === "changed") watcher.onDidChange.fire(uri);
+            else watcher.onDidDelete.fire(uri);
         }
     }
+}
+
+/**
+ * Nested folders are watched each on its own, so the host reports one file from all of them; the deepest one whose
+ * pattern matches has the word, as its `files.watcherExclude` is the one of the file.
+ */
+function isReportedByNestedBase({ hostIds, pattern }: IExtensionWatcher, base: string, uri: Uri): boolean {
+    // Every base that matches contains the file, so a longer one is deeper.
+    return [...hostIds.keys()].some(
+        (other) => other.length > base.length && matchRelativeGlob({ base: Uri.file(other).path, pattern }, uri.path),
+    );
 }

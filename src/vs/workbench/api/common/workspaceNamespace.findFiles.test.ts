@@ -75,7 +75,7 @@ function relative(root: string, uris: readonly vscode.Uri[]): string[] {
 }
 
 describe("workspace.findFiles — GlobPattern parsing", () => {
-    it("a string pattern searches ALL workspace folders", async () => {
+    it("[api:workspace.findFiles] a string pattern searches ALL workspace folders", async () => {
         const a = layout(path.join(tmpRoot, "a"), { "pom.xml": "", "src/App.java": "" });
         const b = layout(path.join(tmpRoot, "b"), { "pom.xml": "" });
         const workspace = makeWorkspace([a, b]);
@@ -85,12 +85,30 @@ describe("workspace.findFiles — GlobPattern parsing", () => {
         expect(relative(tmpRoot, found)).toEqual([path.join("a", "pom.xml"), path.join("b", "pom.xml")]);
     });
 
-    it("RelativePattern narrows the search to its base", async () => {
+    it("[api:workspace.findFiles] nested folders: every file once, maxResults counts the found files", async () => {
+        const mono = layout(path.join(tmpRoot, "mono"), { "app/pom.xml": "", "app/web/pom.xml": "", "pom.xml": "" });
+        const app = path.join(mono, "app");
+        const all = ["app/pom.xml", "app/web/pom.xml", "pom.xml"].map((file) => path.normalize(file));
+
+        for (const folders of [
+            [mono, app],
+            [app, mono],
+        ]) {
+            const workspace = makeWorkspace(folders);
+            expect(relative(mono, await workspace.findFiles("**/pom.xml"))).toEqual(all);
+            // The second folder repeats what the first one gave: a repeat does not use up the limit.
+            expect(relative(mono, await workspace.findFiles("**/pom.xml", null, 3))).toEqual(all);
+            expect(await workspace.findFiles("**/pom.xml", null, 2)).toHaveLength(2);
+        }
+    });
+
+    it("[api:workspace.findFiles] [api:RelativePattern] RelativePattern of a folder narrows the search to it", async () => {
         const a = layout(path.join(tmpRoot, "a"), { "pom.xml": "" });
         const b = layout(path.join(tmpRoot, "b"), { "pom.xml": "" });
         const workspace = makeWorkspace([a, b]);
+        const folder = workspace.workspaceFolders?.[1];
 
-        const found = await workspace.findFiles(new RelativePattern(Uri.file(b) as never, "*.xml") as never);
+        const found = await workspace.findFiles(new RelativePattern(folder as never, "*.xml") as never);
 
         expect(relative(tmpRoot, found)).toEqual([path.join("b", "pom.xml")]);
     });
