@@ -12,6 +12,7 @@ import { FileDialogServiceDIToken } from "../../../services/dialogs/browser/file
 import { WorkspaceEditingServiceDIToken } from "../../../services/workspaces/browser/workspaceEditingService.ts";
 
 import { ExplorerServiceDIToken } from "./explorerService.ts";
+import { WorkspaceFolderOpenerDIToken } from "./fileActions.ts";
 
 const ADD_ROOT_FOLDER_COMMAND_ID = "addRootFolder";
 const HAS_FOLDERS = "workspaceFolderCount != 0";
@@ -96,5 +97,43 @@ export const saveWorkspaceAsAction: CommandAction = {
         const workspaces = accessor.get(WorkspaceEditingServiceDIToken);
         const target = await workspaces.pickNewWorkspacePath();
         if (target !== undefined) await workspaces.saveWorkspaceAs(target);
+    },
+};
+
+/** No shortcut: upstream's Ctrl+K F is taken by Search here. */
+export const closeWorkspaceAction: CommandAction = {
+    id: "workbench.action.closeFolder",
+    title: "Workspaces: Close Workspace",
+    enablement: "workbenchState != 'empty'",
+    menus: [
+        {
+            menuId: MenuId.MenubarFileMenu,
+            group: "6_close",
+            order: 3,
+            title: "Close Folder",
+            when: "workbenchState == 'folder'",
+        },
+        {
+            menuId: MenuId.MenubarFileMenu,
+            group: "6_close",
+            order: 3,
+            title: "Close Workspace",
+            when: "workbenchState == 'workspace'",
+        },
+    ],
+    run(accessor) {
+        return accessor.get(WorkspaceFolderOpenerDIToken).closeWorkspace();
+    },
+};
+
+export const openWorkspaceConfigFileAction: CommandAction = {
+    id: "workbench.action.openWorkspaceConfigFile",
+    title: "Workspaces: Open Workspace Configuration File",
+    enablement: "workbenchState == 'workspace'",
+    run(accessor) {
+        // Only a workspace window runs it.
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        const file = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace().configuration!;
+        accessor.get(CommandRegistryDIToken).execute("workbench.openFile", file.fsPath);
     },
 };

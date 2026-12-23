@@ -38,7 +38,7 @@ import {
     CliArgsError,
     parseCliArgs,
     relaunchArgs,
-    relaunchWorkspace,
+    relaunchTargets,
     USAGE,
 } from "../platform/environment/node/cliArgs.ts";
 import { createEnvironmentService } from "../platform/environment/node/environmentService.ts";
@@ -468,13 +468,12 @@ async function runEditor(): Promise<void> {
             // The next window's profile is always an explicit `--profile`: the old flag from argv would override the
             // binding just written. There is no hot reload of contributions — "apply" means "start over".
             restart: (relaunch) => {
-                // What the arguments open again. Several folders do not count: they would start one more workspace.
-                const named = targets.workspaceFile ?? targets.folder;
-                const startup = named === undefined ? undefined : profileWorkspaceKeyOf(named);
+                // Several folders would start one more workspace.
+                const startup = targets.folders.length > 0 ? null : workspaceKey;
                 const current = profileWorkspaceKey(container.get(IWorkspaceContextServiceDIToken).getWorkspace());
                 const next = relaunchArgs(process.argv.slice(2), {
                     profile: relaunch?.profile ?? activeProfile.name,
-                    workspace: relaunchWorkspace(relaunch?.workspace, startup, current),
+                    targets: relaunchTargets(relaunch?.workspace, startup, current),
                 });
                 bootstrapLogger.info("reloading window", { args: next });
                 // The first reload turns this process into the supervisor: it lives on, but loads nothing.

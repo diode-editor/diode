@@ -935,12 +935,23 @@ async function detectRepository(
     return dotGit === null ? null : { root, dotGit };
 }
 
+/** The previous process published another folder's repository, and the core keeps what it got last. */
+function publishNoRepository(): void {
+    for (const command of [PUBLISH_CHANGES_COMMAND, PUBLISH_LOG_COMMAND, PUBLISH_REPO_STATE_COMMAND]) {
+        void Promise.resolve(vscode.commands.executeCommand(command, null)).catch(
+            /* v8 ignore next -- best-effort: the channel fails only on process exit */
+            () => undefined,
+        );
+    }
+}
+
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     try {
         const folders = vscode.workspace.workspaceFolders;
         const cwd = folders?.[0]?.uri.fsPath;
         if (cwd === undefined) {
             log("no workspace folder — git integration inactive");
+            publishNoRepository();
             return;
         }
 
@@ -949,6 +960,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         const repository = await detectRepository(cwd, gitEnv);
         if (repository === null) {
             log(`not a git repository (or git unavailable): ${cwd}`);
+            publishNoRepository();
             return;
         }
 

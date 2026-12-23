@@ -150,6 +150,12 @@ describe("ExtensionService", () => {
             ]);
         });
 
+        it("closing restarts it, also a workspace without folders", async () => {
+            const closed = new WorkspaceContextService().getWorkspace();
+            expect(await afterChange(folderWindow("/a"), closed)).toEqual(["restart"]);
+            expect(await afterChange(workspaceWindow("/w.code-workspace"), closed)).toEqual(["restart"]);
+        });
+
         it("compares with the previous change, not with the workspace opened first", async () => {
             const host = new FakeHost();
             const service = new ExtensionService(host, [], ENV, recordingLogger());

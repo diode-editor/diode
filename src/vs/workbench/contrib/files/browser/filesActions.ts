@@ -36,6 +36,8 @@ import { explorerNewFileAction, explorerNewFolderAction } from "./fileTreeCreate
 import {
     addRootFolderAction,
     addRootFolderCommandAction,
+    closeWorkspaceAction,
+    openWorkspaceConfigFileAction,
     removeRootFolderAction,
     removeRootFolderPickAction,
     saveWorkspaceAsAction,
@@ -56,6 +58,8 @@ export const FILES_ACTIONS: readonly CommandAction[] = [
     removeRootFolderPickAction,
     removeRootFolderAction,
     saveWorkspaceAsAction,
+    closeWorkspaceAction,
+    openWorkspaceConfigFileAction,
     toggleActiveEditorReadonlyInSessionAction,
     fileDeleteAction,
     fileRenameAction,

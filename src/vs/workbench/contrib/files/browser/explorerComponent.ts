@@ -17,6 +17,7 @@ import { token } from "../../../../platform/instantiation/common/diContainer.ts"
 import type {
     IWorkspace,
     IWorkspaceContextService,
+    WorkbenchState,
 } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { workspaceLabel } from "../../../../platform/workspace/common/workspaceLabel.ts";
@@ -59,6 +60,10 @@ const EXPLORER_WORKSPACE_WELCOME: readonly IViewWelcomeBlock[] = [
 export function explorerViewTitle(workspace: IWorkspace): string {
     const label = workspaceLabel(workspace);
     return (label === "" ? "No Folder Opened" : label).toUpperCase();
+}
+
+function explorerWelcome(state: WorkbenchState): readonly IViewWelcomeBlock[] {
+    return state === "workspace" ? EXPLORER_WORKSPACE_WELCOME : EXPLORER_WELCOME;
 }
 
 interface ExplorerViewParts {
@@ -110,7 +115,7 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
             title: explorerViewTitle(workspaceContext.getWorkspace()),
             order: 10,
             body: null,
-            placeholder: EXPLORER_WELCOME,
+            placeholder: explorerWelcome(workspaceContext.getWorkbenchState()),
             focus: () => {
                 this.explorerService.focus();
             },
@@ -118,6 +123,10 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
         this.register(
             workspaceContext.onDidChangeWorkspaceFolders(() => {
                 viewsService.setViewTitle(EXPLORER_VIEW_ID, explorerViewTitle(workspaceContext.getWorkspace()), null);
+                viewsService.setViewPlaceholder(
+                    EXPLORER_VIEW_ID,
+                    explorerWelcome(workspaceContext.getWorkbenchState()),
+                );
             }),
         );
         this.register(
@@ -168,11 +177,10 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
         /* v8 ignore start -- defensive: onDidChangeRoot only fires from setRootPath, where the provider is (re)created */
         if (!provider) return;
         /* v8 ignore stop */
-        // A `.code-workspace` without folders. There is no way back to an empty window, so its welcome stays.
+        // A closed folder, or a `.code-workspace` without folders.
         if (provider.roots.length === 0) {
             this.parts = null;
             this.explorerService.attachView(null);
-            this.viewsService.setViewPlaceholder(EXPLORER_VIEW_ID, EXPLORER_WORKSPACE_WELCOME);
             this.viewsService.setViewBody(EXPLORER_VIEW_ID, null);
             return;
         }

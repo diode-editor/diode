@@ -35,6 +35,8 @@ const HIDDEN_FROM_PALETTE = { menuId: MenuId.CommandPalette, when: "false" };
 export interface IWorkspaceFolderOpener {
     setWorkspaceFolder(dirPath: string): Promise<void>;
     openWorkspaceFile(filePath: string, contents: IWorkspaceFileContents): Promise<void>;
+    /** Into the empty window. */
+    closeWorkspace(): Promise<void>;
 }
 
 export const WorkspaceFolderOpenerDIToken = token<IWorkspaceFolderOpener>("WorkspaceFolderOpener");
@@ -285,7 +287,7 @@ export const fileRevertAction: CommandAction = {
     title: "File: Revert File",
     shortTitle: "Revert File",
     // Before Close Editor in its group, as upstream (order 1 and 2 of `6_close`).
-    menus: [{ menuId: MenuId.MenubarFileMenu, group: "5_close", order: 5, enablement: "activeEditorCanRevert" }],
+    menus: [{ menuId: MenuId.MenubarFileMenu, group: "6_close", order: 1, enablement: "activeEditorCanRevert" }],
     run(accessor) {
         const pane = accessor.get(EditorGroupsServiceDIToken).activeGroup.activePane;
         if (!isTextEditorPane(pane)) return;

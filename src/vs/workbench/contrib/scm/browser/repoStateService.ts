@@ -20,7 +20,7 @@ export interface IScmRepoState {
     readonly state: ScmRepoOpState;
 }
 
-/** Before the first publish: no repository, or the extension is not active. */
+/** No repository, or the extension has not published yet. */
 const NO_REPO: IScmRepoState = {
     branch: null,
     detached: false,
@@ -41,7 +41,7 @@ export class ScmRepoStateService extends Disposable {
 
     private repoState: IScmRepoState = NO_REPO;
     private hasRepo = false;
-    private signature = "";
+    private signature = JSON.stringify(null);
     private readonly onDidChangeStateEmitter = this.register(new Emitter<void>());
 
     public constructor(
@@ -68,14 +68,15 @@ export class ScmRepoStateService extends Disposable {
 
     public readonly onDidChangeState = this.onDidChangeStateEmitter.event;
 
+    /** `null`: the window has no repository any more. */
     private publish(payload: unknown): void {
         const parsed = parseRepoState(payload);
-        if (parsed === null) return;
+        if (parsed === null && payload !== null) return;
         const signature = JSON.stringify(parsed);
-        if (this.hasRepo && signature === this.signature) return;
+        if (signature === this.signature) return;
         this.signature = signature;
-        this.repoState = parsed;
-        this.hasRepo = true;
+        this.repoState = parsed ?? NO_REPO;
+        this.hasRepo = parsed !== null;
         this.applyContextKeys();
         this.onDidChangeStateEmitter.fire();
     }
