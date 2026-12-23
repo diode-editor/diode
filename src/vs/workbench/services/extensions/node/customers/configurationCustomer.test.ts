@@ -14,9 +14,13 @@ import { ConfigurationCustomer } from "./configurationCustomer.ts";
 function setup(workspaceFile?: string) {
     const changes = new Emitter<readonly string[]>();
     let version = 0;
+    /** The folders with settings, and those of the window: the settings of a new folder come first. */
+    let settingsOf = ["file:///ws"];
+    let folders = settingsOf;
+    const snapshot = () => ({ version, folders: settingsOf.map((uri) => ({ uri, contents: {} })) });
     const provider = {
-        getSnapshot: () => ({ version }),
-        getWorkspaceFolders: () => [{ uri: "file:///ws", name: "ws", index: 0 }],
+        getSnapshot: snapshot,
+        getWorkspaceFolders: () => folders.map((uri, index) => ({ uri, name: "ws", index })),
         getWorkspaceFile: () => workspaceFile,
         onDidChange: (cb: (keys: readonly string[]) => void) => changes.event(cb),
         // Registered settings at the moment of the push: an extension registered later is in the next one.
@@ -35,7 +39,14 @@ function setup(workspaceFile?: string) {
         customer,
         changes,
         log,
+        snapshot,
         attachTo,
+        setSettingsOf: (uris: string[]) => {
+            settingsOf = uris;
+        },
+        setFolders: (uris: string[]) => {
+            folders = uris;
+        },
         bump: () => {
             version++;
         },
@@ -54,7 +65,7 @@ describe("ConfigurationCustomer", () => {
             [
                 "workspace.initialize",
                 {
-                    configuration: { version: 0 },
+                    configuration: h.snapshot(),
                     settingIds: ["s.id0"],
                     workspaceFolders: [{ uri: "file:///ws", name: "ws", index: 0 }],
                 },
@@ -76,7 +87,7 @@ describe("ConfigurationCustomer", () => {
             [
                 "workspace.initialize",
                 {
-                    configuration: { version: 0 },
+                    configuration: h.snapshot(),
                     settingIds: ["s.id0"],
                     workspaceFolders: [{ uri: "file:///ws", name: "ws", index: 0 }],
                     workspaceFile: "file:///ws/web.code-workspace",
@@ -96,12 +107,48 @@ describe("ConfigurationCustomer", () => {
             [
                 "workspace.foldersChanged",
                 {
-                    configuration: { version: 1 },
+                    configuration: h.snapshot(),
                     settingIds: ["s.id0", "s.id1"],
                     workspaceFolders: [{ uri: "file:///ws", name: "ws", index: 0 }],
                 },
             ],
         ]);
+    });
+
+    it("the settings of a folder the window does not have yet wait for it and go out with it, once", async () => {
+        const h = setup();
+        h.attachTo();
+        h.setSettingsOf(["file:///ws", "file:///new"]);
+        h.changes.fire(["a.size"]);
+        h.changes.fire(["b.size"]);
+        await flushMicrotasks();
+        expect(h.log).toEqual([]);
+
+        h.setFolders(["file:///ws", "file:///new"]);
+        h.customer.pushWorkspaceFolders();
+        h.customer.pushWorkspaceFolders();
+        await flushMicrotasks();
+        expect(h.log).toMatchObject([
+            ["workspace.foldersChanged", { configuration: h.snapshot(), affectedKeys: ["a.size", "b.size"] }],
+            ["workspace.foldersChanged", {}],
+        ]);
+        expect(h.log[1]).not.toHaveProperty("1.affectedKeys");
+    });
+
+    it("the settings of a folder that goes away do not wait; a new spawn starts with nothing held", async () => {
+        const h = setup();
+        h.attachTo();
+        h.setSettingsOf([]);
+        h.changes.fire(["a.size"]);
+        await flushMicrotasks();
+        expect(h.log).toMatchObject([["workspace.configurationChanged", { affectedKeys: ["a.size"] }]]);
+
+        h.setSettingsOf(["file:///new"]);
+        h.changes.fire(["b.size"]);
+        h.attachTo();
+        h.customer.pushWorkspaceFolders();
+        await flushMicrotasks();
+        expect(h.log[1]).not.toHaveProperty("1.affectedKeys");
     });
 
     it("a settings change goes out as a fresh snapshot with fresh ids and keys; after the spawn exits — to no one", async () => {
@@ -113,7 +160,7 @@ describe("ConfigurationCustomer", () => {
         expect(h.log).toEqual([
             [
                 "workspace.configurationChanged",
-                { configuration: { version: 1 }, settingIds: ["s.id0", "s.id1"], affectedKeys: ["editor.tabSize"] },
+                { configuration: h.snapshot(), settingIds: ["s.id0", "s.id1"], affectedKeys: ["editor.tabSize"] },
             ],
         ]);
 

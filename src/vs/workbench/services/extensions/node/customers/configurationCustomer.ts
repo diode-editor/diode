@@ -18,6 +18,8 @@ import { parseWireConfigurationUpdate } from "../hostWireParsers.ts";
 /** Push model: `getConfiguration` in the subprocess is synchronous. */
 export class ConfigurationCustomer implements IExtensionHostCustomer {
     private rpc: HostRpc | null = null;
+    /** Keys of the changes held back until their new folder arrives with {@link pushWorkspaceFolders}. */
+    private heldKeys: string[] = [];
 
     public constructor(private readonly configuration: IExtensionHostConfigProvider) {}
 
@@ -42,15 +44,26 @@ export class ConfigurationCustomer implements IExtensionHostCustomer {
         this.rpc?.notify("workspace.foldersChanged", {
             ...this.settings(),
             workspaceFolders: this.configuration.getWorkspaceFolders(),
+            ...(this.heldKeys.length > 0 ? { affectedKeys: this.heldKeys } : {}),
         });
+        this.heldKeys = [];
     }
 
     public attach({ rpc }: IExtensionHostContext): IDisposable {
         this.rpc = rpc;
+        this.heldKeys = [];
         const store = new DisposableStore();
         store.add(
             this.configuration.onDidChange((affectedKeys) => {
-                rpc.notify("workspace.configurationChanged", { ...this.settings(), affectedKeys });
+                const settings = this.settings();
+                // The settings of a new folder come before the folder. An extension that rereads `workspaceFolders` on
+                // the settings event (upstream's JSON and HTML clients) would miss it, so they go out together.
+                const known = new Set(this.configuration.getWorkspaceFolders().map((folder) => folder.uri));
+                if (settings.configuration.folders.some((folder) => !known.has(folder.uri))) {
+                    this.heldKeys.push(...affectedKeys);
+                    return;
+                }
+                rpc.notify("workspace.configurationChanged", { ...settings, affectedKeys });
             }),
         );
         // The service fires the event for its own write BEFORE the write promise resolves: after `await update()`

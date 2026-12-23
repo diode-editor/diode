@@ -1,4 +1,5 @@
 import * as crypto from "node:crypto";
+import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -19,6 +20,15 @@ describe("computeWorkspaceId", () => {
         expect(computeWorkspaceId("/projects/app/")).toBe(canonical);
         expect(computeWorkspaceId("/projects/./app")).toBe(canonical);
         expect(computeWorkspaceId("/projects/sub/../app")).toBe(canonical);
+    });
+
+    // `C:` at the start of the window, `c:` from `Uri.fsPath` when the folders change.
+    it("a drive letter has no case; the upper one keeps the ids already on disk", () => {
+        const upper = crypto.createHash("sha256").update(path.resolve("C:\\work\\App")).digest("hex");
+        expect(computeWorkspaceId("C:\\work\\App")).toBe(upper);
+        expect(computeWorkspaceId("c:\\work\\App")).toBe(upper);
+        expect(computeWorkspaceId("c:\\work\\app")).not.toBe(upper);
+        expect(computeWorkspaceId("/x/c:/app")).not.toBe(computeWorkspaceId("/x/C:/app"));
     });
 
     it("different folders get different ids", () => {

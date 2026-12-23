@@ -15,12 +15,17 @@ import type { TextEditorPane } from "../vs/workbench/browser/parts/editor/textEd
 import type { IExtensionRegistration } from "../vs/workbench/services/extensions/node/iExtensionEntry.ts";
 
 import { createExtensionTestHarness, type IExtensionHarness } from "./ExtensionTestHarness.ts";
+import { type IFoldersWindow, openFoldersWindow } from "./foldersWindow.ts";
 
 const require_ = createRequire(import.meta.url);
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const EXTENSION_DIR = path.join(REPO_ROOT, "extensions/diode-lsp-typescript");
 const SERVER_CLI = require_.resolve("typescript-language-server/lib/cli.mjs");
 const TSSERVER_JS = require_.resolve("typescript/lib/tsserver.js");
+const SERVER_SETTINGS = {
+    "diode.lsp.typescript.serverPath": SERVER_CLI,
+    "diode.lsp.typescript.tsserverPath": TSSERVER_JS,
+};
 
 const LANGUAGE_SERVICE: ILanguageService = {
     ...NULL_LANGUAGE_SERVICE,
@@ -87,8 +92,7 @@ export async function openInTypescriptLsp(
     const service = new InMemoryConfigurationService(
         registry,
         {
-            "diode.lsp.typescript.serverPath": SERVER_CLI,
-            "diode.lsp.typescript.tsserverPath": TSSERVER_JS,
+            ...SERVER_SETTINGS,
             ...settings,
         },
         {},
@@ -118,4 +122,19 @@ export async function openInTypescriptLsp(
         return harness.app.backend.screenToString();
     };
     return { harness, editor, settings: service, frame };
+}
+
+/** The built-in extension over the folders of a `.code-workspace`, with the real `.diode/settings.json` of each. */
+export function openTypescriptFolders(
+    files: Readonly<Record<string, string>>,
+    folders: readonly string[],
+): Promise<IFoldersWindow> {
+    return openFoldersWindow({
+        files,
+        folders,
+        extension: typescriptLspRegistration(),
+        languageService: LANGUAGE_SERVICE,
+        activationEvent: "onLanguage:typescript",
+        userSettings: SERVER_SETTINGS,
+    });
 }

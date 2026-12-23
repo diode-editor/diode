@@ -14,6 +14,7 @@ import {
 } from "vscode-languageclient/node";
 
 import { highlightsFromTsserver } from "./lib/documentHighlights.ts";
+import { FolderDiagnostics } from "./lib/folderDiagnostics.ts";
 import { needsNoopOrganizeImports } from "./lib/organizeImports.ts";
 import { pathSuggestionsEnabled, withoutPathItems } from "./lib/pathSuggestions.ts";
 import {
@@ -44,6 +45,14 @@ import {
 /** Bundled server extraction starts when builtins are registered; activation can overtake it. */
 const BUNDLED_WAIT_MS = 5_000;
 const BUNDLED_POLL_MS = 100;
+
+/** In `workspaceState`: the folders this window has had, for the process that starts after the first one is removed. */
+const KNOWN_FOLDERS_KEY = "knownFolders";
+
+interface IKnownFolders {
+    readonly sessionId: string;
+    readonly folders: readonly string[];
+}
 
 /**
  * The host injects the bundled server paths and the runtime mode by overriding
@@ -76,8 +85,28 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
     const bundledServerPath = configuration.get<string>("bundledServerPath", "");
     const bundledTsserverPath = configuration.get<string>("bundledTsserverPath", "");
     const serverRuntime = configuration.get<string>("serverRuntime", "node");
-    const workspaceRoots = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
+    const workspaceRoots = workspaceFolderPaths();
     const runtime = { command: process.execPath, runAsNodeFlag: serverRuntime === "diode-as-node" };
+
+    const known = context.workspaceState.get<IKnownFolders>(KNOWN_FOLDERS_KEY);
+    const folderDiagnostics = new FolderDiagnostics<vscode.Uri, vscode.Diagnostic>(
+        workspaceRoots,
+        known?.sessionId === vscode.env.sessionId ? known.folders : [],
+    );
+    const rememberFolders = (): void => {
+        const folders: IKnownFolders = { sessionId: vscode.env.sessionId, folders: folderDiagnostics.knownFolders };
+        void context.workspaceState.update(KNOWN_FOLDERS_KEY, folders);
+    };
+    rememberFolders();
+    context.subscriptions.push(
+        vscode.workspace.onDidChangeWorkspaceFolders(() => {
+            for (const [uri, diagnostics] of folderDiagnostics.setFolders(workspaceFolderPaths())) {
+                projectClientRef.current?.diagnostics?.set(uri, diagnostics);
+            }
+            rememberFolders();
+            void projectStatus.refresh();
+        }),
+    );
 
     for (const spec of LANGUAGE_SERVERS) {
         const outputChannel = vscode.window.createOutputChannel(spec.displayName, { log: true });
@@ -147,6 +176,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
                 // Sends on start and on each change of these sections; the payload comes from the middleware below.
                 synchronize: { configurationSection: SYNCHRONIZED_SECTIONS },
                 middleware: {
+                    handleDiagnostics: (uri, diagnostics, next) => {
+                        next(uri, folderDiagnostics.publish(uri, diagnostics));
+                    },
                     provideCodeActions: withNoopOrganizeImports,
                     provideCompletionItem: async (document, position, context, token, next) => {
                         const result = await next(document, position, context, token);
@@ -254,6 +286,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<ITypeS
     return api;
 }
 
+function workspaceFolderPaths(): string[] {
+    return (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
+}
+
 function activeEditor(): IProjectStatusEditor | undefined {
     const document = vscode.window.activeTextEditor?.document;
     if (document === undefined) return undefined;
@@ -281,7 +317,7 @@ function projectStatusHost(clientRef: { readonly current?: LanguageClient }): IP
                 return undefined;
             }
         },
-        workspaceFolders: () => (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath),
+        workspaceFolders: workspaceFolderPaths,
         asRelativePath: (filePath) => vscode.workspace.asRelativePath(filePath),
         fileExists: (filePath) =>
             stat(filePath).then(
