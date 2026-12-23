@@ -28,9 +28,9 @@
   `SearchRevealTargetDIToken` → EditorService, по образцу Problems).
 - **Панель как merged одно-view контейнер** — заголовок SEARCH с «⋯» рисует
   PaneHeaderElement (`ViewsService.mergeSingleView`); хедер с отступами,
-  поля без фона, под каждым линия (как в ttt); переключатели Aa/ab/._ — кнопки tuidom без
-  скобок, активные в цветах `inputOption.active_`; include/exclude спрятаны за шевроном на
-линии запроса — тот же глиф, что у дерева (`workbench.action.search.toggleQueryDetails`,
+  поля без фона, под каждым линия (как в ttt); переключатели Aa/ab/.* — кнопки tuidom без
+  скобок, активные в цветах `inputOption.active*`; include/exclude спрятаны за шевроном на
+  линии запроса — тот же глиф, что у дерева (`workbench.action.search.toggleQueryDetails`,
   Ctrl+Shift+J, персист раскрытости по-проектно, автораскрытие при непустых
   полях).
 - **Collapse All / Expand All** — поэтапный CollapseDeepestExpandedLevel как в
@@ -42,7 +42,7 @@
   `firstMatchFocus`).
 - **F4/Shift+F4 — следующий/предыдущий результат** откуда угодно
   (`search.action.focusNextSearchResult`/`focusPreviousSearchResult`, `when:
-hasSearchResult`): раскрывают вьюху без фокуса, курсор встаёт на матч (по кругу,
+  hasSearchResult`): раскрывают вьюху без фокуса, курсор встаёт на матч (по кругу,
   свёрнутая группа раскрывается), матч открывается в редакторе. Клавиша общая с
   references-view и разводится весом, как в эталоне: `references-view.next/prev`
   там — встроенное расширение (`BuiltinExtension`, 300) и при результате ссылок
@@ -52,7 +52,7 @@ hasSearchResult`): раскрывают вьюху без фокуса, курс
   `contrib/search/browser/searchActions.ts` + `showExplorerAction`.
 - e2e: сценарий `e2e/scenarios/searchInFiles.scenario.ts` (демо + скриншоты:
   «⋯»-меню, детали за шевроном, list/tree, поэтапный collapse, открытие на позиции)
-    - функциональный `e2e/searchInFiles.functional.test.ts`.
+  + функциональный `e2e/searchInFiles.functional.test.ts`.
 
 ## Несколько папок
 
@@ -60,6 +60,7 @@ hasSearchResult`): раскрывают вьюху без фокуса, курс
   на папку со своими exclude- и ignore-настройками. `./имя/путь` в полях — папка по **имени**, неизвестное имя —
   «Workspace folder does not exist: …» в строке счётчика. При одной папке `./` — путь в ней.
 - **Вложенная папка** вырезается glob'ом из поиска внешней: файл находится один раз и с настройками своей папки.
+  Шаблон include, ведущий в неё от внешнего корня (`pkg/core`), действует и в ней: ей передаётся остаток шаблона.
   Не выбрана полем include — остаётся частью внешней.
 - **Один поиск** — `TextSearchService` держит по `rg` на папку, лимит 10k и отмена общие; папка, которой нет, остальным
   не мешает.

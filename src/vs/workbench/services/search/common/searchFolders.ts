@@ -1,4 +1,4 @@
-import { splitGlobAware } from "../../../../base/common/glob.ts";
+import { matchGlob, splitGlobAware } from "../../../../base/common/glob.ts";
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { findWorkspaceFolder, relativePathInFolder } from "../../../../platform/workspace/common/workspaceFolder.ts";
 
@@ -22,6 +22,7 @@ export type SearchFolders =
  * its name; with one folder `./…` is a path in it ({@link parseSearchFieldGlobs}).
  *
  * A folder nested in another searched one is cut out of the outer search: its files are found once, with its settings.
+ * What the outer folder's include says about them goes to the nested one.
  */
 export function resolveSearchFolders(
     include: string,
@@ -46,7 +47,7 @@ export function resolveSearchFolders(
             .filter((folder) => !isWhole(excluded.paths.get(folder)))
             .map((folder) => ({
                 folder,
-                includes: [...included.globs, ...folderGlobs(included.paths.get(folder))],
+                includes: includesOf(folder, included, selected),
                 excludes: [
                     ...excluded.globs,
                     ...folderGlobs(excluded.paths.get(folder)),
@@ -103,8 +104,52 @@ function folderGlobs(paths: readonly string[] | undefined): string[] {
     return paths === undefined || isWhole(paths) ? [] : paths.flatMap(pathGlobs);
 }
 
+function includesOf(
+    folder: IWorkspaceFolder,
+    included: IMultiRootField,
+    selected: readonly IWorkspaceFolder[],
+): string[] {
+    const ownGlobs = (of: IWorkspaceFolder): string[] => [...included.globs, ...folderGlobs(included.paths.get(of))];
+    const includes = new Set(ownGlobs(folder));
+    // The folder is searched whole already; globs of an outer one would only narrow it.
+    if (includes.size === 0) return [];
+    for (const outer of selected) {
+        if (!isNested(folder, outer)) continue;
+        const outerGlobs = ownGlobs(outer);
+        // No globs is everything, the nested folder too.
+        if (outerGlobs.length === 0) return [];
+        const directories = relativePathInFolder(outer, folder.uri).split("/");
+        for (const glob of outerGlobs.flatMap(expandPathBraces)) {
+            for (const rest of globsBelow(splitGlobAware(glob, "/"), directories)) includes.add(rest);
+        }
+    }
+    return [...includes];
+}
+
+/** What is left of the glob inside `directories`: `**\/core/*.ts` in `pkg/core` is `*.ts` and `**\/core/*.ts`. */
+function globsBelow(glob: readonly string[], directories: readonly string[]): string[] {
+    if (glob.length === 0) return [];
+    if (directories.length === 0) return [glob.join("/")];
+    const [segment, ...rest] = glob;
+    const [directory, ...deeper] = directories;
+    if (segment === "**") return [...globsBelow(rest, directories), ...globsBelow(glob, deeper)];
+    return matchGlob(segment, directory) ? globsBelow(rest, deeper) : [];
+}
+
+/** `{a/b,c}/x` → `a/b/x`, `c/x`: braces with a slash do not split into segments. */
+function expandPathBraces(glob: string): string[] {
+    const braces = /\{([^{}]*\/[^{}]*)\}/u.exec(glob);
+    if (braces === null) return [glob];
+    const [before, after] = [glob.slice(0, braces.index), glob.slice(braces.index + braces[0].length)];
+    return braces[1].split(",").flatMap((option) => expandPathBraces(before + option + after));
+}
+
+function isNested(folder: IWorkspaceFolder, outer: IWorkspaceFolder): boolean {
+    return folder !== outer && findWorkspaceFolder([outer], folder.uri) !== undefined;
+}
+
 function nestedFolderGlobs(outer: IWorkspaceFolder, folders: readonly IWorkspaceFolder[]): string[] {
     return folders
-        .filter((folder) => folder !== outer && findWorkspaceFolder([outer], folder.uri) !== undefined)
+        .filter((folder) => isNested(folder, outer))
         .map((folder) => escapeRgGlob(relativePathInFolder(outer, folder.uri)));
 }

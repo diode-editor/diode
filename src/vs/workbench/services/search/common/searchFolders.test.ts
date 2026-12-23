@@ -117,6 +117,42 @@ describe("resolveSearchFolders", () => {
             expect(resolve("./w", "", NESTED)).toEqual(["/w"]);
         });
 
+        /** The include globs of `core`. */
+        const coreIncludes = (include: string): string[] | undefined => {
+            const resolved = resolveSearchFolders(include, "", NESTED);
+            if (resolved.kind === "unknownFolder") return undefined;
+            return resolved.folders.find(({ folder }) => folder.name === "core")?.includes.slice();
+        };
+
+        it.each<[string, string, string[]]>([
+            ["its path from the outer folder", "pkg/core", ["**/pkg/core/**", "**/pkg/core", "**"]],
+            ["its own directory name", "core", ["**/core/**", "**/core", "**"]],
+            ["a directory above it", "pkg", ["**/pkg/**", "**/pkg", "**"]],
+            ["a wildcard for its directory", "pkg/c*/src", ["**/pkg/c*/src/**", "**/pkg/c*/src", "src/**", "src"]],
+            ["a neighbor that starts the same", "pkg/cor", ["**/pkg/cor/**", "**/pkg/cor"]],
+            ["any depth: nothing to add", "*.ts", ["**/*.ts/**", "**/*.ts"]],
+            [
+                "braces over a slash",
+                "{pkg/core,x}/src",
+                [
+                    "**/{pkg/core,x}/src/**",
+                    "**/{pkg/core,x}/src",
+                    "**/pkg/core/src/**",
+                    "**/pkg/core/src",
+                    "**/x/src/**",
+                    "**/x/src",
+                    "src/**",
+                    "src",
+                ],
+            ],
+            ["`./outer/path` next to a path in it", "./w/pkg/core/a, ./core/b", ["b", "b/**", "a", "a/**"]],
+            ["the outer folder whole covers it", "./w, ./core/b", []],
+            ["searched whole, it stays whole", "./w/pkg/core/a, ./core", []],
+            ["a folder that is not around it adds nothing", "./w2, ./core/b", ["b", "b/**"]],
+        ])("include that reaches it through the outer folder: %s (%j)", (_title, include, expected) => {
+            expect(coreIncludes(include)?.sort()).toEqual([...expected].sort());
+        });
+
         it("glob characters in its path are taken literally", () => {
             const odd = folders(["/w", "w"], ["/w/a[1]*{x}?", "odd"]);
             expect(resolve("", "", odd)).toEqual(["/w -a[[]1[]][*][{]x[}][?]", "/w/a[1]*{x}?"]);
