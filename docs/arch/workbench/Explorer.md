@@ -76,6 +76,10 @@
   `IExplorerView` (refresh/reveal/focus/selection/cut-keys):
   `TreeViewElement<FileTreeNode>` соответствует структурно, регистрирует его
   компонент через `attachView`.
+- `contrib/files/browser/openEditorsView.ts` — секция OPEN EDITORS; декорации строк
+  редакторов — через `EditorDecorations` ([EditorPart.md](EditorPart.md)) по
+  `explorer.decorations.*`, как у строк проводника. Их смена обновляет строки, не трогая курсор
+  списка; строка «Group N» декораций не получает.
 - `contrib/files/browser/explorerComponent.ts` — `Component`; по
   `onDidChangeRoot` строит `TreeViewElement` поверх провайдера сервиса
   (обёрнут `ScrollBarDecorator` + `TitledPanelElement` «EXPLORER»,

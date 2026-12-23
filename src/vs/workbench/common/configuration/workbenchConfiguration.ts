@@ -78,6 +78,18 @@ export const workbenchConfiguration = {
                 "default. Consequently, the active editor in a locked group is less likely to be replaced " +
                 "accidentally with a different editor.",
         },
+        "workbench.editor.decorations.badges": {
+            scope: "window",
+            type: "boolean",
+            default: true,
+            description: "Controls whether editor file decorations should use badges.",
+        },
+        "workbench.editor.decorations.colors": {
+            scope: "window",
+            type: "boolean",
+            default: true,
+            description: "Controls whether editor file decorations should use colors.",
+        },
         "workbench.editor.closeOnFileDelete": {
             scope: "window",
             type: "boolean",

@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 285 |
+| test | 288 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -48,7 +48,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `workspace.registerFileSystemProvider` | A | 16 | 130,014,285 | opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice |
 | `FileCoverage` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `TestCoverageCount` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
-| `window.registerFileDecorationProvider` | A | 11 | 116,361,382 | by request, as upstream: the explorer and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); not in editor tabs or Open Editors yet; tooltip is carried but not drawn, codicon badges are not supported |
+| `window.registerFileDecorationProvider` | A | 11 | 116,361,382 | by request, as upstream: the explorer, the editor tabs, Open Editors and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); tooltip is carried but not drawn, codicon badges are not supported |
 | `comments.createCommentController` | C | 8 | 106,929,686 | needs the comments surface |
 | `CommentThreadCollapsibleState.Expanded` | C | 8 | 106,929,686 | needs the comments surface |
 | `TabInputWebview` | X | 5 | 102,173,057 | webview |
@@ -1070,8 +1070,8 @@ Proposed API or a false hit: class X when real.
 | `FileCoverage.uri` | C |  | 0 | 0 |  |
 | `FileCreateEvent.files` | ok |  | 0 | 0 |  |
 | `FileDecoration` | ok |  | 2 | 29,892,061 |  |
-| `FileDecoration.badge` | ok |  | 0 | 0 |  |
-| `FileDecoration.color` | ok |  | 0 | 0 |  |
+| `FileDecoration.badge` | ok | yes | 0 | 0 |  |
+| `FileDecoration.color` | ok | yes | 0 | 0 |  |
 | `FileDecoration.propagate` | ok |  | 0 | 0 |  |
 | `FileDecoration.tooltip` | B |  | 0 | 0 |  |
 | `FileDecorationProvider.onDidChangeFileDecorations` | ok |  | 0 | 0 |  |
@@ -2509,7 +2509,7 @@ Proposed API or a false hit: class X when real.
 | `window.onDidOpenTerminal` | ok | yes | 9 | 194,818,794 |  |
 | `window.onDidStartTerminalShellExecution` | ok |  | 7 | 189,007,052 |  |
 | `window.registerCustomEditorProvider` | X |  | 19 | 175,879,257 |  |
-| `window.registerFileDecorationProvider` | A |  | 11 | 116,361,382 |  |
+| `window.registerFileDecorationProvider` | A | yes | 11 | 116,361,382 |  |
 | `window.registerTerminalLinkProvider` | A |  | 9 | 131,566,423 |  |
 | `window.registerTerminalProfileProvider` | ok |  | 3 | 7,885,375 |  |
 | `window.registerTreeDataProvider` | ok |  | 21 | 118,950,897 |  |

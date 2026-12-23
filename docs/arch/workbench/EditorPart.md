@@ -192,7 +192,16 @@
   index)`, тот же confirm-флоу, что у Ctrl+W); любой фокус
   в поддереве капчурится → `notifyGroupFocused` (клик мышью делает группу
   активной). Разводка меток тёзок вынесена в `parts/editor/tabLabels.ts`
-  (`computeTabLabels`) — общая с оверлеем переключателя.
+  (`computeTabLabels`) — общая с оверлеем переключателя. Файловые декорации (#1494):
+  имя вкладки в цвете декорации и бейдж после него (`TabInfo.labelColor`/`badge`),
+  по `workbench.editor.decorations.colors/badges`; удалённая вкладка остаётся в
+  `list.errorForeground`.
+- `browser/parts/editor/editorDecorations.ts` — `EditorDecorations`: декорация
+  открытого редактора из сервиса декораций, общая для вкладок и Open Editors
+  (у каждого своя секция настроек). Ресурс — `pane.uri`, у диффа — изменённая
+  сторона (`IEditorPane.modifiedUri`), как `EditorResourceAccessor` эталона; сторона
+  без ресурса (Clipboard) не спрашивается. Цвет резолвит `ThemeService`; `onDidChange` —
+  декорации, тема или секция настроек, перерисовка идёт из кэша сервиса.
 - `parts/editor/tabSwitcherComponent.ts` + `tabSwitcherElement.ts` — видимый
   список серии Ctrl+Tab (аналог editor picker'а VS Code): пока Ctrl удержан,
   поверх редактора висит MRU-список вкладок текущей группы с подсветкой

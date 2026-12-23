@@ -105,7 +105,11 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             executeCommand: (id, args) => services.commands.execute(id, ...args),
             // Upstream reads `explorer.decorations` for the trees too: they have no settings of their own.
             decoration: (resourceUri, isFolder) =>
-                shownDecoration(decorations.getDecoration(Uri.parse(resourceUri), isFolder), configuration),
+                shownDecoration(
+                    decorations.getDecoration(Uri.parse(resourceUri), isFolder),
+                    configuration,
+                    DECORATIONS_SETTING,
+                ),
             onDidChangeDecorations: (listener) => {
                 const store = new DisposableStore();
                 store.add(
