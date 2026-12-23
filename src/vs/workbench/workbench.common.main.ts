@@ -132,6 +132,7 @@ import {
 } from "./browser/actions/tabActions.ts";
 import { TAB_CLOSE_ACTIONS } from "./browser/actions/tabCloseActions.ts";
 import { VIEW_LOCATION_ACTIONS } from "./browser/actions/viewLocationActions.ts";
+import { pickWorkspaceFolderAction } from "./browser/actions/workspaceCommands.ts";
 import { LanguageFeatureContextKeysDIToken } from "./browser/languageFeatureContextKeys.ts";
 import { OpenFailureNotificationContributionDIToken } from "./browser/openFailureNotificationContribution.ts";
 import { AUXILIARY_BAR_ACTIONS } from "./browser/parts/auxiliarybar/auxiliaryBarActions.ts";
@@ -455,6 +456,7 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     ...OPEN_EDITORS_ACTIONS,
     ...LARGE_FILE_ACTIONS,
     ...PREFERENCES_ACTIONS,
+    pickWorkspaceFolderAction,
     showAboutDialogAction,
     reloadWindowAction,
     quitAction,

@@ -45,7 +45,7 @@ interface Harness {
 
 function createProvider(
     panes: IEditorPane[],
-    root: string | null = ROOT,
+    root: string | readonly string[] | null = ROOT,
     icons: IProductIconService = NERD_FONT_ICONS,
 ): Harness {
     const revealed: IEditorPane[] = [];
@@ -57,7 +57,10 @@ function createProvider(
     // A real WorkspaceContextService: the picker asks it for the tab uri's folder,
     // and a stub would test its own prefix match instead of the real one.
     const workspace = new WorkspaceContextService();
-    if (root !== null) workspace.setWorkspaceFolder(root);
+    if (typeof root === "string") workspace.setWorkspaceFolder(root);
+    else if (root !== null) {
+        workspace.setWorkspaceFile("/w.code-workspace", { folders: root.map((path) => ({ path, name: `~${path}` })) });
+    }
     return { provider: new OpenEditorsQuickAccessProvider(editors, workspace, icons), revealed };
 }
 
@@ -111,6 +114,12 @@ describe("OpenEditorsQuickAccessProvider — list and order", () => {
         const [item] = provider.getItems(query(""));
         expect(item.label).toBe("Untitled-1");
         expect(item.description).toBe("");
+    });
+
+    it("a virtual document has no description, though its uri has a directory", () => {
+        const pane = { ...makePane(`${ROOT}/src/a.ts`), uri: Uri.parse(`git:${ROOT}/src/a.ts?HEAD`) };
+        const { provider } = createProvider([pane]);
+        expect(provider.getItems(query("")).map((item) => item.description)).toEqual([""]);
     });
 
     it("no open tabs — a single info row, nothing to accept", () => {
@@ -257,6 +266,30 @@ describe("OpenEditorsQuickAccessProvider — multi-term query", () => {
         expect(item.description).toBe("src");
         expect(item.descriptionMatchRanges).toEqual([[0, 3]]);
         expect(item.labelMatchRanges).toEqual([[0, 4]]);
+    });
+});
+
+describe("OpenEditorsQuickAccessProvider — several workspace folders", () => {
+    // The folders are named `~/repo` and `~/api`.
+    const { provider } = createProvider(
+        [makePane("/repo/src/core.ts"), makePane("/api/src/core.ts")],
+        ["/repo", "/api"],
+    );
+
+    it("rows of one name differ by the folder", () => {
+        expect(provider.getItems(query("")).map((item) => item.description)).toEqual(["~/repo • src", "~/api • src"]);
+    });
+
+    it("the name of the folder is searched, and highlighted where it stands", () => {
+        const items = provider.getItems(query("api core"));
+        expect(items.map((item) => item.description)).toEqual(["~/api • src"]);
+        expect(items[0].descriptionMatchRanges).toEqual([[2, 5]]);
+        expect(items[0].labelMatchRanges).toEqual([[0, 4]]);
+    });
+
+    it("a match after the name of the folder keeps its place", () => {
+        const [item] = provider.getItems(query("src"));
+        expect(item.descriptionMatchRanges).toEqual([[8, 11]]);
     });
 });
 

@@ -72,6 +72,7 @@ function setup(editorOptions: IEditorOptions | null = {}) {
             },
         },
         {
+            getWorkspace: () => ({ folders: ["/w"] }),
             getWorkspaceFolder: (uri: Uri) =>
                 uri.fsPath.startsWith("/w/") ? ({ uri: Uri.file("/w") } as never) : null,
         },

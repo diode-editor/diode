@@ -1,5 +1,6 @@
 import * as path from "node:path";
 
+import { Uri } from "../../../../base/common/uri.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
@@ -101,9 +102,12 @@ export const fileCopyRelativePathAction: CommandAction = {
     run(accessor, targets: unknown) {
         const paths = accessor.get(ExplorerServiceDIToken).getCommandTargets(targets);
         if (paths.length === 0) return;
-        // `folders.at(0)` narrows to a single folder (in multi-root the base is the file's folder, stage F in docs/TODO/MultiRoot.md).
-        const root = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace().folders.at(0)?.uri.fsPath;
-        const relative = paths.map((filePath) => (root === undefined ? filePath : path.relative(root, filePath)));
+        // Upstream `getUriLabel` with `relative` and `noPrefix`: from the file's own folder, never named, absolute outside.
+        const workspace = accessor.get(IWorkspaceContextServiceDIToken);
+        const relative = paths.map((filePath) => {
+            const folder = workspace.getWorkspaceFolder(Uri.file(filePath));
+            return folder === null ? filePath : path.relative(folder.uri.fsPath, filePath);
+        });
         return accessor.get(ClipboardDIToken).writeText(relative.join("\n"));
     },
 };

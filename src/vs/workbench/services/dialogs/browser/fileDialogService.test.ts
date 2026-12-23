@@ -8,7 +8,6 @@ import { Uri } from "../../../../base/common/uri.ts";
 import type { IEnvironmentService } from "../../../../platform/environment/common/environment.ts";
 import { FileService } from "../../../../platform/files/common/fileService.ts";
 import { InMemoryFileSystemProvider } from "../../../../platform/files/common/inMemoryFileSystemProvider.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { QuickInputComponent } from "../../../browser/parts/quickinput/quickInputComponent.ts";
 import { QuickInputService } from "../../../browser/parts/quickinput/quickInputService.ts";
 
@@ -19,7 +18,7 @@ afterEach(() => {
     disposables.clear();
 });
 
-async function setup(folders: readonly string[]) {
+async function setup(lastActiveRoot?: string) {
     const files = disposables.add(new FileService());
     disposables.add(files.registerProvider("file", new InMemoryFileSystemProvider()));
     for (const dir of ["/home", "/home/u", "/ws"]) await files.createFolder(Uri.file(dir));
@@ -27,21 +26,21 @@ async function setup(folders: readonly string[]) {
     const body = new BodyElement();
     const testApp = TestApp.create(body, new Size(80, 24));
     component.attachHost(body);
-    const workspace = {
-        getWorkspace: () => ({ folders: folders.map((folder) => ({ uri: Uri.file(folder) })) }),
-    } as unknown as IWorkspaceContextService;
+    const history = {
+        getLastActiveWorkspaceRoot: () => (lastActiveRoot === undefined ? undefined : Uri.file(lastActiveRoot)),
+    };
     const service = new FileDialogService(
         new QuickInputService(component),
         files,
         { userHome: "/home/u" } as IEnvironmentService,
-        workspace,
+        history,
     );
     return { service, component, testApp };
 }
 
 describe("FileDialogService", () => {
-    it("without defaultUri opens the dialog in the workspace folder", async () => {
-        const { service, component, testApp } = await setup(["/ws"]);
+    it("without defaultUri opens the dialog in the workspace folder of the last active file", async () => {
+        const { service, component, testApp } = await setup("/ws");
         const result = service.showOpenDialog();
         await vi.waitFor(() => {
             expect(component.view.getQuery()).toBe("/ws/");
@@ -51,7 +50,7 @@ describe("FileDialogService", () => {
     });
 
     it("without a folder opens in the home folder; save uses the same dialog", async () => {
-        const { service, component, testApp } = await setup([]);
+        const { service, component, testApp } = await setup();
         const result = service.showSaveDialog();
         await vi.waitFor(() => {
             expect(component.view.getQuery()).toBe("/home/u/");

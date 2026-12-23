@@ -2,6 +2,7 @@ import * as nodePath from "node:path";
 
 import type { PreparedQuery } from "../../../../base/common/fuzzySearch.ts";
 import { fuzzyMatchPrepared, prepareQuery } from "../../../../base/common/fuzzySearch.ts";
+import { getDirectoryLabel, type IRelativePathProvider } from "../../../../base/common/labels.ts";
 import type { ParsedGoto } from "../../../../base/common/lineColumnQuery.ts";
 import { splitFileQuery } from "../../../../base/common/lineColumnQuery.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
@@ -15,7 +16,6 @@ import {
     NERD_FONT_ICONS,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { EditorHistoryService } from "../../../services/history/browser/editorHistoryService.ts";
 import { EditorHistoryServiceDIToken } from "../../../services/history/browser/editorHistoryService.ts";
@@ -68,7 +68,7 @@ export type IEditorHistory = Pick<EditorHistoryService, "getHistory" | "removeMi
 interface HistoryEntry {
     readonly absolutePath: string;
     readonly label: string;
-    /** `""` for a file at the folder root. */
+    /** `""` for a file at the root of the only folder. */
     readonly description: string;
 }
 
@@ -109,7 +109,7 @@ export class FilesQuickAccessProvider implements IQuickAccessProvider {
         private readonly jumps: IJumpRecorder,
         private readonly history: IEditorHistory,
         private readonly configuration: Pick<IConfigurationService, "get">,
-        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspaceFolder">,
+        private readonly workspace: IRelativePathProvider,
         private readonly symbols: Pick<WorkspaceSymbolsQuickAccessProvider, "search" | "cancelSearch">,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {}
@@ -265,15 +265,11 @@ export class FilesQuickAccessProvider implements IQuickAccessProvider {
 
     private describe(uri: Uri): HistoryEntry {
         const absolutePath = uri.fsPath;
-        return { absolutePath, label: nodePath.basename(absolutePath), description: this.directoryOf(uri) };
-    }
-
-    /** As in the Open Editors picker: relative to the file's folder, absolute outside every folder. */
-    private directoryOf(uri: Uri): string {
-        const directory = nodePath.dirname(uri.fsPath);
-        const folder = this.workspace.getWorkspaceFolder(uri);
-        if (folder === null) return directory;
-        return nodePath.relative(folder.uri.fsPath, directory).split(nodePath.sep).join("/");
+        return {
+            absolutePath,
+            label: nodePath.basename(absolutePath),
+            description: getDirectoryLabel(uri, this.workspace),
+        };
     }
 
     private buildHistoryItem(match: MatchedHistoryEntry, goto: ParsedGoto | null): QuickAccessItem {

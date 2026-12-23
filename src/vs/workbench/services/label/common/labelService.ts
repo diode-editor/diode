@@ -21,7 +21,8 @@ const LABEL_TOKEN = /\$\{(scheme|authoritySuffix|authority|path|(query)\.(.+?))\
 /**
  * Upstream `LabelService` (`workbench/services/label/common/labelService.ts`), posix only: `findFormatting` and
  * `formatUri` as upstream, `getUriBasenameLabel` of a formatted resource. A resource without a formatter is named by
- * its caller (the tab: the basename of the path), so there is no `getPathLabel` and no relative label.
+ * its caller (the tab: the basename of the path); the path relative to a workspace folder is `getPathLabel`
+ * (`base/common/labels.ts`), without the formatters.
  */
 export class LabelService implements ILabelService {
     public static dependencies = [IEnvironmentServiceDIToken] as const;

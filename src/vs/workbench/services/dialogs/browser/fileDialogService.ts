@@ -8,16 +8,19 @@ import {
     NERD_FONT_ICONS,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
-import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { QuickInputService } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import {
+    type ILastActiveWorkspaceRoot,
+    LastActiveWorkspaceRootDIToken,
+} from "../../history/browser/lastActiveWorkspaceRoot.ts";
 
 import { type IOpenDialogOptions, type ISaveDialogOptions, SimpleFileDialog } from "./simpleFileDialog.ts";
 
 /**
  * Upstream `IFileDialogService`. A terminal has no native dialog, so it is always {@link SimpleFileDialog}
- * (upstream `files.simpleDialog.enable`). Without `defaultUri` starts in the workspace folder, without one in home.
+ * (upstream `files.simpleDialog.enable`). Without `defaultUri` starts in the workspace folder of the last active file,
+ * without folders in home.
  */
 export interface IFileDialogService {
     showOpenDialog(options?: IOpenDialogOptions): Promise<Uri[] | undefined>;
@@ -37,7 +40,7 @@ export class FileDialogService implements IFileDialogService {
         QuickInputServiceDIToken,
         IFileServiceDIToken,
         IEnvironmentServiceDIToken,
-        IWorkspaceContextServiceDIToken,
+        LastActiveWorkspaceRootDIToken,
         ProductIconServiceDIToken,
     ] as const;
 
@@ -45,7 +48,7 @@ export class FileDialogService implements IFileDialogService {
         private readonly quickInput: QuickInputService,
         private readonly files: IFileService,
         private readonly environment: IEnvironmentService,
-        private readonly workspace: IWorkspaceContextService,
+        private readonly history: ILastActiveWorkspaceRoot,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {}
 
@@ -65,7 +68,7 @@ export class FileDialogService implements IFileDialogService {
             this.files,
             {
                 userHome,
-                defaultFolder: () => this.workspace.getWorkspace().folders.at(0)?.uri.fsPath ?? userHome,
+                defaultFolder: () => this.history.getLastActiveWorkspaceRoot()?.fsPath ?? userHome,
             },
             this.icons,
         );

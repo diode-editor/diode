@@ -257,7 +257,7 @@ describe("DefinitionService — Go to Definition", () => {
             expect(shown).toContain("Definitions");
             expect(shown).toContain("3 results in 2 files");
             expect(contextKeys().get("referencesViewletVisible")).toBe(true);
-            expect(panel().results.getCursorElement()?.id).toBe("ref:defs.ts:0");
+            expect(panel().results.getCursorElement()?.id).toBe(`ref:${Uri.file(ws.path("defs.ts")).toString()}:0`);
         });
 
         it("Enter on the active row jumps to the provider's first target", async () => {

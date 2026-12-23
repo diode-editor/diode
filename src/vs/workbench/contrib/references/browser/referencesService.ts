@@ -144,11 +144,7 @@ export class ReferencesService {
     }
 
     private buildGroups(references: readonly ICoreReference[]): Promise<IReferenceGroup[]> {
-        // `folders.at(0)` is a visible narrowing to single-folder semantics (multi-root is stage C in
-        // docs/TODO/MultiRoot.md).
-        // Stryker disable next-line StringLiteral: root without an open folder — any string that isn't a prefix of the reference path gives the same result (the path is shown whole)
-        const root = this.workspaceContext.getWorkspace().folders.at(0)?.uri.fsPath ?? "";
-        return buildReferenceGroups(references, this.textSource, root);
+        return buildReferenceGroups(references, this.textSource, this.workspaceContext);
     }
 
     public clear(): void {

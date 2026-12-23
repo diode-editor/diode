@@ -55,12 +55,13 @@ interface IReferenceRow {
     readonly match: ITextMatch;
 }
 
+/** By the resource: two workspace folders of one name give two files the same label. */
 function fileRowId(group: IReferenceGroup): string {
-    return `file:${group.relPath}`;
+    return `file:${group.uri}`;
 }
 
 function referenceRowId(group: IReferenceGroup, index: number): string {
-    return `ref:${group.relPath}:${String(index)}`;
+    return `ref:${group.uri}:${String(index)}`;
 }
 
 /** Rows are shared with the search panel: we have one "file + highlighted lines" idiom. */
