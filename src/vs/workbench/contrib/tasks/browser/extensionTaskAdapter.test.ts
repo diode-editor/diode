@@ -10,7 +10,10 @@ import type { IExtensionService } from "../../../services/extensions/common/exte
 
 import { bindExtensionTasks, ExtensionTaskAdapter, RUN_TASK_ACTIVATION_EVENT } from "./extensionTaskAdapter.ts";
 
-const workspace = { getWorkspace: () => ({ id: "ws", folders: [] }), getWorkbenchState: () => "folder" } as unknown as IWorkspaceContextService;
+const workspace = {
+    getWorkspace: () => ({ id: "ws", folders: [] }),
+    getWorkbenchState: () => "folder",
+} as unknown as IWorkspaceContextService;
 
 function setup() {
     const h = buildTaskServiceHarness();
