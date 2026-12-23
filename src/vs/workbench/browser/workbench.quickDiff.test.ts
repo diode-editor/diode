@@ -45,6 +45,7 @@ describe("Workbench: live quick diff gutter", () => {
     let editors: IEditorService;
     let themeService: ThemeService;
     let gitProvider: IDisposable;
+    let registerGit: () => IDisposable;
 
     beforeEach(async () => {
         ws = createTempWorkspace({ prefix: "diode-quickdiff-", files: { "a.txt": ORIGINAL_TEXT } });
@@ -53,11 +54,13 @@ describe("Workbench: live quick diff gutter", () => {
         const { container, bindApp } = createTestContainer();
 
         const registry = new FileService();
-        gitProvider = registry.registerProvider("git", {
-            capabilities: FileSystemProviderCapabilities.Readonly,
-            readFile: () => Promise.resolve(new TextEncoder().encode(ORIGINAL_TEXT)),
-            onDidChangeFile: Event.None,
-        });
+        registerGit = () =>
+            registry.registerProvider("git", {
+                capabilities: FileSystemProviderCapabilities.Readonly,
+                readFile: () => Promise.resolve(new TextEncoder().encode(ORIGINAL_TEXT)),
+                onDidChangeFile: Event.None,
+            });
+        gitProvider = registerGit();
         container.bind(IFileServiceDIToken, () => registry);
 
         workbench = container.get(WorkbenchComponentDIToken);
@@ -202,7 +205,7 @@ describe("Workbench: live quick diff gutter", () => {
         expect(barsOnScreen()).toEqual([]);
     });
 
-    it("the repository goes: the bars go in every group, not only in the active one", async () => {
+    it("the repository goes and comes: so do the bars in every group, not only in the active one", async () => {
         editors.getActiveEditor()!.viewState.type("X");
         await settle(300);
         commands.execute("workbench.action.splitEditor");
@@ -222,5 +225,24 @@ describe("Workbench: live quick diff gutter", () => {
         await settle(0);
         testApp.render();
         expect(bars()).toBe(0);
+
+        gitProvider = registerGit();
+        await settle(0);
+        testApp.render();
+        expect(bars()).toBe(2);
+
+        // A group that shows no text file has nothing to recompute, and does not keep the others from it.
+        const rejections: unknown[] = [];
+        const onRejection = (reason: unknown): void => void rejections.push(reason);
+        process.on("unhandledRejection", onRejection);
+        commands.execute("workbench.files.action.compareNewUntitledTextFiles");
+        await settle(100);
+        gitProvider.dispose();
+        await settle(50);
+        process.off("unhandledRejection", onRejection);
+        testApp.render();
+        expect(testApp.querySelector("DiffPaneElement")).not.toBeNull();
+        expect(bars()).toBe(0);
+        expect(rejections).toEqual([]);
     });
 });

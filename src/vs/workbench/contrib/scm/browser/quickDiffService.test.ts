@@ -63,7 +63,7 @@ function fakeSource(editor: IQuickDiffEditor | null, inactive: readonly IQuickDi
     let active = editor;
     const source: IQuickDiffEditorSource = {
         getActiveEditor: () => active,
-        getEditors: () => (active === null ? inactive : [active, ...inactive]),
+        getVisibleEditors: () => (active === null ? inactive : [active, ...inactive]),
         onActiveEditorChanged: (cb) => {
             listeners.push(cb);
             return { dispose: () => listeners.splice(listeners.indexOf(cb), 1) };
@@ -380,28 +380,23 @@ describe("QuickDiffService", () => {
     });
 
     it("a stale async response is not applied over a fresh one", async () => {
-        // The original resolves with a delay; the editor changes meanwhile.
+        // The first answer is late: by then git has said there is no original.
         const ed = fakeEditor(FILE, "a\nX\nc");
-        const src = fakeSource(ed.editor);
         const registry = new FileService();
         registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
         const cfg = fakeConfig({ "git.refreshDebounce": 0 });
         const theme = fakeTheme({ "editorGutter.modifiedBackground": MODIFIED });
-        const originals: IOriginalResourceProvider = {
-            provideOriginalResource: () =>
-                new Promise((resolve) =>
-                    setTimeout(() => {
-                        resolve(ORIGINAL);
-                    }, 20),
-                ),
-        };
+        const first = Promise.withResolvers<Uri | null>();
+        const answers = [first.promise, Promise.resolve(null)];
+        const originals: IOriginalResourceProvider = { provideOriginalResource: () => answers.shift()! };
 
-        new QuickDiffService(src.source, originals, registry, cfg.service, theme.service);
-        const other = fakeEditor(Uri.file("/repo/b.ts"), "a\nb\nc");
-        src.activate(other.editor);
-        await new Promise((resolve) => setTimeout(resolve, 60));
+        new QuickDiffService(fakeSource(ed.editor).source, originals, registry, cfg.service, theme.service);
+        ed.type("a\nY\nc");
+        await settle();
+        first.resolve(ORIGINAL);
+        await settle();
 
-        expect(ed.pushed).toEqual([]);
+        expect(ed.pushed).toEqual([[]]);
     });
 
     it("the extension activated AFTER the file was opened: bars appear without an edit", async () => {
@@ -424,24 +419,26 @@ describe("QuickDiffService", () => {
         expect(ed.last).toHaveLength(1);
     });
 
-    it("the git provider leaves with its repository: every open editor loses its bars, cached originals too", async () => {
+    it("the git provider leaves with its repository: every visible editor loses its bars, cached originals too", async () => {
         const ed = fakeEditor(FILE, "a\nX\nc");
         const other = fakeEditor(Uri.file("/repo/b.ts"), "a\nY\nc");
         const src = fakeSource(ed.editor, [other.editor]);
         const registry = new FileService();
-        const git = registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
         const theme = fakeTheme({ "editorGutter.modifiedBackground": MODIFIED });
         let original: Uri | null = ORIGINAL;
         const originals: IOriginalResourceProvider = { provideOriginalResource: () => Promise.resolve(original) };
         new QuickDiffService(src.source, originals, registry, fakeConfig().service, theme.service);
+        const git = registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
         await settle();
         expect(ed.last).toHaveLength(1);
+        expect(other.last).toHaveLength(1);
+        const drawn = other.pushed.length;
 
         // Another extension's provider coming and going is not about git.
         registry.registerProvider("other", fakeProvider("").provider).dispose();
         await settle();
         expect(ed.last).toHaveLength(1);
-        expect(other.pushed).toEqual([]);
+        expect(other.pushed).toHaveLength(drawn);
 
         original = null;
         git.dispose();
@@ -453,7 +450,7 @@ describe("QuickDiffService", () => {
         registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
         await settle();
         expect(ed.last).toEqual([]);
-        expect(other.pushed).toHaveLength(1);
+        expect(other.last).toEqual([]);
     });
 
     it("the next repository draws bars in its file open beside the active editor, without a focus or an edit", async () => {

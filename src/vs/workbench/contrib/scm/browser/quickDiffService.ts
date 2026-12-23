@@ -36,8 +36,8 @@ export interface IQuickDiffEditor {
 
 export interface IQuickDiffEditorSource {
     getActiveEditor(): IQuickDiffEditor | null;
-    /** Every open one, the active included. */
-    getEditors(): readonly IQuickDiffEditor[];
+    /** The shown one of every group, the active included. */
+    getVisibleEditors(): readonly IQuickDiffEditor[];
     onActiveEditorChanged(listener: (editor: IQuickDiffEditor | null) => void): IDisposable;
 }
 
@@ -56,7 +56,7 @@ export const QuickDiffServiceDIToken = token<QuickDiffService>("QuickDiffService
 
 /**
  * Diffs the buffer (not the file on disk) against the git version on every edit — counterpart of
- * `quickDiffModel.ts`. Inactive tabs keep their last set and recompute when reactivated.
+ * `quickDiffModel.ts`. Hidden tabs keep their last set and recompute when shown.
  */
 export class QuickDiffService extends Disposable {
     public static dependencies = [
@@ -77,7 +77,8 @@ export class QuickDiffService extends Disposable {
     private activeContentSubscription: IDisposable | null = null;
     private activeModeSubscription: IDisposable | null = null;
     private debounceTimer: ReturnType<typeof setTimeout> | undefined;
-    private readonly latest = new LatestRequest();
+    /** Per editor: the groups are recomputed side by side. */
+    private readonly latest = new WeakMap<IQuickDiffEditor, LatestRequest>();
 
     public constructor(
         private readonly editorSource: IQuickDiffEditorSource,
@@ -98,32 +99,27 @@ export class QuickDiffService extends Disposable {
         this.register(
             this.providers.onDidFilesChange(() => {
                 this.originals = new Map();
-                void this.refresh(this.editorSource.getActiveEditor());
+                this.refreshVisible();
             }),
         );
         // The SCM extension usually activates after the first file is opened —
         // without this subscription bars would not appear until the next edit.
         this.register(
-            this.providers.onDidChangeFileSystemProviderRegistrations(({ scheme, added }) => {
+            this.providers.onDidChangeFileSystemProviderRegistrations(({ scheme }) => {
                 if (scheme !== "git") return;
                 this.originals = new Map();
-                // The repository is gone, and only the active editor is recomputed below: another group's
-                // visible file would keep its bars.
-                if (!added) {
-                    for (const editor of this.editorSource.getEditors()) editor.setGutterChangeDecorations([]);
-                }
-                void this.refresh(this.editorSource.getActiveEditor());
+                this.refreshVisible();
             }),
         );
         this.register(
             this.configurationService.onDidChangeConfiguration((event) => {
                 if (!event.affectsConfiguration("git")) return;
-                void this.refresh(this.editorSource.getActiveEditor());
+                this.refreshVisible();
             }),
         );
         this.register(
             this.themeService.onThemeChange(() => {
-                void this.refresh(this.editorSource.getActiveEditor());
+                this.refreshVisible();
             }),
         );
         this.register({
@@ -160,10 +156,16 @@ export class QuickDiffService extends Disposable {
         }, this.debounceMs(editor));
     }
 
+    private refreshVisible(): void {
+        for (const editor of this.editorSource.getVisibleEditors()) void this.refresh(editor);
+    }
+
     /** A disabled setting or a missing original clears the bars — otherwise the previous set would remain. */
     private async refresh(editor: IQuickDiffEditor | null): Promise<void> {
         if (editor === null) return;
-        const ticket = this.latest.start();
+        let latest = this.latest.get(editor);
+        if (latest === undefined) this.latest.set(editor, (latest = new LatestRequest()));
+        const ticket = latest.start();
 
         if (!this.isEnabled(editor) || editor.isTooLargeForTokenization) {
             editor.setGutterChangeDecorations([]);
