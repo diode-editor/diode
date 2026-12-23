@@ -1,21 +1,17 @@
 import * as path from "node:path";
 
 import { Uri } from "../vs/base/common/uri.ts";
+import { curatedConfigInjection } from "../vs/diode/curatedConfigInjection.ts";
 import type { ILanguageService } from "../vs/editor/common/languages/iLanguageService.ts";
-import {
-    ConfigurationRegistry,
-    type IConfigurationPropertySchema,
-} from "../vs/platform/configuration/common/configurationRegistry.ts";
+import { ConfigurationRegistry } from "../vs/platform/configuration/common/configurationRegistry.ts";
 import { loadConfiguration } from "../vs/platform/configuration/node/configurationService.ts";
 import { resolveUserDataPaths } from "../vs/platform/environment/node/userDataPaths.ts";
 import type { WireMarker } from "../vs/workbench/api/common/wireTypes.ts";
-import type {
-    ExtensionMementoValue,
-    IExtensionStateStore,
-} from "../vs/workbench/services/extensions/node/extensionStateStore.ts";
+import { ExtensionConfigurationContributor } from "../vs/workbench/services/extensions/common/extensionConfigurationContributor.ts";
 import type { IExtensionRegistration } from "../vs/workbench/services/extensions/node/iExtensionEntry.ts";
 
 import { createExtensionTestHarness, type IExtensionHarness } from "./ExtensionTestHarness.ts";
+import { memoryExtensionState } from "./memoryExtensionState.ts";
 import { createTempWorkspace } from "./TempWorkspace.ts";
 
 /** A `.code-workspace` window over real files: every folder has its own `.diode/settings.json`. */
@@ -43,23 +39,7 @@ export interface IFoldersWindowOptions {
     readonly userSettings?: Readonly<Record<string, unknown>>;
 }
 
-/** Kept between the processes of the window, as the app keeps it. */
-function memoryStateStore(): IExtensionStateStore {
-    const values = new Map<string, ExtensionMementoValue>();
-    const keyOf = (id: string, shared: boolean): string => `${String(shared)}/${id}`;
-    return {
-        get: (id, shared) => values.get(keyOf(id, shared)) ?? {},
-        set: (id, shared, value) => {
-            values.set(keyOf(id, shared), value);
-        },
-    };
-}
-
 const WORKSPACE_FILE = "w.code-workspace";
-
-interface IConfigurationNode {
-    readonly properties?: Record<string, IConfigurationPropertySchema>;
-}
 
 export async function openFoldersWindow(options: IFoldersWindowOptions): Promise<IFoldersWindow> {
     const { extension } = options;
@@ -71,10 +51,7 @@ export async function openFoldersWindow(options: IFoldersWindowOptions): Promise
         files: { [WORKSPACE_FILE]: "{}", ...options.files },
     });
     const registry = new ConfigurationRegistry();
-    const { configuration } = (extension.manifest as { contributes?: { configuration?: unknown } }).contributes ?? {};
-    for (const node of [configuration ?? []].flat() as IConfigurationNode[]) {
-        registry.registerExtensionConfiguration(extension.id, node.properties ?? {});
-    }
+    new ExtensionConfigurationContributor([extension], registry, (ext) => curatedConfigInjection(ext.id)).apply();
     const paths = (names: readonly string[]) => names.map((name) => repo.path(name));
     const file = repo.path(WORKSPACE_FILE);
     const service = await loadConfiguration(userPaths, undefined, undefined, registry, {
@@ -88,7 +65,7 @@ export async function openFoldersWindow(options: IFoldersWindowOptions): Promise
         extensions: [extension],
         workspaceFolders: paths(options.folders),
         extensionConfigurationService: service,
-        extensionState: memoryStateStore(),
+        extensionState: memoryExtensionState(),
         diagnosticsSink: (_owner, resource, markers) => published.set(resource, markers),
     });
     const uri = (name: string): string => Uri.file(repo.path(name)).toString();

@@ -23,6 +23,13 @@ describe("FolderDiagnostics", () => {
         expect(diagnostics.setFolders(["/ws/a", "/ws/b"])).toEqual([]);
     });
 
+    it("a file closed meanwhile has nothing to hide or to give back", () => {
+        const diagnostics = new FolderDiagnostics<typeof A, string>(["/ws/a", "/ws/b"], []);
+        diagnostics.publish(B, ["b"]);
+        diagnostics.publish(B, []);
+        expect(diagnostics.setFolders(["/ws/a"])).toEqual([]);
+    });
+
     it("a removed nested folder: its files are still in the outer one", () => {
         const diagnostics = new FolderDiagnostics<typeof A, string>(["/ws", "/ws/b"], []);
         diagnostics.publish(B, ["b"]);

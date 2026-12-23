@@ -22,6 +22,10 @@ const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const EXTENSION_DIR = path.join(REPO_ROOT, "extensions/diode-lsp-typescript");
 const SERVER_CLI = require_.resolve("typescript-language-server/lib/cli.mjs");
 const TSSERVER_JS = require_.resolve("typescript/lib/tsserver.js");
+const SERVER_SETTINGS = {
+    "diode.lsp.typescript.serverPath": SERVER_CLI,
+    "diode.lsp.typescript.tsserverPath": TSSERVER_JS,
+};
 
 const LANGUAGE_SERVICE: ILanguageService = {
     ...NULL_LANGUAGE_SERVICE,
@@ -88,8 +92,7 @@ export async function openInTypescriptLsp(
     const service = new InMemoryConfigurationService(
         registry,
         {
-            "diode.lsp.typescript.serverPath": SERVER_CLI,
-            "diode.lsp.typescript.tsserverPath": TSSERVER_JS,
+            ...SERVER_SETTINGS,
             ...settings,
         },
         {},
@@ -132,9 +135,6 @@ export function openTypescriptFolders(
         extension: typescriptLspRegistration(),
         languageService: LANGUAGE_SERVICE,
         activationEvent: "onLanguage:typescript",
-        userSettings: {
-            "diode.lsp.typescript.serverPath": SERVER_CLI,
-            "diode.lsp.typescript.tsserverPath": TSSERVER_JS,
-        },
+        userSettings: SERVER_SETTINGS,
     });
 }

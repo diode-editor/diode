@@ -16,11 +16,10 @@ import {
     until,
     whenServerReady,
 } from "../../../../../TestUtils/JsonLanguageFeaturesHarness.ts";
+import { memoryExtensionState } from "../../../../../TestUtils/memoryExtensionState.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import type { IWireLanguageStatusItem } from "../../../api/common/wireTypes.ts";
-
-import type { ExtensionMementoValue, IExtensionStateStore } from "./extensionStateStore.ts";
 
 // Syntax and schema validation of the built-in JSON language features, schemas from http(s) and their trust.
 
@@ -28,15 +27,6 @@ const SCHEMA = JSON.stringify({ type: "object", properties: { semi: { type: "boo
 const ETAG = '"v1"';
 /** Trust is checked before any request: the host never resolves. */
 const UNTRUSTED_SCHEMA = "http://schemas.example.invalid/schema.json";
-
-/** The state file of a real session, in memory. */
-function memoryExtensionState(): IExtensionStateStore {
-    const state = new Map<string, ExtensionMementoValue>();
-    return {
-        get: (extensionId, shared) => state.get(`${extensionId}/${String(shared)}`) ?? {},
-        set: (extensionId, shared, value) => state.set(`${extensionId}/${String(shared)}`, value),
-    };
-}
 
 describe("ExtensionHost — built-in JSON language features: validation", () => {
     let json: IJsonDocument | undefined;

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 
 import { MAVEN_ID, PARENT_POM } from "../../src/TestUtils/mavenFixture.ts";
-import { findTextCell } from "../helpers/frame.ts";
+import { clickMenuItem } from "../helpers/bookmarksFixture.ts";
 
 import { defineScenario, palette } from "./framework.ts";
 
@@ -42,12 +42,10 @@ export default defineScenario({
         await editor.sendKey("Ctrl+A");
         await editor.sendText(join(sampleDir, "services") + sep);
         await editor.sendKey("Enter");
-        const frame = await editor.waitForText((t) => t.includes(ADD), { timeoutMs: 30_000 });
+        await editor.waitForText((t) => t.includes(ADD), { timeoutMs: 30_000 });
         await editor.capture("question");
 
-        const button = findTextCell(frame, ADD);
-        if (button === null) throw new Error(`"${ADD}" is not on the frame`);
-        await editor.click(button.x, button.y);
+        await clickMenuItem(editor, ADD);
         await editor.waitForText((t) => /shop[^]*pom\.xml[^]*services[^]*orders/u.test(t), { timeoutMs: 30_000 });
         await editor.capture("added");
     },

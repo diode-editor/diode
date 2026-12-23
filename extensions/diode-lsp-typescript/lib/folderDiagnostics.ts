@@ -31,7 +31,9 @@ export class FolderDiagnostics<R extends IDiagnosticsResource, D> {
 
     /** What to show of the diagnostics the server published. */
     public publish(resource: R, diagnostics: D[]): D[] {
-        this.latest.set(resource.toString(), { resource, diagnostics });
+        // The server publishes an empty list for a closed file: nothing to hide or to give back.
+        if (diagnostics.length === 0) this.latest.delete(resource.toString());
+        else this.latest.set(resource.toString(), { resource, diagnostics });
         return this.isRemoved(resource) ? [] : diagnostics;
     }
 
