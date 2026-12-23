@@ -5,6 +5,7 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/Tem
 import { TestApp } from "../../../TestUtils/TestApp.ts";
 import { flushMicrotasks, settle } from "../../../TestUtils/timing.ts";
 import { Event } from "../../base/common/event.ts";
+import type { IDisposable } from "../../base/common/lifecycle.ts";
 import { Uri } from "../../base/common/uri.ts";
 import { createTestContainer } from "../../diode/modules/testProfile.ts";
 import type { EditorElement } from "../../editor/browser/editorElement.ts";
@@ -43,6 +44,7 @@ describe("Workbench: live quick diff gutter", () => {
     let modifiedColor: number;
     let editors: IEditorService;
     let themeService: ThemeService;
+    let gitProvider: IDisposable;
 
     beforeEach(async () => {
         ws = createTempWorkspace({ prefix: "diode-quickdiff-", files: { "a.txt": ORIGINAL_TEXT } });
@@ -51,7 +53,7 @@ describe("Workbench: live quick diff gutter", () => {
         const { container, bindApp } = createTestContainer();
 
         const registry = new FileService();
-        registry.registerProvider("git", {
+        gitProvider = registry.registerProvider("git", {
             capabilities: FileSystemProviderCapabilities.Readonly,
             readFile: () => Promise.resolve(new TextEncoder().encode(ORIGINAL_TEXT)),
             onDidChangeFile: Event.None,
@@ -198,5 +200,27 @@ describe("Workbench: live quick diff gutter", () => {
 
         expect(editor!.getText()).toBe(ORIGINAL_TEXT);
         expect(barsOnScreen()).toEqual([]);
+    });
+
+    it("the repository goes: the bars go in every group, not only in the active one", async () => {
+        editors.getActiveEditor()!.viewState.type("X");
+        await settle(300);
+        commands.execute("workbench.action.splitEditor");
+        await settle(300);
+        testApp.render();
+        const bars = (): number =>
+            testApp
+                .querySelectorAll("EditorElement")
+                .map((element) => element as EditorElement)
+                .filter((editor) => {
+                    const x = editor.globalPosition.x + editor.foldControlColumn - 1;
+                    return testApp.backend.getTextAt(new Point(x, editor.globalPosition.y), 1) === BAR_DASHED;
+                }).length;
+        expect(bars()).toBe(2);
+
+        gitProvider.dispose();
+        await settle(0);
+        testApp.render();
+        expect(bars()).toBe(0);
     });
 });
