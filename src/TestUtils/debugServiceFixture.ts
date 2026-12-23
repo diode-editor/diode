@@ -130,6 +130,7 @@ export function createDebugServiceFixture(
         readonly state?: MockStateService;
     } = {},
 ): IDebugServiceFixture {
+    const { folders = [] } = options;
     const contextKeys = new ContextKeyService();
     const state = options.state ?? mockStateService();
     const shown: INotificationMessage[] = [];
@@ -144,7 +145,7 @@ export function createDebugServiceFixture(
         {},
         options.workspaceLaunch === undefined ? {} : { launch: options.workspaceLaunch },
         options.folderLaunches?.map((launch, i) => ({
-            uri: (options.folders ?? [])[i].uri,
+            uri: folders[i].uri,
             settings: {},
             launch,
         })),
@@ -159,7 +160,7 @@ export function createDebugServiceFixture(
         ran,
         answer: undefined as number | undefined,
         checkboxChecked: false,
-        folders: options.folders ?? [],
+        folders,
         workbenchState: (options.folderLaunches === undefined ? "folder" : "workspace") as WorkbenchState,
         changeFolders: (folders: IWorkspaceFolder[]) => {
             fixture.folders = folders;

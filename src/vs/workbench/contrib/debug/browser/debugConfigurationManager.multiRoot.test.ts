@@ -188,8 +188,24 @@ describe("ConfigurationManager — several folders", () => {
         await configuration.updateValue("launch.version", "0.2.0", "workspaceFolder", uri("a"));
         expect(selected(manager)).toEqual(["b", "Run"]);
 
-        await configuration.updateValue("launch.configurations", [], "workspaceFolder", uri("b"));
+        const renamed: unknown = JSON.parse(launchJson("Renamed"));
+        await configuration.updateValue("launch", renamed, "workspaceFolder", uri("b"));
         expect(selected(manager)).toEqual(["a", "Run"]);
+    });
+
+    it("a stored dynamic configuration is not replaced by the default one after the start", async () => {
+        state.values.set("debug.selectedconfigname", "Generated");
+        state.values.set("debug.selectedtype", "synthetic");
+        const manager = await create(() => {
+            open("a", "b");
+        });
+
+        restored.resolve();
+        await vi.waitFor(() => {
+            expect(manager.selectedConfiguration.type).toBe("synthetic");
+        });
+
+        expect(manager.selectedConfiguration.name).toBe("Generated");
     });
 
     it("the workspace file's configuration stays selected over an edit; it is not taken for the user's", async () => {
@@ -233,7 +249,8 @@ describe("ConfigurationManager — several folders", () => {
         });
         await manager.selectConfiguration(manager.getLaunch(uri("a")), "Only a");
 
-        open("a", "b");
+        lastActive = "b";
+        open("b", "a");
         await applied;
 
         expect(selected(manager)).toEqual(["a", "Only a"]);

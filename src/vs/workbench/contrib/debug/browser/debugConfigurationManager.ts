@@ -126,11 +126,11 @@ export class ConfigurationManager implements IConfigurationManager {
     private selectedLaunch: ILaunch | undefined;
     private selectedType: string | undefined;
     private selectedDynamic = false;
-    /** The selection lost when a folder window became a workspace: the settings are read only after that event. */
+    /** The selection before the folders changed: a folder window that became a workspace reads its settings only later. */
     private lostSelection: ISelection | undefined;
+    // These two are set by the selection in the constructor.
     /** Nothing was stored and nobody has selected since. */
-    private selectedByDefault = false;
-    // Set by the selection in the constructor.
+    private selectedByDefault!: boolean;
     private getSelectedConfig!: () => Promise<IConfig | undefined>;
     private readonly toDispose = new DisposableStore();
     private readonly onDidSelectConfigurationNameEmitter = this.toDispose.add(new Emitter<void>());
@@ -381,7 +381,8 @@ export class ConfigurationManager implements IConfigurationManager {
             this.ports.workspace.onDidChangeWorkspaceFolders(() => {
                 const wanted = this.selectedConfiguration;
                 this.initLaunches();
-                if (!this.selectAgain(wanted)) this.lostSelection = wanted;
+                this.selectAgain(wanted);
+                this.lostSelection = wanted;
             }),
         );
         this.toDispose.add(
@@ -401,7 +402,7 @@ export class ConfigurationManager implements IConfigurationManager {
     }
 
     /** Selects `wanted` if it is still there, else as without a selection. The launches may be new objects. */
-    private selectAgain({ launch: previous, name }: ISelection): boolean {
+    private selectAgain({ launch: previous, name }: ISelection): void {
         const launch = this.launches.find(
             (l) =>
                 // Stryker disable next-line OptionalChaining: equivalent, the constructor has selected a launch
@@ -409,8 +410,8 @@ export class ConfigurationManager implements IConfigurationManager {
                 isSameFolder(l.workspace, previous.workspace) &&
                 l.getConfigurationNames().some((n) => n === name),
         );
-        void this.selectConfiguration(launch, launch && name);
-        return launch !== undefined;
+        // The selected name stays while the launch has it.
+        void this.selectConfiguration(launch);
     }
 
     private initLaunches(): void {
