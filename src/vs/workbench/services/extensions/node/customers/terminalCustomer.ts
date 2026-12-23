@@ -206,7 +206,7 @@ function attachProfileProviders(rpc: HostRpc, profiles: IExtensionTerminalProfil
                     await rpc.request("terminal.createContributedProfile", {
                         id,
                         location: target === "editor" ? 2 : 1,
-                        ...(cwd !== undefined ? { cwd } : {}),
+                        cwd,
                     });
                 }),
             );
