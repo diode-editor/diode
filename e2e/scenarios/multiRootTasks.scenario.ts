@@ -17,7 +17,9 @@ export default defineScenario({
     async run(editor) {
         await editor.waitForText((t) => t.includes("backend"));
         await palette(editor, "Tasks: Run Task");
-        await editor.waitForText((t) => /build a\b[^]*build backend[^]*ship multiRootTasks\.code-workspace/u.test(t));
+        await editor.waitForText((t) =>
+            /build +a\b[^]*build +backend[^]*ship +multiRootTasks\.code-workspace/u.test(t),
+        );
         await editor.capture("run-task-picker");
         await editor.sendKey("ArrowDown");
         await editor.sendKey("Enter");
@@ -27,7 +29,7 @@ export default defineScenario({
         await palette(editor, "Tasks: Configure Task");
         await editor.waitForText((t) => t.includes("Select a task to configure") && t.includes("ship"));
         await editor.sendText("ship");
-        await editor.waitForText((t) => !t.includes("build backend"));
+        await editor.waitForText((t) => !/build +backend/u.test(t));
         await editor.sendKey("Enter");
         // Opened at the task of the workspace file.
         await editor.waitForText((t) => t.includes('"label": "ship"'));
