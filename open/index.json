@@ -8680,5 +8680,20 @@
       "xlarge",
       "log500m"
     ]
+  },
+  {
+    "file": "2026-12-23-181128133dac.json",
+    "generatedAt": "2026-12-23T06:17:07.654Z",
+    "commit": "181128133dac",
+    "binaryVersion": "nightly-1811281",
+    "ci": true,
+    "conditions": "CI, shared runner (GitHub Actions)",
+    "sizes": [
+      "small",
+      "medium",
+      "large",
+      "xlarge",
+      "log500m"
+    ]
   }
 ]
