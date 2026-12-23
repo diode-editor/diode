@@ -120,7 +120,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
             folders,
             ...(configurationFile === undefined ? {} : { configuration: configurationFile }),
         }),
-        getWorkspaceFolder: (uri: Uri) => findWorkspaceFolder(folders, uri) ?? folders.at(0) ?? null,
+        getWorkspaceFolder: (uri: Uri) => findWorkspaceFolder(folders, uri) ?? null,
         getWorkbenchState: () =>
             configurationFile !== undefined ? "workspace" : folders.length === 0 ? "empty" : "folder",
     } as unknown as IWorkspaceContextService;
