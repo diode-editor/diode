@@ -19,6 +19,8 @@ export default defineScenario({
     open: [inWorkspace("shop.code-workspace"), inWorkspace("web", "app.ts"), inWorkspace("api", "server.ts")],
     cols: 120,
     rows: 28,
+    // The TypeScript server does not start on Windows (#1490); e2e turns the extension off there.
+    skipOn: ["win32"],
     prepare() {
         writeFileSync(inWorkspace("shop.code-workspace"), '{ "folders": [{ "path": "web" }] }\n');
         for (const [folder, file, strict] of [
