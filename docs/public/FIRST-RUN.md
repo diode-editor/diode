@@ -26,6 +26,10 @@ untitled workspace and your tabs stay. So does naming several folders on the com
 **File → Save Workspace As...** writes it to a `.code-workspace` file. Leave an untitled workspace and Diode asks whether to
 save it; with `"window.confirmSaveUntitledWorkspace": false` it is discarded without asking.
 
+**File → Close Folder** (**Close Workspace** in a workspace) takes you back to an empty window; your tabs stay. It has no
+shortcut, because VS Code's `Ctrl+K F` opens Search here. **Workspaces: Open Workspace Configuration File** in the command
+palette opens the `.code-workspace` file itself.
+
 With several folders open, lists name the folder of a file (`web • src`), and **Preferences: Open Folder Settings** asks
 which folder's `.diode/settings.json` to open.
 

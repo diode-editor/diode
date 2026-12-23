@@ -31,6 +31,8 @@
 - **Вопрос при уходе из безымянного и `diode a b`** (#1457) — Save / Don't Save / Cancel при выходе и переходе в другую
   папку или воркспейс, `window.confirmSaveUntitledWorkspace`; несколько каталогов в аргументах — безымянный воркспейс
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
+- **Close Workspace и Open Workspace Configuration File** (#1459) — папка или воркспейс закрывается в пустое окно того же
+  процесса ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)).
 - **Подписи «папка • путь» и выбор папки** (#1462) — одна функция подписи на все списки, пикер папки,
   Open Folder Settings (палитра и меню корня), «папка последнего активного файла» для диалогов и относительного ввода
   ([arch/Configuration.md](../arch/Configuration.md#файл-воркспейса-code-workspace)). Строки Quick Open из индекса — #1464,
@@ -83,7 +85,7 @@
 | E    | [#1456](https://github.com/diode-editor/diode/issues/1456) | безымянный воркспейс, Save Workspace As                                          | #1455               |
 | E    | [#1457](https://github.com/diode-editor/diode/issues/1457) | вопрос при выходе, `diode a b` — **сделано**                                     | #1456               |
 | F    | [#1458](https://github.com/diode-editor/diode/issues/1458) | `updateWorkspaceFolders` полностью                                               | #1456               |
-| E    | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File                               | #1457               |
+| E    | [#1459](https://github.com/diode-editor/diode/issues/1459) | Close Workspace, Open Workspace Configuration File — **сделано**                 | #1457               |
 | D    | [#1460](https://github.com/diode-editor/diode/issues/1460) | настройки каждой папки в ядре — **сделано**                                      | #1454               |
 | D, F | [#1461](https://github.com/diode-editor/diode/issues/1461) | `getConfiguration` со scope папки, `inspect`, `update` — **сделано**            | #1460               |
 | C, H | [#1462](https://github.com/diode-editor/diode/issues/1462) | подписи «папка • путь», выбор папки, Open Folder Settings — **сделано**          | #1454               |

@@ -108,6 +108,8 @@
   120000ms` (`e2e/marketplace/checks.ts:529`) — прогон тестов начат («Test run at …» в TEST RESULTS), статус «Java:
   Ready», но дерево TEST стоит на «0/0 23ms», результатов нет. Run 51137496805 (PR #1477, дифф — настройки папок для
   расширений): первый проход зелёный за 18 с, упал перезапуск файла; сценарий `java-test` в том же прогоне зелёный.
+  Повтор: run 51195489251 (PR #1479, дифф — `updateWorkspaceFolders`), оба прохода, дерево на «0/0 62ms»; сценарий
+  `java-test` и та же проверка на Windows зелёные.
   Причина не разобрана. Не в `test-flakes.json` по той же причине, что buf.
 - [x] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
   marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
@@ -294,6 +296,8 @@
   chosen path» падает так же: job `test` на #738 (ран 39623475810, PR меняет только комментарии).
   Третий кейс «New File / New Folder › creates a file next to a clicked file» уронил dry run
   мутаций локально (ветка фазы 3 PreviewEditors, файл не тронут; отдельно зелёный).
+  Четвёртый кейс «create via context menu › New Folder... entry prompts and creates a folder»: `ENOENT` на `stat`
+  созданной папки в полном локальном прогоне связанных тестов (PR #1479); отдельно и в прошлом полном прогоне зелёный.
 - [ ] `workbench.saveConflict.test.ts` › «saves without a prompt when the file was not changed
   externally» изредка роняет vitest необработанным `FileOperationError: ENOENT … lstat …/doc.txt`
   уже после теста: проверка конфликта сохранения дёргает `stat` по каталогу, который тест успел

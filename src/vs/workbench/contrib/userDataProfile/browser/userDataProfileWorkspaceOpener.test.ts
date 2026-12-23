@@ -66,6 +66,9 @@ describe("UserDataProfileWorkspaceOpener", () => {
             openWorkspaceFile: (filePath, c) => {
                 opened.push(["file", filePath, c]);
             },
+            closeWorkspace: () => {
+                opened.push(["close"]);
+            },
         };
         const services = new Map<unknown, unknown>([
             [
@@ -181,12 +184,21 @@ describe("UserDataProfileWorkspaceOpener", () => {
         expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("failed"), expect.any(Error));
     });
 
-    it("the user stays in the untitled workspace — neither a folder nor a file opens", async () => {
+    it("Close Workspace in a named profile — the empty window keeps the profile, no reload", async () => {
+        await opener(await profiles.createNamedProfile("work")).closeWorkspace();
+        await settle();
+
+        expect(opened).toEqual([["close"]]);
+        expect(restarts).toEqual([]);
+    });
+
+    it("the user stays in the untitled workspace — nothing opens nor closes", async () => {
         mayLeave = false;
         const window = opener(profiles.defaultProfile);
 
         await window.setWorkspaceFolder(path.join(ws.dir, "proj"));
         await window.openWorkspaceFile(path.join(ws.dir, "web.code-workspace"), contents);
+        await window.closeWorkspace();
 
         expect(opened).toEqual([]);
         expect(restarts).toEqual([]);

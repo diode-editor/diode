@@ -23,7 +23,8 @@
 - **Мосты**: мутации staging (`diode.git.stage/unstage/clean` — списки uri), семантический диспетчер
   `diode.git.op {op, params}` (не generic-exec: argv собирает расширение), запросы
   `diode.git.query {kind: refs|stashes|remotes}` для пикеров, push-каналы `diode.scm.publishChanges`
-  (+`group`), `diode.scm.publishRepoState`, `diode.scm.publishLog`.
+  (+`group`), `diode.scm.publishRepoState`, `diode.scm.publishLog`. В окне без репозитория расширение шлёт по всем трём
+  `null`: ядро держит последнее присланное, и без этого после смены или закрытия папки оставалась бы прежняя ветка.
 - **Результат операции** — envelope `{ok:true} | {ok:false, kind, message, stderr}` с классификацией по
   stderr: `auth | conflict | dirty-worktree | push-rejected | no-upstream | not-merged | git-error`.
   Реакции — единый хелпер ядра: `auth` → «git не может спросить credentials в фоне — настройте

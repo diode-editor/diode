@@ -255,6 +255,12 @@
         },
         {
             "file": "src/vs/workbench/browser/workbench.fileCreate.test.ts",
+            "test": "Workbench — create via context menu > New Folder... entry prompts and creates a folder",
+            "action": "retry",
+            "note": "ENOENT on stat of menu-folder in a full local run of the related tests (PR #1479, whose diff is updateWorkspaceFolders); green alone and in the previous full run"
+        },
+        {
+            "file": "src/vs/workbench/browser/workbench.fileCreate.test.ts",
             "test": "Workbench — New Untitled File > routes Save on an untitled buffer into Save As and writes the chosen path",
             "action": "retry",
             "note": "expected false to be true on #738"

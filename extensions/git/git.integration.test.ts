@@ -24,6 +24,7 @@ import type { IThemeColorResolver } from "../../src/vs/workbench/api/common/iThe
 import { ColorThemeKind } from "../../src/vs/workbench/api/common/vscodeTypes.ts";
 import { PUBLISH_CHANGES_COMMAND } from "../../src/vs/workbench/contrib/scm/browser/changesService.ts";
 import { GRAPH_ENABLED_COMMAND, PUBLISH_LOG_COMMAND } from "../../src/vs/workbench/contrib/scm/browser/graphService.ts";
+import { PUBLISH_REPO_STATE_COMMAND } from "../../src/vs/workbench/contrib/scm/browser/repoStateService.ts";
 import {
     type IDecorationsService,
     NULL_DECORATIONS_SERVICE,
@@ -763,11 +764,18 @@ describe("builtin git plugin (integration)", () => {
             fileDecorations: fileSpy.service,
             themeColorResolver: makeThemeResolver(),
         });
+        const published: unknown[] = [];
+        const commands = [PUBLISH_CHANGES_COMMAND, PUBLISH_LOG_COMMAND, PUBLISH_REPO_STATE_COMMAND];
+        for (const command of commands) {
+            harness.commandRegistry.register(command, (payload) => published.push([command, payload]));
+        }
 
         // tmpDir is NOT a git repo — activate must resolve without throwing or decorating.
         await registerAndActivate(harness.host, gitRegistration());
         await settle(300);
         expect(fileSpy.latest()).toBeUndefined();
         expect(editorSpy.latestFor("plain.txt")).toBeUndefined();
+        // The core forgets the repository of the folder that was open before.
+        expect(published).toEqual(commands.map((command) => [command, null]));
     });
 });

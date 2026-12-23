@@ -480,11 +480,13 @@
             "workbench.action.openGlobalKeybindingsFile",
             "workbench.action.openSnippets"
         ],
-        "5_close": [
+        "6_close": [
             "workbench.action.files.revert",
-            "workbench.action.closeActiveEditor"
+            "workbench.action.closeActiveEditor",
+            "workbench.action.closeFolder",
+            "workbench.action.closeFolder"
         ],
-        "5_quit": [
+        "z_Exit": [
             "workbench.action.reloadWindow",
             "workbench.action.quit"
         ]

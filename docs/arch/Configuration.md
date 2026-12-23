@@ -147,6 +147,14 @@
   **Отступления:** эталон при закрытии последнего окна на Linux и Windows не спрашивает, а восстанавливает набор при
   старте; у нас `diode` без аргументов открывает пустое окно. Не записался файл — окно остаётся (эталон закрывает).
   Чекбокса «Always discard…» нет.
+- **Close Workspace** (`workbench.action.closeFolder`; в меню File — «Close Folder» или «Close Workspace») — обратный переход в
+  пустое окно того же процесса (`WorkbenchComponent.closeWorkspace`): стор пустого окна, Explorer с его приветствием, слои
+  настроек папок сняты вместе с вотчерами, хост расширений перезапущен. Вкладки остаются, как при Open Folder; профиль —
+  тоже (эталон отдаёт пустому окну профиль того окна, в котором его открыли). Reload Window после этого открывает пустое
+  окно: `relaunchTargets` отвечает пустым списком, и позиционные аргументы запуска отбрасываются. **Отступление:** сочетания нет,
+  `Ctrl+K F` эталона занято поиском.
+- **Open Workspace Configuration File** (`workbench.action.openWorkspaceConfigFile`) — файл воркспейса вкладкой, в том числе
+  безымянного; только при `workbenchState == 'workspace'`.
 - **Мусор** — в фазе `eventually` удаляются безымянные воркспейсы, в файле которых не найти списка `folders` (`isStoredWorkspace`,
   разбор терпимый, как в эталоне). Недописанная правка руками и каталог, где файла ещё нет, остаются: это может быть
   живое окно другого процесса.
@@ -162,8 +170,8 @@
   **Отступление:** `defaultFilePath` эталона берёт сперва каталог самого файла, у нас — корень его папки.
 
 Демо — сценарии `e2e/scenarios/workspaceFile.scenario.ts`, `multiRoot.scenario.ts`, `workspaceFolders.scenario.ts` и
-`untitledWorkspace.scenario.ts`, `leaveUntitledWorkspace.scenario.ts`, настройки папок — `multiRootSettings.scenario.ts`,
-подписи и выбор папки — `multiRootLabels.scenario.ts`.
+`untitledWorkspace.scenario.ts`, `leaveUntitledWorkspace.scenario.ts`, `closeWorkspace.scenario.ts`, настройки папок —
+`multiRootSettings.scenario.ts`, подписи и выбор папки — `multiRootLabels.scenario.ts`.
 
 ### Настройки каждой папки
 
