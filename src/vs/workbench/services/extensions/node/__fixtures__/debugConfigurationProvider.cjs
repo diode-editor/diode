@@ -7,6 +7,8 @@
  * `${command:pickProcess}`. What the provider saw is kept for `test.debug.seen`.
  */
 const seen = [];
+/** The started sessions with their folders. */
+const started = [];
 
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -36,9 +38,13 @@ exports.activate = function activate(context) {
             },
         }),
         vscode.commands.registerCommand("test.debug.pickProcess", () => "4242"),
-        vscode.commands.registerCommand("test.debug.start", (nameOrConfig) =>
-            vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0], nameOrConfig),
+        vscode.commands.registerCommand("test.debug.start", (nameOrConfig, folder = 0) =>
+            vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[folder], nameOrConfig),
         ),
+        vscode.debug.onDidStartDebugSession((session) => {
+            started.push(`${session.name}:${folderName(session.workspaceFolder)}`);
+        }),
+        vscode.commands.registerCommand("test.debug.started", () => started),
         vscode.commands.registerCommand("test.debug.stop", () => vscode.debug.stopDebugging()),
         vscode.commands.registerCommand("test.debug.seen", () => seen.splice(0)),
     );

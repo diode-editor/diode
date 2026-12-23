@@ -39,6 +39,7 @@ import {
 } from "./mockDebug.ts";
 
 export const USER_SETTINGS = Uri.file("/user/settings.json");
+const WORKSPACE_FILE = Uri.file("/web.code-workspace");
 
 /** A launch of the test's own: by default no configurations, no compounds, nothing to open. */
 export function fakeLaunch(launch: Partial<ILaunch> & Pick<ILaunch, "workspace" | "getConfiguration">): ILaunch {
@@ -69,6 +70,8 @@ export interface IDebugServiceFixture {
     checkboxChecked: boolean;
     folders: IWorkspaceFolder[];
     workbenchState: WorkbenchState;
+    /** Add/Remove Folder. */
+    changeFolders(folders: IWorkspaceFolder[]): void;
     /** The tasks the task service knows; `runTask` starts one and gives the way to end it. */
     tasks: ITask[];
     readonly ran: string[];
@@ -122,9 +125,12 @@ export function createDebugServiceFixture(
     options: {
         readonly workspaceLaunch?: unknown;
         readonly folders?: IWorkspaceFolder[];
+        /** The launch.json of each folder: the window is of a `.code-workspace` file with the `workspaceLaunch` block. */
+        readonly folderLaunches?: readonly unknown[];
         readonly state?: MockStateService;
     } = {},
 ): IDebugServiceFixture {
+    const { folders = [] } = options;
     const contextKeys = new ContextKeyService();
     const state = options.state ?? mockStateService();
     const shown: INotificationMessage[] = [];
@@ -132,12 +138,17 @@ export function createDebugServiceFixture(
     const ran: string[] = [];
     const runs = new Map<string, PromiseWithResolvers<ITaskSummary | undefined>>();
     const taskEvents = new Emitter<ITaskEvent>();
-    const foldersChange = new Emitter<void>(); // never fires: the tests keep their folders
+    const foldersChange = new Emitter<void>();
     const textFileSaved = new Emitter<Uri>();
     const configuration = new InMemoryConfigurationService(
         new ConfigurationRegistry([debugConfiguration]),
         {},
         options.workspaceLaunch === undefined ? {} : { launch: options.workspaceLaunch },
+        options.folderLaunches?.map((launch, i) => ({
+            uri: folders[i].uri,
+            settings: {},
+            launch,
+        })),
     );
     let id = 0;
     const fixture = {
@@ -149,8 +160,12 @@ export function createDebugServiceFixture(
         ran,
         answer: undefined as number | undefined,
         checkboxChecked: false,
-        folders: options.folders ?? [],
-        workbenchState: "folder" as WorkbenchState,
+        folders,
+        workbenchState: (options.folderLaunches === undefined ? "folder" : "workspace") as WorkbenchState,
+        changeFolders: (folders: IWorkspaceFolder[]) => {
+            fixture.folders = folders;
+            foldersChange.fire();
+        },
         tasks: [] as ITask[],
         taskExitCode: 0 as number | undefined | "pending",
         markers: [] as IMarker[],
@@ -199,13 +214,19 @@ export function createDebugServiceFixture(
         /* v8 ignore stop */
     };
     const workspace = {
-        getWorkspace: () => ({ id: "w" as never, folders: fixture.folders }),
+        getWorkspace: () => ({
+            id: "w" as never,
+            folders: fixture.folders,
+            configuration: fixture.workbenchState === "workspace" ? WORKSPACE_FILE : undefined,
+        }),
         getWorkbenchState: () => fixture.workbenchState,
         onDidChangeWorkspaceFolders: (listener: () => void) => foldersChange.event(listener),
     };
     const configurationManager: IConfigurationManagerPorts = {
         configuration,
         workspace,
+        history: { getLastActiveWorkspaceRoot: () => fixture.folders.at(0)?.uri },
+        editorsRestored: Promise.resolve(),
         state,
         contextKeys,
         files: {

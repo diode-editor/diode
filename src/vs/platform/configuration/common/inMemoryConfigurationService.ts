@@ -31,6 +31,8 @@ import {
 export interface IInMemoryFolderSettings {
     readonly uri: Uri;
     readonly settings: Record<string, unknown>;
+    /** The contents of its `launch.json`: as in the real service, scopes do not apply to it. */
+    readonly launch?: unknown;
 }
 
 /**
@@ -86,9 +88,12 @@ export class InMemoryConfigurationService implements IConfigurationService {
     }
 
     private folderLayers(): IFolderConfiguration[] {
-        return this.folders.map(({ uri, settings }) => ({
+        return this.folders.map(({ uri, settings, launch }) => ({
             uri,
-            layer: filterWorkspaceSettings(ConfigurationModel.fromRaw(settings), this.scopes, FOLDER_SCOPES).model,
+            layer: ConfigurationModel.merge(
+                filterWorkspaceSettings(ConfigurationModel.fromRaw(settings), this.scopes, FOLDER_SCOPES).model,
+                ConfigurationModel.fromRaw({ launch }),
+            ),
         }));
     }
 

@@ -24,6 +24,8 @@ import { TaskServiceDIToken } from "../../workbench/contrib/tasks/browser/taskSe
 import { ConfigurationResolverServiceDIToken } from "../../workbench/services/configurationResolver/browser/configurationResolverService.ts";
 import { DialogServiceDIToken } from "../../workbench/services/dialogs/browser/dialogService.ts";
 import { EditorServiceDIToken } from "../../workbench/services/editor/common/editorService.ts";
+import { LastActiveWorkspaceRootDIToken } from "../../workbench/services/history/browser/lastActiveWorkspaceRoot.ts";
+import { LifecycleServiceDIToken } from "../../workbench/services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../../workbench/services/notification/browser/notificationService.ts";
 
 /** Upstream opens a configuration at column 4 of its line: past the indentation of a `configurations` entry. */
@@ -34,6 +36,8 @@ export function configurationManagerPorts(container: ServiceAccessor): IConfigur
     return {
         configuration: container.get(IConfigurationServiceDIToken),
         workspace: container.get(IWorkspaceContextServiceDIToken),
+        history: container.get(LastActiveWorkspaceRootDIToken),
+        editorsRestored: container.get(LifecycleServiceDIToken).when("restored"),
         state: container.get(StateServiceDIToken),
         contextKeys: container.get(ContextKeyServiceDIToken),
         files: container.get(IFileServiceDIToken),

@@ -1454,6 +1454,13 @@ describe("DebugSession", () => {
             expect([session.name, session.getLabel(), names]).toEqual(["renamed", "renamed", ["renamed"]]);
         });
 
+        it("the label has no folder for a session without one, whatever the folders of the window", () => {
+            const folder = (name: string, index: number) => ({ uri: Uri.file(`/${name}`), name, index });
+            services.folders = [folder("a", 0), folder("b", 1)];
+
+            expect(newSession().getLabel()).toBe("Launch hello (lldb)");
+        });
+
         it("answers its options", () => {
             const parent = newSession();
             const plain = newSession();

@@ -100,6 +100,8 @@ describe("ConfigurationManager", () => {
                 getWorkbenchState: () => workbenchState,
                 onDidChangeWorkspaceFolders: (listener) => foldersChange.event(listener),
             },
+            history: { getLastActiveWorkspaceRoot: () => folders.at(0)?.uri },
+            editorsRestored: Promise.resolve(),
             state,
             contextKeys,
             files: {
