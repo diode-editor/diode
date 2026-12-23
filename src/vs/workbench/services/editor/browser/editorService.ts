@@ -47,8 +47,6 @@ import {
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
 import { UndoRedoService, UndoRedoServiceDIToken } from "../../../../platform/undoRedo/common/undoRedoService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
-import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { IActivatable } from "../../../browser/iActivatable.ts";
 import { DiffEditorPane2 } from "../../../browser/parts/editor/diffEditorPane2.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
@@ -62,6 +60,10 @@ import {
     type ISaveDialogService,
     NULL_SAVE_DIALOG_SERVICE,
 } from "../../dialogs/browser/fileDialogService.ts";
+import {
+    type ILastActiveWorkspaceRoot,
+    LastActiveWorkspaceRootDIToken,
+} from "../../history/browser/lastActiveWorkspaceRoot.ts";
 import type { IShutdownDirtyItem, IShutdownParticipant } from "../../lifecycle/browser/lifecycleService.ts";
 import { BoundModelReferences } from "../../textfile/common/boundModelReferences.ts";
 import type { SaveParticipant } from "../../textfile/common/iSaveParticipant.ts";
@@ -167,7 +169,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         EditorGroupsServiceDIToken,
         ProductIconServiceDIToken,
         FileDialogServiceDIToken,
-        IWorkspaceContextServiceDIToken,
+        LastActiveWorkspaceRootDIToken,
         LabelServiceDIToken,
     ] as const;
 
@@ -295,7 +297,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         icons: IProductIconService = NERD_FONT_ICONS,
         // Without a host, Save As is cancelled: nothing is written to a path nobody chose.
         private readonly fileDialog: ISaveDialogService = NULL_SAVE_DIALOG_SERVICE,
-        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace"> | null = null,
+        private readonly history: ILastActiveWorkspaceRoot | null = null,
         // Without one, every tab keeps its own name.
         private readonly labels: Pick<ILabelService, "getUriBasenameLabel"> = NO_LABELS,
     ) {
@@ -1314,9 +1316,9 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     }
 
     /**
-     * File: Save As. A file starts from its own path; an untitled buffer from the workspace folder (or cwd without
-     * one) and a suggested name like `Untitled-3.txt`. The dialog itself asks about overwriting an existing file
-     * (upstream's question). The file written; `undefined`: cancelled, or the write failed (logged, not thrown).
+     * File: Save As. A file starts from its own path; an untitled buffer from the workspace folder of the last
+     * active file (or cwd without folders) and a suggested name like `Untitled-3.txt`. The dialog itself asks about
+     * overwriting an existing file (upstream's question). The file written; `undefined`: cancelled, or the write failed (logged, not thrown).
      */
     public saveAs(editor: TextEditorPane): Promise<Uri | undefined> {
         return this.saveAsFrom(
@@ -1326,7 +1328,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
     }
 
     private untitledSeed(name: string): Uri {
-        const folder = this.workspace?.getWorkspace().folders.at(0)?.uri.fsPath ?? process.cwd();
+        const folder = this.history?.getLastActiveWorkspaceRoot()?.fsPath ?? process.cwd();
         return Uri.file(path.join(folder, name));
     }
 

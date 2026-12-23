@@ -1,7 +1,9 @@
 import { Offset } from "@tuidom/core/common/geometryPromitives";
 import { TUIContextMenuEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { EditorTabStripElement } from "@tuidom/elements/editorgroup/editorTabStripElement";
+import { PopupMenuElement } from "@tuidom/elements/menu/popupMenuElement";
 import type { TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
+import { expect } from "vitest";
 
 import type { QuickPickElement } from "../vs/workbench/browser/parts/quickinput/quickPickElement.ts";
 
@@ -40,4 +42,17 @@ export function rightClickTreeRow<T>(tree: TreeViewElement<T>, row: number): voi
             localY: row,
         }),
     );
+}
+
+/** Runs the item of the open context menu from the keyboard. */
+export function activateMenuItem(app: TestApp, label: string): void {
+    const menu = app.querySelector("PopupMenuElement");
+    expect(menu).toBeInstanceOf(PopupMenuElement);
+    const { entries } = menu as PopupMenuElement;
+    const target = entries.findIndex((entry) => entry.type !== "separator" && entry.label === label);
+    for (let i = 0; i < entries.length && (menu as PopupMenuElement).selectedIndex !== target; i++) {
+        app.sendKey("ArrowDown");
+    }
+    expect((menu as PopupMenuElement).selectedIndex).toBe(target);
+    app.sendKey("Enter");
 }

@@ -24,11 +24,13 @@ import {
     UndoRedoServiceDIToken,
     WORKSPACE_UNDO_CONTEXT,
 } from "../../../../platform/undoRedo/common/undoRedoService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
-import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import type { DialogService } from "../../../services/dialogs/browser/dialogService.ts";
 import { DialogServiceDIToken } from "../../../services/dialogs/browser/dialogService.ts";
+import {
+    type ILastActiveWorkspaceRoot,
+    LastActiveWorkspaceRootDIToken,
+} from "../../../services/history/browser/lastActiveWorkspaceRoot.ts";
 import { WorkspaceEditService, WorkspaceEditServiceDIToken } from "../../bulkEdit/browser/workspaceEditService.ts";
 import type { ResourceFileEdit } from "../../bulkEdit/common/workspaceEdit.ts";
 
@@ -86,7 +88,7 @@ export class FileOperationsService {
         QuickInputServiceDIToken,
         KeybindingRegistryDIToken,
         ContextKeyServiceDIToken,
-        IWorkspaceContextServiceDIToken,
+        LastActiveWorkspaceRootDIToken,
         IFileServiceDIToken,
         IEnvironmentServiceDIToken,
     ] as const;
@@ -102,7 +104,7 @@ export class FileOperationsService {
         private readonly inputPrompt: IExplorerInputPrompt,
         private readonly keybindings: KeybindingRegistry,
         private readonly contextKeys: ContextKeyService,
-        private readonly workspaceContext: IWorkspaceContextService,
+        private readonly history: ILastActiveWorkspaceRoot,
         private readonly files: IFileService,
         private readonly environment: IEnvironmentService,
     ) {}
@@ -323,7 +325,10 @@ export class FileOperationsService {
         await this.explorer.revealPath(resolved);
     }
 
-    /** A leading `~` is the home directory; the base is the workspace root (or cwd without one); `null` for empty input. */
+    /**
+     * A leading `~` is the home directory; the base is the workspace folder of the last active file (or cwd without
+     * folders); `null` for empty input.
+     */
     public resolveInputPath(value: string): string | null {
         const trimmed = value.trim();
         if (trimmed === "") return null;
@@ -331,14 +336,6 @@ export class FileOperationsService {
             trimmed === "~" || trimmed.startsWith("~/")
                 ? path.join(this.environment.userHome, trimmed.slice(1))
                 : trimmed;
-        return path.resolve(this.workspaceRoot(), expanded);
-    }
-
-    /**
-     * `folders.at(0)` narrows to a single folder; with several, upstream resolves input against the
-     * active editor's folder (stage F in docs/TODO/MultiRoot.md).
-     */
-    private workspaceRoot(): string {
-        return this.workspaceContext.getWorkspace().folders.at(0)?.uri.fsPath ?? process.cwd();
+        return path.resolve(this.history.getLastActiveWorkspaceRoot()?.fsPath ?? process.cwd(), expanded);
     }
 }

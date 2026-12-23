@@ -4,11 +4,9 @@
 // (upstream `openBreakpointSource`: the line in the active group, or beside it, as a jump for Go Back) and a loaded
 // script's file (upstream `Source.openInEditor`).
 
-import * as nodePath from "node:path";
-
+import { getPathLabel, type IRelativePathProvider } from "../../../../base/common/labels.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import { type IFileService, IFileServiceDIToken } from "../../../../platform/files/common/files.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { openUriAtPosition } from "../../../services/editor/browser/openUriAtPosition.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../../services/editor/common/editorService.ts";
@@ -29,14 +27,11 @@ export class BreakpointSources implements IBreakpointSources {
         private readonly editors: IEditorService,
         private readonly jumps: IJumpRecorder,
         private readonly files: Pick<IFileService, "readFile">,
-        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspaceFolder">,
+        private readonly workspace: IRelativePathProvider,
     ) {}
 
     public uriLabel(uri: Uri): string {
-        if (uri.scheme !== "file") return uri.toString();
-        const folder = this.workspace.getWorkspaceFolder(uri);
-        if (folder === null) return uri.fsPath;
-        return nodePath.relative(folder.uri.fsPath, uri.fsPath).split(nodePath.sep).join("/");
+        return uri.scheme === "file" ? getPathLabel(uri, this.workspace) : uri.toString();
     }
 
     public async readLines(uri: Uri): Promise<readonly string[]> {

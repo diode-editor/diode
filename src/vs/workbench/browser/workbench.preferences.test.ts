@@ -201,7 +201,12 @@ describe("Workbench — Preferences commands", () => {
                 "workbench.action.openFolderSettingsFile",
             ]);
 
-            await h.commands.execute("workbench.action.openFolderSettingsFile");
+            // Asks even about the only folder, as upstream.
+            const done = h.commands.execute("workbench.action.openFolderSettingsFile");
+            h.testApp.render();
+            expect(h.testApp.backend.screenToString()).toContain("Select workspace folder");
+            h.testApp.sendKey("Enter");
+            await done;
 
             expect(fs.readFileSync(ws.path(".diode/settings.json"), "utf-8")).toBe("{}\n");
             expect(h.activeEditor().absoluteFilePath).toBe(path.resolve(ws.path(".diode/settings.json")));

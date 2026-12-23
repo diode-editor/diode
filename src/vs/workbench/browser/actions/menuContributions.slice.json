@@ -6,6 +6,8 @@
             "removeRootFolder",
             "openEditors.closeAll",
             "openEditors.closeEditor",
+            "_workbench.action.openFolderSettings",
+            "_workbench.pickWorkspaceFolder",
             "workbench.action.quickOpenPreviousEditor",
             "workbench.action.quickOpenNavigateNextInFilePicker",
             "workbench.action.quickOpenNavigatePreviousInFilePicker",
@@ -322,6 +324,7 @@
         ],
         "2_workspace": [
             "addRootFolder",
+            "_workbench.action.openFolderSettings",
             "removeRootFolder"
         ],
         "3_compare": [

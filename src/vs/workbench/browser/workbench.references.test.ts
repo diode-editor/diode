@@ -204,7 +204,7 @@ describe("Workbench — Find All References end-to-end", () => {
         await h.awaitResults();
 
         const list = h.referenceList();
-        list.setCursorTo("ref:defs.ts:0");
+        list.setCursorTo(`ref:${Uri.file(ws!.path("defs.ts")).toString()}:0`);
         list.dispatchEvent(new TUIKeyboardEvent("keypress", { key: "Enter" }));
         await settle(0);
 

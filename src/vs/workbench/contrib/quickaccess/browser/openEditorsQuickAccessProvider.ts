@@ -1,14 +1,12 @@
-import * as nodePath from "node:path";
-
 import type { PreparedQuery } from "../../../../base/common/fuzzySearch.ts";
 import { fuzzyMatchPrepared, prepareQuery } from "../../../../base/common/fuzzySearch.ts";
+import { getDirectoryLabel, type IRelativePathProvider } from "../../../../base/common/labels.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
     type IProductIconService,
     NERD_FONT_ICONS,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
 import { BASENAME_BONUS } from "../../../services/search/common/fileSearch.ts";
@@ -34,7 +32,7 @@ const MODIFIED_MARKER = "●";
 interface OpenEditorEntry {
     readonly pane: IEditorPane;
     readonly label: string;
-    /** `""` for the root or a non-file. */
+    /** `""` for the root of the only folder or a non-file. */
     readonly description: string;
 }
 
@@ -57,7 +55,7 @@ export class OpenEditorsQuickAccessProvider implements IQuickAccessProvider {
 
     public constructor(
         private readonly editors: IOpenEditorsSource,
-        private readonly workspace: IWorkspaceContextService,
+        private readonly workspace: IRelativePathProvider,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {}
 
@@ -90,18 +88,10 @@ export class OpenEditorsQuickAccessProvider implements IQuickAccessProvider {
         return { pane, label: this.editors.displayName(pane), description: this.directoryOf(pane) };
     }
 
-    /** A file outside the root, or a workspace without a root, gets an absolute path: `../../..` reads worse. */
     private directoryOf(pane: IEditorPane): string {
         // Gate on the scheme, not on an empty path: fsPath of a non-file scheme (untitled,
         // output, a diff side) returns garbage rather than throwing.
-        if (pane.uri.scheme !== "file") return "";
-
-        const directory = nodePath.dirname(pane.uri.fsPath);
-        // `null` both for an empty window and for a file outside the folders — no `../` check needed.
-        const folder = this.workspace.getWorkspaceFolder(pane.uri);
-        if (folder === null) return directory;
-        const relative = nodePath.relative(folder.uri.fsPath, directory);
-        return relative.split(nodePath.sep).join("/");
+        return pane.uri.scheme === "file" ? getDirectoryLabel(pane.uri, this.workspace) : "";
     }
 
     private buildItem(match: MatchedEntry): QuickAccessItem {

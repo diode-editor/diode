@@ -4,10 +4,13 @@ import { FileOperation, type IFileService, IFileServiceDIToken } from "../../../
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IStateDescriptor, IStateService } from "../../../../platform/state/common/iStateService.ts";
 import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
+import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { IWorkbenchContribution } from "../../../common/iWorkbenchContribution.ts";
 import { movedResource } from "../../editor/browser/editorService.ts";
 
 import { HistoryEditorSourceDIToken, type IHistoryEditorSource } from "./historyService.ts";
+import type { ILastActiveWorkspaceRoot } from "./lastActiveWorkspaceRoot.ts";
 
 /** Upstream `HistoryService.MAX_HISTORY_ITEMS`. */
 export const MAX_HISTORY_ITEMS = 200;
@@ -27,8 +30,13 @@ export const EditorHistoryServiceDIToken = token<EditorHistoryService>("EditorHi
  * Back/Forward stack ({@link HistoryService}). Only `file:` resources: untitled buffers and
  * virtual documents are not reopenable from Quick Open. Closing a tab keeps the entry.
  */
-export class EditorHistoryService extends Disposable implements IWorkbenchContribution {
-    public static dependencies = [HistoryEditorSourceDIToken, IFileServiceDIToken, StateServiceDIToken] as const;
+export class EditorHistoryService extends Disposable implements IWorkbenchContribution, ILastActiveWorkspaceRoot {
+    public static dependencies = [
+        HistoryEditorSourceDIToken,
+        IFileServiceDIToken,
+        StateServiceDIToken,
+        IWorkspaceContextServiceDIToken,
+    ] as const;
 
     // Stryker disable next-line ArrayDeclaration: equivalent — the constructor's load() overwrites it before anyone reads it
     private entries: Uri[] = [];
@@ -37,6 +45,7 @@ export class EditorHistoryService extends Disposable implements IWorkbenchContri
         private readonly source: Pick<IHistoryEditorSource, "getActiveEditor" | "onActiveEditorChanged">,
         private readonly fileService: Pick<IFileService, "exists" | "onDidRunOperation" | "onDidFilesChange">,
         private readonly state: Pick<IStateService, "get" | "store" | "onDidOpenWorkspace">,
+        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspace" | "getWorkspaceFolder">,
     ) {
         super();
         this.load();
@@ -71,6 +80,15 @@ export class EditorHistoryService extends Disposable implements IWorkbenchContri
     /** Most recent first. */
     public getHistory(): readonly Uri[] {
         return [...this.entries];
+    }
+
+    /** Upstream `HistoryService.getLastActiveWorkspaceRoot`: files outside the folders do not count. */
+    public getLastActiveWorkspaceRoot(): Uri | undefined {
+        for (const entry of this.entries) {
+            const folder = this.workspace.getWorkspaceFolder(entry);
+            if (folder !== null) return folder.uri;
+        }
+        return this.workspace.getWorkspace().folders.at(0)?.uri;
     }
 
     /**

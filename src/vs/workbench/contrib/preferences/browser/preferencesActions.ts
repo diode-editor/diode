@@ -1,5 +1,6 @@
 import { Uri } from "../../../../base/common/uri.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
+import { HIDDEN_FROM_PALETTE } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -16,6 +17,8 @@ import {
     parseKeybinding,
 } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { explorerIsRoot, explorerPathArg } from "../../../browser/actions/menuContexts.ts";
+import { pickWorkspaceFolder } from "../../../browser/actions/workspaceCommands.ts";
 import type { EditorGroup } from "../../../services/editor/browser/editorGroupModel.ts";
 import { KeybindingsEditorServiceDIToken } from "../../../services/keybinding/common/iKeybindingsEditorService.ts";
 
@@ -68,14 +71,18 @@ function openWorkspaceSettingsFile(accessor: ServiceAccessor): Promise<void> {
         accessor.get(CommandRegistryDIToken).execute("workbench.openFile", workspace.configuration.fsPath);
         return Promise.resolve();
     }
-    return openFolderSettingsFile(accessor);
+    // Only a workspace file holds several folders.
+    const folder = workspace.folders.at(0);
+    return folder === undefined ? Promise.resolve() : openSettingsOfFolder(accessor, folder.uri.fsPath);
 }
 
-/** There is nothing to pick a folder from — no multi-root. */
-function openFolderSettingsFile(accessor: ServiceAccessor): Promise<void> {
-    const folder = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace().folders.at(0);
-    if (folder === undefined) return Promise.resolve();
-    return openUserConfigFile(accessor, workspaceSettingsPath(folder.uri.fsPath), "{}\n");
+function openSettingsOfFolder(accessor: ServiceAccessor, folder: string): Promise<void> {
+    return openUserConfigFile(accessor, workspaceSettingsPath(folder), "{}\n");
+}
+
+async function pickAndOpenFolderSettings(accessor: ServiceAccessor): Promise<void> {
+    const folder = await pickWorkspaceFolder(accessor);
+    if (folder !== undefined) await openSettingsOfFolder(accessor, folder.uri.fsPath);
 }
 
 export const openWorkspaceSettingsAction: CommandAction = {
@@ -99,14 +106,36 @@ export const openFolderSettingsAction: CommandAction = {
     title: "Preferences: Open Folder Settings",
     // Upstream: `when: WorkbenchStateContext.isEqualTo('workspace')` on the palette item.
     enablement: "workbenchState == 'workspace'",
-    run: openFolderSettingsFile,
+    run: pickAndOpenFolderSettings,
 };
 
 export const openFolderSettingsFileAction: CommandAction = {
     id: "workbench.action.openFolderSettingsFile",
     title: "Preferences: Open Folder Settings (JSON)",
     enablement: "workbenchState == 'workspace'",
-    run: openFolderSettingsFile,
+    run: pickAndOpenFolderSettings,
+};
+
+/** Upstream's pair of {@link openFolderSettingsAction} for the menu of a workspace folder: the row says which one. */
+export const openExplorerFolderSettingsAction: CommandAction = {
+    id: "_workbench.action.openFolderSettings",
+    title: "Preferences: Open Folder Settings",
+    shortTitle: "Open Folder Settings",
+    menus: [
+        ...HIDDEN_FROM_PALETTE,
+        {
+            menuId: MenuId.ExplorerContext,
+            group: "2_workspace",
+            order: 20,
+            args: explorerPathArg,
+            visible: explorerIsRoot,
+        },
+    ],
+    run(accessor, folder: unknown) {
+        return typeof folder === "string"
+            ? openSettingsOfFolder(accessor, folder)
+            : pickAndOpenFolderSettings(accessor);
+    },
 };
 
 /** Raw keybindings.json is a separate command, as upstream. */
@@ -156,6 +185,7 @@ export const PREFERENCES_ACTIONS: readonly CommandAction[] = [
     openWorkspaceSettingsFileAction,
     openFolderSettingsAction,
     openFolderSettingsFileAction,
+    openExplorerFolderSettingsAction,
     openKeybindingsAction,
     openKeybindingsFileAction,
 ];

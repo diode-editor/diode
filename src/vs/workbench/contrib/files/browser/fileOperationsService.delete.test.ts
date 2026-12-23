@@ -8,7 +8,6 @@ import { CommandRegistry } from "../../../../platform/commands/common/commandReg
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { KeybindingRegistry, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import type { UndoRedoService } from "../../../../platform/undoRedo/common/undoRedoService.ts";
-import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import type { ConfirmDialogOptions } from "../../../browser/parts/dialogs/confirmDialog.ts";
 import type { DialogService } from "../../../services/dialogs/browser/dialogService.ts";
 import type { WorkspaceEditService } from "../../bulkEdit/browser/workspaceEditService.ts";
@@ -62,7 +61,7 @@ function rig(options: { trash?: boolean; confirmDelete?: boolean; directories?: 
         { input: () => Promise.resolve(undefined) },
         keybindings,
         new ContextKeyService(),
-        new WorkspaceContextService(),
+        { getLastActiveWorkspaceRoot: () => undefined },
         diskFileService(),
         createTestEnvironment(),
     );

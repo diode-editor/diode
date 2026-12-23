@@ -1,3 +1,4 @@
+import { getPathLabel, type IRelativePathProvider } from "../../../../base/common/labels.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
 import type { ICoreReference } from "../../../../editor/common/languages/iReferenceSource.ts";
@@ -9,7 +10,7 @@ export interface IReferenceGroup {
     /** The target's resource as the provider named it: it may be off disk (`jdt:`), where a path can't reopen it. */
     readonly uri: string;
     readonly absolutePath: string;
-    /** `/` separators. */
+    /** {@link getPathLabel}: with several workspace folders it starts with the name of one. */
     readonly relPath: string;
     readonly matches: ITextMatch[];
 }
@@ -40,7 +41,7 @@ const MAX_AFTER_CHARS = 256;
 export async function buildReferenceGroups(
     references: readonly ICoreReference[],
     source: IReferenceTextSource,
-    root: string,
+    workspace: IRelativePathProvider,
 ): Promise<IReferenceGroup[]> {
     const groups: IReferenceGroup[] = [];
     for (const [uri, fileReferences] of Map.groupBy(references, (reference) => reference.uri)) {
@@ -51,8 +52,8 @@ export async function buildReferenceGroups(
             .filter((match) => match !== null);
         if (matches.length === 0) continue;
 
-        const absolutePath = Uri.parse(uri).fsPath;
-        groups.push({ uri, absolutePath, relPath: labelFor(absolutePath, root), matches });
+        const resource = Uri.parse(uri);
+        groups.push({ uri, absolutePath: resource.fsPath, relPath: getPathLabel(resource, workspace), matches });
     }
     return groups;
 }
@@ -105,17 +106,4 @@ function capAfter(after: string): string {
     const lead = after.charCodeAt(cut - 1);
     if (lead >= 0xd800 && lead <= 0xdbff) cut--;
     return after.slice(0, cut);
-}
-
-/** Twin of the search panel's `labelFor`: an absolute path would eat the whole width of a narrow sidebar. */
-function labelFor(absolutePath: string, root: string): string {
-    // Empty root means no folder is open (file from the CLI): show the path as is,
-    // otherwise `startsWith("")` would eat the leading slash.
-    const rest = root !== "" && absolutePath.startsWith(root) ? absolutePath.slice(root.length) : null;
-    // A sibling with a common prefix ("/work/project2" with root "/work/project") is not
-    // inside the root: the remainder must start with a separator.
-    // Stryker disable next-line Regex: the branch is taken only when `rest` starts with a separator, so the `^` anchor doesn't affect the result
-    // Stryker disable next-line ConditionalExpression: `rest !== null` is a fast path; without it the regexp would test the string "null", find no separator and fall into the same `absolutePath` branch
-    const rel = rest !== null && /^[/\\]/u.test(rest) ? rest.replace(/^[/\\]+/u, "") : absolutePath;
-    return rel.replace(/\\/gu, "/");
 }

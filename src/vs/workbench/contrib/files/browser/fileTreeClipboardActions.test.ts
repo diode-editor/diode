@@ -44,7 +44,10 @@ describe("buildPasteEdits", () => {
     });
 });
 
-function copyPathRig(selected: string[]): { accessor: Container; written: () => string | undefined } {
+function copyPathRig(
+    selected: string[],
+    folders: string[] = ["/ws"],
+): { accessor: Container; written: () => string | undefined } {
     let written: string | undefined;
     const accessor = new Container();
     // The real `getCommandTargets` over a stubbed selection.
@@ -64,7 +67,9 @@ function copyPathRig(selected: string[]): { accessor: Container; written: () => 
             }) as unknown as IClipboard,
     );
     const workspace = new WorkspaceContextService();
-    workspace.setWorkspaceFolder("/ws");
+    workspace.setWorkspaceFile("/w.code-workspace", {
+        folders: folders.map((folder) => ({ path: folder, name: path.basename(folder) })),
+    });
     accessor.bind(IWorkspaceContextServiceDIToken, () => workspace);
     return { accessor, written: () => written };
 }
@@ -76,6 +81,15 @@ describe("Copy Path / Copy Relative Path — targets", () => {
         expect(rig.written()).toBe("/ws/b.txt\n/ws/src/a.ts");
         await fileCopyRelativePathAction.run(rig.accessor);
         expect(rig.written()).toBe(`b.txt\n${path.join("src", "a.ts")}`);
+    });
+
+    it("several folders: every line from the file's own folder, without its name; absolute outside", async () => {
+        const rig = copyPathRig(
+            ["/ws/src/a.ts", "/api/src/b.ts", "/api/nested/c.ts", "/etc/hosts"],
+            ["/ws", "/api", "/api/nested"],
+        );
+        await fileCopyRelativePathAction.run(rig.accessor);
+        expect(rig.written()).toBe(`${path.join("src", "a.ts")}\n${path.join("src", "b.ts")}\nc.ts\n/etc/hosts`);
     });
 
     it("from the explorer menu: the menu's targets", async () => {

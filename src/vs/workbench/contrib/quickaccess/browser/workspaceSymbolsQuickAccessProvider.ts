@@ -1,8 +1,7 @@
-import * as nodePath from "node:path";
-
 import type { ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { CancellationTokenNone, LatestRequest } from "../../../../base/common/cancellation.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
+import { getPathLabel, type IRelativePathProvider } from "../../../../base/common/labels.ts";
 import { MutableDisposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { comparePositions } from "../../../../editor/common/core/iPosition.ts";
@@ -22,7 +21,6 @@ import {
     NERD_FONT_ICONS,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
@@ -161,7 +159,7 @@ export class WorkspaceSymbolsQuickAccessProvider implements IQuickAccessProvider
         private readonly languageFeatures: Pick<ILanguageFeaturesService, "workspaceSymbolProvider">,
         private readonly editors: Pick<IEditorService, "getActiveEditor" | "openUri">,
         private readonly jumps: IJumpRecorder,
-        private readonly workspace: Pick<IWorkspaceContextService, "getWorkspaceFolder">,
+        private readonly workspace: IRelativePathProvider,
         private readonly opener: IExternalOpener,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {}
@@ -258,10 +256,7 @@ export class WorkspaceSymbolsQuickAccessProvider implements IQuickAccessProvider
 
     /** Upstream `getUriLabel(uri, { relative: true })`: relative to its folder, absolute outside, whole if not a file. */
     private pathOf(uri: Uri): string {
-        if (uri.scheme !== "file") return uri.toString();
-        const folder = this.workspace.getWorkspaceFolder(uri);
-        if (folder === null) return uri.fsPath;
-        return nodePath.relative(folder.uri.fsPath, uri.fsPath).split(nodePath.sep).join("/");
+        return uri.scheme === "file" ? getPathLabel(uri, this.workspace) : uri.toString();
     }
 
     private buildRow({ item, match, containerLabel }: IRankedSymbol): QuickAccessItem {

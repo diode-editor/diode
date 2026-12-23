@@ -69,6 +69,7 @@ function setup(
         icons?: IProductIconService;
         symbols?: Pick<WorkspaceSymbolsQuickAccessProvider, "search" | "cancelSearch">;
         shown?: boolean;
+        folders?: readonly { readonly path: string; readonly name: string }[];
     } = {},
 ): Setup {
     const fileSearch = new FakeFileSearch(options.results ?? []);
@@ -94,7 +95,8 @@ function setup(
     };
     const removeMissing = vi.fn(() => Promise.resolve(false));
     const workspace = new WorkspaceContextService();
-    workspace.setWorkspaceFolder("/root");
+    if (options.folders === undefined) workspace.setWorkspaceFolder("/root");
+    else workspace.setWorkspaceFile("/w.code-workspace", { folders: options.folders });
     const symbols = options.symbols ?? { search: () => undefined, cancelSearch: () => undefined };
     const provider = new FilesQuickAccessProvider(
         fileSearch as unknown as IFileSearchService,
@@ -144,6 +146,25 @@ describe("FilesQuickAccessProvider — editor history", () => {
             expect(item.labelMatchRanges).toEqual([]);
             expect(item.descriptionMatchRanges).toEqual([]);
         }
+    });
+
+    it("several workspace folders: the row names its folder, and a path query highlights past the name", () => {
+        const { provider } = setup({
+            history: ["/root/src/a.ts", "/api/src/a.ts", "/api/a.ts"],
+            folders: [
+                { path: "/root", name: "root" },
+                { path: "/api", name: "server" },
+            ],
+        });
+
+        expect(rows(provider, "")).toEqual(["root • src/a.ts", "server • src/a.ts", "server/a.ts"]);
+        const [item] = provider.getItems("src/a");
+        expect(item.description).toBe("root • src");
+        // The end counts the slash between the description and the name.
+        expect(item.descriptionMatchRanges).toEqual([[7, 11]]);
+        expect(item.labelMatchRanges).toEqual([[0, 1]]);
+        // Typed with a slash, the name of the folder is searched too.
+        expect(rows(provider, "server/a.ts")).toEqual(["server/a.ts", "server • src/a.ts"]);
     });
 
     it("an empty history with an empty query is an empty list", () => {

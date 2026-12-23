@@ -30,6 +30,9 @@ save it; with `"window.confirmSaveUntitledWorkspace": false` it is discarded wit
 shortcut, because VS Code's `Ctrl+K F` opens Search here. **Workspaces: Open Workspace Configuration File** in the command
 palette opens the `.code-workspace` file itself.
 
+With several folders open, lists name the folder of a file (`web • src`), and **Preferences: Open Folder Settings** asks
+which folder's `.diode/settings.json` to open.
+
 `diode --help` lists the rest: `--profile`, `--user-data-dir`, `--log`, extension management
 ([extensions](EXTENSIONS.md)).
 

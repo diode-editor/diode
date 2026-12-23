@@ -42,6 +42,7 @@ const jumps: IJumpRecorder = { jumpAsync: (run) => run() } as IJumpRecorder;
 
 function sources(editors: IEditorService, files: Partial<IFileService> = {}): BreakpointSources {
     return new BreakpointSources(editors, jumps, files as IFileService, {
+        getWorkspace: () => ({ folders: [FOLDER] }),
         getWorkspaceFolder: (uri: Uri) =>
             `${uri.fsPath}/`.startsWith("/w/") ? ({ uri: FOLDER, name: "w", index: 0 } as IWorkspaceFolder) : null,
     });

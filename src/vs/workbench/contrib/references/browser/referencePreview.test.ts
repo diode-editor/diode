@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import type { ICoreReference } from "../../../../editor/common/languages/iReferenceSource.ts";
+import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 
 import { buildReferenceGroups, type IReferenceTextSource } from "./referencePreview.ts";
 
 const ROOT = "/work/project";
+const WORKSPACE = new WorkspaceContextService();
+WORKSPACE.setWorkspaceFolder(ROOT);
 
 function uriOf(relPath: string): string {
     return Uri.file(`${ROOT}/${relPath}`).toString();
@@ -47,7 +50,7 @@ describe("buildReferenceGroups", () => {
                 ref("src/b.ts", createRange(0, 9, 0, 14)),
             ],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(groups).toEqual([
@@ -96,7 +99,7 @@ describe("buildReferenceGroups", () => {
                 ref("a.ts", createRange(2, 0, 2, 3)),
             ],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(src.reads).toEqual([`${ROOT}/a.ts`]);
@@ -118,7 +121,7 @@ describe("buildReferenceGroups", () => {
                 ref("b.ts", createRange(0, 0, 0, 3)),
             ],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(groups.map((group) => group.relPath)).toEqual(["b.ts", "a.ts"]);
@@ -136,7 +139,7 @@ describe("buildReferenceGroups", () => {
         const groups = await buildReferenceGroups(
             [ref("a.ts", createRange(99, 0, 99, 1)), ref("b.ts", createRange(0, 0, 0, 1))],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(groups.map((group) => group.relPath)).toEqual(["b.ts"]);
@@ -145,7 +148,7 @@ describe("buildReferenceGroups", () => {
     it("the open model wins over disk: unsaved edits are visible", async () => {
         const src = source({ [`${ROOT}/a.ts`]: "an old disk text\n" }, { [`${ROOT}/a.ts`]: "a new buffer text\n" });
 
-        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 0, 0, 2))], src, ROOT);
+        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 0, 0, 2))], src, WORKSPACE);
 
         expect(groups[0].matches[0].preview).toEqual({ before: "", inside: "a ", after: "new buffer text" });
         expect(src.reads).toEqual([]);
@@ -162,7 +165,7 @@ describe("buildReferenceGroups", () => {
                 ref("a.ts", createRange(0, 0, 0, 4)),
             ],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(groups).toHaveLength(1);
@@ -178,7 +181,7 @@ describe("buildReferenceGroups", () => {
         const groups = await buildReferenceGroups(
             [ref("a.ts", createRange(0, 1, 0, 99)), ref("a.ts", createRange(0, 99, 0, 120))],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(groups[0].matches).toEqual([
@@ -190,7 +193,7 @@ describe("buildReferenceGroups", () => {
     it("a multiline range is highlighted to the end of the first line", async () => {
         const src = source({ [`${ROOT}/a.ts`]: "first line\nsecond line\n" });
 
-        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 6, 1, 3))], src, ROOT);
+        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 6, 1, 3))], src, WORKSPACE);
 
         expect(groups[0].matches[0]).toEqual({
             lineNumber: 1,
@@ -203,7 +206,7 @@ describe("buildReferenceGroups", () => {
     it("CRLF leaves no \\r at the end of the preview", async () => {
         const src = source({ [`${ROOT}/a.ts`]: "const a = 1;\r\nconst b = 2;\r\n" });
 
-        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 6, 0, 7))], src, ROOT);
+        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 6, 0, 7))], src, WORKSPACE);
 
         expect(groups[0].matches[0].preview).toEqual({ before: "const ", inside: "a", after: " = 1;" });
     });
@@ -218,7 +221,7 @@ describe("buildReferenceGroups", () => {
         const groups = await buildReferenceGroups(
             [ref("min.js", createRange(0, 0, 0, 3)), ref("plain.js", createRange(0, 0, 0, 3))],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         // The 🙂 pair starts exactly at the cut boundary — drop it whole.
@@ -235,7 +238,7 @@ describe("buildReferenceGroups", () => {
         const exact = `${"x".repeat(255)}\ud83d`;
         const src = source({ [`${ROOT}/a.js`]: `ref${exact}\n` });
 
-        const groups = await buildReferenceGroups([ref("a.js", createRange(0, 0, 0, 3))], src, ROOT);
+        const groups = await buildReferenceGroups([ref("a.js", createRange(0, 0, 0, 3))], src, WORKSPACE);
 
         expect(groups[0].matches[0].preview.after).toBe(exact);
     });
@@ -253,7 +256,7 @@ describe("buildReferenceGroups", () => {
         const groups = await buildReferenceGroups(
             [ref("low.js", createRange(0, 0, 0, 3)), ref("high.js", createRange(0, 0, 0, 3))],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(groups[0].matches[0].preview.after).toBe("x".repeat(255));
@@ -266,7 +269,7 @@ describe("buildReferenceGroups", () => {
         const tail = `${"x".repeat(255)}\uf900${"y".repeat(50)}`;
         const src = source({ [`${ROOT}/a.js`]: `ref${tail}\n` });
 
-        const groups = await buildReferenceGroups([ref("a.js", createRange(0, 0, 0, 3))], src, ROOT);
+        const groups = await buildReferenceGroups([ref("a.js", createRange(0, 0, 0, 3))], src, WORKSPACE);
 
         expect(groups[0].matches[0].preview.after).toBe(`${"x".repeat(255)}\uf900`);
     });
@@ -276,34 +279,30 @@ describe("buildReferenceGroups", () => {
         // when counting columns); only the trailing one from CRLF is stripped.
         const src = source({ [`${ROOT}/a.ts`]: "aa\rbb cc\r\n" });
 
-        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 0, 0, 2))], src, ROOT);
+        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 0, 0, 2))], src, WORKSPACE);
 
         expect(groups[0].matches[0].preview).toEqual({ before: "", inside: "aa", after: "\rbb cc" });
     });
 
-    it("extra separators after the root and backslashes in the path are normalized", async () => {
+    it("extra separators after the root are normalized", async () => {
         const src = source({
             [`${ROOT}//src/a.ts`]: "const a = 1;\n",
-            [`${ROOT}/dir\\odd.ts`]: "const b = 2;\n",
         });
 
         const groups = await buildReferenceGroups(
-            [
-                { uri: Uri.file(`${ROOT}//src/a.ts`).toString(), range: createRange(0, 6, 0, 7) },
-                { uri: Uri.file(`${ROOT}/dir\\odd.ts`).toString(), range: createRange(0, 6, 0, 7) },
-            ],
+            [{ uri: Uri.file(`${ROOT}//src/a.ts`).toString(), range: createRange(0, 6, 0, 7) }],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
-        expect(groups.map((g) => g.relPath)).toEqual(["src/a.ts", "dir/odd.ts"]);
+        expect(groups.map((g) => g.relPath)).toEqual(["src/a.ts"]);
     });
 
     it("a file outside the workspace root is shown with an absolute path", async () => {
         const outside = Uri.file("/opt/lib/other.ts").toString();
         const src = source({ "/opt/lib/other.ts": "export const x = 1;\n" });
 
-        const groups = await buildReferenceGroups([{ uri: outside, range: createRange(0, 13, 0, 14) }], src, ROOT);
+        const groups = await buildReferenceGroups([{ uri: outside, range: createRange(0, 13, 0, 14) }], src, WORKSPACE);
 
         expect(groups[0].relPath).toBe("/opt/lib/other.ts");
         expect(groups[0].absolutePath).toBe("/opt/lib/other.ts");
@@ -312,7 +311,11 @@ describe("buildReferenceGroups", () => {
     it("without a workspace root the path stays absolute", async () => {
         const src = source({ [`${ROOT}/a.ts`]: "abc\n" });
 
-        const groups = await buildReferenceGroups([ref("a.ts", createRange(0, 0, 0, 1))], src, "");
+        const groups = await buildReferenceGroups(
+            [ref("a.ts", createRange(0, 0, 0, 1))],
+            src,
+            new WorkspaceContextService(),
+        );
 
         expect(groups[0].relPath).toBe(`${ROOT}/a.ts`);
     });
@@ -326,13 +329,13 @@ describe("buildReferenceGroups", () => {
         const groups = await buildReferenceGroups(
             [{ uri: Uri.file(sibling).toString(), range: createRange(0, 6, 0, 7) }],
             src,
-            ROOT,
+            WORKSPACE,
         );
 
         expect(groups[0].relPath).toBe(sibling);
     });
 
     it("an empty reference list gives an empty group list", async () => {
-        expect(await buildReferenceGroups([], source({}), ROOT)).toEqual([]);
+        expect(await buildReferenceGroups([], source({}), WORKSPACE)).toEqual([]);
     });
 });

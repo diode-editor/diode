@@ -1,8 +1,8 @@
 import * as nodePath from "node:path";
 
 import { onUnexpectedError } from "../../../../../base/common/errors.ts";
+import { getDirectoryLabel, type IRelativePathProvider } from "../../../../../base/common/labels.ts";
 import { token } from "../../../../../platform/instantiation/common/diContainer.ts";
-import type { IWorkspaceContextService } from "../../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import type { QuickInputService } from "../../../../browser/parts/quickinput/quickInputService.ts";
 import { QuickInputServiceDIToken } from "../../../../browser/parts/quickinput/quickInputService.ts";
@@ -46,7 +46,7 @@ export class TerminalLinkQuickpick {
         private readonly quickInput: QuickInputService,
         private readonly links: TerminalLinkService,
         private readonly opener: TerminalLinkOpener,
-        private readonly workspace: IWorkspaceContextService,
+        private readonly workspace: IRelativePathProvider,
     ) {}
 
     /** Resolves when the picker closes; an accepted link opens after that. */
@@ -95,29 +95,22 @@ export class TerminalLinkQuickpick {
     }
 
     /**
-     * Upstream `_generatePicks`: one item per label + directory. Upstream also skips a repeated link text first;
-     * the same text resolves to the same label and directory, so that is the same check.
+     * Upstream `_generatePicks`: one item per label + resource (upstream: + directory, which is the same text for two
+     * workspace folders of one name). Upstream also skips a repeated link text first; the same text resolves to the
+     * same label and resource, so that is the same check.
      */
     private toPicks(links: readonly ITerminalLink[]): ITerminalLinkQuickPickItem[] {
         const labels = new Set<string>();
         const picks: ITerminalLinkQuickPickItem[] = [];
         for (const link of links) {
             const label = nodePath.basename(link.uri.fsPath) + suffixOf(link);
-            const description = this.directoryOf(link);
-            const key = `${label}|${description}`;
+            const description = getDirectoryLabel(link.uri, this.workspace);
+            const key = `${label}|${link.uri.toString()}`;
             if (labels.has(key)) continue;
             labels.add(key);
             picks.push({ label, description, link });
         }
         return picks;
-    }
-
-    /** As Go to File: relative to the workspace folder, absolute outside of one. */
-    private directoryOf(link: ITerminalLink): string {
-        const directory = nodePath.dirname(link.uri.fsPath);
-        const folder = this.workspace.getWorkspaceFolder(link.uri);
-        if (folder === null) return directory;
-        return nodePath.relative(folder.uri.fsPath, directory).split(nodePath.sep).join("/");
     }
 }
 

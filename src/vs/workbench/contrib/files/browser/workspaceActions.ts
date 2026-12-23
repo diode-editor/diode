@@ -1,13 +1,10 @@
-import * as path from "node:path";
-
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { HIDDEN_FROM_PALETTE } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { explorerIsRoot, explorerTargetsArg } from "../../../browser/actions/menuContexts.ts";
-import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
-import type { QuickPickItem } from "../../../common/quickPickItem.ts";
+import { pickWorkspaceFolder } from "../../../browser/actions/workspaceCommands.ts";
 import { FileDialogServiceDIToken } from "../../../services/dialogs/browser/fileDialogService.ts";
 import { WorkspaceEditingServiceDIToken } from "../../../services/workspaces/browser/workspaceEditingService.ts";
 
@@ -52,17 +49,10 @@ export const removeRootFolderPickAction: CommandAction = {
     title: "Workspaces: Remove Folder from Workspace...",
     enablement: HAS_FOLDERS,
     async run(accessor) {
-        // Upstream `_workbench.pickWorkspaceFolder`.
-        const folders = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace().folders;
-        const items = folders.map(
-            ({ name, uri }): QuickPickItem => ({ label: name, description: path.dirname(uri.fsPath) }),
-        );
-        const picked = await accessor
-            .get(QuickInputServiceDIToken)
-            .quickPick({ placeholder: "Select workspace folder", items });
-        if (picked === undefined) return;
-        const folder = folders[items.indexOf(picked)];
-        await accessor.get(WorkspaceEditingServiceDIToken).removeFolders([folder.uri.fsPath]);
+        const folder = await pickWorkspaceFolder(accessor);
+        if (folder !== undefined) {
+            await accessor.get(WorkspaceEditingServiceDIToken).removeFolders([folder.uri.fsPath]);
+        }
     },
 };
 

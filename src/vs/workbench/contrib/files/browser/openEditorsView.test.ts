@@ -301,6 +301,14 @@ describe("OpenEditorsView", () => {
         expect(await texts()).toEqual(["Untitled-1", "a.ts src"]);
     });
 
+    it("a virtual document has no folder, though its uri has a directory", async () => {
+        const group = groups.activeGroup;
+        group.insertPane(new FakePane(`${ROOT}/src/a.ts`, "git"));
+        open(group, "src/b.ts");
+        show();
+        expect(await texts()).toEqual(["a.ts", "b.ts src"]);
+    });
+
     it("explorer.openEditors.visible caps the initial height; the rest scrolls", async () => {
         open(groups.activeGroup, ...Array.from({ length: 12 }, (_, i) => `f${i}.ts`));
         show();

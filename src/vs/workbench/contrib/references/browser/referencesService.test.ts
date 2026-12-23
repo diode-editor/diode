@@ -12,6 +12,7 @@ import type {
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
 import { type IFileService } from "../../../../platform/files/common/files.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
 import type { SidebarService } from "../../../browser/parts/sidebar/sidebarService.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import type { TextFileModelService } from "../../../services/textfile/common/textFileModelService.ts";
@@ -109,8 +110,9 @@ function createService(
 }
 
 function fakeWorkspace(root: string | null = ROOT): IWorkspaceContextService {
-    const folders = root === null ? [] : [{ uri: { fsPath: root }, name: "", index: 0 }];
-    return { getWorkspace: () => ({ id: root, folders }) } as unknown as IWorkspaceContextService;
+    const workspace = new WorkspaceContextService();
+    if (root !== null) workspace.setWorkspaceFolder(root);
+    return workspace;
 }
 
 function fakeProviders(disk: Partial<Record<string, string>>): IFileService {
