@@ -123,6 +123,24 @@ describe("SearchComponent + real ripgrep", () => {
         expect(frame).not.toContain("nci");
     });
 
+    // Adding a nested folder to the workspace must not take away what the same pattern finds without it.
+    it.each(["common", "nci/common"])(
+        "'files to include' %j leads into a nested folder from the outer one: its files are found, under it",
+        async (include) => {
+            const component = make({}, [
+                [ws.dir, "mono"],
+                [ws.path("nci/common"), "inner"],
+            ]);
+            component.toggleQueryDetails(true, false);
+            setInput(component, 1, include);
+            // "common" also matches the file of the outer folder.
+            const summary = include === "common" ? "2 results in 2 files" : "1 results in 1 file";
+            const frame = await search(component, "TopicStreamConsumer", summary);
+            expect(frame).toContain("ydb/TopicStreamConsumer.java");
+            expect(frame).not.toContain("nci/common/ydb");
+        },
+    );
+
     it("`./name/path` searches only there", async () => {
         const component = make({}, [
             [ws.path("common"), "common"],
