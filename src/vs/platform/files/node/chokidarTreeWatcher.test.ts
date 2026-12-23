@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import type { FSWatcher } from "chokidar";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LogEntry } from "../../log/common/iLogService.ts";
 import { LogLevel } from "../../log/common/logLevel.ts";
@@ -15,6 +15,16 @@ import { ChokidarTreeWatcher, isExcluded } from "./chokidarTreeWatcher.ts";
 
 class FakeWatcher extends EventEmitter {
     public closed = 0;
+    /** `add` and `unwatch` after the start. */
+    public readonly calls: string[] = [];
+    public add(target: string): void {
+        this.calls.push(`add ${target}`);
+    }
+
+    public unwatch(target: string): void {
+        this.calls.push(`unwatch ${target}`);
+    }
+
     /** Like real chokidar: an event goes both to named listeners and to 'all'. */
     public fire(event: string, ...args: unknown[]): void {
         this.emit(event, ...args);
@@ -227,6 +237,69 @@ describe("ChokidarTreeWatcher — real chokidar", () => {
 });
 
 describe("ChokidarTreeWatcher — a root that comes and goes", () => {
+    describe("what is asked of chokidar", () => {
+        const ROOT = "/no-such-dir/ws";
+        beforeEach(() => {
+            vi.useFakeTimers();
+        });
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        function watch(root = ROOT, recursive = true) {
+            const watcher = new TestTreeWatcher();
+            const subscription = watcher.watchTree(root, { recursive, excludes: [] }, () => undefined);
+            const [fake] = watcher.created;
+            const raw = (name: string, watchedPath: string) => fake.emit("raw", "rename", name, { watchedPath });
+            return { fake, raw, subscription };
+        }
+
+        it("a deleted root is watched anew once, after a pause", () => {
+            const { fake, raw } = watch();
+            raw("ws", ROOT);
+            raw("ws", ROOT);
+            vi.advanceTimersByTime(99);
+            expect(fake.calls).toEqual([]);
+            vi.advanceTimersByTime(200);
+            expect(fake.calls).toEqual([`unwatch ${ROOT}`, `add ${ROOT}`]);
+        });
+
+        it("other raw events are not a deleted root: another name, another directory, a root still there", () => {
+            const { fake, raw } = watch();
+            raw("a.ts", ROOT);
+            raw("ws", "/no-such-dir");
+            const existing = fs.realpathSync(os.tmpdir());
+            const there = watch(existing);
+            there.raw(path.basename(existing), existing);
+            vi.advanceTimersByTime(1000);
+            expect([...fake.calls, ...there.fake.calls]).toEqual([]);
+        });
+
+        it("a watch closed during the pause stays closed: disposed or failed", () => {
+            const disposed = watch();
+            disposed.raw("ws", ROOT);
+            disposed.subscription.dispose();
+            const failed = watch();
+            failed.raw("ws", ROOT);
+            failed.fake.emit("error", new Error("ENOSPC"));
+            vi.advanceTimersByTime(1000);
+            expect([...disposed.fake.calls, ...failed.fake.calls]).toEqual([]);
+        });
+
+        it("an appeared root is added once more only for a non-recursive watch", () => {
+            const flat = watch(ROOT, false);
+            flat.fake.fire("addDir", `${ROOT}/sub`);
+            flat.fake.fire("unlinkDir", ROOT);
+            expect(flat.fake.calls).toEqual([]);
+            flat.fake.fire("addDir", ROOT);
+            expect(flat.fake.calls).toEqual([`add ${ROOT}`]);
+
+            const deep = watch(ROOT, true);
+            deep.fake.fire("addDir", ROOT);
+            expect(deep.fake.calls).toEqual([]);
+        });
+    });
+
     async function setup(recursive: boolean, rootExists: boolean) {
         const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "diode-tree-root-")));
         const root = path.join(base, "ws");
@@ -252,7 +325,7 @@ describe("ChokidarTreeWatcher — a root that comes and goes", () => {
             subscription.dispose();
             fs.rmSync(base, { recursive: true, force: true });
         };
-        return { base, root, seen, heard, write, subscription, dispose };
+        return { base, root, seen, heard, write, dispose };
     }
 
     it.each([
@@ -290,21 +363,6 @@ describe("ChokidarTreeWatcher — a root that comes and goes", () => {
         },
         40000,
     );
-
-    it("a watch disposed right after its empty root is gone stays closed", async () => {
-        const { root, seen, dispose, subscription } = await setup(true, true);
-        try {
-            fs.rmdirSync(root);
-            await new Promise((resolve) => setTimeout(resolve, 30));
-            subscription.dispose();
-            await new Promise((resolve) => setTimeout(resolve, 200));
-            fs.mkdirSync(root);
-            await new Promise((resolve) => setTimeout(resolve, 300));
-            expect(seen).toEqual([]);
-        } finally {
-            dispose();
-        }
-    });
 
     it.each([true, false])(
         "missing at first: its files are heard once it is there (recursive: %s)",
