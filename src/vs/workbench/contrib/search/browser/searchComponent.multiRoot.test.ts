@@ -335,6 +335,11 @@ describe("SearchComponent: several workspace folders", () => {
             expect(t.count()).toBe("Workspace folder does not exist: nope");
             expect(t.rows()).toEqual([]);
 
+            // The folders of the search before it do not matter any more.
+            t.setFolders([API]);
+            expect(t.count()).toBe("Workspace folder does not exist: nope");
+            t.setFolders([WEB, API]);
+
             t.type(1, "./web");
             expect(t.search.runs).toHaveLength(2);
             expect(t.count()).toBe("Searching…");
@@ -389,6 +394,24 @@ describe("SearchComponent: several workspace folders", () => {
             // Not "No results": the new folder has not been searched.
             expect(t.count()).toBe("");
             expect(t.contextKeys.get("hasSearchResult")).toBe(false);
+        });
+
+        it("a finished search stays finished: its answer is not turned back into a running one", async () => {
+            const t = make([WEB, API]);
+            t.type(0, "foo");
+            t.search.last.emit(match("/w/web/a.ts", 1));
+            t.search.last.finish();
+            await vi.advanceTimersByTimeAsync(0);
+            t.setFolders([API]);
+            expect(t.count()).toBe("No results");
+        });
+
+        it("a running search of the folder that is left goes on", () => {
+            const t = make([WEB, API]);
+            t.type(0, "foo");
+            t.search.last.emit(match("/w/web/a.ts", 1));
+            t.setFolders([API]);
+            expect(t.count()).toBe("Searching…");
         });
 
         it("the next search sees an added folder", () => {

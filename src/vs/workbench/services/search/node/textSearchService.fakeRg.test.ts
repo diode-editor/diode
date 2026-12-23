@@ -213,8 +213,14 @@ describe.skipIf(process.platform === "win32")("TextSearchService: against a fake
             expect(complete.error).toContain("spawn");
         });
 
-        it("no folders: completes at once", async () => {
+        it("no folders or an invalid regex: completes at once, rg is not started", async () => {
             service = new TextSearchService("/no/such/rg");
+            const invalid = { ...QUERY, folder: dir, pattern: "(", isRegExp: true };
+            await expect(service.search([invalid], () => undefined).complete).resolves.toEqual({
+                matchCount: 0,
+                fileCount: 0,
+                limitHit: false,
+            });
             await expect(service.search([], () => undefined).complete).resolves.toEqual({
                 matchCount: 0,
                 fileCount: 0,

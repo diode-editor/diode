@@ -161,7 +161,7 @@ describe("resolveSearchFolders", () => {
         });
 
         it("a folder at the file system root", () => {
-            expect(resolve("", "", folders(["/", "root"], ["/w", "w"]))).toEqual(["/ -w", "/w"]);
+            expect(resolve("", "", folders(["/", "root"], ["/w/x", "x"]))).toEqual(["/ -w/x", "/w/x"]);
         });
     });
 });
