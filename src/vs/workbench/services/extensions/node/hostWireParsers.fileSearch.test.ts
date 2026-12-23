@@ -17,7 +17,7 @@ describe("parseWireFileIndexResult", () => {
 describe("parseWireFileQueryResult", () => {
     it("takes a well-formed result as is", () => {
         const raw = {
-            matches: [{ relativePath: "src/a.ts", score: 3, matchedIndices: [0, 4] }],
+            matches: [{ folder: 1, relativePath: "src/a.ts", score: 3, matchedIndices: [0, 4] }],
             complete: true,
             limitHit: true,
         };
@@ -36,13 +36,14 @@ describe("parseWireFileQueryResult", () => {
         const result = parseWireFileQueryResult({
             matches: [
                 null,
-                { relativePath: 1, score: 1, matchedIndices: [] },
-                { relativePath: "a", score: Number.NaN, matchedIndices: [] },
-                { relativePath: "b", score: 1, matchedIndices: "0" },
-                { relativePath: "ok.ts", score: 2, matchedIndices: [0, "1", 2] },
+                { relativePath: "no-folder", score: 1, matchedIndices: [] },
+                { folder: 0, relativePath: 1, score: 1, matchedIndices: [] },
+                { folder: 0, relativePath: "a", score: Number.NaN, matchedIndices: [] },
+                { folder: 0, relativePath: "b", score: 1, matchedIndices: "0" },
+                { folder: 0, relativePath: "ok.ts", score: 2, matchedIndices: [0, "1", 2] },
             ],
         });
-        expect(result.matches).toEqual([{ relativePath: "ok.ts", score: 2, matchedIndices: [0, 2] }]);
+        expect(result.matches).toEqual([{ folder: 0, relativePath: "ok.ts", score: 2, matchedIndices: [0, 2] }]);
     });
 
     it.each([null, undefined, 1, "x", {}, { matches: {} }])("throws without a matches array: %j", (raw) => {

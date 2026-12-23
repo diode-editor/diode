@@ -1,8 +1,8 @@
 import { matchGlob, splitGlobAware } from "../../../../base/common/glob.ts";
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
-import { findWorkspaceFolder, relativePathInFolder } from "../../../../platform/workspace/common/workspaceFolder.ts";
+import { relativePathInFolder } from "../../../../platform/workspace/common/workspaceFolder.ts";
 
-import { escapeRgGlob } from "./ripgrepArgs.ts";
+import { isNestedFolder, nestedFolderGlobs } from "./nestedFolders.ts";
 import { isRootRelativeSegment, parseSearchFieldGlobs, pathGlobs, rootRelativePath } from "./textSearch.ts";
 
 export interface ISearchedFolder {
@@ -111,7 +111,7 @@ function includesOf(
     // The folder is searched whole already; globs of an outer one would only narrow it.
     if (includes.size === 0) return [];
     for (const outer of selected) {
-        if (!isNested(folder, outer)) continue;
+        if (!isNestedFolder(folder, outer)) continue;
         const outerGlobs = ownGlobs(outer);
         // No globs is everything, the nested folder too.
         if (outerGlobs.length === 0) return [];
@@ -139,14 +139,4 @@ function expandPathBraces(glob: string): string[] {
     if (braces === null) return [glob];
     const [before, after] = [glob.slice(0, braces.index), glob.slice(braces.index + braces[0].length)];
     return braces[1].split(",").flatMap((option) => expandPathBraces(before + option + after));
-}
-
-function isNested(folder: IWorkspaceFolder, outer: IWorkspaceFolder): boolean {
-    return folder !== outer && findWorkspaceFolder([outer], folder.uri) !== undefined;
-}
-
-function nestedFolderGlobs(outer: IWorkspaceFolder, folders: readonly IWorkspaceFolder[]): string[] {
-    return folders
-        .filter((folder) => isNested(folder, outer))
-        .map((folder) => escapeRgGlob(relativePathInFolder(outer, folder.uri)));
 }

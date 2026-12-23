@@ -26,9 +26,7 @@ describe("FileSearchEngine — integration against real project", () => {
         engine = new FileSearchEngine();
         await engine.index({
             cacheKey: "src",
-            folder: SRC,
-            excludes: [],
-            useIgnoreFiles: { local: true, parent: false, global: false },
+            folders: [{ path: SRC, excludes: [], useIgnoreFiles: { local: true, parent: false, global: false } }],
         });
     });
 

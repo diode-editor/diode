@@ -20,7 +20,7 @@ import { FilesQuickAccessProvider } from "./filesQuickAccessProvider.ts";
 import type { IGotoLineEditor } from "./gotoLineQuickAccessProvider.ts";
 import type { ISymbolPickOptions, WorkspaceSymbolsQuickAccessProvider } from "./workspaceSymbolsQuickAccessProvider.ts";
 
-function searchResult(relativePath: string, matchedIndices: number[] = []): FileSearchResult {
+function searchResult(relativePath: string, matchedIndices: readonly number[] = []): FileSearchResult {
     const basename = relativePath.split("/").pop() ?? relativePath;
     return { relativePath, absolutePath: `/root/${relativePath}`, basename, score: 1, matchedIndices };
 }
@@ -285,6 +285,77 @@ describe("FilesQuickAccessProvider — editor history", () => {
         await flushMicrotasks();
         expect(refresh).toHaveBeenCalledWith(true);
         provider.onHide();
+    });
+});
+
+describe("FilesQuickAccessProvider — files of several folders", () => {
+    const folders = [
+        { path: "/web", name: "web" },
+        { path: "/api", name: "server" },
+    ];
+    const inFolder = (
+        folder: number,
+        relativePath: string,
+        matchedIndices: readonly number[] = [],
+    ): FileSearchResult => ({
+        ...searchResult(relativePath, matchedIndices),
+        folderName: folders[folder].name,
+        absolutePath: `${folders[folder].path}/${relativePath}`,
+    });
+
+    it("files of one name are rows of their own, each opens its file", async () => {
+        const { provider, opened } = setup({
+            folders,
+            results: [inFolder(0, "src/index.ts"), inFolder(1, "src/index.ts"), inFolder(1, "index.ts")],
+        });
+
+        const items = await settled(provider, "index");
+        expect(items.map((item) => [item.label, item.description])).toEqual([
+            ["index.ts", "web • src"],
+            ["index.ts", "server • src"],
+            ["index.ts", "server"],
+        ]);
+        for (const item of items) item.accept?.();
+        expect(opened).toEqual(["/web/src/index.ts", "/api/src/index.ts", "/api/index.ts"]);
+    });
+
+    it("the highlight falls on the folder's name, the directory and the file name", async () => {
+        const { provider } = setup({
+            folders,
+            // `web/src/index.ts` by `we sr in`, `web/index.ts` by `we in`
+            results: [inFolder(0, "src/index.ts", [0, 1, 4, 5, 8, 9]), inFolder(0, "index.ts", [0, 1, 4, 5])],
+        });
+
+        const [deep, top] = await settled(provider, "q");
+        // "web • src"
+        expect(deep.descriptionMatchRanges).toEqual([
+            [0, 2],
+            [6, 8],
+        ]);
+        expect(deep.labelMatchRanges).toEqual([[0, 2]]);
+        expect(top.descriptionMatchRanges).toEqual([[0, 2]]);
+        expect(top.labelMatchRanges).toEqual([[0, 2]]);
+    });
+
+    it("a recent file of any folder is not repeated, also when the query names the folder and the directory", async () => {
+        const { provider } = setup({
+            folders,
+            history: ["/web/src/index.ts", "/api/src/index.ts"],
+            results: [inFolder(0, "src/index.ts"), inFolder(1, "src/index.ts"), inFolder(1, "src/other.ts")],
+        });
+
+        expect(await settledRows(provider, "index")).toEqual([
+            "web • src/index.ts",
+            "server • src/index.ts",
+            "server • src/other.ts",
+        ]);
+        const [recent] = await settled(provider, "server/src/index");
+        expect([recent.label, recent.description]).toEqual(["index.ts", "server • src"]);
+        // The slash after the name is the space before the bullet; the last one is between the row's columns.
+        expect(recent.descriptionMatchRanges).toEqual([
+            [0, 7],
+            [9, 13],
+        ]);
     });
 });
 

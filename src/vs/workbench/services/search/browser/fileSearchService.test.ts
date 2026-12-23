@@ -27,6 +27,8 @@ const FOLDER = path.resolve("/work/project");
 interface IWalk {
     readonly request: IFileIndexRequest;
     readonly files: string[];
+    /** The position of the folder {@link files} are in. */
+    folder: number;
     complete: boolean;
     finish(limitHit?: boolean): void;
     fail(): void;
@@ -46,6 +48,7 @@ class FakeProvider implements IFileSearchProvider {
             const walk: IWalk = {
                 request,
                 files: [],
+                folder: 0,
                 complete: false,
                 finish: (limitHit = false) => {
                     walk.complete = true;
@@ -70,7 +73,7 @@ class FakeProvider implements IFileSearchProvider {
             matches: walk.files
                 .filter((f) => f.includes(request.query))
                 .slice(0, request.maxResults)
-                .map((relativePath) => ({ relativePath, score: 1, matchedIndices: [0] })),
+                .map((relativePath) => ({ folder: walk.folder, relativePath, score: 1, matchedIndices: [0] })),
             complete: walk.complete,
             limitHit: false,
         });
@@ -121,9 +124,13 @@ describe("FileSearchService", () => {
             service.createSession();
 
             const { request } = provider.walk(0);
-            expect(request.folder).toBe(FOLDER);
-            expect(request.excludes).toContain("**/out");
-            expect(request.useIgnoreFiles).toEqual({ local: false, parent: false, global: false });
+            expect(request.folders).toHaveLength(1);
+            const [folder] = request.folders;
+            expect(folder.path).toBe(FOLDER);
+            // One folder is not named: its files are matched and shown without the name.
+            expect(folder.name).toBeUndefined();
+            expect(folder.excludes).toContain("**/out");
+            expect(folder.useIgnoreFiles).toEqual({ local: false, parent: false, global: false });
         });
 
         it("the walked folder's own settings apply", () => {
@@ -136,8 +143,8 @@ describe("FileSearchService", () => {
             own.createSession();
 
             const { request } = provider.walk(0);
-            expect(request.excludes).toContain("gen");
-            expect(request.useIgnoreFiles.local).toBe(false);
+            expect(request.folders[0].excludes).toContain("gen");
+            expect(request.folders[0].useIgnoreFiles.local).toBe(false);
             own.dispose();
         });
 
@@ -330,6 +337,115 @@ describe("FileSearchService", () => {
             const next = service.createSession();
             expect(await names(next)).toEqual(["fast.ts"]);
             expect(provider.cleared).not.toContain(provider.walk(1).request.cacheKey);
+        });
+    });
+
+    describe("several folders", () => {
+        const WEB = path.resolve("/work/web");
+        const API = path.resolve("/work/api");
+
+        function open(...folders: [folder: string, name: string][]): void {
+            workspace.setWorkspaceFile(path.resolve("/work/w.code-workspace"), {
+                folders: folders.map(([folder, name]) => ({ path: folder, name })),
+            });
+        }
+
+        it("all are asked for in one request, named, each with its own settings", () => {
+            open([WEB, "web"], [API, "server"]);
+            const own = new FileSearchService(
+                createTestConfigurationService({}, [
+                    { uri: Uri.file(WEB), settings: { "files.exclude": { gen: true } } },
+                    { uri: Uri.file(API), settings: { "search.useIgnoreFiles": false } },
+                ]),
+                workspace,
+            );
+            own.registerProvider(provider);
+            own.createSession();
+
+            const { folders } = provider.walk(0).request;
+            expect(folders).toMatchObject([
+                { path: WEB, name: "web", useIgnoreFiles: { local: true } },
+                { path: API, name: "server", useIgnoreFiles: { local: false } },
+            ]);
+            expect(folders.map(({ excludes }) => excludes.includes("gen"))).toEqual([true, false]);
+            own.dispose();
+        });
+
+        it("a result is in the folder of its match and carries the folder's name", async () => {
+            open([WEB, "web"], [API, "server"]);
+            const session = service.createSession();
+            provider.walk(0).files.push("src/index.ts");
+            provider.walk(0).folder = 1;
+            expect((await session.search("", 50)).results).toMatchObject([
+                { folderName: "server", relativePath: "src/index.ts", absolutePath: path.join(API, "src/index.ts") },
+            ]);
+        });
+
+        it("a nested folder is cut out of the outer one, its special characters escaped", () => {
+            open([WEB, "web"], [path.join(WEB, "packages", "[ui]"), "ui"], [API, "server"]);
+            service.createSession();
+            const own = provider.walk(0).request.folders.map(({ excludes }) => excludes);
+            expect(own[0].at(-1)).toBe("packages/[[]ui[]]");
+            expect(own[0].slice(0, -1)).toEqual(own[1]);
+            expect(own[2]).toEqual(own[1]);
+            // A folder is not nested in itself.
+            expect(own[2]).not.toContain("");
+        });
+
+        it.each<[change: string, () => void]>([
+            [
+                "an added folder",
+                () => {
+                    open([WEB, "web"], [API, "api"], [FOLDER, "project"]);
+                },
+            ],
+            [
+                "a removed folder",
+                () => {
+                    open([WEB, "web"]);
+                },
+            ],
+            [
+                "a renamed folder",
+                () => {
+                    open([WEB, "web"], [API, "server"]);
+                },
+            ],
+            [
+                "another order",
+                () => {
+                    open([API, "api"], [WEB, "web"]);
+                },
+            ],
+        ])("%s: the next session does not answer from the old index", async (_change, change) => {
+            open([WEB, "web"], [API, "api"]);
+            const session = service.createSession();
+            provider.walk(0).files.push("old.ts");
+            provider.walk(0).finish();
+            await session.ready;
+            session.dispose();
+
+            change();
+            const next = service.createSession();
+            provider.walk(1).files.push("new.ts");
+            expect(await names(next)).toEqual(["new.ts"]);
+        });
+
+        it("the excludes of one folder changed: the next session does not answer from the old index", async () => {
+            open([WEB, "web"], [API, "api"]);
+            const settings = createTestConfigurationService({}, [{ uri: Uri.file(API), settings: {} }]);
+            const own = new FileSearchService(settings, workspace);
+            own.registerProvider(provider);
+            const session = own.createSession();
+            provider.walk(0).files.push("old.ts");
+            provider.walk(0).finish();
+            await session.ready;
+
+            await settings.updateValue("search.exclude", { "old.ts": true }, "workspaceFolder", Uri.file(API));
+            const next = own.createSession();
+            provider.walk(1).files.push("new.ts");
+            expect(await names(next)).toEqual(["new.ts"]);
+            own.dispose();
         });
     });
 

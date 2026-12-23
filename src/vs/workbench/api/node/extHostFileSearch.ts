@@ -1,6 +1,10 @@
 import { DisposableStore, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { IUseIgnoreFiles } from "../../common/configuration/excludeSettings.ts";
-import type { IFileIndexRequest, IFileQueryRequest } from "../../services/search/common/fileSearch.ts";
+import type {
+    IFileIndexFolder,
+    IFileIndexRequest,
+    IFileQueryRequest,
+} from "../../services/search/common/fileSearch.ts";
 import { FileSearchEngine } from "../../services/search/node/fileSearchEngine.ts";
 import type { SubprocessRpc } from "../common/extHostProtocol.ts";
 
@@ -30,14 +34,23 @@ export function registerExtHostFileSearch(rpc: SubprocessRpc, engine = new FileS
 export function parseFileIndexRequest(params: unknown): IFileIndexRequest {
     const p = (params ?? {}) as Partial<Record<keyof IFileIndexRequest, unknown>>;
     if (typeof p.cacheKey !== "string") throw new Error("search.fileIndex: cacheKey must be a string");
-    if (typeof p.folder !== "string") throw new Error("search.fileIndex: folder must be a string");
+    if (!Array.isArray(p.folders)) throw new Error("search.fileIndex: folders must be an array");
+    return { cacheKey: p.cacheKey, folders: p.folders.map(parseFileIndexFolder) };
+}
+
+function parseFileIndexFolder(folder: unknown): IFileIndexFolder {
+    const p = (folder ?? {}) as Partial<Record<keyof IFileIndexFolder, unknown>>;
+    if (typeof p.path !== "string") throw new Error("search.fileIndex: folder path must be a string");
+    if (p.name !== undefined && typeof p.name !== "string") {
+        throw new Error("search.fileIndex: folder name must be a string");
+    }
     if (!Array.isArray(p.excludes) || !p.excludes.every((e) => typeof e === "string")) {
         throw new Error("search.fileIndex: excludes must be an array of strings");
     }
     const ignore = (p.useIgnoreFiles ?? {}) as Partial<Record<keyof IUseIgnoreFiles, unknown>>;
     return {
-        cacheKey: p.cacheKey,
-        folder: p.folder,
+        path: p.path,
+        name: p.name,
         excludes: p.excludes,
         useIgnoreFiles: {
             local: ignore.local !== false,

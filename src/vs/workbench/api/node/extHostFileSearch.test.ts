@@ -3,19 +3,23 @@ import { describe, expect, it } from "vitest";
 import { parseFileIndexRequest, parseFileQueryRequest } from "./extHostFileSearch.ts";
 
 describe("extHostFileSearch — request parsers", () => {
-    const valid = {
-        cacheKey: "k",
-        folder: "/ws",
+    const folder = {
+        path: "/ws",
+        name: "web",
         excludes: ["**/out"],
         useIgnoreFiles: { local: false, parent: true, global: true },
     };
+    const valid = { cacheKey: "k", folders: [folder, { ...folder, path: "/api", name: undefined }] };
 
     it("takes a well-formed index request as is", () => {
         expect(parseFileIndexRequest(valid)).toEqual(valid);
     });
 
     it("missing ignore-file flags take upstream defaults", () => {
-        expect(parseFileIndexRequest({ ...valid, useIgnoreFiles: undefined }).useIgnoreFiles).toEqual({
+        expect(
+            parseFileIndexRequest({ ...valid, folders: [{ ...folder, useIgnoreFiles: undefined }] }).folders[0]
+                .useIgnoreFiles,
+        ).toEqual({
             local: true,
             parent: false,
             global: false,
@@ -24,9 +28,11 @@ describe("extHostFileSearch — request parsers", () => {
 
     it.each([
         ["cacheKey", { ...valid, cacheKey: 1 }],
-        ["folder", { ...valid, folder: null }],
-        ["excludes", { ...valid, excludes: "**/out" }],
-        ["excludes", { ...valid, excludes: [1] }],
+        ["folders", { ...valid, folders: undefined }],
+        ["folder path", { ...valid, folders: [folder, null] }],
+        ["folder name", { ...valid, folders: [{ ...folder, name: 1 }] }],
+        ["excludes", { ...valid, folders: [{ ...folder, excludes: "**/out" }] }],
+        ["excludes", { ...valid, folders: [{ ...folder, excludes: [1] }] }],
     ])("rejects an index request with a bad %s", (field, params) => {
         expect(() => parseFileIndexRequest(params)).toThrow(field);
     });

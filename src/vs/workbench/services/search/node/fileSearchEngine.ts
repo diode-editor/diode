@@ -6,6 +6,7 @@ import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { GuardedChildProcess, splitLines } from "../../../../base/node/childProcessGuard.ts";
 import { FileIndex } from "../common/fileIndex.ts";
 import type {
+    IFileIndexFolder,
     IFileIndexRequest,
     IFileIndexResult,
     IFileQueryRequest,
@@ -24,7 +25,8 @@ interface IIndexState {
     readonly done: Promise<IFileIndexResult>;
     complete: boolean;
     limitHit: boolean;
-    walker: GuardedChildProcess | null;
+    /** One rg per folder. */
+    readonly walkers: GuardedChildProcess[];
     notifyTimer: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -35,8 +37,8 @@ export interface IFileSearchEngineOptions {
 }
 
 /**
- * Upstream's `SearchService` of the extension host (`rawSearchService.ts`): `rg --files` per cache
- * key, the result cached until `clearCache`. Runs where it is constructed — in production in the
+ * Upstream's `SearchService` of the extension host (`rawSearchService.ts`): `rg --files` per folder of
+ * a cache key, the result cached until `clearCache`. Runs where it is constructed — in production in the
  * extension host subprocess, so a huge folder costs that process, not the editor's (#1179).
  */
 export class FileSearchEngine extends Disposable implements IFileSearchProvider {
@@ -57,15 +59,19 @@ export class FileSearchEngine extends Disposable implements IFileSearchProvider 
         if (existing !== undefined) return existing.done;
         let finish!: (result: IFileIndexResult) => void;
         const state: IIndexState = {
-            index: new FileIndex(this.capacity),
+            index: new FileIndex(
+                request.folders.map(({ name }) => name),
+                this.capacity,
+            ),
             done: new Promise((resolve) => (finish = resolve)),
             complete: false,
             limitHit: false,
-            walker: null,
+            walkers: [],
             notifyTimer: undefined,
         };
         this.states.set(request.cacheKey, state);
-        this.walk(request, state, () => {
+        const walks = request.folders.map((folder, position) => this.walk(request.cacheKey, folder, position, state));
+        void Promise.all(walks).then(() => {
             if (this.states.get(request.cacheKey) !== state) {
                 // Cleared mid-walk: whoever awaits gets what was there, nobody else hears of it.
                 finish({ limitHit: state.limitHit });
@@ -103,47 +109,53 @@ export class FileSearchEngine extends Disposable implements IFileSearchProvider 
     }
 
     private stop(state: IIndexState): void {
-        // `kill`, not the guard's `dispose`: dispose also silences `onDidEnd`, and `done` would never settle.
-        state.walker?.child.kill();
+        this.killWalkers(state);
         clearTimeout(state.notifyTimer);
         state.notifyTimer = undefined;
+    }
+
+    private killWalkers(state: IIndexState): void {
+        // `kill`, not the guard's `dispose`: dispose also silences `onDidEnd`, and `done` would never settle.
+        for (const walker of state.walkers) walker.child.kill();
     }
 
     /**
      * `rg --files`, like upstream: rg honors ignore files and prunes excluded subtrees before
      * descending into them. Output is parsed as it arrives, so the index grows live.
+     * Never rejects: a folder that cannot be walked adds nothing, the others go on.
      */
-    private walk(request: IFileIndexRequest, state: IIndexState, onEnd: () => void): void {
+    private walk(cacheKey: string, folder: IFileIndexFolder, position: number, state: IIndexState): Promise<void> {
         let child;
         try {
-            child = spawn(this.rgPath(), buildRgFilesArgs(request.excludes, request.useIgnoreFiles), {
-                cwd: request.folder,
+            child = spawn(this.rgPath(), buildRgFilesArgs(folder.excludes, folder.useIgnoreFiles), {
+                cwd: folder.path,
             });
         } catch {
-            // rg failed to load (broken build asset): the index stays empty, the host keeps running.
-            onEnd();
-            return;
+            // rg failed to load (broken build asset), or the folder is a file (ENOTDIR): the host keeps running.
+            return Promise.resolve();
         }
         // End on `close`: stdout may still hold lines after `exit`.
         // Stryker disable next-line StringLiteral: the label only names the process in a guard warning
         const guard = new GuardedChildProcess(child, { label: "rg", waitForStdio: true });
-        state.walker = guard;
+        state.walkers.push(guard);
 
         splitLines(child.stdout, (line) => {
             if (line === "" || state.limitHit) return;
-            if (!state.index.add(line.replaceAll(path.sep, "/"))) {
-                // Like upstream's `isLimitHit`: the rest of the walk is waste.
+            if (!state.index.add(line.replaceAll(path.sep, "/"), position)) {
+                // Like upstream's `isLimitHit`: the rest of the walk is waste, in every folder.
                 state.limitHit = true;
-                child.kill();
+                this.killWalkers(state);
                 return;
             }
-            this.scheduleNotify(request.cacheKey, state);
+            this.scheduleNotify(cacheKey, state);
         });
 
         // The exit code is ignored: 1 means "no files", 2 means rg hit an unreadable directory but
-        // listed the rest; a missing folder (spawn `error`) yields an empty index, not a failure.
-        guard.onDidEnd(() => {
-            onEnd();
+        // listed the rest; a missing folder (spawn `error`) yields no files, not a failure.
+        return new Promise((resolve) => {
+            guard.onDidEnd(() => {
+                resolve();
+            });
         });
     }
 

@@ -31,9 +31,13 @@ describe("FileSearchEngine — walking with rg", () => {
     ): Promise<string[]> {
         const request: IFileIndexRequest = {
             cacheKey: `k${String(nextKey++)}`,
-            folder: options.folder ?? ws.dir,
-            excludes: options.excludes ?? [],
-            useIgnoreFiles: options.useIgnoreFiles ?? DEFAULT_IGNORE,
+            folders: [
+                {
+                    path: options.folder ?? ws.dir,
+                    excludes: options.excludes ?? [],
+                    useIgnoreFiles: options.useIgnoreFiles ?? DEFAULT_IGNORE,
+                },
+            ],
         };
         await engine.index(request);
         const result = await engine.query({ cacheKey: request.cacheKey, query: "", maxResults: 1000 });
@@ -67,6 +71,43 @@ describe("FileSearchEngine — walking with rg", () => {
         expect(await indexed()).toEqual(["a.ts"]);
         ws.writeFile("b.ts", "");
         expect(await indexed()).toEqual(["a.ts", "b.ts"]);
+    });
+
+    describe("several folders", () => {
+        const folder = (name: string, excludes: readonly string[] = [], useIgnoreFiles = DEFAULT_IGNORE) => ({
+            path: ws.path(name),
+            name,
+            excludes,
+            useIgnoreFiles,
+        });
+
+        async function indexedByFolder(folders: IFileIndexRequest["folders"]): Promise<string[]> {
+            await engine.index({ cacheKey: "several", folders });
+            const result = await engine.query({ cacheKey: "several", query: "", maxResults: 1000 });
+            expect(result.complete).toBe(true);
+            return result.matches.map((m) => `${String(m.folder)}:${m.relativePath}`).toSorted();
+        }
+
+        it("one index holds the files of all, each folder by its own excludes and ignore-file flags", async () => {
+            for (const name of ["web", "api"]) {
+                ws.writeFile(`${name}/.gitignore`, "*.log\n");
+                ws.writeFile(`${name}/index.ts`, "");
+                ws.writeFile(`${name}/debug.log`, "");
+                ws.writeFile(`${name}/gen/a.ts`, "");
+            }
+            expect(
+                await indexedByFolder([
+                    folder("web", ["gen"]),
+                    folder("api", [], { local: false, parent: false, global: false }),
+                ]),
+            ).toEqual(["0:.gitignore", "0:index.ts", "1:.gitignore", "1:debug.log", "1:gen/a.ts", "1:index.ts"]);
+        });
+
+        it("a missing folder and one that is a file do not stop the others", async () => {
+            ws.writeFile("file", "");
+            ws.writeFile("api/index.ts", "");
+            expect(await indexedByFolder([folder("gone"), folder("file"), folder("api")])).toEqual(["2:index.ts"]);
+        });
     });
 
     describe("exclusions", () => {

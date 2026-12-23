@@ -4,7 +4,10 @@ import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable, DisposableStore, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
-import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
+import type {
+    IWorkspaceContextService,
+    IWorkspaceFolder,
+} from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import {
     excludeReaderFor,
@@ -13,6 +16,7 @@ import {
 } from "../../../common/configuration/excludeSettings.ts";
 import type {
     FileSearchResult,
+    IFileIndexFolder,
     IFileIndexRequest,
     IFileSearchProvider,
     IFileSearchResults,
@@ -20,6 +24,7 @@ import type {
     IFileSearchSession,
     IRawFileMatch,
 } from "../common/fileSearch.ts";
+import { nestedFolderGlobs } from "../common/nestedFolders.ts";
 
 /** Nothing answers, and nothing will: a failed provider, no folder or no provider. */
 const NO_RESULTS: IFileSearchResults = { results: [], limitHit: false, complete: true };
@@ -30,7 +35,7 @@ interface ICompletedIndex {
     readonly cacheKey: string;
     /** Session order: a walk that ends late must not replace a newer index. */
     readonly order: number;
-    /** Folder, excludes and ignore-file flags: an index of other settings is not a stand-in. */
+    /** Folders with their excludes and ignore-file flags: an index of other ones is not a stand-in. */
     readonly signature: string;
 }
 
@@ -76,18 +81,25 @@ export class FileSearchService extends Disposable implements IFileSearchService 
     }
 
     public createSession(): IFileSearchSession {
-        const folder = this.workspace.getWorkspace().folders.at(0)?.uri;
+        const { folders } = this.workspace.getWorkspace();
         const provider = this.provider;
-        if (folder === undefined || provider === undefined) return new EmptySession();
-        const settings = excludeReaderFor(this.configuration, folder);
+        if (folders.length === 0 || provider === undefined) return new EmptySession();
         const order = this.nextOrder++;
         const request: IFileIndexRequest = {
             cacheKey: `file-search-${String(order)}`,
-            folder: folder.fsPath,
-            excludes: searchExcludeGlobs(settings),
-            useIgnoreFiles: readUseIgnoreFiles(settings),
+            folders: folders.map((folder) => this.toIndexFolder(folder, folders)),
         };
         return new ProviderSession(this, provider, request, order);
+    }
+
+    private toIndexFolder(folder: IWorkspaceFolder, folders: readonly IWorkspaceFolder[]): IFileIndexFolder {
+        const settings = excludeReaderFor(this.configuration, folder.uri);
+        return {
+            path: folder.uri.fsPath,
+            name: folders.length > 1 ? folder.name : undefined,
+            excludes: [...searchExcludeGlobs(settings), ...nestedFolderGlobs(folder, folders)],
+            useIgnoreFiles: readUseIgnoreFiles(settings),
+        };
     }
 
     /** @internal The key a session of these settings answers from, if any walk of them ended. */
@@ -147,7 +159,7 @@ class ProviderSession extends Disposable implements IFileSearchSession {
         order: number,
     ) {
         super();
-        const signature = JSON.stringify([request.folder, request.excludes, request.useIgnoreFiles]);
+        const signature = JSON.stringify(request.folders);
         this.signature = signature;
         this.register(
             service.onDidChangeIndex((cacheKey) => {
@@ -185,7 +197,7 @@ class ProviderSession extends Disposable implements IFileSearchSession {
             if (cacheKey !== own && !result.complete)
                 result = await this.provider.query({ cacheKey: own, query, maxResults });
             return {
-                results: result.matches.map((m) => toResult(this.request.folder, m)),
+                results: result.matches.map((m) => toResult(this.request.folders[m.folder], m)),
                 limitHit: result.limitHit,
                 complete: result.complete,
             };
@@ -200,10 +212,11 @@ class ProviderSession extends Disposable implements IFileSearchSession {
     }
 }
 
-function toResult(folder: string, match: IRawFileMatch): FileSearchResult {
+function toResult(folder: IFileIndexFolder, match: IRawFileMatch): FileSearchResult {
     return {
+        folderName: folder.name,
         relativePath: match.relativePath,
-        absolutePath: path.join(folder, match.relativePath),
+        absolutePath: path.join(folder.path, match.relativePath),
         basename: match.relativePath.slice(match.relativePath.lastIndexOf("/") + 1),
         score: match.score,
         matchedIndices: match.matchedIndices,
