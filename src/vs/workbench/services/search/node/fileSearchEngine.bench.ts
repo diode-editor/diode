@@ -15,7 +15,10 @@ const dir10k = createTempDir("diode-perf-index-10k-");
 generateFileTree(dir10k, { files: 10_000 });
 
 function request(folder: string, cacheKey = "bench"): IFileIndexRequest {
-    return { cacheKey, folder, excludes: [], useIgnoreFiles: { local: true, parent: false, global: false } };
+    return {
+        cacheKey,
+        folders: [{ path: folder, excludes: [], useIgnoreFiles: { local: true, parent: false, global: false } }],
+    };
 }
 
 const searchEngine = new FileSearchEngine();

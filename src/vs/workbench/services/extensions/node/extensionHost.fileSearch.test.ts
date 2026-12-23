@@ -25,9 +25,7 @@ describe("ExtensionHost — file search in the subprocess", () => {
     function request(cacheKey: string): IFileIndexRequest {
         return {
             cacheKey,
-            folder: ws.dir,
-            excludes: [],
-            useIgnoreFiles: { local: true, parent: false, global: false },
+            folders: [{ path: ws.dir, excludes: [], useIgnoreFiles: { local: true, parent: false, global: false } }],
         };
     }
 

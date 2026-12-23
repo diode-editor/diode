@@ -162,7 +162,7 @@
 - **Подпись файла.** Путь относительно папки везде даёт одна функция — `getPathLabel` / `getDirectoryLabel`
   (`base/common/labels.ts`, `getPathLabel` эталона с `relative`): одна папка — `src/index.ts`, несколько —
   `web • src/index.ts`, сам корень — только имя, вне папок — абсолютный путь. На ней Open Editors, пикеры `edt ` и `#`,
-  история Quick Open, References, Breakpoints, ссылки терминала и деревья расширений. Copy Relative Path — от папки
+  Quick Open, References, Breakpoints, ссылки терминала и деревья расширений. Copy Relative Path — от папки
   самого файла, без имени.
 - **Папка без явного выбора** — `getLastActiveWorkspaceRoot()` (`EditorHistoryService`, как в эталоне): папка последнего
   активного файла, иначе первая. От неё начинают диалоги файлов, Save As безымянного и относительный ввод пути. Токен
@@ -207,7 +207,7 @@
 
 Демо для расширений — `multiRootExtensionSettings.scenario.ts`.
 
-**Что ещё читает только первую папку:** поиск (#1463), Quick Open (#1464), задачи (#1465).
+**Что ещё читает только первую папку:** поиск (#1463), задачи (#1465).
 
 ## Слой exclude-настроек
 

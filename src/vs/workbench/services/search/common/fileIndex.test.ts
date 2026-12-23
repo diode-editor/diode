@@ -6,8 +6,8 @@ import { FileIndex } from "./fileIndex.ts";
 import { BASENAME_BONUS } from "./fileSearch.ts";
 
 function indexOf(files: readonly string[], capacity?: number): FileIndex {
-    const index = new FileIndex(capacity);
-    for (const f of files) index.add(f);
+    const index = new FileIndex([undefined], capacity);
+    for (const f of files) index.add(f, 0);
     return index;
 }
 
@@ -20,9 +20,9 @@ describe("FileIndex — search()", () => {
         it("returns all files in insertion order, score 0, no indices", () => {
             const index = indexOf(["alpha.ts", "beta.ts", "gamma.ts"]);
             expect(index.search("", 50)).toEqual([
-                { relativePath: "alpha.ts", score: 0, matchedIndices: [] },
-                { relativePath: "beta.ts", score: 0, matchedIndices: [] },
-                { relativePath: "gamma.ts", score: 0, matchedIndices: [] },
+                { folder: 0, relativePath: "alpha.ts", score: 0, matchedIndices: [] },
+                { folder: 0, relativePath: "beta.ts", score: 0, matchedIndices: [] },
+                { folder: 0, relativePath: "gamma.ts", score: 0, matchedIndices: [] },
             ]);
         });
 
@@ -199,18 +199,47 @@ describe("FileIndex — search()", () => {
     });
 });
 
+describe("FileIndex — several folders", () => {
+    function twoFolders(): FileIndex {
+        const index = new FileIndex(["Web", "api"]);
+        index.add("src/index.ts", 0);
+        index.add("src/index.ts", 1);
+        return index;
+    }
+
+    it("a match names its folder; the path stays relative to it, also without a query", () => {
+        for (const query of ["", "index"]) {
+            expect(
+                twoFolders()
+                    .search(query, 50)
+                    .map((m) => [m.folder, m.relativePath]),
+            ).toEqual([
+                [0, "src/index.ts"],
+                [1, "src/index.ts"],
+            ]);
+        }
+    });
+
+    it("the folder's name is matched before the path, and the indices count it", () => {
+        const matches = twoFolders().search("web/index", 50);
+        // "Web/src/index.ts"
+        expect(matches).toMatchObject([{ folder: 0, matchedIndices: [0, 1, 2, 3, 8, 9, 10, 11, 12] }]);
+        expect(twoFolders().search("index", 50)[0].matchedIndices).toEqual([8, 9, 10, 11, 12]);
+    });
+});
+
 describe("FileIndex — capacity", () => {
     it("an empty index finds nothing", () => {
-        expect(new FileIndex().search("anything", 50)).toEqual([]);
+        expect(new FileIndex([undefined]).search("anything", 50)).toEqual([]);
     });
 
     it("accepts paths up to the capacity, then refuses and reports full", () => {
-        const index = new FileIndex(2);
-        expect(index.add("a.ts")).toBe(true);
+        const index = new FileIndex([undefined], 2);
+        expect(index.add("a.ts", 0)).toBe(true);
         expect(index.isFull).toBe(false);
-        expect(index.add("b.ts")).toBe(true);
+        expect(index.add("b.ts", 0)).toBe(true);
         expect(index.isFull).toBe(true);
-        expect(index.add("c.ts")).toBe(false);
+        expect(index.add("c.ts", 0)).toBe(false);
         expect(index.size).toBe(2);
         expect(paths(index, "")).toEqual(["a.ts", "b.ts"]);
     });
