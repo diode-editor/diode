@@ -1,6 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { flushMicrotasks } from "../../../../../../TestUtils/timing.ts";
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
 import { RpcEndpoint } from "../../../../api/common/rpcEndpoint.ts";
@@ -10,71 +9,68 @@ import { parseWireUpdateWorkspaceFolders } from "../hostWireParsers.ts";
 
 import { WorkspaceFoldersCustomer } from "./workspaceFoldersCustomer.ts";
 
-function attach(withSink: boolean) {
+const METHOD = "workspace.updateWorkspaceFolders";
+const REQUEST: IWireUpdateWorkspaceFolders = {
+    extensionId: "golang.go",
+    index: 1,
+    deleteCount: 2,
+    foldersToAdd: [{ uri: "file:///a", name: "A" }],
+};
+
+function attach(update?: (request: IWireUpdateWorkspaceFolders) => Promise<void>) {
     const [a, b] = createInProcessChannelPair();
-    const warnings: string[] = [];
-    const logger = {
-        trace: () => undefined,
-        debug: () => undefined,
-        info: () => undefined,
-        warn: (message: string) => warnings.push(message),
-        error: () => undefined,
-    } as never;
-    const hostRpc = new RpcEndpoint(a, logger) as unknown as HostRpc;
+    const hostRpc = new RpcEndpoint(a) as unknown as HostRpc;
     const peer = new RpcEndpoint(b);
-    const requests: IWireUpdateWorkspaceFolders[] = [];
-    const customer = new WorkspaceFoldersCustomer(
-        withSink ? { update: (request) => requests.push(request) } : undefined,
-    );
+    const customer = new WorkspaceFoldersCustomer(update && { update });
     const subscription = customer.attach({ rpc: hostRpc } as unknown as IExtensionHostContext);
-    return { peer, requests, warnings, subscription };
+    return { peer, subscription };
 }
 
 describe("WorkspaceFoldersCustomer", () => {
-    it("an extension request reaches the sink", async () => {
-        const { peer, requests } = attach(true);
-        peer.notify("workspace.updateWorkspaceFolders", { extensionId: "golang.go", folders: ["/a", "/b"] });
-        await flushMicrotasks();
-        expect(requests).toEqual([{ extensionId: "golang.go", folders: ["/a", "/b"] }]);
+    it("an extension request reaches the sink and is answered when the sink is done", async () => {
+        const log: unknown[] = [];
+        const { peer } = attach(async (request) => {
+            await Promise.resolve();
+            log.push(request);
+        });
+        await expect(peer.request(METHOD, REQUEST)).resolves.toBeNull();
+        expect(log).toEqual([REQUEST]);
     });
 
-    it("junk and a missing sink crash nothing", async () => {
-        const withSink = attach(true);
-        withSink.peer.notify("workspace.updateWorkspaceFolders", null);
-        await flushMicrotasks();
-        expect(withSink.requests).toEqual([]);
-        expect(withSink.warnings).toEqual([]);
-
-        const bare = attach(false);
-        bare.peer.notify("workspace.updateWorkspaceFolders", { extensionId: null, folders: ["/a"] });
-        await flushMicrotasks();
-        expect(bare.warnings).toEqual([]);
+    it("junk is rejected without the sink; without a sink the request is answered", async () => {
+        const update = vi.fn(() => Promise.resolve());
+        await expect(attach(update).peer.request(METHOD, null)).rejects.toThrow(
+            "workspace.updateWorkspaceFolders: expected {",
+        );
+        expect(update).not.toHaveBeenCalled();
+        await expect(attach().peer.request(METHOD, REQUEST)).resolves.toBeNull();
     });
 
     it("requests are not accepted after unsubscribe", async () => {
-        const { peer, requests, subscription } = attach(true);
+        const { peer, subscription } = attach(() => Promise.resolve());
         subscription.dispose();
-        peer.notify("workspace.updateWorkspaceFolders", { extensionId: null, folders: ["/a"] });
-        await flushMicrotasks();
-        expect(requests).toEqual([]);
+        await expect(peer.request(METHOD, REQUEST)).rejects.toThrow("No handler");
     });
 });
 
 describe("parseWireUpdateWorkspaceFolders", () => {
-    it("paths and extension id; without id — null", () => {
-        expect(parseWireUpdateWorkspaceFolders({ extensionId: "x", folders: ["/a"] })).toEqual({
-            extensionId: "x",
-            folders: ["/a"],
-        });
-        expect(parseWireUpdateWorkspaceFolders({ extensionId: 5, folders: [] })).toEqual({
+    it("the request as sent; an extension id that is not a string is null", () => {
+        expect(parseWireUpdateWorkspaceFolders(REQUEST)).toEqual(REQUEST);
+        expect(parseWireUpdateWorkspaceFolders({ ...REQUEST, extensionId: 5 })).toEqual({
+            ...REQUEST,
             extensionId: null,
-            folders: [],
         });
     });
 
-    it("a non-array or a non-string among paths — a foreign request", () => {
-        expect(parseWireUpdateWorkspaceFolders(null)).toBeNull();
-        expect(parseWireUpdateWorkspaceFolders({ folders: "/a" })).toBeNull();
-        expect(parseWireUpdateWorkspaceFolders({ folders: ["/a", 5] })).toBeNull();
+    it.each([
+        null,
+        { ...REQUEST, index: "1" },
+        { ...REQUEST, deleteCount: undefined },
+        { ...REQUEST, foldersToAdd: "/a" },
+        { ...REQUEST, foldersToAdd: [...REQUEST.foldersToAdd, null] },
+        { ...REQUEST, foldersToAdd: [{ uri: 5, name: "A" }] },
+        { ...REQUEST, foldersToAdd: [{ uri: "file:///a" }] },
+    ])("a foreign request %#", (raw) => {
+        expect(parseWireUpdateWorkspaceFolders(raw)).toBeNull();
     });
 });

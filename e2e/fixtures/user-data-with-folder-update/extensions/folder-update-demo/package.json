@@ -1,0 +1,34 @@
+{
+    "name": "folder-update-demo",
+    "displayName": "Folder Update Demo",
+    "description": "workspace.updateWorkspaceFolders: commands add, replace and remove folders, the status bar shows the list the extension sees.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "*"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "folderUpdateDemo.add",
+                "title": "Folder Update Demo: Add the API"
+            },
+            {
+                "command": "folderUpdateDemo.rename",
+                "title": "Folder Update Demo: Rename the Last Folder"
+            },
+            {
+                "command": "folderUpdateDemo.addRemote",
+                "title": "Folder Update Demo: Add a Remote Folder"
+            },
+            {
+                "command": "folderUpdateDemo.removeFirst",
+                "title": "Folder Update Demo: Remove the First Folder"
+            }
+        ]
+    }
+}

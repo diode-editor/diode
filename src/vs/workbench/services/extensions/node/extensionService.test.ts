@@ -305,6 +305,21 @@ describe("ExtensionService", () => {
         expect(host.log.filter((e) => e === "workspaceContains")).toHaveLength(1);
     });
 
+    it("a workspace change by an activate() during startup restarts the host at once", async () => {
+        const host = new FakeHost();
+        const service = new ExtensionService(host, [], ENV, recordingLogger());
+        void service.acceptWorkspace(folderWindow("/work"));
+        const activate = host.activateByEvent.bind(host);
+        let changed: Promise<void> | undefined;
+        vi.spyOn(host, "activateByEvent").mockImplementation((event) => {
+            if (event === "*") changed = service.acceptWorkspace(folderWindow("/other"));
+            return activate(event);
+        });
+        await service.start();
+        await changed;
+        expect(host.log.filter((entry) => entry === "restart")).toHaveLength(1);
+    });
+
     it("one registration failure is logged with the id, the rest still register", async () => {
         const host = new FakeHost();
         const logger = recordingLogger();

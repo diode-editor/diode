@@ -65,9 +65,9 @@ export class ExtensionService implements IExtensionService {
         this.workspace = workspace;
         // Also before the barrier: `*` may be running already, and the startup search has the old folders.
         if (keepsHost) return this.host.acceptWorkspaceFolders();
-        // Before the barrier there are neither registrations nor a process: start itself does the
-        // folder pass last among the events, already against the new workspace.
-        if (this.barrierOpen) return this.host.restartForWorkspaceChange();
+        // Before the registrations there is no process: start itself does the folder pass, already against the new
+        // workspace. After them a running `activate()` may be the one that changes the folders.
+        if (this.registered) return this.host.restartForWorkspaceChange();
         return this.barrier;
     }
 
