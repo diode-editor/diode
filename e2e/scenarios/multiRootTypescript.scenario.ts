@@ -46,6 +46,8 @@ export default defineScenario({
         await editor.sendKey("Ctrl+A");
         await editor.sendText(inWorkspace("api") + sep);
         await editor.sendKey("Enter");
+        // The errors of the open `server.ts` come before its folder does: the second folder in the tree is the sign.
+        await editor.waitForText((t) => t.split("tsconfig").length === 3, slow);
         await editor.waitForText(
             (t) => [IMPLICIT_ANY, ofFolder("web"), ofFolder("api")].every((message) => t.includes(message)),
             slow,
