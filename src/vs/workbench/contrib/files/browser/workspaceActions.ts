@@ -2,6 +2,7 @@ import type { CommandAction } from "../../../../platform/actions/common/commandA
 import { HIDDEN_FROM_PALETTE } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { explorerIsRoot, explorerTargetsArg } from "../../../browser/actions/menuContexts.ts";
 import { pickWorkspaceFolder } from "../../../browser/actions/workspaceCommands.ts";
 import { FileDialogServiceDIToken } from "../../../services/dialogs/browser/fileDialogService.ts";
