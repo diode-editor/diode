@@ -6,6 +6,8 @@ export const GIT_OP_COMMAND = "diode.git.op";
 
 export interface IGitOpRequest {
     readonly op: string;
+    /** The repository the command was started in; another one refuses the operation. */
+    readonly root?: string;
     /** Validated by the extension. */
     readonly params?: Readonly<Record<string, unknown>>;
 }

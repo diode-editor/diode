@@ -65,6 +65,8 @@ const PUBLISH_REPO_STATE_COMMAND = "diode.scm.publishRepoState";
 
 const QUERY_COMMAND = "diode.git.query";
 
+const REPOSITORY_CHANGED = "the repository has changed, run the command again";
+
 /** As in vscode: `scm.graph.pageSize` defaults to 50, capped at 1000. */
 const LOG_PAGE_SIZE_DEFAULT = 50;
 const LOG_PAGE_SIZE_MAX = 1000;
@@ -147,8 +149,9 @@ class GitDecorations {
         this.disposables.push(this.fileChangeEmitter);
         // The command goes BEFORE the scheme provider: the core recomputes bars when the
         // provider appears, and without the command the first frame would lack bars until the first edit.
-        this.disposables.push(
-            vscode.commands.registerCommand(ORIGINAL_RESOURCE_COMMAND, (rawUri: unknown, rawRef?: unknown) => {
+        const originalResource = vscode.commands.registerCommand(
+            ORIGINAL_RESOURCE_COMMAND,
+            (rawUri: unknown, rawRef?: unknown) => {
                 if (typeof rawUri !== "string") return null;
                 const uri = vscode.Uri.parse(rawUri);
                 if (uri.scheme !== "file") return null;
@@ -165,39 +168,39 @@ class GitDecorations {
                         ? vscode.Uri.file(path.join(this.repoRoot, entry.headRelPath))
                         : uri;
                 return vscode.Uri.parse(rawUri).with(toGitUri(source, ref)).toString();
-            }),
+            },
         );
 
-        this.disposables.push(
-            vscode.workspace.registerFileSystemProvider(
-                GIT_SCHEME,
-                {
-                    onDidChangeFile: this.fileChangeEmitter.event,
-                    watch: () => new vscode.Disposable(() => undefined),
-                    stat: () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }),
-                    readFile: async (uri) => {
-                        const params = fromGitUri(uri);
-                        if (params === null) throw vscode.FileSystemError.FileNotFound(uri);
-                        served.set(uri.toString(), uri);
-                        try {
-                            return await showFileAtRevision(this.repoRoot, params.path, params.ref, this.gitEnv);
-                        } catch {
-                            // Untracked/new/deleted is a normal case, not a failure.
-                            throw vscode.FileSystemError.FileNotFound(uri);
-                        }
-                    },
-                    writeFile: (uri) => {
-                        throw vscode.FileSystemError.NoPermissions(uri);
-                    },
-                    // As upstream `GitFileSystemProvider`: revisions are files, never listed or changed.
-                    readDirectory: notImplemented,
-                    createDirectory: notImplemented,
-                    delete: notImplemented,
-                    rename: notImplemented,
+        const provider = vscode.workspace.registerFileSystemProvider(
+            GIT_SCHEME,
+            {
+                onDidChangeFile: this.fileChangeEmitter.event,
+                watch: () => new vscode.Disposable(() => undefined),
+                stat: () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }),
+                readFile: async (uri) => {
+                    const params = fromGitUri(uri);
+                    if (params === null) throw vscode.FileSystemError.FileNotFound(uri);
+                    served.set(uri.toString(), uri);
+                    try {
+                        return await showFileAtRevision(this.repoRoot, params.path, params.ref, this.gitEnv);
+                    } catch {
+                        // Untracked/new/deleted is a normal case, not a failure.
+                        throw vscode.FileSystemError.FileNotFound(uri);
+                    }
                 },
-                { isReadonly: true },
-            ),
+                writeFile: (uri) => {
+                    throw vscode.FileSystemError.NoPermissions(uri);
+                },
+                // As upstream `GitFileSystemProvider`: revisions are files, never listed or changed.
+                readDirectory: notImplemented,
+                createDirectory: notImplemented,
+                delete: notImplemented,
+                rename: notImplemented,
+            },
+            { isReadonly: true },
         );
+        // It leaves before the provider too: the core asks again when the scheme goes, and must find nobody to ask.
+        this.disposables.push(vscode.Disposable.from(originalResource, provider));
         this.onGitDirChanged = () => {
             if (served.size === 0) return;
             this.fileChangeEmitter.fire(
@@ -206,7 +209,7 @@ class GitDecorations {
         };
     }
 
-    public start(context: vscode.ExtensionContext): void {
+    public start(): void {
         this.disposables.push(this.fileDecoEmitter);
         this.registerFileSystemProvider();
 
@@ -260,12 +263,6 @@ class GitDecorations {
         );
 
         this.startWatchers();
-
-        context.subscriptions.push({
-            dispose: () => {
-                this.dispose();
-            },
-        });
 
         // GRAPH expansion state comes before the first refresh: otherwise `git log` runs even for a collapsed section.
         void this.pullGraphEnabled().then(() => this.refreshAll());
@@ -343,8 +340,10 @@ class GitDecorations {
         const status = await this.git(["status", "--porcelain=v2", "--branch"]);
         if (status === null) return; // the core keeps the previous snapshot
         const remotes = await this.git(["remote"]);
+        if (this.isDisposed()) return;
 
         const payload: IRepoStatePayload = {
+            root: this.repoRoot,
             ...parseBranchHeaders(status.stdout),
             remotes: remotes === null ? [] : parseRemotes(remotes.stdout),
             state: this.detectRepoOpState(),
@@ -392,6 +391,7 @@ class GitDecorations {
         if (this.isDisposed()) return;
         const limit = this.currentLogLimit();
         const result = await this.git(["log", "-n", String(limit + 1), ...LOG_FORMAT_ARGS, ...this.logRefArgs()]);
+        if (this.isDisposed()) return;
         const page = result === null ? [] : parseLogZ(result.stdout);
         const hasMore = page.length > limit;
         const payload = { commits: hasMore ? page.slice(0, limit) : page, hasMore };
@@ -421,11 +421,12 @@ class GitDecorations {
                 next = new Map();
             }
         }
+        if (this.isDisposed()) return;
 
         this.status = next;
         // old ∪ new, so decorations are cleared from files that went away too.
         const affected = new Set<string>([...previous, ...next.keys()]);
-        if (affected.size > 0 && !this.isDisposed()) {
+        if (affected.size > 0) {
             this.fileDecoEmitter.fire([...affected].map((p) => vscode.Uri.file(p)));
         }
         this.publishChanges(next);
@@ -460,7 +461,7 @@ class GitDecorations {
         payload: unknown,
     ): Promise<IGitMutationResult> {
         const job = async (): Promise<IGitMutationResult> => {
-            if (this.isDisposed()) return { ok: false, message: "git extension is shutting down" };
+            if (this.isDisposed()) return { ok: false, message: REPOSITORY_CHANGED };
             const paths = this.parseMutationTargets(payload);
             if (paths.length === 0) return { ok: true };
             this.pendingMutations++;
@@ -532,11 +533,15 @@ class GitDecorations {
     /** Shares the mutation queue: same `.git/index.lock`. A garbage payload yields `{ok: false}`, not an exception. */
     private enqueueOp(payload: unknown): Promise<GitOpResult> {
         const job = async (): Promise<GitOpResult> => {
-            if (this.isDisposed()) return { ok: false, kind: "unavailable", message: "git extension is shutting down" };
+            if (this.isDisposed()) return { ok: false, kind: "unavailable", message: REPOSITORY_CHANGED };
             if (typeof payload !== "object" || payload === null) {
                 return { ok: false, kind: "git-error", message: "malformed git op request" };
             }
-            const { op, params } = payload as { op?: unknown; params?: unknown };
+            const { op, params, root } = payload as { op?: unknown; params?: unknown; root?: unknown };
+            // Names and hashes picked in another repository mean nothing here, or worse, something else.
+            if (root !== undefined && root !== this.repoRoot) {
+                return { ok: false, kind: "unavailable", message: REPOSITORY_CHANGED };
+            }
             const opParams = typeof params === "object" && params !== null ? (params as Record<string, unknown>) : {};
             let result: GitOpResult;
             this.pendingMutations++;
@@ -935,7 +940,7 @@ async function detectRepository(
     return dotGit === null ? null : { root, dotGit };
 }
 
-/** The previous process published another folder's repository, and the core keeps what it got last. */
+/** The core keeps what it got last: from the repository before, maybe of the previous process. */
 function publishNoRepository(): void {
     for (const command of [PUBLISH_CHANGES_COMMAND, PUBLISH_LOG_COMMAND, PUBLISH_REPO_STATE_COMMAND]) {
         void Promise.resolve(vscode.commands.executeCommand(command, null)).catch(
@@ -945,29 +950,73 @@ function publishNoRepository(): void {
     }
 }
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
-    try {
-        const folders = vscode.workspace.workspaceFolders;
-        const cwd = folders?.[0]?.uri.fsPath;
-        if (cwd === undefined) {
-            log("no workspace folder — git integration inactive");
-            publishNoRepository();
-            return;
-        }
+/**
+ * Source Control shows one repository: of the first workspace folder that has one. It stays while its folder does,
+ * whatever is added before it.
+ */
+class WindowRepository {
+    private current: { folder: string; readonly root: string; readonly decorations: GitDecorations } | null = null;
+    /** One at a time: every selection reads the folders when it starts, so the last one has the final word. */
+    private selection: Promise<void> = Promise.resolve();
+
+    public select(): Promise<void> {
+        this.selection = this.selection
+            .then(() => this.selectNow())
+            .catch((err: unknown) => {
+                log(`repository selection failed: ${String(err)}`);
+            });
+        return this.selection;
+    }
+
+    private async selectNow(): Promise<void> {
+        const folders = (vscode.workspace.workspaceFolders ?? [])
+            .filter(({ uri }) => uri.scheme === "file")
+            .map(({ uri }) => uri.fsPath);
+        if (this.current !== null && folders.includes(this.current.folder)) return;
 
         const gitEnv = gitEnvFor(configuredGitPath(vscode.workspace.getConfiguration("git").get<unknown>("path")));
-
-        const repository = await detectRepository(cwd, gitEnv);
-        if (repository === null) {
-            log(`not a git repository (or git unavailable): ${cwd}`);
-            publishNoRepository();
+        const found = await findRepository(folders, gitEnv);
+        if (this.current !== null && found?.root === this.current.root) {
+            this.current.folder = found.folder;
             return;
         }
 
-        log(`git integration active: ${repository.root} (git dir: ${repository.dotGit.path})`);
-        const decorations = new GitDecorations(repository.root, repository.dotGit, gitEnv);
-        decorations.start(context);
-    } catch (err) {
-        log(`activate failed: ${String(err)}`);
+        if (this.current !== null || found === null) {
+            this.dispose();
+            publishNoRepository();
+        }
+        if (found === null) {
+            log(`no git repository in the workspace folders (or git unavailable): ${folders.join(", ")}`);
+            return;
+        }
+        log(`git integration active: ${found.root} (git dir: ${found.dotGit.path})`);
+        const decorations = new GitDecorations(found.root, found.dotGit, gitEnv);
+        this.current = { folder: found.folder, root: found.root, decorations };
+        decorations.start();
     }
+
+    public dispose(): void {
+        this.current?.decorations.dispose();
+        this.current = null;
+    }
+}
+
+async function findRepository(
+    folders: readonly string[],
+    gitEnv: NodeJS.ProcessEnv | undefined,
+): Promise<{ folder: string; root: string; dotGit: IDotGit } | null> {
+    for (const folder of folders) {
+        const repository = await detectRepository(folder, gitEnv);
+        if (repository !== null) return { folder, ...repository };
+    }
+    return null;
+}
+
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    const repository = new WindowRepository();
+    context.subscriptions.push(
+        repository,
+        vscode.workspace.onDidChangeWorkspaceFolders(() => repository.select()),
+    );
+    await repository.select();
 }

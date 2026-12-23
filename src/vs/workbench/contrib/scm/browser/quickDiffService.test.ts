@@ -58,11 +58,12 @@ function fakeEditor(uri: Uri, text: string, tooLarge = false) {
     };
 }
 
-function fakeSource(editor: IQuickDiffEditor | null) {
+function fakeSource(editor: IQuickDiffEditor | null, inactive: readonly IQuickDiffEditor[] = []) {
     const listeners: ((e: IQuickDiffEditor | null) => void)[] = [];
     let active = editor;
     const source: IQuickDiffEditorSource = {
         getActiveEditor: () => active,
+        getEditors: () => (active === null ? inactive : [active, ...inactive]),
         onActiveEditorChanged: (cb) => {
             listeners.push(cb);
             return { dispose: () => listeners.splice(listeners.indexOf(cb), 1) };
@@ -421,6 +422,65 @@ describe("QuickDiffService", () => {
         await settle();
 
         expect(ed.last).toHaveLength(1);
+    });
+
+    it("the git provider leaves with its repository: every open editor loses its bars, cached originals too", async () => {
+        const ed = fakeEditor(FILE, "a\nX\nc");
+        const other = fakeEditor(Uri.file("/repo/b.ts"), "a\nY\nc");
+        const src = fakeSource(ed.editor, [other.editor]);
+        const registry = new FileService();
+        const git = registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
+        const theme = fakeTheme({ "editorGutter.modifiedBackground": MODIFIED });
+        let original: Uri | null = ORIGINAL;
+        const originals: IOriginalResourceProvider = { provideOriginalResource: () => Promise.resolve(original) };
+        new QuickDiffService(src.source, originals, registry, fakeConfig().service, theme.service);
+        await settle();
+        expect(ed.last).toHaveLength(1);
+
+        // Another extension's provider coming and going is not about git.
+        registry.registerProvider("other", fakeProvider("").provider).dispose();
+        await settle();
+        expect(ed.last).toHaveLength(1);
+        expect(other.pushed).toEqual([]);
+
+        original = null;
+        git.dispose();
+        await settle();
+        expect(ed.last).toEqual([]);
+        expect(other.last).toEqual([]);
+
+        // The next repository knows nothing about this file.
+        registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
+        await settle();
+        expect(ed.last).toEqual([]);
+        expect(other.pushed).toHaveLength(1);
+    });
+
+    it("a read that outlives its repository is not cached for the next one", async () => {
+        const ed = fakeEditor(FILE, "a\nX\nc");
+        const registry = new FileService();
+        let finishRead: (content: Uint8Array) => void = () => undefined;
+        const git = registry.registerProvider("git", {
+            ...fakeProvider("").provider,
+            readFile: () =>
+                new Promise((resolve) => {
+                    finishRead = resolve;
+                }),
+        });
+        let original: Uri | null = ORIGINAL;
+        const originals: IOriginalResourceProvider = { provideOriginalResource: () => Promise.resolve(original) };
+        const cfg = fakeConfig({ "git.refreshDebounce": 0 });
+        new QuickDiffService(fakeSource(ed.editor).source, originals, registry, cfg.service, fakeTheme({}).service);
+        await settle();
+
+        original = null;
+        git.dispose();
+        finishRead(new TextEncoder().encode("a\nb\nc"));
+        await settle();
+        ed.type("a\nZ\nc");
+        await settle();
+
+        expect(ed.last).toEqual([]);
     });
 
     it("a missing original is not cached, otherwise late activation cannot be survived", async () => {

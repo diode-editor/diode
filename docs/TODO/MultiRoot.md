@@ -45,6 +45,8 @@
   ([arch/workbench/Tasks.md](../arch/workbench/Tasks.md)).
 - **Папка нового терминала** (#1466) — Create New Terminal, `+` и создание с профилем спрашивают папку; без вопроса —
   первая ([arch/workbench/Terminal.md](../arch/workbench/Terminal.md)).
+- **Source Control на первой папке с репозиторием** (#1469) — выбор по порядку папок, переход к следующему при удалении
+  папки ([arch/workbench/SourceControl.md](../arch/workbench/SourceControl.md)).
 - **`IWorkspaceContextService`** — единственный источник правды о папках; `computeWorkspaceId`; `scope`
   обязателен у каждого ключа настроек.
 - **Провод хоста** везёт массив папок; `workspaceContains:` и `findFiles` обходят все.
@@ -65,7 +67,7 @@
 | -------------- | --------------------------------------------------------------------------------------------------------- |
 | Папки          | `workspace.getWorkspaceFolder` в API берёт первое совпадение вместо самого глубокого корня (#1468)        |
 | API            | `asRelativePath` не ставит префикс папки по умолчанию; строковый `createFileSystemWatcher` — первая папка |
-| Source Control | один репозиторий на окно — от расширения и провода до поля коммита; берётся только первая папка           |
+| Source Control | один репозиторий на окно — от расширения и провода до поля коммита (#1470)                                |
 
 ## Как устроена смена папок в эталоне
 
@@ -100,7 +102,7 @@
 | H    | [#1466](https://github.com/diode-editor/diode/issues/1466) | папка нового терминала — **сделано**                                             | #1462               |
 | H    | [#1467](https://github.com/diode-editor/diode/issues/1467) | отладка по папкам                                                                | #1465               |
 | F    | [#1468](https://github.com/diode-editor/diode/issues/1468) | `asRelativePath`, `getWorkspaceFolder`, watcher                                  | #1454               |
-| G    | [#1469](https://github.com/diode-editor/diode/issues/1469) | Source Control: первая папка с репозиторием                                      | #1455               |
+| G    | [#1469](https://github.com/diode-editor/diode/issues/1469) | Source Control: первая папка с репозиторием — **сделано**                        | #1455               |
 | G    | [#1470](https://github.com/diode-editor/diode/issues/1470) | Source Control на несколько репозиториев — **ждёт человека**, без метки для лупа | #1469               |
 | —    | [#1471](https://github.com/diode-editor/diode/issues/1471) | приёмка на стоковых расширениях, встроенный TypeScript                           | #1458, #1461, #1468 |
 

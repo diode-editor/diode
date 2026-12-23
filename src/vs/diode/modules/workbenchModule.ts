@@ -1036,6 +1036,7 @@ export const workbenchModule: ContainerModule = (container) => {
                 const editor = editors.getActiveEditor();
                 return editor !== null && !editor.detached ? editor : null;
             },
+            getEditors: () => editors.getEditors(),
             onActiveEditorChanged: (listener) => editors.onActiveEditorChanged(listener),
         };
     });

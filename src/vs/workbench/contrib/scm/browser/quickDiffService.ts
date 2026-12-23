@@ -36,6 +36,8 @@ export interface IQuickDiffEditor {
 
 export interface IQuickDiffEditorSource {
     getActiveEditor(): IQuickDiffEditor | null;
+    /** Every open one, the active included. */
+    getEditors(): readonly IQuickDiffEditor[];
     onActiveEditorChanged(listener: (editor: IQuickDiffEditor | null) => void): IDisposable;
 }
 
@@ -68,9 +70,10 @@ export class QuickDiffService extends Disposable {
     private readonly computer = new DefaultLinesDiffComputer();
     /**
      * Only successful reads are cached: "no original" may mean "the SCM extension has not activated
-     * yet", and a cached answer would leave the file without bars forever.
+     * yet", and a cached answer would leave the file without bars forever. Replaced, not cleared: a read in
+     * flight belongs to the old set.
      */
-    private readonly originals = new Map<string, string[]>();
+    private originals = new Map<string, string[]>();
     private activeContentSubscription: IDisposable | null = null;
     private activeModeSubscription: IDisposable | null = null;
     private debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -94,14 +97,20 @@ export class QuickDiffService extends Disposable {
         // HEAD/index moved — cached originals are stale.
         this.register(
             this.providers.onDidFilesChange(() => {
-                this.originals.clear();
+                this.originals = new Map();
                 void this.refresh(this.editorSource.getActiveEditor());
             }),
         );
         // The SCM extension usually activates after the first file is opened —
         // without this subscription bars would not appear until the next edit.
         this.register(
-            this.providers.onDidChangeFileSystemProviderRegistrations(() => {
+            this.providers.onDidChangeFileSystemProviderRegistrations(({ scheme, added }) => {
+                this.originals = new Map();
+                // The repository is gone, and only the active editor is recomputed below: another group's
+                // visible file would keep its bars.
+                if (scheme === "git" && !added) {
+                    for (const editor of this.editorSource.getEditors()) editor.setGutterChangeDecorations([]);
+                }
                 void this.refresh(this.editorSource.getActiveEditor());
             }),
         );
@@ -177,13 +186,14 @@ export class QuickDiffService extends Disposable {
 
     private async originalLines(uri: Uri): Promise<string[] | null> {
         const key = uri.toString();
-        const cached = this.originals.get(key);
+        const { originals } = this;
+        const cached = originals.get(key);
         if (cached !== undefined) return cached;
 
         const text = await this.loadOriginal(uri);
         if (text === null) return null;
         const lines = text.split("\n");
-        this.originals.set(key, lines);
+        originals.set(key, lines);
         return lines;
     }
 
