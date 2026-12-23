@@ -130,7 +130,27 @@ function buildDescription(item: QuickPickItem, budget: number): TextLabelElement
     const dirBudget = budget - GAP.length;
     if (dirBudget < 1) return null;
     const shown = new DisplayLine(text).displayWidth <= dirBudget ? text : abbreviatePath(text, dirBudget);
-    return styled(`${GAP}${shown}`, "descriptionForeground");
+    const label = styled(`${GAP}${shown}`, "descriptionForeground");
+    const ranges = visibleRanges(text, shown, item.descriptionMatchRanges ?? []);
+    applyMatchHighlight(
+        label,
+        label.getText(),
+        ranges.map(([start, end]) => [start + GAP.length, end + GAP.length]),
+    );
+    return label;
+}
+
+/** Ranges in `text` → in `shown`: `abbreviatePath` keeps its head and its tail around one ellipsis. */
+function visibleRanges(text: string, shown: string, ranges: readonly [number, number][]): readonly [number, number][] {
+    if (shown === text) return ranges;
+    const ellipsis = shown.indexOf("…");
+    // The leading slash of an absolute path is dropped.
+    const headOffset = text.indexOf(shown.slice(0, ellipsis));
+    const tailOffset = text.length - shown.length;
+    return ranges.flatMap(([start, end]): [number, number][] => [
+        [Math.max(start - headOffset, 0), Math.min(end - headOffset, ellipsis)],
+        [Math.max(start - tailOffset, ellipsis + 1), end - tailOffset],
+    ]);
 }
 
 function styled(text: string, fg: string): TextLabelElement {

@@ -137,6 +137,71 @@ describe("QuickPickElement — layout", () => {
         expect(row).toContain("…");
     });
 
+    describe("matches in the description", () => {
+        /** The row with every highlighted cell in upper case, on the selected row and on another one. */
+        function highlighted(description: string, matched: [number, number][], width: number): string[] {
+            const picker = makePicker(width);
+            const item: QuickPickItem = {
+                label: "m",
+                labelMatchRanges: [[0, 1]],
+                description,
+                descriptionMatchRanges: matched,
+            };
+            picker.items = [item, { ...item }];
+            const backend = render(picker, width);
+            return [3, 4].map((y) => {
+                const color = backend.getFgAt(new Point(2, y));
+                return Array.from({ length: width - 4 }, (_, i) => {
+                    const cell = new Point(i + 2, y);
+                    const text = backend.getTextAt(cell, 1);
+                    return backend.getFgAt(cell) === color ? text.toUpperCase() : text;
+                }).join("");
+            });
+        }
+
+        it("are highlighted like those in the label", () => {
+            const row = "M        WEb • sRc";
+            const ranges: [number, number][] = [
+                [0, 2],
+                [7, 8],
+            ];
+            expect(highlighted("web • src", ranges, 22)).toEqual([row, row]);
+        });
+
+        it("a range past the end of the description highlights nothing there", () => {
+            expect(highlighted("web", [[2, 4]], 12)[0]).toBe("M    weB");
+        });
+
+        it("an abbreviated description keeps them on what is left of its head and tail", () => {
+            // "src/one/two/three" → "src/…/three"
+            expect(highlighted("src/one/two/three", [[0, 17]], 18)[0]).toBe("M  SRC/…/THREE");
+            expect(highlighted("src/one/two/three", [[5, 11]], 18)[0]).toBe("M  src/…/three");
+            expect(
+                highlighted(
+                    "src/one/two/three",
+                    [
+                        [2, 5],
+                        [12, 13],
+                    ],
+                    18,
+                )[0],
+            ).toBe("M  srC/…/Three");
+        });
+
+        it("an abbreviated absolute path has lost its leading slash", () => {
+            expect(
+                highlighted(
+                    "/srv/one/two/three",
+                    [
+                        [0, 2],
+                        [13, 14],
+                    ],
+                    18,
+                )[0],
+            ).toBe("M  Srv/…/Three");
+        });
+    });
+
     it("the selected row uses the active selection color", () => {
         const picker = makePicker(24);
         picker.items = makeItems(2);
