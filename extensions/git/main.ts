@@ -95,7 +95,7 @@ interface IStatusEntry {
 }
 
 class GitDecorations {
-    private readonly repoRoot: string;
+    public readonly repoRoot: string;
     private readonly dotGit: IDotGit;
     private readonly gitEnv: NodeJS.ProcessEnv | undefined;
     private readonly disposables: vscode.Disposable[] = [];
@@ -149,9 +149,8 @@ class GitDecorations {
         this.disposables.push(this.fileChangeEmitter);
         // The command goes BEFORE the scheme provider: the core recomputes bars when the
         // provider appears, and without the command the first frame would lack bars until the first edit.
-        const originalResource = vscode.commands.registerCommand(
-            ORIGINAL_RESOURCE_COMMAND,
-            (rawUri: unknown, rawRef?: unknown) => {
+        this.disposables.push(
+            vscode.commands.registerCommand(ORIGINAL_RESOURCE_COMMAND, (rawUri: unknown, rawRef?: unknown) => {
                 if (typeof rawUri !== "string") return null;
                 const uri = vscode.Uri.parse(rawUri);
                 if (uri.scheme !== "file") return null;
@@ -168,39 +167,39 @@ class GitDecorations {
                         ? vscode.Uri.file(path.join(this.repoRoot, entry.headRelPath))
                         : uri;
                 return vscode.Uri.parse(rawUri).with(toGitUri(source, ref)).toString();
-            },
+            }),
         );
 
-        const provider = vscode.workspace.registerFileSystemProvider(
-            GIT_SCHEME,
-            {
-                onDidChangeFile: this.fileChangeEmitter.event,
-                watch: () => new vscode.Disposable(() => undefined),
-                stat: () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }),
-                readFile: async (uri) => {
-                    const params = fromGitUri(uri);
-                    if (params === null) throw vscode.FileSystemError.FileNotFound(uri);
-                    served.set(uri.toString(), uri);
-                    try {
-                        return await showFileAtRevision(this.repoRoot, params.path, params.ref, this.gitEnv);
-                    } catch {
-                        // Untracked/new/deleted is a normal case, not a failure.
-                        throw vscode.FileSystemError.FileNotFound(uri);
-                    }
+        this.disposables.push(
+            vscode.workspace.registerFileSystemProvider(
+                GIT_SCHEME,
+                {
+                    onDidChangeFile: this.fileChangeEmitter.event,
+                    watch: () => new vscode.Disposable(() => undefined),
+                    stat: () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }),
+                    readFile: async (uri) => {
+                        const params = fromGitUri(uri);
+                        if (params === null) throw vscode.FileSystemError.FileNotFound(uri);
+                        served.set(uri.toString(), uri);
+                        try {
+                            return await showFileAtRevision(this.repoRoot, params.path, params.ref, this.gitEnv);
+                        } catch {
+                            // Untracked/new/deleted is a normal case, not a failure.
+                            throw vscode.FileSystemError.FileNotFound(uri);
+                        }
+                    },
+                    writeFile: (uri) => {
+                        throw vscode.FileSystemError.NoPermissions(uri);
+                    },
+                    // As upstream `GitFileSystemProvider`: revisions are files, never listed or changed.
+                    readDirectory: notImplemented,
+                    createDirectory: notImplemented,
+                    delete: notImplemented,
+                    rename: notImplemented,
                 },
-                writeFile: (uri) => {
-                    throw vscode.FileSystemError.NoPermissions(uri);
-                },
-                // As upstream `GitFileSystemProvider`: revisions are files, never listed or changed.
-                readDirectory: notImplemented,
-                createDirectory: notImplemented,
-                delete: notImplemented,
-                rename: notImplemented,
-            },
-            { isReadonly: true },
+                { isReadonly: true },
+            ),
         );
-        // It leaves before the provider too: the core asks again when the scheme goes, and must find nobody to ask.
-        this.disposables.push(vscode.Disposable.from(originalResource, provider));
         this.onGitDirChanged = () => {
             if (served.size === 0) return;
             this.fileChangeEmitter.fire(
@@ -899,7 +898,9 @@ class GitDecorations {
         this.#disposed = true;
         if (this.refreshTimer !== undefined) clearTimeout(this.refreshTimer);
         this.upstreamWatcher?.dispose();
-        for (const d of this.disposables.splice(0).reverse()) {
+        // In the order of registration: the core asks for originals again when the `git` scheme goes, and the command
+        // must be gone by then.
+        for (const d of this.disposables.splice(0)) {
             try {
                 d.dispose();
             } catch {
@@ -955,7 +956,7 @@ function publishNoRepository(): void {
  * whatever is added before it.
  */
 class WindowRepository {
-    private current: { folder: string; readonly root: string; readonly decorations: GitDecorations } | null = null;
+    private current: { folder: string; readonly decorations: GitDecorations } | null = null;
     /** One at a time: every selection reads the folders when it starts, so the last one has the final word. */
     private selection: Promise<void> = Promise.resolve();
 
@@ -976,7 +977,7 @@ class WindowRepository {
 
         const gitEnv = gitEnvFor(configuredGitPath(vscode.workspace.getConfiguration("git").get<unknown>("path")));
         const found = await findRepository(folders, gitEnv);
-        if (this.current !== null && found?.root === this.current.root) {
+        if (this.current !== null && found?.root === this.current.decorations.repoRoot) {
             this.current.folder = found.folder;
             return;
         }
@@ -991,7 +992,7 @@ class WindowRepository {
         }
         log(`git integration active: ${found.root} (git dir: ${found.dotGit.path})`);
         const decorations = new GitDecorations(found.root, found.dotGit, gitEnv);
-        this.current = { folder: found.folder, root: found.root, decorations };
+        this.current = { folder: found.folder, decorations };
         decorations.start();
     }
 

@@ -105,10 +105,11 @@ export class QuickDiffService extends Disposable {
         // without this subscription bars would not appear until the next edit.
         this.register(
             this.providers.onDidChangeFileSystemProviderRegistrations(({ scheme, added }) => {
+                if (scheme !== "git") return;
                 this.originals = new Map();
                 // The repository is gone, and only the active editor is recomputed below: another group's
                 // visible file would keep its bars.
-                if (scheme === "git" && !added) {
+                if (!added) {
                     for (const editor of this.editorSource.getEditors()) editor.setGutterChangeDecorations([]);
                 }
                 void this.refresh(this.editorSource.getActiveEditor());

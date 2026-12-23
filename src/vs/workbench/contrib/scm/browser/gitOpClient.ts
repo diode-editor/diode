@@ -41,8 +41,8 @@ export function boundToRepository(action: CommandAction): CommandAction {
 }
 
 /**
- * `null` means the extension is inactive, the channel failed, or the repository has changed meanwhile. The caller layers special reactions
- * (auth/push-rejected/no-upstream dialogs) by `kind` via `silent`.
+ * `null` means the extension is inactive, the channel failed, or the repository has changed meanwhile.
+ * The caller layers special reactions (auth/push-rejected/no-upstream dialogs) by `kind` via `silent`.
  */
 export async function runGitOp(
     accessor: ServiceAccessor,

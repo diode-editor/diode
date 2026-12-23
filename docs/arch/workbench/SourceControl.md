@@ -44,7 +44,7 @@
 - **Мьютекс мутаций в расширении** — фоновый `git status` тоже пишет index, без мьютекса —
   гонки `.git/index.lock`; после каждой операции — немедленный refresh.
 - **Repo-state → when-ключи** `gitHasRepo, gitHasRemotes, gitHasUpstream, gitMerging, gitRebasing,
-gitDetached` — из `git status --porcelain=v2 --branch` + fs-проверок (`MERGE_HEAD`,
+  gitDetached` — из `git status --porcelain=v2 --branch` + fs-проверок (`MERGE_HEAD`,
   `rebase-merge|rebase-apply`, `CHERRY_PICK_HEAD`).
 - **Группы ресурсов**: porcelain `xy` → 0..2 записей по группам `merge | index | worktree | untracked`
   (MM — в двух; unmerged-коды → merge; `??` → untracked). Порядок и заголовки как в VS Code: Merge

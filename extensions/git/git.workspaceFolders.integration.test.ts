@@ -46,7 +46,7 @@ describe("builtin git plugin — the repository of a multi-folder window", { tim
         commandWithProvider = [];
         // Real paths: git answers with them, and the temp directory is a link on macOS.
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "diode-git-folders-")));
-        for (const name of ["plain", "bare", "a", "b"]) fs.mkdirSync(path.join(dir, name));
+        for (const name of ["plain", "empty", "a", "b"]) fs.mkdirSync(path.join(dir, name));
         // The same relative path is changed in both.
         for (const name of ["a", "b"]) {
             const repo = path.join(dir, name);
@@ -150,13 +150,8 @@ describe("builtin git plugin — the repository of a multi-folder window", { tim
         await expectRepository(name, other);
     });
 
-    it("no folder has a repository: nothing", async () => {
-        await open("plain", "bare");
-        await expectNoRepository();
-    });
-
     it("an added folder brings the repository only when there is none; a removed one gives way to the next", async () => {
-        await open("plain");
+        await open("plain", "empty");
         await expectNoRepository();
 
         await setFolders(["plain", "a"]);
@@ -164,7 +159,7 @@ describe("builtin git plugin — the repository of a multi-folder window", { tim
 
         await setFolders(["plain", "b", "a"]);
         // The round trip after it: the extension has seen both sets by now.
-        await setFolders(["plain", "b", "a", "bare"]);
+        await setFolders(["plain", "b", "a", "empty"]);
         await harness.commandRegistry.execute(GIT_OP_COMMAND, { op: "refresh" });
         expect(core.branches).toEqual([null, "branch-a"]);
         await expectRepository("a", "b");
