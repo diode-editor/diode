@@ -456,6 +456,31 @@ describe("QuickDiffService", () => {
         expect(other.pushed).toHaveLength(1);
     });
 
+    it("the next repository draws bars in its file open beside the active editor, without a focus or an edit", async () => {
+        // Two editors side by side: the active file is of no repository, the other one is of the next repository.
+        const ed = fakeEditor(Uri.file("/gone/a.ts"), "a\nX\nc");
+        const beside = fakeEditor(FILE, "a\nY\nc");
+        const src = fakeSource(ed.editor, [beside.editor]);
+        const registry = new FileService();
+        const git = registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
+        const originals: IOriginalResourceProvider = {
+            provideOriginalResource: (uri) => Promise.resolve(uri.toString() === FILE.toString() ? ORIGINAL : null),
+        };
+        const theme = fakeTheme({ "editorGutter.modifiedBackground": MODIFIED });
+        const cfg = fakeConfig({ "git.refreshDebounce": 0 });
+        const service = new QuickDiffService(src.source, originals, registry, cfg.service, theme.service);
+        await settle();
+
+        git.dispose();
+        await settle();
+        registry.registerProvider("git", fakeProvider("a\nb\nc").provider);
+        await settle();
+
+        expect(ed.last).toEqual([]);
+        expect(beside.last).toHaveLength(1);
+        service.dispose();
+    });
+
     it("a read that outlives its repository is not cached for the next one", async () => {
         const ed = fakeEditor(FILE, "a\nX\nc");
         const registry = new FileService();
