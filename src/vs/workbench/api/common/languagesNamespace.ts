@@ -94,7 +94,6 @@ import type {
     IWireCallHierarchyCallsParams,
     IWireCodeActionParams,
     IWireCodeLens,
-    IWireCodeLensAddress,
     IWireCodeLensList,
     IWireCodeLensParams,
     IWireCompletionParams,
@@ -113,7 +112,6 @@ import type {
     IWireForeignMarkers,
     IWireFormattingParams,
     IWireHoverParams,
-    IWireInlayHintAddress,
     IWireInlayHintDetails,
     IWireInlayHintList,
     IWireInlayHintsParams,
@@ -1087,24 +1085,23 @@ export function createLanguagesNamespace(
     rpc.handleRequest(
         "languages.resolveInlayHint",
         async (params, cancellation): Promise<IWireInlayHintDetails | null> => {
-            const p: Received<IWireInlayHintAddress, "cacheId"> = params;
-            const reg = inlayHintsProviders.get(p.handle ?? -1);
-            const hint = reg?.sessions.find(p.cacheId) ?? null;
+            const { handle, cacheId } = params;
+            const reg = inlayHintsProviders.get(handle);
+            const hint = reg?.sessions.find(cacheId) ?? null;
             if (reg === undefined || hint === null) return null;
-            let resolved: vscode.InlayHint;
+            let resolved: vscode.InlayHint | null | undefined;
             try {
-                // An answer that is no hint, nothing included, has no details below and never replaces the original.
-                resolved = (await callWithVscodeToken(cancellation, (token) =>
+                resolved = await callWithVscodeToken(cancellation, (token) =>
                     reg.provider.resolveInlayHint?.(hint, token),
-                )) as vscode.InlayHint;
+                );
             } catch (err) {
                 reportProviderFailure("resolveInlayHint", err, reg.owner);
                 throw err;
             }
             // Cancelled, or released while the provider was thinking.
-            if (cancellation.isCancellationRequested || !reg.sessions.has(p.cacheId[0])) return null;
+            if (cancellation.isCancellationRequested || !reg.sessions.has(cacheId[0])) return null;
             const details = serializeInlayHintDetails(resolved);
-            if (details !== null) reg.sessions.replace(p.cacheId, resolved);
+            if (details !== null) reg.sessions.replace(cacheId, resolved);
             return details;
         },
     );
@@ -1181,8 +1178,8 @@ export function createLanguagesNamespace(
 
     /** Upstream `CodeLensAdapter.resolveCodeLens`. What it answers replaces the original: the command runs from there. */
     rpc.handleRequest("languages.resolveCodeLens", async (params, cancellation): Promise<IWireCodeLens | null> => {
-        const { handle, cacheId }: Received<IWireCodeLensAddress, "cacheId"> = params;
-        const reg = codeLensProviders.get(handle ?? -1);
+        const { handle, cacheId } = params;
+        const reg = codeLensProviders.get(handle);
         const lens = reg?.sessions.find(cacheId) ?? null;
         if (reg === undefined || lens === null) return null;
         let resolved: vscode.CodeLens = lens;

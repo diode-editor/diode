@@ -30,7 +30,7 @@ export class ProviderSessions<T> {
     }
 
     /** What a resolve answered takes the place of the original. The session is there: {@link has}. */
-    public replace([session, index]: SessionItemId, item: T): void {
+    public replace([session, index]: SessionItemId, item: T | null | undefined): void {
         assertReturnsDefined(this.sessions.get(session))[index] = item;
     }
 
