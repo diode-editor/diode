@@ -47,10 +47,7 @@ import type {
     InlayHint,
     InlayHintDetails,
 } from "../../../editor/common/languages/iInlayHintsSource.ts";
-import type {
-    ICoreInlineCompletionItem,
-    IInlineCompletionRequest,
-} from "../../../editor/common/languages/iInlineCompletionSource.ts";
+import type { IInlineCompletionRequest } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { IInlineValuesRequest, InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
 import type {
     ILinkedEditingRangeRequest,
@@ -86,11 +83,13 @@ import type {
     IWireCodeLens,
     IWireCodeLensList,
     IWireDocumentLinkList,
+    IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWireWorkspaceSymbolProviderRegistration,
     IWireWorkspaceSymbols,
     WireCodeLensCacheId,
     WireInlayHintCacheId,
+    WireInlineCompletionCommandId,
 } from "./wireTypes.ts";
 
 /** Upstream `IInlayHintDto`: the core hands the hint back to resolve it, with the address on it. */
@@ -187,7 +186,10 @@ export interface IExtensionLanguageFeaturesBridge {
         handle: number,
         request: IInlineCompletionRequest,
         token: ICancellationToken,
-    ): Promise<readonly ICoreInlineCompletionItem[]>;
+    ): Promise<readonly IWireInlineCompletionItem[]>;
+    /** Runs in the subprocess, which logs a failure. */
+    executeInlineCompletionCommand(commandId: WireInlineCompletionCommandId): void;
+    releaseInlineCompletions(cacheId: number): void;
     prepareRename(handle: number, request: IRenameRequest): Promise<ICoreRenameLocation | null>;
     /** The subprocess applies the edits itself (`workspace.applyEdit`); only the outcome comes here. */
     provideRenameEdits(handle: number, request: IRenameRequest, newName: string): Promise<ICoreRenameResult>;

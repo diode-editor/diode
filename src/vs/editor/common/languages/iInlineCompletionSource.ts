@@ -37,6 +37,12 @@ export interface ICoreInlineCompletionItem {
     readonly filterText?: string;
     /** Within a single line; without it the text is inserted at the request cursor position. */
     readonly range?: IRange;
+    readonly command?: IInlineCompletionCommand;
+}
+
+/** Run once the item is accepted. Its id and arguments stay with the provider, which also logs a failure. */
+export interface IInlineCompletionCommand {
+    run(): void;
 }
 
 /**
@@ -48,4 +54,6 @@ export interface InlineCompletionsProvider {
         request: IInlineCompletionRequest,
         token: ICancellationToken,
     ): Promise<readonly ICoreInlineCompletionItem[]>;
+    /** The core no longer holds `items`, an answer of this provider: their commands will not run any more. */
+    disposeInlineCompletions?(items: readonly ICoreInlineCompletionItem[]): void;
 }

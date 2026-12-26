@@ -13,7 +13,6 @@ import type {
 import type { ICoreDefinitionLocation } from "../../../editor/common/languages/iDefinitionSource.ts";
 import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
 import type { ICoreHover } from "../../../editor/common/languages/iHoverSource.ts";
-import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
 import type { ICoreReference } from "../../../editor/common/languages/iReferenceSource.ts";
 import type { ICoreSignatureHelp } from "../../../editor/common/languages/iSignatureHelpSource.ts";
@@ -186,6 +185,7 @@ import type {
     IWireInlayHintList,
     IWireInlayHintPartAddress,
     IWireInlayHintsParams,
+    IWireInlineCompletionItem,
     IWireInlineCompletionParams,
     IWireInlineValuesParams,
     IWireInputBoxRequest,
@@ -312,6 +312,7 @@ import type {
     WireCodeAction,
     WireFileDecorationReply,
     WireFoldingRange,
+    WireInlineCompletionCommandId,
     WireRenamePrepare,
     WireRenameResult,
     WireSemanticTokensResult,
@@ -332,7 +333,7 @@ export interface IHostToSubprocess {
         readonly "languages.resolveCompletionItem": readonly [{ readonly id: string }, ICoreResolvedCompletion | null];
         readonly "languages.provideInlineCompletions": readonly [
             IWireInlineCompletionParams,
-            ICoreInlineCompletionItem[][],
+            IWireInlineCompletionItem[][],
         ];
         readonly "languages.provideFoldingRanges": readonly [IWireFoldingParams, WireFoldingRange[][]];
         readonly "languages.provideDocumentSymbols": readonly [IWireDocumentSymbolParams, ICoreDocumentSymbol[]];
@@ -487,6 +488,10 @@ export interface IHostToSubprocess {
         readonly "languages.releaseCallHierarchy": IWireReleaseCallHierarchy;
         readonly "languages.releaseTypeHierarchy": IWireReleaseTypeHierarchy;
         readonly "languages.releaseCodeLenses": IWireReleaseCodeLenses;
+        /** An inline completion was accepted; sent after the edit, so the command sees the new text. */
+        readonly "languages.executeInlineCompletionCommand": { readonly commandId: WireInlineCompletionCommandId };
+        /** Upstream `$freeInlineCompletionsList`: the core no longer holds the answer. */
+        readonly "languages.releaseInlineCompletions": { readonly cacheId: number };
         readonly "languages.releaseInlayHints": IWireReleaseInlayHints;
         /** Other owners' MarkerService markers: a mirror for `languages.getDiagnostics`. */
         readonly "diagnostics.markersChanged": IWireMarkersChanged;
