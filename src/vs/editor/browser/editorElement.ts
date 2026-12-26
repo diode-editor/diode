@@ -1786,8 +1786,7 @@ export class EditorElement extends TUIElement implements IScrollable {
 
     /** {@link IInlineInsertion.attachedData} of the insertion in this very cell. */
     public insertionDataAt(localX: number, localY: number): unknown {
-        const { viewState } = this;
-        return insertionAtCell(viewState, this.gutterWidth, localX, localY, viewState.lineInsertions)?.attachedData;
+        return insertionAtCell(this.viewState, this.gutterWidth, localX, localY)?.attachedData;
     }
 
     private handleMouseDown(event: TUIMouseEvent): void {

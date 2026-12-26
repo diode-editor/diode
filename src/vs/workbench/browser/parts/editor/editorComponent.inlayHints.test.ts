@@ -482,6 +482,23 @@ describe("EditorComponent — inlay hints", () => {
             pane.dispose();
         });
 
+        it("cuts inside a label part and drops the later parts", async () => {
+            providers.register("*", provider([hint(0, 1, [{ label: "ab" }, { label: "cde" }, { label: "fg" }])]));
+            const { app, row, pane } = await open("xyz");
+            for (const [maximumLength, shown] of [
+                [7, "abcdefg"],
+                [5, "abcde…"],
+                [4, "abcd…"],
+                [2, "ab…"],
+                [1, "a…"],
+            ] as const) {
+                pane.setInlayHints(options(maximumLength));
+                app.render();
+                expect(row()).toBe(`x${shown}yz`);
+            }
+            pane.dispose();
+        });
+
         it("the count starts again on every line", async () => {
             providers.register("*", provider([hint(0, 0, "aaaa"), hint(1, 0, "bbbb")]));
             const { app, row, pane, settle } = await open("x\ny");

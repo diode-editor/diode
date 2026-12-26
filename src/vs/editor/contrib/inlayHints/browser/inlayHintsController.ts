@@ -153,7 +153,6 @@ export class InlayHintsController extends Disposable {
     private lists: readonly InlayHintList[] = [];
     /** The document version the hints on screen describe. */
     private hintsVersion = 0;
-    private isDisposed = false;
 
     public constructor(
         private readonly model: IInlayHintsModel,
@@ -192,7 +191,6 @@ export class InlayHintsController extends Disposable {
         );
         this.register({
             dispose: () => {
-                this.isDisposed = true;
                 this.stop();
                 // Stryker disable next-line ArrayDeclaration: only the decorations of the closing editor are dropped here, nothing paints after
                 this.replaceHints([]);
@@ -261,7 +259,7 @@ export class InlayHintsController extends Disposable {
         await item.resolve(CancellationTokenNone);
         // Deviation: upstream applies the edits to whatever text is there. Their ranges are not tracked, so after an
         // edit they would land in the wrong place; the next answer brings the right ones.
-        if (this.isDisposed || this.model.document.versionId !== version) return;
+        if (this.session.isDisposed || this.model.document.versionId !== version) return;
         const { textEdits = [] } = item.hint;
         if (textEdits.length === 0) return;
         this.editor.executeEdits(textEdits, "inlayHint.default");

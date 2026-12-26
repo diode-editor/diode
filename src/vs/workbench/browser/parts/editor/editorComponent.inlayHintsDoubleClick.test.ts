@@ -5,6 +5,7 @@ import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createEditorPane, type TextEditorPane } from "../../../../../TestUtils/TextEditorPaneFactory.ts";
+import { DeferredPromise } from "../../../../base/common/async.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { LanguageFeatureRegistry } from "../../../../editor/common/languageFeatureRegistry.ts";
@@ -57,14 +58,13 @@ describe("EditorComponent — double click on an inlay hint", () => {
         };
         const settle = () => vi.advanceTimersByTimeAsync(SETTLE_MS);
         await settle();
-        /** On the first cell of `text` as drawn. */
-        const doubleClick = async (text: string): Promise<void> => {
-            const x = GUTTER + row().indexOf(text);
-            simulateClick(app, x, 0);
-            simulateClick(app, x, 0);
+        const doubleClickAt = async (column: number): Promise<void> => {
+            for (let i = 0; i < 2; i++) simulateClick(app, GUTTER + column, 0);
             await vi.advanceTimersByTimeAsync(0);
         };
-        return { pane, app, row, settle, doubleClick, provideInlayHints };
+        /** On the first cell of `text` as drawn. */
+        const doubleClick = (text: string): Promise<void> => doubleClickAt(row().indexOf(text));
+        return { pane, app, row, settle, doubleClick, doubleClickAt, provideInlayHints };
     }
 
     const typeHint =
@@ -141,28 +141,11 @@ describe("EditorComponent — double click on an inlay hint", () => {
             ["left", 5],
             ["right", 10],
         ] as const) {
-            const { pane, app, row } = await open("let x = 1", typeHint(rest));
+            const { pane, row, doubleClickAt } = await open("let x = 1", typeHint(rest));
             pane.setInlayHints({ ...DEFAULT_INLAY_HINTS_OPTIONS, padding: true });
             expect(row()).toBe("let x :num  = 1");
-            simulateClick(app, GUTTER + x, 0);
-            simulateClick(app, GUTTER + x, 0);
-            await vi.advanceTimersByTimeAsync(0);
+            await doubleClickAt(x);
             expect(pane.getText(), cells).toBe("let x: number = 1");
-        }
-    });
-
-    it("maximumLength cuts inside a part and drops the later parts", async () => {
-        const label = [{ label: "ab" }, { label: "cde" }, { label: "fg" }];
-        const { pane, row } = await open("let x = 1", typeHint({ label }));
-        for (const [maximumLength, shown] of [
-            [7, "abcdefg"],
-            [5, "abcde…"],
-            [4, "abcd…"],
-            [2, "ab…"],
-            [1, "a…"],
-        ] as const) {
-            pane.setInlayHints({ ...DEFAULT_INLAY_HINTS_OPTIONS, maximumLength });
-            expect(row()).toBe(`let x${shown} = 1`);
         }
     });
 
@@ -174,50 +157,35 @@ describe("EditorComponent — double click on an inlay hint", () => {
     });
 
     it("an edit before the click or during the resolve: the edits describe the old text and are dropped", async () => {
-        let finish: () => void = () => undefined;
-        const { pane, row, settle, doubleClick } = await open(
-            "let x = 1",
-            typeHint(),
-            (hint) =>
-                new Promise(
-                    (resolve) =>
-                        (finish = () => {
-                            resolve(hint);
-                        }),
-                ),
-        );
+        const gate = new DeferredPromise<undefined>();
+        const { pane, row, settle, doubleClick } = await open("let x = 1", typeHint(), async (hint) => {
+            await gate.p;
+            return hint;
+        });
         await doubleClick(": number");
         pane.goToPosition(0, 0);
         pane.viewState.type(" ");
-        finish();
+        gate.complete(undefined);
         await vi.advanceTimersByTimeAsync(0);
         expect(pane.getText()).toBe(" let x = 1");
 
         await doubleClick(": number");
-        finish();
         await settle();
         expect(pane.getText()).toBe(" let x = 1");
         expect(row()).toContain(": number");
     });
 
     it("closed during the resolve: the document, open elsewhere, is not edited", async () => {
-        let finish: () => void = () => undefined;
-        const { pane, doubleClick } = await open(
-            "let x = 1",
-            typeHint(),
-            (hint) =>
-                new Promise(
-                    (resolve) =>
-                        (finish = () => {
-                            resolve(hint);
-                        }),
-                ),
-        );
+        const gate = new DeferredPromise<undefined>();
+        const { pane, doubleClick } = await open("let x = 1", typeHint(), async (hint) => {
+            await gate.p;
+            return hint;
+        });
         await doubleClick(": number");
         const { document } = pane.model;
         pane.dispose();
         panes = [];
-        finish();
+        gate.complete(undefined);
         await vi.advanceTimersByTimeAsync(0);
         expect(document.getText()).toBe("let x = 1");
     });

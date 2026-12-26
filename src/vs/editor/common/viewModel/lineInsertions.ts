@@ -103,20 +103,6 @@ export function composedCaretOffset(insertions: LineInsertions, line: number, of
     return composed;
 }
 
-/** The insertion that the character of the composed line at `offset` belongs to. */
-export function insertionAtComposedOffset(
-    insertions: LineInsertions,
-    line: number,
-    offset: number,
-): IInlineInsertion | undefined {
-    let shift = 0;
-    return insertions.get(line)?.find((insertion) => {
-        const start = insertion.offset + shift;
-        shift += insertion.text.length;
-        return offset >= start && offset < start + insertion.text.length;
-    });
-}
-
 /** A click on the cells of an insertion maps to its insertion point. */
 export function documentOffset(insertions: LineInsertions, line: number, offset: number): number {
     let shift = 0;

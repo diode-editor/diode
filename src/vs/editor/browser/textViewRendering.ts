@@ -19,7 +19,6 @@ import {
     composedLineContent,
     composedOffset,
     documentOffset,
-    insertionAtComposedOffset,
     NO_LINE_INSERTIONS,
 } from "../common/viewModel/lineInsertions.ts";
 
@@ -152,13 +151,18 @@ export function forEachRangeCell(
 }
 
 /** The insertion a display column of the composed line belongs to. */
-function insertionAt(geo: ITextViewportGeometry, row: TextViewportRow, column: number): IInlineInsertion | undefined {
+function insertionAt(
+    insertions: LineInsertions,
+    line: number,
+    displayLine: DisplayLine,
+    column: number,
+): IInlineInsertion | undefined {
     let shift = 0;
-    for (const insertion of geo.insertions.get(row.logLine) ?? []) {
+    for (const insertion of insertions.get(line) ?? []) {
         const start = insertion.offset + shift;
         shift += insertion.text.length;
         const end = start + insertion.text.length;
-        if (column >= row.displayLine.offsetToColumn(start) && column < row.displayLine.offsetToColumn(end)) {
+        if (column >= displayLine.offsetToColumn(start) && column < displayLine.offsetToColumn(end)) {
             return insertion;
         }
     }
@@ -167,12 +171,12 @@ function insertionAt(geo: ITextViewportGeometry, row: TextViewportRow, column: n
 
 /** Whether a display column of the composed line belongs to an insertion that keeps its own background. */
 function isOutsideRangeBackgrounds(geo: ITextViewportGeometry, row: TextViewportRow, column: number): boolean {
-    return insertionAt(geo, row, column)?.outsideRangeBackgrounds === true;
+    return insertionAt(geo.insertions, row.logLine, row.displayLine, column)?.outsideRangeBackgrounds === true;
 }
 
 /** Whether a display column belongs to an insertion with a background of its own (an Error Lens message). */
 function hasOwnBackground(geo: ITextViewportGeometry, row: TextViewportRow, column: number): boolean {
-    const insertion = insertionAt(geo, row, column);
+    const insertion = insertionAt(geo.insertions, row.logLine, row.displayLine, column);
     return insertion?.bg !== undefined || insertion?.bgToken !== undefined;
 }
 
@@ -601,19 +605,19 @@ export function insertionAtCell(
     gutterW: number,
     localX: number,
     localY: number,
-    insertions: LineInsertions,
 ): IInlineInsertion | undefined {
     if (localX < gutterW) return undefined;
     const viewLine = viewState.scrollTop + localY;
     const line = viewState.visualToLogicalLine(viewLine);
     if (line < 0) return undefined;
+    const insertions = viewState.lineInsertions;
     const dl = viewState.displayLineFor(composedLineContent(insertions, line, viewState.document.getLineContent(line)));
     const column =
         fragmentStartColumn(viewState, dl, insertions, line, viewLine) + localX - gutterW + viewState.scrollLeft;
     // Insertions at a fragment boundary end the row before it.
     const rowEnd = composedOffset(insertions, line, viewState.viewLineRange(viewLine).end);
     if (column >= dl.offsetToColumn(rowEnd)) return undefined;
-    return insertionAtComposedOffset(insertions, line, dl.columnToOffset(column));
+    return insertionAt(insertions, line, dl, column);
 }
 
 /** A gutter click maps to column 0 of the row, like a line-number click in VS Code. */
