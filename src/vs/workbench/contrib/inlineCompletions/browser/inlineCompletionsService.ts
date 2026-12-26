@@ -183,8 +183,20 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         return this.session !== null && this.isShown(this.session);
     }
 
-    /** Upstream `state`: with an item selected in the suggest popup, only a suggestion that augments it. */
+    /**
+     * Upstream `state`: with an item selected in the suggest popup, only a suggestion that augments it. One that does
+     * not start with the typed text (`csl`, `CON` for `console`) cannot be drawn until the item is accepted.
+     */
     private isShown(session: IInlineSession): boolean {
+        const { viewState } = session.editor;
+        const typed = viewState.document
+            .getLineContent(session.line)
+            .slice(session.startCharacter, viewState.selections[0].active.character);
+        return session.insertText.startsWith(typed) && this.continuesSelectedItem(session);
+    }
+
+    /** Also true without the popup. */
+    private continuesSelectedItem(session: IInlineSession): boolean {
         const selected = this.completionService.selectedItem;
         return selected === undefined || augments(session, selected);
     }
@@ -196,14 +208,20 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
      */
     private onPopupClosed(accepted: ISelectedSuggestionInfo | undefined): void {
         const { session } = this;
-        if (session !== null && accepted !== undefined && !augments(session, accepted)) this.clearSession();
+        if (accepted !== undefined && session !== null && augments(session, accepted)) {
+            this.latest.cancel();
+            this.cancelAutoTrigger();
+            this.show(session);
+            return;
+        }
+        if (accepted !== undefined) this.clearSession();
         if (!this.showAgain()) {
             this.replaceRequest();
             return;
         }
         this.latest.cancel();
         this.cancelAutoTrigger();
-        if (accepted === undefined && session?.forSelectedItem === true) this.scheduleAutoTrigger();
+        if (session?.forSelectedItem === true) this.scheduleAutoTrigger();
     }
 
     /** `false`: there is no suggestion, or it no longer fits the text and is dropped. */
@@ -305,7 +323,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const sessions = answer.items
             .map((item) => this.sessionFromItem(editor, item, caret, lineContent, answer, forSelectedItem))
             .filter((session) => session !== null);
-        const session = sessions.find((candidate) => this.isShown(candidate)) ?? sessions.at(0);
+        const session = sessions.find((candidate) => this.continuesSelectedItem(candidate)) ?? sessions.at(0);
         if (session !== undefined) {
             this.session?.answer.dispose();
             this.show(session);
@@ -416,7 +434,8 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
 
     /**
      * `null` means the item fails the show gate: the typed text is a prefix of `filterText ?? insertText`,
-     * the tail is non-empty (vscode.d.ts contract), the range is single-line on the cursor line.
+     * the tail is non-empty (vscode.d.ts contract), the range is single-line on the cursor line. Under the suggest
+     * popup a suggestion that continues the selected item passes whatever is typed: accepting the item replaces that.
      */
     private sessionFromItem(
         editor: TextEditorPane,
@@ -436,10 +455,8 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const text = textOf(item);
         const { insertText } = text;
         const typed = lineContent.slice(startCharacter, caret.character);
-        if (!(item.filterText ?? insertText).startsWith(typed)) return null;
-        if (!insertText.startsWith(typed)) return null;
-        if (insertText.length === typed.length) return null;
-        return {
+        if (insertText === typed) return null;
+        const session: IInlineSession = {
             editor,
             line: caret.line,
             startCharacter,
@@ -449,6 +466,10 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             command: item.command,
             answer,
         };
+        if (forSelectedItem && this.continuesSelectedItem(session)) return session;
+        if (!(item.filterText ?? insertText).startsWith(typed)) return null;
+        if (!insertText.startsWith(typed)) return null;
+        return session;
     }
 
     /** `null` means the session is broken. The rest of the line RIGHT of the cursor does not count: it shifts right past the ghost. */

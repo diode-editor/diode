@@ -246,6 +246,27 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         expect(line()).toContain("confetti");
     });
 
+    it("typed text the suggestion does not start with hides it, and Escape drops it", async () => {
+        await start("csl", continuesConsole);
+        expect(requests).toHaveLength(1);
+        expect(ctx.testApp.backend.screenToString()).not.toContain(".log");
+        expect(inline().isOpen()).toBe(false);
+        inline().acceptCurrent();
+        expect(text()).toBe("csl");
+        ctx.testApp.sendKey("Escape");
+        expect(inline().isOpen()).toBe(false);
+        await settle(SETTLE_MS);
+        expect(requests.at(-1)?.selectedSuggestionInfo).toBeUndefined();
+    });
+
+    it("a suggestion that is typed out already is not a ghost, though it continues the item", async () => {
+        await start("console", ({ selectedSuggestionInfo: selected }) => [
+            { insertText: "console", range: selected?.range },
+        ]);
+        expect(requests).toHaveLength(1);
+        expect(inline().isOpen()).toBe(false);
+    });
+
     it("of several suggestions the one that continues the item is shown", async () => {
         await start("con", () => [{ insertText: "fetti" }, { insertText: "sole.log" }]);
         expect(line()).toContain("console.log");
