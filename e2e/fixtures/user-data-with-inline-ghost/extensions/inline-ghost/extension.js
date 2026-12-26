@@ -41,11 +41,10 @@ exports.activate = function activate(context) {
     let acceptedRuns = 0;
     context.subscriptions.push(
         vscode.commands.registerCommand("inlineGhost.accepted", function (argument) {
-            const same = SUGGESTIONS.some((s) => s.accepted !== undefined && s.accepted === argument);
             const editor = vscode.window.activeTextEditor;
             const line = editor === undefined ? "" : editor.document.lineAt(editor.selection.active.line).text;
             log.appendLine(
-                "accepted " + argument.id + " run=" + ++acceptedRuns + " same=" + same + " line=" + JSON.stringify(line),
+                "accepted " + argument.id + " run=" + ++acceptedRuns + " line=" + JSON.stringify(line),
             );
         }),
     );

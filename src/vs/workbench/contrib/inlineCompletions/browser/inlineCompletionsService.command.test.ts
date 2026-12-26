@@ -28,7 +28,7 @@ describe("InlineCompletionsService — the command of an item", () => {
     });
 
     /** `he` with the caret at the end; every request is answered with a new list of `item()`. */
-    async function start(item: () => ICoreInlineCompletionItem, gate?: () => Promise<void>): Promise<void> {
+    async function start(item: () => ICoreInlineCompletionItem, gate?: () => Promise<undefined>): Promise<void> {
         ctx = createSuggestApp("he");
         ctx.harness.workbench.focusEditor();
         ctx.testApp.sendKey("Ctrl+End");
@@ -165,12 +165,12 @@ describe("InlineCompletionsService — the command of an item", () => {
     });
 
     it("an answer to a cancelled request is released", async () => {
-        let open: () => void = () => undefined;
-        await start(hello, () => new Promise((resolve) => (open = resolve)));
+        const gate = Promise.withResolvers<undefined>();
+        await start(hello, () => gate.promise);
 
         const cancelled = inline().trigger();
         inline().hide();
-        open();
+        gate.resolve(undefined);
         await cancelled;
         expect(answers).toBe(1);
         expect(live.size).toBe(0);

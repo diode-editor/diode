@@ -515,7 +515,6 @@ export function createLanguagesNamespace(
     const inlineCompletionProviders = new Map<number, Owned<IInlineCompletionRegistration>>();
     // By answer, until the core releases it: an unregistered provider's suggestion can still be accepted.
     const inlineCompletionCommands = new Map<number, Owned<IInlineCompletionCommands>>();
-    let nextInlineCompletionCacheId = 1;
     const renameProviders = new Map<number, Owned<IRenameRegistration>>();
     const selectionRangeProviders = new Map<number, Owned<ISelectionRangeRegistration>>();
     const callHierarchyProviders = new Map<number, Owned<ICallHierarchyRegistration>>();
@@ -1617,7 +1616,7 @@ export function createLanguagesNamespace(
                     if (result == null) continue;
                     const rawItems = Array.isArray(result) ? result : (result as { items?: unknown }).items;
                     if (!Array.isArray(rawItems)) continue;
-                    const cacheId = nextInlineCompletionCacheId++;
+                    const cacheId = nextCacheId++;
                     const commands: vscode.Command[] = [];
                     for (const item of rawItems) {
                         const wire = serializeInlineCompletionItem(item);
@@ -1647,12 +1646,10 @@ export function createLanguagesNamespace(
 
     /** The extension's own objects are the arguments. Upstream `onUnexpectedExternalError`: a failure is logged, no toast. */
     async function runInlineCompletionCommand(command: vscode.Command, owner: string | undefined): Promise<void> {
-        const id = command.command;
         try {
-            if (!(await codeActionDeps.hasCommand(id))) throw new Error(`command '${id}' not found`);
-            await codeActionDeps.executeCommand(id, ...((command.arguments ?? []) as unknown[]));
+            await codeActionDeps.executeCommand(command.command, ...((command.arguments ?? []) as unknown[]));
         } catch (err) {
-            reportProviderFailure(`inline completion command "${id}"`, err, owner);
+            reportProviderFailure(`inline completion command "${command.command}"`, err, owner);
         }
     }
 

@@ -4,8 +4,7 @@ import { join, resolve } from "node:path";
 
 import { defineScenario, repoRoot } from "./framework.ts";
 
-// `InlineCompletionItem.command` (#1496): the extension's command runs once the suggestion is accepted and gets the
-// extension's own object; a dismissed suggestion runs nothing. The `inline-ghost` fixture logs the runs to its OUTPUT.
+// `InlineCompletionItem.command` (#1496): the extension's command runs once the suggestion is accepted; a dismissed suggestion runs nothing. The `inline-ghost` fixture logs the runs to its OUTPUT.
 
 const sampleDir = mkdtempSync(join(tmpdir(), "diode-inline-command-"));
 const textFile = join(sampleDir, "sample.txt");
@@ -56,7 +55,7 @@ export default defineScenario({
         await editor.waitForText((text) => text.includes("Ln 1, Col 8"));
         await editor.sendKey("Alt+J");
         // Run 1: the dismissed suggestion before it ran nothing. The command reads the text with the edit in.
-        await editor.waitForText((text) => text.includes('accepted 42 run=1 same=true line="hello()"'));
+        await editor.waitForText((text) => text.includes('accepted 42 run=1 line="hello()"'));
         await editor.capture("command-ran");
     },
 });

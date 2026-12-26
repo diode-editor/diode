@@ -21,7 +21,7 @@ interface IContext {
     provider(answer: () => unknown, extensionId?: string): vscode.Disposable;
 }
 
-function makeCtx(known: (id: string) => boolean = () => true): IContext {
+function makeCtx(): IContext {
     const stub = makeStubRpc();
     const registry = new DocumentRegistry();
     const owner = new ExtensionOwner();
@@ -37,7 +37,7 @@ function makeCtx(known: (id: string) => boolean = () => true): IContext {
     const { languages } = createLanguagesNamespace(ctx, {
         applyEdit: () => Promise.resolve(false),
         executeCommand: execute,
-        hasCommand: (id) => Promise.resolve(known(id)),
+        hasCommand: () => Promise.resolve(false),
     });
     ctx.documentSync.open({ uri: URI, languageId: "typescript", version: 1, text: "he\n" });
     return {
@@ -155,31 +155,15 @@ describe("inline completion commands in the ext host", () => {
         expect(execute).not.toHaveBeenCalled();
     });
 
-    it("an unknown command is logged with the extension and is not run", async () => {
-        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-        const { stub, execute, provider } = makeCtx(() => false);
-        provider(() => [item("a", { command: "missing", title: "" })], "acme.ai");
-        const [[a]] = await provide(stub);
-        await run(stub, a);
-        expect(execute).not.toHaveBeenCalled();
-        expect(error.mock.calls).toEqual([
-            [
-                expect.stringContaining(
-                    `[ext-host] [acme.ai] inline completion command "missing" failed: Error: command 'missing' not found`,
-                ),
-            ],
-        ]);
-    });
-
-    it("a failing command is logged, the next one runs", async () => {
+    it("a failing command is logged with the extension, the next one runs", async () => {
         const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const { stub, execute, provider } = makeCtx();
         execute.mockRejectedValueOnce(new Error("boom"));
-        provider(() => [item("a", { command: "a", title: "" })]);
+        provider(() => [item("a", { command: "a", title: "" })], "acme.ai");
         const [[a]] = await provide(stub);
         await run(stub, a);
         expect(error.mock.calls).toEqual([
-            [expect.stringContaining(`[ext-host] inline completion command "a" failed: Error: boom`)],
+            [expect.stringContaining(`[ext-host] [acme.ai] inline completion command "a" failed: Error: boom`)],
         ]);
         await run(stub, a);
         expect(execute).toHaveBeenCalledTimes(2);

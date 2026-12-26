@@ -2,7 +2,7 @@ import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
-import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
+import { type IPosition, positionsEqual } from "../../../../editor/common/core/iPosition.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createCursorSelection, isSelectionCollapsed } from "../../../../editor/common/core/iSelection.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
@@ -57,7 +57,7 @@ interface IInlineSession {
      * after it, so the range ends this far from the end of the line (upstream `withEdit` grows the range likewise).
      */
     readonly tailLength: number;
-    readonly command?: IInlineCompletionCommand;
+    readonly command: IInlineCompletionCommand | undefined;
     /** The answer the item came with: whoever drops the session disposes it. */
     readonly answer: IInlineCompletionsAnswer;
 }
@@ -271,9 +271,11 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         if (this.group.getActiveEditor() !== editor) return false;
         if (editor.viewState.document.versionId !== versionId) return false;
         const { selections } = editor.viewState;
-        if (selections.length !== 1 || !isSelectionCollapsed(selections[0])) return false;
-        const { active } = selections[0];
-        return active.line === caret.line && active.character === caret.character;
+        return (
+            selections.length === 1 &&
+            isSelectionCollapsed(selections[0]) &&
+            positionsEqual(selections[0].active, caret)
+        );
     }
 
     private autoTriggerEnabled(editor: TextEditorPane): boolean {
@@ -316,8 +318,9 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         }
         // Stryker restore ConditionalExpression,LogicalOperator,BlockStatement,CallExpression
         /* v8 ignore stop */
-        this.stop();
         // Upstream runs the command after the edit, of either kind; the answer is held until then.
+        this.takeSession();
+        this.hide();
         const finish = (): void => {
             session.command?.run();
             session.answer.dispose();
@@ -348,16 +351,10 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
      * ghost text a second later.
      */
     public hide(): void {
-        this.stop()?.answer.dispose();
-    }
-
-    /** {@link hide} for the accept: the answer of the returned session is the caller's to dispose. */
-    private stop(): IInlineSession | null {
         this.latest.cancel();
         this.cancelAutoTrigger();
-        const session = this.takeSession();
+        this.clearSession();
         this.onDidChangeStateEmitter.fire();
-        return session;
     }
 
     /** Leaves requests alone, unlike {@link hide}. */
@@ -365,6 +362,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         this.takeSession()?.answer.dispose();
     }
 
+    /** The answer of the returned session is the caller's to dispose. */
     private takeSession(): IInlineSession | null {
         const { session } = this;
         if (session === null) return null;
@@ -405,7 +403,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             startCharacter,
             ...text,
             tailLength: lineContent.length - (item.range?.end.character ?? caret.character),
-            ...(item.command === undefined ? {} : { command: item.command }),
+            command: item.command,
             answer,
         };
     }

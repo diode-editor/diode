@@ -22,6 +22,7 @@ exports.activate = function activate(context) {
                     title: "",
                     arguments: [marker],
                 }),
+                new vscode.InlineCompletionItem("help()", undefined, { command: "inlineCommand.missing", title: "" }),
             ],
         }),
     );
