@@ -24,6 +24,8 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "workbench.editor.enablePreview": "window",
     "workbench.editor.autoLockGroups": "window",
     "workbench.editor.closeOnFileDelete": "window",
+    "workbench.editor.decorations.badges": "window",
+    "workbench.editor.decorations.colors": "window",
     "workbench.editor.editorActionsLocation": "window",
     "workbench.tree.expandMode": "window",
     "workbench.tree.renderIndentGuides": "window",

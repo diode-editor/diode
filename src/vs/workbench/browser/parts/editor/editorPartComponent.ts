@@ -16,6 +16,11 @@ import {
     type IProductIconService,
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
+import {
+    DecorationsServiceDIToken,
+    type IDecorationsService,
+} from "../../../services/decorations/common/decorations.ts";
+import { EDITOR_DECORATIONS_SETTING } from "../../../services/decorations/common/decorationSettings.ts";
 import type { GroupId } from "../../../services/editor/browser/editorGroupModel.ts";
 import type { IEditorGroupsService } from "../../../services/editor/common/editorGroupsService.ts";
 import {
@@ -24,8 +29,11 @@ import {
 } from "../../../services/editor/common/editorGroupsService.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
+import type { ThemeService } from "../../../services/themes/common/themeService.ts";
+import { ThemeServiceDIToken } from "../../../services/themes/common/themeTokens.ts";
 import { Component } from "../../component.ts";
 
+import { EditorDecorations } from "./editorDecorations.ts";
 import { EditorGroupComponent } from "./editorGroupComponent.ts";
 
 export const EditorPartComponentDIToken = token<EditorPartComponent>("EditorPartComponent");
@@ -40,9 +48,12 @@ export class EditorPartComponent extends Component {
         IConfigurationServiceDIToken,
         ProductIconServiceDIToken,
         StateServiceDIToken,
+        DecorationsServiceDIToken,
+        ThemeServiceDIToken,
     ] as const;
 
     public readonly view: EditorPartElement;
+    private readonly decorations: EditorDecorations;
     private readonly groupComponents = new Map<GroupId, EditorGroupComponent>();
 
     /** Fires only on user action, not on a programmatic restore. */
@@ -57,8 +68,13 @@ export class EditorPartComponent extends Component {
         private readonly configuration: IConfigurationService,
         private readonly icons: IProductIconService,
         private readonly state: IStateService,
+        decorations: IDecorationsService,
+        theme: ThemeService,
     ) {
         super();
+        this.decorations = this.register(
+            new EditorDecorations(EDITOR_DECORATIONS_SETTING, { decorations, configuration, theme }),
+        );
         this.view = new EditorPartElement();
         this.view.id = "editorPart";
         // Every group sits in a frame of its own (docs/arch/workbench/Frames.md): the boundary is
@@ -183,6 +199,7 @@ export class EditorPartComponent extends Component {
                             state: this.state,
                         },
                         this.icons,
+                        this.decorations,
                     ),
                 );
             }

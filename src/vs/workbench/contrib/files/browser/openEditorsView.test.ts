@@ -18,11 +18,16 @@ import type { InMemoryConfigurationService } from "../../../../platform/configur
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { NULL_LOG_SERVICE } from "../../../../platform/log/common/nullLogService.ts";
 import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
+import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
 import type { IViewsHarness } from "../../../browser/parts/views/viewsService.testUtils.ts";
 import { makeViewsHarness, testView } from "../../../browser/parts/views/viewsService.testUtils.ts";
+import type { IDecorationData } from "../../../services/decorations/common/decorations.ts";
+import { DecorationsService } from "../../../services/decorations/common/decorationsService.ts";
 import type { EditorGroup } from "../../../services/editor/browser/editorGroupModel.ts";
 import { EditorGroupsService } from "../../../services/editor/browser/editorGroupsService.ts";
+import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
+import { ThemeService } from "../../../services/themes/common/themeService.ts";
 import { MENU_CONTRIBUTIONS } from "../../../workbench.common.main.ts";
 
 import { EXPLORER_VIEWLET_ID } from "./explorerComponent.ts";
@@ -74,8 +79,12 @@ describe("OpenEditorsView", () => {
     let editors: OpenEditorsEditorService & { closed: string[] };
     let view: OpenEditorsView;
     let app: TestApp;
+    let decorations: DecorationsService;
+    let theme: ThemeService;
 
     beforeEach(() => {
+        decorations = new DecorationsService();
+        theme = new ThemeService(WorkbenchTheme.fromThemeFile(darkPlusTheme));
         h = makeViewsHarness(MENU_CONTRIBUTIONS);
         h.workspace.setWorkspaceFolder(ROOT);
         groups = new EditorGroupsService(NULL_LOG_SERVICE, createTestConfigurationService());
@@ -101,7 +110,7 @@ describe("OpenEditorsView", () => {
         };
         h.service.registerContainer({ id: EXPLORER_VIEWLET_ID, title: "EXPLORER", location: "sidebar" });
         h.service.registerView(testView("files", EXPLORER_VIEWLET_ID, 10));
-        view = new OpenEditorsView(h.service, groups, editors, commands, config, h.workspace);
+        view = new OpenEditorsView(h.service, groups, editors, commands, config, h.workspace, decorations, theme);
         h.service.attachContainer(EXPLORER_VIEWLET_ID);
         h.showViewlet(EXPLORER_VIEWLET_ID);
         app = TestApp.createWithContent(h.root(EXPLORER_VIEWLET_ID), new Size(40, 24));
@@ -110,6 +119,7 @@ describe("OpenEditorsView", () => {
     afterEach(() => {
         view.dispose();
         groups.dispose();
+        decorations.dispose();
     });
 
     function open(group: EditorGroup, ...files: string[]): FakePane[] {
@@ -471,7 +481,17 @@ describe("OpenEditorsView", () => {
         h.service.unregisterView(OPEN_EDITORS_VIEW_ID);
         const icons = Object.create(NERD_FONT_ICONS) as typeof NERD_FONT_ICONS;
         icons.fileIcon = () => undefined;
-        view = new OpenEditorsView(h.service, groups, editors, commands, config, h.workspace, icons);
+        view = new OpenEditorsView(
+            h.service,
+            groups,
+            editors,
+            commands,
+            config,
+            h.workspace,
+            decorations,
+            theme,
+            icons,
+        );
         open(groups.activeGroup, "a.ts");
         show();
 
@@ -482,7 +502,7 @@ describe("OpenEditorsView", () => {
         view.dispose();
         h.service.unregisterView(OPEN_EDITORS_VIEW_ID);
         open(groups.activeGroup, "a.ts", "b.ts");
-        view = new OpenEditorsView(h.service, groups, editors, commands, config, h.workspace);
+        view = new OpenEditorsView(h.service, groups, editors, commands, config, h.workspace, decorations, theme);
         show();
 
         expect(await texts()).toEqual(["a.ts", "b.ts"]);
@@ -497,5 +517,84 @@ describe("OpenEditorsView", () => {
         show();
 
         expect(await texts()).toEqual(["Untitled-1", "Untitled-2", "a.ts"]);
+    });
+
+    describe("file decorations", () => {
+        const MODIFIED = "gitDecoration.modifiedResourceForeground";
+        const UNTRACKED = "gitDecoration.untrackedResourceForeground";
+        let answers: Map<string, IDecorationData>;
+        let changed: Emitter<readonly Uri[] | undefined>;
+
+        beforeEach(() => {
+            answers = new Map();
+            changed = new Emitter();
+            decorations.registerDecorationsProvider({
+                label: "test",
+                onDidChange: changed.event,
+                provideDecorations: (uri) => Promise.resolve(answers.get(uri.toString())),
+            });
+        });
+
+        async function labelFg(label: string): Promise<number | undefined> {
+            const lines = await screen();
+            const y = lines.findIndex((line) => line.includes(label));
+            return app.backend.getFgAt(new Point(lines[y].indexOf(label), y));
+        }
+
+        it("[api:window.registerFileDecorationProvider] [api:FileDecoration.badge] [api:FileDecoration.color] an editor's row takes its file's color and badge, a group row none", async () => {
+            answers.set(Uri.file(path.join(ROOT, "a.ts")).toString(), { color: MODIFIED, letter: "M" });
+            open(groups.activeGroup, "a.ts", "b.ts");
+            groups.addGroup(groups.activeGroup, "after");
+            show();
+
+            await vi.waitFor(async () => {
+                expect(await texts()).toEqual(["Group 1", "a.ts M", "b.ts", "Group 2"]);
+            });
+            expect(await labelFg("a.ts")).toBe(theme.theme.getColor(MODIFIED));
+            expect(await labelFg("b.ts")).not.toBe(theme.theme.getColor(MODIFIED));
+        });
+
+        it("a changed decoration redraws the row and leaves the cursor where it is", async () => {
+            const uri = Uri.file(path.join(ROOT, "a.ts"));
+            answers.set(uri.toString(), { color: MODIFIED, letter: "M" });
+            open(groups.activeGroup, "a.ts", "b.ts", "c.ts");
+            show();
+            await vi.waitFor(async () => {
+                expect(await texts()).toEqual(["a.ts M", "b.ts", "c.ts"]);
+            });
+            expect(cursor()).toBe("c.ts");
+            key("ArrowUp");
+            expect(cursor()).toBe("b.ts");
+
+            answers.set(uri.toString(), { color: UNTRACKED, letter: "U" });
+            changed.fire([uri]);
+            await vi.waitFor(async () => {
+                expect((await texts())[0]).toBe("a.ts U");
+            });
+            expect(await labelFg("a.ts")).toBe(theme.theme.getColor(UNTRACKED));
+            expect(cursor()).toBe("b.ts");
+        });
+
+        it("follows explorer.decorations.badges and colors live, not the tabs' settings", async () => {
+            answers.set(Uri.file(path.join(ROOT, "a.ts")).toString(), { color: MODIFIED, letter: "M" });
+            open(groups.activeGroup, "a.ts", "b.ts");
+            show();
+            await vi.waitFor(async () => {
+                expect(await texts()).toEqual(["a.ts M", "b.ts"]);
+            });
+
+            await config.updateValue("workbench.editor.decorations.badges", false);
+            await config.updateValue("workbench.editor.decorations.colors", false);
+            expect((await texts())[0]).toBe("a.ts M");
+
+            await config.updateValue("explorer.decorations.badges", false);
+            expect((await texts())[0]).toBe("a.ts");
+            expect(await labelFg("a.ts")).toBe(theme.theme.getColor(MODIFIED));
+
+            await config.updateValue("explorer.decorations.badges", true);
+            await config.updateValue("explorer.decorations.colors", false);
+            expect((await texts())[0]).toBe("a.ts M");
+            expect(await labelFg("a.ts")).not.toBe(theme.theme.getColor(MODIFIED));
+        });
     });
 });

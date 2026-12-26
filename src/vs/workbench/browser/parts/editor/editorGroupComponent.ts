@@ -18,6 +18,7 @@ import type { EditorTitleMenuContext } from "../../actions/menuContexts.ts";
 import { Component } from "../../component.ts";
 import { FrameElement } from "../frameElement.ts";
 
+import type { EditorDecorations } from "./editorDecorations.ts";
 import { EditorTitleActions, type IEditorTitleActionsServices } from "./editorTitleActions.ts";
 import { EditorTitleActionsBox } from "./editorTitleActionsBox.ts";
 import { computeTabLabels } from "./tabLabels.ts";
@@ -46,8 +47,17 @@ export class EditorGroupComponent extends Component {
         private readonly groups: IEditorGroupsService,
         titleActions?: IEditorTitleActionsServices,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
+        /** Shared by the groups; none, no decorations. */
+        private readonly decorations?: EditorDecorations,
     ) {
         super();
+        if (decorations !== undefined) {
+            this.register(
+                decorations.onDidChange(() => {
+                    this.syncTabs();
+                }),
+            );
+        }
         this.register(
             icons.onDidChange(() => {
                 this.syncTabs();
@@ -188,6 +198,7 @@ export class EditorGroupComponent extends Component {
                 isReadOnly: editor.readOnly,
                 isDeleted: editor.isOrphaned === true,
                 isPreview: !this.group.isPinned(editor),
+                ...this.decorations?.decorationOf(editor),
             };
         });
 

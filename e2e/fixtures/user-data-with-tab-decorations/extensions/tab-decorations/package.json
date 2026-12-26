@@ -1,0 +1,28 @@
+{
+    "name": "tab-decorations",
+    "displayName": "Tab Decorations",
+    "description": "E2E demo extension: a file decoration provider that marks a.ts and changes its answer on a command, shown on the editor tabs and in Open Editors.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "tabDecorations.untracked",
+                "title": "Tab Decorations: Mark as Untracked"
+            }
+        ],
+        "keybindings": [
+            {
+                "command": "tabDecorations.untracked",
+                "key": "ctrl+alt+u"
+            }
+        ]
+    }
+}

@@ -2081,15 +2081,15 @@
     },
     "FileDecoration.tooltip": {
       "class": "B",
-      "note": "carried, not drawn: no hover on explorer or tree rows"
+      "note": "carried, not drawn: no hover on tabs, explorer or tree rows"
     },
     "FileDecorationProvider.onDidChangeFileDecorations": {
       "class": "ok",
-      "note": "by request, as upstream: the explorer and extension tree rows with a resourceUri ask about what they show; firing undefined asks again about everything"
+      "note": "by request, as upstream: the explorer, editor tabs, Open Editors and extension tree rows with a resourceUri ask about what they show; firing undefined asks again about everything"
     },
     "FileDecorationProvider.provideFileDecoration": {
       "class": "ok",
-      "note": "by request, as upstream: the explorer and extension tree rows with a resourceUri ask about what they show; firing undefined asks again about everything"
+      "note": "by request, as upstream: the explorer, editor tabs, Open Editors and extension tree rows with a resourceUri ask about what they show; firing undefined asks again about everything"
     },
     "FileDeleteEvent.files": {
       "class": "ok"

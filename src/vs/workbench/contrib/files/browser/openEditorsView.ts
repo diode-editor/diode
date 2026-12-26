@@ -20,14 +20,22 @@ import {
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { Component } from "../../../browser/component.ts";
+import { EditorDecorations } from "../../../browser/parts/editor/editorDecorations.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
+import {
+    DecorationsServiceDIToken,
+    type IDecorationsService,
+} from "../../../services/decorations/common/decorations.ts";
+import { DECORATIONS_SETTING } from "../../../services/decorations/common/decorationSettings.ts";
 import type { EditorGroup } from "../../../services/editor/browser/editorGroupModel.ts";
 import type { IEditorGroupsService } from "../../../services/editor/common/editorGroupsService.ts";
 import { EditorGroupsServiceDIToken } from "../../../services/editor/common/editorGroupsService.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
+import type { ThemeService } from "../../../services/themes/common/themeService.ts";
+import { ThemeServiceDIToken } from "../../../services/themes/common/themeTokens.ts";
 
 import { EXPLORER_VIEWLET_ID } from "./explorerComponent.ts";
 
@@ -86,11 +94,14 @@ export class OpenEditorsView extends Component implements IContextKeyContributor
         CommandRegistryDIToken,
         IConfigurationServiceDIToken,
         IWorkspaceContextServiceDIToken,
+        DecorationsServiceDIToken,
+        ThemeServiceDIToken,
         ProductIconServiceDIToken,
     ] as const;
 
     private readonly tree: TreeViewElement<OpenEditorsElement>;
     private readonly scrollBars: ScrollBarDecorator;
+    private readonly decorations: EditorDecorations;
     // Stryker disable next-line ArrayDeclaration: the constructor's refresh() fills it before anything reads it
     private elements: OpenEditorsElement[] = [];
 
@@ -101,9 +112,14 @@ export class OpenEditorsView extends Component implements IContextKeyContributor
         private readonly commands: CommandRegistry,
         private readonly configurationService: IConfigurationService,
         private readonly workspace: IWorkspaceContextService,
+        decorations: IDecorationsService,
+        theme: ThemeService,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {
         super();
+        this.decorations = this.register(
+            new EditorDecorations(DECORATIONS_SETTING, { decorations, configuration: configurationService, theme }),
+        );
         const provider: ITreeDataProvider<OpenEditorsElement> = {
             getTreeItem: (element) => this.treeItem(element),
             // Rows are not collapsible: the tree asks for the root's children only.
@@ -157,6 +173,12 @@ export class OpenEditorsView extends Component implements IContextKeyContributor
         this.register(groups.onDidChangeActivePane(refresh));
         this.register(workspace.onDidChangeWorkspaceFolders(refresh));
         this.register(icons.onDidChange(refresh));
+        // Only the rows' look changes: the cursor stays where the user put it.
+        this.register(
+            this.decorations.onDidChange(() => {
+                void this.tree.refresh();
+            }),
+        );
         this.register(
             configurationService.onDidChangeConfiguration((event) => {
                 if (event.affectsConfiguration("explorer.openEditors")) this.refresh();
@@ -265,8 +287,12 @@ export class OpenEditorsView extends Component implements IContextKeyContributor
         const { pane, group } = element;
         const label = this.editors.displayName(pane);
         const fileIcon = this.icons.fileIcon(pane.label);
+        const { labelColor, badge } = this.decorations.decorationOf(pane);
         return {
             label,
+            labelColor,
+            // The space keeps the letter off the edge, as in Explorer.
+            badge: badge && `${badge} `,
             icon: fileIcon?.icon,
             iconColor: fileIcon?.color,
             description: this.descriptionOf(pane),
