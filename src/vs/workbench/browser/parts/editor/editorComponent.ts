@@ -428,7 +428,13 @@ export class EditorComponent extends Component {
         this.inlayHintsController = this.register(
             new InlayHintsController(
                 this.model,
-                this.visibleRangeViewport(),
+                {
+                    ...this.visibleRangeViewport(),
+                    onDidDoubleClickInsertion: this.editor.onDidDoubleClickInsertion,
+                    executeEdits: (edits, label) => {
+                        this.model.applyExternalEdits(edits, label, this.editTargetValue);
+                    },
+                },
                 this.inlayHintsProviders,
                 this.inlayHintsOptions,
                 (insertions) => {

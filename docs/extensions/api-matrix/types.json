@@ -2365,12 +2365,11 @@
       "class": "ok"
     },
     "InlayHint.textEdits": {
-      "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or click yet"
+      "class": "ok"
     },
     "InlayHint.tooltip": {
       "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or click yet"
+      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
     },
     "InlayHintKind": {
       "class": "ok"
@@ -2386,15 +2385,15 @@
     },
     "InlayHintLabelPart.command": {
       "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or click yet"
+      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
     },
     "InlayHintLabelPart.location": {
       "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or click yet"
+      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
     },
     "InlayHintLabelPart.tooltip": {
       "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or click yet"
+      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
     },
     "InlayHintLabelPart.value": {
       "class": "ok"
@@ -2406,8 +2405,7 @@
       "class": "ok"
     },
     "InlayHintsProvider.resolveInlayHint": {
-      "class": "B",
-      "note": "wired up to the core, never called: a hint has no hover or click yet"
+      "class": "ok"
     },
     "InlineCompletionContext.selectedCompletionInfo": {
       "class": "B",

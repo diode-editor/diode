@@ -166,6 +166,13 @@ describe("EditorComponent — inlay hints", () => {
             pane.dispose();
         });
 
+        it("an empty part does not hide the rest of the label", async () => {
+            providers.register("*", provider([hint(0, 0, [{ label: "" }, { label: "ab" }])]));
+            const { row, pane } = await open("x");
+            expect(row()).toBe("abx");
+            pane.dispose();
+        });
+
         it("font style: normal has no flags, italic and dim have theirs, applied live", async () => {
             providers.register("*", provider([hint(0, 0, "H")]));
             const { app, pane } = await open("x");
@@ -479,6 +486,23 @@ describe("EditorComponent — inlay hints", () => {
             await vi.advanceTimersByTimeAsync(SETTLE_MS);
             app.render();
             expect(row()).toBe("aaaaxbb…yz");
+            pane.dispose();
+        });
+
+        it("cuts inside a label part and drops the later parts", async () => {
+            providers.register("*", provider([hint(0, 1, [{ label: "ab" }, { label: "cde" }, { label: "fg" }])]));
+            const { app, row, pane } = await open("xyz");
+            for (const [maximumLength, shown] of [
+                [7, "abcdefg"],
+                [5, "abcde…"],
+                [4, "abcd…"],
+                [2, "ab…"],
+                [1, "a…"],
+            ] as const) {
+                pane.setInlayHints(options(maximumLength));
+                app.render();
+                expect(row()).toBe(`x${shown}yz`);
+            }
             pane.dispose();
         });
 

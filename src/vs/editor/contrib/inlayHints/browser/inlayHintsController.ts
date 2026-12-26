@@ -2,13 +2,14 @@ import { segmentGraphemes } from "@tuidom/core/common/segmentGraphemes";
 
 import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { RunOnceScheduler } from "../../../../base/common/async.ts";
-import { CancellationTokenSource } from "../../../../base/common/cancellation.ts";
+import { CancellationTokenNone, CancellationTokenSource } from "../../../../base/common/cancellation.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import type { Event } from "../../../../base/common/event.ts";
 import { Disposable, DisposableStore } from "../../../../base/common/lifecycle.ts";
 import { StopWatch } from "../../../../base/common/stopwatch.ts";
 import { isHighSurrogate, isLowSurrogate } from "../../../../base/common/strings.ts";
 import type { IRange } from "../../../common/core/iRange.ts";
+import type { ITextEdit } from "../../../common/core/iTextEdit.ts";
 import { charClass, isWordChar } from "../../../common/core/wordClassification.ts";
 import type { LanguageFeatureRegistry } from "../../../common/languageFeatureRegistry.ts";
 import {
@@ -25,7 +26,7 @@ import { FeatureDebounce } from "../../../common/services/languageFeatureDebounc
 
 import { InlayHintItem } from "./inlayHints.ts";
 
-/** Upstream `_MAX_DECORATORS`; here it counts hints, each hint being up to three insertions. */
+/** Upstream `_MAX_DECORATORS`; here it counts hints, not the insertions of their parts and paddings. */
 export const MAX_INLAY_HINTS = 1500;
 
 /** Upstream `languageFeatureDebounceService.for(inlayHintsProvider, 'InlayHint', { min: 25 })`. */
@@ -57,10 +58,22 @@ export interface IInlayHintsModel extends IInlayHintsTarget {
     readonly onDidChangeLanguage: Event<unknown>;
 }
 
-export interface IInlayHintsViewport {
+export interface IInlayHintsEditor {
     /** Document lines, inclusive. */
     getVisibleLineRange(): { readonly startLine: number; readonly endLine: number };
     readonly onDidChangeVisibleRange: Event<void>;
+    /** Fires with the `attachedData` of the insertion under the pointer, whoever owns it. */
+    readonly onDidDoubleClickInsertion: Event<unknown>;
+    /** One undo step; a read-only editor ignores it. */
+    executeEdits(edits: readonly ITextEdit[], label: string): void;
+}
+
+/** Upstream `RenderedInlayHintLabelPart`: what an insertion of a label part carries for the mouse. */
+export class RenderedInlayHintLabelPart {
+    public constructor(
+        public readonly item: InlayHintItem,
+        public readonly index: number,
+    ) {}
 }
 
 interface IAnswer {
@@ -71,8 +84,8 @@ interface IAnswer {
 interface IDecorator {
     readonly id: string;
     readonly item: InlayHintItem;
-    /** Segmented once: `editor.inlayHints.maximumLength` counts what the user sees, not UTF-16 units. */
-    readonly graphemes: readonly string[];
+    /** By label part, segmented once: `editor.inlayHints.maximumLength` counts what the user sees, not UTF-16 units. */
+    readonly parts: readonly (readonly string[])[];
 }
 
 /** A provider's failure to clean up costs nobody else their hints. */
@@ -94,9 +107,11 @@ function validCharacter(document: ITextDocument, line: number, character: number
 }
 
 /** A label is one line of cells: upstream's DOM collapses a newline and keeps a tab as a space (`fixSpace`). */
-function labelGraphemes(hint: InlayHint): readonly string[] {
-    const label = typeof hint.label === "string" ? hint.label : hint.label.map((part) => part.label).join("");
-    return Array.from(segmentGraphemes(label.replace(/[\t\r\n]/g, " ")), (grapheme) => grapheme.segment);
+function labelGraphemes({ label }: InlayHint): readonly (readonly string[])[] {
+    const parts = typeof label === "string" ? [label] : label.map((part) => part.label);
+    return parts.map((part) =>
+        Array.from(segmentGraphemes(part.replace(/[\t\r\n]/g, " ")), (grapheme) => grapheme.segment),
+    );
 }
 
 function colorTokensOf(kind: InlayHintKind | undefined): { readonly fg: string; readonly bg: string } {
@@ -111,8 +126,8 @@ function colorTokensOf(kind: InlayHintKind | undefined): { readonly fg: string; 
 }
 
 /**
- * Port of upstream `InlayHintsController` without the mouse gestures, the tab-switch cache and the modifier keys
- * (docs/TODO/InlayHintsCodeLens.md), so nothing resolves an {@link InlayHintItem} yet. Asks the providers for the visible lines plus a
+ * Port of upstream `InlayHintsController` without the hover, the Ctrl+click, the tab-switch cache and the modifier
+ * keys (docs/TODO/InlayHintsCodeLens.md). Asks the providers for the visible lines plus a
  * viewport above and below; each hint is a collapsed tracked decoration, so it follows the text until the
  * next answer replaces it.
  */
@@ -136,10 +151,12 @@ export class InlayHintsController extends Disposable {
     // Stryker disable next-line ArrayDeclaration: a decorator without an id has no range and draws nothing
     private decorators: readonly IDecorator[] = [];
     private lists: readonly InlayHintList[] = [];
+    /** The document version the hints on screen describe. */
+    private hintsVersion = 0;
 
     public constructor(
         private readonly model: IInlayHintsModel,
-        private readonly viewport: IInlayHintsViewport,
+        private readonly editor: IInlayHintsEditor,
         private readonly registry: LanguageFeatureRegistry<InlayHintsProvider>,
         private options: IInlayHintsOptions,
         private readonly onDidChangeInsertions: (insertions: readonly IInlineInsertion[]) => void,
@@ -165,6 +182,11 @@ export class InlayHintsController extends Disposable {
             model.document.onDidChangeModelContent(() => {
                 // Stryker disable next-line ConditionalExpression,EqualityOperator: publishing no hints again changes nothing on the frame
                 if (this.decorators.length > 0) this.publish();
+            }),
+        );
+        this.register(
+            editor.onDidDoubleClickInsertion((data) => {
+                if (data instanceof RenderedInlayHintLabelPart) void this.applyTextEdits(data.item);
             }),
         );
         this.register({
@@ -212,7 +234,7 @@ export class InlayHintsController extends Disposable {
             }),
         );
         this.session.add(
-            this.viewport.onDidChangeVisibleRange(() => {
+            this.editor.onDidChangeVisibleRange(() => {
                 if (this.isVisibleRangeRequested() || this.scheduler.isScheduled()) return;
                 this.scheduleCompute();
             }),
@@ -231,13 +253,27 @@ export class InlayHintsController extends Disposable {
         this.scheduler.schedule(0);
     }
 
+    /** Upstream `_installDblClickGesture`: the hint stays until the provider, asked again at once, drops it. */
+    private async applyTextEdits(item: InlayHintItem): Promise<void> {
+        const version = this.hintsVersion;
+        await item.resolve(CancellationTokenNone);
+        // Deviation: upstream applies the edits to whatever text is there. Their ranges are not tracked, so after an
+        // edit they would land in the wrong place; the next answer brings the right ones.
+        if (this.session.isDisposed || this.model.document.versionId !== version) return;
+        const { textEdits = [] } = item.hint;
+        if (textEdits.length === 0) return;
+        // Stryker disable next-line StringLiteral: the label only names the undo step
+        this.editor.executeEdits(textEdits, "inlayHint.default");
+        this.scheduler.schedule(0);
+    }
+
     private scheduleCompute(): void {
         this.scheduler.schedule(inlayHintsDebounce.get(this.model.uri.toString()));
     }
 
     /** Upstream `getVisibleRangesPlusViewportAboveBelow`. */
     private computeWindow(): { readonly startLine: number; readonly endLine: number } {
-        const { startLine, endLine } = this.viewport.getVisibleLineRange();
+        const { startLine, endLine } = this.editor.getVisibleLineRange();
         const height = endLine - startLine + 1;
         return {
             startLine: Math.max(0, startLine - height),
@@ -246,7 +282,7 @@ export class InlayHintsController extends Disposable {
     }
 
     private isVisibleRangeRequested(): boolean {
-        const { startLine, endLine } = this.viewport.getVisibleLineRange();
+        const { startLine, endLine } = this.editor.getVisibleLineRange();
         return startLine >= this.requestedWindow.startLine && endLine <= this.requestedWindow.endLine;
     }
 
@@ -305,11 +341,11 @@ export class InlayHintsController extends Disposable {
                 ({ hint }) =>
                     hint.position.line >= 0 &&
                     hint.position.line < document.lineCount &&
-                    labelGraphemes(hint).length > 0,
+                    labelGraphemes(hint).some((part) => part.length > 0),
             )
             .map((item) => ({
                 item,
-                graphemes: labelGraphemes(item.hint),
+                parts: labelGraphemes(item.hint),
                 position: {
                     line: item.hint.position.line,
                     character: validCharacter(document, item.hint.position.line, item.hint.position.character),
@@ -329,7 +365,8 @@ export class InlayHintsController extends Disposable {
                 },
             })),
         );
-        this.decorators = ids.map((id, i) => ({ id, item: shown[i].item, graphemes: shown[i].graphemes }));
+        this.decorators = ids.map((id, i) => ({ id, item: shown[i].item, parts: shown[i].parts }));
+        this.hintsVersion = document.versionId;
         for (const list of this.lists) disposeList(list);
         this.lists = answers.map(({ list }) => list);
         this.publish();
@@ -350,10 +387,17 @@ export class InlayHintsController extends Disposable {
             }
             // Upstream: once a line is over the limit, its later hints are not drawn; 0 means no limit.
             if (maximumLength !== 0 && lineLength > maximumLength) continue;
-            lineLength += decorator.graphemes.length;
-            const over = maximumLength !== 0 ? lineLength - maximumLength : 0;
-            const label = over > 0 ? `${decorator.graphemes.slice(0, -over).join("")}…` : decorator.graphemes.join("");
-            this.pushHint(insertions, decorator.item.hint, line, range.start.character, label);
+            const labels: string[] = [];
+            for (const part of decorator.parts) {
+                lineLength += part.length;
+                const over = maximumLength !== 0 ? lineLength - maximumLength : 0;
+                if (over > 0) {
+                    labels.push(`${part.slice(0, -over).join("")}…`);
+                    break;
+                }
+                labels.push(part.join(""));
+            }
+            this.pushHint(insertions, decorator.item, line, range.start.character, labels);
         }
         this.onDidChangeInsertions(insertions);
     }
@@ -361,11 +405,12 @@ export class InlayHintsController extends Disposable {
     /** The outer padding keeps the line's background; the inner one belongs to the pill. */
     private pushHint(
         insertions: IInlineInsertion[],
-        hint: InlayHint,
+        item: InlayHintItem,
         line: number,
         offset: number,
-        label: string,
+        labels: readonly string[],
     ): void {
+        const { hint } = item;
         const base: Pick<IInlineInsertion, "line" | "offset" | "caretSide" | "outsideRangeBackgrounds"> = {
             line,
             offset,
@@ -375,13 +420,18 @@ export class InlayHintsController extends Disposable {
         if (hint.paddingLeft === true) insertions.push({ ...base, text: " " });
         const { fg, bg } = colorTokensOf(hint.kind);
         const { padding, fontStyle } = this.options;
-        insertions.push({
-            ...base,
-            text: padding ? ` ${label} ` : label,
-            colorToken: fg,
-            bgToken: bg,
-            italic: fontStyle === "italic",
-            dim: fontStyle === "dim",
+        labels.forEach((label, index) => {
+            const before = padding && index === 0 ? " " : "";
+            const after = padding && index === labels.length - 1 ? " " : "";
+            insertions.push({
+                ...base,
+                text: before + label + after,
+                colorToken: fg,
+                bgToken: bg,
+                italic: fontStyle === "italic",
+                dim: fontStyle === "dim",
+                attachedData: new RenderedInlayHintLabelPart(item, index),
+            });
         });
         if (hint.paddingRight === true) insertions.push({ ...base, text: " " });
     }
