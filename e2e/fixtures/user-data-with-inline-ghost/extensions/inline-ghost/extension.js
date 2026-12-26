@@ -17,6 +17,7 @@ const SUGGESTIONS = [
     // Single-word trigger: the word under the cursor itself is not a buffer-word popup candidate,
     // otherwise the popup would override the ghost text on every keystroke.
     { trigger: "greeting", insertText: ' = "Hello from ghost text!";' },
+    { trigger: "he", insertText: "llo()", accepted: { id: 42 } },
 ];
 
 const DEFAULT_RESPONSE_DELAY_MS = 250;
@@ -36,6 +37,18 @@ exports.activate = function activate(context) {
     const vscode = require("vscode");
     const log = vscode.window.createOutputChannel("Inline Ghost");
     context.subscriptions.push(log);
+
+    let acceptedRuns = 0;
+    context.subscriptions.push(
+        vscode.commands.registerCommand("inlineGhost.accepted", function (argument) {
+            const same = SUGGESTIONS.some((s) => s.accepted !== undefined && s.accepted === argument);
+            const editor = vscode.window.activeTextEditor;
+            const line = editor === undefined ? "" : editor.document.lineAt(editor.selection.active.line).text;
+            log.appendLine(
+                "accepted " + argument.id + " run=" + ++acceptedRuns + " same=" + same + " line=" + JSON.stringify(line),
+            );
+        }),
+    );
 
     // Running request number. Providers are visited in turn within one core
     // request, so the number provider A assigned is this request's number, and
@@ -89,6 +102,13 @@ exports.activate = function activate(context) {
                                 return;
                             }
                             const items = match === undefined ? [] : [new vscode.InlineCompletionItem(match.insertText)];
+                            if (match !== undefined && match.accepted !== undefined) {
+                                items[0].command = {
+                                    command: "inlineGhost.accepted",
+                                    title: "",
+                                    arguments: [match.accepted],
+                                };
+                            }
                             log.appendLine("#" + n + " answered " + items.length + " items");
                             resolve(items);
                         }, delay);

@@ -15,9 +15,11 @@ import type { IExtensionLanguageFeaturesBridge } from "../common/iExtensionLangu
 import type {
     IWireCodeLens,
     IWireCodeLensList,
+    IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWireWorkspaceSymbolProviderRegistration,
     WireCodeLensCacheId,
+    WireInlineCompletionCommandId,
 } from "../common/wireTypes.ts";
 
 import { LanguageFeaturesAdapter } from "./languageFeaturesAdapter.ts";
@@ -119,8 +121,10 @@ function makeBridge(): IExtensionLanguageFeaturesBridge & {
         provideCodeActions: vi.fn((handle: number) => Promise.resolve([{ id: `${String(handle)}.0`, title: "fix" }])),
         applyCodeAction: vi.fn(() => Promise.resolve(true)),
         provideInlineCompletions: vi.fn((handle: number, _request: unknown, _token: unknown) =>
-            Promise.resolve([{ insertText: `ghost ${String(handle)}` }]),
+            Promise.resolve([{ insertText: `ghost ${String(handle)}` }] as IWireInlineCompletionItem[]),
         ),
+        executeInlineCompletionCommand: vi.fn((_commandId: WireInlineCompletionCommandId): void => undefined),
+        releaseInlineCompletions: vi.fn((_cacheId: number): void => undefined),
         provideFoldingRanges: vi.fn((handle: number) =>
             Promise.resolve([{ startLine: handle, endLine: handle + 2, isCollapsed: false }]),
         ),
@@ -925,6 +929,34 @@ describe("LanguageFeaturesAdapter", () => {
             { insertText: "ghost 9" },
         ]);
         expect(bridge.provideInlineCompletions).toHaveBeenCalledWith(9, request, CancellationTokenNone);
+    });
+
+    it("inlineCompletions: a command runs by its address, the answer is released by its id", async () => {
+        const bridge = makeBridge();
+        bridge.providers = [{ handle: 9, kind: "inlineCompletions", selector: [{ language: "typescript" }] }];
+        const features = new LanguageFeaturesService();
+        new LanguageFeaturesAdapter(bridge, features);
+        const [inline] = features.inlineCompletionsProvider.ordered(TS);
+        const provide = () =>
+            inline.provideInlineCompletions({ ...REQUEST, triggerKind: 1 as const }, CancellationTokenNone);
+
+        const plain = await provide();
+        expect(plain[0].command).toBeUndefined();
+        inline.disposeInlineCompletions?.(plain);
+        expect(bridge.releaseInlineCompletions).not.toHaveBeenCalled();
+
+        vi.mocked(bridge.provideInlineCompletions).mockResolvedValueOnce([
+            { insertText: "a" },
+            { insertText: "b", commandId: [4, 0] },
+            { insertText: "c", commandId: [4, 1] },
+        ]);
+        const items = await provide();
+        expect(items.map((item) => item.command !== undefined)).toEqual([false, true, true]);
+        expect(bridge.executeInlineCompletionCommand).not.toHaveBeenCalled();
+        items[2].command?.run();
+        expect(vi.mocked(bridge.executeInlineCompletionCommand).mock.calls).toEqual([[[4, 1]]]);
+        inline.disposeInlineCompletions?.(items);
+        expect(vi.mocked(bridge.releaseInlineCompletions).mock.calls).toEqual([[4]]);
     });
 
     it("semanticTokens: proxy with legend; string resultId ↔ number on the wire, null is 0", async () => {

@@ -20,7 +20,6 @@ import type {
 import type { ICoreDefinitionLocation } from "../../../editor/common/languages/iDefinitionSource.ts";
 import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
 import type { ICoreHover } from "../../../editor/common/languages/iHoverSource.ts";
-import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
 import type { ICoreReference } from "../../../editor/common/languages/iReferenceSource.ts";
 import type { ICoreSignatureHelp } from "../../../editor/common/languages/iSignatureHelpSource.ts";
@@ -112,6 +111,7 @@ import type {
     IWireHoverParams,
     IWireInlayHint,
     IWireInlayHintsParams,
+    IWireInlineCompletionItem,
     IWireInlineCompletionParams,
     IWireInlineValuesParams,
     IWireLanguageProviderMetadata,
@@ -508,6 +508,9 @@ export function createLanguagesNamespace(
     const workspaceSymbolProviders = new Map<number, Owned<IWorkspaceSymbolRegistration>>();
     let nextWorkspaceSymbolCacheId = 1;
     const inlineCompletionProviders = new Map<number, Owned<IInlineCompletionRegistration>>();
+    // By answer, until the core releases it: an unregistered provider's suggestion can still be accepted.
+    const inlineCompletionCommands = new Map<number, Owned<{ readonly commands: readonly vscode.Command[] }>>();
+    let nextInlineCompletionCacheId = 1;
     const renameProviders = new Map<number, Owned<IRenameRegistration>>();
     const selectionRangeProviders = new Map<number, Owned<ISelectionRangeRegistration>>();
     const callHierarchyProviders = new Map<number, Owned<ICallHierarchyRegistration>>();
@@ -1572,7 +1575,7 @@ export function createLanguagesNamespace(
 
     rpc.handleRequest(
         "languages.provideInlineCompletions",
-        async (params, cancellation): Promise<ICoreInlineCompletionItem[][]> => {
+        async (params, cancellation): Promise<IWireInlineCompletionItem[][]> => {
             const p: Received<IWireInlineCompletionParams> = params;
             const doc = documentSync.resolve(p.uri, p.version, p.languageId);
             if (doc === null) return [];
@@ -1587,10 +1590,11 @@ export function createLanguagesNamespace(
                 selectedCompletionInfo: undefined,
             };
 
-            const results: ICoreInlineCompletionItem[][] = [];
+            const results: IWireInlineCompletionItem[][] = [];
+            const answers: (readonly [number, Owned<{ readonly commands: readonly vscode.Command[] }>])[] = [];
             try {
                 for (const handle of Array.isArray(p.handles) ? p.handles : []) {
-                    const items: ICoreInlineCompletionItem[] = [];
+                    const items: IWireInlineCompletionItem[] = [];
                     results.push(items);
                     if (cancel.token.isCancellationRequested) continue;
                     const reg = inlineCompletionProviders.get(handle as number);
@@ -1608,10 +1612,25 @@ export function createLanguagesNamespace(
                     if (result == null) continue;
                     const rawItems = Array.isArray(result) ? result : (result as { items?: unknown }).items;
                     if (!Array.isArray(rawItems)) continue;
+                    const cacheId = nextInlineCompletionCacheId++;
+                    const commands: vscode.Command[] = [];
                     for (const item of rawItems) {
                         const wire = serializeInlineCompletionItem(item);
-                        if (wire !== null) items.push(wire);
+                        if (wire === null) continue;
+                        const command = (item as vscode.InlineCompletionItem).command ?? null;
+                        if (command === null) {
+                            items.push(wire);
+                            continue;
+                        }
+                        items.push({ ...wire, commandId: [cacheId, commands.length] });
+                        commands.push(command);
                     }
+                    if (commands.length > 0) answers.push([cacheId, { commands, owner: reg.owner }]);
+                }
+                // The reply to a cancelled request may be dropped on the way (an expired deadline), nobody would
+                // release its answers.
+                if (!cancel.token.isCancellationRequested) {
+                    for (const [cacheId, answer] of answers) inlineCompletionCommands.set(cacheId, answer);
                 }
             } finally {
                 // Stryker disable next-line CallExpression: subscription cleanup, see toVscodeCancellationToken
@@ -1620,6 +1639,26 @@ export function createLanguagesNamespace(
             return results;
         },
     );
+
+    /** The extension's own objects are the arguments. Upstream `onUnexpectedExternalError`: a failure is logged, no toast. */
+    async function runInlineCompletionCommand(command: vscode.Command, owner: string | undefined): Promise<void> {
+        const id = command.command;
+        try {
+            if (!(await codeActionDeps.hasCommand(id))) throw new Error(`command '${id}' not found`);
+            await codeActionDeps.executeCommand(id, ...((command.arguments ?? []) as unknown[]));
+        } catch (err) {
+            reportProviderFailure(`inline completion command "${id}"`, err, owner);
+        }
+    }
+
+    rpc.handleNotification("languages.executeInlineCompletionCommand", ({ commandId: [cacheId, index] }) => {
+        const answer = inlineCompletionCommands.get(cacheId);
+        if (answer !== undefined) void runInlineCompletionCommand(answer.commands[index], answer.owner);
+    });
+
+    rpc.handleNotification("languages.releaseInlineCompletions", ({ cacheId }) => {
+        inlineCompletionCommands.delete(cacheId);
+    });
 
     rpc.handleRequest("languages.provideFoldingRanges", async (params, cancellation): Promise<WireFoldingRange[][]> => {
         const p: Received<IWireFoldingParams> = params;

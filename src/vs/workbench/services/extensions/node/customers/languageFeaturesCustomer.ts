@@ -44,10 +44,7 @@ import type {
 } from "../../../../../editor/common/languages/iFormattingSource.ts";
 import type { ICoreHover, IHoverRequest } from "../../../../../editor/common/languages/iHoverSource.ts";
 import type { IInlayHintsRequest, InlayHint } from "../../../../../editor/common/languages/iInlayHintsSource.ts";
-import type {
-    ICoreInlineCompletionItem,
-    IInlineCompletionRequest,
-} from "../../../../../editor/common/languages/iInlineCompletionSource.ts";
+import type { IInlineCompletionRequest } from "../../../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { IInlineValuesRequest, InlineValue } from "../../../../../editor/common/languages/iInlineValuesSource.ts";
 import type {
     ILinkedEditingRangeRequest,
@@ -87,11 +84,13 @@ import type {
     IWireCodeLensList,
     IWireDocumentLinkList,
     IWireDocumentParams,
+    IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWirePositionParams,
     IWireWorkspaceSymbolProviderRegistration,
     IWireWorkspaceSymbols,
     WireCodeLensCacheId,
+    WireInlineCompletionCommandId,
 } from "../../../../api/common/wireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import { ProviderRequestBatcher } from "../../common/providerRequestBatcher.ts";
@@ -168,7 +167,7 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
     private rpc: HostRpc | null = null;
     private readonly inlineCompletionsBatcher = new ProviderRequestBatcher<
         IInlineCompletionRequest,
-        readonly ICoreInlineCompletionItem[]
+        readonly IWireInlineCompletionItem[]
     >((handles, req, token) => this.requestInlineCompletionsBatch(handles, req, token), []);
     private readonly foldingBatcher = new ProviderRequestBatcher<IFoldingRequest, readonly IFoldingRegion[]>(
         (handles, req, token) => this.requestFoldingBatch(handles, req, token),
@@ -241,7 +240,7 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
         handle: number,
         req: IInlineCompletionRequest,
         token: ICancellationToken = CancellationTokenNone,
-    ): Promise<readonly ICoreInlineCompletionItem[]> {
+    ): Promise<readonly IWireInlineCompletionItem[]> {
         return this.inlineCompletionsBatcher.call(handle, req, token);
     }
 
@@ -249,7 +248,7 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
         handles: readonly number[],
         req: IInlineCompletionRequest,
         token: ICancellationToken | undefined,
-    ): Promise<readonly (readonly ICoreInlineCompletionItem[])[]> {
+    ): Promise<readonly (readonly IWireInlineCompletionItem[])[]> {
         // The transport also delivers an expired timeout to the provider as cancellation: otherwise
         // a hung LLM call would keep computing into the void until the subprocess dies.
         const results = await this.request(
@@ -263,6 +262,14 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
             { timeoutMs: req.timeoutMs, token },
         );
         return handles.map((_handle, index) => results.at(index) ?? []);
+    }
+
+    public executeInlineCompletionCommand(commandId: WireInlineCompletionCommandId): void {
+        this.rpc?.notify("languages.executeInlineCompletionCommand", { commandId });
+    }
+
+    public releaseInlineCompletions(cacheId: number): void {
+        this.rpc?.notify("languages.releaseInlineCompletions", { cacheId });
     }
 
     public provideFoldingRanges(

@@ -706,13 +706,13 @@ export function provideFoldingRegions(
     );
 }
 
-export function provideInlineCompletions(
+export async function provideInlineCompletions(
     harness: IExtensionHarness,
     request: IInlineCompletionRequest,
     token: ICancellationToken = CancellationTokenNone,
-): Promise<ICoreInlineCompletionItem[]> {
+): Promise<readonly ICoreInlineCompletionItem[]> {
     const providers = harness.languageFeatures.inlineCompletionsProvider.ordered(targetOf(request));
-    return provideInlineCompletionsFrom(providers, request, token);
+    return (await provideInlineCompletionsFrom(providers, request, token)).items;
 }
 
 export function prepareRenameAt(harness: IExtensionHarness, request: IRenameRequest): Promise<IPreparedRename> {

@@ -120,12 +120,10 @@ docs/arch/Extensions.md («Inline-completion seam»).
   событие смены выбора от `CompletionService` → перезапрос, матчинг augmentation в
   `sessionFromItem`, принятие пункта, не гасящее продолжение. Ценно для
   Copilot-подобных провайдеров, читающих выбранный пункт.
-- **Lifecycle-хуки не реализованы**: `handleItemDidShow` / `handlePartialAccept`
-  / `handleEndOfLifetime` / `$freeInlineCompletionsList`, идентичность
-  `(pid, idx)`. Нужны провайдерам с телеметрией (Copilot); потребуют bucket-кэш
-  идентичности как у code actions.
-- **`InlineCompletionItem.command` после вставки не исполняется** (та же
-  причина — нужен кэш идентичности пунктов).
+- **Lifecycle-хуки не реализованы** (proposed API): `handleItemDidShow` / `handlePartialAccept`
+  / `handleEndOfLifetime`. Нужны провайдерам с телеметрией (Copilot). Время жизни ответа уже
+  есть (`disposeInlineCompletions` → `languages.releaseInlineCompletions`), но в субпроцессе живут
+  только команды пунктов — хукам понадобятся сами пункты.
 - **Политика провайдеров упрощена**: все матчащие опрашиваются, ответы
   конкатенируются, показывается первый видимый пункт. Без `yieldsToGroupIds`-
   графа и цикла вариантов Alt+] / Alt+[ (`.showNext/.showPrevious`).

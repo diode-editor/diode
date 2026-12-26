@@ -2,20 +2,28 @@ import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import type { Event } from "../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { CodeLens } from "../../../editor/common/languages/iCodeLensSource.ts";
+import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { ICoreWorkspaceSymbol } from "../../../editor/common/languages/iWorkspaceSymbolSource.ts";
 import type { ILanguageFeaturesService } from "../../../editor/common/services/languageFeatures.ts";
 import type { IExtensionLanguageFeaturesBridge } from "../common/iExtensionLanguageFeatures.ts";
 import type {
     IWireCodeLens,
+    IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWireSemanticTokensLegend,
     IWireWorkspaceSymbol,
     IWireWorkspaceSymbolProviderRegistration,
     WireCodeLensCacheId,
+    WireInlineCompletionCommandId,
     WireLanguageFeatureKind,
 } from "../common/wireTypes.ts";
 
 const EMPTY_LEGEND: IWireSemanticTokensLegend = { tokenTypes: [], tokenModifiers: [] };
+
+/** The core hands the items back to release their answer, with the address on them. */
+interface IExtensionInlineCompletion extends ICoreInlineCompletionItem {
+    readonly commandId?: WireInlineCompletionCommandId;
+}
 
 /** Upstream `ICodeLensDto`: the core hands the lens back to resolve it, with the address on it. */
 interface IExtensionCodeLens extends CodeLens {
@@ -170,8 +178,15 @@ export class LanguageFeaturesAdapter extends Disposable {
             }),
         inlineCompletions: ({ handle, selector }) =>
             this.languageFeatures.inlineCompletionsProvider.register(selector, {
-                provideInlineCompletions: (request, token) =>
-                    this.bridge.provideInlineCompletions(handle, request, token),
+                provideInlineCompletions: async (request, token) =>
+                    (await this.bridge.provideInlineCompletions(handle, request, token)).map((item) =>
+                        this.toCoreInlineCompletion(item),
+                    ),
+                disposeInlineCompletions: (items: readonly IExtensionInlineCompletion[]) => {
+                    // One answer has one `cacheId`; an answer without commands has nothing to release.
+                    const commandId = items.find((item) => item.commandId !== undefined)?.commandId;
+                    if (commandId !== undefined) this.bridge.releaseInlineCompletions(commandId[0]);
+                },
             }),
         rename: ({ handle, selector }) =>
             this.languageFeatures.renameProvider.register(selector, {
@@ -339,6 +354,19 @@ export class LanguageFeaturesAdapter extends Disposable {
             ...(command === undefined
                 ? {}
                 : { command: { ...command, run: () => this.bridge.executeCodeLensCommand(handle, cacheId) } }),
+        };
+    }
+
+    private toCoreInlineCompletion(item: IWireInlineCompletionItem): IExtensionInlineCompletion {
+        const { commandId } = item;
+        if (commandId === undefined) return item;
+        return {
+            ...item,
+            command: {
+                run: () => {
+                    this.bridge.executeInlineCompletionCommand(commandId);
+                },
+            },
         };
     }
 
