@@ -127,6 +127,11 @@ docs/arch/Extensions.md («Inline-completion seam»).
 - **Политика провайдеров упрощена**: все матчащие опрашиваются, ответы
   конкатенируются, показывается первый видимый пункт. Без `yieldsToGroupIds`-
   графа и цикла вариантов Alt+] / Alt+[ (`.showNext/.showPrevious`).
+- **Автозапрос идёт на любую правку**, и на `TextEditor.edit` расширения тоже; у upstream правка
+  перезапрашивает только при активной модели (`_isActive`: включают набор, вставка из буфера и команды из
+  `triggerCommands`, выключают `stop()` и уход каретки). После принятия модель там активна: сам
+  `editor.action.inlineSuggest.commit` входит в `triggerCommands` и сразу спрашивает новую подсказку
+  (`noDelay`) — у нас запрос после принятия подавлен.
 - **Матчинг — строгий префикс** (`range.start..caret` — префикс
   `filterText ?? insertText`); upstream минимизирует edit и матчит fuzzy
   (`computeGhostText`: LCS, режимы prefix/subword/subwordSmart).

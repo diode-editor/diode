@@ -3,12 +3,11 @@
 /**
  * Fixture for extensionHost.inlineCompletionCommandEdits.test.ts: the command of the accepted item inserts `!` at
  * `activeTextEditor.selection`, the usual "next step" of an extension. `inlineEdits.report` answers the caret each run
- * has seen and the lines the provider was asked for.
+ * has seen.
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
     const carets = [];
-    const asked = [];
 
     context.subscriptions.push(
         vscode.commands.registerCommand("inlineEdits.accepted", async () => {
@@ -19,11 +18,10 @@ exports.activate = function activate(context) {
                 builder.insert(editor.selection.active, "!");
             });
         }),
-        vscode.commands.registerCommand("inlineEdits.report", () => ({ carets, asked })),
+        vscode.commands.registerCommand("inlineEdits.report", () => ({ carets })),
         vscode.languages.registerInlineCompletionItemProvider("*", {
             provideInlineCompletionItems: (document, position) => {
                 const text = document.lineAt(position.line).text;
-                asked.push(text);
                 const command = { command: "inlineEdits.accepted", title: "" };
                 if (text === "he") return [new vscode.InlineCompletionItem("llo()", undefined, command)];
                 if (text === "sn") {

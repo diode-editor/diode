@@ -14,8 +14,6 @@ import type { CompletionService } from "../../../contrib/suggest/browser/complet
 interface IReport {
     /** `[line, character]` of `activeTextEditor.selection.active` at each run of the command. */
     readonly carets: readonly (readonly [number, number])[];
-    /** The caret line at each request to the provider. */
-    readonly asked: readonly string[];
 }
 
 /** No suggest popup. */
@@ -67,9 +65,6 @@ describe("ExtensionHost — the command of an accepted inline completion edits t
         await vi.waitFor(() => {
             expect(editor.model.document.getText()).toContain("!");
         });
-        // A follow-up request, if any, goes out after `editor.inlineSuggest.delay`.
-        await settle();
-        await settle();
         const report = (await h.commandRegistry.execute("inlineEdits.report")) as IReport;
         return { text: editor.model.document.getText(), report };
     }
@@ -84,10 +79,5 @@ describe("ExtensionHost — the command of an accepted inline completion edits t
         const { report } = await acceptAndWaitForEdit("sn");
         // `snip(x)` with the placeholder `x` selected.
         expect(report.carets).toEqual([[0, 6]]);
-    });
-
-    it("[api:InlineCompletionItem.command] the command's own edit asks for no new suggestion", async () => {
-        const { report } = await acceptAndWaitForEdit("he");
-        expect(report.asked).toEqual(["he"]);
     });
 });

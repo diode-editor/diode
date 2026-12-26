@@ -318,12 +318,15 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         }
         // Stryker restore ConditionalExpression,LogicalOperator,BlockStatement,CallExpression
         /* v8 ignore stop */
-        // Upstream runs the command after the edit, of either kind; the answer is held until then.
         this.takeSession();
         this.hide();
+        // Upstream runs the command after the edit, of either kind; the answer is held until then. A microtask later:
+        // extensions get the new selection at the end of the tick, and the command is to see it.
         const finish = (): void => {
-            session.command?.run();
-            session.answer.dispose();
+            queueMicrotask(() => {
+                session.command?.run();
+                session.answer.dispose();
+            });
         };
         const range = createRange(session.line, session.startCharacter, session.line, caret.character);
         const { snippet } = session;

@@ -73,20 +73,27 @@ describe("InlineCompletionsService — the command of an item", () => {
         expect(live.size).toBe(1);
     }
 
+    /** The command runs a microtask after the edit. */
+    async function accept(): Promise<void> {
+        ctx.testApp.sendKey("Tab");
+        await Promise.resolve();
+    }
+
     it("[api:InlineCompletionItem.command] Tab: the edit first, then the command once; the answer is released", async () => {
         await start(hello);
         await showGhost();
-        ctx.testApp.sendKey("Tab");
+        await accept();
         expect(runs).toEqual(["hello()"]);
         expect(live.size).toBe(0);
         inline().acceptCurrent();
+        await Promise.resolve();
         expect(runs).toEqual(["hello()"]);
     });
 
     it("a snippet item runs its command after the snippet is in", async () => {
         await start(() => ({ ...hello(), insertText: "hello(${1:x})", isSnippet: true }));
         await showGhost();
-        ctx.testApp.sendKey("Tab");
+        await accept();
         expect(runs).toEqual(["hello(x)"]);
         expect(live.size).toBe(0);
     });
@@ -95,7 +102,7 @@ describe("InlineCompletionsService — the command of an item", () => {
         await start(() => ({ ...hello(), insertText: "hello($CLIPBOARD)", isSnippet: true }));
         await ctx.harness.container.get(ClipboardDIToken).writeText("hi");
         await showGhost();
-        ctx.testApp.sendKey("Tab");
+        await accept();
         expect(runs).toEqual([]);
         expect(live.size).toBe(1);
         await vi.waitFor(() => {
@@ -109,7 +116,7 @@ describe("InlineCompletionsService — the command of an item", () => {
         await showGhost();
         typeText(ctx.testApp, "l");
         expect(live.size).toBe(1);
-        ctx.testApp.sendKey("Tab");
+        await accept();
         expect(runs).toEqual(["hello()"]);
         expect(live.size).toBe(0);
     });
@@ -137,6 +144,7 @@ describe("InlineCompletionsService — the command of an item", () => {
         await start(hello);
         await showGhost();
         dismiss();
+        await Promise.resolve();
         expect(inline().isOpen()).toBe(false);
         expect(live.size).toBe(0);
         expect(runs).toEqual([]);
@@ -151,7 +159,7 @@ describe("InlineCompletionsService — the command of an item", () => {
         expect(answers).toBe(3);
         expect(live.has(first)).toBe(false);
         expect(runs).toEqual([]);
-        ctx.testApp.sendKey("Tab");
+        await accept();
         expect(runs).toEqual(["hello()"]);
         expect(live.size).toBe(0);
     });
@@ -180,7 +188,7 @@ describe("InlineCompletionsService — the command of an item", () => {
     it("an item without a command is accepted as before and released", async () => {
         await start(() => ({ insertText: "hello()", range: createRange(0, 0, 0, 2) }));
         await showGhost();
-        ctx.testApp.sendKey("Tab");
+        await accept();
         expect(ctx.activeEditor().getText()).toBe("hello()");
         expect(runs).toEqual([]);
         expect(live.size).toBe(0);

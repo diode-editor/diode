@@ -631,7 +631,7 @@
   с completion, но проще: ОДИН RPC `languages.provideInlineCompletions` пачкой `{handles, …}` (без
   resolve и lifecycle-хуков). **Команда пункта** (`InlineCompletionItem.command`) остаётся в субпроцессе,
   по проводу едет её адрес `commandId: [ответ, индекс]`: после правки принятия (и обычной, и сниппета) сервис
-  зовёт `item.command.run()` → нотификация `languages.executeInlineCompletionCommand`, упавшую или неизвестную команду
+  зовёт микротаском позже `item.command.run()` (выделение уходит в субпроцесс в конце тика, команда обязана видеть новое) → нотификация `languages.executeInlineCompletionCommand`, упавшую или неизвестную команду
   субпроцесс пишет в лог, без тоста (`onUnexpectedExternalError` эталона). Ответ принадлежит сессии подсказки: кто
   её снимает (новый ответ, скрытие, принятие — уже после команды) или не показывает ответ, зовёт `answer.dispose()` →
   `disposeInlineCompletions` провайдера → `languages.releaseInlineCompletions`; ответ без команд в
