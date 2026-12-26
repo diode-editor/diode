@@ -58,10 +58,12 @@ describe("InlineCompletionsService — under the suggest popup", () => {
             items = SUGGEST_ITEMS,
             caretLeft = 0,
             settings = {},
+            resolve,
         }: {
             items?: readonly ICoreCompletionItem[];
             caretLeft?: number;
             settings?: Readonly<Record<string, unknown>>;
+            resolve?: () => Promise<null>;
         } = {},
     ): Promise<void> {
         ctx = createSuggestApp(text);
@@ -74,6 +76,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         features.completionProvider.register("*", {
             triggerCharacters: [],
             provideCompletionItems: () => Promise.resolve({ items, isIncomplete: false }),
+            ...(resolve !== undefined ? { resolveCompletionItem: resolve } : {}),
         });
         features.inlineCompletionsProvider.register("*", {
             provideInlineCompletions: (request, token) => {
@@ -225,6 +228,47 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         expect(inline().isOpen()).toBe(false);
     });
 
+    it("while the accepted item waits for its resolve, a late answer about it does not take the ghost away", async () => {
+        const late = Promise.withResolvers<readonly ICoreInlineCompletionItem[]>();
+        const resolved = Promise.withResolvers<null>();
+        const answer = ({ selectedSuggestionInfo: selected }: IInlineCompletionRequest): unknown =>
+            selected?.text === "cons" ? [{ insertText: "constant", range: selected.range }] : late.promise;
+        await start("con", answer as Answer, {
+            items: [
+                { id: "1", label: "cons", insertText: "cons" },
+                { id: "2", label: "const", insertText: "const" },
+            ],
+            resolve: () => resolved.promise,
+        });
+        ctx.testApp.sendKey("ArrowDown");
+        await settle(SETTLE_MS);
+        expect(requests).toHaveLength(2);
+        ctx.testApp.sendKey("Enter");
+        late.resolve([]);
+        await settle(SETTLE_MS);
+        expect(text()).toBe("con");
+        expect(line()).toContain("constant");
+        resolved.resolve(null);
+        await settle(SETTLE_MS);
+        expect(text()).toBe("const");
+        expect(line()).toContain("constant");
+        expect(requests).toHaveLength(2);
+    });
+
+    it("while the accepted item waits for its resolve, a suggestion that does not continue it is gone", async () => {
+        const resolved = Promise.withResolvers<null>();
+        await start("con", () => [{ insertText: "fetti" }], {
+            items: [{ id: "1", label: "console", insertText: "console" }],
+            resolve: () => resolved.promise,
+        });
+        ctx.testApp.sendKey("Enter");
+        expect(text()).toBe("con");
+        expect(inline().isOpen()).toBe(false);
+        resolved.resolve(null);
+        await settle(SETTLE_MS);
+        expect(text()).toBe("console");
+    });
+
     it("Escape closes the popup only: the ghost stays until the answer without the item", async () => {
         await start("con", continuesConsole);
         ctx.testApp.sendKey("Escape");
@@ -291,9 +335,21 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         expect(inline().isOpen()).toBe(true);
     });
 
-    it("an item that also replaces the typed text is not continued by a suggestion that only appends", async () => {
-        await start("Con", () => [{ insertText: "sole.log" }]);
-        expect(inline().isOpen()).toBe(false);
+    it.each(["sole.log", "console.log"])(
+        "an item that also replaces the typed text is not continued by a suggestion that only appends `%s`",
+        async (insertText) => {
+            await start("Con", () => [{ insertText }]);
+            expect(inline().isOpen()).toBe(false);
+        },
+    );
+
+    it("the text right of the item's range does not count, though the suggestion has the same", async () => {
+        const range = createRange(0, 0, 0, 3);
+        await start("console", () => [{ insertText: "console.log", range }], {
+            items: [{ label: "console", insertText: "console", range: { insert: range, replace: range } }],
+            caretLeft: 4,
+        });
+        expect(inline().isOpen()).toBe(true);
     });
 
     it("the manual mode asks by hand only, with the item; its request survives a new selection", async () => {
@@ -331,6 +387,30 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         await settle(SETTLE_MS);
         expect(inline().isOpen()).toBe(false);
         expect(requests).toHaveLength(1);
+    });
+
+    it("an accepted snippet with a tab stop at its end hides the suggestion, though it still fits the text", async () => {
+        await start(
+            "con",
+            ({ selectedSuggestionInfo: selected }) =>
+                selected === undefined ? [] : [{ insertText: "conf = 1;", range: selected.range }],
+            {
+                items: [
+                    {
+                        label: "conf",
+                        insertText: "conf$1",
+                        insertTextRules: CompletionItemInsertTextRule.InsertAsSnippet,
+                    },
+                ],
+            },
+        );
+        expect(line()).toContain("conf = 1;");
+        ctx.testApp.sendKey("Enter");
+        await vi.waitFor(() => {
+            expect(text()).toBe("conf");
+        });
+        expect(inline().isOpen()).toBe(false);
+        expect(line()).not.toContain("= 1;");
     });
 
     it("an accepted snippet that ends at the caret keeps the ghost, one with the caret inside does not", async () => {

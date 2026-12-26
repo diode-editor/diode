@@ -26,7 +26,8 @@ export default defineScenario({
     async run(editor) {
         await editor.waitForText((text) => text.includes("Ln 1, Col 1"));
         await editor.waitForReady();
-        await editor.sendText("con");
+        // By key: a paste does not open the popup.
+        for (const char of "con") await editor.sendKey(char);
         await editor.waitForNode("#suggestWidget");
         await editor.waitForText((text) => text.includes(LOG) && text.includes("constant"));
         await editor.capture("ghost-over-popup");

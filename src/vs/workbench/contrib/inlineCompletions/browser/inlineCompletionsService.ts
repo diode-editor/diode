@@ -203,36 +203,27 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
 
     /**
      * An accepted item is typed text to the suggestion that continues it: the suggestion stays, and nothing is asked
-     * (deviation: upstream asks again, as after any edit). A dismissed popup gives the suggestion back; one that
-     * answered about the selected item is shown until the answer without it, as upstream.
+     * (deviation: upstream asks again, as after any edit). The item may still wait for its resolve; its edit draws the
+     * suggestion anew, or asks if there is none. A dismissed popup gives the suggestion back until the answer without
+     * the item, as upstream.
      */
     private onPopupClosed(accepted: ISelectedSuggestionInfo | undefined): void {
-        const { session } = this;
-        if (accepted !== undefined && session !== null && augments(session, accepted)) {
-            this.latest.cancel();
-            this.cancelAutoTrigger();
-            this.show(session);
-            return;
-        }
-        if (accepted !== undefined) this.clearSession();
-        if (!this.showAgain()) {
+        if (accepted === undefined) {
+            this.showAgain();
             this.replaceRequest();
             return;
         }
         this.latest.cancel();
         this.cancelAutoTrigger();
-        if (session?.forSelectedItem === true) this.scheduleAutoTrigger();
+        if (this.session !== null && !augments(this.session, accepted)) this.clearSession();
     }
 
-    /** `false`: there is no suggestion, or it no longer fits the text and is dropped. */
-    private showAgain(): boolean {
+    /** A suggestion that no longer fits the text is dropped. */
+    private showAgain(): void {
         const { session } = this;
-        if (session === null || this.validCaretForSession(session, this.group.getActiveEditor()) === null) {
-            this.clearSession();
-            return false;
-        }
-        this.show(session);
-        return true;
+        if (session === null) return;
+        if (this.validCaretForSession(session, this.group.getActiveEditor()) === null) this.clearSession();
+        else this.show(session);
     }
 
     /**
