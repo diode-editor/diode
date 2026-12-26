@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionsInstall.functional.test.ts` (только Windows): `waitUntil(document predicate) timed out after 10000ms` в
+  `openPage` — страница расширения не открылась за 10 с. Первый проход e2e: «US-11/12…» и «US-13…», второй: «US-14…» и
+  «US-16…». Run 52007464020, PR #1558, дифф — inline completions под попапом; следующий прогон PR зелёный.
 - [ ] `extensionHost.jsonLsp.validation.test.ts`, «`jsonc`: comments are allowed, a trailing comma is a warning»:
   `until(a marker "Trailing comma") timed out after 30000ms` в initial test run Stryker'а мутационного гейта (run
   51995627696, PR #1557, дифф — двойной клик по inlay hint); юнит-job предыдущего прогона зелёный на этом тесте.
@@ -110,6 +113,7 @@
   фильтр автодополнения): marketplace-проверка, обе попытки; пост-мортем показал `Failed to install buf: Error: Can't
   fetch release 'latest'` — подтверждено, что падает скачивание бинаря, а не редактор. Если лимит — передать `GITHUB_TOKEN: ${{ github.token }}`
   в шаг e2e (права по умолчанию — чтение, репозиторий публичный); `buf` в PATH убрал бы проверяемый путь скачивания.
+  Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): marketplace-проверка, оба прохода.
   Marketplace-проверка не в `test-flakes.json`: имя её `it` строится из списка расширений, и `testFlakes.test.ts` не
   находит его в исходнике; в списке только сценарий.
 - [ ] Marketplace-проверка `streetsidesoftware.code-spell-checker` (только Linux): «moving the cursor opened the
@@ -127,7 +131,13 @@
   Ещё повторы: run 51449416701 (main, `0.24.0`); run 51449456223 (PR #1491, дифф — workflow сайта), вторая
   попытка, — здесь упал и сценарий `java-test` («renders "java-test"», 420 с), третья попытка зелёная. Падает уже
   четвёртый раз за неделю — пора разбирать причину.
+  Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал
+  перезапуск файла, дерево на «0/0 36ms».
   Причина не разобрана. Не в `test-flakes.json` по той же причине, что buf.
+- [ ] `api-conformance`, «workspace vscode API - workspace encoding: encode»: `REGRESSIONS`, 204 green, 1 red. Run
+  52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке); прошлый коммит той же ветки (run 52007211134) и
+  соседний PR (run 52016514589) зелёные. Причина не видна: ни лог, ни артефакт `api-conformance-report` не хранят
+  текст ошибки теста. Не в `test-flakes.json`: этот прогон идёт мимо vitest.
 - [x] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
   marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
   44202675206, 44397576364, 44637159897; PR run 44485995350, 44543101165, 45788532446, 45789149960, 46175198716).

@@ -2,6 +2,7 @@ import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
+import { commonPrefixLength } from "../../../../base/common/strings.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createCursorSelection, isSelectionCollapsed } from "../../../../editor/common/core/iSelection.ts";
@@ -9,6 +10,7 @@ import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import type {
     ICoreInlineCompletionItem,
     IInlineCompletionCommand,
+    ISelectedSuggestionInfo,
 } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { InlineCompletionTriggerKind } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
@@ -57,6 +59,8 @@ interface IInlineSession {
      * after it, so the range ends this far from the end of the line (upstream `withEdit` grows the range likewise).
      */
     readonly tailLength: number;
+    /** The provider was asked about the item selected in the suggest popup. */
+    readonly forSelectedItem: boolean;
     readonly command: IInlineCompletionCommand | undefined;
     /** The answer the item came with: whoever drops the session disposes it. */
     readonly answer: IInlineCompletionsAnswer;
@@ -135,27 +139,26 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
                         this.onCaretChanged(wasEdit);
                     }),
                 );
+                // An accepted suggest item may be a snippet: its session hides the suggestion that continues the item.
+                store.add(
+                    SnippetController2.get(editor).onDidUpdateState(() => {
+                        if (this.suppressedInSnippetMode(editor)) this.hide();
+                    }),
+                );
             }),
         );
-        // Under the suggest popup the ghost text is not drawn, but the session lives on: in upstream,
-        // with the widget open, ghost text only continues the selected item.
+        // Under the suggest popup only the ghost text that continues the selected item is drawn, but the session lives
+        // on; the providers are asked about each newly selected item.
         this.register(
-            this.completionService.onDidShow(() => {
-                this.session?.editor.setGhostText(null);
+            this.completionService.onDidChangeSelectedItem(() => {
+                this.showAgain();
+                this.replaceRequest();
                 this.onDidChangeStateEmitter.fire();
             }),
         );
-        // The popup closed — a still-valid session comes back without a re-request (as upstream);
-        // otherwise re-request via the scheduler, not a direct trigger, so the gates are re-checked.
         this.register(
-            this.completionService.onDidClose(() => {
-                const session = this.session;
-                if (session !== null && this.validCaretForSession(session, this.group.getActiveEditor()) !== null) {
-                    this.show(session);
-                    return;
-                }
-                this.clearSession();
-                this.scheduleAutoTrigger();
+            this.completionService.onDidClose((accepted) => {
+                this.onPopupClosed(accepted);
             }),
         );
         this.register(
@@ -175,9 +178,62 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         });
     }
 
-    /** An open suggest popup hides the session. */
+    /** The ghost text is on screen: an open suggest popup hides a suggestion that does not continue its item. */
     public isOpen(): boolean {
-        return this.session !== null && !this.completionService.isOpen();
+        return this.session !== null && this.isShown(this.session);
+    }
+
+    /**
+     * Upstream `state`: with an item selected in the suggest popup, only a suggestion that augments it. One that does
+     * not start with the typed text (`csl`, `CON` for `console`) cannot be drawn until the item is accepted.
+     */
+    private isShown(session: IInlineSession): boolean {
+        const { viewState } = session.editor;
+        const typed = viewState.document
+            .getLineContent(session.line)
+            .slice(session.startCharacter, viewState.selections[0].active.character);
+        return session.insertText.startsWith(typed) && this.continuesSelectedItem(session);
+    }
+
+    /** Also true without the popup. */
+    private continuesSelectedItem(session: IInlineSession): boolean {
+        const selected = this.completionService.selectedItem;
+        return selected === undefined || augments(session, selected);
+    }
+
+    /**
+     * An accepted item is typed text to the suggestion that continues it: the suggestion stays, and nothing is asked
+     * (deviation: upstream asks again, as after any edit). The item may still wait for its resolve; its edit draws the
+     * suggestion anew, or asks if there is none. A dismissed popup gives the suggestion back until the answer without
+     * the item, as upstream.
+     */
+    private onPopupClosed(accepted: ISelectedSuggestionInfo | undefined): void {
+        if (accepted === undefined) {
+            this.showAgain();
+            this.replaceRequest();
+            return;
+        }
+        this.latest.cancel();
+        this.cancelAutoTrigger();
+        if (this.session !== null && !augments(this.session, accepted)) this.clearSession();
+    }
+
+    /** A suggestion that no longer fits the text is dropped. */
+    private showAgain(): void {
+        const { session } = this;
+        if (session === null) return;
+        if (this.validCaretForSession(session, this.group.getActiveEditor()) === null) this.clearSession();
+        else this.show(session);
+    }
+
+    /**
+     * Via the scheduler, not a direct trigger, so the gates are re-checked. In the manual mode an explicit request in
+     * flight goes on: nothing would replace it.
+     */
+    private replaceRequest(): void {
+        if (!this.autoTriggerEnabled(this.group.getActiveEditor())) return;
+        this.latest.cancel();
+        this.scheduleAutoTrigger();
     }
 
     public updateContextKeys(contextKeys: ContextKeyService): void {
@@ -202,7 +258,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
 
     /**
      * Shown in the MIDDLE of a line too: the render splices in phantom columns, the rest of the line
-     * shifts right. Under an open suggest popup the answer waits invisibly for it to close (as upstream).
+     * shifts right. Under an open suggest popup an answer that does not continue the selected item waits invisibly.
      * `enabled: false` only stops the auto request — an explicit `Invoke` goes through.
      */
     public async trigger(triggerKind: InlineCompletionTriggerKind = InlineCompletionTriggerKind.Invoke): Promise<void> {
@@ -230,6 +286,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const lineContent = editor.viewState.document.getLineContent(caret.line);
 
         const versionId = editor.viewState.document.versionId;
+        const selectedSuggestionInfo = this.completionService.selectedItem;
         const ticket = this.latest.start();
         const answer = await provideInlineCompletions(
             providers,
@@ -240,6 +297,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
                 line: caret.line,
                 character: caret.character,
                 triggerKind,
+                selectedSuggestionInfo,
                 timeoutMs: this.requestTimeoutMs(editor),
             },
             ticket.token,
@@ -252,13 +310,15 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             return;
         }
 
-        for (const item of answer.items) {
-            const session = this.sessionFromItem(editor, item, caret, lineContent, answer);
-            if (session !== null) {
-                this.session?.answer.dispose();
-                this.show(session);
-                return;
-            }
+        const forSelectedItem = selectedSuggestionInfo !== undefined;
+        const sessions = answer.items
+            .map((item) => this.sessionFromItem(editor, item, caret, lineContent, answer, forSelectedItem))
+            .filter((session) => session !== null);
+        const session = sessions.find((candidate) => this.continuesSelectedItem(candidate)) ?? sessions.at(0);
+        if (session !== undefined) {
+            this.session?.answer.dispose();
+            this.show(session);
+            return;
         }
         answer.dispose();
         // Leave the pending auto request alone (a closing popup may have scheduled it): a full hide() would
@@ -266,13 +326,12 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         this.clearSession();
     }
 
-    private autoTriggerEnabled(editor: TextEditorPane): boolean {
+    private autoTriggerEnabled(editor: TextEditorPane | null): boolean {
         return this.configuration.get("editor.inlineSuggest.enabled", textResourceOverrides(editor));
     }
 
     /**
-     * Upstream `suppressInSnippetMode` hides the suggestion state as a whole: no request, of either kind. A session
-     * starts with an edit, which has already taken the ghost away.
+     * Upstream `suppressInSnippetMode` hides the suggestion state as a whole: no request, of either kind.
      */
     private suppressedInSnippetMode(editor: TextEditorPane): boolean {
         return (
@@ -294,7 +353,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
     public acceptCurrent(): void {
         const session = this.session;
         // A suggestion hidden under the popup is not accepted: the user cannot see it.
-        if (session === null || this.completionService.isOpen()) return;
+        if (session === null || !this.isShown(session)) return;
         const editor = this.group.getActiveEditor();
         const caret = this.validCaretForSession(session, editor);
         /* v8 ignore start -- defensive: onCaretChanged kills the session before a
@@ -366,7 +425,8 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
 
     /**
      * `null` means the item fails the show gate: the typed text is a prefix of `filterText ?? insertText`,
-     * the tail is non-empty (vscode.d.ts contract), the range is single-line on the cursor line.
+     * the tail is non-empty (vscode.d.ts contract), the range is single-line on the cursor line. Under the suggest
+     * popup a suggestion that continues the selected item passes whatever is typed: accepting the item replaces that.
      */
     private sessionFromItem(
         editor: TextEditorPane,
@@ -374,6 +434,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         caret: IPosition,
         lineContent: string,
         answer: IInlineCompletionsAnswer,
+        forSelectedItem: boolean,
     ): IInlineSession | null {
         let startCharacter = caret.character;
         if (item.range !== undefined) {
@@ -385,18 +446,21 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const text = textOf(item);
         const { insertText } = text;
         const typed = lineContent.slice(startCharacter, caret.character);
-        if (!(item.filterText ?? insertText).startsWith(typed)) return null;
-        if (!insertText.startsWith(typed)) return null;
-        if (insertText.length === typed.length) return null;
-        return {
+        if (insertText === typed) return null;
+        const session: IInlineSession = {
             editor,
             line: caret.line,
             startCharacter,
             ...text,
             tailLength: lineContent.length - (item.range?.end.character ?? caret.character),
+            forSelectedItem,
             command: item.command,
             answer,
         };
+        if (forSelectedItem && this.continuesSelectedItem(session)) return session;
+        if (!(item.filterText ?? insertText).startsWith(typed)) return null;
+        if (!insertText.startsWith(typed)) return null;
+        return session;
     }
 
     /** `null` means the session is broken. The rest of the line RIGHT of the cursor does not count: it shifts right past the ghost. */
@@ -409,15 +473,17 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         const lineContent = editor.viewState.document.getLineContent(caret.line);
         const typed = lineContent.slice(session.startCharacter, caret.character);
         if (!session.insertText.startsWith(typed)) return null;
-        if (session.insertText.length === typed.length) return null;
-        // Upstream `inlineCompletionIsVisible`: an edit put the suggestion's whole text into its range (the XML
-        // extension inserts the closing tag after the caret while its inline completion offers the same tag).
-        if (lineContent.slice(session.startCharacter, lineContent.length - session.tailLength) === session.insertText)
-            return null;
+        const remainder = session.insertText.slice(typed.length);
+        if (remainder === "") return null;
+        // Upstream `inlineCompletionIsVisible`: an edit put the suggestion's text into its range right of the caret (the
+        // XML extension inserts the closing tag there while its inline completion offers the same tag; an accepted
+        // snippet item leaves the caret inside its text). The ghost would draw that text twice.
+        const rightOfCaret = lineContent.slice(caret.character, lineContent.length - session.tailLength);
+        if (rightOfCaret !== "" && remainder.startsWith(rightOfCaret)) return null;
         return caret;
     }
 
-    /** Under an open suggest popup the session is remembered but not drawn. */
+    /** Under an open suggest popup a session that does not continue its item is remembered but not drawn. */
     private show(session: IInlineSession): void {
         const caretCharacter = session.editor.viewState.selections[0].active.character;
         const remainder = session.insertText.slice(caretCharacter - session.startCharacter);
@@ -430,7 +496,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             session.editor.viewState.tabSize,
         );
         session.editor.setGhostText(
-            this.completionService.isOpen() ? null : { line: session.line, character: caretCharacter, lines },
+            this.isShown(session) ? { line: session.line, character: caretCharacter, lines } : null,
         );
     }
 
@@ -464,7 +530,9 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         // Stryker disable next-line LogicalOperator,ConditionalExpression,EqualityOperator: see above
         const single = selections.length === 1 && isSelectionCollapsed(selections[0]);
 
-        if (!suppressed && wasEdit && single) {
+        // A caret moved under the suggest popup changes the range of its item: the providers are asked again.
+        const asks = wasEdit || this.completionService.selectedItem !== undefined;
+        if (!suppressed && asks && single) {
             this.scheduleAutoTrigger();
         } else {
             this.cancelAutoTrigger();
@@ -478,6 +546,26 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
     private cancelAutoTrigger(): void {
         this.autoTrigger.cancel();
     }
+}
+
+/**
+ * Upstream `singleTextEditAugments` of both edits without the text they share with the document: the suggestion
+ * replaces at least the item's range, and its text starts with the item's.
+ */
+function augments(session: IInlineSession, item: ISelectedSuggestionInfo): boolean {
+    const lineContent = session.editor.viewState.document.getLineContent(session.line);
+    const { start, end } = item.range;
+    const sessionEnd = lineContent.length - session.tailLength;
+    const typedOfItem = commonPrefixLength(lineContent.slice(start.character, end.character), item.text);
+    const typedOfSession = commonPrefixLength(
+        lineContent.slice(session.startCharacter, end.character),
+        session.insertText,
+    );
+    return (
+        end.character <= sessionEnd &&
+        start.character + typedOfItem === session.startCharacter + typedOfSession &&
+        session.insertText.startsWith(item.text.slice(typedOfItem), typedOfSession)
+    );
 }
 
 /**

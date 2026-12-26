@@ -1632,11 +1632,11 @@ export function createLanguagesNamespace(
             // One token per batch: the provider (above all a paid LLM) learns about cancellation,
             // and languageclient turns it into a `$/cancelRequest` to the server.
             const cancel = toVscodeCancellationToken(cancellation);
-            // selectedCompletionInfo is not supported: with the suggest popup open the core doesn't
-            // request ghost text (docs/TODO/InlineCompletions.md).
+            const selected = p.selectedSuggestionInfo;
             const context: vscode.InlineCompletionContext = {
                 triggerKind: p.triggerKind ?? InlineCompletionTriggerKind.Automatic,
-                selectedCompletionInfo: undefined,
+                selectedCompletionInfo:
+                    selected === undefined ? undefined : { range: toVscodeRange(selected.range), text: selected.text },
             };
 
             const results: IWireInlineCompletionItem[][] = [];

@@ -101,6 +101,29 @@ describe("LanguagesNamespace — languages.provideInlineCompletions", () => {
         ]);
     });
 
+    it("[api:InlineCompletionContext.selectedCompletionInfo] [api:SelectedCompletionInfo.range] [api:SelectedCompletionInfo.text] the selected item of the suggest popup, its range a vscode.Range", async () => {
+        const { ctx, stub } = makeCtx();
+        const { languages } = createLanguagesNamespace(ctx);
+        const seen: vscode.InlineCompletionContext[] = [];
+        languages.registerInlineCompletionItemProvider("typescript", {
+            provideInlineCompletionItems: (_document, _position, context) => {
+                seen.push(context);
+                return [];
+            },
+        });
+
+        const selectedSuggestionInfo = {
+            range: { start: { line: 0, character: 1 }, end: { line: 0, character: 3 } },
+            text: "console",
+        };
+        await stub.callRequest("languages.provideInlineCompletions", requestParams({ selectedSuggestionInfo }));
+
+        const info = seen[0].selectedCompletionInfo;
+        expect(info?.text).toBe("console");
+        expect(info?.range).toBeInstanceOf(Range);
+        expect(info?.range).toEqual(new Range(0, 1, 0, 3));
+    });
+
     it("InlineCompletionList is normalized, a SnippetString goes as its template", async () => {
         const { stub, ctx } = makeCtx();
         const { languages } = createLanguagesNamespace(ctx);

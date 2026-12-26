@@ -262,6 +262,7 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
                 handles,
                 ...positionParams(req),
                 triggerKind: req.triggerKind,
+                selectedSuggestionInfo: req.selectedSuggestionInfo,
             },
             [],
             { timeoutMs: req.timeoutMs, token },

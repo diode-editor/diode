@@ -641,9 +641,11 @@
   `insertText` с `isSnippet: true`: ядро разбирает его `SnippetParser`-ом, призрак и фильтр — его `toString()`, Tab — `SnippetController2.apply` на диапазон `range.start..каретка` (сессия, одна единица отмены,
   переменные — `readSnippetVariables`); шаблон из одного текста — обычный текст, как эталонный `snippetInfo:
   undefined`. `editor.inlineSuggest.suppressInSnippetMode` (дефолт `true`): во время сессии запроса нет вовсе;
-  `selectedCompletionInfo` всегда `undefined` — при открытом suggest-попапе
-  ядро ghost не запрашивает, а его закрытие (`CompletionService.onDidClose`: Esc/accept/уход из
-  слова) перезапрашивает подсказку без правки). Реестр —
+  `selectedCompletionInfo` — выбранный пункт suggest-попапа, по проводу `selectedSuggestionInfo {range, text}`
+  (`CompletionService.selectedItem`; у сниппета — текст без синтаксиса): смена пункта или его диапазона
+  (`onDidChangeSelectedItem`) отменяет прежний запрос и шлёт новый, а под попапом рисуется только подсказка,
+  которая дополняет пункт (`augments` — `singleTextEditAugments` эталона). `onDidClose` несёт принятый пункт:
+  дополняющая его подсказка остаётся без перезапроса, после Esc — видна до ответа уже без пункта). Реестр —
   `ILanguageFeaturesService.inlineCompletionsProvider` (тип
   `editor/common/languages/iInlineCompletionSource.ts`); UI — contrib `inlineCompletions`
   (`InlineCompletionsService`: авто-запрос на правку с дебаунсом 50 мс, latest-wins

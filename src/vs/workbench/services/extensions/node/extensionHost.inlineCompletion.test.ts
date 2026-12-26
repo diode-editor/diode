@@ -51,6 +51,24 @@ describe("ExtensionHost — inline completion bridge (subprocess)", () => {
         }
     });
 
+    it("[api:InlineCompletionContext.selectedCompletionInfo] the item selected in the suggest popup reaches the provider", async () => {
+        const harness = await createExtensionTestHarness({
+            initialFile: { name: "main.ts", content: "function fib" },
+            extensions: [extensionFixture("test.echoesSelectedCompletion", "echoesSelectedCompletion.cjs")],
+        });
+        try {
+            await settle();
+            const range = { start: { line: 0, character: 9 }, end: { line: 0, character: 12 } };
+            const selected = { ...requestIn(harness), selectedSuggestionInfo: { range, text: "fibonacci" } };
+            expect(await provideInlineCompletions(harness, selected)).toEqual([{ insertText: "fibonacci!", range }]);
+            expect(await provideInlineCompletions(harness, requestIn(harness))).toEqual([
+                { insertText: "nothing selected" },
+            ]);
+        } finally {
+            await harness.dispose();
+        }
+    });
+
     it("a selector for another language → empty result", async () => {
         const harness = await createExtensionTestHarness({
             initialFile: { name: "main.ts", content: "function fib" },
