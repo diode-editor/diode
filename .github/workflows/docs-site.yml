@@ -3,7 +3,9 @@ name: Docs site
 # Rebuilds the documentation site (diode-editor.github.io/docs, repository diode-editor/docs)
 # when its content changes here: the public pages in docs/public and the settings catalog behind
 # the site's Settings page. The site pulls both from main at build time; this job only starts
-# its deploy workflow. The site also rebuilds daily on its own, so a missed run heals by itself.
+# its deploy workflow. The daily run is a fallback, so a missed one heals by itself. It lives here
+# and not in the site's repository: GitHub disables a scheduled workflow after 60 days without
+# commits in its repository, and the site's one can go that long without any.
 #
 # The DOCS_PAT secret is a fine-grained PAT for the single diode-editor/docs repository,
 # Actions: Read and write. Like site-version.yml, the job fails without it rather than skipping:
@@ -14,6 +16,8 @@ on:
     paths:
       - "docs/public/**"
       - "extensions/diode-settings/settings-schema.generated.ts"
+  schedule:
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
