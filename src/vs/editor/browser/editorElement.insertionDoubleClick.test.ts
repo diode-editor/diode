@@ -60,7 +60,7 @@ describe("EditorElement — the insertion under a cell", () => {
     });
 
     it("follows the vertical and the horizontal scroll", () => {
-        const { app, viewState, dataOnRow } = setup(
+        const { app, viewState, editor, dataOnRow } = setup(
             Array.from({ length: 20 }, () => "abcdefghij".repeat(6)).join("\n"),
             [{ line: 7, offset: 12, text: "XY", attachedData: "hint" }],
         );
@@ -69,6 +69,11 @@ describe("EditorElement — the insertion under a cell", () => {
         app.render();
         expect(dataOnRow(2, 5)).toEqual([none, none, "hint", "hint", none]);
         expect(dataOnRow(1, 5)).toEqual([none, none, none, none, none]);
+
+        // "XY" is scrolled out to the left: the gutter's cells do not answer for what is under them.
+        viewState.scrollLeft = 14;
+        app.render();
+        expect(editor.insertionDataAt(editor.gutterWidth - 1, 2)).toBeUndefined();
     });
 
     it("under word wrap the insertion is on its own row, one at the row's end is not on the next", () => {

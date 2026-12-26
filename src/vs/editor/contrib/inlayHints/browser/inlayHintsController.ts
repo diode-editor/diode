@@ -260,8 +260,8 @@ export class InlayHintsController extends Disposable {
         // Deviation: upstream applies the edits to whatever text is there. Their ranges are not tracked, so after an
         // edit they would land in the wrong place; the next answer brings the right ones.
         if (this.session.isDisposed || this.model.document.versionId !== version) return;
-        const { textEdits = [] } = item.hint;
-        if (textEdits.length === 0) return;
+        const { textEdits } = item.hint;
+        if (textEdits === undefined || textEdits.length === 0) return;
         // Stryker disable next-line StringLiteral: the label only names the undo step
         this.editor.executeEdits(textEdits, "inlayHint.default");
         this.scheduler.schedule(0);
