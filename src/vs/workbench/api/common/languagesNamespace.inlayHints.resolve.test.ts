@@ -197,6 +197,17 @@ describe("languages.provideInlayHints — what crosses the wire", () => {
     });
 });
 
+describe("languages.provideInlayHints — nothing to show", () => {
+    it("only dropped hints: null, and no session is left", async () => {
+        const { stub, languages } = makeCtx();
+        const resolve = vi.fn();
+        languages.registerInlayHintsProvider("typescript", provider([hint("")], resolve));
+        expect(await provide(stub)).toBeNull();
+        await resolveHint(stub, [1, 0]);
+        expect(resolve).not.toHaveBeenCalled();
+    });
+});
+
 describe("registration", () => {
     it("a provider with resolveInlayHint declares it, one without does not", () => {
         const { stub, languages } = makeCtx();
@@ -327,10 +338,9 @@ describe("languages.releaseInlayHints", () => {
         expect(await resolveHint(stub, second.hints[0].cacheId)).toEqual({ label: "T" });
     });
 
-    it("junk does not throw; disposing the provider frees its sessions", async () => {
+    it("a provider that is gone does not throw; disposing the provider frees its sessions", async () => {
         const { stub, languages } = makeCtx();
         expect(() => {
-            stub.fire("languages.releaseInlayHints", null);
             stub.fire("languages.releaseInlayHints", { handle: 9, cacheId: 1 });
         }).not.toThrow();
         const registration = languages.registerInlayHintsProvider(
@@ -403,16 +413,25 @@ describe("languages.executeInlayHintCommand", () => {
         await expect(runPart(stub, hints[0].cacheId, 1)).rejects.toThrow("command 'missing' not found");
     });
 
-    it("no command, a string label, no such part, a released session: nothing runs", async () => {
+    it("no command, a string label, no such part or provider, a released session: nothing runs", async () => {
         const { stub, languages, execute } = makeCtx();
         languages.registerInlayHintsProvider(
             "typescript",
-            provider([hint("T"), hint([part("a"), part("b", { command: { command: "run", title: "" } })])]),
+            provider([
+                hint("T"),
+                hint([
+                    part("a"),
+                    part("b", { command: { command: "run", title: "" } }),
+                    part("c", { command: null as unknown as undefined }),
+                ]),
+            ]),
         );
         const { cacheId } = await provideList(stub);
         await runPart(stub, [cacheId, 0], 0);
         await runPart(stub, [cacheId, 1], 0);
+        await runPart(stub, [cacheId, 1], 2);
         await runPart(stub, [cacheId, 1], 5);
+        await stub.callRequest("languages.executeInlayHintCommand", { handle: 9, cacheId: [cacheId, 1], part: 1 });
         release(stub, cacheId);
         await runPart(stub, [cacheId, 1], 1);
         expect(execute).not.toHaveBeenCalled();

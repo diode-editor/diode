@@ -128,7 +128,6 @@ import type {
     IWireReferenceParams,
     IWireReleaseCallHierarchy,
     IWireReleaseCodeLenses,
-    IWireReleaseInlayHints,
     IWireReleaseSemanticTokens,
     IWireReleaseTypeHierarchy,
     IWireRenameParams,
@@ -1087,8 +1086,9 @@ export function createLanguagesNamespace(
         async (params, cancellation): Promise<IWireInlayHintDetails | null> => {
             const { handle, cacheId } = params;
             const reg = inlayHintsProviders.get(handle);
-            const hint = reg?.sessions.find(cacheId) ?? null;
-            if (reg === undefined || hint === null) return null;
+            if (reg === undefined) return null;
+            const hint = reg.sessions.find(cacheId);
+            if (hint === null) return null;
             let resolved: vscode.InlayHint | null | undefined;
             try {
                 resolved = await callWithVscodeToken(cancellation, (token) =>
@@ -1106,9 +1106,8 @@ export function createLanguagesNamespace(
         },
     );
 
-    rpc.handleNotification("languages.releaseInlayHints", (params) => {
-        const p = (params as Partial<IWireReleaseInlayHints> | null | undefined) ?? {};
-        inlayHintsProviders.get(p.handle ?? -1)?.sessions.release(p.cacheId ?? -1);
+    rpc.handleNotification("languages.releaseInlayHints", ({ handle, cacheId }) => {
+        inlayHintsProviders.get(handle)?.sessions.release(cacheId);
     });
 
     rpc.handleRequest("languages.executeInlayHintCommand", async (params): Promise<undefined> => {
@@ -1180,8 +1179,9 @@ export function createLanguagesNamespace(
     rpc.handleRequest("languages.resolveCodeLens", async (params, cancellation): Promise<IWireCodeLens | null> => {
         const { handle, cacheId } = params;
         const reg = codeLensProviders.get(handle);
-        const lens = reg?.sessions.find(cacheId) ?? null;
-        if (reg === undefined || lens === null) return null;
+        if (reg === undefined) return null;
+        const lens = reg.sessions.find(cacheId);
+        if (lens === null) return null;
         let resolved: vscode.CodeLens = lens;
         if ((lens.command ?? null) === null) {
             try {
