@@ -2,6 +2,7 @@ import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { typeText } from "../../../../../TestUtils/domQueries.ts";
+import { settle } from "../../../../../TestUtils/timing.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import {
     CompletionItemInsertTextRule,
@@ -105,7 +106,7 @@ describe("CompletionService — the selected item", () => {
         await service.trigger();
         typeText(ctx.testApp, "s");
         const settled = changes.length;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await settle(20);
         expect(service.isOpen()).toBe(true);
         expect(changes).toHaveLength(settled);
     });

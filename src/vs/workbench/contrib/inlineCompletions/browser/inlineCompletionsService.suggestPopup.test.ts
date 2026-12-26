@@ -2,6 +2,7 @@ import { Point } from "@tuidom/core/common/geometryPromitives";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { typeText } from "../../../../../TestUtils/domQueries.ts";
+import { settle } from "../../../../../TestUtils/timing.ts";
 import type { ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import {
@@ -31,6 +32,9 @@ const SUGGEST_ITEMS: readonly ICoreCompletionItem[] = [
 ];
 
 const LOG = 'console.log("hi")';
+
+/** Longer than the zero delay of a request and its answer. */
+const SETTLE_MS = 15;
 
 /** Continues the selected `console`, and only it. */
 const continuesConsole: Answer = ({ selectedSuggestionInfo: selected }) =>
@@ -83,12 +87,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         for (const [key, value] of Object.entries(settings)) await configuration.updateValue(key, value);
         await ctx.completion.trigger();
         expect(ctx.completion.isOpen()).toBe(true);
-        await settle();
-    }
-
-    /** Longer than the zero delay of a request and its answer. */
-    async function settle(): Promise<void> {
-        await new Promise((resolve) => setTimeout(resolve, 15));
+        await settle(SETTLE_MS);
     }
 
     function inline(): InlineCompletionsService {
@@ -136,10 +135,10 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         ctx.testApp.sendKey("ArrowDown");
         expect(line()).not.toContain(".log");
         expect(inline().isOpen()).toBe(false);
-        await settle();
+        await settle(SETTLE_MS);
         expect(requests.map((request) => request.selectedSuggestionInfo?.text)).toEqual(["console", "const"]);
         ctx.testApp.sendKey("ArrowUp");
-        await settle();
+        await settle(SETTLE_MS);
         expect(requests).toHaveLength(3);
         expect(line()).toContain(LOG);
     });
@@ -156,12 +155,12 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         await start("con", continuesConsole);
         typeText(ctx.testApp, "s");
         expect(line()).toContain(LOG);
-        await settle();
+        await settle(SETTLE_MS);
         expect(requests.at(-1)?.selectedSuggestionInfo).toEqual({ range: createRange(0, 0, 0, 4), text: "console" });
         const before = requests.length;
         ctx.testApp.sendKey("ArrowLeft");
         expect(ctx.completion.isOpen()).toBe(true);
-        await settle();
+        await settle(SETTLE_MS);
         expect(requests).toHaveLength(before + 1);
         expect(requests.at(-1)?.selectedSuggestionInfo?.range).toEqual(createRange(0, 0, 0, 3));
     });
@@ -173,7 +172,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         await vi.waitFor(() => {
             expect(text()).toBe("console");
         });
-        await settle();
+        await settle(SETTLE_MS);
         expect(ctx.completion.isOpen()).toBe(false);
         // Nothing is asked: the answer without the item would take the suggestion away.
         expect(requests).toHaveLength(1);
@@ -181,7 +180,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         expect(run).not.toHaveBeenCalled();
         ctx.testApp.sendKey("Tab");
         expect(text()).toBe(LOG);
-        await settle();
+        await settle(SETTLE_MS);
         expect(run).toHaveBeenCalledTimes(1);
     });
 
@@ -208,7 +207,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         await vi.waitFor(() => {
             expect(text()).toBe("const");
         });
-        await settle();
+        await settle(SETTLE_MS);
         expect(requests).toHaveLength(1);
         expect(line()).toContain("constant");
     });
@@ -221,7 +220,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         await vi.waitFor(() => {
             expect(text()).toBe("const");
         });
-        await settle();
+        await settle(SETTLE_MS);
         expect(requests.at(-1)).toMatchObject({ character: 5, selectedSuggestionInfo: undefined });
         expect(inline().isOpen()).toBe(false);
     });
@@ -231,7 +230,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         ctx.testApp.sendKey("Escape");
         expect(ctx.completion.isOpen()).toBe(false);
         expect(line()).toContain(LOG);
-        await settle();
+        await settle(SETTLE_MS);
         expect(requests).toHaveLength(2);
         expect(requests[1].selectedSuggestionInfo).toBeUndefined();
         expect(line()).not.toContain(".log");
@@ -250,13 +249,6 @@ describe("InlineCompletionsService — under the suggest popup", () => {
     it("of several suggestions the one that continues the item is shown", async () => {
         await start("con", () => [{ insertText: "fetti" }, { insertText: "sole.log" }]);
         expect(line()).toContain("console.log");
-    });
-
-    it("without the popup the item is absent from the request", async () => {
-        await start("con", () => []);
-        ctx.testApp.sendKey("Escape");
-        await inline().trigger();
-        expect(requests.at(-1)?.selectedSuggestionInfo).toBeUndefined();
     });
 
     it("the suggestion covers the item's range: a shorter one is hidden, a longer one is not", async () => {
@@ -315,7 +307,7 @@ describe("InlineCompletionsService — under the suggest popup", () => {
         await vi.waitFor(() => {
             expect(text()).toBe("conf = ");
         });
-        await settle();
+        await settle(SETTLE_MS);
         expect(inline().isOpen()).toBe(false);
         expect(requests).toHaveLength(1);
     });

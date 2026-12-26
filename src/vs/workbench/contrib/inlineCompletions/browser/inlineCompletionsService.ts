@@ -196,15 +196,14 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
      */
     private onPopupClosed(accepted: ISelectedSuggestionInfo | undefined): void {
         const { session } = this;
-        const kept = session !== null && (accepted === undefined || augments(session, accepted));
-        if (!kept || !this.showAgain()) {
-            this.clearSession();
+        if (session !== null && accepted !== undefined && !augments(session, accepted)) this.clearSession();
+        if (!this.showAgain()) {
             this.replaceRequest();
             return;
         }
         this.latest.cancel();
         this.cancelAutoTrigger();
-        if (accepted === undefined && session.forSelectedItem) this.scheduleAutoTrigger();
+        if (accepted === undefined && session?.forSelectedItem === true) this.scheduleAutoTrigger();
     }
 
     /** `false`: there is no suggestion, or it no longer fits the text and is dropped. */
@@ -547,7 +546,7 @@ function augments(session: IInlineSession, item: ISelectedSuggestionInfo): boole
     const sessionEnd = lineContent.length - session.tailLength;
     const typedOfItem = commonPrefixLength(lineContent.slice(start.character, end.character), item.text);
     const typedOfSession = commonPrefixLength(
-        lineContent.slice(session.startCharacter, Math.min(sessionEnd, end.character)),
+        lineContent.slice(session.startCharacter, end.character),
         session.insertText,
     );
     return (

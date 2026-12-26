@@ -32,7 +32,7 @@ export default defineScenario({
         await editor.capture("ghost-over-popup");
 
         await editor.sendKey("ArrowDown");
-        await editor.waitForText((text) => !text.includes(".log") && text.includes("constant"));
+        await editor.waitForText((text) => !text.includes(LOG) && text.includes("constant"));
         await editor.capture("another-item");
 
         await editor.sendKey("ArrowUp");

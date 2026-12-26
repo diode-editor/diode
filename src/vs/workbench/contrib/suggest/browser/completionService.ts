@@ -549,27 +549,13 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     private updateSelectedItem(): void {
         if (!this.isOpen()) return;
         const core = assertReturnsDefined(this.component.view.getSelectedItem()).data as ICoreCompletionItem;
-        const next = this.suggestionInfo(assertReturnsDefined(this.activeEditor), core, false);
+        const editor = assertReturnsDefined(this.activeEditor);
+        const range = this.resolveAcceptRange(editor, core, assertReturnsDefined(this.prefixRange), false);
+        const next = suggestionInfo(editor, core, range);
         const last = this.selectedItemInfo;
         if (last?.text === next.text && rangesEqual(last.range, next.range)) return;
         this.selectedItemInfo = next;
         this.onDidChangeSelectedItemEmitter.fire();
-    }
-
-    /** Upstream `SuggestItemInfo.fromSuggestion`. */
-    private suggestionInfo(
-        editor: TextEditorPane,
-        core: ICoreCompletionItem,
-        alternative: boolean,
-    ): ISelectedSuggestionInfo {
-        const range = this.resolveAcceptRange(editor, core, assertReturnsDefined(this.prefixRange), alternative);
-        const { viewState } = editor;
-        return {
-            range,
-            text: isSnippet(core)
-                ? snippetTextAt(viewState.document, range.start, core.insertText, viewState)
-                : core.insertText,
-        };
     }
 
     public setInlineSuggestionsState(state: IInlineSuggestionsState): IDisposable {
@@ -1030,13 +1016,10 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         // Read the cursor BEFORE close() — resolveAcceptRange compares it with triggerCaret.
         const { document, selections } = editor.viewState;
-        const ranges = rangesAroundCarets(
-            document,
-            selections,
-            this.resolveAcceptRange(editor, core, prefixRange, alternative),
-        );
+        const range = this.resolveAcceptRange(editor, core, prefixRange, alternative);
+        const ranges = rangesAroundCarets(document, selections, range);
         const carets = selections.map(selectionToRange);
-        this.closePopup(this.suggestionInfo(editor, core, alternative));
+        this.closePopup(suggestionInfo(editor, core, range));
 
         const id = core.id;
         const resolve = this.resolverOf(core);
@@ -1332,6 +1315,18 @@ function rangesAroundCarets(
             return document.getTextInRange(around) === text ? around : selectionToRange(selection);
         }),
     ];
+}
+
+/** Upstream `SuggestItemInfo.fromSuggestion`. */
+function suggestionInfo(
+    { viewState }: TextEditorPane,
+    core: ICoreCompletionItem,
+    range: IRange,
+): ISelectedSuggestionInfo {
+    const text = isSnippet(core)
+        ? snippetTextAt(viewState.document, range.start, core.insertText, viewState)
+        : core.insertText;
+    return { range, text };
 }
 
 /** The items' common `range.start.character`; `null` — no ranges, or they differ. */
