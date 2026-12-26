@@ -450,6 +450,12 @@
             "test": "ExtensionHost — stock Angular.ng-template with the built-in HTML > hover in the inline template: Angular's where it has one, HTML's on a static attribute",
             "action": "retry",
             "note": "until(the MDN hover of class) timed out after 120000ms in Stryker's initial test run (run 51153013357, PR #1478, whose diff is untitled workspaces); green in the unit job of the same run"
+        },
+        {
+            "file": "src/vs/workbench/services/extensions/node/extensionHost.jsonLsp.validation.test.ts",
+            "test": "ExtensionHost — built-in JSON language features: validation > `jsonc`: comments are allowed, a trailing comma is a warning",
+            "action": "retry",
+            "note": "until(a marker \"Trailing comma\") timed out after 30000ms in Stryker's initial test run (run 51995627696, PR #1557, whose diff is the double click on inlay hints); green in the unit job of the previous run"
         }
     ]
 }

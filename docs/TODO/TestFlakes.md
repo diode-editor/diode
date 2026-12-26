@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionHost.jsonLsp.validation.test.ts`, «`jsonc`: comments are allowed, a trailing comma is a warning»:
+  `until(a marker "Trailing comma") timed out after 30000ms` в initial test run Stryker'а мутационного гейта (run
+  51995627696, PR #1557, дифф — двойной клик по inlay hint); юнит-job предыдущего прогона зелёный на этом тесте.
 - [ ] `debugBreakpointKinds.scenario.ts`, «debug-breakpoint-kinds» (только Linux): строка 86 (`await editor.waitForText((t) => t.includes("Pick the program to debug"));`)
   не дождалась за 10 с, на кадре статус-бар ещё с `dap:terminated` от первого запуска. Run 51263550667, первая попытка
   e2e (PR #1482, дифф — поиск по нескольким папкам); вторая попытка зелёная.
@@ -204,6 +207,8 @@
 - [ ] `extensionHost.vitestExplorer.test.ts`, стоковый vitest.explorer (#1068): прогон vitest расширения вывел
   `DEV` без `FAIL` в initial test run Stryker'а мутационного гейта (run 42741891573, PR #1117, дифф — sash
   списка вкладок терминала); юнит-job того же прогона зелёный.
+  Снова в юнит-job (run 51992962066, PR #1557), и автоповтор его не спас: `writeWorkspace` на втором заходе падает
+  с `EEXIST` на `symlink` `node_modules`, каталог теста один на файл. Пока это не починено, `retry` здесь не работает.
 - [ ] `e2e/bench/xlargeBudget.bench.ts`: `undoInsert` median 16 > 16 на ubuntu, ровно на границе бюджета (run
   42745526700, PR #1119, дифф — тест и доки `onDidChangeWorkspaceFolders`). Бенч, не юнит — в `test-flakes.json` не стоит.
 - [ ] `testResultsOutput.test.ts`, «a new subject starts from a clean surface»: на экране пусто вместо `new` в
