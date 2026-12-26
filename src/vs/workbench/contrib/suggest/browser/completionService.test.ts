@@ -2628,18 +2628,6 @@ describe("CompletionService — quick suggest (upstream suggestModel)", () => {
         expect(source).toHaveBeenCalledTimes(2);
         expect(service.isOpen()).toBe(false);
     });
-
-    it("onDidShow fires once per opening of a closed popup", async () => {
-        const { service } = quickSetup();
-        const shown = vi.fn();
-        service.onDidShow(shown);
-        await service.trigger();
-        await service.trigger(); // re-requesting an open popup is not an opening
-        expect(shown).toHaveBeenCalledTimes(1);
-        service.close();
-        await service.trigger();
-        expect(shown).toHaveBeenCalledTimes(2);
-    });
 });
 
 describe("CompletionService — editor.wordBasedSuggestions", () => {

@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1554 |
+| ok | 1555 |
 | A | 4 |
-| B | 89 |
+| B | 88 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 296 |
+| test | 299 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1180,7 +1180,7 @@ Proposed API or a false hit: class X when real.
 | `InlayHintsProvider.onDidChangeInlayHints` | ok | yes | 0 | 0 |  |
 | `InlayHintsProvider.provideInlayHints` | ok | yes | 0 | 0 |  |
 | `InlayHintsProvider.resolveInlayHint` | B | yes | 0 | 0 |  |
-| `InlineCompletionContext.selectedCompletionInfo` | B |  | 0 | 0 |  |
+| `InlineCompletionContext.selectedCompletionInfo` | ok | yes | 0 | 0 |  |
 | `InlineCompletionContext.triggerKind` | ok |  | 0 | 0 |  |
 | `InlineCompletionItem` | ok |  | 66 | 517,919,735 |  |
 | `InlineCompletionItem.command` | ok | yes | 0 | 0 |  |
@@ -1753,8 +1753,8 @@ Proposed API or a false hit: class X when real.
 | `SecretStorage.onDidChange` | ok |  | 0 | 0 |  |
 | `SecretStorage.store` | ok |  | 0 | 0 |  |
 | `SecretStorageChangeEvent.key` | ok |  | 0 | 0 |  |
-| `SelectedCompletionInfo.range` | ok |  | 0 | 0 |  |
-| `SelectedCompletionInfo.text` | ok |  | 0 | 0 |  |
+| `SelectedCompletionInfo.range` | ok | yes | 0 | 0 |  |
+| `SelectedCompletionInfo.text` | ok | yes | 0 | 0 |  |
 | `Selection` | ok |  | 63 | 613,005,612 |  |
 | `Selection.active` | ok |  | 0 | 0 |  |
 | `Selection.anchor` | ok |  | 0 | 0 |  |

@@ -101,25 +101,20 @@ docs/arch/Extensions.md («Inline-completion seam»).
     призраков отдаёт suggest своё состояние (`IInlineSuggestionsState`: показан /
     ждём ответа / бросить запрос);
   - `editor.inlineSuggest.suppressSuggestions` (дефолт `false`);
-  - под открытым попапом запрос призрака идёт, а ответ **не выбрасывается**:
-    сессия живёт невидимой (`inlineSuggestionVisible` ложен, Tab ей не достаётся),
-    открытие попапа прячет уже показанного призрака. Закрытие попапа (Esc, уход
-    из слова) возвращает годную сессию на экран в том же такте, без перезапроса;
-    испорченную — гасит и перезапрашивает.
-- **Не сделано — `selectedCompletionInfo` / augmentation.** Upstream при открытом
-  виджете шлёт провайдерам выбранный пункт (`context.selectedCompletionInfo`),
-  перезапрашивает их на каждую смену выбора и показывает ghost text, только если
-  подсказка **продолжает** выбранный пункт (`_computeAugmentation`,
-  `singleTextEditAugments`); принятие пункта оставляет продолжение
-  (`handleSuggestAccepted`). Плюс `editor.suggest.preview` (выбранный пункт сам
-  призраком, дефолт `false`) и экспериментальный
-  `editor.inlineSuggest.experimental.showOnSuggestConflict`. У нас провайдер
-  получает `selectedCompletionInfo: undefined`, а под попапом призрак не рисуется.
-  Что нужно: поле в `IInlineCompletionRequest` + конвертер в
-  `languagesNamespace.ts` (range+text выбранного пункта — как `resolveAcceptRange`),
-  событие смены выбора от `CompletionService` → перезапрос, матчинг augmentation в
-  `sessionFromItem`, принятие пункта, не гасящее продолжение. Ценно для
-  Copilot-подобных провайдеров, читающих выбранный пункт.
+  - под открытым попапом провайдер спрашивается о выбранном пункте (`context.selectedCompletionInfo`), заново
+    на каждую смену пункта или его диапазона (#1497). Рисуется только подсказка, которая **дополняет** пункт
+    (`augments` ≈ `singleTextEditAugments`); остальные живут невидимыми (`inlineSuggestionVisible` ложен) и
+    возвращаются на экран, когда попап закрыт без принятия. Tab/Enter/Escape под попапом — его клавиши;
+  - принятый пункт для дополняющей подсказки — набранный текст: она остаётся за кареткой, следующий Tab принимает
+    её. **Отступление:** эталон после принятия перезапрашивает (как после любой правки), и провайдер, отвечающий
+    только на `selectedCompletionInfo`, свою подсказку терял бы; у нас совпавший набор и раньше не перезапрашивал;
+  - Escape: подсказка, полученная про пункт, видна до ответа на запрос без пункта, и он её заменяет — как у эталона
+    (`seedInlineCompletionsWithSuggestWidget`).
+  - Остаточные люфты: если принятие пункта добавило строки выше (авто-импорт) или сам пункт многострочный,
+    подсказка гаснет и запрашивается заново — сессия привязана к номеру строки, эталон сдвигает её правкой.
+- **Не сделано:** `editor.suggest.preview` (выбранный пункт сам призраком, дефолт `false`),
+  `editor.inlineSuggest.experimental.showOnSuggestConflict`, предвыбор пункта попапа по подсказке
+  (`suggestControllerPreselector`) и подъём попапа над строкой при многострочном призраке (`forceRenderingAbove`).
 - **Lifecycle-хуки не реализованы** (proposed API): `handleItemDidShow` / `handlePartialAccept`
   / `handleEndOfLifetime`. Нужны провайдерам с телеметрией (Copilot). Время жизни ответа уже
   есть (`disposeInlineCompletions` → `languages.releaseInlineCompletions`), но в субпроцессе живут

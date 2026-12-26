@@ -19,7 +19,7 @@ import { currentCursorChangeSource } from "../../../../editor/common/core/cursor
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { comparePositions } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
-import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { createRange, rangesEqual } from "../../../../editor/common/core/iRange.ts";
 import {
     createCursorSelection,
     type ISelection,
@@ -40,6 +40,7 @@ import {
     CompletionTriggerKind,
     isCompletionItemRanges,
 } from "../../../../editor/common/languages/iCompletionSource.ts";
+import type { ISelectedSuggestionInfo } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { type StandardTokenType, standardTokenTypeAt } from "../../../../editor/common/languages/standardTokenType.ts";
 import type { ITextDocument } from "../../../../editor/common/model/iTextDocument.ts";
@@ -48,7 +49,7 @@ import type { ILanguageFeaturesService } from "../../../../editor/common/service
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
-import { adjustTextWhitespace } from "../../../../editor/contrib/snippet/browser/snippetSession.ts";
+import { adjustTextWhitespace, snippetTextAt } from "../../../../editor/contrib/snippet/browser/snippetSession.ts";
 import {
     type ISnippetVariableServices,
     type ISnippetVariableSources,
@@ -151,8 +152,9 @@ interface IReusedItems {
 }
 
 export class CompletionService extends Disposable implements IContextKeyContributor {
-    private readonly onDidCloseEmitter = this.register(new Emitter<void>());
-    private readonly onDidShowEmitter = this.register(new Emitter<void>());
+    private readonly onDidCloseEmitter = this.register(new Emitter<ISelectedSuggestionInfo | undefined>());
+    private readonly onDidChangeSelectedItemEmitter = this.register(new Emitter<void>());
+    private selectedItemInfo: ISelectedSuggestionInfo | undefined;
     public static dependencies = [
         SuggestComponentDIToken,
         EditorServiceDIToken,
@@ -233,6 +235,10 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.component.view.onSelectionChanged = (item) => {
             this.showDetailsFor(item);
         };
+        // After the list's own handler, which moves the selection to the hovered row.
+        this.component.view.addEventListener("mousemove", () => {
+            this.updateSelectedItem();
+        });
         this.component.detailsVisible = this.state.get(SUGGEST_DETAILS_VISIBLE_STATE);
         // Keyboard focus loss (Ctrl+Tab, Quick Open): an in-flight response would raise the popup
         // under someone else's focus. Click focus is already covered by `close-on-outside`.
@@ -478,10 +484,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
 
         // The popup does not take focus — like VS Code.
-        const wasOpen = this.isOpen();
         this.component.openAt(assertReturnsDefined(anchor));
-        if (!wasOpen) this.onDidShowEmitter.fire();
-        return;
+        this.updateSelectedItem();
     }
 
     /** Upstream `makesTextEdit`: a plain item that is already typed out is not accepted. */
@@ -511,6 +515,10 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     }
 
     public close(): void {
+        this.closePopup(undefined);
+    }
+
+    private closePopup(accepted: ISelectedSuggestionInfo | undefined): void {
         // Fire only for an open popup: close() is called liberally (bindEditor — unconditionally).
         const wasOpen = this.isOpen();
         this.cancelAutoSuggest();
@@ -519,20 +527,36 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         this.prefixRange = null;
         this.triggerCaret = null;
         this.isIncomplete = false;
+        this.selectedItemInfo = undefined;
         this.latest.cancel();
         if (wasOpen) {
-            this.onDidCloseEmitter.fire();
+            this.onDidCloseEmitter.fire(accepted);
         }
     }
 
-    /** Doesn't fire if the popup was already closed. */
+    /** Doesn't fire if the popup was already closed. With the item about to be inserted, if one was accepted. */
     public readonly onDidClose = this.onDidCloseEmitter.event;
 
-    /**
-     * Ghost text leaves the screen meanwhile: in upstream, with the widget open, ghost text is only
-     * the continuation of the selected item.
-     */
-    public readonly onDidShow = this.onDidShowEmitter.event;
+    /** Upstream `SuggestWidgetAdaptor.selectedItem`; `undefined` while the popup is closed. */
+    public get selectedItem(): ISelectedSuggestionInfo | undefined {
+        return this.selectedItemInfo;
+    }
+
+    /** Opening the popup selects an item; closing it is {@link onDidClose} alone. */
+    public readonly onDidChangeSelectedItem = this.onDidChangeSelectedItemEmitter.event;
+
+    /** Once the list, the prefix and the selection agree: the list reports its selection while it is being refilled. */
+    private updateSelectedItem(): void {
+        if (!this.isOpen()) return;
+        const core = assertReturnsDefined(this.component.view.getSelectedItem()).data as ICoreCompletionItem;
+        const editor = assertReturnsDefined(this.activeEditor);
+        const range = this.resolveAcceptRange(editor, core, assertReturnsDefined(this.prefixRange), false);
+        const next = suggestionInfo(editor, core, range);
+        const last = this.selectedItemInfo;
+        if (last?.text === next.text && rangesEqual(last.range, next.range)) return;
+        this.selectedItemInfo = next;
+        this.onDidChangeSelectedItemEmitter.fire();
+    }
 
     public setInlineSuggestionsState(state: IInlineSuggestionsState): IDisposable {
         this.inlineSuggestions = state;
@@ -571,18 +595,22 @@ export class CompletionService extends Disposable implements IContextKeyContribu
 
     public selectNext(): void {
         this.component.view.selectNext();
+        this.updateSelectedItem();
     }
 
     public selectPrevious(): void {
         this.component.view.selectPrevious();
+        this.updateSelectedItem();
     }
 
     public selectNextPage(): void {
         this.component.view.selectNextPage();
+        this.updateSelectedItem();
     }
 
     public selectPreviousPage(): void {
         this.component.view.selectPreviousPage();
+        this.updateSelectedItem();
     }
 
     /** `alternative` — upstream `acceptAlternativeSelectedSuggestion`: the other `editor.suggest.insertMode`. */
@@ -747,6 +775,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         this.prefixRange = createRange(prefixRange.start.line, prefixStart, active.line, active.character);
         this.component.setAnchor(anchor);
+        this.updateSelectedItem();
 
         // An incomplete list is filtered by the old prefix: show the narrowing right away, but re-request.
         if (this.isIncomplete) {
@@ -987,13 +1016,10 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         // Read the cursor BEFORE close() — resolveAcceptRange compares it with triggerCaret.
         const { document, selections } = editor.viewState;
-        const ranges = rangesAroundCarets(
-            document,
-            selections,
-            this.resolveAcceptRange(editor, core, prefixRange, alternative),
-        );
+        const range = this.resolveAcceptRange(editor, core, prefixRange, alternative);
+        const ranges = rangesAroundCarets(document, selections, range);
         const carets = selections.map(selectionToRange);
-        this.close();
+        this.closePopup(suggestionInfo(editor, core, range));
 
         const id = core.id;
         const resolve = this.resolverOf(core);
@@ -1289,6 +1315,18 @@ function rangesAroundCarets(
             return document.getTextInRange(around) === text ? around : selectionToRange(selection);
         }),
     ];
+}
+
+/** Upstream `SuggestItemInfo.fromSuggestion`. */
+function suggestionInfo(
+    { viewState }: TextEditorPane,
+    core: ICoreCompletionItem,
+    range: IRange,
+): ISelectedSuggestionInfo {
+    const text = isSnippet(core)
+        ? snippetTextAt(viewState.document, range.start, core.insertText, viewState)
+        : core.insertText;
+    return { range, text };
 }
 
 /** The items' common `range.start.character`; `null` — no ranges, or they differ. */

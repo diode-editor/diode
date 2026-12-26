@@ -1,0 +1,11 @@
+{
+    "name": "suggest-ghost",
+    "displayName": "Suggest Ghost",
+    "description": "E2E demo extension: an inline completion that continues the item selected in the suggest popup.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    }
+}
