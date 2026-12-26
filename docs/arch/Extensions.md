@@ -516,16 +516,25 @@
   Классы `vscode.Color`/`ColorInformation`/`ColorPresentation` — в рантайме (их конструирует
   конвертер vscode-languageclient); пикера нет, `provideColorPresentations` не вызывается.
 - **Inlay hints seam:** `languages.registerInlayHintsProvider` — по рецепту реестра (`kind: "inlayHints"`,
-  `ILanguageFeaturesService.inlayHintsProvider`, RPC `languages.provideInlayHints`, 5000 мс; отмена по новой
-  правке уходит провайдеру токеном). Субпроцесс отдаёт `IWireInlayHint[]` (`serializeInlayHints`: пустая метка
-  и позиция вне запрошенного диапазона отбрасывают одну подсказку, как `_isValidInlayHint` эталона) или `null`,
-  если подсказок нет — пустой ответ, не массив, сбой (`reportProviderFailure` с id расширения) или таймаут.
-  Хост разбирает ответ `wireToCoreInlayHints`: битая позиция и неизвестный `kind` стоят одной подсказки.
-  `onDidChangeInlayHints` объявляется в регистрации (`hasOnDidChange`) и идёт нотификацией
-  `languages.didChangeInlayHints` до события прокси; контроллер перезапрашивает. **Отступления:**
-  `resolveInlayHint` и кэш сессий не делаем, поэтому `$releaseInlayHints` нет и `dispose` списка — пустой; по
-  проводу не едут `tooltip`, `textEdits`, `location` и `command` частей (у подсказки нет ни наведения, ни
-  клика, [InlayHintsCodeLens.md](../TODO/InlayHintsCodeLens.md)); `displayName` не возим.
+  `ILanguageFeaturesService.inlayHintsProvider`, RPC `languages.provideInlayHints` без срока; отмена по новой
+  правке уходит провайдеру токеном). Как `InlayHintsAdapter` эталона, субпроцесс держит оригиналы ответа в сессии
+  (`IInlayHintsRegistration.sessions`), по проводу идёт `IWireInlayHintList {cacheId, hints}`, у подсказки — адрес
+  `[session, index]` по индексу в массиве провайдера, `tooltip` (строка или markdown), `textEdits` и части метки с
+  `tooltip`, `location` и командой `{id, title, tooltip?}` **без аргументов**. `serializeInlayHints` отбрасывает пустые части, а
+  пустая метка и позиция вне запрошенного диапазона стоят одной подсказки (`_isValidInlayHint`); один битый
+  `textEdit` отбрасывает все правки подсказки: половина правок сломала бы код. Пустой ответ, не массив, сбой
+  (`reportProviderFailure` с id расширения) и отмена — `null`, сессии не остаётся. Хост разбирает ответ
+  `wireToCoreInlayHints`: битый адрес, позиция, метка и неизвестный `kind` стоят одной подсказки. `dispose` списка в
+  ядре — нотификация `languages.releaseInlayHints`; снятие провайдера освобождает сессии вместе с регистрацией.
+  `resolveInlayHint` у прокси есть, только если он есть у провайдера (`hasResolve` в регистрации):
+  `languages.resolveInlayHint` по адресу, тоже без срока, отвечает только `label`, `tooltip` и `textEdits`
+  (`IWireInlayHintDetails`), ответ заменяет оригинал в сессии. В отличие от линзы сбой **отвергает** запрос, а не
+  даёт `null`: ядро (`InlayHintItem.resolve`) считает `null` успешным ответом и больше не спросит. Команда части
+  исполняется как у линзы (ниже): `run` → `languages.executeInlayHintCommand {handle, cacheId, part}`, где `part` —
+  индекс среди непустых частей. `onDidChangeInlayHints` объявляется в регистрации (`hasOnDidChange`) и идёт
+  нотификацией `languages.didChangeInlayHints` до события прокси; контроллер перезапрашивает. **Отступления:**
+  `displayName` не возим; жестов, которые зовут resolve и команду, пока нет
+  ([InlayHintsCodeLens.md](../TODO/InlayHintsCodeLens.md)).
 - **Code lens seam:** `languages.registerCodeLensProvider` — по рецепту реестра (`kind: "codeLens"`,
   `ILanguageFeaturesService.codeLensProvider`, RPC `languages.provideCodeLenses` и `languages.resolveCodeLens`,
   по 5000 мс; отмена уходит провайдеру токеном). Как `CodeLensAdapter` эталона, субпроцесс держит оригинальные
@@ -699,8 +708,8 @@
   которого срока нет вовсе (как в upstream: по «пустому» ответу ядро открыло бы попап словами из
   буфера вместо пунктов медленного language server'а; ожидание ограничивает токен
   `CompletionService` — перезапрос, уход каретки из слова, закрытие). Срока нет и у
-  `languages.provideInlayHints`, `languages.provideCodeLenses`, `languages.resolveCodeLens` (как в
-  upstream: пустой ответ никто не перезапрашивает, и занятый импортом jdt.ls навсегда оставлял на кадре
+  `languages.provideInlayHints`, `languages.resolveInlayHint`, `languages.provideCodeLenses`,
+  `languages.resolveCodeLens` (как в upstream: пустой ответ никто не перезапрашивает, и занятый импортом jdt.ls навсегда оставлял на кадре
   `no commands`; ожидание ограничивает токен контроллера — правка, закрытие). Хост шлёт через
   `loggingRequest`: истёкший срок — debug, отказ — warn с методом и ошибкой (стек доезжает целиком);
   результат в обоих случаях пустой, UI не ждёт.

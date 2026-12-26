@@ -1285,7 +1285,7 @@ export class InlayHintLabelPart implements vscode.InlayHintLabelPart {
     }
 }
 
-/** `tooltip` and `textEdits` stay here: a hint has no hover or double click yet (docs/TODO/InlayHintsCodeLens.md). */
+/** `tooltip` and `textEdits` reach the core, but no gesture uses them yet (docs/TODO/InlayHintsCodeLens.md). */
 export class InlayHint implements vscode.InlayHint {
     public position: Position;
     public label: string | InlayHintLabelPart[];

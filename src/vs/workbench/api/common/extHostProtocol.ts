@@ -180,7 +180,10 @@ import type {
     IWireFormattingParams,
     IWireHandleUri,
     IWireHoverParams,
-    IWireInlayHint,
+    IWireInlayHintAddress,
+    IWireInlayHintDetails,
+    IWireInlayHintList,
+    IWireInlayHintPartAddress,
     IWireInlayHintsParams,
     IWireInlineCompletionItem,
     IWireInlineCompletionParams,
@@ -229,6 +232,7 @@ import type {
     IWireRegisterCommandParams,
     IWireReleaseCallHierarchy,
     IWireReleaseCodeLenses,
+    IWireReleaseInlayHints,
     IWireReleaseSemanticTokens,
     IWireReleaseTypeHierarchy,
     IWireRenameParams,
@@ -375,7 +379,9 @@ export interface IHostToSubprocess {
         readonly "languages.provideDocumentColors": readonly [IWireDocumentColorParams, IColorInformation[] | null];
         readonly "languages.provideDocumentLinks": readonly [IWireDocumentLinksParams, IWireDocumentLinkList | null];
         readonly "languages.resolveDocumentLink": readonly [IWireResolveDocumentLinkParams, string | null];
-        readonly "languages.provideInlayHints": readonly [IWireInlayHintsParams, IWireInlayHint[] | null];
+        readonly "languages.provideInlayHints": readonly [IWireInlayHintsParams, IWireInlayHintList | null];
+        readonly "languages.resolveInlayHint": readonly [IWireInlayHintAddress, IWireInlayHintDetails | null];
+        readonly "languages.executeInlayHintCommand": readonly [IWireInlayHintPartAddress, undefined];
         readonly "languages.provideInlineValues": readonly [IWireInlineValuesParams, InlineValue[] | null];
         readonly "languages.prepareCallHierarchy": readonly [
             IWirePrepareCallHierarchyParams,
@@ -486,6 +492,7 @@ export interface IHostToSubprocess {
         readonly "languages.executeInlineCompletionCommand": { readonly commandId: WireInlineCompletionCommandId };
         /** Upstream `$freeInlineCompletionsList`: the core no longer holds the answer. */
         readonly "languages.releaseInlineCompletions": { readonly cacheId: number };
+        readonly "languages.releaseInlayHints": IWireReleaseInlayHints;
         /** Other owners' MarkerService markers: a mirror for `languages.getDiagnostics`. */
         readonly "diagnostics.markersChanged": IWireMarkersChanged;
         /** Upstream `$clearCache`: stops the walk and frees the index. */

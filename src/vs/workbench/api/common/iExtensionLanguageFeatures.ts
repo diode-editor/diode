@@ -42,7 +42,11 @@ import type {
     IOnTypeFormattingRequest,
 } from "../../../editor/common/languages/iFormattingSource.ts";
 import type { ICoreHover, IHoverRequest } from "../../../editor/common/languages/iHoverSource.ts";
-import type { IInlayHintsRequest, InlayHint } from "../../../editor/common/languages/iInlayHintsSource.ts";
+import type {
+    IInlayHintsRequest,
+    InlayHint,
+    InlayHintDetails,
+} from "../../../editor/common/languages/iInlayHintsSource.ts";
 import type { IInlineCompletionRequest } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { IInlineValuesRequest, InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
 import type {
@@ -84,8 +88,19 @@ import type {
     IWireWorkspaceSymbolProviderRegistration,
     IWireWorkspaceSymbols,
     WireCodeLensCacheId,
+    WireInlayHintCacheId,
     WireInlineCompletionCommandId,
 } from "./wireTypes.ts";
+
+/** Upstream `IInlayHintDto`: the core hands the hint back to resolve it, with the address on it. */
+export interface IExtensionInlayHint extends InlayHint {
+    readonly cacheId: WireInlayHintCacheId;
+}
+
+export interface IExtensionInlayHintList {
+    readonly cacheId: number;
+    readonly hints: readonly IExtensionInlayHint[];
+}
 
 /**
  * `ExtensionHost` implements it structurally; `LanguageFeaturesAdapter` registers the proxies
@@ -259,7 +274,17 @@ export interface IExtensionLanguageFeaturesBridge {
         handle: number,
         request: IInlayHintsRequest,
         token?: ICancellationToken,
-    ): Promise<readonly InlayHint[] | null>;
+    ): Promise<IExtensionInlayHintList | null>;
+    /** `null`: nothing to add to the hint. Rejects with the failure of the provider. */
+    resolveInlayHint(
+        handle: number,
+        cacheId: WireInlayHintCacheId,
+        token?: ICancellationToken,
+    ): Promise<InlayHintDetails | null>;
+    /** The core no longer shows the answer `cacheId`. */
+    releaseInlayHints(handle: number, cacheId: number): void;
+    /** The command of the label part `part`; rejects and waits as {@link executeCodeLensCommand}. */
+    executeInlayHintCommand(handle: number, cacheId: WireInlayHintCacheId, part: number): Promise<void>;
     onDidChangeInlayHints(cb: (handle: number) => void): IDisposable;
     provideInlineValues(
         handle: number,

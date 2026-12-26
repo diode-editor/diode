@@ -211,12 +211,14 @@ describe("languages.provideCodeLenses", () => {
     it("only lenses without a range: null, and no session is left", async () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const { stub, languages } = makeCtx();
+        const resolve = vi.fn();
         languages.registerCodeLensProvider(
             "typescript",
-            provider(() => [{}]),
+            provider(() => [{}], resolve),
         );
         expect(await provide(stub)).toBeNull();
         expect(await stub.callRequest("languages.resolveCodeLens", address([1, 0]))).toBeNull();
+        expect(resolve).not.toHaveBeenCalled();
     });
 
     it("a failure is null and is logged with the extension", async () => {

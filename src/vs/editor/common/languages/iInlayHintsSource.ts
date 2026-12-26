@@ -1,9 +1,13 @@
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import type { Event } from "../../../base/common/event.ts";
+import type { IMarkdownTooltip } from "../../../platform/hover/common/markdownPlainText.ts";
 import type { IPosition } from "../core/iPosition.ts";
 import type { IRange } from "../core/iRange.ts";
+import type { ITextEdit } from "../core/iTextEdit.ts";
 import type { ILanguageFeatureTarget } from "../languageFeatureRegistry.ts";
 import type { ITextDocument } from "../model/iTextDocument.ts";
+
+import type { CodeLensCommand } from "./iCodeLensSource.ts";
 
 /** Values match upstream `languages.InlayHintKind`. */
 export enum InlayHintKind {
@@ -11,15 +15,19 @@ export enum InlayHintKind {
     Parameter = 2,
 }
 
+/** upstream `string | IMarkdownString`: a string is shown literally. */
+export type InlayHintTooltip = string | IMarkdownTooltip;
+
 /**
- * upstream `languages.InlayHintLabelPart`. `tooltip`, `location` and `command` are carried, not drawn yet:
+ * upstream `languages.InlayHintLabelPart`. `tooltip`, `location` and `command` are carried, not used yet:
  * there is no mouse hover or Ctrl+click on a hint (docs/TODO/InlayHintsCodeLens.md).
  */
 export interface InlayHintLabelPart {
     readonly label: string;
-    readonly tooltip?: unknown;
+    readonly tooltip?: InlayHintTooltip;
     readonly location?: { readonly uri: string; readonly range: IRange };
-    readonly command?: { readonly id: string; readonly title: string; readonly arguments?: readonly unknown[] };
+    /** The same upstream `languages.Command` as a lens has, with the same `run` for an extension's one. */
+    readonly command?: CodeLensCommand;
 }
 
 /** upstream `languages.InlayHint`, 0-based like the rest of the core. `tooltip` and `textEdits` are carried, not used. */
@@ -29,9 +37,12 @@ export interface InlayHint {
     readonly kind?: InlayHintKind;
     readonly paddingLeft?: boolean;
     readonly paddingRight?: boolean;
-    readonly tooltip?: unknown;
-    readonly textEdits?: readonly { readonly range: IRange; readonly text: string }[];
+    readonly tooltip?: InlayHintTooltip;
+    readonly textEdits?: readonly ITextEdit[];
 }
+
+/** What a resolve may complete; the rest of the hint stays as provided. */
+export type InlayHintDetails = Pick<InlayHint, "label" | "tooltip" | "textEdits">;
 
 /** upstream `languages.InlayHintList`: the controller disposes it once the hints are replaced. */
 export interface InlayHintList {
@@ -54,7 +65,7 @@ export interface IInlayHintsTarget extends ILanguageFeatureTarget {
 
 type InlayHintsResult = InlayHintList | null | undefined;
 
-/** upstream `languages.InlayHintsProvider`. `resolveInlayHint` is not called yet. */
+/** upstream `languages.InlayHintsProvider`. `resolveInlayHint` goes through `InlayHintItem.resolve`. */
 export interface InlayHintsProvider {
     provideInlayHints(
         model: IInlayHintsTarget,

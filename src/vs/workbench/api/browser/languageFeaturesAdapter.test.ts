@@ -1,17 +1,26 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, type Mock, vi } from "vitest";
 
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import { CancellationTokenSource } from "../../../base/common/cancellation.ts";
 import { CancellationTokenNone } from "../../../base/common/cancellation.ts";
+import { CancellationError } from "../../../base/common/errorSerialization.ts";
 import { Uri } from "../../../base/common/uri.ts";
 import { createRange } from "../../../editor/common/core/iRange.ts";
 import type { CodeLens, ICodeLensRequest } from "../../../editor/common/languages/iCodeLensSource.ts";
 import type { IHoverRequest } from "../../../editor/common/languages/iHoverSource.ts";
-import type { IInlayHintsRequest, InlayHint } from "../../../editor/common/languages/iInlayHintsSource.ts";
+import type {
+    IInlayHintsRequest,
+    InlayHint,
+    InlayHintDetails,
+    InlayHintLabelPart,
+} from "../../../editor/common/languages/iInlayHintsSource.ts";
 import type { ILinkRequest } from "../../../editor/common/languages/iLinkSource.ts";
 import type { ITextDocument } from "../../../editor/common/model/iTextDocument.ts";
 import { LanguageFeaturesService } from "../../../editor/common/services/languageFeaturesService.ts";
-import type { IExtensionLanguageFeaturesBridge } from "../common/iExtensionLanguageFeatures.ts";
+import type {
+    IExtensionInlayHintList,
+    IExtensionLanguageFeaturesBridge,
+} from "../common/iExtensionLanguageFeatures.ts";
 import type {
     IWireCodeLens,
     IWireCodeLensList,
@@ -19,6 +28,7 @@ import type {
     IWireLanguageProviderRegistration,
     IWireWorkspaceSymbolProviderRegistration,
     WireCodeLensCacheId,
+    WireInlayHintCacheId,
     WireInlineCompletionCommandId,
 } from "../common/wireTypes.ts";
 
@@ -42,6 +52,7 @@ function makeBridge(): IExtensionLanguageFeaturesBridge & {
     fireSemanticTokens(handle: number): void;
     fireInlayHints(handle: number): void;
     fireCodeLenses(handle: number): void;
+    resolveInlayHint: Mock<IExtensionLanguageFeaturesBridge["resolveInlayHint"]>;
     listeners: number;
 } {
     const listeners: (() => void)[] = [];
@@ -193,8 +204,42 @@ function makeBridge(): IExtensionLanguageFeaturesBridge & {
             for (const cb of [...semanticListeners]) cb(handle);
         },
         provideInlayHints: vi.fn(
-            (handle: number, _request: IInlayHintsRequest, _token?: ICancellationToken): Promise<InlayHint[] | null> =>
-                Promise.resolve(handle === 0 ? null : [{ position: { line: 0, character: handle }, label: "hint" }]),
+            (
+                handle: number,
+                _request: IInlayHintsRequest,
+                _token?: ICancellationToken,
+            ): Promise<IExtensionInlayHintList | null> =>
+                Promise.resolve(
+                    handle === 0
+                        ? null
+                        : {
+                              cacheId: 30,
+                              hints: [
+                                  { cacheId: [30, 0], position: { line: 0, character: handle }, label: "hint" },
+                                  {
+                                      cacheId: [30, 1],
+                                      position: { line: 1, character: handle },
+                                      kind: 2,
+                                      label: [{ label: "a" }, { label: "b", command: { id: "run", title: "Run" } }],
+                                  },
+                              ],
+                          },
+                ),
+        ),
+        resolveInlayHint: vi.fn(
+            (
+                _handle: number,
+                _cacheId: WireInlayHintCacheId,
+                _token?: ICancellationToken,
+            ): Promise<InlayHintDetails | null> =>
+                Promise.resolve({
+                    label: [{ label: "late", command: { id: "run", title: "Run" } }],
+                    tooltip: "late tip",
+                }),
+        ),
+        releaseInlayHints: vi.fn((_handle: number, _cacheId: number): void => undefined),
+        executeInlayHintCommand: vi.fn(
+            (_handle: number, _cacheId: WireInlayHintCacheId, _part: number): Promise<void> => Promise.resolve(),
         ),
         onDidChangeInlayHints: (cb: (handle: number) => void) => {
             inlayHintListeners.push(cb);
@@ -657,8 +702,88 @@ describe("LanguageFeaturesAdapter", () => {
         );
         expect(answers.find((list) => list === null)).toBeNull();
         const list = answers.find((answer) => answer !== null && answer !== undefined);
-        expect(list?.hints).toEqual([{ position: { line: 0, character: 5 }, label: "hint" }]);
-        expect(() => list?.dispose()).not.toThrow();
+        expect(list?.hints).toEqual([
+            { cacheId: [30, 0], position: { line: 0, character: 5 }, label: "hint" },
+            {
+                cacheId: [30, 1],
+                position: { line: 1, character: 5 },
+                kind: 2,
+                label: [
+                    { label: "a" },
+                    {
+                        label: "b",
+                        command: { id: "run", title: "Run", run: expect.any(Function) as () => Promise<void> },
+                    },
+                ],
+            },
+        ]);
+    });
+
+    async function provideHints(hasResolve: boolean) {
+        const bridge = makeBridge();
+        bridge.providers = [
+            {
+                handle: 5,
+                kind: "inlayHints",
+                selector: [{ language: "typescript" }],
+                ...(hasResolve ? { hasResolve } : {}),
+            },
+        ];
+        const features = new LanguageFeaturesService();
+        new LanguageFeaturesAdapter(bridge, features);
+        const [provider] = features.inlayHintsProvider.ordered(TS);
+        const model = { ...TS, document: { versionId: 3 } as ITextDocument };
+        const list = await provider.provideInlayHints(model, createRange(0, 0, 4, 0), CancellationTokenNone);
+        if (list === null || list === undefined) throw new Error("no hints");
+        return { bridge, provider, list };
+    }
+
+    const commandOf = (hint: InlayHint | null | undefined, part: number) =>
+        (hint?.label as readonly InlayHintLabelPart[])[part].command;
+
+    it("inlayHints: disposing the list releases its session, the command of a part runs by its address", async () => {
+        const { bridge, list } = await provideHints(false);
+
+        await commandOf(list.hints[1], 1)?.run?.();
+        expect(bridge.executeInlayHintCommand).toHaveBeenCalledWith(5, [30, 1], 1);
+
+        expect(bridge.releaseInlayHints).not.toHaveBeenCalled();
+        list.dispose();
+        expect(bridge.releaseInlayHints).toHaveBeenCalledWith(5, 30);
+    });
+
+    it("inlayHints: no resolve unless the extension's provider has one", async () => {
+        const { provider } = await provideHints(false);
+        expect(provider.resolveInlayHint).toBeUndefined();
+    });
+
+    it("inlayHints: a resolve goes by the address of the hint and changes only tooltip, label and text edits", async () => {
+        const { bridge, provider, list } = await provideHints(true);
+        const token = new CancellationTokenSource().token;
+
+        const resolved = await provider.resolveInlayHint?.(list.hints[1], token);
+
+        expect(bridge.resolveInlayHint).toHaveBeenCalledWith(5, [30, 1], token);
+        expect(resolved).toMatchObject({
+            cacheId: [30, 1],
+            position: { line: 1, character: 5 },
+            kind: 2,
+            label: [{ label: "late" }],
+            tooltip: "late tip",
+        });
+        await commandOf(resolved, 0)?.run?.();
+        expect(bridge.executeInlayHintCommand).toHaveBeenCalledWith(5, [30, 1], 0);
+    });
+
+    it("inlayHints: nothing resolved is the hint as it was, a cancelled resolve is a cancellation", async () => {
+        const { bridge, provider, list } = await provideHints(true);
+        bridge.resolveInlayHint.mockResolvedValue(null);
+        expect(await provider.resolveInlayHint?.(list.hints[0], CancellationTokenNone)).toBe(list.hints[0]);
+
+        const source = new CancellationTokenSource();
+        const reply = provider.resolveInlayHint?.(list.hints[0], source.token);
+        source.cancel();
+        await expect(reply).rejects.toBeInstanceOf(CancellationError);
     });
 
     it("inlayHints: the change event reaches the provider of its handle; none without hasOnDidChange", () => {

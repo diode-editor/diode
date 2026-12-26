@@ -11,6 +11,7 @@ import { createLanguagesNamespace } from "./languagesNamespace.ts";
 import { type IStubRpc, makeStubRpc } from "./testStubRpc.ts";
 import { ExtensionOwner, type IVscodeHostContext } from "./vscodeHostContext.ts";
 import { InlayHint, InlayHintKind, InlayHintLabelPart, Position } from "./vscodeTypes.ts";
+import type { IWireInlayHintList } from "./wireTypes.ts";
 import { WorkspaceConfigStore } from "./workspaceConfigStore.ts";
 
 const URI = "file:///proj/main.ts";
@@ -46,8 +47,14 @@ function hint(line: number, character: number, label: string | InlayHintLabelPar
     return new InlayHint(new Position(line, character), label, kind) as unknown as vscode.InlayHint;
 }
 
-const provide = (stub: IStubRpc, overrides: Record<string, unknown> = {}): Promise<unknown> =>
-    stub.callRequest("languages.provideInlayHints", params(overrides));
+/** The hints without their addresses, which are the subject of languagesNamespace.inlayHints.resolve.test.ts. */
+async function provide(stub: IStubRpc, overrides: Record<string, unknown> = {}): Promise<unknown> {
+    const list = (await stub.callRequest(
+        "languages.provideInlayHints",
+        params(overrides),
+    )) as IWireInlayHintList | null;
+    return list === null ? null : list.hints.map(({ cacheId: _cacheId, ...hint }) => hint);
+}
 
 describe("LanguagesNamespace — registerInlayHintsProvider", () => {
     it("[api:languages.registerInlayHintsProvider] the registration is declared as kind inlayHints, dispose removes it", () => {
@@ -111,13 +118,15 @@ describe("LanguagesNamespace — languages.provideInlayHints", () => {
         expect(typeof range.contains).toBe("function");
     });
 
-    it("[api:InlayHint.kind] [api:InlayHint.paddingLeft] [api:InlayHint.paddingRight] [api:InlayHintLabelPart.value] the wire carries kind, paddings and only the value of label parts", async () => {
+    it("[api:InlayHint.kind] [api:InlayHint.paddingLeft] [api:InlayHint.paddingRight] [api:InlayHintLabelPart.value] the wire carries kind, paddings and the label parts", async () => {
         const { stub, languages } = makeCtx();
-        const part = new InlayHintLabelPart("count");
-        part.tooltip = "not carried";
-        const parameter = hint(0, 12, [part, new InlayHintLabelPart(":")], InlayHintKind.Parameter);
+        const parameter = hint(
+            0,
+            12,
+            [new InlayHintLabelPart("count"), new InlayHintLabelPart(":")],
+            InlayHintKind.Parameter,
+        );
         parameter.paddingRight = true;
-        parameter.tooltip = "not carried";
         const type = hint(0, 7, ": number", InlayHintKind.Type);
         type.paddingLeft = true;
         languages.registerInlayHintsProvider(
@@ -181,7 +190,7 @@ describe("LanguagesNamespace — languages.provideInlayHints", () => {
         expect(await provide(stub, { range: createRange(0, 4, 1, 12) })).toEqual([
             { position: { line: 0, character: 4 }, label: "first in the range" },
             { position: { line: 1, character: 12 }, label: "last in the range" },
-            { position: { line: 0, character: 5 }, label: [{ value: "" }, { value: "kept" }] },
+            { position: { line: 0, character: 5 }, label: [{ value: "kept" }] },
         ]);
     });
 
