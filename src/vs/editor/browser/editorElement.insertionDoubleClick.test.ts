@@ -90,7 +90,7 @@ describe("EditorElement — the insertion under a cell", () => {
             { line: 0, offset: 0, text: "X", attachedData: "hint" },
             { line: 1, offset: 0, text: "Y", attachedData: "below" },
         ]);
-        viewState.setViewZones([{ afterLine: 0, size: 1 }], "test");
+        viewState.setViewZones([{ afterLine: 0, size: 1 }]);
         app.render();
         expect([dataOnRow(0, 1), dataOnRow(1, 1), dataOnRow(2, 1)]).toEqual([["hint"], [none], ["below"]]);
     });
