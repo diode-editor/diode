@@ -4,7 +4,8 @@ import { join, resolve } from "node:path";
 
 import { defineScenario, repoRoot } from "./framework.ts";
 
-// `InlineCompletionItem.command` (#1496): the extension's command runs once the suggestion is accepted; a dismissed suggestion runs nothing. The `inline-ghost` fixture logs the runs to its OUTPUT.
+// `InlineCompletionItem.command` (#1496): the extension's command runs once the suggestion is accepted; a dismissed
+// one runs nothing. The `inline-ghost` fixture logs the runs to its OUTPUT.
 
 const sampleDir = mkdtempSync(join(tmpdir(), "diode-inline-command-"));
 const textFile = join(sampleDir, "sample.txt");
