@@ -6,6 +6,7 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUti
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createEditorPane, type TextEditorPane } from "../../../../../TestUtils/TextEditorPaneFactory.ts";
 import { DeferredPromise } from "../../../../base/common/async.ts";
+import { setUnexpectedErrorHandler } from "../../../../base/common/errors.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { LanguageFeatureRegistry } from "../../../../editor/common/languageFeatureRegistry.ts";
@@ -22,13 +23,17 @@ const TYPE_EDIT = { range: createRange(0, 5, 0, 5), text: ": number" };
 describe("EditorComponent — double click on an inlay hint", () => {
     let ws: ITempWorkspace;
     let panes: TextEditorPane[];
+    let errors: unknown[];
 
     beforeEach(() => {
         vi.useFakeTimers();
         ws = createTempWorkspace({ prefix: "diode-inlay-hints-dblclick-" });
         panes = [];
+        errors = [];
+        setUnexpectedErrorHandler((error) => errors.push(error));
     });
     afterEach(() => {
+        setUnexpectedErrorHandler(() => undefined);
         for (const pane of panes) pane.dispose();
         vi.useRealTimers();
         ws.dispose();
@@ -106,6 +111,7 @@ describe("EditorComponent — double click on an inlay hint", () => {
         const asked = provideInlayHints.mock.calls.length;
         await doubleClick(": number");
         await settle();
+        expect(errors).toEqual([]);
         expect(pane.getText()).toBe("let x = 1");
         expect(row()).toBe("let x: number = 1");
         expect(pane.viewState.getSelectedText()).toBe("");

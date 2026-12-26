@@ -186,7 +186,7 @@ export class InlayHintsController extends Disposable {
         );
         this.register(
             editor.onDidDoubleClickInsertion((data) => {
-                if (data instanceof RenderedInlayHintLabelPart) void this.applyTextEdits(data.item);
+                if (data instanceof RenderedInlayHintLabelPart) this.applyTextEdits(data.item).catch(onUnexpectedError);
             }),
         );
         this.register({
