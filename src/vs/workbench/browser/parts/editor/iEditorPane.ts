@@ -18,6 +18,12 @@ export interface IEditorPane extends IDisposable {
     /** Separate from {@link uri}: a diff has a label like `a.ts ↔ HEAD` that is not in the path. */
     readonly label: string;
 
+    /**
+     * Only a diff has it: its modified side, `null` when that is no resource. File decorations go by it
+     * (upstream `EditorResourceAccessor` with `SideBySideEditor.BOTH`, whose primary side is the modified one).
+     */
+    readonly modifiedUri?: Uri | null;
+
     readonly view: TUIElement;
 
     readonly isModified: boolean;

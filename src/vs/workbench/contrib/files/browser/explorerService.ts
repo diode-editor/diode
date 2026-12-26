@@ -11,7 +11,6 @@ import { type IFileService, IFileServiceDIToken } from "../../../../platform/fil
 import type { ITreeFileWatcher } from "../../../../platform/files/common/iTreeFileWatcher.ts";
 import { ITreeFileWatcherDIToken } from "../../../../platform/files/common/iTreeFileWatcherDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
-import type { IWorkbenchColors } from "../../../../platform/theme/common/colors/colorContributions.ts";
 import {
     type IProductIconService,
     NERD_FONT_ICONS,
@@ -27,7 +26,7 @@ import {
     type IDecorationsService,
     NULL_DECORATIONS_SERVICE,
 } from "../../../services/decorations/common/decorations.ts";
-import { DECORATIONS_SETTING, shownDecoration } from "../../../services/decorations/common/decorationSettings.ts";
+import { DECORATIONS_SETTING, resolvedDecoration } from "../../../services/decorations/common/decorationSettings.ts";
 import type { ThemeService } from "../../../services/themes/common/themeService.ts";
 import { ThemeServiceDIToken } from "../../../services/themes/common/themeTokens.ts";
 
@@ -371,14 +370,12 @@ export class ExplorerService extends Disposable {
      * descendants' too. `explorer.decorations.colors`/`badges` turn off color and badge on all rows, as upstream.
      */
     private decorationOf(node: FileTreeNode): IRowDecoration | undefined {
-        const shown = shownDecoration(
+        return resolvedDecoration(
             this.decorations.getDecoration(Uri.file(node.path), node.isDirectory),
             this.configurationService,
+            DECORATIONS_SETTING,
+            this.themeService,
         );
-        if (shown === undefined) return undefined;
-        // No color: `getColor(undefined)` is undefined too.
-        const color = this.themeService?.theme.getColor(shown.color as keyof IWorkbenchColors);
-        return { color, badge: shown.badge };
     }
 
     private setCutPaths(paths: string[]): void {
