@@ -14,9 +14,9 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1553 |
+| ok | 1555 |
 | A | 4 |
-| B | 90 |
+| B | 88 |
 | C | 334 |
 | X | 234 |
 
@@ -1167,7 +1167,7 @@ Proposed API or a false hit: class X when real.
 | `InlayHint.paddingLeft` | ok | yes | 0 | 0 |  |
 | `InlayHint.paddingRight` | ok | yes | 0 | 0 |  |
 | `InlayHint.position` | ok | yes | 0 | 0 |  |
-| `InlayHint.textEdits` | B | yes | 0 | 0 |  |
+| `InlayHint.textEdits` | ok | yes | 0 | 0 |  |
 | `InlayHint.tooltip` | B | yes | 0 | 0 |  |
 | `InlayHintKind` | ok | yes | 0 | 0 |  |
 | `InlayHintKind.Parameter` | ok | yes | 1 | 31,987,099 |  |
@@ -1179,7 +1179,7 @@ Proposed API or a false hit: class X when real.
 | `InlayHintLabelPart.value` | ok | yes | 0 | 0 |  |
 | `InlayHintsProvider.onDidChangeInlayHints` | ok | yes | 0 | 0 |  |
 | `InlayHintsProvider.provideInlayHints` | ok | yes | 0 | 0 |  |
-| `InlayHintsProvider.resolveInlayHint` | B | yes | 0 | 0 |  |
+| `InlayHintsProvider.resolveInlayHint` | ok | yes | 0 | 0 |  |
 | `InlineCompletionContext.selectedCompletionInfo` | B |  | 0 | 0 |  |
 | `InlineCompletionContext.triggerKind` | ok |  | 0 | 0 |  |
 | `InlineCompletionItem` | ok |  | 66 | 517,919,735 |  |

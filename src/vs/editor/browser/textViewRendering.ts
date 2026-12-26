@@ -19,6 +19,7 @@ import {
     composedLineContent,
     composedOffset,
     documentOffset,
+    insertionAtComposedOffset,
     NO_LINE_INSERTIONS,
 } from "../common/viewModel/lineInsertions.ts";
 
@@ -589,6 +590,30 @@ export function paintCarets(
             style: StyleFlags.None,
         });
     }
+}
+
+/**
+ * The insertion drawn in this very cell. Unlike {@link docPositionAt} nothing is clamped: the gutter, a view zone
+ * and the space past the end of a row have none.
+ */
+export function insertionAtCell(
+    viewState: EditorViewState,
+    gutterW: number,
+    localX: number,
+    localY: number,
+    insertions: LineInsertions,
+): IInlineInsertion | undefined {
+    if (localX < gutterW) return undefined;
+    const viewLine = viewState.scrollTop + localY;
+    const line = viewState.visualToLogicalLine(viewLine);
+    if (line < 0) return undefined;
+    const dl = viewState.displayLineFor(composedLineContent(insertions, line, viewState.document.getLineContent(line)));
+    const column =
+        fragmentStartColumn(viewState, dl, insertions, line, viewLine) + localX - gutterW + viewState.scrollLeft;
+    // Insertions at a fragment boundary end the row before it.
+    const rowEnd = composedOffset(insertions, line, viewState.viewLineRange(viewLine).end);
+    if (column >= dl.offsetToColumn(rowEnd)) return undefined;
+    return insertionAtComposedOffset(insertions, line, dl.columnToOffset(column));
 }
 
 /** A gutter click maps to column 0 of the row, like a line-number click in VS Code. */
