@@ -18,9 +18,9 @@ interface IReport {
 
 /** No suggest popup. */
 const NO_POPUP = {
-    isOpen: () => false,
+    selectedItem: undefined,
     onDidClose: () => ({ dispose: () => undefined }),
-    onDidShow: () => ({ dispose: () => undefined }),
+    onDidChangeSelectedItem: () => ({ dispose: () => undefined }),
     setInlineSuggestionsState: () => ({ dispose: () => undefined }),
 } as unknown as CompletionService;
 

@@ -1,6 +1,14 @@
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import type { IRange } from "../core/iRange.ts";
 
+/** Upstream `SelectedSuggestionInfo`: what accepting the selected item of the suggest popup would do. */
+export interface ISelectedSuggestionInfo {
+    /** Replaced by `text` on accept. */
+    readonly range: IRange;
+    /** Of a snippet item, the text without the placeholder syntax. */
+    readonly text: string;
+}
+
 export interface IInlineCompletionRequest {
     /** `uri.toString()`. */
     readonly uri: string;
@@ -12,6 +20,8 @@ export interface IInlineCompletionRequest {
     readonly character: number;
     /** Per the vscode contract, a provider may return several items on Invoke and one on Automatic. */
     readonly triggerKind: InlineCompletionTriggerKind;
+    /** Absent while the suggest popup is closed. */
+    readonly selectedSuggestionInfo?: ISelectedSuggestionInfo;
     /**
      * Ms. Sent with EVERY request rather than fixed when the source is created; otherwise
      * a settings change would only apply after a restart.

@@ -136,6 +136,19 @@ function adjustWhitespace(
     });
 }
 
+/** The text a snippet inserted at `position` would have, its variables empty. */
+export function snippetTextAt(
+    document: ISnippetDocument,
+    position: IPosition,
+    template: string,
+    options: Pick<ISnippetInsertOptions, "tabSize" | "insertSpaces">,
+): string {
+    const snippet = new SnippetParser().parse(template);
+    const { tabSize, insertSpaces } = options;
+    adjustWhitespace(document, position, snippet, { adjustWhitespace: true, tabSize, insertSpaces });
+    return snippet.toString();
+}
+
 function positionAfter(start: IPosition, text: string): IPosition {
     const [lineBreaks, , lastLineLength] = countEOL(text);
     return lineBreaks === 0

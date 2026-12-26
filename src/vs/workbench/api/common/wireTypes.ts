@@ -4,7 +4,10 @@ import type { IPosition } from "../../../editor/common/core/iPosition.ts";
 import { createRange, type IRange } from "../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import type { CompletionTriggerKind } from "../../../editor/common/languages/iCompletionSource.ts";
-import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
+import type {
+    ICoreInlineCompletionItem,
+    ISelectedSuggestionInfo,
+} from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { IInlineValueContext } from "../../../editor/common/languages/iInlineValuesSource.ts";
 import type {
     ICoreSignatureHelp,
@@ -382,6 +385,7 @@ export interface IWireCompletionParams extends IWirePositionParams, IWireProvide
 export interface IWireInlineCompletionParams extends IWirePositionParams, IWireProviderHandles {
     /** `InlineCompletionTriggerKind`: 0 = Invoke, 1 = Automatic. */
     readonly triggerKind: number;
+    readonly selectedSuggestionInfo?: ISelectedSuggestionInfo;
 }
 
 /** Answer and command within it; the command itself stays in the subprocess. */

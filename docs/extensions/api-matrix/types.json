@@ -2410,8 +2410,7 @@
       "note": "wired up to the core, never called: a hint has no hover or click yet"
     },
     "InlineCompletionContext.selectedCompletionInfo": {
-      "class": "B",
-      "note": "always undefined: ghost text is not requested while the suggest popup is open"
+      "class": "ok"
     },
     "InlineCompletionContext.triggerKind": {
       "class": "ok"

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { Uri } from "../../../../base/common/uri.ts";
+import { createRange } from "../../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import type {
     ICoreInlineCompletionItem,
@@ -199,17 +200,20 @@ const APP_SCHEMAS = new ConfigurationRegistry(CONFIGURATION_CONTRIBUTIONS).getCo
 
 function makeService(group: IEditorService, options: ServiceOptions = {}): TestInlineService {
     const closeListeners: (() => void)[] = [];
-    const showListeners: (() => void)[] = [];
+    const selectListeners: (() => void)[] = [];
     let inlineState: IInlineSuggestionsState | null = null;
     const completion = {
-        isOpen: options.popupOpen ?? (() => false),
+        // An item no suggestion here continues.
+        get selectedItem() {
+            return options.popupOpen?.() === true ? { range: createRange(0, 0, 0, 3), text: "zzz" } : undefined;
+        },
         onDidClose: (l: () => void) => {
             closeListeners.push(l);
             return { dispose: () => closeListeners.splice(closeListeners.indexOf(l), 1) };
         },
-        onDidShow: (l: () => void) => {
-            showListeners.push(l);
-            return { dispose: () => showListeners.splice(showListeners.indexOf(l), 1) };
+        onDidChangeSelectedItem: (l: () => void) => {
+            selectListeners.push(l);
+            return { dispose: () => selectListeners.splice(selectListeners.indexOf(l), 1) };
         },
         setInlineSuggestionsState: (state: IInlineSuggestionsState) => {
             inlineState = state;
@@ -259,7 +263,7 @@ function makeService(group: IEditorService, options: ServiceOptions = {}): TestI
         for (const l of [...closeListeners]) l();
     };
     service.firePopupShow = () => {
-        for (const l of [...showListeners]) l();
+        for (const l of [...selectListeners]) l();
     };
     service.inlineState = () => inlineState;
     return service;
@@ -780,7 +784,7 @@ describe("InlineCompletionsService — session lifetime", () => {
         expect(fake.setGhostText).toHaveBeenLastCalledWith(null);
     });
 
-    it("under an open suggest popup the response is hidden, and Esc on the popup shows it right away, without a re-request", async () => {
+    it("under an open suggest popup the response is hidden, and Esc on the popup shows it right away and asks again without the item", async () => {
         const fake = makeEditor("con", 3);
         const source = vi.fn(items({ insertText: "sole.log();" }));
         let popupOpen = true;
@@ -803,7 +807,7 @@ describe("InlineCompletionsService — session lifetime", () => {
         expect(service.isOpen()).toBe(true);
         expect(fake.setGhostText).toHaveBeenLastCalledWith({ line: 0, character: 3, lines: ["sole.log();"] });
         await tick();
-        expect(source).toHaveBeenCalledTimes(1);
+        expect(source).toHaveBeenCalledTimes(2);
     });
 
     it("an opening suggest popup hides the shown ghost text, a closing one brings it back", async () => {
