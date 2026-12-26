@@ -150,6 +150,11 @@ export interface ICompletionRegistration {
     readonly triggerCharacters: readonly string[];
 }
 
+/** The commands of one answer, in the order of their wire addresses. */
+interface IInlineCompletionCommands {
+    readonly commands: readonly vscode.Command[];
+}
+
 export interface IInlineCompletionRegistration {
     readonly selector: vscode.DocumentSelector;
     readonly provider: vscode.InlineCompletionItemProvider;
@@ -509,7 +514,7 @@ export function createLanguagesNamespace(
     let nextWorkspaceSymbolCacheId = 1;
     const inlineCompletionProviders = new Map<number, Owned<IInlineCompletionRegistration>>();
     // By answer, until the core releases it: an unregistered provider's suggestion can still be accepted.
-    const inlineCompletionCommands = new Map<number, Owned<{ readonly commands: readonly vscode.Command[] }>>();
+    const inlineCompletionCommands = new Map<number, Owned<IInlineCompletionCommands>>();
     let nextInlineCompletionCacheId = 1;
     const renameProviders = new Map<number, Owned<IRenameRegistration>>();
     const selectionRangeProviders = new Map<number, Owned<ISelectionRangeRegistration>>();
@@ -1591,7 +1596,7 @@ export function createLanguagesNamespace(
             };
 
             const results: IWireInlineCompletionItem[][] = [];
-            const answers: (readonly [number, Owned<{ readonly commands: readonly vscode.Command[] }>])[] = [];
+            const answers: (readonly [number, Owned<IInlineCompletionCommands>])[] = [];
             try {
                 for (const handle of Array.isArray(p.handles) ? p.handles : []) {
                     const items: IWireInlineCompletionItem[] = [];
@@ -1620,10 +1625,10 @@ export function createLanguagesNamespace(
                         const command = (item as vscode.InlineCompletionItem).command ?? null;
                         if (command === null) {
                             items.push(wire);
-                            continue;
+                        } else {
+                            items.push({ ...wire, commandId: [cacheId, commands.length] });
+                            commands.push(command);
                         }
-                        items.push({ ...wire, commandId: [cacheId, commands.length] });
-                        commands.push(command);
                     }
                     if (commands.length > 0) answers.push([cacheId, { commands, owner: reg.owner }]);
                 }

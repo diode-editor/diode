@@ -54,7 +54,7 @@ describe("InlineCompletionsService — the command of an item", () => {
         run: () => {
             // The provider still holds the answer the command is in.
             expect(live.size).toBe(1);
-            runs.push(ctx.activeEditor()?.getText() ?? "");
+            runs.push(ctx.activeEditor().getText());
         },
     };
     const hello = (): ICoreInlineCompletionItem => ({
@@ -181,7 +181,7 @@ describe("InlineCompletionsService — the command of an item", () => {
         await start(() => ({ insertText: "hello()", range: createRange(0, 0, 0, 2) }));
         await showGhost();
         ctx.testApp.sendKey("Tab");
-        expect(ctx.activeEditor()?.getText()).toBe("hello()");
+        expect(ctx.activeEditor().getText()).toBe("hello()");
         expect(runs).toEqual([]);
         expect(live.size).toBe(0);
     });
