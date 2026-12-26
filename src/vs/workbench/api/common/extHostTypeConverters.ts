@@ -17,7 +17,6 @@ import {
 } from "../../../editor/common/languages/iCompletionSource.ts";
 import type { ICoreDefinitionLocation } from "../../../editor/common/languages/iDefinitionSource.ts";
 import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
-import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
 import type {
     ICoreParameterInfo,
@@ -59,6 +58,7 @@ import type {
     IWireInlayHint,
     IWireInlayHintDetails,
     IWireInlayHintLabelPart,
+    IWireInlineCompletionItem,
     IWireLinkedEditingRanges,
     IWireMarkdownString,
     IWireSelection,
@@ -661,14 +661,15 @@ export function readAdditionalTextEdits(item: vscode.CompletionItem): IWireEdito
     return edits;
 }
 
-export function serializeInlineCompletionItem(item: unknown): ICoreInlineCompletionItem | null {
+/** Without the command: it stays in the subprocess, the caller adds its address. */
+export function serializeInlineCompletionItem(item: unknown): IWireInlineCompletionItem | null {
     // The typeof clause is defensive: a non-object without .insertText is filtered out by the next
     // guard (a primitive with a string insertText is impossible), so its mutants
     // are equivalent. null is rejected for real (the field access would throw).
     // Stryker disable next-line ConditionalExpression: see above
     if (typeof item !== "object" || item === null) return null;
     const obj = item as { insertText?: unknown; filterText?: unknown; range?: unknown };
-    let text: Pick<ICoreInlineCompletionItem, "insertText" | "isSnippet">;
+    let text: Pick<IWireInlineCompletionItem, "insertText" | "isSnippet">;
     if (typeof obj.insertText === "string") {
         text = { insertText: obj.insertText };
     } else if (obj.insertText instanceof SnippetString) {

@@ -6,7 +6,10 @@ import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createCursorSelection, isSelectionCollapsed } from "../../../../editor/common/core/iSelection.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
-import type { ICoreInlineCompletionItem } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
+import type {
+    ICoreInlineCompletionItem,
+    IInlineCompletionCommand,
+} from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { InlineCompletionTriggerKind } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
@@ -32,7 +35,7 @@ import { EditorServiceDIToken } from "../../../services/editor/common/editorServ
 import type { CompletionService } from "../../suggest/browser/completionService.ts";
 import { CompletionServiceDIToken } from "../../suggest/browser/completionService.ts";
 
-import { provideInlineCompletions } from "./provideInlineCompletions.ts";
+import { type IInlineCompletionsAnswer, provideInlineCompletions } from "./provideInlineCompletions.ts";
 
 export const InlineCompletionsServiceDIToken = token<InlineCompletionsService>("InlineCompletionsService");
 
@@ -54,6 +57,9 @@ interface IInlineSession {
      * after it, so the range ends this far from the end of the line (upstream `withEdit` grows the range likewise).
      */
     readonly tailLength: number;
+    readonly command: IInlineCompletionCommand | undefined;
+    /** The answer the item came with: whoever drops the session disposes it. */
+    readonly answer: IInlineCompletionsAnswer;
 }
 
 /**
@@ -225,7 +231,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
 
         const versionId = editor.viewState.document.versionId;
         const ticket = this.latest.start();
-        const items = await provideInlineCompletions(
+        const answer = await provideInlineCompletions(
             providers,
             {
                 uri: editor.uri.toString(),
@@ -239,22 +245,22 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             ticket.token,
         );
         ticket.done();
-        if (this.group.getActiveEditor() !== editor) return;
-        if (editor.viewState.document.versionId !== versionId) return;
-        const current = editor.viewState.selections;
-        if (current.length !== 1 || !isSelectionCollapsed(current[0])) return;
-        if (current[0].active.line !== caret.line || current[0].active.character !== caret.character) return;
-        // Escape and a silent editor change kill the request without changing text or cursor; this also
-        // cuts off a provider that ignored the cancellation.
-        if (ticket.isStale()) return;
+        // Escape, an editor change, a caret move and any edit (each one reports the caret) cancel the ticket, whether or
+        // not the provider listened.
+        if (ticket.isStale() || this.group.getActiveEditor() !== editor) {
+            answer.dispose();
+            return;
+        }
 
-        for (const item of items) {
-            const session = this.sessionFromItem(editor, item, caret, lineContent);
+        for (const item of answer.items) {
+            const session = this.sessionFromItem(editor, item, caret, lineContent, answer);
             if (session !== null) {
+                this.session?.answer.dispose();
                 this.show(session);
                 return;
             }
         }
+        answer.dispose();
         // Leave the pending auto request alone (a closing popup may have scheduled it): a full hide() would
         // eat someone else's scheduled request.
         this.clearSession();
@@ -300,7 +306,16 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         }
         // Stryker restore ConditionalExpression,LogicalOperator,BlockStatement,CallExpression
         /* v8 ignore stop */
+        this.takeSession();
         this.hide();
+        // Upstream runs the command after the edit, of either kind; the answer is held until then. A microtask later:
+        // extensions get the new selection at the end of the tick, and the command is to see it.
+        const finish = (): void => {
+            queueMicrotask(() => {
+                session.command?.run();
+                session.answer.dispose();
+            });
+        };
         const range = createRange(session.line, session.startCharacter, session.line, caret.character);
         const { snippet } = session;
         if (snippet === undefined) {
@@ -311,12 +326,14 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
                 "Accept Inline Suggestion",
                 ([inserted]) => [createCursorSelection(inserted.range.end.line, inserted.range.end.character)],
             );
+            finish();
             return;
         }
         // Upstream `accept` with `snippetInfo`: the range replaced by the snippet at its start, one undo step.
         withSnippetVariables(this.snippetVariables, editor.uri, editor.languageId, snippet, (variables) => {
             this.suppressAutoTriggerOnce = true;
             SnippetController2.get(editor).insert([{ range, template: snippet }], { variables });
+            finish();
         });
     }
 
@@ -333,11 +350,18 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
 
     /** Leaves requests alone, unlike {@link hide}. */
     private clearSession(): void {
-        if (this.session === null) return;
-        this.session.editor.setGhostText(null);
+        this.takeSession()?.answer.dispose();
+    }
+
+    /** The answer of the returned session is the caller's to dispose. */
+    private takeSession(): IInlineSession | null {
+        const { session } = this;
+        if (session === null) return null;
+        session.editor.setGhostText(null);
         this.session = null;
         // Stryker disable next-line BooleanLiteral: paired with the session === null guard in hasIndentationLessThanTabSize — a mismatch is unreachable
         this.indentationLessThanTabSize = true;
+        return session;
     }
 
     /**
@@ -349,6 +373,7 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         item: ICoreInlineCompletionItem,
         caret: IPosition,
         lineContent: string,
+        answer: IInlineCompletionsAnswer,
     ): IInlineSession | null {
         let startCharacter = caret.character;
         if (item.range !== undefined) {
@@ -369,6 +394,8 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             startCharacter,
             ...text,
             tailLength: lineContent.length - (item.range?.end.character ?? caret.character),
+            command: item.command,
+            answer,
         };
     }
 

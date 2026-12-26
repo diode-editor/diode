@@ -2418,8 +2418,7 @@
       "class": "ok"
     },
     "InlineCompletionItem.command": {
-      "class": "B",
-      "note": "accepted, not carried over the wire: not run after accepting"
+      "class": "ok"
     },
     "InlineCompletionItem.filterText": {
       "class": "ok"

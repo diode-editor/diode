@@ -604,6 +604,25 @@ describe("LanguageFeaturesCustomer — semantic tokens", () => {
         expect(h.sent).not.toHaveBeenCalled();
     });
 
+    it("the accepted inline completion's command and the release go as notifications; no spawn — nothing", async () => {
+        const h = setup();
+        const run = vi.fn();
+        const released = vi.fn();
+        h.peer.handleNotification("languages.executeInlineCompletionCommand", run);
+        h.peer.handleNotification("languages.releaseInlineCompletions", released);
+        h.customer.executeInlineCompletionCommand([3, 1]);
+        h.customer.releaseInlineCompletions(3);
+        await flushMicrotasks();
+        expect(run.mock.calls).toEqual([[{ commandId: [3, 1] }]]);
+        expect(released.mock.calls).toEqual([[{ cacheId: 3 }]]);
+
+        const detached = new LanguageFeaturesCustomer(TIMEOUTS, () => true, undefined);
+        expect(() => {
+            detached.executeInlineCompletionCommand([3, 1]);
+            detached.releaseInlineCompletions(3);
+        }).not.toThrow();
+    });
+
     it("releaseCallHierarchy goes as a notification with handle and session", async () => {
         const customer = new LanguageFeaturesCustomer(TIMEOUTS, () => true, undefined);
         const [a, b] = createInProcessChannelPair();

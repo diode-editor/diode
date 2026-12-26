@@ -79,6 +79,20 @@ describe("ExtensionHost — inline completions (in-process)", () => {
         );
     });
 
+    it("the accepted item's command and the release of its answer reach the subprocess", async () => {
+        const { host, peer } = makeHost();
+        const seen: unknown[] = [];
+        peer.handleNotification("languages.executeInlineCompletionCommand", (params) => seen.push(["run", params]));
+        peer.handleNotification("languages.releaseInlineCompletions", (params) => seen.push(["release", params]));
+        host.executeInlineCompletionCommand([5, 1]);
+        host.releaseInlineCompletions(5);
+        await flushMicrotasks();
+        expect(seen).toEqual([
+            ["run", { commandId: [5, 1] }],
+            ["release", { cacheId: 5 }],
+        ]);
+    });
+
     it("document not open in the subprocess: empty without RPC", async () => {
         const { host, peer } = makeHost(false);
         const seen = vi.fn(() => [[{ insertText: "x" }]]);

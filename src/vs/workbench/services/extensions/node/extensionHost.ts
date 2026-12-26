@@ -49,10 +49,7 @@ import type {
 } from "../../../../editor/common/languages/iFormattingSource.ts";
 import type { ICoreHover, IHoverRequest } from "../../../../editor/common/languages/iHoverSource.ts";
 import type { IInlayHintsRequest, InlayHintDetails } from "../../../../editor/common/languages/iInlayHintsSource.ts";
-import type {
-    ICoreInlineCompletionItem,
-    IInlineCompletionRequest,
-} from "../../../../editor/common/languages/iInlineCompletionSource.ts";
+import type { IInlineCompletionRequest } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { IInlineValuesRequest, InlineValue } from "../../../../editor/common/languages/iInlineValuesSource.ts";
 import {
     type ILanguageConfigurationService,
@@ -140,11 +137,13 @@ import type {
     IWireCodeLens,
     IWireCodeLensList,
     IWireDocumentLinkList,
+    IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWireWorkspaceSymbolProviderRegistration,
     IWireWorkspaceSymbols,
     WireCodeLensCacheId,
     WireInlayHintCacheId,
+    WireInlineCompletionCommandId,
 } from "../../../api/common/wireTypes.ts";
 import {
     type IWireDocumentChangedEvent,
@@ -937,8 +936,16 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
         handle: number,
         req: IInlineCompletionRequest,
         token: ICancellationToken = CancellationTokenNone,
-    ): Promise<readonly ICoreInlineCompletionItem[]> {
+    ): Promise<readonly IWireInlineCompletionItem[]> {
         return this.languageFeatures.provideInlineCompletions(handle, req, token);
+    }
+
+    public executeInlineCompletionCommand(commandId: WireInlineCompletionCommandId): void {
+        this.languageFeatures.executeInlineCompletionCommand(commandId);
+    }
+
+    public releaseInlineCompletions(cacheId: number): void {
+        this.languageFeatures.releaseInlineCompletions(cacheId);
     }
 
     public provideDocumentSymbols(

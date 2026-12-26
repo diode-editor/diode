@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1555 |
+| ok | 1556 |
 | A | 4 |
-| B | 88 |
+| B | 87 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 294 |
+| test | 296 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1183,7 +1183,7 @@ Proposed API or a false hit: class X when real.
 | `InlineCompletionContext.selectedCompletionInfo` | B |  | 0 | 0 |  |
 | `InlineCompletionContext.triggerKind` | ok |  | 0 | 0 |  |
 | `InlineCompletionItem` | ok |  | 66 | 517,919,735 |  |
-| `InlineCompletionItem.command` | B |  | 0 | 0 |  |
+| `InlineCompletionItem.command` | ok | yes | 0 | 0 |  |
 | `InlineCompletionItem.filterText` | ok |  | 0 | 0 |  |
 | `InlineCompletionItem.insertText` | ok |  | 0 | 0 |  |
 | `InlineCompletionItem.range` | ok |  | 0 | 0 |  |
@@ -1360,7 +1360,7 @@ Proposed API or a false hit: class X when real.
 | `languages.registerHoverProvider` | ok | yes | 95 | 715,352,419 | bradlc.vscode-tailwindcss, timonwong.shellcheck |
 | `languages.registerImplementationProvider` | ok |  | 75 | 565,816,142 |  |
 | `languages.registerInlayHintsProvider` | ok | yes | 72 | 572,671,140 | Angular.ng-template, llvm-vs-code-extensions.vscode-clangd, svelte.svelte-vscode |
-| `languages.registerInlineCompletionItemProvider` | ok |  | 67 | 517,962,620 |  |
+| `languages.registerInlineCompletionItemProvider` | ok | yes | 67 | 517,962,620 |  |
 | `languages.registerInlineValuesProvider` | ok |  | 72 | 617,702,825 |  |
 | `languages.registerLinkedEditingRangeProvider` | ok |  | 74 | 564,661,940 |  |
 | `languages.registerOnTypeFormattingEditProvider` | ok |  | 75 | 565,816,142 |  |

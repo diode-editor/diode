@@ -629,9 +629,15 @@
   `CompletionList`/`SnippetString`, dot-accessor-пункты) — [«LSP и стоковые клиенты»](#lsp-и-стоковые-клиенты).
 - **Inline-completion seam (ghost text):** `languages.registerInlineCompletionItemProvider` — калька
   с completion, но проще: ОДИН RPC `languages.provideInlineCompletions` пачкой `{handles, …}` (без
-  resolve и кэша идентичности — v1 не исполняет `item.command` и не шлёт lifecycle-хуки). Ядро
+  resolve и lifecycle-хуков). **Команда пункта** (`InlineCompletionItem.command`) остаётся в субпроцессе,
+  по проводу едет её адрес `commandId: [ответ, индекс]`: после правки принятия (и обычной, и сниппета) сервис
+  зовёт микротаском позже `item.command.run()` (выделение уходит в субпроцесс в конце тика, команда обязана видеть новое) → нотификация `languages.executeInlineCompletionCommand`, упавшую или неизвестную команду
+  субпроцесс пишет в лог, без тоста (`onUnexpectedExternalError` эталона). Ответ принадлежит сессии подсказки: кто
+  её снимает (новый ответ, скрытие, принятие — уже после команды) или не показывает ответ, зовёт `answer.dispose()` →
+  `disposeInlineCompletions` провайдера → `languages.releaseInlineCompletions`; ответ без команд в
+  субпроцессе не хранится, на отменённый запрос — тоже. Ядро
   склеивает ответы подошедших провайдеров
-  (`ICoreInlineCompletionItem {insertText, isSnippet?, filterText?, range?}`; `SnippetString` — шаблоном в
+  (`ICoreInlineCompletionItem {insertText, isSnippet?, filterText?, range?, command?}`; `SnippetString` — шаблоном в
   `insertText` с `isSnippet: true`: ядро разбирает его `SnippetParser`-ом, призрак и фильтр — его `toString()`, Tab — `SnippetController2.apply` на диапазон `range.start..каретка` (сессия, одна единица отмены,
   переменные — `readSnippetVariables`); шаблон из одного текста — обычный текст, как эталонный `snippetInfo:
   undefined`. `editor.inlineSuggest.suppressInSnippetMode` (дефолт `true`): во время сессии запроса нет вовсе;
