@@ -113,7 +113,7 @@
   closed Spell Checker panel again» — за 3 с после закрытия панели курсор на слове с ошибкой снова открыл WORDS WITH
   ISSUES. Run 47518733830 (PR #1362, дифф — Gradle for Java), первая попытка e2e, вторая зелёная. Повтор: run
   49876059778 (PR #1427, дифф — vscode.authentication), обе попытки одного прогона; тот же код на прошлом коммите
-  ветки прошёл. Ещё повтор: run 50523845587 (PR #1442, дифф — `LogOutputChannel`). Не в
+  ветки прошёл. Ещё повтор: run 50523845587 (PR #1442, дифф — `LogOutputChannel`). Ещё повтор: run 51449416701 (main, `0.24.0`), re-run зелёный. Не в
   `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
 - [ ] Marketplace-проверка `vscjava.vscode-java-test` (только Linux): `waitUntil(screen text predicate) timed out after
   120000ms` (`e2e/marketplace/checks.ts:529`) — прогон тестов начат («Test run at …» в TEST RESULTS), статус «Java:
@@ -121,6 +121,9 @@
   расширений): первый проход зелёный за 18 с, упал перезапуск файла; сценарий `java-test` в том же прогоне зелёный.
   Повтор: run 51195489251 (PR #1479, дифф — `updateWorkspaceFolders`), оба прохода, дерево на «0/0 62ms»; сценарий
   `java-test` и та же проверка на Windows зелёные.
+  Ещё повторы: run 51449416701 (main, `0.24.0`); run 51449456223 (PR #1491, дифф — workflow сайта), вторая
+  попытка, — здесь упал и сценарий `java-test` («renders "java-test"», 420 с), третья попытка зелёная. Падает уже
+  четвёртый раз за неделю — пора разбирать причину.
   Причина не разобрана. Не в `test-flakes.json` по той же причине, что buf.
 - [x] Java-кластер (только Linux): `javaHierarchyCommands.test.ts`, все `java-*` сценарии тяжёлой полосы и
   marketplace-проверка `redhat.java` падают ВСЕ разом, обе попытки, примерно в 8 прогонах с 2026-11-17 (main run
@@ -184,7 +187,8 @@
   ловит): после «Escape at any level changes nothing» — `FileOperationError ENOENT` на `lstat` уже удалённого
   `plain.txt` временного каталога, `stat` файлового сервиса пережил тест (run 44099949637, PR #1193, дифф — виды
   брейкпоинтов отладки); `gh run rerun --failed` зелёный. Повтор: run 46557913718, PR #1351 (дифф — ключи
-  `shellExecutionSupported` у задач), тот же тест, re-run зелёный. Лечение — дождаться отложенного `stat` до уборки каталога.
+  `shellExecutionSupported` у задач), тот же тест, re-run зелёный. Ещё повтор: run 51456182984 (main, дифф — строка API-COVERAGE), из-за пропущенной строки ещё и
+  покрытие веток 99.99% < 100%; re-run зелёный. Лечение — дождаться отложенного `stat` до уборки каталога.
 
 - [x] `extensionHost.onDidChangeWorkspaceFolders.test.ts`, «updateWorkspaceFolders onto one folder»: `expect.poll`
   (1 с) видит только две строки журнала первого субпроцесса — перезапуск не успел под полной локальной нагрузкой,

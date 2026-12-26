@@ -428,7 +428,7 @@ unsupported ones are grouped by the surface they wait for.
 
 | namespace | status | comment |
 | --- | :-: | --- |
-| `vscode.scm` | 🕐 | source control |
+| `vscode.scm` | 🕐 | source control providers of extensions; on hold until someone asks for it, a call throws. The built-in Git does not depend on it |
 | `vscode.notebooks` | 🕐 | serialization is possible; cell renderers are webview and will not be supported |
 | `vscode.chat` | 🕐 | text-based by nature, nothing stops it from working in a terminal |
 
