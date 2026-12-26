@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `extensionsInstall.functional.test.ts` (только Windows): `waitUntil(document predicate) timed out after 10000ms` в
+  `openPage` — страница расширения не открылась за 10 с. Первый проход e2e: «US-11/12…» и «US-13…», второй: «US-14…» и
+  «US-16…». Run 52007464020, PR #1558, дифф — inline completions под попапом; следующий прогон PR зелёный.
 - [ ] `extensionHost.jsonLsp.validation.test.ts`, «`jsonc`: comments are allowed, a trailing comma is a warning»:
   `until(a marker "Trailing comma") timed out after 30000ms` в initial test run Stryker'а мутационного гейта (run
   51995627696, PR #1557, дифф — двойной клик по inlay hint); юнит-job предыдущего прогона зелёный на этом тесте.
