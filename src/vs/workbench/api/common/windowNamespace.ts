@@ -19,6 +19,7 @@ import {
     rangeFrom,
     serializeColor,
     serializeDecorationRenderOptions,
+    tooltipField,
     toVscodeRange,
     toVscodeSelection,
     toWireSelection,
@@ -52,7 +53,6 @@ import {
     type IWireEditorEdit,
     type IWireEditorLayout,
     type IWireEditorOptions,
-    type IWireMarkdownString,
     type IWireSelection,
     type IWireShowTextDocumentResult,
     type IWireTabGroupSnapshot,
@@ -763,20 +763,6 @@ export function createWindowNamespace(
 
     // Nothing goes over the wire until the item is shown: in VS Code `createStatusBarItem` does NOT show
     // the item. Deviation: `accessibilityInformation` has no effect.
-    /** Upstream `MarkdownString.from`, reduced to what the bar reads. */
-    const tooltipWire = (value: unknown): { tooltip?: string | IWireMarkdownString } => {
-        if (typeof value === "string") return { tooltip: value };
-        const markdown = value as Partial<vscode.MarkdownString> | null | undefined;
-        if (typeof markdown?.value !== "string") return {};
-        return {
-            tooltip: {
-                value: markdown.value,
-                ...(markdown.isTrusted === undefined ? {} : { isTrusted: markdown.isTrusted }),
-                ...(markdown.supportThemeIcons === undefined ? {} : { supportThemeIcons: markdown.supportThemeIcons }),
-            },
-        };
-    };
-
     const createStatusBarItem = (
         idOrAlignment?: string | vscode.StatusBarAlignment,
         alignmentOrPriority?: vscode.StatusBarAlignment | number,
@@ -837,7 +823,7 @@ export function createWindowNamespace(
                 ...(name !== undefined ? { name } : {}),
                 ...commandWire(),
                 ...colorWire(),
-                ...tooltipWire(tooltip),
+                ...tooltipField(tooltip),
             });
         };
 

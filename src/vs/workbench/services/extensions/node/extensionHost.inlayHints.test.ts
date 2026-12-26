@@ -6,8 +6,11 @@ import {
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
+import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import type { InlayHintLabelPart } from "../../../../editor/common/languages/iInlayHintsSource.ts";
 import type { ILanguageService } from "../../../../editor/common/languages/iLanguageService.ts";
+import { InlayHintItem } from "../../../../editor/contrib/inlayHints/browser/inlayHints.ts";
 import { DEFAULT_INLAY_HINTS_OPTIONS } from "../../../../editor/contrib/inlayHints/browser/inlayHintsController.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
@@ -81,6 +84,40 @@ describe("ExtensionHost — inlay hints providers (subprocess)", () => {
             // The first request is scheduled, so setting the options right after the opening is in time for it.
             harness.group.getActiveEditor()?.setInlayHints(DEFAULT_INLAY_HINTS_OPTIONS);
             await waitUntil("the hint in the second file", () => frame().includes("const b : number = 2;"));
+        } finally {
+            await harness.dispose();
+        }
+    });
+
+    it("[api:InlayHintsProvider.resolveInlayHint] [api:InlayHintLabelPart.command] the core's hint has its location and command, a resolve completes it, a disposed list has nothing left to run", async () => {
+        const { harness, editor, frame } = await open("f(1);\n");
+        try {
+            await waitUntil("the hint", () => frame().includes("f(count: 1);"));
+            // The registry's order of the two providers is not the subject: only one of them can resolve.
+            const provider = harness.languageFeatures.inlayHintsProvider
+                .ordered(editor.model)
+                .find((candidate) => candidate.resolveInlayHint !== undefined);
+            const range = createRange(0, 0, 0, 5);
+            const list = await provider?.provideInlayHints(editor.model, range, CancellationTokenNone);
+            if (provider === undefined || list === null || list === undefined) throw new Error("no hints");
+            const item = new InlayHintItem(list.hints[0], provider);
+            const partOf = (): InlayHintLabelPart => (item.hint.label as readonly InlayHintLabelPart[])[0];
+            expect(partOf().location).toEqual({ uri: editor.model.uri.toString(), range });
+            await partOf().command?.run?.();
+
+            await item.resolve(CancellationTokenNone);
+            expect(item.hint.tooltip).toMatchObject({ value: "the **count**" });
+            expect(item.hint.textEdits).toEqual([{ range: createRange(0, 2, 0, 2), text: "/* count */ " }]);
+            expect(item.hint.paddingRight).toBe(true);
+            await partOf().command?.run?.();
+
+            list.dispose();
+            await partOf().command?.run?.();
+            const received = { isPosition: true, isMarker: true };
+            expect(await harness.commandRegistry.execute("providesInlayHints.runs")).toEqual([
+                { stage: "provided", ...received },
+                { stage: "resolved", ...received },
+            ]);
         } finally {
             await harness.dispose();
         }

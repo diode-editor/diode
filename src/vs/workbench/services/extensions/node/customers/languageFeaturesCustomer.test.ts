@@ -872,16 +872,20 @@ describe("LanguageFeaturesCustomer — inlay hints", () => {
         const h = setupAnswering({
             "languages.provideInlayHints": (params) => {
                 seen.push(params);
-                return [
-                    { position: AT, label: [{ value: "name" }], kind: 2 },
-                    { position: AT, label: "broken", kind: 9 as 1 },
-                ];
+                return {
+                    cacheId: 3,
+                    hints: [
+                        { cacheId: [3, 0], position: AT, label: [{ value: "name" }], kind: 2 },
+                        { cacheId: [3, 1], position: AT, label: "broken", kind: 9 as 1 },
+                    ],
+                };
             },
         });
         const caller = new CancellationTokenSource();
-        expect(await h.customer.provideInlayHints(1, REQ, caller.token)).toEqual([
-            { position: AT, label: [{ label: "name" }], kind: 2 },
-        ]);
+        expect(await h.customer.provideInlayHints(1, REQ, caller.token)).toEqual({
+            cacheId: 3,
+            hints: [{ cacheId: [3, 0], position: AT, label: [{ label: "name" }], kind: 2 }],
+        });
         expect(seen).toEqual([{ handle: 1, uri: SYNCED, languageId: "typescript", version: 7, range: CORE_RANGE }]);
         expect(h.sent.mock.calls.at(-1)?.[2]).toMatchObject({ token: caller.token, timeoutMs: undefined });
     });
@@ -907,6 +911,70 @@ describe("LanguageFeaturesCustomer — inlay hints", () => {
         const [a] = createInProcessChannelPair();
         unsynced.attach({ rpc: new RpcEndpoint(a), logger: undefined });
         expect(await unsynced.provideInlayHints(1, REQ)).toBeNull();
+    });
+
+    it("resolve: the address and the token go over the wire without a deadline; no answer is null", async () => {
+        const seen: unknown[] = [];
+        const h = setupAnswering({
+            "languages.resolveInlayHint": (params) => {
+                seen.push(params);
+                return { label: [{ value: "name" }], tooltip: "late" };
+            },
+        });
+        const caller = new CancellationTokenSource();
+        expect(await h.customer.resolveInlayHint(1, [3, 0], caller.token)).toEqual({
+            label: [{ label: "name" }],
+            tooltip: "late",
+        });
+        expect(seen).toEqual([{ handle: 1, cacheId: [3, 0] }]);
+        expect(h.sent.mock.calls.at(-1)?.[2]).toMatchObject({ token: caller.token, timeoutMs: undefined });
+
+        const empty = setupAnswering({ "languages.resolveInlayHint": () => null });
+        expect(await empty.customer.resolveInlayHint(1, [3, 0])).toBeNull();
+        const detached = new LanguageFeaturesCustomer(TIMEOUTS, () => true, undefined);
+        expect(await detached.resolveInlayHint(1, [3, 0])).toBeNull();
+    });
+
+    it("resolve: a failure rejects, so that the core asks again", async () => {
+        const failing = setupAnswering({
+            "languages.resolveInlayHint": () => {
+                throw new Error("boom");
+            },
+        });
+        await expect(failing.customer.resolveInlayHint(1, [3, 0])).rejects.toThrow("boom");
+    });
+
+    it("release: a notification with the session; no spawn — nothing", async () => {
+        const h = setup();
+        const released = vi.fn();
+        h.peer.handleNotification("languages.releaseInlayHints", released);
+        h.customer.releaseInlayHints(2, 3);
+        await flushMicrotasks();
+        expect(released).toHaveBeenCalledWith({ handle: 2, cacheId: 3 });
+
+        const detached = new LanguageFeaturesCustomer(TIMEOUTS, () => true, undefined);
+        expect(() => {
+            detached.releaseInlayHints(2, 3);
+        }).not.toThrow();
+    });
+
+    it("execute: the address of the part goes over the wire without a timeout, the failure of the command rejects", async () => {
+        const seen: unknown[] = [];
+        const h = setupAnswering({
+            "languages.executeInlayHintCommand": (params) => {
+                seen.push(params);
+            },
+        });
+        await h.customer.executeInlayHintCommand(1, [3, 0], 2);
+        expect(seen).toEqual([{ handle: 1, cacheId: [3, 0], part: 2 }]);
+        expect(h.sent.mock.calls.at(-1)?.[2]).toMatchObject({ timeoutMs: undefined });
+
+        const failing = setupAnswering({
+            "languages.executeInlayHintCommand": () => {
+                throw new Error("command exploded");
+            },
+        });
+        await expect(failing.customer.executeInlayHintCommand(1, [3, 0], 2)).rejects.toThrow("command exploded");
     });
 
     it("onDidChangeInlayHints — only for a declared handle", async () => {

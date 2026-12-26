@@ -48,7 +48,7 @@ import type {
     IOnTypeFormattingRequest,
 } from "../../../../editor/common/languages/iFormattingSource.ts";
 import type { ICoreHover, IHoverRequest } from "../../../../editor/common/languages/iHoverSource.ts";
-import type { IInlayHintsRequest, InlayHint } from "../../../../editor/common/languages/iInlayHintsSource.ts";
+import type { IInlayHintsRequest, InlayHintDetails } from "../../../../editor/common/languages/iInlayHintsSource.ts";
 import type {
     ICoreInlineCompletionItem,
     IInlineCompletionRequest,
@@ -117,6 +117,7 @@ import type { IEditorOptionsService } from "../../../api/common/iEditorOptionsSe
 import type { IExtensionAuthenticationSink } from "../../../api/common/iExtensionAuthenticationSink.ts";
 import type { IExtensionDebugSink } from "../../../api/common/iExtensionDebugSink.ts";
 import { type IExtensionFileWatcher, NULL_EXTENSION_FILE_WATCHER } from "../../../api/common/iExtensionFileWatcher.ts";
+import type { IExtensionInlayHintList } from "../../../api/common/iExtensionLanguageFeatures.ts";
 import type { IExtensionTaskSink } from "../../../api/common/iExtensionTaskSink.ts";
 import type { IExtensionTestingSink } from "../../../api/common/iExtensionTestingSink.ts";
 import type { IExtensionTreeViewsSink } from "../../../api/common/iExtensionTreeViewsSink.ts";
@@ -143,6 +144,7 @@ import type {
     IWireWorkspaceSymbolProviderRegistration,
     IWireWorkspaceSymbols,
     WireCodeLensCacheId,
+    WireInlayHintCacheId,
 } from "../../../api/common/wireTypes.ts";
 import {
     type IWireDocumentChangedEvent,
@@ -1093,8 +1095,24 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
         handle: number,
         req: IInlayHintsRequest,
         token?: ICancellationToken,
-    ): Promise<readonly InlayHint[] | null> {
+    ): Promise<IExtensionInlayHintList | null> {
         return this.languageFeatures.provideInlayHints(handle, req, token);
+    }
+
+    public resolveInlayHint(
+        handle: number,
+        cacheId: WireInlayHintCacheId,
+        token?: ICancellationToken,
+    ): Promise<InlayHintDetails | null> {
+        return this.languageFeatures.resolveInlayHint(handle, cacheId, token);
+    }
+
+    public releaseInlayHints(handle: number, cacheId: number): void {
+        this.languageFeatures.releaseInlayHints(handle, cacheId);
+    }
+
+    public executeInlayHintCommand(handle: number, cacheId: WireInlayHintCacheId, part: number): Promise<void> {
+        return this.languageFeatures.executeInlayHintCommand(handle, cacheId, part);
     }
 
     public provideInlineValues(

@@ -1,5 +1,10 @@
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
-import type { InlayHint, InlayHintKind } from "../../../../editor/common/languages/iInlayHintsSource.ts";
+import type {
+    InlayHint,
+    InlayHintDetails,
+    InlayHintKind,
+    InlayHintLabelPart,
+} from "../../../../editor/common/languages/iInlayHintsSource.ts";
 import type { ICoreRenameLocation } from "../../../../editor/common/languages/iRenameSource.ts";
 import type {
     ISemanticTokens,
@@ -11,6 +16,7 @@ import type {
     IEnvironmentVariableCollectionDescription,
     IEnvironmentVariableMutator,
 } from "../../../../platform/terminal/common/environmentVariable.ts";
+import type { IExtensionInlayHint } from "../../../api/common/iExtensionLanguageFeatures.ts";
 import { themeColorIdOf } from "../../../api/common/serializedColor.ts";
 import type {
     IWireShellQuotedString,
@@ -102,6 +108,7 @@ import {
     parseWireStringRecord,
     type SerializedColor,
     WIRE_LANGUAGE_FEATURE_KINDS,
+    type WireCodeLensCacheId,
     type WireConfigurationTarget,
     type WireFoldingRange,
     type WireLanguageFeatureKind,
@@ -337,33 +344,66 @@ export function wireToCoreSemanticTokens(
     };
 }
 
-function wireToCoreInlayHint(raw: unknown): InlayHint | null {
+function parseWireCacheId(raw: unknown): WireCodeLensCacheId | null {
+    if (!Array.isArray(raw) || raw.length !== 2 || !raw.every(isFiniteNumber)) return null;
+    return [raw[0], raw[1]];
+}
+
+function wireToCoreInlayHint(raw: unknown): IExtensionInlayHint | null {
     const hint = (raw ?? {}) as Record<string, unknown>;
+    const cacheId = parseWireCacheId(hint.cacheId);
     const position = (hint.position ?? {}) as Record<string, unknown>;
-    if (!isFiniteNumber(position.line) || !isFiniteNumber(position.character)) return null;
+    if (cacheId === null || !isFiniteNumber(position.line) || !isFiniteNumber(position.character)) return null;
     if (hint.kind !== undefined && hint.kind !== 1 && hint.kind !== 2) return null;
-    const label = wireToCoreInlayHintLabel(hint.label);
-    if (label === null) return null;
+    const details = wireToCoreInlayHintDetails(raw);
+    if (details === null) return null;
     return {
+        cacheId,
         position: { line: position.line, character: position.character },
-        label,
+        ...details,
         ...(hint.kind === undefined ? {} : { kind: hint.kind as InlayHintKind }),
         ...(hint.paddingLeft === true ? { paddingLeft: true } : {}),
         ...(hint.paddingRight === true ? { paddingRight: true } : {}),
     };
 }
 
+function wireToCoreInlayHintLabelPart(raw: unknown): InlayHintLabelPart | null {
+    const part = (raw ?? {}) as Record<string, unknown>;
+    if (typeof part.value !== "string") return null;
+    const location = (part.location ?? {}) as Record<string, unknown>;
+    const range = parseRange(location.range);
+    const command = wireCodeLensCommand(part.command);
+    return {
+        label: part.value,
+        ...tooltipField(part.tooltip),
+        ...(typeof location.uri === "string" && range !== null ? { location: { uri: location.uri, range } } : {}),
+        ...(command === null ? {} : { command }),
+    };
+}
+
+/** A broken part costs the whole label: the command of a part runs by its index. */
 function wireToCoreInlayHintLabel(raw: unknown): InlayHint["label"] | null {
     if (typeof raw === "string") return raw;
     if (!Array.isArray(raw)) return null;
-    const parts = (raw as unknown[]).map((part) => (part as { value?: unknown } | null)?.value);
-    if (!parts.every((value) => typeof value === "string")) return null;
-    return parts.map((label) => ({ label }));
+    const parts = raw.map(wireToCoreInlayHintLabelPart);
+    return parts.every((part) => part !== null) ? parts : null;
 }
 
-/** A broken hint is dropped, not the whole answer. The part's `value` is the core's `label`. */
-export function wireToCoreInlayHints(wire: readonly unknown[]): InlayHint[] {
-    return wire.map((item) => wireToCoreInlayHint(item)).filter((hint) => hint !== null);
+/** `null` — nothing to merge into a hint: no reply, or a broken label. The part's `value` is the core's `label`. */
+export function wireToCoreInlayHintDetails(raw: unknown): InlayHintDetails | null {
+    const details = (raw ?? {}) as Record<string, unknown>;
+    const label = wireToCoreInlayHintLabel(details.label);
+    if (label === null) return null;
+    return {
+        label,
+        ...tooltipField(details.tooltip),
+        ...(Array.isArray(details.textEdits) ? { textEdits: parseWireEditorEdits(details.textEdits) } : {}),
+    };
+}
+
+/** A broken hint is dropped, not the whole answer. */
+export function wireToCoreInlayHints(wire: readonly unknown[]): IExtensionInlayHint[] {
+    return wire.map(wireToCoreInlayHint).filter((hint) => hint !== null);
 }
 
 function wireCodeLensCommand(raw: unknown): IWireCodeLensCommand | null {
@@ -379,13 +419,12 @@ function wireCodeLensCommand(raw: unknown): IWireCodeLensCommand | null {
 /** `null` — a lens that has no address or range. A broken command leaves a lens that waits for a resolve. */
 export function parseWireCodeLens(raw: unknown): IWireCodeLens | null {
     const lens = (raw ?? {}) as Record<string, unknown>;
-    const { cacheId } = lens;
-    if (!Array.isArray(cacheId) || cacheId.length !== 2 || !cacheId.every(isFiniteNumber)) return null;
+    const cacheId = parseWireCacheId(lens.cacheId);
     const range = parseRange(lens.range);
-    if (range === null) return null;
+    if (cacheId === null || range === null) return null;
     const command = wireCodeLensCommand(lens.command);
     return {
-        cacheId: [cacheId[0], cacheId[1]],
+        cacheId,
         range,
         ...(command === null ? {} : { command }),
     };
