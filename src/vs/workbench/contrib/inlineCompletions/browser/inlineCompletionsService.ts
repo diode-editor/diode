@@ -2,7 +2,7 @@ import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
-import { type IPosition, positionsEqual } from "../../../../editor/common/core/iPosition.ts";
+import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createCursorSelection, isSelectionCollapsed } from "../../../../editor/common/core/iSelection.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
@@ -245,9 +245,9 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
             ticket.token,
         );
         ticket.done();
-        // Escape and a silent editor change kill the request without changing text or cursor; staleness also
-        // cuts off a provider that ignored the cancellation.
-        if (ticket.isStale() || !this.isUnchanged(editor, versionId, caret)) {
+        // Escape, an editor change, a caret move and any edit (each one reports the caret) cancel the ticket, whether or
+        // not the provider listened.
+        if (ticket.isStale() || this.group.getActiveEditor() !== editor) {
             answer.dispose();
             return;
         }
@@ -264,18 +264,6 @@ export class InlineCompletionsService extends Disposable implements IContextKeyC
         // Leave the pending auto request alone (a closing popup may have scheduled it): a full hide() would
         // eat someone else's scheduled request.
         this.clearSession();
-    }
-
-    /** The active editor, its text and its caret are those of the request. */
-    private isUnchanged(editor: TextEditorPane, versionId: number, caret: IPosition): boolean {
-        if (this.group.getActiveEditor() !== editor) return false;
-        if (editor.viewState.document.versionId !== versionId) return false;
-        const { selections } = editor.viewState;
-        return (
-            selections.length === 1 &&
-            isSelectionCollapsed(selections[0]) &&
-            positionsEqual(selections[0].active, caret)
-        );
     }
 
     private autoTriggerEnabled(editor: TextEditorPane): boolean {

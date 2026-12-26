@@ -153,10 +153,8 @@ export interface ICompletionRegistration {
     readonly triggerCharacters: readonly string[];
 }
 
-/** The commands of one answer, in the order of their wire addresses. */
-interface IInlineCompletionCommands {
-    readonly commands: readonly vscode.Command[];
-}
+/** The commands of one answer, by the index in their wire address. */
+type InlineCompletionCommands = Map<number, Owned<{ readonly command: vscode.Command }>>;
 
 export interface IInlineCompletionRegistration {
     readonly selector: vscode.DocumentSelector;
@@ -519,7 +517,7 @@ export function createLanguagesNamespace(
     let nextWorkspaceSymbolCacheId = 1;
     const inlineCompletionProviders = new Map<number, Owned<IInlineCompletionRegistration>>();
     // By answer, until the core releases it: an unregistered provider's suggestion can still be accepted.
-    const inlineCompletionCommands = new Map<number, Owned<IInlineCompletionCommands>>();
+    const inlineCompletionCommands = new Map<number, InlineCompletionCommands>();
     const renameProviders = new Map<number, Owned<IRenameRegistration>>();
     const selectionRangeProviders = new Map<number, Owned<ISelectionRangeRegistration>>();
     const callHierarchyProviders = new Map<number, Owned<ICallHierarchyRegistration>>();
@@ -1642,7 +1640,7 @@ export function createLanguagesNamespace(
             };
 
             const results: IWireInlineCompletionItem[][] = [];
-            const answers: (readonly [number, Owned<IInlineCompletionCommands>])[] = [];
+            const answers = new Map<number, InlineCompletionCommands>();
             try {
                 for (const handle of Array.isArray(p.handles) ? p.handles : []) {
                     const items: IWireInlineCompletionItem[] = [];
@@ -1663,8 +1661,9 @@ export function createLanguagesNamespace(
                     if (result == null) continue;
                     const rawItems = Array.isArray(result) ? result : (result as { items?: unknown }).items;
                     if (!Array.isArray(rawItems)) continue;
+                    // Stryker disable next-line UpdateOperator: any id that differs from the others will do
                     const cacheId = nextCacheId++;
-                    const commands: vscode.Command[] = [];
+                    const commands: InlineCompletionCommands = new Map();
                     for (const item of rawItems) {
                         const wire = serializeInlineCompletionItem(item);
                         if (wire === null) continue;
@@ -1672,16 +1671,17 @@ export function createLanguagesNamespace(
                         if (command === null) {
                             items.push(wire);
                         } else {
-                            items.push({ ...wire, commandId: [cacheId, commands.length] });
-                            commands.push(command);
+                            const index = commands.size;
+                            items.push({ ...wire, commandId: [cacheId, index] });
+                            commands.set(index, { command, owner: reg.owner });
+                            answers.set(cacheId, commands);
                         }
                     }
-                    if (commands.length > 0) answers.push([cacheId, { commands, owner: reg.owner }]);
                 }
                 // The reply to a cancelled request may be dropped on the way (an expired deadline), nobody would
                 // release its answers.
                 if (!cancel.token.isCancellationRequested) {
-                    for (const [cacheId, answer] of answers) inlineCompletionCommands.set(cacheId, answer);
+                    for (const [cacheId, commands] of answers) inlineCompletionCommands.set(cacheId, commands);
                 }
             } finally {
                 // Stryker disable next-line CallExpression: subscription cleanup, see toVscodeCancellationToken
@@ -1701,8 +1701,8 @@ export function createLanguagesNamespace(
     }
 
     rpc.handleNotification("languages.executeInlineCompletionCommand", ({ commandId: [cacheId, index] }) => {
-        const answer = inlineCompletionCommands.get(cacheId);
-        if (answer !== undefined) void runInlineCompletionCommand(answer.commands[index], answer.owner);
+        const entry = inlineCompletionCommands.get(cacheId)?.get(index);
+        if (entry !== undefined) void runInlineCompletionCommand(entry.command, entry.owner);
     });
 
     rpc.handleNotification("languages.releaseInlineCompletions", ({ cacheId }) => {

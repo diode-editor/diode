@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { typeText } from "../../../../../TestUtils/domQueries.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { createCursorSelection } from "../../../../editor/common/core/iSelection.ts";
+import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import type { ICoreInlineCompletionItem } from "../../../../editor/common/languages/iInlineCompletionSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { ClipboardDIToken } from "../../../../platform/clipboard/common/iClipboard.ts";
@@ -183,6 +185,25 @@ describe("InlineCompletionsService — the command of an item", () => {
         expect(answers).toBe(1);
         expect(live.size).toBe(0);
         expect(inline().isOpen()).toBe(false);
+    });
+
+    it("an answer to the text before an edit elsewhere in the document is released, not shown", async () => {
+        const gate = Promise.withResolvers<undefined>();
+        await start(hello, () => gate.promise);
+
+        const pending = inline().trigger();
+        // Below the caret: it does not move.
+        const { document } = ctx.activeEditor().viewState;
+        const end = document.getLineContent(0).length;
+        ctx.activeEditor().applyExternalEdits([createTextEdit(createRange(0, end, 0, end), "\nbelow")], "test", () => [
+            createCursorSelection(0, end),
+        ]);
+        expect(ctx.activeEditor().viewState.selections[0].active).toEqual({ line: 0, character: 2 });
+        gate.resolve(undefined);
+        await pending;
+        expect(answers).toBe(1);
+        expect(inline().isOpen()).toBe(false);
+        expect(live.size).toBe(0);
     });
 
     it("an item without a command is accepted as before and released", async () => {
