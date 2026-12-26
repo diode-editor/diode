@@ -158,6 +158,7 @@ function insertionAt(
     column: number,
 ): IInlineInsertion | undefined {
     let shift = 0;
+    // Stryker disable next-line ArrayDeclaration: a garbage insertion has no offset, so no column is inside it
     for (const insertion of insertions.get(line) ?? []) {
         const start = insertion.offset + shift;
         shift += insertion.text.length;
@@ -616,6 +617,7 @@ export function insertionAtCell(
         fragmentStartColumn(viewState, dl, insertions, line, viewLine) + localX - gutterW + viewState.scrollLeft;
     // Insertions at a fragment boundary end the row before it.
     const rowEnd = composedOffset(insertions, line, viewState.viewLineRange(viewLine).end);
+    // Stryker disable next-line EqualityOperator: the cell right at the row's end is a character of the text, never an insertion
     if (column >= dl.offsetToColumn(rowEnd)) return undefined;
     return insertionAt(insertions, line, dl, column);
 }

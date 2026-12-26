@@ -166,6 +166,13 @@ describe("EditorComponent — inlay hints", () => {
             pane.dispose();
         });
 
+        it("an empty part does not hide the rest of the label", async () => {
+            providers.register("*", provider([hint(0, 0, [{ label: "" }, { label: "ab" }])]));
+            const { row, pane } = await open("x");
+            expect(row()).toBe("abx");
+            pane.dispose();
+        });
+
         it("font style: normal has no flags, italic and dim have theirs, applied live", async () => {
             providers.register("*", provider([hint(0, 0, "H")]));
             const { app, pane } = await open("x");

@@ -190,6 +190,16 @@ describe("EditorComponent — double click on an inlay hint", () => {
         expect(document.getText()).toBe("let x = 1");
     });
 
+    it("an insertion of another owner is not taken for a hint", async () => {
+        const { pane, doubleClick } = await open("let x = 1", () => []);
+        const resolve = vi.fn(() => Promise.resolve());
+        const attachedData = { item: { resolve, hint: { textEdits: [TYPE_EDIT] } } };
+        pane.setOwnedInlineInsertions("debug", [{ line: 0, offset: 5, text: "!", attachedData }]);
+        await doubleClick("!");
+        expect(resolve).not.toHaveBeenCalled();
+        expect(pane.getText()).toBe("let x = 1");
+    });
+
     it("the pointer over a hint keeps the default shape", async () => {
         const { app } = await open("let x = 1", typeHint());
         const token = { shiftKey: false, altKey: false, ctrlKey: false, raw: "" };

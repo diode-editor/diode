@@ -262,6 +262,7 @@ export class InlayHintsController extends Disposable {
         if (this.session.isDisposed || this.model.document.versionId !== version) return;
         const { textEdits = [] } = item.hint;
         if (textEdits.length === 0) return;
+        // Stryker disable next-line StringLiteral: the label only names the undo step
         this.editor.executeEdits(textEdits, "inlayHint.default");
         this.scheduler.schedule(0);
     }

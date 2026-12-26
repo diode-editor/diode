@@ -81,7 +81,7 @@ describe("EditorElement — the insertion under a cell", () => {
         app.render();
         // "abcdefXY" | "ghZijklm" | "nopq"
         const nones = (count: number): unknown[] => Array.from({ length: count }, () => none);
-        expect(dataOnRow(0, 10)).toEqual([...nones(6), "boundary", "boundary", ...nones(2)]);
+        expect(dataOnRow(0, 12)).toEqual([...nones(6), "boundary", "boundary", ...nones(4)]);
         expect(dataOnRow(1, 10)).toEqual([...nones(2), "second row", ...nones(7)]);
     });
 
