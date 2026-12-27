@@ -28,10 +28,11 @@ const RG_ANSWERED = [0, 1, 2];
  */
 export function createRipgrepFindFiles(options: IRipgrepFindFilesOptions): IExtHostDisk["findFiles"] {
     return async (request, token) => {
-        if (request.maxResults !== undefined && request.maxResults <= 0) return [];
+        const limit = request.maxResults ?? Number.POSITIVE_INFINITY;
+        if (limit <= 0) return [];
         if (token.isCancellationRequested) return [];
         try {
-            return await searchWithRipgrep(options, request, token);
+            return await searchWithRipgrep(options, request, limit, token);
         } catch (error) {
             // A spawn into a missing folder fails too, and there is nothing to report: it has no files.
             if (!(await isDirectory(request.base))) return [];
@@ -43,6 +44,7 @@ export function createRipgrepFindFiles(options: IRipgrepFindFilesOptions): IExtH
 
 function rgArgs({ include, excludes, followSymlinks }: IFindFilesRequest): string[] {
     // Legacy `findFiles` ignores `.gitignore` whatever `search.useIgnoreFiles` says, as upstream.
+    // Stryker disable next-line ObjectLiteral,BooleanLiteral: `parent` and `global` mean nothing once `local` is off; `local` itself is covered by the `.gitignore` test
     const args = buildRgFilesArgs(excludes, { local: false, parent: false, global: false }, [include]);
     if (followSymlinks) args.push("--follow");
     // Not in upstream: `*.sln` must not walk a whole monorepo.
@@ -54,10 +56,10 @@ function rgArgs({ include, excludes, followSymlinks }: IFindFilesRequest): strin
 async function searchWithRipgrep(
     { ripgrepPath, searches }: IRipgrepFindFilesOptions,
     request: IFindFilesRequest,
+    limit: number,
     token: ICancellationToken,
 ): Promise<string[]> {
-    const limit = request.maxResults ?? Number.POSITIVE_INFINITY;
-    const child = spawn(ripgrepPath(), rgArgs(request), { cwd: request.base, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(ripgrepPath(), rgArgs(request), { cwd: request.base });
     // End on `close`: stdout may still hold lines after `exit`.
     // Stryker disable next-line StringLiteral: the label only names the process in a guard warning, and the guard has no logger here
     const guard = searches.add(new GuardedChildProcess(child, { label: "rg", waitForStdio: true }));
@@ -96,6 +98,7 @@ async function searchWithRipgrep(
 async function isDirectory(fsPath: string): Promise<boolean> {
     try {
         return (await fs.stat(fsPath)).isDirectory();
+        // Stryker disable next-line BlockStatement: the only caller negates the answer, `undefined` reads the same as `false`
     } catch {
         return false;
     }

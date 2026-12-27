@@ -11,8 +11,12 @@ import {
 } from "../../../../TestUtils/fakeRipgrep.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
 import { waitUntil } from "../../../../TestUtils/timing.ts";
-import { CancellationTokenNone, CancellationTokenSource } from "../../../base/common/cancellation.ts";
-import { DisposableStore } from "../../../base/common/lifecycle.ts";
+import {
+    CancellationTokenNone,
+    CancellationTokenSource,
+    type ICancellationToken,
+} from "../../../base/common/cancellation.ts";
+import { DisposableStore, toDisposable } from "../../../base/common/lifecycle.ts";
 import { type IFindFilesRequest, walkForFiles } from "../common/findFiles.ts";
 
 import { createNodeExtHostDisk, createNodeFindFilesScanner } from "./extHostDisk.ts";
@@ -135,7 +139,7 @@ describe.skipIf(process.platform === "win32")("findFiles against a fake rg", () 
         fake = writeFakeRipgrep(options);
         const source = new CancellationTokenSource();
         const disk = createNodeExtHostDisk({ logger: { warn }, searches, ripgrepPath: () => fake.path });
-        return { source, run: () => disk.findFiles(request(include, overrides), source.token) };
+        return { source, run: (token = source.token) => disk.findFiles(request(include, overrides), token) };
     }
 
     async function waitForDeath(): Promise<void> {
@@ -155,6 +159,24 @@ describe.skipIf(process.platform === "win32")("findFiles against a fake rg", () 
         source.cancel();
         await expect(pending).resolves.toEqual([]);
         await waitForDeath();
+    });
+
+    it("a finished search leaves no listener on the token: one token serves many searches", async () => {
+        const { source, run } = start({ stdoutLines: ["a"] });
+        let listeners = 0;
+        const counting: ICancellationToken = {
+            isCancellationRequested: false,
+            onCancellationRequested: (listener) => {
+                listeners++;
+                const subscription = source.token.onCancellationRequested(listener);
+                return toDisposable(() => {
+                    listeners--;
+                    subscription.dispose();
+                });
+            },
+        };
+        await expect(run(counting)).resolves.toEqual(["a"]);
+        expect(listeners).toBe(0);
     });
 
     it("rg is not started for a cancelled token or a zero limit", async () => {
