@@ -125,7 +125,10 @@ describe("planAutoClose — quotes (symmetric pairs)", () => {
 
 describe("planAutoClose — notIn", () => {
     type NotIn = IResolvedAutoClosingPair["notIn"];
-    const { Other, Comment, String, RegEx } = StandardTokenType;
+    const Other = StandardTokenType.Other;
+    const Comment = StandardTokenType.Comment;
+    const String = StandardTokenType.String;
+    const RegEx = StandardTokenType.RegEx;
 
     /** Types `(` at the end of `x = `. */
     function planIn(notIn: NotIn, before: StandardTokenType, inserted: StandardTokenType) {
@@ -183,6 +186,27 @@ describe("planAutoClose — notIn", () => {
 
     it("typeover does not look at the tokens", () => {
         expect(plan("'", "''", 1, PAIRS, "", () => undefined)).toEqual({ kind: "typeover" });
+    });
+});
+
+describe("planAutoClose — typeover", () => {
+    it("typing a closing char already under the cursor steps over it", () => {
+        expect(plan("}", "{}", 1)).toEqual({ kind: "typeover" });
+        expect(plan(")", "f()", 2)).toEqual({ kind: "typeover" });
+        expect(plan("'", "''", 1)).toEqual({ kind: "typeover" });
+    });
+
+    it("typeover beats auto-closing for quotes", () => {
+        const decision = plan("'", "''", 1);
+        expect(decision.kind).toBe("typeover");
+    });
+
+    it("a character that is not a closing one is not stepped over", () => {
+        expect(plan("x", "x", 0)).toEqual({ kind: "plain" });
+    });
+
+    it("another character under the cursor — a plain pair insertion or typing", () => {
+        expect(plan("}", "{a", 1)).toEqual({ kind: "plain" });
     });
 });
 
