@@ -179,17 +179,6 @@ describe.skipIf(process.platform === "win32")("findFiles against a fake rg", () 
         expect(listeners).toBe(0);
     });
 
-    it("rg is not started for a cancelled token or a zero limit", async () => {
-        const cancelled = start({ stdoutLines: ["a"] });
-        cancelled.source.cancel();
-        await expect(cancelled.run()).resolves.toEqual([]);
-        expect(fake.pids()).toEqual([]);
-        fake.dispose();
-
-        await expect(start({ stdoutLines: ["a"] }, { maxResults: 0 }).run()).resolves.toEqual([]);
-        expect(fake.pids()).toEqual([]);
-    });
-
     it("disposing the searches (the host exits) kills a running rg", async () => {
         const { run } = start({ hang: true });
         void run();
@@ -233,6 +222,17 @@ describe.skipIf(process.platform === "win32")("findFiles against a fake rg", () 
 });
 
 describe("findFiles without rg", () => {
+    it("rg is not started for a cancelled token or a zero limit", async () => {
+        // The path is asked for right before the spawn; a pid file would miss an rg killed before its first line.
+        const ripgrepPath = vi.fn(() => "rg");
+        const disk = createNodeExtHostDisk({ logger: { warn }, ripgrepPath });
+        const source = new CancellationTokenSource();
+        source.cancel();
+        await expect(disk.findFiles(request("**/*"), source.token)).resolves.toEqual([]);
+        await expect(disk.findFiles(request("**/*", { maxResults: 0 }), CancellationTokenNone)).resolves.toEqual([]);
+        expect(ripgrepPath).not.toHaveBeenCalled();
+    });
+
     it.each([
         ["the binary is missing", () => path.join(ws.dir, "no-such-rg")],
         [
