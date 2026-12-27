@@ -249,6 +249,9 @@ export class EditorElement extends TUIElement implements IScrollable {
     private readonly onDidClickLinkInsertionEmitter = new Emitter<unknown>();
     /** Ctrl+click: the press and the release on one {@link IInlineInsertion.isLink} insertion; carries its data. */
     public readonly onDidClickLinkInsertion = this.onDidClickLinkInsertionEmitter.event;
+    private readonly onDidShowEmitter = new Emitter<void>();
+    /** The element is in the tree of the application: at first, and again each time its tab is switched to. */
+    public readonly onDidShow = this.onDidShowEmitter.event;
     private readonly onDidClickGlyphMarginEmitter = new Emitter<IGlyphMarginClick>();
     /** A press of the left or middle button on the glyph lane of a line, with its glyph or without one; the cursor stays. */
     public readonly onDidClickGlyphMargin = this.onDidClickGlyphMarginEmitter.event;
@@ -823,6 +826,10 @@ export class EditorElement extends TUIElement implements IScrollable {
         // Under wrap the width on screen is the viewport's: nothing to repaint.
         if (cache.getMaxWidth() !== before && !this.viewState.isWordWrapActive) this.markDirty();
         if (more) this.scheduleWidthSweep(cache);
+    }
+
+    protected override onDidConnect(): void {
+        this.onDidShowEmitter.fire();
     }
 
     protected override onDidDisconnect(): void {

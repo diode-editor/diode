@@ -63,6 +63,7 @@ export interface IInlayHintsEditor {
     /** Document lines, inclusive. */
     getVisibleLineRange(): { readonly startLine: number; readonly endLine: number };
     readonly onDidChangeVisibleRange: Event<void>;
+    readonly onDidShow: Event<void>;
     /** Fires with the `attachedData` of the insertion under the pointer, whoever owns it. */
     readonly onDidDoubleClickInsertion: Event<unknown>;
     /** The same for the insertion that came under the pointer; `undefined` once none is there. */
@@ -265,6 +266,12 @@ export class InlayHintsController extends Disposable {
             this.editor.onDidChangeVisibleRange(() => {
                 if (this.isVisibleRangeRequested() || this.scheduler.isScheduled()) return;
                 this.scheduleCompute();
+            }),
+        );
+        // Upstream's `onDidChangeModel`: while another tab was shown, an edit there may have moved what a part points to.
+        this.session.add(
+            this.editor.onDidShow(() => {
+                this.scheduler.schedule(0);
             }),
         );
         for (const provider of this.registry.ordered(this.model)) {

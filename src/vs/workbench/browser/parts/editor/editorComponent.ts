@@ -434,6 +434,7 @@ export class EditorComponent extends Component {
                 this.model,
                 {
                     ...this.visibleRangeViewport(),
+                    onDidShow: this.editor.onDidShow,
                     onDidDoubleClickInsertion: this.editor.onDidDoubleClickInsertion,
                     onDidHoverInsertion: this.editor.onDidHoverInsertion,
                     executeEdits: (edits, label) => {
