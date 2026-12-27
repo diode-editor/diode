@@ -14,8 +14,14 @@ export interface ILanguageConfiguration {
 
 export type CharacterPair = readonly [string, string];
 
+export interface ILineCommentRule {
+    readonly comment: string;
+    /** The marker goes to the first column instead of the indent. */
+    readonly noIndent?: boolean;
+}
+
 export interface ICommentRule {
-    readonly lineComment?: string;
+    readonly lineComment?: string | ILineCommentRule;
     readonly blockComment?: CharacterPair;
 }
 

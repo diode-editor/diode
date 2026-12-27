@@ -3,7 +3,6 @@ import type * as vscode from "vscode";
 import { regExpMatchesEmptyString } from "../../../editor/common/core/wordHelper.ts";
 import type {
     IAutoClosingPair,
-    ICommentRule,
     ILanguageConfiguration,
     IOnEnterRule,
     IRegExpDefinition,
@@ -48,19 +47,10 @@ function toWireConfiguration(configuration: vscode.LanguageConfiguration): ILang
     const { comments, brackets, autoClosingPairs, onEnterRules, wordPattern } = configuration;
     return {
         ...(wordPattern === undefined ? {} : { wordPattern: toWireRegExp(wordPattern) }),
-        ...(comments === undefined ? {} : { comments: toWireComments(comments) }),
+        ...(comments === undefined ? {} : { comments }),
         ...(brackets === undefined ? {} : { brackets }),
         ...(autoClosingPairs === undefined ? {} : { autoClosingPairs: autoClosingPairs.map(toWireAutoClosingPair) }),
         ...(onEnterRules === undefined ? {} : { onEnterRules: onEnterRules.map(toWireOnEnterRule) }),
-    };
-}
-
-/** The core knows only the marker itself; `noIndent` is not applied. */
-function toWireComments(comments: vscode.CommentRule): ICommentRule {
-    const { lineComment, blockComment } = comments;
-    return {
-        lineComment: typeof lineComment === "object" ? lineComment.comment : lineComment,
-        blockComment,
     };
 }
 

@@ -22,29 +22,32 @@ export interface ILineCommentPlan {
 
 interface ILineInfo {
     readonly line: number;
-    readonly indentLength: number;
+    /** Where the line's marker stands or would stand: the indent, or 0 with `noIndent`. */
+    readonly markerColumn: number;
     readonly isBlank: boolean;
     readonly isCommented: boolean;
     /** Includes the trailing space, if any: this is how much remove deletes. */
     readonly markerLength: number;
 }
 
-function analyzeLine(content: string, token: string, line: number): ILineInfo {
+function analyzeLine(content: string, token: string, noIndent: boolean, line: number): ILineInfo {
     const indentLength = getLeadingWhitespace(content).length;
     const isBlank = indentLength === content.length;
-    const isCommented = !isBlank && content.startsWith(token, indentLength);
-    const markerLength = token.length + (isCommented && content[indentLength + token.length] === " " ? 1 : 0);
-    return { line, indentLength, isBlank, isCommented, markerLength };
+    const markerColumn = noIndent ? 0 : indentLength;
+    const isCommented = !isBlank && content.startsWith(token, markerColumn);
+    const markerLength = token.length + (isCommented && content[markerColumn + token.length] === " " ? 1 : 0);
+    return { line, markerColumn, isBlank, isCommented, markerLength };
 }
 
-/** VS Code semantics: blank lines are skipped; markers go in one column at the minimal indent. */
+/** VS Code semantics: blank lines are skipped; markers go in one column at the minimal indent (`noIndent` — at 0). */
 export function planLineComments(
     getLineContent: (line: number) => string,
     lines: readonly number[],
     lineComment: string,
     mode: LineCommentMode,
+    noIndent = false,
 ): ILineCommentPlan | null {
-    const infos = lines.map((line) => analyzeLine(getLineContent(line), lineComment, line));
+    const infos = lines.map((line) => analyzeLine(getLineContent(line), lineComment, noIndent, line));
 
     // "All lines blank -> comment them all" applies only to toggle (as in VS Code:
     // ForceAdd/ForceRemove always ignore blank lines).
@@ -64,16 +67,16 @@ export function planLineComments(
             if (!info.isCommented) continue;
             edits.push(
                 createTextEdit(
-                    createRange(info.line, info.indentLength, info.line, info.indentLength + info.markerLength),
+                    createRange(info.line, info.markerColumn, info.line, info.markerColumn + info.markerLength),
                     "",
                 ),
             );
-            shifts.push({ line: info.line, column: info.indentLength, delta: -info.markerLength });
+            shifts.push({ line: info.line, column: info.markerColumn, delta: -info.markerLength });
         }
         return edits.length > 0 ? { edits, shifts } : null;
     }
 
-    const insertColumn = Math.min(...considered.map((info) => info.indentLength));
+    const insertColumn = Math.min(...considered.map((info) => info.markerColumn));
     const marker = lineComment + " ";
     for (const info of considered) {
         edits.push(createTextEdit(createRange(info.line, insertColumn, info.line, insertColumn), marker));
