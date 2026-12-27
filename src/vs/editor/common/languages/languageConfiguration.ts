@@ -25,9 +25,16 @@ export interface IResolvedOnEnterRule {
     readonly action: IOnEnterAction;
 }
 
+/** Like VS Code `ICommentsConfiguration`: both forms of `lineComment` come down to the token and a flag. */
+export interface IResolvedCommentRule {
+    readonly lineComment?: string;
+    readonly lineCommentNoIndent?: boolean;
+    readonly blockComment?: CharacterPair;
+}
+
 /** Like VS Code `ResolvedLanguageConfiguration`: encodings and section inheritance are resolved. */
 export interface IResolvedLanguageConfiguration {
-    readonly comments: ICommentRule | undefined;
+    readonly comments: IResolvedCommentRule | undefined;
     readonly brackets: readonly CharacterPair[];
     readonly autoClosingPairs: readonly IResolvedAutoClosingPair[];
     readonly surroundingPairs: readonly CharacterPair[];
@@ -149,10 +156,11 @@ function toOnEnterRule(rule: IOnEnterRule | null): IResolvedOnEnterRule | undefi
     };
 }
 
-function resolveComments(raw: ICommentRule | null | undefined): ICommentRule | undefined {
+function resolveComments(raw: ICommentRule | null | undefined): IResolvedCommentRule | undefined {
     if (raw === null || raw === undefined) return undefined;
-    const lineComment = typeof raw.lineComment === "string" && raw.lineComment.length > 0 ? raw.lineComment : undefined;
+    const rule = typeof raw.lineComment === "string" ? { comment: raw.lineComment } : raw.lineComment;
+    const lineComment = typeof rule?.comment === "string" && rule.comment.length > 0 ? rule.comment : undefined;
     const blockComment = toCharacterPair(raw.blockComment);
     if (lineComment === undefined && blockComment === undefined) return undefined;
-    return { lineComment, blockComment };
+    return { lineComment, lineCommentNoIndent: rule?.noIndent, blockComment };
 }

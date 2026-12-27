@@ -133,13 +133,13 @@ describe("languages.setLanguageConfiguration", () => {
         ]);
     });
 
-    it("a line comment rule is just the marker; an empty configuration is an empty layer", () => {
+    it("[api:LineCommentRule.noIndent] [api:LineCommentRule.comment] a line comment rule is sent as is; an empty configuration is an empty layer", () => {
         const { setLanguageConfiguration, sent } = setup();
         setLanguageConfiguration("go", { comments: { lineComment: { comment: "#", noIndent: true } } });
         setLanguageConfiguration("go", {});
         // toStrictEqual: an unset section is not sent even as an `undefined` field, or it would wipe the file's section.
         expect(sent().map((n) => (n.params as { configuration: unknown }).configuration)).toStrictEqual([
-            { comments: { lineComment: "#", blockComment: undefined } },
+            { comments: { lineComment: { comment: "#", noIndent: true } } },
             {},
         ]);
     });

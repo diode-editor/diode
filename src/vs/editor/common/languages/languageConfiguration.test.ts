@@ -91,6 +91,26 @@ describe("resolveLanguageConfiguration", () => {
         });
     });
 
+    it("[api:CommentRule.lineComment] the object form gives the token and noIndent", () => {
+        expect(
+            resolveLanguageConfiguration({ comments: { lineComment: { comment: "#", noIndent: true } } }).comments,
+        ).toEqual({ lineComment: "#", lineCommentNoIndent: true });
+        expect(resolveLanguageConfiguration({ comments: { lineComment: { comment: "#" } } }).comments).toEqual({
+            lineComment: "#",
+        });
+    });
+
+    it.each([{ noIndent: true }, { comment: "" }, { comment: 42 }, null, 42])(
+        "a line comment without a token (%j) is dropped, the block pair stays",
+        (lineComment) => {
+            const raw = { comments: { lineComment, blockComment: ["/*", "*/"] } } as unknown as ILanguageConfiguration;
+            expect(resolveLanguageConfiguration(raw).comments).toMatchObject({
+                lineComment: undefined,
+                blockComment: ["/*", "*/"],
+            });
+        },
+    );
+
     it("drops malformed pairs instead of failing the whole configuration", () => {
         const raw = {
             comments: { blockComment: ["/*", ""] },

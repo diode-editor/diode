@@ -1,4 +1,5 @@
 import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import type { IResolvedCommentRule } from "../../../../editor/common/languages/languageConfiguration.ts";
 import type { IUndoElement } from "../../../../editor/common/model/iUndoElement.ts";
 import type { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 import {
@@ -9,7 +10,6 @@ import {
 } from "../../../../editor/contrib/comment/commentCommands.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
-import type { ICommentRule } from "../../../../platform/extensions/common/iLanguageConfiguration.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
@@ -18,7 +18,7 @@ import { EditorServiceDIToken } from "../../../services/editor/common/editorServ
 
 async function withCommentRule(
     accessor: ServiceAccessor,
-    apply: (viewState: EditorViewState, comments: ICommentRule) => IUndoElement | undefined,
+    apply: (viewState: EditorViewState, comments: IResolvedCommentRule) => IUndoElement | undefined,
 ): Promise<void> {
     const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
     if (editor === null) return;

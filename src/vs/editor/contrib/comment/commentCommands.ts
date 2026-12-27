@@ -1,8 +1,8 @@
-import type { ICommentRule } from "../../../platform/extensions/common/iLanguageConfiguration.ts";
 import type { ISelection } from "../../common/core/iSelection.ts";
 import { createSelection, selectionToRange } from "../../common/core/iSelection.ts";
 import type { ITextEdit } from "../../common/core/iTextEdit.ts";
 import { getLeadingWhitespace } from "../../common/languages/autoIndent.ts";
+import type { IResolvedCommentRule } from "../../common/languages/languageConfiguration.ts";
 import type { IUndoElement } from "../../common/model/iUndoElement.ts";
 import type { EditorViewState } from "../../common/viewModel/editorViewState.ts";
 
@@ -31,21 +31,27 @@ function inDocumentOrder(viewState: EditorViewState): readonly ISelection[] {
     return viewState.selections;
 }
 
-export function toggleLineComment(viewState: EditorViewState, comments: ICommentRule): IUndoElement | undefined {
+export function toggleLineComment(
+    viewState: EditorViewState,
+    comments: IResolvedCommentRule,
+): IUndoElement | undefined {
     return runLineComments(viewState, comments, "toggle");
 }
 
-export function addLineComment(viewState: EditorViewState, comments: ICommentRule): IUndoElement | undefined {
+export function addLineComment(viewState: EditorViewState, comments: IResolvedCommentRule): IUndoElement | undefined {
     return runLineComments(viewState, comments, "add");
 }
 
-export function removeLineComment(viewState: EditorViewState, comments: ICommentRule): IUndoElement | undefined {
+export function removeLineComment(
+    viewState: EditorViewState,
+    comments: IResolvedCommentRule,
+): IUndoElement | undefined {
     return runLineComments(viewState, comments, "remove");
 }
 
 function runLineComments(
     viewState: EditorViewState,
-    comments: ICommentRule,
+    comments: IResolvedCommentRule,
     mode: LineCommentMode,
 ): IUndoElement | undefined {
     const lineComment = comments.lineComment;
@@ -65,7 +71,13 @@ function runLineComments(
         const lines = touchedLines(sel).filter((line) => !usedLines.has(line));
         for (const line of lines) usedLines.add(line);
 
-        const plan = planLineComments((line) => document.getLineContent(line), lines, lineComment, mode);
+        const plan = planLineComments(
+            (line) => document.getLineContent(line),
+            lines,
+            lineComment,
+            mode,
+            comments.lineCommentNoIndent,
+        );
         if (plan !== null) {
             edits.push(...plan.edits);
             shifts.push(...plan.shifts);
@@ -84,7 +96,10 @@ function runLineComments(
     return { ...element, afterSelections: viewState.cloneSelections() };
 }
 
-export function toggleBlockComment(viewState: EditorViewState, comments: ICommentRule): IUndoElement | undefined {
+export function toggleBlockComment(
+    viewState: EditorViewState,
+    comments: IResolvedCommentRule,
+): IUndoElement | undefined {
     const pair = comments.blockComment;
     if (pair === undefined) return undefined;
 
@@ -94,7 +109,7 @@ export function toggleBlockComment(viewState: EditorViewState, comments: ICommen
     return applyBlockCommentPlans(viewState, plans, "blockComment");
 }
 
-function blockCommentLines(viewState: EditorViewState, comments: ICommentRule): IUndoElement | undefined {
+function blockCommentLines(viewState: EditorViewState, comments: IResolvedCommentRule): IUndoElement | undefined {
     const pair = comments.blockComment;
     if (pair === undefined) return undefined;
 

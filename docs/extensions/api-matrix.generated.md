@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 299 |
+| test | 302 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -638,7 +638,7 @@ Proposed API or a false hit: class X when real.
 | `CommentReply.text` | C |  | 0 | 0 |  |
 | `CommentReply.thread` | C |  | 0 | 0 |  |
 | `CommentRule.blockComment` | ok |  | 0 | 0 |  |
-| `CommentRule.lineComment` | ok |  | 0 | 0 |  |
+| `CommentRule.lineComment` | ok | yes | 0 | 0 |  |
 | `comments.createCommentController` | C |  | 8 | 106,929,686 |  |
 | `CommentThread.canReply` | C |  | 0 | 0 |  |
 | `CommentThread.collapsibleState` | C |  | 0 | 0 |  |
@@ -1387,8 +1387,8 @@ Proposed API or a false hit: class X when real.
 | `LanguageStatusSeverity.Error` | ok |  | 14 | 121,228,149 |  |
 | `LanguageStatusSeverity.Information` | ok |  | 20 | 236,790,659 |  |
 | `LanguageStatusSeverity.Warning` | ok |  | 10 | 176,219,030 |  |
-| `LineCommentRule.comment` | ok |  | 0 | 0 |  |
-| `LineCommentRule.noIndent` | ok |  | 0 | 0 |  |
+| `LineCommentRule.comment` | ok | yes | 0 | 0 |  |
+| `LineCommentRule.noIndent` | ok | yes | 0 | 0 |  |
 | `LinkedEditingRangeProvider.provideLinkedEditingRanges` | ok |  | 0 | 0 |  |
 | `LinkedEditingRanges` | ok |  | 76 | 594,077,450 |  |
 | `LinkedEditingRanges.ranges` | ok |  | 0 | 0 |  |
