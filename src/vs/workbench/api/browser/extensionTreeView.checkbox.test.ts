@@ -1,21 +1,16 @@
-import { Size } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
+import { fakeSource, item, mount } from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import { simulateClick } from "../../../../TestUtils/simulateClick.ts";
-import { TestApp } from "../../../../TestUtils/TestApp.ts";
-import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
-import { Event } from "../../../base/common/event.ts";
-import { NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
-import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
 
-import { ExtensionTreeView, type IExtensionTreeViewOptions } from "./extensionTreeView.ts";
+import type { IExtensionTreeViewOptions } from "./extensionTreeView.ts";
 
 /** Rows by parent handle, `""` is the root. A row's handle is its label. */
 type Rows = Record<string, IWireTreeItem[]>;
 
 function row(label: string, checked?: boolean, extra: Partial<IWireTreeItem> = {}): IWireTreeItem {
-    return { handle: label, label, checked, collapsibleState: 0, ...extra };
+    return item(label, label, { checked, ...extra });
 }
 
 /** Expanded on first show, unless `collapsibleState` says otherwise. */
@@ -27,68 +22,32 @@ async function setup(rows: Rows, options: Partial<IExtensionTreeViewOptions> = {
     for (const [parentHandle, children] of Object.entries(rows)) {
         if (parentHandle !== "") rows[parentHandle] = children.map((child) => ({ ...child, parentHandle }));
     }
-    /** What the extension hears: one string per event. */
-    const events: string[] = [];
-    const executed: string[] = [];
-    const selections: (readonly string[])[] = [];
-    const source: IExtensionTreeDataSource = {
-        getChildren: (handle) => Promise.resolve(rows[handle ?? ""] ?? []),
-        executeCommand: (handle) => {
-            executed.push(handle);
-            return Promise.resolve();
-        },
-        setVisible: () => undefined,
-        setExpanded: () => undefined,
-        setSelection: (handles) => {
-            selections.push(handles);
-        },
-        setCheckboxState: (items) => {
-            events.push(items.map(({ handle, checked }) => `${handle}: ${checked ? "1" : "0"}`).join(", "));
-        },
-    };
-    const tree = new ExtensionTreeView(
-        "test.view",
-        source,
-        { canSelectMany: false, manageCheckboxStateManually: false, ...options },
-        {
-            openOnSingleClick: () => true,
-            expandOnRowClick: () => true,
-            renderIndentGuides: () => "none",
-            onDidChangeRenderIndentGuides: Event.None,
-            notifyError: () => undefined,
-            hasColor: () => false,
-            relativeDirectory: () => "",
-            icons: NERD_FONT_ICONS,
-            itemMenu: () => [],
-            onDidChangeItemMenu: Event.None,
-            showContextMenu: () => undefined,
-            executeCommand: () => undefined,
-            decoration: () => undefined,
-            onDidChangeDecorations: Event.None,
-        },
-    );
-    const app = TestApp.createWithContent(tree.view, new Size(40, 12));
-    const settle = () => flushMicrotasks(20);
-    /** The frame without the indent and the chevron. */
-    const lines = (): string[] => {
-        app.render();
-        return app.backend
-            .screenToString()
-            .split("\n")
-            .map((line) => line.replace(/[\uE000-\uF8FF]/gu, "").trim())
-            .filter((line) => line !== "");
-    };
+    const source = fakeSource(rows);
+    const { tree, app, lines, settle } = mount(source, options);
     const click = async (needle: string, column = 0): Promise<void> => {
         app.render();
         const screen = app.backend.screenToString().split("\n");
         const y = screen.findIndex((line) => line.trimEnd().endsWith(needle));
-        const x = screen[y].indexOf(needle) + column;
-        simulateClick(app, x, y);
+        simulateClick(app, screen[y].indexOf(needle) + column, y);
         await settle();
     };
     tree.setVisible(true);
     await settle();
-    return { tree, source, app, events, executed, selections, rows, lines, click, settle };
+    return {
+        tree,
+        app,
+        source,
+        rows,
+        click,
+        settle,
+        /** The frame without the indent and the chevron. */
+        lines: () => lines().map((line) => line.replace(/[\uE000-\uF8FF]/gu, "").trim()),
+        /** What the extension hears: one string per event. */
+        events: () =>
+            source.checkboxes.map((items) =>
+                items.map(({ handle, checked }) => `${handle}: ${checked ? "1" : "0"}`).join(", "),
+            ),
+    };
 }
 
 const family = (): Rows => ({ "": [parentRow("parent", false)], parent: [row("a", false), row("b", false)] });
@@ -105,7 +64,7 @@ describe("ExtensionTreeView — checkboxes", () => {
         expect(f.lines()).toEqual(["[ ] parent", "[✓] a", "[ ] b"]);
         await f.click("[✓] a", 1);
         expect(f.lines()).toEqual(["[ ] parent", "[ ] a", "[ ] b"]);
-        expect(f.events).toEqual(["a: 1", "a: 0"]);
+        expect(f.events()).toEqual(["a: 1", "a: 0"]);
     });
 
     it("a parent's box takes its children along, one unchecked child unchecks it, the last checked one checks it", async () => {
@@ -116,7 +75,7 @@ describe("ExtensionTreeView — checkboxes", () => {
         expect(f.lines()).toEqual(["[ ] parent", "[✓] a", "[ ] b"]);
         await f.click("[ ] b", 1);
         expect(f.lines()).toEqual(["[✓] parent", "[✓] a", "[✓] b"]);
-        expect(f.events).toEqual(["parent: 1, a: 1, b: 1", "b: 0, parent: 0", "b: 1, parent: 1"]);
+        expect(f.events()).toEqual(["parent: 1, a: 1, b: 1", "b: 0, parent: 0", "b: 1, parent: 1"]);
     });
 
     it("goes through every level both ways; rows without a box don't count and stop it", async () => {
@@ -131,7 +90,7 @@ describe("ExtensionTreeView — checkboxes", () => {
         await f.click("[✓] top", 1);
         expect(f.lines()).toEqual(["[ ] top", "[ ] mid", "[ ] leaf", "bare", "[ ] deep", "plain"]);
         await f.click("[ ] deep", 1);
-        expect(f.events).toEqual(["leaf: 1, mid: 1, top: 1", "top: 0, mid: 0, leaf: 0", "deep: 1"]);
+        expect(f.events()).toEqual(["leaf: 1, mid: 1, top: 1", "top: 0, mid: 0, leaf: 0", "deep: 1"]);
     });
 
     it("[api:TreeViewOptions.manageCheckboxStateManually] changes the clicked row only, also under a checked parent", async () => {
@@ -144,7 +103,7 @@ describe("ExtensionTreeView — checkboxes", () => {
         await f.click("[ ] a", 1);
         await f.click("[ ] b", 1);
         expect(f.lines()).toEqual(["[ ] parent", "[✓] a", "[✓] b"]);
-        expect(f.events).toEqual(["parent: 0", "a: 1", "b: 1"]);
+        expect(f.events()).toEqual(["parent: 0", "a: 1", "b: 1"]);
     });
 
     it("children loaded under a checked parent come checked, and the extension hears of the changed ones", async () => {
@@ -152,18 +111,18 @@ describe("ExtensionTreeView — checkboxes", () => {
             "": [parentRow("parent", true, { collapsibleState: 1 })],
             parent: [row("a", false), row("b", true), row("c")],
         });
-        expect(f.events).toEqual([]);
+        expect(f.events()).toEqual([]);
         f.tree.focus();
         f.app.sendKey("ArrowRight");
         await f.settle();
         expect(f.lines()).toEqual(["[✓] parent", "[✓] a", "[✓] b", "c"]);
-        expect(f.events).toEqual(["a: 1"]);
+        expect(f.events()).toEqual(["a: 1"]);
     });
 
     it("children loaded under an unchecked parent keep their state", async () => {
         const f = await setup({ "": [parentRow("parent", false)], parent: [row("a", true), row("b", false)] });
         expect(f.lines()).toEqual(["[ ] parent", "[✓] a", "[ ] b"]);
-        expect(f.events).toEqual([]);
+        expect(f.events()).toEqual([]);
     });
 
     it("Space toggles the cursor row's box; on a row without one it expands", async () => {
@@ -183,7 +142,7 @@ describe("ExtensionTreeView — checkboxes", () => {
         f.app.sendKey("Space");
         await f.settle();
         expect(f.lines()).toEqual(["[✓] boxed", "plain", "shown"]);
-        expect(f.events).toEqual(["boxed: 1"]);
+        expect(f.events()).toEqual(["boxed: 1"]);
     });
 
     it("a click on the box neither runs the command nor selects; a click on the label does and doesn't expand", async () => {
@@ -196,14 +155,14 @@ describe("ExtensionTreeView — checkboxes", () => {
             dir: [row("child", false)],
         });
         await f.click("[ ] run", 1);
-        expect(f.executed).toEqual([]);
-        expect(f.selections).toEqual([]);
+        expect(f.source.executed).toEqual([]);
+        expect(f.source.selections).toEqual([]);
         await f.click("run");
-        expect(f.executed).toEqual(["run"]);
+        expect(f.source.executed).toEqual(["run"]);
         await f.click("dir");
-        expect(f.selections).toEqual([["run"], ["dir"]]);
+        expect(f.source.selections.map(([handles]) => handles)).toEqual([["run"], ["dir"]]);
         expect(f.lines()).toEqual(["first", "[ ] dir", "[✓] run"]);
-        expect(f.events).toEqual(["run: 1"]);
+        expect(f.events()).toEqual(["run: 1"]);
     });
 
     it("a refreshed row redraws its box and takes its parents along; the extension made the change and isn't told", async () => {
@@ -215,7 +174,7 @@ describe("ExtensionTreeView — checkboxes", () => {
         expect(f.lines()).toEqual(["[✓] parent", "[✓] a", "[✓] b"]);
         await f.tree.refresh([{ ...a, checked: false }]);
         expect(f.lines()).toEqual(["[ ] parent", "[ ] a", "[✓] b"]);
-        expect(f.events).toEqual([]);
+        expect(f.events()).toEqual([]);
     });
 
     it("a refresh that keeps the state, or drops the box, leaves the parent alone", async () => {
@@ -235,7 +194,7 @@ describe("ExtensionTreeView — checkboxes", () => {
         f.rows.parent = [renamed, f.rows.parent[1]];
         await f.tree.refresh([{ ...renamed, previousHandle: "a" }]);
         expect(f.lines()).toEqual(["[ ] parent", "[ ] a2", "[✓] b"]);
-        expect(f.events).toEqual([]);
+        expect(f.events()).toEqual([]);
     });
 
     it("reveal draws a known row as it is, not as the extension last sent it", async () => {
@@ -264,6 +223,6 @@ describe("ExtensionTreeView — checkboxes", () => {
         await f.settle();
         await f.click("[ ] parent", 1);
         expect(f.lines()).toEqual(["[✓] parent", "[ ] a", "[ ] b"]);
-        expect(f.events).toEqual(["parent: 1"]);
+        expect(f.events()).toEqual(["parent: 1"]);
     });
 });

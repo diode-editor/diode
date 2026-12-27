@@ -975,7 +975,9 @@
   решению 2026-10-24 (`ThemeIcon` — глиф codicon, цвет — токен темы, если тема его знает, иначе без
   цвета: неизвестный токен ронял бы кадр; `resourceUri` — значок файла как в Explorer; SVG/PNG — без
   иконки); tooltip не показывается (ховеров нет), `badge` хранится, но не рисуется; drag and
-  drop, `resolveTreeItem`, `TreeItemLabel.highlights`, `activeItem` не поддержаны.
+  drop, `resolveTreeItem`, `activeItem` не поддержаны. `TreeItemLabel.highlights` едут по проводу как есть
+  (`IWireTreeItem.labelHighlights`), нормализует их под подпись `extensionTreeView.ts` (как `treeView.ts`
+  эталона), рисует `ITreeItem.labelHighlights` движка фоном `list.filterMatchBackground`.
 - **Сток диагностик (LSP):** `languages.createDiagnosticCollection` (наивная: хранит оригинальные
   `Diagnostic`, честные get/has/forEach/итератор; `dispose` снимает её и из контекста code actions)
   → notify `diagnostics.publish` с owner — ключом `MarkerService`, уникальным на коллекцию:

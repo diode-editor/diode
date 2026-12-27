@@ -17,6 +17,18 @@ describe("treeViewWireParsers", () => {
         expect(parseWireTreeItems([{ ...row, previousHandle: 7 }])[0]?.previousHandle).toBeUndefined();
     });
 
+    it("[api:TreeItemLabel.highlights] label highlights: only pairs of numbers, not an array reads as none", () => {
+        const row = { handle: "h", label: "abc", collapsibleState: 0 };
+        const parsed = (labelHighlights: unknown): unknown =>
+            parseWireTreeItems([{ ...row, labelHighlights }])[0]?.labelHighlights;
+        expect(parsed([[0, 1], [1], [1, 2, 3], ["0", 1], [0, null], null, 5, [-2, 3]])).toEqual([
+            [0, 1],
+            [-2, 3],
+        ]);
+        expect(parsed("0,1")).toBeUndefined();
+        expect(parsed(undefined)).toBeUndefined();
+    });
+
     it("registration: flags are true only when true, the owner only when a string", () => {
         expect(
             parseWireTreeViewRegistration({

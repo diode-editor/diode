@@ -223,6 +223,40 @@ describe("extHostTreeViews — rows", () => {
         ]);
     });
 
+    it("[api:TreeItemLabel.highlights] sends the label's number pairs, nothing when there are none", async () => {
+        const { members, children } = setup();
+        const labelled = (label: string, highlights: unknown): TreeItem =>
+            new TreeItem({ label, highlights: highlights as [number, number][] });
+        const garbage = [[1], [1, 2, 3], ["1", 2], [1, "2"], null, 4];
+        const noText = labelled("", [[0, 1]]);
+        noText.resourceUri = Uri.file("/w/file.txt");
+        const items = [
+            labelled("match", [[0, 2], ...garbage, [-3, -1]]),
+            labelled("garbage", garbage),
+            labelled("empty", []),
+            labelled("odd", "0,1"),
+            new TreeItem({ label: "plain" }),
+            new TreeItem("string"),
+            noText,
+        ];
+        members.createTreeView("v", { treeDataProvider: provider(() => items.map((item) => node(item))) });
+        expect((await children()).map((item) => [item.label, item.labelHighlights])).toEqual([
+            [
+                "match",
+                [
+                    [0, 2],
+                    [-3, -1],
+                ],
+            ],
+            ["garbage", undefined],
+            ["empty", undefined],
+            ["odd", undefined],
+            ["plain", undefined],
+            ["string", undefined],
+            ["file.txt", undefined],
+        ]);
+    });
+
     it("an invalid child under a parent is retried on the next request", async () => {
         const { members, children } = setup();
         let invalid = true;

@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1566 |
+| ok | 1567 |
 | A | 4 |
-| B | 77 |
+| B | 76 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 312 |
+| test | 314 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2368,8 +2368,8 @@ Proposed API or a false hit: class X when real.
 | `TreeItemCollapsibleState.Collapsed` | ok |  | 44 | 378,964,088 |  |
 | `TreeItemCollapsibleState.Expanded` | ok |  | 40 | 276,305,605 |  |
 | `TreeItemCollapsibleState.None` | ok |  | 54 | 401,926,369 |  |
-| `TreeItemLabel.highlights` | B |  | 0 | 0 |  |
-| `TreeItemLabel.label` | ok |  | 0 | 0 |  |
+| `TreeItemLabel.highlights` | ok | yes | 0 | 0 |  |
+| `TreeItemLabel.label` | ok | yes | 0 | 0 |  |
 | `TreeView.badge` | B |  | 0 | 0 |  |
 | `TreeView.description` | ok |  | 0 | 0 |  |
 | `TreeView.message` | ok |  | 0 | 0 |  |

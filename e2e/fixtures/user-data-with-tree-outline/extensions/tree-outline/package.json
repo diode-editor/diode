@@ -1,7 +1,7 @@
 {
     "name": "tree-outline",
     "displayName": "Tree Outline",
-    "description": "E2E demo extension: a build-targets tree whose module extends vscode.TreeItem; a target's command shows a toast, Add Target fires onDidChangeTreeData; view/item/context items by contextValue and an inline Edit on targets write the element they got to the Tree Outline output.",
+    "description": "E2E demo extension: a build-targets tree whose module extends vscode.TreeItem; a target's command shows a toast, Add Target fires onDidChangeTreeData; Find Targets marks \"er\" in the labels with TreeItemLabel.highlights; view/item/context items by contextValue and an inline Edit on targets write the element they got to the Tree Outline output.",
     "version": "0.0.1",
     "publisher": "test",
     "main": "./extension.js",
@@ -13,6 +13,10 @@
             {
                 "command": "treeOutline.addTarget",
                 "title": "Tree Outline: Add Target"
+            },
+            {
+                "command": "treeOutline.findTargets",
+                "title": "Tree Outline: Find Targets"
             },
             {
                 "command": "treeOutline.revealServer",
