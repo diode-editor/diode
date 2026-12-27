@@ -113,7 +113,7 @@ export class PaneCompositePartService {
     /** Unknown id is a no-op. */
     public setViewBadge(id: string, badge: string | null): void {
         const view = this.viewList.find((v) => v.id === id);
-        if (view === undefined || view.badge === badge) return;
+        if (view === undefined) return;
         view.badge = badge;
         this.onDidChangeViewsEmitter.fire();
     }

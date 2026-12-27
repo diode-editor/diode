@@ -10,7 +10,7 @@ import type {
     WireLabelHighlight,
     WireTreeItemCollapsibleState,
 } from "../../../api/common/treeViewWireTypes.ts";
-import { isNumberPair } from "../../../api/common/wireTypes.ts";
+import { isFiniteNumber, isNumberPair } from "../../../api/common/wireTypes.ts";
 
 // Tree view messages from the subprocess (`treeView.*`); `null` — a malformed message, ignored.
 // An absent optional field stays `undefined` (the wire carries `undefined` as is).
@@ -65,7 +65,7 @@ export function parseWireTreeViewTitle(raw: unknown): IWireTreeViewTitle | null 
 
 export function parseWireTreeViewBadge(raw: unknown): IWireTreeViewBadge | null {
     const p = viewEnvelope(raw);
-    if (p === null || typeof p.value !== "number") return null;
+    if (p === null || !isFiniteNumber(p.value)) return null;
     return { viewId: p.viewId, value: p.value };
 }
 

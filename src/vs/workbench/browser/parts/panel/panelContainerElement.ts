@@ -318,14 +318,15 @@ export class PanelContainerElement extends TUIElement {
                 });
             }
             const badge = tabBadge(view);
+            if (badge === "") continue;
             const badgeStart = segment.end - badge.length;
-            for (let j = 0; j < badge.length && badgeStart + j < width; j++) {
-                context.setCell(badgeStart + j, this.tabRow, {
-                    char: badge[j],
-                    fg: this.styleVar("badge.foreground"),
-                    bg: this.styleVar("badge.background"),
-                });
-            }
+            context.drawText(
+                badgeStart,
+                this.tabRow,
+                badge,
+                { fg: this.styleVar("badge.foreground"), bg: this.styleVar("badge.background") },
+                { maxWidth: Math.min(badge.length, width - badgeStart) },
+            );
         }
 
         // Controls are drawn after the tabs so they win the shared row.

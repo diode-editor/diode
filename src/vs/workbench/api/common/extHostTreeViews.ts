@@ -655,13 +655,13 @@ function uriBasename(uri: vscode.Uri): string {
     return uri.path.slice(uri.path.lastIndexOf("/") + 1);
 }
 
-/** A `MarkdownString` (proposed upstream) is shown as its source text: there is no markdown renderer for a line. */
 /** Upstream `ViewBadge.isViewBadge`; the extension's input is not trusted to match the types. */
 function isViewBadge(badge: unknown): boolean {
     const { value, tooltip } = (badge ?? {}) as Partial<Record<keyof vscode.ViewBadge, unknown>>;
     return typeof value === "number" && !Number.isNaN(value) && (!tooltip || typeof tooltip === "string");
 }
 
+/** A `MarkdownString` (proposed upstream) is shown as its source text: there is no markdown renderer for a line. */
 function messageText(message: unknown): string {
     if (typeof message === "string") return message;
     return message instanceof MarkdownString ? message.value : "";

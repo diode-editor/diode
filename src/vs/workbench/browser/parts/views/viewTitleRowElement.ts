@@ -99,7 +99,6 @@ export class ViewTitleRowElement extends HFlexElement {
         this.chevron = options?.chevron ?? true;
         this.titleLabel = new TextLabelElement(this.composeTitle());
         this.descriptionLabel.style = { fg: "descriptionForeground" };
-        this.badgeLabel.id = "viewTitleBadge";
         this.badgeLabel.style = { fg: "badge.foreground", bg: "badge.background" };
         this.switcherLabel.id = "viewTitleSwitcher";
         this.menuLabel = new TextLabelElement(buttonLabel(MENU_ICON));
@@ -134,7 +133,6 @@ export class ViewTitleRowElement extends HFlexElement {
     }
 
     public setBadge(badge: string | null): void {
-        if (this.badge === badge) return;
         this.badge = badge;
         if (badge !== null) this.badgeLabel.setText(` ${badge} `);
         this.syncChildren();

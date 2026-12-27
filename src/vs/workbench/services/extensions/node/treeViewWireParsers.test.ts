@@ -67,6 +67,7 @@ describe("treeViewWireParsers", () => {
     it("badge: a view and a number, anything else is malformed", () => {
         expect(parseWireTreeViewBadge({ viewId: "v", value: 3, extra: 1 })).toEqual({ viewId: "v", value: 3 });
         expect(parseWireTreeViewBadge({ viewId: "v", value: "3" })).toBeNull();
+        expect(parseWireTreeViewBadge({ viewId: "v", value: NaN })).toBeNull();
         expect(parseWireTreeViewBadge({ value: 3 })).toBeNull();
     });
 

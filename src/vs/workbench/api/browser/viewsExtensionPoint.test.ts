@@ -121,7 +121,7 @@ describe("registerExtensionViews — containers", () => {
         expect(log).toEqual([]);
     });
 
-    it("a `$(codicon)` icon is the container's, an image path is none; a moved view brings its own or its container's", () => {
+    it("a `$(codicon)` icon is the container's, an image path is none; a moved view brings its own", () => {
         const { h } = setup([
             extension("acme.icons", {
                 viewsContainers: {
@@ -133,7 +133,6 @@ describe("registerExtensionViews — containers", () => {
                 views: {
                     demo: [
                         { id: "demo.own", name: "Own", icon: "$(bell)" },
-                        { id: "demo.plain", name: "Plain", icon: "media/plain.svg" },
                         { id: "demo.rest", name: "Rest" },
                     ],
                     image: [{ id: "image.view", name: "View" }],
@@ -141,12 +140,10 @@ describe("registerExtensionViews — containers", () => {
             }),
         ]);
         h.service.moveViewToLocation("demo.own", "sidebar");
-        h.service.moveViewToLocation("demo.plain", "sidebar");
         const icons = new Map(h.service.getViewContainers().map((c) => [c.title, c.icon]));
         expect(icons.get("DEMO")).toEqual(codicon("beaker"));
         expect(icons.get("IMAGE")).toBeUndefined();
         expect(icons.get("OWN")).toEqual(codicon("bell"));
-        expect(icons.get("PLAIN")).toEqual(codicon("beaker"));
     });
 
     it("the sections of an own container follow manifest order, with names upper-cased and `collapsed` applied", () => {

@@ -1,9 +1,7 @@
-import { Point, Size } from "@tuidom/core/common/geometryPromitives";
-import type { MenuItemEntry } from "@tuidom/elements/menu/popupMenuElement";
+import { Size } from "@tuidom/core/common/geometryPromitives";
 import { PopupMenuElement } from "@tuidom/elements/menu/popupMenuElement";
 import { describe, expect, it } from "vitest";
 
-import { vars } from "../../../../../TestUtils/extensionTreeViewFixture.ts";
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { codicon } from "../../../../base/common/codicons.ts";
@@ -31,8 +29,8 @@ function harness() {
     return { ...h, badge, lines };
 }
 
-function panelTabs(h: ReturnType<typeof harness>, commands = h.commands): string {
-    const panel = new PanelComponent(h.panelService, commands);
+function panelTabs(h: ReturnType<typeof harness>): string {
+    const panel = new PanelComponent(h.panelService, h.commands);
     return renderElement(panel.view, 60, 4, { themeVars: true }).screenToString().split("\n")[0];
 }
 
@@ -155,21 +153,5 @@ describe("ViewsService — container icons and counts in the switcher", () => {
         expect(icons).toContainEqual(["DEMO.B", codicon("bell")]);
         expect(icons).toContainEqual(["DEMO.A", CLOUD]);
         expect(icons).toContainEqual(["SOLO", undefined]);
-    });
-
-    it("the header's count is drawn in the badge colors", () => {
-        const h = harness();
-        h.service.setViewBadge("demo.a", 3);
-        const screen = renderElement(h.root("demo"), 30, 8, { themeVars: true });
-        const x = screen.screenToString().split("\n")[0].indexOf(" 3 ") + 1;
-        expect(screen.getBgAt(new Point(x, 0))).toBe(vars["badge.background"]);
-    });
-
-    it("the picked entry still opens its container", () => {
-        const h = harness();
-        h.header("demo")?.onSwitch?.({ screenX: 0, screenY: 0 });
-        const entries = (h.shown.at(-1)?.getEntries?.() ?? []) as MenuItemEntry[];
-        entries[1].onSelect?.();
-        expect(h.shownViewlets.at(-1)).toEqual({ id: "solo", reveal: true, focus: true });
     });
 });

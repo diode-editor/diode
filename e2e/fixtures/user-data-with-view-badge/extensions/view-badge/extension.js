@@ -35,5 +35,3 @@ exports.activate = function activate(context) {
         }),
     );
 };
-
-exports.deactivate = function deactivate() {};
