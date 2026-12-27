@@ -45,6 +45,7 @@ function recordingSink() {
         updateTestStateInRun: (update) => calls.push(["updateTestStateInRun", update]),
         appendTestMessagesInRun: (messages) => calls.push(["appendTestMessagesInRun", messages]),
         appendOutputToRun: (output) => calls.push(["appendOutputToRun", output]),
+        markTestRetired: (testIds) => calls.push(["markTestRetired", testIds]),
         reset: () => calls.push(["reset"]),
     };
     return { sink, calls, proxies };
@@ -69,6 +70,7 @@ describe("TestingCustomer", () => {
             "testing.publishProfile",
             "testing.updateProfile",
             "testing.removeProfile",
+            "testing.markTestRetired",
         ] as const) {
             peer.notify(method, null as never);
         }
@@ -122,7 +124,9 @@ describe("TestingCustomer", () => {
         peer.notify("testing.publishProfile", PROFILE);
         peer.notify("testing.removeProfile", { controllerId: "c", profileId: 1 });
         peer.notify("testing.updateProfile", { controllerId: "c", profileId: 1, update: { label: "R" } });
+        peer.notify("testing.markTestRetired", { testIds: ["c"] });
         await flushMicrotasks();
+        expect(calls.pop()).toEqual(["markTestRetired", ["c"]]);
         expect(calls).toEqual([
             ["update", { controllerId: "c", label: "L", canRefresh: undefined }],
             ["unregister", "c"],

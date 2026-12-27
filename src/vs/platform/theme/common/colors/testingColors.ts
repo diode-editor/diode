@@ -35,6 +35,31 @@ export const testingColors = {
         defaults: { dark: "#848484", light: "#848484" },
         description: "Color for the 'Skipped' icon in the test explorer.",
     },
+    // Upstream: `transparent(<the state's color>, 0.7)`, baked over `sideBar.background`.
+    "testing.iconErrored.retired": {
+        defaults: { dark: "#B56156", light: "#C65656" },
+        description: "Retired color for the 'Errored' icon in the test explorer.",
+    },
+    "testing.iconFailed.retired": {
+        defaults: { dark: "#B56156", light: "#C65656" },
+        description: "Retired color for the 'failed' icon in the test explorer.",
+    },
+    "testing.iconPassed.retired": {
+        defaults: { dark: "#58946D", light: "#9BD7B0" },
+        description: "Retired color for the 'passed' icon in the test explorer.",
+    },
+    "testing.iconQueued.retired": {
+        defaults: { dark: "#967C07", light: "#A88D4A" },
+        description: "Retired color for the 'Queued' icon in the test explorer.",
+    },
+    "testing.iconUnset.retired": {
+        defaults: { dark: "#646464", light: "#A7A7A7" },
+        description: "Retired color for the 'Unset' icon in the test explorer.",
+    },
+    "testing.iconSkipped.retired": {
+        defaults: { dark: "#646464", light: "#A7A7A7" },
+        description: "Retired color for the 'Skipped' icon in the test explorer.",
+    },
     "testing.message.error.badgeBackground": {
         defaults: { dark: "activityErrorBadge.background", light: "activityErrorBadge.background" },
         description: "Background color of test error messages shown inline in the editor.",

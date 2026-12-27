@@ -244,7 +244,9 @@ export class TestResultsComponent extends Disposable {
             }),
         );
         this.register(
-            results.onTestChanged(() => {
+            results.onTestChanged(({ item }) => {
+                // Upstream `populateFloatingClick`: the shown message's `testResultOutdated` is live.
+                if (this.subject?.kind === "message" && this.subject.test === item) this.message.updateActions();
                 this.refresh();
             }),
         );

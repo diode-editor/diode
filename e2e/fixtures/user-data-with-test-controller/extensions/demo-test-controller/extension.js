@@ -3,6 +3,7 @@
 // Its Run profile steps through the tests: a name with "fails" fails, "throws" errors, "skip" is skipped, the rest
 // pass; each takes a while so the run can be seen, cancellation stops it. A failure's message is a markdown one for
 // "markdown", one with a stack for "stack", else expected/actual; "Copy Error" (`testing/message/*`) copies it.
+// "Invalidate Results" (`testing/item/context` until the result is outdated) marks the results outdated.
 // Its Debug profile debugs the tests as vitest.explorer does: it starts a `demo-tests` session (an inline adapter that
 // stops on the first test's line) and reports the tests passed when the session ends.
 const vscode = require("vscode");
@@ -168,6 +169,10 @@ exports.activate = (context) => {
         // A row's menu item gets the extension's own TestItem.
         vscode.commands.registerCommand("demoTests.updateSnapshot", (test) => {
             void vscode.window.showInformationMessage(`Update Snapshot: ${test?.label ?? "no test"}`);
+        }),
+        // The row's test and everything under it; from the palette or a key, all of the controller's.
+        vscode.commands.registerCommand("demoTests.invalidate", (test) => {
+            controller.invalidateTestResults(test === undefined ? undefined : [test]);
         }),
         // A message's menu item gets `{ test, message }`, as vitest's "Copy Error".
         vscode.commands.registerCommand("demoTests.copyError", async (arg) => {

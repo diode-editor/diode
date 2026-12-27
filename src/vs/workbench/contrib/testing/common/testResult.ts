@@ -63,6 +63,8 @@ export interface ITestResultItem {
     readonly ownDuration: number | undefined;
     /** The own state raised by the children's in this run. */
     readonly computedState: TestResultState;
+    /** The extension marked the result as outdated (`TestController.invalidateTestResults`). */
+    readonly retired: boolean;
 }
 
 interface IMutableResultItem extends ITestResultItem {
@@ -70,6 +72,7 @@ interface IMutableResultItem extends ITestResultItem {
     ownComputedState: TestResultState;
     ownDuration: number | undefined;
     computedState: TestResultState;
+    retired: boolean;
     readonly children: IMutableResultItem[];
 }
 
@@ -91,7 +94,7 @@ interface IMutableTask extends ITestRunTaskResults {
     readonly otherMessages: ITestResultMessage[];
 }
 
-/** Upstream `TestResultItemChange`: an own state, a state raised by a child, or a new message. */
+/** Upstream `TestResultItemChange`: an own state, a state raised by a child (or an outdated result), or a new message. */
 export interface ITestResultItemChange {
     readonly item: ITestResultItem;
     readonly result: LiveTestResult;
@@ -239,6 +242,15 @@ export class LiveTestResult extends Disposable {
         this.completeEmitter.fire();
     }
 
+    /** Upstream `markRetired`: the tests and everything under them in the run; the states stay. */
+    public markRetired(testIds: ReadonlySet<string>): void {
+        for (const test of this.testById.values()) {
+            if (test.retired || !isUnderAny(test.item.extId, testIds)) continue;
+            test.retired = true;
+            this.changeEmitter.fire({ item: test, result: this, reason: "computedState" });
+        }
+    }
+
     private taskIndex(taskId: string): number {
         return this.taskList.findIndex((task) => task.id === taskId);
     }
@@ -255,6 +267,7 @@ export class LiveTestResult extends Disposable {
             ownComputedState: TestResultState.Unset,
             ownDuration: undefined,
             computedState: TestResultState.Unset,
+            retired: false,
             // Stryker disable next-line ArrayDeclaration: equivalent — a stray entry has no computed state, maxPriority skips it
             children: [],
         };
@@ -301,4 +314,12 @@ export class LiveTestResult extends Disposable {
             node = parentId === undefined ? undefined : this.testById.get(parentId);
         }
     }
+}
+
+/** Upstream `WellDefinedPrefixTree.hasKeyOrParent`: the test or an ancestor of it is among `testIds`. */
+function isUnderAny(testId: string, testIds: ReadonlySet<string>): boolean {
+    for (let id: string | undefined = testId; id !== undefined; id = TestId.parentId(id)) {
+        if (testIds.has(id)) return true;
+    }
+    return false;
 }

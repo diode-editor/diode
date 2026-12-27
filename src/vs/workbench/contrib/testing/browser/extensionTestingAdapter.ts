@@ -36,7 +36,7 @@ export class ExtensionTestingAdapter implements IExtensionTestingSink {
             TestProfileService,
             "addProfile" | "updateProfile" | "removeProfile" | "getControllerProfiles"
         >,
-        private readonly results: Pick<TestResultService, "getResult" | "createExtensionLiveResult">,
+        private readonly results: Pick<TestResultService, "results" | "getResult" | "createExtensionLiveResult">,
     ) {}
 
     public registerController(
@@ -136,6 +136,12 @@ export class ExtensionTestingAdapter implements IExtensionTestingSink {
         this.withLiveRun(runId, (result) => {
             result.appendOutput(output, taskId, location, testId);
         });
+    }
+
+    /** Upstream `$markTestRetired`. */
+    public markTestRetired(testIds: readonly string[]): void {
+        const retired = new Set(testIds);
+        for (const result of this.results.results) result.markRetired(retired);
     }
 
     public reset(): void {

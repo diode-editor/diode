@@ -5,6 +5,7 @@ import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common
 import {
     parseWireAddTestsToRun,
     parseWireExtensionTestRun,
+    parseWireRetiredTests,
     parseWireTestController,
     parseWireTestControllerId,
     parseWireTestControllerPatch,
@@ -103,6 +104,9 @@ export class TestingCustomer implements IExtensionHostCustomer {
         });
         on("testing.appendOutputToRun", parseWireTestOutputInRun, (output) => {
             sink.appendOutputToRun(output);
+        });
+        on("testing.markTestRetired", parseWireRetiredTests, ({ testIds }) => {
+            sink.markTestRetired(testIds);
         });
         store.add({
             dispose: () => {

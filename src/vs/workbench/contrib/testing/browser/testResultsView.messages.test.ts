@@ -418,6 +418,29 @@ describe("TEST RESULTS — a message's actions", () => {
         expect(executed).toHaveBeenLastCalledWith("vitest.copyErrorOutput", arg);
     });
 
+    it("[api:TestController.invalidateTestResults] testResultOutdated turns true in the row's menu and on the shown message's buttons", async () => {
+        const { harness } = setup();
+        for (const menuId of [MenuId.TestMessageContext, MenuId.TestMessageContent]) {
+            for (const [title, when] of [
+                ["Fresh", "!testResultOutdated"],
+                ["Outdated", "testResultOutdated"],
+            ])
+                harness.views.menuRegistry.appendMenuItem({ menuId, command: title, title, when });
+        }
+        failed(harness, { message: "boom" });
+        await choose(harness, "boom", "Fresh");
+        expect(menuLabels(harness, "boom")).toEqual(["Fresh"]);
+
+        // Another test's result says nothing about this one.
+        harness.adapter.markTestRetired([testId("vitest", "other")]);
+        expect(content(harness).join("\n")).toContain("Fresh");
+        harness.adapter.markTestRetired([testId(...SUITE)]);
+        const shown = content(harness).join("\n");
+        expect(shown).toContain("Outdated");
+        expect(shown).not.toContain("Fresh");
+        expect(menuLabels(harness, "boom")).toEqual(["Outdated"]);
+    });
+
     it("a message without a place of a test without a file has no resource keys; no context value, no testMessage", async () => {
         const { harness } = setup();
         harness.views.menuRegistry.appendMenuItem({

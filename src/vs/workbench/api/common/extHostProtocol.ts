@@ -89,6 +89,7 @@ import type {
     IWireCancelTestRun,
     IWireExpandTest,
     IWireExtensionTestRun,
+    IWireRetiredTests,
     IWireRunControllerTests,
     IWireRunControllerTestsResult,
     IWireTestController,
@@ -805,6 +806,7 @@ export interface ISubprocessToHost {
         readonly "testing.updateTestStateInRun": IWireTestStateInRun;
         readonly "testing.appendTestMessagesInRun": IWireTestMessagesInRun;
         readonly "testing.appendOutputToRun": IWireTestOutputInRun;
+        readonly "testing.markTestRetired": IWireRetiredTests;
 
         /** The index under the key grew or its walk ended; debounced. */
         readonly "search.fileIndexChanged": IWireFileSearchCacheKey;

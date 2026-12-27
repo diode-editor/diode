@@ -55,6 +55,8 @@ export interface IExtensionTestingSink {
     updateTestStateInRun(update: IWireTestStateInRun): void;
     appendTestMessagesInRun(messages: IWireTestMessagesInRun): void;
     appendOutputToRun(output: IWireTestOutputInRun): void;
+    /** Upstream `$markTestRetired`: the tests with everything under them, in every result. */
+    markTestRetired(testIds: readonly string[]): void;
     /** The subprocess is gone: its controllers go with their trees and profiles, its own runs are finished. */
     reset(): void;
 }

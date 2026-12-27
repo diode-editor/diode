@@ -217,3 +217,26 @@ describe("LiveTestResult", () => {
         expect(result.tasks[0].otherMessages[0].message).toBe("z".repeat(100));
     });
 });
+
+describe("LiveTestResult — outdated results", () => {
+    it("[api:TestController.invalidateTestResults] a test retires with everything under it, once; states and durations stay", () => {
+        const { result, state, changes } = setup();
+        result.addTestChainToRun("ctrl", [item("ctrl"), item("ctrl", "mathematics")]);
+        result.updateState(testId("ctrl", "math", "adds"), "t", Passed, 12);
+        const retired = () => [...result.tests].filter((test) => test.retired).map((test) => test.item.label);
+        expect(retired()).toEqual([]);
+        changes.length = 0;
+
+        result.markRetired(new Set([testId("ctrl", "math", "fails"), testId("ctrl", "gone")]));
+        expect(retired()).toEqual(["fails"]);
+        result.markRetired(new Set([testId("ctrl", "math")]));
+        // A sibling whose id only starts the same stays.
+        expect(retired()).toEqual(["math", "adds", "fails"]);
+        expect(changes).toEqual(["fails:computedState", "math:computedState", "adds:computedState"]);
+        expect(state("ctrl", "math", "adds")).toEqual([Passed, Passed]);
+        expect(result.getStateById(testId("ctrl", "math", "adds"))?.ownDuration).toBe(12);
+
+        result.markRetired(new Set(["ctrl"]));
+        expect(retired()).toHaveLength(5);
+    });
+});

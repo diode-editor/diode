@@ -44,6 +44,7 @@ import {
 } from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import { isFailedState, maxPriority } from "../common/testingStates.ts";
 import { type TestProfileService, TestProfileServiceDIToken } from "../common/testProfileService.ts";
+import type { ITestResultItem } from "../common/testResult.ts";
 import { type TestResultService, TestResultServiceDIToken } from "../common/testResultService.ts";
 import {
     type ITestNode,
@@ -53,7 +54,7 @@ import {
     TestServiceDIToken,
 } from "../common/testService.ts";
 
-import { testingRunAllIcon, testingRunIcon, testingStatesToIcons } from "./icons.ts";
+import { stateIconColor, testingRunAllIcon, testingRunIcon, testingStatesToIcons } from "./icons.ts";
 import { cancelTestRunAction } from "./testingActions.ts";
 import { REVEAL_TEST_COMMAND, TESTING_EXPLORER_VIEW_ID } from "./testingExplorerView.ts";
 import { getTestItemContextOverlay } from "./testItemContextOverlay.ts";
@@ -295,7 +296,11 @@ export class TestingDecorations extends Disposable {
         }
         return {
             glyph: this.icons.glyph(icon.icon),
-            colorToken: icon.color,
+            // Upstream: one outdated test of the line is enough.
+            colorToken: stateIconColor(
+                icon,
+                tests.some((test) => this.resultOf(test)?.retired),
+            ),
             overviewRulerColorToken: isFailedState(state) ? "editorOverviewRuler.errorForeground" : undefined,
         };
     }
@@ -305,7 +310,11 @@ export class TestingDecorations extends Disposable {
     }
 
     private testState(test: ITestNode): TestResultState {
-        return this.results.getStateById(test.item.extId)?.[1].computedState ?? TestResultState.Unset;
+        return this.resultOf(test)?.computedState ?? TestResultState.Unset;
+    }
+
+    private resultOf(test: ITestNode): ITestResultItem | undefined {
+        return this.results.getStateById(test.item.extId)?.[1];
     }
 
     /**

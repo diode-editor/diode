@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { add, setupExplorer, THEME, wireItem } from "../../../../../TestUtils/testingExplorerHarness.ts";
 import { testId } from "../../../../../TestUtils/testTree.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import {
     type IWireTestItem,
     TestItemExpandState,
@@ -10,6 +11,8 @@ import {
     TestRunProfileBitset,
 } from "../../../api/common/testingWireTypes.ts";
 import type { LiveTestResult } from "../common/testResult.ts";
+
+import { SUMMARY_RENDER_INTERVAL } from "./testingExplorerView.ts";
 
 // The computed states, sortings, the summary and following, each where the tree's order or shape tells them apart.
 
@@ -210,5 +213,104 @@ describe("Test Explorer — following and revealing in detail", () => {
         run.result.markComplete();
         await explorer.waitFrame((text) => text.includes("✗ broken"));
         expect(explorer.frame()).not.toContain(" ok");
+    });
+});
+
+describe("Test Explorer — outdated results", () => {
+    const GREEN = THEME.getColor("testing.iconPassed");
+    const DIM_GREEN = THEME.getColor("testing.iconPassed.retired");
+    const RED = THEME.getColor("testing.iconFailed");
+
+    /** `suite` (`t` passed) and `x` (failed) after a run, the suite expanded. */
+    async function ran(options: Parameters<typeof setupExplorer>[0] = {}) {
+        const explorer = setupExplorer(options);
+        explorer.registerController("c");
+        explorer.tests.publishDiff([
+            add(wireItem(["c"]), Expanded),
+            add(wireItem(["c", "suite"]), Expanded),
+            add(wireItem(["c", "suite", "t"]), NotExpandable),
+            add(wireItem(["c", "x"]), NotExpandable),
+        ]);
+        await explorer.waitFrame((text) => text.includes(" suite"));
+        const { x, y } = explorer.row("suite");
+        explorer.click(x, y);
+        await explorer.waitFrame((text) => /○ t\s*$/m.test(text));
+        const run = liveResult(explorer);
+        run.state(["c", "suite", "t"], Passed, 20);
+        run.state(["c", "x"], Failed);
+        run.result.markComplete();
+        await explorer.waitFrame((text) => text.includes("✓ t") && text.includes("✗ x"));
+        /** The color of a row's icon. */
+        const iconFg = (label: string): number => {
+            const row = explorer.row(label);
+            return explorer.fgAt(row.x - 2, row.y);
+        };
+        return { explorer, iconFg };
+    }
+
+    it("[api:TestController.invalidateTestResults] the test's icon with its children's dims, the state and the duration stay; a new run lights it again", async () => {
+        const { explorer, iconFg } = await ran();
+        expect([iconFg("suite"), iconFg("t"), iconFg("x")]).toEqual([GREEN, GREEN, RED]);
+        expect(DIM_GREEN).not.toBe(GREEN);
+
+        explorer.adapter.markTestRetired([testId("c", "suite")]);
+        await vi.waitFor(() => {
+            expect([iconFg("suite"), iconFg("t"), iconFg("x")]).toEqual([DIM_GREEN, DIM_GREEN, RED]);
+        });
+        expect(explorer.frame()).toMatch(/✓ t\s+20ms/);
+
+        const again = liveResult(explorer);
+        again.state(["c", "suite", "t"], Passed);
+        again.result.markComplete();
+        await vi.waitFor(() => {
+            expect([iconFg("suite"), iconFg("t")]).toEqual([GREEN, GREEN]);
+        });
+    });
+
+    it("[api:TestController.invalidateTestResults] the summary's icon dims with one outdated test of the latest run", async () => {
+        const { explorer } = await ran();
+        expect(explorer.fgAt(1, 3)).toBe(RED);
+        explorer.adapter.markTestRetired([testId("c", "suite", "t")]);
+        await vi.waitFor(() => {
+            expect(explorer.fgAt(1, 3)).toBe(THEME.getColor("testing.iconFailed.retired"));
+        });
+    });
+
+    it("results outdated during a run do not redraw its summary before its own clock", async () => {
+        let clock = 0;
+        const { explorer } = await ran({ now: () => clock });
+        const run = liveResult(explorer);
+        run.state(["c", "suite", "t"], Running);
+        await explorer.waitFrame((text) => text.includes("0/1"));
+        await new Promise((resolve) => setTimeout(resolve, SUMMARY_RENDER_INTERVAL / 4));
+        const before = explorer.lines()[3];
+        clock = 5000;
+        vi.useFakeTimers();
+        try {
+            explorer.adapter.markTestRetired(["c"]);
+            // Past the rows' refresh, short of the summary's clock (its timer is a real one here).
+            await vi.advanceTimersByTimeAsync(100);
+            expect(explorer.lines()[3]).toBe(before);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("[api:TestController.invalidateTestResults] testResultOutdated is the row's in testing/item/context", async () => {
+        const item = (when: string, title: string) => ({ menuId: MenuId.TestItem, command: title, title, when });
+        const { explorer } = await ran({
+            menus: [item("testResultOutdated", "Outdated Only"), item("!testResultOutdated", "Fresh Only")],
+        });
+        explorer.adapter.markTestRetired([testId("c", "suite")]);
+        const labels = (label: string): string[] => {
+            const { x, y } = explorer.row(label);
+            explorer.click(x, y, "right");
+            const entries = explorer.views.shown.at(-1)?.getEntries?.() ?? [];
+            return entries.flatMap((entry) => (entry.type === "separator" ? [] : [entry.label]));
+        };
+        expect(labels("t")).toContain("Outdated Only");
+        expect(labels("t")).not.toContain("Fresh Only");
+        expect(labels("x")).toContain("Fresh Only");
+        expect(labels("x")).not.toContain("Outdated Only");
     });
 });

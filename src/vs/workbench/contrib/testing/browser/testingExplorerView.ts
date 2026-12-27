@@ -97,7 +97,7 @@ import type { ITestResultItemChange, LiveTestResult } from "../common/testResult
 import { type TestResultService, TestResultServiceDIToken } from "../common/testResultService.ts";
 import { type ITestNode, type TestService, TestServiceDIToken } from "../common/testService.ts";
 
-import { testingRerunIcon, testingStatesToIcons } from "./icons.ts";
+import { stateIconColor, testingRerunIcon, testingStatesToIcons } from "./icons.ts";
 import { getTestItemContextOverlay } from "./testItemContextOverlay.ts";
 
 /** Upstream `Testing.ViewletId`. */
@@ -342,7 +342,13 @@ export class TestingExplorerComponent extends Component {
             void this.refresh().catch(onUnexpectedError);
         };
         // A run reports test by test: its changes come to the tree in one refresh per frame.
-        const resultsRefresh = this.register(new RunOnceScheduler(refreshLater, RESULTS_REFRESH_DELAY));
+        const resultsRefresh = this.register(
+            new RunOnceScheduler(() => {
+                // Results went outdated; a run in progress redraws the summary on its own clock.
+                if (!results.isRunning) this.renderSummary();
+                refreshLater();
+            }, RESULTS_REFRESH_DELAY),
+        );
         this.register(tests.onDidProcessDiff(refreshLater));
         this.register(
             results.onTestChanged((change) => {
@@ -743,12 +749,17 @@ export class TestingExplorerComponent extends Component {
         return {
             label: node.item.label,
             icon: icon === undefined ? this.spinnerFrame() : this.icons.glyph(icon.icon),
-            iconColor: icon?.color,
+            iconColor: icon === undefined ? undefined : stateIconColor(icon, this.isRetired(node)),
             collapsible:
                 node.children.size > 0 || node.item.error !== null || node.expand !== TestItemExpandState.NotExpandable,
             description,
             actions: this.inlineActionsOf(row),
         };
+    }
+
+    /** Upstream `TestItemTreeElement.retired`: the test's own latest result, not its children's. */
+    private isRetired(node: ITestNode): boolean {
+        return this.results.getStateById(node.item.extId)?.[1].retired ?? false;
     }
 
     /** The shared clock of `ProgressService`; before its show delay — the first frame. */
@@ -815,7 +826,11 @@ export class TestingExplorerComponent extends Component {
             // A completed run has no running test.
             const icon = assertReturnsDefined(testingStatesToIcons[dominant]);
             status = this.icons.glyph(icon.icon);
-            color = icon.color;
+            // Upstream's summary does not dim; here, as a line's glyph, one outdated test of the run is enough.
+            color = stateIconColor(
+                icon,
+                [...last.tests].some((test) => test.retired),
+            );
             duration = formatDuration(assertReturnsDefined(last.completedAt) - last.startedAt);
         }
         const { passed, totalWillBeRun } = countStates(live.length > 0 ? live : [results[0]]);
@@ -901,6 +916,7 @@ export class TestingExplorerComponent extends Component {
         if (row.kind === "error") return [];
         const keys: MenuContextKeys = {
             view: TESTING_EXPLORER_VIEW_ID,
+            testResultOutdated: this.isRetired(row.node),
             ...getTestItemContextOverlay(row.node, this.profiles.capabilitiesForTest(row.node)),
         };
         return this.menus
