@@ -27,13 +27,18 @@ export type IFileSystemNamespace = Pick<
     | "isWritableFileSystem"
 >;
 
+interface IProviderRegistration {
+    readonly provider: vscode.FileSystemProvider;
+    readonly writable: boolean;
+    readonly isCaseSensitive: boolean;
+    readonly changeSubscription: vscode.Disposable;
+}
+
 /** Here rather than in `workspaceNamespace`: scheme routing is tested without RPC. */
 export class SubprocessFileSystemProviders {
-    private readonly providers = new Map<string, vscode.FileSystemProvider>();
-    private readonly readonlySchemes = new Set<string>();
+    private readonly registrations = new Map<string, IProviderRegistration>();
     private readonly onDidChangeSchemesEmitter = new Emitter<void>();
     private readonly onDidChangeFileEmitter = new Emitter<vscode.Uri[]>();
-    private readonly changeSubscriptions = new Map<string, vscode.Disposable>();
 
     /**
      * Beyond upstream, a provider without `writeFile` is also read-only: a JS extension
@@ -42,56 +47,58 @@ export class SubprocessFileSystemProviders {
     public register(
         scheme: string,
         provider: vscode.FileSystemProvider,
-        options?: { readonly isReadonly?: unknown },
+        options?: { readonly isCaseSensitive?: unknown; readonly isReadonly?: unknown },
     ): { dispose: () => void } {
-        if (this.providers.has(scheme)) {
+        if (this.registrations.has(scheme)) {
             throw new Error(`A filesystem provider for the scheme '${scheme}' is already registered.`);
         }
-        this.providers.set(scheme, provider);
         // The type promises `writeFile`, but the provider comes from the extension's JS.
-        const writable = typeof (provider as Partial<vscode.FileSystemProvider>).writeFile === "function";
-        // `!!isReadonly` as upstream: both `true` and a MarkdownString with a reason.
-        if (Boolean(options?.isReadonly) || !writable) {
-            this.readonlySchemes.add(scheme);
-        }
-        // For git: HEAD/index moved, so the core resets its originals cache.
-        this.changeSubscriptions.set(
-            scheme,
-            provider.onDidChangeFile((events) => {
+        const canWrite = typeof (provider as Partial<vscode.FileSystemProvider>).writeFile === "function";
+        const registration: IProviderRegistration = {
+            provider,
+            // `!!isReadonly` as upstream: both `true` and a MarkdownString with a reason.
+            writable: canWrite && !options?.isReadonly,
+            isCaseSensitive: Boolean(options?.isCaseSensitive),
+            // For git: HEAD/index moved, so the core resets its originals cache.
+            changeSubscription: provider.onDidChangeFile((events) => {
                 const uris = events.map((e) => e.uri);
                 if (uris.length === 0) return;
                 this.onDidChangeFileEmitter.fire(uris);
             }),
-        );
+        };
+        this.registrations.set(scheme, registration);
         this.fireSchemesChanged();
         return {
             dispose: () => {
-                if (this.providers.get(scheme) !== provider) return;
-                this.providers.delete(scheme);
-                this.readonlySchemes.delete(scheme);
-                this.changeSubscriptions.get(scheme)?.dispose();
-                this.changeSubscriptions.delete(scheme);
+                if (this.registrations.get(scheme) !== registration) return;
+                this.registrations.delete(scheme);
+                registration.changeSubscription.dispose();
                 this.fireSchemesChanged();
             },
         };
     }
 
     public get(scheme: string): vscode.FileSystemProvider | undefined {
-        return this.providers.get(scheme);
+        return this.registrations.get(scheme)?.provider;
+    }
+
+    /** The scheme's provider as a side of a `workspace.fs` operation; `undefined`: no provider. */
+    public backend(scheme: string): IFileSystemBackend | undefined {
+        const registration = this.registrations.get(scheme);
+        return registration && providerBackend(registration.provider, registration);
     }
 
     public schemes(): string[] {
-        return [...this.providers.keys()];
+        return [...this.registrations.keys()];
     }
 
     public readonly(): string[] {
-        return [...this.readonlySchemes];
+        return this.schemes().filter((scheme) => this.isWritable(scheme) === false);
     }
 
     /** `undefined`: no provider for the scheme. */
     public isWritable(scheme: string): boolean | undefined {
-        if (!this.providers.has(scheme)) return undefined;
-        return !this.readonlySchemes.has(scheme);
+        return this.registrations.get(scheme)?.writable;
     }
 
     public readonly onDidChangeSchemes = this.onDidChangeSchemesEmitter.event;
@@ -125,15 +132,14 @@ export function createFileSystemNamespace(
      */
     async function backendOf(uri: vscode.Uri): Promise<IFileSystemBackend> {
         if (uri.scheme === "file") return onDisk;
-        let provider = providers?.get(uri.scheme);
-        if (provider === undefined) {
+        let backend = providers?.backend(uri.scheme);
+        if (backend === undefined) {
             // A dead host or a failed activation is the same as no provider.
             await activateProvider?.(uri.scheme).catch(() => undefined);
-            provider = providers?.get(uri.scheme);
+            backend = providers?.backend(uri.scheme);
         }
-        if (provider === undefined) throw FileSystemError.Unavailable(uri);
-        // Stryker disable next-line OptionalChaining: equivalent — without a registry the line above has already refused with `Unavailable`
-        return providerBackend(provider, providers?.isWritable(uri.scheme) === true);
+        if (backend === undefined) throw FileSystemError.Unavailable(uri);
+        return backend;
     }
 
     /** Upstream: writing to a read-only FS is NoPermissions, the provider is not called. */
@@ -189,7 +195,7 @@ export function createFileSystemNamespace(
         writeFile: async (uri, content) => {
             await mapErrors(async () => {
                 const backend = await writableBackendOf(uri);
-                await writeQueue.queueFor(uri.toString(), async () => {
+                await writeQueue.queueFor(backend.comparable(uri).toString(), async () => {
                     await mkdirp(backend, UriUtils.dirname(uri));
                     await backend.writeFile(uri, content);
                 });
