@@ -7,7 +7,7 @@ import type * as vscode from "vscode";
 
 import { describeRejection } from "../../../../base/common/describeRejection.ts";
 import { isSigPipeError, setUnexpectedErrorHandler } from "../../../../base/common/errors.ts";
-import type { IDisposable } from "../../../../base/common/lifecycle.ts";
+import { DisposableStore, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { importModule } from "../../../../base/node/importModule.ts";
 import { installLegacyStreamResumeShim } from "../../../../base/node/legacyStreamResumeShim.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
@@ -375,7 +375,12 @@ function installVscodeStub(
     paths: ExtensionPaths;
     extensions: typeof vscode.extensions;
 } {
-    const host = buildVscodeNamespace(rpc, createNodeExtHostDisk(), createNodeDebugAdapter);
+    // An rg that outlives the host would walk a huge folder to the end for nobody.
+    const searches = new DisposableStore();
+    process.once("exit", () => {
+        searches.dispose();
+    });
+    const host = buildVscodeNamespace(rpc, createNodeExtHostDisk({ logger, searches }), createNodeDebugAdapter);
     const { configStore, extensionExports, secrets, environmentVariableCollections } = host;
     // Shared namespace: the overlay doesn't override `extensions`.
     const extensions = host.namespace.extensions;

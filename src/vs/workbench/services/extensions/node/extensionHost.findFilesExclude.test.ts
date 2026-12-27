@@ -6,7 +6,9 @@ import {
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { isProcessAlive, writeFakeRipgrep } from "../../../../../TestUtils/fakeRipgrep.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
+import { waitUntil } from "../../../../../TestUtils/timing.ts";
 import { ConfigurationRegistry } from "../../../../platform/configuration/common/configurationRegistry.ts";
 import { loadConfiguration } from "../../../../platform/configuration/node/configurationService.ts";
 import { resolveUserDataPaths } from "../../../../platform/environment/node/userDataPaths.ts";
@@ -83,5 +85,31 @@ describe("ExtensionHost — findFiles and the folder's files.exclude", () => {
                 await expect(findFiles(harness, false)).resolves.toEqual(["search-exclude/file.txt"]);
             });
         });
+    });
+});
+
+describe.skipIf(process.platform === "win32")("ExtensionHost — findFiles and the host's exit", () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it("[api:workspace.findFiles] the exit of the host kills a search still running", async () => {
+        const fake = writeFakeRipgrep({ hang: true });
+        vi.stubEnv("DIODE_RIPGREP_PATH", fake.path);
+        try {
+            const harness = await createExtensionTestHarness({
+                extensions: [extensionFixture("test.findsFiles", "findsFiles.cjs")],
+            });
+            // Never answered: the host goes away first.
+            void Promise.resolve(harness.commandRegistry.execute("test.findFiles", "**/file.txt", true)).catch(
+                () => undefined,
+            );
+            await waitUntil("rg start", () => fake.pids().length === 1);
+            await harness.dispose();
+            await waitUntil("rg death", () => !isProcessAlive(fake.onlyPid()));
+        } finally {
+            for (const pid of fake.pids()) if (isProcessAlive(pid)) process.kill(pid, "SIGKILL");
+            fake.dispose();
+        }
     });
 });

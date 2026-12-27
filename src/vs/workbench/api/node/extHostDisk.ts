@@ -3,15 +3,36 @@ import * as path from "node:path";
 
 import type * as vscode from "vscode";
 
+import { DisposableStore } from "../../../base/common/lifecycle.ts";
+import type { IChildProcessLogger } from "../../../base/node/childProcessGuard.ts";
+import { loadRipgrepPath } from "../../services/search/node/loadRipgrep.ts";
 import type { IDiskFileSystem, IExtHostDisk } from "../common/extHostDisk.ts";
 import type { IFindFilesEntry, IFindFilesScanner } from "../common/findFiles.ts";
 import { FileSystemError, FileType } from "../common/vscodeTypes.ts";
 
+import { createRipgrepFindFiles } from "./ripgrepFindFiles.ts";
+
+export interface INodeExtHostDiskOptions {
+    readonly logger?: IChildProcessLogger;
+    readonly ripgrepPath?: () => string;
+    /** Holds the running rg processes: disposing it kills them. */
+    readonly searches?: DisposableStore;
+}
+
 /** As upstream (`extHostDiskFileSystemProvider.ts`), the disk is served directly in the subprocess, without RPC. */
-export function createNodeExtHostDisk(): IExtHostDisk {
+export function createNodeExtHostDisk({
+    logger = console,
+    ripgrepPath = loadRipgrepPath,
+    searches = new DisposableStore(),
+}: INodeExtHostDiskOptions = {}): IExtHostDisk {
     return {
         fs: createNodeDiskFileSystem(),
-        findFilesScanner: createNodeFindFilesScanner(),
+        findFiles: createRipgrepFindFiles({
+            logger,
+            ripgrepPath,
+            searches,
+            scanner: createNodeFindFilesScanner(),
+        }),
         readFile: (fsPath) => fs.readFile(fsPath),
     };
 }

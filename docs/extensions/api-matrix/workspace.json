@@ -17,7 +17,8 @@
       "class": "ok"
     },
     "workspace.findFiles": {
-      "class": "ok"
+      "class": "ok",
+      "note": "ripgrep over the whole tree, as upstream; symlinks by search.followSymlinks, .gitignore is not applied."
     },
     "workspace.fs": {
       "class": "ok"

@@ -1,11 +1,7 @@
 import * as path from "node:path";
 
+import { CancellationTokenNone, type ICancellationToken } from "../../../base/common/cancellation.ts";
 import { matchAnyGlob, matchGlob } from "../../../base/common/glob.ts";
-
-/**
- * Directly on the subprocess disk rather than via RPC: the editor's main loop already starved
- * from the recursive walk, and `redhat.java` calls `findFiles` about ten times per activation.
- */
 
 export interface IFindFilesEntry {
     readonly name: string;
@@ -16,9 +12,6 @@ export interface IFindFilesEntry {
 export interface IFindFilesScanner {
     readDirectory(absolutePath: string): Promise<readonly IFindFilesEntry[]>;
 }
-
-/** Safety net: `findFiles("**\/*.java")` on a home directory must not hold activation forever. */
-export const DEFAULT_MAX_DIRECTORIES = 5000;
 
 export interface IFindFilesRequest {
     /** Absolute path of the search root (the `GlobPattern` base). */
@@ -31,39 +24,32 @@ export interface IFindFilesRequest {
     readonly excludes: readonly string[];
     /** Upper bound on results; `undefined` or `Infinity` means unbounded. */
     readonly maxResults?: number;
-}
-
-export interface IFindFilesOptions {
-    readonly maxDirectories?: number;
-    readonly isCancelled?: () => boolean;
+    /** `search.followSymlinks`. */
+    readonly followSymlinks: boolean;
 }
 
 /**
- * Files only, posix paths relative to the base: `**\/build` doesn't return the build directory.
- * Breadth-first walk: with `maxResults: 1` (common for `redhat.java`) the
- * nearest match is found rather than the first one in depth.
+ * The fallback for a host without a working ripgrep (`ripgrepFindFiles.ts`). Files only, posix paths relative to
+ * the base: `**\/build` doesn't return the build directory. Symlinked directories are never entered, whatever
+ * `followSymlinks` says: the walk has no loop detection.
  */
-export async function findFiles(
+export async function walkForFiles(
     scanner: IFindFilesScanner,
-    request: IFindFilesRequest,
-    options: IFindFilesOptions = {},
+    request: Omit<IFindFilesRequest, "followSymlinks">,
+    token: ICancellationToken = CancellationTokenNone,
 ): Promise<string[]> {
     const limit = request.maxResults ?? Number.POSITIVE_INFINITY;
     const found: string[] = [];
     if (limit <= 0) return found;
 
-    const maxDirectories = options.maxDirectories ?? DEFAULT_MAX_DIRECTORIES;
-    const isCancelled = (): boolean => options.isCancelled?.() === true;
     const excludes = request.excludes;
     const maxDepth = maxGlobDepth(request.include);
 
     let frontier: { absolutePath: string; relativePath: string }[] = [{ absolutePath: request.base, relativePath: "" }];
-    let read = 0;
     for (let depth = 0; depth <= maxDepth && frontier.length > 0; depth++) {
         const next: typeof frontier = [];
         for (const dir of frontier) {
-            if (isCancelled() || read >= maxDirectories) return found;
-            read++;
+            if (token.isCancellationRequested) return found;
             for (const entry of await scanner.readDirectory(dir.absolutePath)) {
                 // Relative posix path from the base: that's how `matchGlob` anchors (`*` doesn't cross `/`).
                 const relativePath = dir.relativePath === "" ? entry.name : `${dir.relativePath}/${entry.name}`;
@@ -89,7 +75,7 @@ export async function findFiles(
  * is an upper bound: a `/` inside `{a/b,c}` overstates the depth, but an extra level is safer
  * than a missed match.
  */
-function maxGlobDepth(glob: string): number {
+export function maxGlobDepth(glob: string): number {
     if (glob.includes("**")) return Number.POSITIVE_INFINITY;
     return glob.split("/").length - 1;
 }

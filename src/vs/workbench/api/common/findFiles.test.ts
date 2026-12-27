@@ -2,7 +2,9 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { findFiles, type IFindFilesEntry, type IFindFilesScanner } from "./findFiles.ts";
+import { toDisposable } from "../../../base/common/lifecycle.ts";
+
+import { type IFindFilesEntry, type IFindFilesScanner, walkForFiles } from "./findFiles.ts";
 
 /** The directory isn't in the map: an empty list, like the real scanner on a directory without permissions. */
 function scannerFromTree(tree: Record<string, readonly string[]>): IFindFilesScanner & { reads: string[] } {
@@ -35,9 +37,9 @@ const MAVEN_TREE: Record<string, readonly string[]> = {
     [at("node_modules")]: ["pom.xml"],
 };
 
-describe("findFiles — pattern matching", () => {
+describe("walkForFiles — pattern matching", () => {
     it("recursive pattern collects all matches across the tree", async () => {
-        const found = await findFiles(scannerFromTree(MAVEN_TREE), {
+        const found = await walkForFiles(scannerFromTree(MAVEN_TREE), {
             base: ROOT,
             include: "**/pom.xml",
             excludes: [],
@@ -46,7 +48,7 @@ describe("findFiles — pattern matching", () => {
     });
 
     it("pattern without `**` is anchored by segment count", async () => {
-        const found = await findFiles(scannerFromTree(MAVEN_TREE), {
+        const found = await walkForFiles(scannerFromTree(MAVEN_TREE), {
             base: ROOT,
             include: "*/pom.xml",
             excludes: [],
@@ -56,7 +58,7 @@ describe("findFiles — pattern matching", () => {
     });
 
     it("alternatives `{a,b}` — as in redhat.java build files", async () => {
-        const found = await findFiles(
+        const found = await walkForFiles(
             scannerFromTree({
                 [ROOT]: ["build.gradle", "settings.gradle.kts", "pom.xml", "notes.txt"],
             }),
@@ -66,7 +68,7 @@ describe("findFiles — pattern matching", () => {
     });
 
     it("a directory does not match the pattern — only files are found", async () => {
-        const found = await findFiles(scannerFromTree({ [ROOT]: ["target/", "targetFile"], [at("target")]: [] }), {
+        const found = await walkForFiles(scannerFromTree({ [ROOT]: ["target/", "targetFile"], [at("target")]: [] }), {
             base: ROOT,
             include: "**/target*",
             excludes: [],
@@ -75,31 +77,31 @@ describe("findFiles — pattern matching", () => {
     });
 
     it("empty tree gives an empty result", async () => {
-        const found = await findFiles(scannerFromTree({}), { base: ROOT, include: "**/pom.xml", excludes: [] });
+        const found = await walkForFiles(scannerFromTree({}), { base: ROOT, include: "**/pom.xml", excludes: [] });
         expect(found).toEqual([]);
     });
 });
 
-describe("findFiles — traversal depth", () => {
+describe("walkForFiles — traversal depth", () => {
     it("pattern without `**` does not read directories deeper than its segment count", async () => {
         const scanner = scannerFromTree(MAVEN_TREE);
-        await findFiles(scanner, { base: ROOT, include: "*.java", excludes: [] });
+        await walkForFiles(scanner, { base: ROOT, include: "*.java", excludes: [] });
         // `*.java` lives only at the root, so there's no need to descend.
         expect(scanner.reads).toEqual([ROOT]);
     });
 
     it("pattern with `**` descends to the bottom", async () => {
         const scanner = scannerFromTree(MAVEN_TREE);
-        const found = await findFiles(scanner, { base: ROOT, include: "**/*.class", excludes: [] });
+        const found = await walkForFiles(scanner, { base: ROOT, include: "**/*.class", excludes: [] });
         expect(found).toEqual(["web/target/classes/App.class"]);
         expect(scanner.reads).toContain(at("web", "target", "classes"));
     });
 });
 
-describe("findFiles — excludes", () => {
+describe("walkForFiles — excludes", () => {
     it("a pattern set prunes each of its directories entirely", async () => {
         const scanner = scannerFromTree(MAVEN_TREE);
-        const found = await findFiles(scanner, {
+        const found = await walkForFiles(scanner, {
             base: ROOT,
             include: "**/pom.xml",
             excludes: ["**/.git", "**/node_modules"],
@@ -112,7 +114,7 @@ describe("findFiles — excludes", () => {
 
     it("set patterns are independent: any match drops the entry", async () => {
         const scanner = scannerFromTree(MAVEN_TREE);
-        const found = await findFiles(scanner, {
+        const found = await walkForFiles(scanner, {
             base: ROOT,
             include: "**/pom.xml",
             excludes: ["**/node_modules", "**/web"],
@@ -122,7 +124,7 @@ describe("findFiles — excludes", () => {
 
     it("explicit pattern `**/<dir>/**` gives the same result by filtering files", async () => {
         const scanner = scannerFromTree(MAVEN_TREE);
-        const found = await findFiles(scanner, {
+        const found = await walkForFiles(scanner, {
             base: ROOT,
             include: "**/pom.xml",
             excludes: ["**/node_modules/**"],
@@ -133,7 +135,7 @@ describe("findFiles — excludes", () => {
     });
 
     it("empty set excludes nothing", async () => {
-        const found = await findFiles(scannerFromTree(MAVEN_TREE), {
+        const found = await walkForFiles(scannerFromTree(MAVEN_TREE), {
             base: ROOT,
             include: "**/pom.xml",
             excludes: [],
@@ -142,7 +144,7 @@ describe("findFiles — excludes", () => {
     });
 
     it("empty exclude string matches nothing (redhat.java sends it)", async () => {
-        const found = await findFiles(scannerFromTree(MAVEN_TREE), {
+        const found = await walkForFiles(scannerFromTree(MAVEN_TREE), {
             base: ROOT,
             include: "**/pom.xml",
             excludes: [""],
@@ -151,9 +153,9 @@ describe("findFiles — excludes", () => {
     });
 });
 
-describe("findFiles — result limits", () => {
+describe("walkForFiles — result limits", () => {
     it("maxResults stops the search exactly at the limit", async () => {
-        const found = await findFiles(scannerFromTree(MAVEN_TREE), {
+        const found = await walkForFiles(scannerFromTree(MAVEN_TREE), {
             base: ROOT,
             include: "**/pom.xml",
             excludes: [],
@@ -165,7 +167,7 @@ describe("findFiles — result limits", () => {
 
     it("maxResults: 0 gives an empty answer without reading any directory", async () => {
         const scanner = scannerFromTree(MAVEN_TREE);
-        const found = await findFiles(scanner, {
+        const found = await walkForFiles(scanner, {
             base: ROOT,
             include: "**/pom.xml",
             excludes: [],
@@ -175,40 +177,17 @@ describe("findFiles — result limits", () => {
         expect(scanner.reads).toEqual([]);
     });
 
-    it("directory budget stops traversal of a huge tree", async () => {
-        // A chain of directories 50 deep; the match is at the very bottom.
-        const deep: Record<string, string[]> = {};
-        let dir = ROOT;
-        for (let i = 0; i < 50; i++) {
-            const child = `d${i}`;
-            deep[dir] = [`${child}/`];
-            dir = path.join(dir, child);
-        }
-        deep[dir] = ["pom.xml"];
-
-        const scanner = scannerFromTree(deep);
-        const found = await findFiles(
-            scanner,
-            { base: ROOT, include: "**/pom.xml", excludes: [] },
-            { maxDirectories: 10 },
-        );
-        expect(found).toEqual([]);
-        expect(scanner.reads.length).toBe(10);
-    });
-
     it("cancellation stops traversal and returns what was found", async () => {
         const scanner = scannerFromTree(MAVEN_TREE);
-        let cancelled = false;
-        const found = await findFiles(
+        const found = await walkForFiles(
             scanner,
             { base: ROOT, include: "**/pom.xml", excludes: [] },
             {
-                isCancelled: () => {
-                    // Read the root, then cancel.
-                    const now = cancelled;
-                    cancelled = true;
-                    return now;
+                // Read the root, then cancel.
+                get isCancellationRequested() {
+                    return scanner.reads.length > 0;
                 },
+                onCancellationRequested: () => toDisposable(() => undefined),
             },
         );
         expect(found).toEqual(["pom.xml"]);
