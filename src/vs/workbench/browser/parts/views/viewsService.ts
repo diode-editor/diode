@@ -903,7 +903,7 @@ export class ViewsService implements IContextKeyContributor {
     private containerIcon(entry: AttachedEntry): IProductIcon | undefined {
         if (!entry.generated) return entry.descriptor.icon;
         const first = entry.views[0];
-        return first.icon ?? this.containers.get(first.defaultContainerId)?.descriptor?.icon;
+        return first.icon ?? this.ensureEntry(first.defaultContainerId).descriptor?.icon;
     }
 
     /** Into a NEW container at `location`; an immovable view is a no-op. */

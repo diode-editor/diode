@@ -147,9 +147,15 @@ describe("ViewsService — container icons and counts in the switcher", () => {
 
     it("a generated container shows its view's icon, or the icon of the view's home container", () => {
         const h = harness();
-        h.service.moveViewToLocation("demo.b", "sidebar");
         h.service.moveViewToLocation("demo.a", "sidebar");
+        // `demo` is left with `demo.b`, but keeps its own icon.
+        expect(h.service.getViewContainers().find((c) => c.id === "demo")?.icon).toEqual(CLOUD);
+        h.service.moveViewToLocation("demo.b", "sidebar");
+        // The home container is not registered: no icon to take.
+        h.service.registerView(testView("late.view", "late", 0, { canMoveView: true }));
+        h.service.moveViewToLocation("late.view", "sidebar");
         const icons = h.service.getViewContainers().map((c) => [c.title, c.icon]);
+        expect(icons).toContainEqual(["LATE.VIEW", undefined]);
         expect(icons).toContainEqual(["DEMO.B", codicon("bell")]);
         expect(icons).toContainEqual(["DEMO.A", CLOUD]);
         expect(icons).toContainEqual(["SOLO", undefined]);

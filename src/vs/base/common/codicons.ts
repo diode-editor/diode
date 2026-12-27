@@ -29,9 +29,9 @@ const THEME_ICON = /^\$\(([a-z0-9-]+)(?:~[a-z0-9-]+)?\)$/u;
  * `undefined`: a terminal draws no image.
  */
 export function codiconFromString(icon: unknown): IProductIcon | undefined {
-    const name = typeof icon === "string" ? THEME_ICON.exec(icon)?.[1] : undefined;
+    const match = typeof icon === "string" ? THEME_ICON.exec(icon) : null;
     // `hasOwn`: `constructor` is no codicon.
-    return name !== undefined && Object.hasOwn(CODICON_GLYPHS, name) ? codicon(name) : undefined;
+    return match !== null && Object.hasOwn(CODICON_GLYPHS, match[1]) ? codicon(match[1]) : undefined;
 }
 
 /** `$(name)`, `$(name~modifier)` or escaped `\$(name)`; mirrors upstream's `renderLabelWithIcons`. */

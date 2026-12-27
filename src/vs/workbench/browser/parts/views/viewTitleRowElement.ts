@@ -76,7 +76,7 @@ export class ViewTitleRowElement extends HFlexElement {
     private readonly descriptionLabel = new TextLabelElement("");
     private description: string | null = null;
     /** The container's count; keeps its columns when the title is clipped. */
-    // Stryker disable next-line StringLiteral: equivalent — the label joins the row only after setBadge sets its text
+    // Stryker disable next-line StringLiteral: equivalent — the label gets its text whenever it joins the row
     private readonly badgeLabel = new TextLabelElement("");
     private badge: string | null = null;
     private readonly filler = new FillerElement();
@@ -133,11 +133,6 @@ export class ViewTitleRowElement extends HFlexElement {
 
     public setBadge(badge: string | null): void {
         this.badge = badge;
-        if (badge !== null) {
-            this.badgeLabel.style = { fg: "badge.foreground", bg: "badge.background" };
-            this.badgeLabel.layoutStyle = { width: hflexFit(), height: 1 };
-            this.badgeLabel.setText(` ${badge} `);
-        }
         this.syncChildren();
     }
 
@@ -274,7 +269,12 @@ export class ViewTitleRowElement extends HFlexElement {
         this.switcherLabel.layoutStyle = { width: hflexFit(), height: 1 };
         const children: TUIElement[] = [this.titleLabel];
         if (this.switcher) children.push(this.switcherLabel);
-        if (this.badge !== null) children.push(this.badgeLabel);
+        if (this.badge !== null) {
+            this.badgeLabel.setText(` ${this.badge} `);
+            this.badgeLabel.style = { fg: "badge.foreground", bg: "badge.background" };
+            this.badgeLabel.layoutStyle = { width: hflexFit(), height: 1 };
+            children.push(this.badgeLabel);
+        }
         if (this.description !== null) children.push(this.descriptionLabel);
         children.push(this.filler);
         if (this.titleWidget !== null) {

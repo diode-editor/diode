@@ -24,6 +24,7 @@ describe("codiconFromString", () => {
             "",
             undefined,
             {},
+            ["$(sync)"],
         ]) {
             expect(codiconFromString(icon)).toBeUndefined();
         }

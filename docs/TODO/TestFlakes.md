@@ -52,10 +52,6 @@
 - [ ] `extensionHost.textDocumentContent.test.ts`, «declares a scheme and serves content through a reverse request»:
   таймаут 5000 мс в initial test run Stryker'а мутационного гейта (run 51117646303, PR #1477, дифф — настройки папок для
   расширений). Первый запуск субпроцесса в файле, в одиночку 1,5 с; юнит-job того же рана зелёный.
-- [ ] `inlineSuggestSettings.scenario.ts`, «inline-suggest-settings» (только Linux): последний шаг ждёт «Col 43» в
-  статус-баре 5 с, а на 100 колонках бар прячет «Ln, Col», пока висит «Initializing JS/TS language features…». Обе
-  попытки run 51061313353, PR #1475, дифф — настройки папок; повтор: run 52151733802 (PR #1568, дифф — `TreeView.badge`); на `main` сценарий прошёл на грани (9,8 с, run
-  51056745204). Лечится как `inline-completion` ниже: расширить сценарий до 140 колонок.
 - [ ] `workbench.output.test.ts`, «Ctrl+S with focus in Output saves the tab instead of going to Save As»: вкладка
   осталась изменённой дольше таймаута `vi.waitFor` по умолчанию («expected true to be false») в initial test run
   локального мутационного гейта на загруженной машине. PR #1448, дифф — текст Output-канала, сохранения не касается;
@@ -246,6 +242,7 @@
   PR #1560, дифф — ссылки в inlay hints): похоже, узел прочитан до перекладки. Локально на той же ветке зелёный.
 - [ ] Сценарий `multi-root-typescript`: таймаут 60 с на ubuntu (тот же run 52045941077): в Add Folder to Workspace путь
   дописался к старому значению (`…/web//tmp/…/api/`), диалог остался открыт. Локально на той же ветке зелёный.
+  Повтор: run 52163218180 (PR #1568), первый проход.
   То же в `untitled-workspace` на windows (`…\web\C:\…\api\`, run 52125771156, PR #1566, дифф — чекбоксы в деревьях
   расширений); предыдущий прогон той же ветки зелёный.
 - [ ] Сценарий `linked-editing`: `waitUntil(screen text predicate) timed out after 10000ms` на ubuntu (run 41933177040,

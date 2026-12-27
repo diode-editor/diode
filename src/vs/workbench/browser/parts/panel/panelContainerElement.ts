@@ -319,14 +319,10 @@ export class PanelContainerElement extends TUIElement {
             }
             const badge = tabBadge(view);
             if (badge === "") continue;
-            const badgeStart = segment.end - badge.length;
-            context.drawText(
-                badgeStart,
-                this.tabRow,
-                badge,
-                { fg: this.styleVar("badge.foreground"), bg: this.styleVar("badge.background") },
-                { maxWidth: Math.min(badge.length, width - badgeStart) },
-            );
+            context.drawText(segment.end - badge.length, this.tabRow, badge, {
+                fg: this.styleVar("badge.foreground"),
+                bg: this.styleVar("badge.background"),
+            });
         }
 
         // Controls are drawn after the tabs so they win the shared row.

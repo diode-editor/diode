@@ -696,4 +696,21 @@ describe("registerExtensionMenus — editor/title and command icons", () => {
         );
         expect(icons(menus, MenuId.ViewTitle)).toEqual({ "ext.accept": "" });
     });
+
+    it("a second declaration without a drawable icon keeps the first one's", () => {
+        const { menus, commands } = makeRegistry();
+        commands.register("ext.accept", () => undefined, "Accept");
+        const accept = { command: "ext.accept", title: "Accept" };
+        registerExtensionMenus(
+            [
+                extension("pub.owner", { commands: [{ ...accept, icon: "$(check)" }] }),
+                extension("pub.user", {
+                    commands: [{ ...accept, icon: "media/accept.svg" }],
+                    menus: { "view/title": [{ command: "ext.accept", group: "navigation" }] },
+                }),
+            ],
+            menus,
+        );
+        expect(icons(menus, MenuId.ViewTitle)).toEqual({ "ext.accept": "" });
+    });
 });

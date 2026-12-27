@@ -19,7 +19,8 @@ export default defineScenario({
         "inlineGhost.responseDelay": 50,
     },
     open: [repoRoot, sampleFile],
-    cols: 100,
+    // Wide enough for the whole status bar: the last wait reads "Ln, Col", which a narrow bar hides first.
+    cols: 140,
     rows: 24,
     // The extension host subprocess is flaky on Windows.
     skipOn: ["win32"],

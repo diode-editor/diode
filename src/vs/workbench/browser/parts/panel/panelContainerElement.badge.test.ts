@@ -31,6 +31,16 @@ describe("PanelContainerElement — badge", () => {
         expect(tabRow(panel)).toBe("  OUT  RUN            × ");
     });
 
+    it("the same count again asks for no redraw", () => {
+        const panel = twoTabs();
+        panel.setViewBadge("a", "3");
+        tabRow(panel);
+        panel.setViewBadge("a", "3");
+        expect(panel.isLayoutDirty).toBe(false);
+        panel.setViewBadge("a", "4");
+        expect(panel.isLayoutDirty).toBe(true);
+    });
+
     it("only the count's cells have the badge colors", () => {
         const panel = twoTabs();
         panel.setViewBadge("a", "3");

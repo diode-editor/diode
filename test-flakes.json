@@ -53,15 +53,6 @@
             "note": "afterEach: AppTestHarness's rmSync of the user data directory failed with ENOTEMPTY under coverage on CI (run 51256065831, PR #1482, whose diff is text search over several folders); green in the previous run of the PR"
         },
         {
-            "file": "e2e/scenarios/inlineSuggestSettings.scenario.ts",
-            "test": "inline-suggest-settings",
-            "action": "retry",
-            "platforms": [
-                "linux"
-            ],
-            "note": "waitUntil(Col 43) timed out after 5000ms in both e2e passes on ubuntu (run 51061313353, PR #1475, whose diff is folder settings): at 100 columns the status bar hides Ln, Col while the TypeScript progress is shown; main passed at the edge, 9.8 s (run 51056745204)"
-        },
-        {
             "file": "src/vs/workbench/services/extensions/node/extensionHost.textDocumentContent.test.ts",
             "test": "ExtensionHost — content providers for non-disk resources (subprocess) > declares a scheme and serves content through a reverse request",
             "action": "retry",
