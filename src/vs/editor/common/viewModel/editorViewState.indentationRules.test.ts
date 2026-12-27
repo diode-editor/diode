@@ -180,10 +180,7 @@ describe("EditorViewState.insertNewLine — indentationRules, upstream cases", (
 });
 
 describe("EditorViewState.insertNewLine — tokens", () => {
-    const quotedAsString = new WordTokenizer([
-        { regex: /"[^"]*"/, token: "string" },
-        { regex: /[^"]+/, token: "source" },
-    ]);
+    const wordTokenizer = new WordTokenizer();
     const rules: IndentationRule = { increaseIndentPattern: /\{[^}]*$/, decreaseIndentPattern: /^\s*\}/ };
     const language: IResolvedLanguageConfiguration = {
         ...languageWith(rules),
@@ -195,7 +192,7 @@ describe("EditorViewState.insertNewLine — tokens", () => {
         const document = new TextDocument(text);
         const view = new EditorViewState(document, [createCursorSelection(0, text.length)]);
         view.detectIndentation = false;
-        const store = new DocumentTokenStore(document, quotedAsString);
+        const store = new DocumentTokenStore(document, wordTokenizer);
         view.tokenStore = store;
         view.insertNewLine(config);
         store.dispose();
