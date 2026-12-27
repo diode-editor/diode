@@ -20,6 +20,10 @@ export const baseColors = {
         defaults: { dark: "#767676", light: "#ACACAC" },
         description: "Overall foreground for disabled elements. This color is only used if not overridden.",
     },
+    "icon.foreground": {
+        defaults: { dark: "#C5C5C5", light: "#424242" },
+        description: "The default color for icons in the workbench.",
+    },
     "sash.hoverBorder": {
         defaults: { dark: "#007FD4", light: "#0090F1" },
         description: "The hover border color for draggable sashes.",

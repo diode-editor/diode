@@ -40,6 +40,7 @@ function treeSource(): IExtensionTreeDataSource {
         setVisible: () => undefined,
         setExpanded: () => undefined,
         setSelection: () => undefined,
+        setCheckboxState: () => undefined,
     };
 }
 
@@ -75,7 +76,10 @@ function setup() {
         notifyError: () => undefined,
         logger: undefined,
     });
-    adapter.register({ viewId: "clangd.ast", showCollapseAll: false, canSelectMany: false }, treeSource());
+    adapter.register(
+        { viewId: "clangd.ast", showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+        treeSource(),
+    );
     const app = TestApp.createWithContent(h.root("explorer"), new Size(40, 12));
     new SetContextCommandContribution(h.commands, h.contextKeys);
     const frame = (): string => {

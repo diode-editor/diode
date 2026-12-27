@@ -708,7 +708,7 @@ describe("ExtensionTreeView — message, reveal, replacement", () => {
         await f.settle();
         const second = fakeSource({});
         second.fail = new Error("not ready");
-        f.tree.setSource(second, { canSelectMany: false });
+        f.tree.setSource(second, { canSelectMany: false, manageCheckboxStateManually: false });
         await f.settle();
         expect(f.lines()).toEqual(["   alpha"]);
     });
@@ -820,7 +820,7 @@ describe("ExtensionTreeView — message, reveal, replacement", () => {
         const f = mount(slowSource());
         f.tree.setVisible(true);
         await f.settle();
-        f.tree.setSource(slowSource(), { canSelectMany: false });
+        f.tree.setSource(slowSource(), { canSelectMany: false, manageCheckboxStateManually: false });
         await f.settle();
         expect(pending).toHaveLength(2);
         const [releaseOld, releaseNew] = pending;
@@ -844,7 +844,7 @@ describe("ExtensionTreeView — message, reveal, replacement", () => {
         await f.settle();
 
         const fresh = fakeSource({ "": [item("n", "new provider")] });
-        f.tree.setSource(fresh, { canSelectMany: false });
+        f.tree.setSource(fresh, { canSelectMany: false, manageCheckboxStateManually: false });
         await f.settle();
         release([item("o", "old provider")]);
         await f.settle();
@@ -856,7 +856,7 @@ describe("ExtensionTreeView — message, reveal, replacement", () => {
         const first = fakeSource({ "": [item("a", "alpha")] });
         const f = mount(first);
         const second = fakeSource({ "": [item("b", "beta")] });
-        f.tree.setSource(second, { canSelectMany: true });
+        f.tree.setSource(second, { canSelectMany: true, manageCheckboxStateManually: false });
         await f.settle();
         expect(second.requests).toEqual([]);
         expect(second.visibility).toEqual([]);

@@ -6,9 +6,13 @@ import type { ILogger } from "../vs/platform/log/common/iLogger.ts";
 import { computeThemeVars } from "../vs/platform/theme/browser/themeStyleVars.ts";
 import { NERD_FONT_ICONS } from "../vs/platform/theme/common/productIconService.ts";
 import { WorkbenchTheme } from "../vs/platform/theme/common/workbenchTheme.ts";
-import { ExtensionTreeView, type IExtensionTreeViewHost } from "../vs/workbench/api/browser/extensionTreeView.ts";
+import {
+    ExtensionTreeView,
+    type IExtensionTreeViewHost,
+    type IExtensionTreeViewOptions,
+} from "../vs/workbench/api/browser/extensionTreeView.ts";
 import type { IExtensionTreeDataSource } from "../vs/workbench/api/common/iExtensionTreeViewsSink.ts";
-import type { IWireTreeItem } from "../vs/workbench/api/common/treeViewWireTypes.ts";
+import type { IWireTreeItem, IWireTreeItemCheckboxUpdate } from "../vs/workbench/api/common/treeViewWireTypes.ts";
 import { darkPlusTheme } from "../vs/workbench/services/themes/common/themes/darkPlus.ts";
 
 import { TestApp } from "./TestApp.ts";
@@ -26,6 +30,7 @@ export interface IFakeSource extends IExtensionTreeDataSource {
     readonly visibility: boolean[];
     readonly expansions: [string, boolean][];
     readonly selections: [readonly string[], string | undefined][];
+    readonly checkboxes: (readonly IWireTreeItemCheckboxUpdate[])[];
     fail: Error | null;
     commandError: Error | null;
 }
@@ -38,6 +43,7 @@ export function fakeSource(children: Record<string, readonly IWireTreeItem[]>): 
         visibility: [],
         expansions: [],
         selections: [],
+        checkboxes: [],
         fail: null,
         commandError: null,
         getChildren: (parentHandle) => {
@@ -58,6 +64,9 @@ export function fakeSource(children: Record<string, readonly IWireTreeItem[]>): 
         setSelection: (handles, focused) => {
             source.selections.push([handles, focused]);
         },
+        setCheckboxState: (items) => {
+            source.checkboxes.push(items);
+        },
     };
     return source;
 }
@@ -73,7 +82,7 @@ export interface IFixture {
 
 export function mount(
     source: IExtensionTreeDataSource,
-    options: { canSelectMany?: boolean; width?: number; host?: Partial<IExtensionTreeViewHost> } = {},
+    options: Partial<IExtensionTreeViewOptions> & { width?: number; host?: Partial<IExtensionTreeViewHost> } = {},
 ): IFixture {
     const errors: string[] = [];
     const logged: string[] = [];
@@ -81,7 +90,10 @@ export function mount(
     const tree = new ExtensionTreeView(
         "test.view",
         source,
-        { canSelectMany: options.canSelectMany ?? false },
+        {
+            canSelectMany: options.canSelectMany ?? false,
+            manageCheckboxStateManually: options.manageCheckboxStateManually ?? false,
+        },
         {
             openOnSingleClick: vi.fn().mockReturnValue(true),
             expandOnRowClick: () => true,

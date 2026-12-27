@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1560 |
+| ok | 1567 |
 | A | 4 |
-| B | 83 |
+| B | 76 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 315 |
+| test | 319 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -85,8 +85,6 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `LanguageModelToolResultPart` | C | 7 | 35,981,212 | needs a chat surface and a model backend |
 | `BranchCoverage` | C | 4 | 33,009,818 | coverage is not shown: no coverage view or gutter |
 | `DeclarationCoverage` | C | 4 | 33,009,818 | coverage is not shown: no coverage view or gutter |
-| `TreeItemCheckboxState.Checked` | B | 4 | 32,645,593 | checkboxes are not supported |
-| `TreeItemCheckboxState.Unchecked` | B | 4 | 32,645,593 | checkboxes are not supported |
 | `window.onDidChangeActiveNotebookEditor` | X | 7 | 32,071,912 | notebook |
 | `LanguageModelChatToolMode.Auto` | C | 3 | 30,227,763 | needs a chat surface and a model backend |
 | `CommentMode.Editing` | C | 4 | 30,219,134 | needs the comments surface |
@@ -290,6 +288,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `vscjava.vscode-java-pack` | 0.31.2 | 24,592,110 |  | 60 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `Vue.volar` | 3.3.14 | 11,432,586 |  | 185 | 3 | 0 | 0 | 2 | 1 | 8 |
 | `jlcodes.antigravity-cockpit` | 2.1.53 | 5,079,015 |  | 37 | 3 | 0 | 0 | 0 | 3 | 0 |
+| `ms-vscode.js-debug` | 1.140.1 | 3,262,448 | yes | 101 | 3 | 2 | 0 | 0 | 1 | 0 |
 | `ms-vscode.live-server` | 0.4.20 | 2,326,741 |  | 47 | 3 | 1 | 0 | 0 | 2 | 0 |
 | `amazonwebservices.amazon-q-vscode` | 2.10.0 | 2,310,695 |  | 252 | 3 | 1 | 0 | 0 | 2 | 8 |
 | `ms-dotnettools.vscode-dotnet-runtime` | 3.2.0 | 2,214,078 |  | 29 | 3 | 0 | 0 | 3 | 0 | 0 |
@@ -309,7 +308,6 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `mongodb.mongodb-vscode` | 1.18.3 | 514,183 |  | 215 | 4 | 1 | 0 | 2 | 1 | 9 |
 | `vscjava.vscode-java-test` | 0.47.0 | 28,740,156 |  | 101 | 5 | 0 | 0 | 5 | 0 | 0 |
 | `ms-toolsai.vscode-jupyter-slideshow` | 0.1.6 | 9,310,259 |  | 15 | 5 | 0 | 0 | 0 | 5 | 0 |
-| `ms-vscode.js-debug` | 1.140.1 | 3,262,448 | yes | 101 | 5 | 2 | 2 | 0 | 1 | 0 |
 | `cweijan.vscode-office` | 4.2.3 | 2,415,441 |  | 107 | 5 | 0 | 0 | 2 | 3 | 0 |
 | `Continue.continue` | 2.1.0 | 1,798,670 |  | 102 | 5 | 0 | 0 | 0 | 5 | 0 |
 | `coderabbit.coderabbit-vscode` | 0.26.2 | 904,406 |  | 75 | 5 | 0 | 0 | 4 | 1 | 0 |
@@ -335,8 +333,8 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `Oracle.oracle-java` | 27.0.1 | 898,572 |  | 231 | 11 | 0 | 0 | 0 | 11 | 8 |
 | `saoudrizwan.claude-dev` | 4.1.26 | 7,463,060 |  | 86 | 12 | 0 | 0 | 10 | 2 | 0 |
 | `Dart-Code.dart-code` | 3.147.20261109 | 6,283,229 |  | 266 | 12 | 1 | 0 | 9 | 2 | 9 |
+| `GitLab.gitlab-workflow` | 7.7.1 | 3,091,208 |  | 253 | 13 | 2 | 0 | 7 | 4 | 9 |
 | `posit.shiny` | 1.5.1 | 3,233,865 |  | 62 | 14 | 0 | 0 | 14 | 0 | 0 |
-| `GitLab.gitlab-workflow` | 7.7.1 | 3,091,208 |  | 253 | 15 | 2 | 2 | 7 | 4 | 9 |
 | `Anthropic.claude-code` | 2.1.327 | 67,710,897 | yes | 110 | 16 | 1 | 0 | 4 | 11 | 0 |
 | `ms-python.python` | 2026.4.0 | 62,908,918 |  | 282 | 16 | 1 | 0 | 8 | 7 | 9 |
 | `kilocode.kilo-code` | 7.8.30 | 4,823,564 |  | 124 | 17 | 0 | 0 | 0 | 17 | 0 |
@@ -344,10 +342,10 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `malloydata.malloy-vscode` | 0.3.1794611227 | 676,595 |  | 206 | 17 | 0 | 0 | 0 | 17 | 9 |
 | `cweijan.vscode-database-client2` | 9.0.2 | 566,811 |  | 140 | 17 | 1 | 0 | 6 | 10 | 0 |
 | `MermaidChart.vscode-mermaid-chart` | 2.8.3 | 2,145,632 |  | 111 | 20 | 1 | 0 | 17 | 2 | 0 |
+| `GitHub.vscode-pull-request-github` | 0.174.0 | 6,761,099 |  | 147 | 24 | 3 | 1 | 13 | 7 | 0 |
 | `amazonwebservices.aws-toolkit-vscode` | 4.19.0 | 3,996,764 |  | 286 | 24 | 2 | 0 | 0 | 22 | 8 |
-| `GitHub.vscode-pull-request-github` | 0.174.0 | 6,761,099 |  | 147 | 26 | 3 | 3 | 13 | 7 | 0 |
 | `REditorSupport.r` | 3.5.20261116 | 2,352,863 |  | 265 | 26 | 0 | 0 | 0 | 26 | 9 |
-| `eamodio.gitlens` | 2026.11.180409 | 19,530,838 |  | 217 | 30 | 3 | 2 | 17 | 8 | 0 |
+| `eamodio.gitlens` | 2026.11.180409 | 19,530,838 |  | 217 | 28 | 3 | 0 | 17 | 8 | 0 |
 | `ms-toolsai.jupyter` | 2025.9.1 | 11,619,036 |  | 268 | 30 | 0 | 0 | 4 | 26 | 8 |
 
 ## Bundles without a visible API
@@ -2341,7 +2339,7 @@ Proposed API or a false hit: class X when real.
 | `ThemeIcon.File` | ok | yes | 11 | 105,152,899 |  |
 | `ThemeIcon.Folder` | ok | yes | 14 | 104,229,627 |  |
 | `ThemeIcon.id` | ok |  | 0 | 0 |  |
-| `TreeCheckboxChangeEvent.items` | B |  | 0 | 0 |  |
+| `TreeCheckboxChangeEvent.items` | ok |  | 0 | 0 |  |
 | `TreeDataProvider.getChildren` | ok |  | 0 | 0 |  |
 | `TreeDataProvider.getParent` | ok |  | 0 | 0 |  |
 | `TreeDataProvider.getTreeItem` | ok |  | 0 | 0 |  |
@@ -2353,7 +2351,7 @@ Proposed API or a false hit: class X when real.
 | `TreeDragAndDropController.handleDrop` | C |  | 0 | 0 |  |
 | `TreeItem` | ok | yes | 59 | 411,721,919 |  |
 | `TreeItem.accessibilityInformation` | B |  | 0 | 0 |  |
-| `TreeItem.checkboxState` | B |  | 0 | 0 |  |
+| `TreeItem.checkboxState` | ok | yes | 0 | 0 |  |
 | `TreeItem.collapsibleState` | ok |  | 0 | 0 |  |
 | `TreeItem.command` | ok |  | 0 | 0 |  |
 | `TreeItem.contextValue` | ok |  | 0 | 0 |  |
@@ -2363,9 +2361,9 @@ Proposed API or a false hit: class X when real.
 | `TreeItem.label` | ok |  | 0 | 0 |  |
 | `TreeItem.resourceUri` | ok |  | 0 | 0 |  |
 | `TreeItem.tooltip` | B |  | 0 | 0 |  |
-| `TreeItemCheckboxState` | B |  | 0 | 0 |  |
-| `TreeItemCheckboxState.Checked` | B |  | 4 | 32,645,593 |  |
-| `TreeItemCheckboxState.Unchecked` | B |  | 4 | 32,645,593 |  |
+| `TreeItemCheckboxState` | ok | yes | 0 | 0 |  |
+| `TreeItemCheckboxState.Checked` | ok |  | 4 | 32,645,593 |  |
+| `TreeItemCheckboxState.Unchecked` | ok |  | 4 | 32,645,593 |  |
 | `TreeItemCollapsibleState` | ok |  | 2 | 5,444,071 |  |
 | `TreeItemCollapsibleState.Collapsed` | ok |  | 44 | 378,964,088 |  |
 | `TreeItemCollapsibleState.Expanded` | ok |  | 40 | 276,305,605 |  |
@@ -2375,7 +2373,7 @@ Proposed API or a false hit: class X when real.
 | `TreeView.badge` | B |  | 0 | 0 |  |
 | `TreeView.description` | ok |  | 0 | 0 |  |
 | `TreeView.message` | ok |  | 0 | 0 |  |
-| `TreeView.onDidChangeCheckboxState` | B |  | 0 | 0 |  |
+| `TreeView.onDidChangeCheckboxState` | ok | yes | 0 | 0 |  |
 | `TreeView.onDidChangeSelection` | ok |  | 0 | 0 |  |
 | `TreeView.onDidChangeVisibility` | ok |  | 0 | 0 |  |
 | `TreeView.onDidCollapseElement` | ok |  | 0 | 0 |  |
@@ -2387,7 +2385,7 @@ Proposed API or a false hit: class X when real.
 | `TreeViewExpansionEvent.element` | ok |  | 0 | 0 |  |
 | `TreeViewOptions.canSelectMany` | ok |  | 0 | 0 |  |
 | `TreeViewOptions.dragAndDropController` | C |  | 0 | 0 |  |
-| `TreeViewOptions.manageCheckboxStateManually` | B |  | 0 | 0 |  |
+| `TreeViewOptions.manageCheckboxStateManually` | ok | yes | 0 | 0 |  |
 | `TreeViewOptions.showCollapseAll` | ok |  | 0 | 0 |  |
 | `TreeViewOptions.treeDataProvider` | ok |  | 0 | 0 |  |
 | `TreeViewSelectionChangeEvent.selection` | ok |  | 0 | 0 |  |

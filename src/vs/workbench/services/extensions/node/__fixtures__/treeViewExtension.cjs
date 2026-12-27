@@ -24,6 +24,7 @@ exports.activate = function activate(context) {
     let roots = [new Target("//app", [new Target("//app:main"), new Target("//app:test")]), new Target("//lib")];
     roots[1].id = "lib";
     roots[1].description = "library";
+    roots[1].checkboxState = vscode.TreeItemCheckboxState.Unchecked;
     roots[0].children[0].command = { command: "test.tree.run", title: "Run", arguments: [roots[0].children[0]] };
     const runs = [];
     const events = [];
@@ -58,6 +59,11 @@ exports.activate = function activate(context) {
                     })
                     .join(","),
         );
+    });
+    view.onDidChangeCheckboxState(function (e) {
+        for (const [target, state] of e.items) {
+            events.push("checkbox:" + target.label + "=" + state + "/" + target.checkboxState);
+        }
     });
     context.subscriptions.push(view);
 

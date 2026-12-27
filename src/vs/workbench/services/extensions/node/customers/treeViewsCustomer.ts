@@ -96,5 +96,8 @@ function dataSource(rpc: HostRpc, viewId: string): IExtensionTreeDataSource {
         setSelection: (handles, focusedHandle) => {
             rpc.notify("treeView.setSelection", { viewId, handles, focusedHandle });
         },
+        setCheckboxState: (items) => {
+            rpc.notify("treeView.setCheckboxState", { viewId, items });
+        },
     };
 }

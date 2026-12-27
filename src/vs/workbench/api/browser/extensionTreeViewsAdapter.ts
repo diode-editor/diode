@@ -150,10 +150,9 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
 
     public register(registration: IWireTreeViewRegistration, source: IExtensionTreeDataSource): void {
         const { viewId } = registration;
-        const options = { canSelectMany: registration.canSelectMany };
         const known = this.trees.get(viewId);
         if (known !== undefined) {
-            known.tree.setSource(source, options);
+            known.tree.setSource(source, registration);
             return;
         }
         if (this.services.views.getViewContainerByViewId(viewId) === null && !this.isContributed(viewId)) {
@@ -162,7 +161,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
                 `tree view "${viewId}"${owner}: no view with this id is contributed (contributes.views), the tree is not shown`,
             );
         }
-        const tree = new ExtensionTreeView(viewId, source, options, this.host);
+        const tree = new ExtensionTreeView(viewId, source, registration, this.host);
         const store = new DisposableStore();
         store.add(tree);
         if (registration.showCollapseAll) store.add(this.registerCollapseAll(tree));
