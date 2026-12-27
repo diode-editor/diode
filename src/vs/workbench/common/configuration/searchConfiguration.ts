@@ -40,6 +40,14 @@ export const searchConfiguration = {
             description:
                 "Controls whether to use `.gitignore` and `.ignore` files in parent directories when searching for files. Requires `#search.useIgnoreFiles#` to be enabled.",
         },
+        // Verbatim from upstream. So far only `workspace.findFiles` reads it: Quick Open, the Search view and
+        // `workspaceContains:` never follow symlinks.
+        "search.followSymlinks": {
+            scope: "resource",
+            type: "boolean",
+            default: true,
+            description: "Controls whether to follow symlinks while searching.",
+        },
         // Verbatim from upstream (`search.contribution.ts`); window scope, as there.
         "search.quickOpen.includeSymbols": {
             scope: "window",

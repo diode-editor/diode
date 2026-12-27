@@ -264,6 +264,10 @@ gitignore. Действуют на оба поиска: индекс Quick Open 
 `--no-ignore-global`, плюс всегда `--no-require-git` и `--no-config`, как у
 эталона). Чтение — `readUseIgnoreFiles` в `excludeSettings.ts`.
 
+`search.followSymlinks` (дефолт `true`, как у эталона) пока действует только на
+`workspace.findFiles` расширений. Quick Open, поиск по содержимому и `workspaceContains:`
+по симлинкам не ходят независимо от настройки — отступление от эталона.
+
 Для Quick Open шаблоны exclude-настроек якорятся к корню (`anchorRgGlob`, как
 `anchorGlob` эталона): у rg шаблон без `/` действует на любой глубине, а у нас
 `out` — только `<корень>/out`. Поиск по содержимому пока передаёт шаблоны как

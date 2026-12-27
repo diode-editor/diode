@@ -64,6 +64,8 @@ export function writeFakeRipgrep(options: IFakeRipgrepOptions = {}): IFakeRipgre
         lastCwd: () => read("cwd").trimEnd(),
         lastArgs: () => read("args").split("\n").slice(0, -1),
         dispose: () => {
+            // Killing it is what the tests check: a failed one must not leave the sleeper behind.
+            for (const pid of pids()) if (isProcessAlive(pid)) process.kill(pid, "SIGKILL");
             rmSync(dir, { recursive: true, force: true });
         },
     };

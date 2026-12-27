@@ -77,6 +77,11 @@ export const SEARCH_IGNORE_FILES_SETTINGS = [
     SEARCH_USE_GLOBAL_IGNORE_FILES_SETTING,
 ] as const;
 
+/** `search.followSymlinks`: on unless explicitly `false`, as upstream's default. */
+export function readFollowSymlinks(config: IExcludeConfigReader): boolean {
+    return config.get("search.followSymlinks") !== false;
+}
+
 /**
  * Same shape as upstream's `folderOpt.useIgnoreFiles` (`ripgrepTextSearchEngine.ts`). `parent` and
  * `global` mean nothing without `local`.

@@ -230,6 +230,19 @@ describe("workspace.findFiles — exclude", () => {
     });
 });
 
+describe.skipIf(process.platform === "win32")("workspace.findFiles — search.followSymlinks", () => {
+    it("[api:workspace.findFiles] symlinked folders are searched by default, not with the setting off", async () => {
+        const root = layout(path.join(tmpRoot, "ws"), { "pom.xml": "" });
+        fs.symlinkSync(layout(path.join(tmpRoot, "shared"), { "pom.xml": "" }), path.join(root, "link"));
+
+        const byDefault = await makeWorkspace([root]).findFiles("**/pom.xml");
+        expect(relative(root, byDefault)).toEqual([path.join("link", "pom.xml"), "pom.xml"]);
+
+        const off = await makeWorkspace([root], { search: { followSymlinks: false } }).findFiles("**/pom.xml");
+        expect(relative(root, off)).toEqual(["pom.xml"]);
+    });
+});
+
 describe("workspace.findFiles — maxResults and cancellation", () => {
     it("maxResults counts across all folders together", async () => {
         const a = layout(path.join(tmpRoot, "a"), { "pom.xml": "" });

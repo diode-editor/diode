@@ -7,7 +7,7 @@ import type * as vscode from "vscode";
 
 import { describeRejection } from "../../../../base/common/describeRejection.ts";
 import { isSigPipeError, setUnexpectedErrorHandler } from "../../../../base/common/errors.ts";
-import type { IDisposable } from "../../../../base/common/lifecycle.ts";
+import { DisposableStore, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { importModule } from "../../../../base/node/importModule.ts";
 import { installLegacyStreamResumeShim } from "../../../../base/node/legacyStreamResumeShim.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
@@ -114,6 +114,11 @@ export function runExtensionHostSubprocess(): void {
     const channel = new IpcMessageChannel(process as unknown as IIpcEndpoint, logger);
     const rpc: SubprocessRpc = new RpcEndpoint(channel, logger);
 
+    // An rg that outlives the host would walk a huge folder to the end for nobody.
+    const searches = new DisposableStore();
+    process.once("exit", () => {
+        searches.dispose();
+    });
     const {
         configStore,
         extensionExports,
@@ -121,9 +126,8 @@ export function runExtensionHostSubprocess(): void {
         environmentVariableCollections,
         paths,
         extensions: catalog,
-    } = installVscodeStub(rpc, logger);
-    // Lives as long as the process: nothing to unregister on the way out.
-    registerExtHostFileSearch(rpc);
+    } = installVscodeStub(rpc, logger, searches);
+    searches.add(registerExtHostFileSearch(rpc));
 
     const extensions = new Map<string, ActivatedExtension>();
 
@@ -367,6 +371,7 @@ const VSCODE_GLOBAL_KEY = Symbol.for(VSCODE_GLOBAL_KEY_NAME);
 function installVscodeStub(
     rpc: SubprocessRpc,
     logger: ILogger,
+    searches: DisposableStore,
 ): IDisposable & {
     configStore: WorkspaceConfigStore;
     extensionExports: Map<string, unknown>;
@@ -375,7 +380,7 @@ function installVscodeStub(
     paths: ExtensionPaths;
     extensions: typeof vscode.extensions;
 } {
-    const host = buildVscodeNamespace(rpc, createNodeExtHostDisk(), createNodeDebugAdapter);
+    const host = buildVscodeNamespace(rpc, createNodeExtHostDisk({ logger, searches }), createNodeDebugAdapter);
     const { configStore, extensionExports, secrets, environmentVariableCollections } = host;
     // Shared namespace: the overlay doesn't override `extensions`.
     const extensions = host.namespace.extensions;

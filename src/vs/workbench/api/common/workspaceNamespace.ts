@@ -2,6 +2,7 @@ import * as nodePath from "node:path";
 
 import type * as vscode from "vscode";
 
+import { CancellationTokenNone } from "../../../base/common/cancellation.ts";
 import { toDisposable } from "../../../base/common/lifecycle.ts";
 import { UriUtils } from "../../../base/common/uri.ts";
 import { detectEndOfLine, EndOfLine as CoreEndOfLine } from "../../../editor/common/core/endOfLine.ts";
@@ -12,6 +13,7 @@ import { findWorkspaceFolder } from "../../../platform/workspace/common/workspac
 import {
     excludeReaderFor,
     filesExcludeGlobs,
+    readFollowSymlinks,
     watcherExcludeGlobs,
 } from "../../common/configuration/excludeSettings.ts";
 import {
@@ -32,7 +34,6 @@ import {
     SubprocessFileSystemWatchers,
     watchProviderFiles,
 } from "./fileWatcherNamespace.ts";
-import { findFiles as walkForFiles } from "./findFiles.ts";
 import { SubprocessTextDocumentContentProviders } from "./subprocessTextDocumentContentProviders.ts";
 import type { IVscodeHostContext } from "./vscodeHostContext.ts";
 import {
@@ -919,7 +920,10 @@ export function createWorkspace(
             // check for this.
             return resolved === null ? fsWatchers.createInert(flags) : fsWatchers.create(resolved, flags);
         },
-        /** Our own traversal in the subprocess, not the core's ripgrep as upstream — see `findFiles.ts` for why. */
+        /**
+         * In the subprocess, without RPC: upstream asks the core, which runs rg in the extension host as well
+         * (`ExtHostSearch`).
+         */
         findFiles: async (
             include: vscode.GlobPattern,
             exclude?: vscode.GlobPattern | null,
@@ -929,19 +933,18 @@ export function createWorkspace(
             // By path: nested folders find the same file.
             const results = new Map<string, Uri>();
             const limit = maxResults ?? Number.POSITIVE_INFINITY;
-            const isCancelled = (): boolean => token?.isCancellationRequested === true;
-            // Cancellation and a zero limit are not handled separately: the traversal returns an empty list for them.
+            // Cancellation and a zero limit are not handled separately: the search returns an empty list for them.
             for (const resolved of findFilesBases(include, workspaceFolders())) {
-                const relativePaths = await walkForFiles(
-                    ctx.disk.findFilesScanner,
+                const relativePaths = await ctx.disk.findFiles(
                     {
                         base: resolved.base,
                         include: resolved.pattern,
                         excludes: findFilesExcludes(exclude, resolved.base, configStore),
                         // Not the remainder: some of these may be found already.
                         maxResults: limit,
+                        followSymlinks: readFollowSymlinks(excludeReaderFor(configStore, Uri.file(resolved.base))),
                     },
-                    { isCancelled },
+                    token ?? CancellationTokenNone,
                 );
                 for (const relativePath of relativePaths) {
                     const absolutePath = nodePath.join(resolved.base, relativePath);

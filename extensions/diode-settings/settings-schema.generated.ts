@@ -1412,6 +1412,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Glob patterns to exclude from search, in addition to files.exclude. Matched relative to the folder.",
     },
     {
+        key: "search.followSymlinks",
+        type: "boolean",
+        default: true,
+        description: "Controls whether to follow symlinks while searching.",
+    },
+    {
         key: "search.quickOpen.history.filterSortOrder",
         type: "string",
         default: "default",
