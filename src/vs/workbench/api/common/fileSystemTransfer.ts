@@ -140,15 +140,6 @@ function isInside(resource: vscode.Uri, candidate: vscode.Uri): boolean {
     return resource.path.startsWith(prefix);
 }
 
-async function exists(backend: IFileSystemBackend, uri: vscode.Uri): Promise<boolean> {
-    try {
-        await backend.stat(uri);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
 /**
  * Upstream `FileService.move`/`copy` → `doMoveCopy`: the checks and their texts in the same order.
  * One scheme means one backend: its own `rename`/`copy`; otherwise a walk, and a move deletes the source.
@@ -178,7 +169,15 @@ export async function transfer(
     if (sameBackend && !sameResource && isInside(comparableTarget, comparableSource)) {
         throw new FileSystemError(`Unable to move/copy when source '${s}' is parent of target '${d}'.`);
     }
-    if (!sameResource && (await exists(to, target))) {
+    let targetTaken = !sameResource;
+    if (targetTaken) {
+        try {
+            await to.stat(target);
+        } catch {
+            targetTaken = false;
+        }
+    }
+    if (targetTaken) {
         if (!overwrite) {
             throw FileSystemError.FileExists(
                 `Unable to move/copy '${s}' because target '${d}' already exists at destination.`,

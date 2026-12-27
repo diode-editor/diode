@@ -95,6 +95,12 @@ describe("workspace.fs on a case-insensitive provider [api:workspace.fs] [api:wo
         expect(mem.read("/a.txt")).toBe("two");
     });
 
+    it("[api:FileSystem.copy] ß and ss are two names: paths compare lowercased, as upstream, not uppercased", async () => {
+        mem.seed("/straße.txt");
+        await wfs.copy(m("/straße.txt"), m("/strasse.txt"));
+        expect(mem.read("/strasse.txt")).toBe("</straße.txt>");
+    });
+
     it("[api:FileSystem.copy] between two schemes the case is not compared", async () => {
         const other = new MemFsProvider({ ignoreCase: true });
         providers.register("other", other);
