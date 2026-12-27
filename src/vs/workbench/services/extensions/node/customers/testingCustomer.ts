@@ -60,6 +60,9 @@ export class TestingCustomer implements IExtensionHostCustomer {
                 },
                 runTests: (requests, token) => rpc.request("testing.runControllerTests", { requests }, { token }),
                 cancelTestRun,
+                configureRunProfile: (profileId) => {
+                    rpc.notify("testing.configureRunProfile", { controllerId, profileId });
+                },
             });
         });
         on("testing.updateController", parseWireTestControllerPatch, (patch) => {

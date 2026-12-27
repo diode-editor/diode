@@ -37,6 +37,7 @@ function setup() {
             expandTest: () => Promise.resolve(),
             runTests: () => Promise.resolve([]),
             cancelTestRun: () => undefined,
+            configureRunProfile: () => undefined,
             refreshTests: (token) =>
                 new Promise<void>((resolve) => {
                     refreshes.push(id);

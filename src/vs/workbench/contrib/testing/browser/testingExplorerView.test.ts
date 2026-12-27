@@ -940,6 +940,7 @@ describe("TestingExplorerComponent — keys, progress and the mirror", () => {
                     refreshTests: () => Promise.resolve(),
                     runTests: () => Promise.resolve([]),
                     cancelTestRun: () => undefined,
+                    configureRunProfile: () => undefined,
                 });
             },
         });
@@ -1022,6 +1023,7 @@ describe("TestingExplorerComponent — keys, progress and the mirror", () => {
             refreshTests: () => Promise.resolve(),
             runTests: () => Promise.resolve([]),
             cancelTestRun: () => undefined,
+            configureRunProfile: () => undefined,
         });
         tests.publishDiff(vitestRoot());
         await vi.waitFor(() => {

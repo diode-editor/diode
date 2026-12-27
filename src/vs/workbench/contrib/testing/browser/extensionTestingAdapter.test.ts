@@ -11,6 +11,7 @@ function setup() {
         refreshTests: vi.fn(() => Promise.resolve()),
         runTests: vi.fn(() => Promise.resolve([])),
         cancelTestRun: vi.fn(),
+        configureRunProfile: vi.fn(),
     };
     return { ...services, proxy };
 }

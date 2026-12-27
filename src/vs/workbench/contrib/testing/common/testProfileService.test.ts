@@ -103,3 +103,20 @@ describe("TestProfileService", () => {
         expect(changes()).toBe(6);
     });
 });
+
+describe("TestProfileService — testing.hasConfigurableProfile", () => {
+    it("[api:TestRunProfile.configureHandler] holds while some profile of any controller has a configureHandler", () => {
+        const { contextKeys, service } = setup();
+        const key = () => contextKeys.get("testing.hasConfigurableProfile");
+        expect(key()).toBe(false);
+        service.addProfile(profile({ profileId: 1 }));
+        expect(key()).toBe(false);
+        service.addProfile(profile({ controllerId: "d", profileId: 2, hasConfigurationHandler: true }));
+        expect(key()).toBe(true);
+        service.updateProfile({ controllerId: "c", profileId: 1, update: { hasConfigurationHandler: true } });
+        service.removeProfile("d");
+        expect(key()).toBe(true);
+        service.updateProfile({ controllerId: "c", profileId: 1, update: { hasConfigurationHandler: false } });
+        expect(key()).toBe(false);
+    });
+});

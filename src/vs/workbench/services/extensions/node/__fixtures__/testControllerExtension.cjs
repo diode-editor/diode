@@ -82,6 +82,15 @@ exports.activate = function activate(context) {
             profiles[1].label = "Debug Everything";
             profiles[1].isDefault = true;
         }),
+        vscode.commands.registerCommand("test.testing.setConfigureHandler", function () {
+            profiles[1].configureHandler = function () {
+                events.push("configure");
+                throw new Error("configure exploded");
+            };
+        }),
+        vscode.commands.registerCommand("test.testing.dropConfigureHandler", function () {
+            profiles[1].configureHandler = undefined;
+        }),
         vscode.commands.registerCommand("test.testing.disposeRunProfile", function () {
             profiles[0].dispose();
         }),

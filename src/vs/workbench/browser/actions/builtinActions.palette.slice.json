@@ -396,6 +396,7 @@
     "testing.cancelRun",
     "testing.clearTestResults",
     "testing.collapseAll",
+    "testing.configureProfile",
     "testing.debug",
     "testing.debugAll",
     "testing.debugFailTests",

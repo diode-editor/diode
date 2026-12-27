@@ -149,6 +149,23 @@ describe("ExtensionHost — test controllers reach the TestService", () => {
         ]);
     });
 
+    it("[api:TestRunProfile.configureHandler] a handler set later reaches the core and is called from it; its error is an Output line", async () => {
+        const configurable = (): unknown => contextKeys.get("testing.hasConfigurableProfile");
+        expect(configurable()).toBe(false);
+        await harness.commandRegistry.execute("test.testing.setConfigureHandler");
+        await waitUntil("the configurable profile", () => configurable() === true);
+        const debug = profiles.getControllerProfiles(ROOT).find((p) => p.hasConfigurationHandler);
+        expect(debug?.label).toBe("Debug Tests");
+        tests.getTestController(ROOT)?.configureRunProfile(debug?.profileId ?? 0);
+        await waitForEvent("configure");
+        await waitUntil("the error line", () => output.length > 0);
+        expect(output).toEqual([
+            'extensions/error: Unhandled error in configureHandler of test controller "fixture": Error: configure exploded',
+        ]);
+        await harness.commandRegistry.execute("test.testing.dropConfigureHandler");
+        await waitUntil("the handler's removal", () => configurable() === false);
+    });
+
     it("[api:tests.createTestController] a disposed profile and a disposed controller leave the core", async () => {
         await harness.commandRegistry.execute("test.testing.disposeRunProfile");
         await waitUntil("the profile removal", () => contextKeys.get("testing.hasRunnableTests") === false);

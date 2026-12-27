@@ -32,6 +32,7 @@ function controller(id: string, overrides: Partial<ITestController> = {}): ITest
         refreshTests: () => Promise.resolve(),
         runTests: () => Promise.resolve([]),
         cancelTestRun: () => undefined,
+        configureRunProfile: () => undefined,
         ...overrides,
     };
 }

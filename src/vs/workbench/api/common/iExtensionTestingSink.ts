@@ -36,6 +36,8 @@ export interface IExtensionTestControllerProxy {
      * several of its controllers is cancelled once.
      */
     readonly cancelTestRun: (runId: string, taskId?: string) => void;
+    /** Upstream `configureRunProfile`: the extension's `configureHandler` of the profile. */
+    configureRunProfile(profileId: number): void;
 }
 
 /** Upstream `MainThreadTesting`; the messages are already parsed by the host. */
