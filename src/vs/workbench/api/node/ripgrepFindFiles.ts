@@ -19,7 +19,7 @@ export interface IRipgrepFindFilesOptions {
 }
 
 /** 1 is "no files", 2 is "some directories are unreadable", the rest is listed. */
-const RG_ANSWERED = [0, 1, 2];
+const RG_ANSWERED: readonly (number | null)[] = [0, 1, 2];
 
 /**
  * `rg --files`, as upstream (`ripgrepFileSearch.ts`): no cap on directories, only `maxResults` and the token stop
@@ -35,7 +35,8 @@ export function createRipgrepFindFiles(options: IRipgrepFindFilesOptions): IExtH
             return await searchWithRipgrep(options, request, limit, token);
         } catch (error) {
             // A spawn into a missing folder fails too, and there is nothing to report: it has no files.
-            if (!(await isDirectory(request.base))) return [];
+            const stats = await fs.stat(request.base).catch(() => undefined);
+            if (stats?.isDirectory() !== true) return [];
             options.logger.warn(`findFiles: ripgrep failed in ${request.base}, walking the folder: ${String(error)}`);
             return walkForFiles(options.scanner, request, token);
         }
@@ -79,7 +80,7 @@ async function searchWithRipgrep(
     guard.onDidEnd(({ code, signal, error }) => {
         if (error !== undefined) reject(error as Error);
         else if (globError !== undefined) reject(new Error(globError));
-        else if (code === null || !RG_ANSWERED.includes(code)) {
+        else if (!RG_ANSWERED.includes(code)) {
             reject(new Error(`rg ended with ${String(code ?? signal)}`));
         } else resolve(found);
     });
@@ -92,14 +93,5 @@ async function searchWithRipgrep(
         cancellation.dispose();
         // Kills rg: past the limit or a cancellation the rest of the walk is waste.
         searches.delete(guard);
-    }
-}
-
-async function isDirectory(fsPath: string): Promise<boolean> {
-    try {
-        return (await fs.stat(fsPath)).isDirectory();
-        // Stryker disable next-line BlockStatement: the only caller negates the answer, `undefined` reads the same as `false`
-    } catch {
-        return false;
     }
 }
