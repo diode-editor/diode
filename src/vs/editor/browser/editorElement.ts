@@ -496,14 +496,14 @@ export class EditorElement extends TUIElement implements IScrollable {
         if (this.insertionDataAt(x, y) !== data) this.setHoveredInsertion(null);
     }
 
-    private isActiveInsertion(insertion: IInlineInsertion): boolean {
-        return insertion.isLink === true && insertion.attachedData === this.hoveredInsertion?.data;
+    /** The hover of a link insertion, `null` for one the pointer is not on. */
+    private linkHoverOf(insertion: IInlineInsertion): IHoveredInsertion | null {
+        const hovered = this.hoveredInsertion;
+        return insertion.isLink === true && insertion.attachedData === hovered?.data ? hovered : null;
     }
 
     private updatePointerShape(): void {
-        const onLink =
-            this.hoveredInsertion?.ctrlKey === true &&
-            this.inlineInsertionsValue.some((insertion) => this.isActiveInsertion(insertion));
+        const onLink = this.inlineInsertionsValue.some((insertion) => this.linkHoverOf(insertion)?.ctrlKey === true);
         this.pointerShape = this.hoveredCodeLens !== null || onLink ? "pointer" : null;
     }
 
@@ -1641,12 +1641,12 @@ export class EditorElement extends TUIElement implements IScrollable {
     ): readonly IPaintTextLineInsertion[] {
         if (insertions === undefined) return NO_PAINT_INSERTIONS;
         return insertions.map((insertion) => {
-            const active = this.isActiveInsertion(insertion);
+            const hovered = this.linkHoverOf(insertion);
             return {
                 offset: insertion.offset,
                 length: insertion.text.length,
                 fg:
-                    active && this.hoveredInsertion?.ctrlKey === true
+                    hovered?.ctrlKey === true
                         ? this.styleVar("editorLink.activeForeground")
                         : this.insertionFg(insertion, editorFg),
                 // Composited once, here, like the line backgrounds: the frame paints a line in several passes.
@@ -1654,7 +1654,7 @@ export class EditorElement extends TUIElement implements IScrollable {
                 style:
                     (insertion.italic === true ? StyleFlags.Italic : StyleFlags.None) |
                     (insertion.dim === true ? StyleFlags.Dim : StyleFlags.None) |
-                    (active ? StyleFlags.Underline : StyleFlags.None) |
+                    (hovered !== null ? StyleFlags.Underline : StyleFlags.None) |
                     (insertion.style ?? StyleFlags.None),
             };
         });

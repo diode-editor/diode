@@ -37,6 +37,8 @@ describe("InlayHintLinksService", () => {
         const part = new RenderedInlayHintLabelPart(item, 0);
         expect(part.isLink).toBe(true);
         await item.resolve(CancellationTokenNone);
+        // A plain string label has no parts, not a part per character.
+        expect(part.part).toBeUndefined();
         clicked.fire(part);
         await Promise.resolve();
 
