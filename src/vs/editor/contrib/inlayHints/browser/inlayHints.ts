@@ -10,7 +10,7 @@ export class InlayHintItem {
 
     public constructor(
         private currentHint: InlayHint,
-        private readonly provider: InlayHintsProvider,
+        public readonly provider: InlayHintsProvider,
     ) {}
 
     /** As provided, or completed once {@link resolve} succeeded. */
@@ -36,12 +36,15 @@ export class InlayHintItem {
         const hint = this.currentHint;
         try {
             const resolved = await this.provider.resolveInlayHint?.(hint, token);
-            this.currentHint = {
-                ...hint,
-                label: resolved?.label ?? hint.label,
-                tooltip: resolved?.tooltip ?? hint.tooltip,
-                textEdits: resolved?.textEdits ?? hint.textEdits,
-            };
+            // The same object says there is nothing new to draw.
+            if (resolved) {
+                this.currentHint = {
+                    ...hint,
+                    label: resolved.label,
+                    tooltip: resolved.tooltip ?? hint.tooltip,
+                    textEdits: resolved.textEdits ?? hint.textEdits,
+                };
+            }
             this.isResolved = true;
         } catch (e) {
             if (!isCancellationError(e)) onUnexpectedError(e);

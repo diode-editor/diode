@@ -14,9 +14,9 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1557 |
+| ok | 1559 |
 | A | 4 |
-| B | 86 |
+| B | 84 |
 | C | 334 |
 | X | 234 |
 
@@ -1173,8 +1173,8 @@ Proposed API or a false hit: class X when real.
 | `InlayHintKind.Parameter` | ok | yes | 1 | 31,987,099 |  |
 | `InlayHintKind.Type` | ok | yes | 2 | 76,500,562 |  |
 | `InlayHintLabelPart` | ok | yes | 71 | 569,174,115 |  |
-| `InlayHintLabelPart.command` | B | yes | 0 | 0 |  |
-| `InlayHintLabelPart.location` | B | yes | 0 | 0 |  |
+| `InlayHintLabelPart.command` | ok | yes | 0 | 0 |  |
+| `InlayHintLabelPart.location` | ok | yes | 0 | 0 |  |
 | `InlayHintLabelPart.tooltip` | B | yes | 0 | 0 |  |
 | `InlayHintLabelPart.value` | ok | yes | 0 | 0 |  |
 | `InlayHintsProvider.onDidChangeInlayHints` | ok | yes | 0 | 0 |  |

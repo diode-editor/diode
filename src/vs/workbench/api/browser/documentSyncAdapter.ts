@@ -59,6 +59,10 @@ export function openDocumentModels(group: IEditorService): Set<BaseTextEditorMod
     return models;
 }
 
+export function findOpenDocumentModel(group: IEditorService, uri: string): BaseTextEditorModel | undefined {
+    return [...openDocumentModels(group)].find((model) => model.uri.toString() === uri);
+}
+
 type IOpenedDocument = Pick<IDocumentSyncSource, "uri" | "languageId">;
 
 interface ITrackedDocument {

@@ -48,6 +48,14 @@ describe("runCodeLensCommand", () => {
         });
     });
 
+    it("a failure names its source, when there is one", async () => {
+        const { commands, notifications, show } = setup();
+        await runCodeLensCommand(commands, notifications, { id: "nope", title: "t" }, "My Hints");
+        expect(show).toHaveBeenCalledWith(
+            expect.objectContaining({ message: "command 'nope' not found\nSource: My Hints" }),
+        );
+    });
+
     it("runs a command without arguments", async () => {
         const { commands, notifications } = setup();
         const handler = vi.fn();

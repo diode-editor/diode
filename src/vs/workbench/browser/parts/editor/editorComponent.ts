@@ -68,6 +68,7 @@ import {
     DEFAULT_INLAY_HINTS_OPTIONS,
     type IInlayHintsOptions,
     InlayHintsController,
+    RenderedInlayHintLabelPart,
 } from "../../../../editor/contrib/inlayHints/browser/inlayHintsController.ts";
 import { LinkDetector } from "../../../../editor/contrib/links/browser/linkDetector.ts";
 import type { DocumentSemanticTokensFeature } from "../../../../editor/contrib/semanticTokens/browser/documentSemanticTokens.ts";
@@ -178,6 +179,9 @@ export class EditorComponent extends Component {
     private readonly onDidClickLinkEmitter = new Emitter<ILink>();
     /** Ctrl+click on a link. */
     public readonly onDidClickLink = this.onDidClickLinkEmitter.event;
+    private readonly onDidClickInlayHintPartEmitter = new Emitter<RenderedInlayHintLabelPart>();
+    /** Ctrl+click on a part of an inlay hint with a location or a command. */
+    public readonly onDidClickInlayHintPart = this.onDidClickInlayHintPartEmitter.event;
     /**
      * Three owners, each replacing only its own set; at one offset the squares go first, then inlay hints, then
      * extension decorations (upstream: the order of the decorations).
@@ -430,7 +434,9 @@ export class EditorComponent extends Component {
                 this.model,
                 {
                     ...this.visibleRangeViewport(),
+                    onDidShow: this.editor.onDidShow,
                     onDidDoubleClickInsertion: this.editor.onDidDoubleClickInsertion,
+                    onDidHoverInsertion: this.editor.onDidHoverInsertion,
                     executeEdits: (edits, label) => {
                         this.model.applyExternalEdits(edits, label, this.editTargetValue);
                     },
@@ -442,6 +448,11 @@ export class EditorComponent extends Component {
                     this.publishInsertions();
                 },
             ),
+        );
+        this.register(
+            this.editor.onDidClickLinkInsertion((data) => {
+                if (data instanceof RenderedInlayHintLabelPart) this.onDidClickInlayHintPartEmitter.fire(data);
+            }),
         );
     }
 

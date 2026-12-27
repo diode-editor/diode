@@ -19,8 +19,8 @@ export enum InlayHintKind {
 export type InlayHintTooltip = string | IMarkdownTooltip;
 
 /**
- * upstream `languages.InlayHintLabelPart`. `tooltip`, `location` and `command` are carried, not used yet:
- * there is no mouse hover or Ctrl+click on a hint (docs/TODO/InlayHintsCodeLens.md).
+ * upstream `languages.InlayHintLabelPart`. A Ctrl+click goes to `location`, without one runs `command`. `tooltip` is
+ * carried, not used yet: there is no mouse hover on a hint (docs/TODO/InlayHintsCodeLens.md).
  */
 export interface InlayHintLabelPart {
     readonly label: string;
@@ -67,6 +67,8 @@ type InlayHintsResult = InlayHintList | null | undefined;
 
 /** upstream `languages.InlayHintsProvider`. `resolveInlayHint` goes through `InlayHintItem.resolve`. */
 export interface InlayHintsProvider {
+    /** Whose it is, for a person: the source of a failed command's notification. */
+    readonly displayName?: string;
     provideInlayHints(
         model: IInlayHintsTarget,
         range: IRange,

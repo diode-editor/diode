@@ -41,6 +41,11 @@ export interface IInlineInsertion {
      * insertion goes to the owner instead of selecting the word next to it.
      */
     readonly attachedData?: unknown;
+    /**
+     * Only with {@link attachedData}. A link: underlined under the pointer, in the color of an active link while Ctrl
+     * is held; a Ctrl+click goes to the owner and leaves the caret where it is.
+     */
+    readonly isLink?: boolean;
 }
 
 export const NO_INLINE_INSERTIONS: readonly IInlineInsertion[] = [];
