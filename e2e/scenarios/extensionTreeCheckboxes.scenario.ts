@@ -25,8 +25,7 @@ async function expectRows(editor: ScenarioDriver, ...rows: string[]): Promise<vo
 }
 
 async function expectOutput(editor: ScenarioDriver, expected: readonly string[]): Promise<void> {
-    const text = expected.join("
-");
+    const text = expected.join("\n");
     await waitUntil(
         async () => (await editor.getOutput("Tree Checkboxes")).trimEnd(),
         (output) => output === text,
