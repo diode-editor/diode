@@ -501,6 +501,15 @@
             "test": "ExtensionHost — built-in JSON language features: validation > `jsonc`: comments are allowed, a trailing comma is a warning",
             "action": "retry",
             "note": "until(a marker \"Trailing comma\") timed out after 30000ms in Stryker's initial test run (run 51995627696, PR #1557, whose diff is the double click on inlay hints); green in the unit job of the previous run"
+        },
+        {
+            "file": "e2e/scenarios/inlayHintsLink.scenario.ts",
+            "test": "inlay-hints-link",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(`left` underlined, `:` not) timed out after 10000ms (run 52172998892, PR #1569, whose diff is auto-indent on typing); green when the file ran again"
         }
     ]
 }

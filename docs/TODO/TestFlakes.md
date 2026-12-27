@@ -95,7 +95,8 @@
 - [ ] `kotlin.scenario.ts`, «kotlin» (только Linux): `waitUntil(screen text predicate) timed out after 180000ms` —
   за 180 с отладчик Kotlin (JVM) не встал на точку останова (`PAUSED ON BREAKPOINT`), hover, completion и F12 до
   этого прошли. Run 49088634562 (PR #1396, дифф — подсветка совпадений в completion): обе попытки e2e; на `main` так же —
-  run 49063803589 (обе попытки) и 49071808375 (первая).
+  run 49063803589 (обе попытки) и 49071808375 (первая). Ещё повтор: run 52172998892 (PR #1569, дифф — авто-отступ при
+  наборе), первый проход, перезапуск файла зелёный.
 - [ ] `buf-lsp.scenario.ts`, «buf-lsp», и marketplace-проверка `bufbuild.vscode-buf` (только Linux): за 180 с нет
   волнистой линии от buf. Run 49876059778, попытка 2 (PR #1427, дифф — vscode.authentication): сценарий, обе
   попытки, `Failed to install buf: Error: Can't fetch release 'latest':` через 100 мс — ответ GitHub не OK, тихий
@@ -121,8 +122,15 @@
   (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал перезапуск файла. Run 52034114339
   (PR #1559, дифф — `lineComment` объектом), оба прохода, re-run зелёный — упало шагом раньше: `waitUntil(screen text
   predicate) timed out after 10000ms` сразу после `workbench.action.closePanel`, курсор ещё в Ln 1, а панель на экране.
-  Значит, дело не только в движении курсора. Не в
+  Значит, дело не только в движении курсора. Ещё повтор: run 52172998892 (PR #1569, дифф — авто-отступ при наборе):
+  первый проход зелёный, упал перезапуск файла, «opened the closed … again». Не в
   `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
+- [ ] Marketplace-проверка `vscjava.vscode-gradle` (только Linux): `waitUntil(screen text predicate) timed out after
+  300000ms` (`e2e/marketplace/checks.ts:1819`) — за 5 минут в Gradle Projects не появился проект с Tasks, на кадре всё
+  ещё Explorer. Run 52172998892 (PR #1569, дифф — авто-отступ при наборе): первый проход, перезапуск файла зелёный.
+  Причина не разобрана. Не в `test-flakes.json` по той же причине, что buf.
+- [ ] `inlayHintsLink.scenario.ts`, «inlay-hints-link» (только Linux): ``waitUntil(`left` underlined, `:` not) timed out
+  after 10000ms``. Run 52172998892 (PR #1569, дифф — авто-отступ при наборе): первый проход, перезапуск файла зелёный.
 - [ ] Marketplace-проверка `redhat.vscode-yaml` (только Linux): `fetch failed (Connect Timeout Error …)` на скачивании
   `.vsix` с open-vsx.org — сеть раннера. Run 52034114339 (PR #1559), первый проход; перезапуск файла зелёный.
 - [ ] Marketplace-проверка `redhat.ansible` (только Linux): `waitUntil(screen text predicate) timed out after 60000ms`;
