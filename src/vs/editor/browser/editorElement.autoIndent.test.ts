@@ -34,6 +34,7 @@ const RUBY: IndentationRule = {
 
 interface IOptions {
     readonly rules?: IndentationRule;
+    readonly autoClosingPairs?: IResolvedLanguageConfiguration["autoClosingPairs"];
     readonly insertSpaces?: boolean;
     readonly tabSize?: number;
 }
@@ -49,6 +50,7 @@ function makeEditor(lines: readonly string[], selections: ISelection[], options:
     const editor = new EditorElement(viewState);
     editor.languageConfigurationSource = () => ({
         ...LANGUAGE,
+        autoClosingPairs: options.autoClosingPairs ?? LANGUAGE.autoClosingPairs,
         indentationRules: options.rules ?? UPSTREAM_INDENTATION_RULES,
     });
     return {
@@ -119,6 +121,12 @@ describe("EditorElement — auto-indent on type, upstream cases", () => {
         expect(typeAtEnd(["if (true)", "\t\t"], "{").lines[1]).toBe("\t\t{}");
         expect(typeAtEnd(["if (true)", "\tfoo "], "{").lines[1]).toBe("\tfoo {}");
     });
+
+    it("only a character that ends the opening half of a pair goes under its `if`", () => {
+        const autoClosingPairs = [{ open: "({", close: "})", notIn: [] }];
+        expect(typeAtEnd(["if (true)", "\t"], "(", { autoClosingPairs }).lines[1]).toBe("\t(");
+        expect(typeAtEnd(["if (true)", "\t"], "{", { autoClosingPairs }).lines[1]).toBe("{");
+    });
 });
 
 describe("EditorElement — auto-indent on type", () => {
@@ -159,6 +167,15 @@ describe("EditorElement — auto-indent on type", () => {
         );
         press(editor, "}");
         expect(lines()).toEqual(["{", "\t}", "a}"]);
+    });
+
+    it("a cursor whose line is already in its place keeps all the lines", () => {
+        const { editor, lines } = makeEditor(
+            ["{", "\t", "{", ""],
+            [createCursorSelection(1, 1), createCursorSelection(3, 0)],
+        );
+        press(editor, "}");
+        expect(lines()).toEqual(["{", "\t}", "{", "}"]);
     });
 
     it("two cursors in one stretch of whitespace type one character", () => {
@@ -230,7 +247,7 @@ describe("EditorElement — auto-indent on type", () => {
             getInitialState: () => NULL_STATE,
             tokenizeEncoded: (_line, _hasEOL, state) => encodedResult([[0, 0]], state),
         };
-        const { editor, viewState, lines } = makeEditor(["x".repeat(3000), "{", "\t"], [createCursorSelection(2, 1)]);
+        const { editor, viewState, lines } = makeEditor(["{", "x".repeat(3000), "\t"], [createCursorSelection(2, 1)]);
         const store = new DocumentTokenStore(viewState.document, tokenizer);
         viewState.tokenStore = store;
         press(editor, "}");

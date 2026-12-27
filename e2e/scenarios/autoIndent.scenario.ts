@@ -26,8 +26,8 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Ln 4, Col 5"));
         await editor.capture("lua-inside-the-block");
 
-        // `end` goes back under its `if` as soon as it is typed.
-        await editor.sendText("end");
+        // `end` goes back under its `if` as soon as it is typed. By keys: `sendText` arrives as one paste.
+        for (const key of "end") await editor.sendKey(key);
         await editor.waitForText((t) => t.includes("Ln 4, Col 4"));
         await editor.capture("lua-end-under-its-if");
     },

@@ -158,6 +158,11 @@ function typedText(event: TUIKeyboardEvent): string | null {
     return null;
 }
 
+/** The closing half to type after the cursor, empty when nothing is auto-closed. */
+function closeOf(decision: AutoCloseDecision): string {
+    return decision.kind === "autoClose" ? decision.close : "";
+}
+
 /**
  * Upstream `ICommandDelegate.type`: the owner routes a typed key through the `type` command. `true` — the text is
  * taken (an extension overrides the command), the editor inserts nothing; `false` — the editor types it itself.
@@ -2160,8 +2165,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         const closing = this.autoCloseDecision(char, config);
 
         // First, as upstream: a character that moves its line wins over typeover and over surrounding a selection.
-        const close = closing.kind === "autoClose" ? closing.close : "";
-        const indented = this.viewState.typeWithAutoIndent(char, close, config);
+        const indented = this.viewState.typeWithAutoIndent(char, closeOf(closing), config);
         if (indented !== undefined) {
             this.pushUndo(indented, true);
             return true;
@@ -2192,7 +2196,6 @@ export class EditorElement extends TUIElement implements IScrollable {
                 getTokens: () => this.autoCloseTokensAt(sel.active),
             }),
         );
-        const closeOf = (decision: AutoCloseDecision) => (decision.kind === "autoClose" ? decision.close : undefined);
         const agreed = rest.every((other) => other.kind === first.kind && closeOf(other) === closeOf(first));
         return agreed ? first : { kind: "plain" };
     }
