@@ -413,6 +413,18 @@
             "note": "failed in the mutation gate's Stryker initial test run (run 52044036591, PR #1560, whose diff is the inlay hint links)"
         },
         {
+            "file": "e2e/scenarios/testingResultsSash.scenario.ts",
+            "test": "testing-results-sash",
+            "action": "retry",
+            "note": "the tree at column 63, expected 33 after Alt+w on ubuntu (run 52045941077, PR #1560, whose diff is the inlay hint links); green locally on the same branch"
+        },
+        {
+            "file": "e2e/scenarios/multiRootTypescript.scenario.ts",
+            "test": "multi-root-typescript",
+            "action": "retry",
+            "note": "the folder path is typed after the old value of the Add Folder dialog, then a 60 s timeout on ubuntu (run 52045941077, PR #1560, whose diff is the inlay hint links); green locally on the same branch"
+        },
+        {
             "file": "src/vs/platform/log/node/fileSink.test.ts",
             "test": "FileSink > serializes Error with stack",
             "action": "retry",
