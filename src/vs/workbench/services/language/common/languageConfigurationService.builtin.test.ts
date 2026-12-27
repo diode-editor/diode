@@ -1,38 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createDevAssetAccess } from "../../../../base/node/assets/createDefaultAssetAccess.ts";
+import { createBuiltinLanguages } from "../../../../../TestUtils/builtinLanguages.ts";
 import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
-import { scanExtensions } from "../../../../platform/extensions/common/extensionScanner.ts";
-import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
-
-import { LanguageConfigurationService } from "./languageConfigurationService.ts";
-import { LanguageRegistry } from "./languageRegistry.ts";
-
-const SILENT_LOGGER: ILogger = {
-    trace: () => undefined,
-    debug: () => undefined,
-    info: () => undefined,
-    warn: () => undefined,
-    error: () => undefined,
-    isEnabled: () => false,
-};
-
-/**
- * On real builtin pack files, through the production bootstrap chain: catches what unit tests
- * on synthetic data miss, i.e. real JSONC and joining the virtual path from the manifest.
- */
-async function createBuiltinService(): Promise<LanguageConfigurationService> {
-    const assets = createDevAssetAccess();
-    const registry = new LanguageRegistry();
-    for (const ext of await scanExtensions(assets, "Extensions/builtin/", {}, SILENT_LOGGER)) {
-        registry.register(ext);
-    }
-    return new LanguageConfigurationService(assets, registry, SILENT_LOGGER);
-}
 
 describe("LanguageConfigurationService over builtin language packs", () => {
     it("loads the stock typescript configuration (JSONC with comments and trailing commas)", async () => {
-        const service = await createBuiltinService();
+        const { configurations: service } = await createBuiltinLanguages();
 
         const config = await service.ensureLoaded("typescript");
         expect(config.comments).toEqual({ lineComment: "//", blockComment: ["/*", "*/"] });
@@ -42,14 +15,14 @@ describe("LanguageConfigurationService over builtin language packs", () => {
     });
 
     it("css has only block comment tokens — the fallback language for commentLine", async () => {
-        const service = await createBuiltinService();
+        const { configurations: service } = await createBuiltinLanguages();
 
         const config = await service.ensureLoaded("css");
         expect(config.comments).toEqual({ lineComment: undefined, blockComment: ["/*", "*/"] });
     });
 
     it("typescript and typescriptreact share one configuration file and both resolve", async () => {
-        const service = await createBuiltinService();
+        const { configurations: service } = await createBuiltinLanguages();
 
         const ts = await service.ensureLoaded("typescript");
         const tsx = await service.ensureLoaded("typescriptreact");
@@ -58,7 +31,7 @@ describe("LanguageConfigurationService over builtin language packs", () => {
     });
 
     it("plaintext has no configuration file and resolves to the empty configuration", async () => {
-        const service = await createBuiltinService();
+        const { configurations: service } = await createBuiltinLanguages();
         expect(await service.ensureLoaded("plaintext")).toBe(EMPTY_LANGUAGE_CONFIGURATION);
     });
 });

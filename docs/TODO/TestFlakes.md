@@ -113,7 +113,8 @@
   фильтр автодополнения): marketplace-проверка, обе попытки; пост-мортем показал `Failed to install buf: Error: Can't
   fetch release 'latest'` — подтверждено, что падает скачивание бинаря, а не редактор. Если лимит — передать `GITHUB_TOKEN: ${{ github.token }}`
   в шаг e2e (права по умолчанию — чтение, репозиторий публичный); `buf` в PATH убрал бы проверяемый путь скачивания.
-  Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): marketplace-проверка, оба прохода.
+  Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): marketplace-проверка, оба прохода. Run 52034114339 (PR #1559, дифф — `lineComment`
+  объектом): сценарий, все три повтора, и marketplace-проверка на перезапуске файла; re-run зелёный.
   Marketplace-проверка не в `test-flakes.json`: имя её `it` строится из списка расширений, и `testFlakes.test.ts` не
   находит его в исходнике; в списке только сценарий.
 - [ ] Marketplace-проверка `streetsidesoftware.code-spell-checker` (только Linux): «moving the cursor opened the
@@ -121,8 +122,13 @@
   ISSUES. Run 47518733830 (PR #1362, дифф — Gradle for Java), первая попытка e2e, вторая зелёная. Повтор: run
   49876059778 (PR #1427, дифф — vscode.authentication), обе попытки одного прогона; тот же код на прошлом коммите
   ветки прошёл. Ещё повтор: run 50523845587 (PR #1442, дифф — `LogOutputChannel`). Ещё повтор: run 51449416701 (main, `0.24.0`), re-run зелёный. Ещё повтор: run 52026441253
-  (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал перезапуск файла. Не в
+  (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал перезапуск файла. Run 52034114339
+  (PR #1559, дифф — `lineComment` объектом), оба прохода, re-run зелёный — упало шагом раньше: `waitUntil(screen text
+  predicate) timed out after 10000ms` сразу после `workbench.action.closePanel`, курсор ещё в Ln 1, а панель на экране.
+  Значит, дело не только в движении курсора. Не в
   `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
+- [ ] Marketplace-проверка `redhat.vscode-yaml` (только Linux): `fetch failed (Connect Timeout Error …)` на скачивании
+  `.vsix` с open-vsx.org — сеть раннера. Run 52034114339 (PR #1559), первый проход; перезапуск файла зелёный.
 - [ ] Marketplace-проверка `redhat.ansible` (только Linux): `waitUntil(screen text predicate) timed out after 60000ms`;
   на последнем кадре курсор на `ansible.builtin.copy` (Ln 5, Col 13), подсказки на экране нет. Run 52026441253
   (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход, перезапуск файла зелёный. Причина не разобрана.
@@ -231,6 +237,10 @@
   того же прогона зелёный.
 - [ ] `testResultsOutput.test.ts`, «the no-output text»: упал в initial test run Stryker'а мутационного гейта (run
   52044036591, PR #1560, дифф — ссылки в inlay hints); тот же файл, что двумя записями с пустым экраном выше.
+- [ ] Сценарий `testing-results-sash`: `the tree at column 63, expected 33` после `Alt+w` на ubuntu (run 52045941077,
+  PR #1560, дифф — ссылки в inlay hints): похоже, узел прочитан до перекладки. Локально на той же ветке зелёный.
+- [ ] Сценарий `multi-root-typescript`: таймаут 60 с на ubuntu (тот же run 52045941077): в Add Folder to Workspace путь
+  дописался к старому значению (`…/web//tmp/…/api/`), диалог остался открыт. Локально на той же ветке зелёный.
 - [ ] Сценарий `linked-editing`: `waitUntil(screen text predicate) timed out after 10000ms` на ubuntu (run 41933177040,
   PR #1065, дифф — сопоставление хорд в реестре клавиш); `--failed` зеленит.
 - [ ] `e2e/todoTreeStock.test.ts`, «a click on a tag line moves the keyboard to the editor»: набор не дошёл до строки

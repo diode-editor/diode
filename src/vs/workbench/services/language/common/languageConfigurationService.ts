@@ -25,7 +25,7 @@ export interface ILanguageConfigurationPathSource {
 export class LanguageConfigurationService implements ILanguageConfigurationService {
     /** Raw language file; `null` means loaded, but the file is missing or broken. */
     private readonly files = new Map<string, ILanguageConfiguration | null>();
-    private readonly flights = new Map<string, Promise<IResolvedLanguageConfiguration>>();
+    private readonly flights = new Map<string, Promise<ILanguageConfiguration | null>>();
     /** Extension layers per language, in registration order. */
     private readonly layers = new Map<string, ILanguageConfiguration[]>();
     /** Expanded configuration, cached until the language's layers change. */
@@ -81,13 +81,13 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
         let flight = this.flights.get(languageId);
         if (flight === undefined) {
             flight = this.load(languageId).then((file) => {
-                // A layer may arrive before the file; resolve() merges them (no cache before the file).
                 this.files.set(languageId, file);
-                return this.resolve(languageId, file);
+                return file;
             });
             this.flights.set(languageId, flight);
         }
-        return flight;
+        // Layers come and go after the load, so they are merged per call, not kept in the flight.
+        return flight.then((file) => this.resolve(languageId, file));
     }
 
     private async load(languageId: string): Promise<ILanguageConfiguration | null> {

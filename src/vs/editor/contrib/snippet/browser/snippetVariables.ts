@@ -4,7 +4,6 @@ import { commonPrefixLength, splitLines } from "../../../../base/common/strings.
 import type { Uri } from "../../../../base/common/uri.ts";
 import { generateUuid } from "../../../../base/common/uuid.ts";
 import type { IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
-import type { ICommentRule } from "../../../../platform/extensions/common/iLanguageConfiguration.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { workspaceFileLabel } from "../../../../platform/workspace/common/workspaceFile.ts";
 import type { IPosition } from "../../../common/core/iPosition.ts";
@@ -12,6 +11,7 @@ import type { IRange } from "../../../common/core/iRange.ts";
 import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../common/core/wordHelper.ts";
 import { getLeadingWhitespace } from "../../../common/languages/autoIndent.ts";
 import type { ILanguageConfigurationService } from "../../../common/languages/iLanguageConfigurationService.ts";
+import type { IResolvedCommentRule } from "../../../common/languages/languageConfiguration.ts";
 import type { ITextDocument } from "../../../common/model/iTextDocument.ts";
 
 import { SnippetParser, Text, type TextmateSnippet, type Variable, type VariableResolver } from "./snippetParser.ts";
@@ -29,7 +29,7 @@ export interface ISnippetVariableSources {
     /** Read before the insert: the insert itself is synchronous. */
     readonly clipboardText?: string;
     /** Of the document's language. */
-    readonly comments?: ICommentRule;
+    readonly comments?: IResolvedCommentRule;
     readonly workspace?: Pick<IWorkspaceContextService, "getWorkspace" | "getWorkspaceFolder">;
 }
 
@@ -229,7 +229,7 @@ export class ClipboardBasedVariableResolver implements VariableResolver {
 
 /** Upstream `CommentBasedVariableResolver`. */
 export class CommentBasedVariableResolver implements VariableResolver {
-    public constructor(private readonly comments: ICommentRule | undefined) {}
+    public constructor(private readonly comments: IResolvedCommentRule | undefined) {}
 
     public resolve(variable: Variable): string | undefined {
         switch (variable.name) {
