@@ -134,6 +134,15 @@ describe("EditorElement — a link insertion under the pointer", () => {
         expect(underlined()).toEqual([]);
     });
 
+    it("a scroll that leaves it under the still pointer keeps the underline", () => {
+        const { viewState, mouse, underlined, hovered } = setup(`foo bar${" baz".repeat(20)}`);
+        mouse("move", ON_LINK);
+        expect(underlined()).toEqual([3, 4]);
+        viewState.scrollLeft = 1;
+        expect(underlined()).toEqual([2, 3]);
+        expect(hovered).toEqual(["link"]);
+    });
+
     it("a selection dragged over it does not light it up", () => {
         const { mouse, underlined, viewState } = setup();
         mouse("press", ON_TEXT);

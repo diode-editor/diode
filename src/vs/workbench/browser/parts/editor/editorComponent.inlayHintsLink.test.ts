@@ -82,6 +82,21 @@ describe("EditorComponent — the parts of an inlay hint as links", () => {
         return { pane, app, settle, mouse, underlined, clicked, changed };
     }
 
+    it("a resolve that comes after the pointer has left still makes the part a link for when it returns", async () => {
+        const gate = new DeferredPromise<undefined>();
+        const { mouse, underlined } = await open([{ label: "left" }], async (hint) => {
+            await gate.p;
+            return { ...hint, label: [{ label: "left", location: LOCATION }] };
+        });
+        await mouse("move", 3);
+        await mouse("move", 0);
+        gate.complete(undefined);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(underlined()).toBe("");
+        await mouse("move", 3);
+        expect(underlined()).toBe("left");
+    });
+
     it.each([
         ["a location", { label: "left", location: LOCATION }],
         ["a command", { label: "left", command: COMMAND }],

@@ -308,9 +308,10 @@ export class InlayHintsController extends Disposable {
      */
     private async resolveHovered(item: InlayHintItem): Promise<void> {
         const provided = item.hint;
-        const ticket = this.hoverResolve.start();
-        await item.resolve(ticket.token);
-        if (!ticket.isStale() && item.hint !== provided) this.publish();
+        await item.resolve(this.hoverResolve.start().token);
+        // Even if the pointer has left: the hint is not asked again when it comes back.
+        // Stryker disable next-line ConditionalExpression: publishing the same hints again changes nothing on the frame
+        if (item.hint !== provided) this.publish();
     }
 
     private scheduleCompute(): void {

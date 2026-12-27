@@ -265,9 +265,8 @@ export class LanguageFeaturesAdapter extends Disposable {
         // Upstream `MainThreadLanguageFeatures.$registerInlayHintsProvider`.
         inlayHints: ({ handle, selector, hasOnDidChange, hasResolve, extensionId }) =>
             this.languageFeatures.inlayHintsProvider.register(selector, {
-                ...(extensionId === undefined
-                    ? {}
-                    : { displayName: this.extensionDisplayName(extensionId) ?? extensionId }),
+                displayName:
+                    extensionId === undefined ? undefined : (this.extensionDisplayName(extensionId) ?? extensionId),
                 ...(hasOnDidChange === true ? { onDidChangeInlayHints: this.inlayHintsChangeEvent(handle) } : {}),
                 provideInlayHints: async (model, range, token) => {
                     const request = {

@@ -132,9 +132,12 @@ const NO_PAINT_INSERTIONS: readonly IPaintTextLineInsertion[] = [];
 /** The insertion with {@link IInlineInsertion.attachedData} under the pointer. */
 interface IHoveredInsertion {
     readonly data: unknown;
+    /** Only as far as the terminal reports modifiers on a move. */
     readonly ctrlKey: boolean;
+    /** The cell of the pointer over the element. */
+    readonly x: number;
+    readonly y: number;
 }
-const NO_HOVERED_INSERTION: IHoveredInsertion = { data: undefined, ctrlKey: false };
 // In a cell grid VS Code's thin dirty-diff border becomes a bold vertical bar centered in the
 // cell; modified is dashed (VS Code uses hatching).
 const GUTTER_CHANGE_BAR = "┃";
@@ -475,36 +478,32 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.markDirty();
     }
 
-    private hoveredInsertion: IHoveredInsertion = NO_HOVERED_INSERTION;
+    /** `null` unless the pointer is on an insertion with data: the paths every edit and scroll takes check only that. */
+    private hoveredInsertion: IHoveredInsertion | null = null;
 
-    /** `ctrlKey` — only as far as the terminal reports modifiers on a move. */
-    private setHoveredInsertion(data: unknown, ctrlKey: boolean): void {
+    private setHoveredInsertion(hovered: IHoveredInsertion | null): void {
         const previous = this.hoveredInsertion;
-        // Saves a repaint and a resolve per mouse move over the same insertion.
-        if (previous.data === data && previous.ctrlKey === ctrlKey) return;
-        this.hoveredInsertion = { data, ctrlKey };
+        this.hoveredInsertion = hovered;
+        // Stryker disable next-line ConditionalExpression: saves a repaint per mouse move over the same insertion
+        if (previous?.data === hovered?.data && previous?.ctrlKey === hovered?.ctrlKey) return;
         this.updatePointerShape();
         this.markDirty();
-        if (previous.data !== data) this.onDidHoverInsertionEmitter.fire(data);
+        if (previous?.data !== hovered?.data) this.onDidHoverInsertionEmitter.fire(hovered?.data);
     }
 
     /** Upstream `ClickLinkGesture._resetHandler`: a scroll or a fold under a still pointer; the next move looks anew. */
-    private dropMovedHoveredInsertion(): void {
-        const pointer = this.pointerCell;
-        const { data } = this.hoveredInsertion;
-        // Stryker disable next-line ConditionalExpression: saves a hit test per scroll with nothing to drop
-        if (pointer === null || data === undefined) return;
-        if (this.insertionDataAt(pointer.x, pointer.y) === data) return;
-        this.setHoveredInsertion(undefined, false);
+    private dropMovedHoveredInsertion({ data, x, y }: IHoveredInsertion): void {
+        if (this.insertionDataAt(x, y) !== data) this.setHoveredInsertion(null);
     }
 
     private isActiveInsertion(insertion: IInlineInsertion): boolean {
-        return insertion.isLink === true && insertion.attachedData === this.hoveredInsertion.data;
+        return insertion.isLink === true && insertion.attachedData === this.hoveredInsertion?.data;
     }
 
     private updatePointerShape(): void {
         const onLink =
-            this.hoveredInsertion.ctrlKey && this.inlineInsertionsValue.some((i) => this.isActiveInsertion(i));
+            this.hoveredInsertion?.ctrlKey === true &&
+            this.inlineInsertionsValue.some((insertion) => this.isActiveInsertion(insertion));
         this.pointerShape = this.hoveredCodeLens !== null || onLink ? "pointer" : null;
     }
 
@@ -554,11 +553,8 @@ export class EditorElement extends TUIElement implements IScrollable {
     /** Insertions of the owner (color decorators); ghost text has its own, both are drawn. */
     public setInlineInsertions(insertions: readonly IInlineInsertion[]): void {
         this.inlineInsertionsValue = insertions;
-        const { data } = this.hoveredInsertion;
-        // By identity, not by the cell: this runs in the middle of an edit, when the rows are not to be read yet.
-        if (!insertions.some((insertion) => insertion.attachedData === data))
-            this.setHoveredInsertion(undefined, false);
-        this.updatePointerShape();
+        // The one under the pointer may have become a link, or be gone.
+        if (this.hoveredInsertion !== null) this.updatePointerShape();
         this.syncInlineInsertions();
     }
 
@@ -1070,13 +1066,14 @@ export class EditorElement extends TUIElement implements IScrollable {
                 this.syncCodeLensZones();
             }
             this.updateHoveredCodeLens();
-            this.dropMovedHoveredInsertion();
+            if (this.hoveredInsertion !== null) this.dropMovedHoveredInsertion(this.hoveredInsertion);
             this.markDirty();
         });
         this.viewState.document.onDidChangeContent((change) => {
             if (change.isFlush === true) this.largeFileMaxWidth = 0;
             // The hint has moved with the text. Not by the cell: the rows are not to be read in the middle of an edit.
-            this.setHoveredInsertion(undefined, false);
+            // Stryker disable next-line ConditionalExpression: dropping nothing again changes nothing
+            if (this.hoveredInsertion !== null) this.setHoveredInsertion(null);
             this.markDirty();
         });
 
@@ -1121,7 +1118,7 @@ export class EditorElement extends TUIElement implements IScrollable {
             this.pointerCell = null;
             this.setHoveredCodeLens(null);
             this.pressedLinkInsertion = undefined;
-            this.setHoveredInsertion(undefined, false);
+            this.setHoveredInsertion(null);
             this.pressedDocumentLink = null;
             this.setActiveDocumentLink(null);
         });
@@ -1649,7 +1646,7 @@ export class EditorElement extends TUIElement implements IScrollable {
                 offset: insertion.offset,
                 length: insertion.text.length,
                 fg:
-                    active && this.hoveredInsertion.ctrlKey
+                    active && this.hoveredInsertion?.ctrlKey === true
                         ? this.styleVar("editorLink.activeForeground")
                         : this.insertionFg(insertion, editorFg),
                 // Composited once, here, like the line backgrounds: the frame paints a line in several passes.
@@ -2085,13 +2082,15 @@ export class EditorElement extends TUIElement implements IScrollable {
             event.ctrlKey && insertion?.isLink !== true ? this.documentLinkAtCell(event.localX, event.localY) : null,
         );
 
-        if (this.dragAnchor === null) {
-            const data = insertion?.attachedData;
-            this.setHoveredInsertion(data, data !== undefined && event.ctrlKey);
-            return;
-        }
+        const data = insertion?.attachedData;
         // Upstream drops the link once a selection is being dragged.
-        this.setHoveredInsertion(undefined, false);
+        this.setHoveredInsertion(
+            // Stryker disable next-line ConditionalExpression: an insertion without data is not a link and tells nobody
+            data === undefined || this.dragAnchor !== null
+                ? null
+                : { data, ctrlKey: event.ctrlKey, x: event.localX, y: event.localY },
+        );
+        if (this.dragAnchor === null) return;
         /* v8 ignore start -- unreachable: getViewLineCount() is never 0 (document always has a line; fold headers stay visible) */
         if (this.viewState.getViewLineCount() === 0) return;
         /* v8 ignore stop */

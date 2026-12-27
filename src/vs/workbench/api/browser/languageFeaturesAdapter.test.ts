@@ -956,7 +956,11 @@ describe("LanguageFeaturesAdapter", () => {
             { handle: 3, kind: "inlayHints", selector },
         ];
         const features = new LanguageFeaturesService();
-        new LanguageFeaturesAdapter(bridge, features, (id) => (id === "test.named" ? "Named" : undefined));
+        const displayNames = new Map<string | undefined, string>([
+            ["test.named", "Named"],
+            [undefined, "Nobody"],
+        ]);
+        new LanguageFeaturesAdapter(bridge, features, (id) => displayNames.get(id));
         const names = features.inlayHintsProvider.ordered(TS).map((provider) => provider.displayName);
         expect(names).toHaveLength(3);
         expect(new Set(names)).toEqual(new Set(["Named", "test.unknown", undefined]));
