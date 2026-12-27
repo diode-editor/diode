@@ -2579,7 +2579,7 @@
     },
     "LanguageConfiguration.indentationRules": {
       "class": "ok",
-      "note": "on Enter only: not while typing, on paste or by the reindent commands"
+      "note": "on Enter and while typing: not on paste or by the reindent commands"
     },
     "LanguageConfiguration.onEnterRules": {
       "class": "ok"

@@ -2,20 +2,20 @@ import { firstNonWhitespaceIndex, getLeadingWhitespace } from "../../../base/com
 import { EditorAutoIndentStrategy } from "../config/editorOptions.ts";
 import { createRange, type IRange } from "../core/iRange.ts";
 import { type IIndentOptions, indentOfWidth, indentWidth, normalizeIndentation } from "../core/misc/indentation.ts";
-import { getIndentForEnter } from "../languages/autoIndent.ts";
+import { getIndentActionForType, getIndentForEnter, type IIndentConverter } from "../languages/autoIndent.ts";
 import { getEnterAction } from "../languages/enterAction.ts";
 import { IndentAction, type IResolvedLanguageConfiguration } from "../languages/languageConfiguration.ts";
 import { singleLanguageService } from "../languages/languageConfigurationRegistry.ts";
 import type { ITextModel } from "../model.ts";
 import { toBufferRange } from "../model/pieceTreeDocumentBuffer.ts";
 
-export interface IEnterConfiguration extends IIndentOptions {
+export interface ITypeConfiguration extends IIndentOptions {
     readonly autoIndent: EditorAutoIndentStrategy;
     readonly language: IResolvedLanguageConfiguration;
 }
 
 /** Upstream `ReplaceCommandWithOffsetCursorState`: the cursor goes to the end of the text, moved by the deltas. */
-export interface IEnterEdit {
+export interface ICursorEdit {
     readonly range: IRange;
     readonly text: string;
     readonly cursorLineDelta: number;
@@ -23,7 +23,7 @@ export interface IEnterEdit {
 }
 
 /** Upstream `EnterOperation._enter`. The model is 1-based, `range` and the result are ours, 0-based. */
-export function planEnter(config: IEnterConfiguration, model: ITextModel, range: IRange): IEnterEdit {
+export function planEnter(config: ITypeConfiguration, model: ITextModel, range: IRange): ICursorEdit {
     const { autoIndent } = config;
     if (autoIndent === EditorAutoIndentStrategy.None) return replaceWith(range, "\n");
 
@@ -52,16 +52,7 @@ export function planEnter(config: IEnterConfiguration, model: ITextModel, range:
         return replaceWith(range, "\n" + normalizeIndentation(start + action.appendText, config));
     }
 
-    const indent = getIndentForEnter(
-        autoIndent,
-        model,
-        modelRange,
-        {
-            shiftIndent: (text) => shiftIndent(text, config),
-            unshiftIndent: (text) => unshiftIndent(text, config),
-        },
-        languages,
-    );
+    const indent = getIndentForEnter(autoIndent, model, modelRange, indentConverter(config), languages);
     if (indent === null) return keep;
 
     const afterEnter = normalizeIndentation(indent.afterEnter, config);
@@ -84,7 +75,54 @@ export function planEnter(config: IEnterConfiguration, model: ITextModel, range:
     );
 }
 
-function replaceWith(range: IRange, text: string, cursorLineDelta = 0, cursorColumnDelta = 0): IEnterEdit {
+/**
+ * Upstream `AutoIndentOperation`: what the typed `ch` makes of the line moves it to another indentation. `null` when
+ * the indentation of any range stays: then the character is typed the ordinary way at all of them. `close` is the
+ * closing half of an auto-closed pair, the cursor stays before it.
+ */
+export function planTypeWithAutoIndent(
+    config: ITypeConfiguration,
+    model: ITextModel,
+    ranges: readonly IRange[],
+    ch: string,
+    close: string,
+): ICursorEdit[] | null {
+    const { autoIndent, language } = config;
+    const openByEnd = new Map([[ch, language.autoClosingPairs.filter((pair) => pair.open.endsWith(ch))]]);
+    const edits: ICursorEdit[] = [];
+    for (const range of ranges) {
+        if (!model.tokenization.isCheapToTokenize(range.end.line + 1)) return null;
+        const indentation = getIndentActionForType(
+            { autoIndent, autoClosingPairs: { autoClosingPairsOpenByEnd: openByEnd } },
+            model,
+            toBufferRange(range),
+            ch,
+            indentConverter(config),
+            singleLanguageService(language),
+        );
+        const beforeRange = model.getLineContent(range.start.line + 1).slice(0, range.start.character);
+        const current = getLeadingWhitespace(beforeRange);
+        if (indentation === null || indentation === normalizeIndentation(current, config)) return null;
+        edits.push(
+            replaceWith(
+                createRange(range.start.line, 0, range.end.line, range.end.character),
+                normalizeIndentation(indentation, config) + beforeRange.slice(current.length) + ch + close,
+                0,
+                -close.length,
+            ),
+        );
+    }
+    return edits;
+}
+
+function indentConverter(options: IIndentOptions): IIndentConverter {
+    return {
+        shiftIndent: (text) => shiftIndent(text, options),
+        unshiftIndent: (text) => unshiftIndent(text, options),
+    };
+}
+
+function replaceWith(range: IRange, text: string, cursorLineDelta = 0, cursorColumnDelta = 0): ICursorEdit {
     return { range, text, cursorLineDelta, cursorColumnDelta };
 }
 

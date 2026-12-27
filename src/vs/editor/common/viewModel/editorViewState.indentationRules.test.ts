@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { encodedResult } from "../../../../TestUtils/encodedTokens.ts";
+import { UPSTREAM_INDENTATION_RULES } from "../../../../TestUtils/indentationRules.ts";
 import { createCursorSelection, createSelection, type ISelection } from "../core/iSelection.ts";
 import type { ITokenizationSupport } from "../languages.ts";
 import { WordTokenizer } from "../languages/builtin/wordTokenizer.ts";
@@ -15,16 +16,7 @@ import { DocumentTokenStore } from "../tokens/documentTokenStore.ts";
 
 import { EditorViewState } from "./editorViewState.ts";
 
-/** The rules and the cases of upstream `editor/test/browser/controller/cursor.test.ts`, "Enter honors …". */
-
-const RULES: IndentationRule = {
-    decreaseIndentPattern: /^\s*((?!\S.*\/[*]).*[*]\/\s*)?[})\]]|^\s*(case\b.*|default):\s*(\/\/.*|\/[*].*[*]\/\s*)?$/,
-    increaseIndentPattern:
-        /^((?!\/\/).)*(\{[^}"'`]*|\([^)"']*|\[[^\]"']*|^\s*(\{\}|\(\)|\[\]|(case\b.*|default):))\s*(\/\/.*|\/[*].*[*]\/\s*)?$/,
-    indentNextLinePattern: /^\s*(for|while|if|else)\b(?!.*[;{}]\s*(\/\/.*|\/[*].*[*]\/\s*)?$)/,
-    unIndentedLinePattern:
-        /^(?!.*([;{}]|\S:)\s*(\/\/.*|\/[*].*[*]\/\s*)?$)(?!.*(\{[^}"']*|\([^)"']*|\[[^\]"']*|^\s*(\{\}|\(\)|\[\]|(case\b.*|default):))\s*(\/\/.*|\/[*].*[*]\/\s*)?$)(?!^\s*((?!\S.*\/[*]).*[*]\/\s*)?[})\]]|^\s*(case\b.*|default):\s*(\/\/.*|\/[*].*[*]\/\s*)?$)(?!^\s*(for|while|if|else)\b(?!.*[;{}]\s*(\/\/.*|\/[*].*[*]\/\s*)?$))/,
-};
+/** The cases of upstream `editor/test/browser/controller/cursor.test.ts`, "Enter honors …". */
 
 function languageWith(indentationRules: IndentationRule): IResolvedLanguageConfiguration {
     return { ...EMPTY_LANGUAGE_CONFIGURATION, indentationRules };
@@ -48,7 +40,7 @@ function enter(
     view.tabSize = options.tabSize ?? 4;
     for (const place of at) {
         view.selections = ["anchor" in place ? place : createCursorSelection(place[0], place[1])];
-        view.insertNewLine(languageWith(RULES));
+        view.insertNewLine(languageWith(UPSTREAM_INDENTATION_RULES));
     }
     const { line, character } = view.selections[0].active;
     return { lines: document.getText().split("\n"), cursor: [line, character] };
@@ -156,7 +148,7 @@ describe("EditorViewState.insertNewLine — indentationRules, upstream cases", (
         const view = new EditorViewState(document, [createCursorSelection(0, 10), createCursorSelection(0, 13)]);
         view.detectIndentation = false;
         view.insertSpaces = false;
-        view.insertNewLine(languageWith(RULES));
+        view.insertNewLine(languageWith(UPSTREAM_INDENTATION_RULES));
         expect(document.getText()).toBe("    let a,\n\t b,\n\t c;");
     });
 
@@ -165,7 +157,7 @@ describe("EditorViewState.insertNewLine — indentationRules, upstream cases", (
         const view = new EditorViewState(document, [createCursorSelection(1, 1), createCursorSelection(1, 3)]);
         view.detectIndentation = false;
         view.insertSpaces = true;
-        view.insertNewLine(languageWith(RULES));
+        view.insertNewLine(languageWith(UPSTREAM_INDENTATION_RULES));
         expect(document.getText()).toBe("{\n \n    foo");
         expect(view.selections.map((sel) => sel.active)).toEqual([{ line: 2, character: 1 }]);
     });
@@ -175,7 +167,7 @@ describe("EditorViewState.insertNewLine — indentationRules, upstream cases", (
         const view = new EditorViewState(document, [createCursorSelection(0, 1), createCursorSelection(0, 4)]);
         view.detectIndentation = false;
         view.insertSpaces = true;
-        view.insertNewLine(languageWith(RULES));
+        view.insertNewLine(languageWith(UPSTREAM_INDENTATION_RULES));
         expect(document.lineCount).toBe(3);
         expect(view.selections).toHaveLength(2);
     });

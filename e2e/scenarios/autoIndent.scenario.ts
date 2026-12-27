@@ -6,7 +6,7 @@ const luaFile = resolve(repoRoot, "e2e", "fixtures", "autoIndent.lua");
 
 export default defineScenario({
     name: "auto-indent",
-    title: "Enter indents by the indentation rules of the language: Lua after `then`",
+    title: "Enter and typing follow the indentation rules of the language: Lua after `then`, Lua `end`",
     open: [repoRoot, luaFile],
     cols: 100,
     rows: 24,
@@ -25,5 +25,10 @@ export default defineScenario({
         await editor.sendKey("Enter");
         await editor.waitForText((t) => t.includes("Ln 4, Col 5"));
         await editor.capture("lua-inside-the-block");
+
+        // `end` goes back under its `if` as soon as it is typed. By keys: `sendText` arrives as one paste.
+        for (const key of "end") await editor.sendKey(key);
+        await editor.waitForText((t) => t.includes("Ln 4, Col 4"));
+        await editor.capture("lua-end-under-its-if");
     },
 });
