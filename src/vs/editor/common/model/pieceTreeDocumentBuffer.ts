@@ -167,7 +167,8 @@ function toBufferOperation(range: Range, text: string): ValidAnnotatedEditOperat
     return new ValidAnnotatedEditOperation(null, range, text, forceMoveMarkers, isAutoWhitespaceEdit, true);
 }
 
-function toBufferRange(range: IRange): Range {
+/** To the 1-based coordinates of the vendored code. */
+export function toBufferRange(range: IRange): Range {
     return new Range(range.start.line + 1, range.start.character + 1, range.end.line + 1, range.end.character + 1);
 }
 

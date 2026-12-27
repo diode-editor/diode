@@ -79,6 +79,19 @@ const FILES = [
     "src/vs/editor/common/tokens/contiguousTokensEditing.ts",
     "src/vs/editor/common/languages/nullTokenize.ts",
 
+    // Auto-indent on Enter: `onEnterRules`, brackets and `indentationRules`, with brackets inside strings, comments and
+    // regexes cut out by tokens. The adapters are ours: `cursor/cursorTypeEditOperations.ts` and
+    // `model/textModelAdapter.ts`; `languageConfigurationRegistry.ts`, `cursorCommon.ts` and `config/editorOptions.ts`
+    // are shims.
+    "src/vs/editor/common/languages/autoIndent.ts",
+    "src/vs/editor/common/languages/enterAction.ts",
+    "src/vs/editor/common/languages/supports.ts",
+    "src/vs/editor/common/languages/supports/indentRules.ts",
+    "src/vs/editor/common/languages/supports/indentationLineProcessor.ts",
+    "src/vs/editor/common/languages/supports/onEnter.ts",
+    "src/vs/editor/test/common/modes/supports/onEnter.test.ts",
+    "src/vs/editor/test/common/modes/supports/onEnterRules.ts",
+
     // The Debug Adapter Protocol declarations, verbatim like vscode.d.ts.
     "src/vs/workbench/contrib/debug/common/debugProtocol.d.ts",
 
@@ -269,6 +282,11 @@ const SPARSE_PATHS = [
     "/src/vs/editor/common/tokens/contiguousMultilineTokensBuilder.ts",
     "/src/vs/editor/common/tokens/contiguousTokensEditing.ts",
     "/src/vs/editor/common/languages/nullTokenize.ts",
+    "/src/vs/editor/common/languages/autoIndent.ts",
+    "/src/vs/editor/common/languages/enterAction.ts",
+    "/src/vs/editor/common/languages/supports.ts",
+    "src/vs/editor/common/languages/supports",
+    "src/vs/editor/test/common/modes/supports",
     "src/vs/editor/common/model/pieceTreeTextBuffer",
     "/src/vs/editor/common/model/textModelSearch.ts",
     "/src/vs/base/common/uint.ts",
@@ -396,6 +414,9 @@ const PRELUDES = {
     "src/vs/editor/contrib/snippet/test/browser/snippetParser.test.ts": [
         "import { suite, test } from '../../../../../../TestUtils/mochaCompat.ts';",
     ],
+    "src/vs/editor/test/common/modes/supports/onEnter.test.ts": [
+        "import { suite, test } from '../../../../../../TestUtils/mochaCompat.ts';",
+    ],
     "src/vs/base/test/common/filters.test.ts": ["import { suite, test } from '../../../../TestUtils/mochaCompat.ts';"],
     // Upstream builds the extension against `@types/node` 24, where a socket's `data` chunk is a `Buffer`; ours types
     // it `string | Buffer`, and the file can't be edited. The bundle is esbuild's, which never type-checks anyway; the price
@@ -456,6 +477,15 @@ const TYPE_ONLY = new Set([
     "IState",
     "ITextModel",
     "ITokenizationSupport",
+    // auto-indent: from the vendored set, languageConfiguration.ts and the registry and cursorCommon shims
+    "CharacterPair",
+    "CompleteEnterAction",
+    "CursorConfiguration",
+    "EnterAction",
+    "ILanguageConfigurationService",
+    "IVirtualModel",
+    "IndentationRule",
+    "OnEnterRule",
     // PieceTree: from the model.ts and lifecycle.ts shims
     "IDisposable",
     "IInternalModelContentChange",

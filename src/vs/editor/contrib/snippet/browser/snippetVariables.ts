@@ -1,6 +1,6 @@
 import * as path from "node:path";
 
-import { commonPrefixLength, splitLines } from "../../../../base/common/strings.ts";
+import { commonPrefixLength, getLeadingWhitespace, splitLines } from "../../../../base/common/strings.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import { generateUuid } from "../../../../base/common/uuid.ts";
 import type { IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";
@@ -9,7 +9,6 @@ import { workspaceFileLabel } from "../../../../platform/workspace/common/worksp
 import type { IPosition } from "../../../common/core/iPosition.ts";
 import type { IRange } from "../../../common/core/iRange.ts";
 import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../common/core/wordHelper.ts";
-import { getLeadingWhitespace } from "../../../common/languages/autoIndent.ts";
 import type { ILanguageConfigurationService } from "../../../common/languages/iLanguageConfigurationService.ts";
 import type { IResolvedCommentRule } from "../../../common/languages/languageConfiguration.ts";
 import type { ITextDocument } from "../../../common/model/iTextDocument.ts";

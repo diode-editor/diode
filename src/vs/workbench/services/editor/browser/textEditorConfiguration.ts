@@ -64,6 +64,7 @@ export class TextEditorConfiguration extends Disposable {
 
         this.applyCursorStyle(editor);
         editor.setCursorSurroundingLines(this.configurationService.get("editor.cursorSurroundingLines", overrides));
+        editor.setAutoIndent(this.configurationService.get("editor.autoIndent", overrides));
         editor.setScrollbarMarkers(this.configurationService.get("editor.scrollbarMarkers", overrides));
         editor.setFoldingMaximumRegions(this.configurationService.get("editor.foldingMaximumRegions", overrides));
         editor.setLinksEnabled(this.configurationService.get("editor.links", overrides));

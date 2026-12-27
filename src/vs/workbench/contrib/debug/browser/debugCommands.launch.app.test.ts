@@ -257,6 +257,22 @@ describe("launch.json in the workbench", () => {
         expect(h.activeEditor().viewState.selections[0].active.line).toBe(3);
     });
 
+    it("Add Configuration works in a file too large for a tokenizer", async () => {
+        await boot({ ".diode/launch.json": '{\n    "configurations": [\n    ]\n}' });
+        await h.commands.execute("debug.addConfiguration");
+        await vi.waitFor(() => {
+            expect(h.activeEditor().getLinesContent()).toHaveLength(5);
+        });
+        h.activeEditor().viewState.tokenStore = undefined;
+
+        await h.commands.execute("debug.addConfiguration");
+
+        await vi.waitFor(() => {
+            expect(h.activeEditor().getLinesContent()).toHaveLength(6);
+        });
+        expect(h.activeEditor().viewState.selections[0].active.line).toBe(2);
+    });
+
     it("Add Configuration adds a missing configurations array first", async () => {
         await boot({ ".diode/launch.json": '{\n    "version": "0.2.0"\n}' });
 

@@ -1211,12 +1211,12 @@
   `LanguageConfigurationCustomer`):** по эталону `wordPattern` остаётся в субпроцессе — определение
   слова языка в `DocumentRegistry` для `getWordRangeAtPosition` (и эфемерных документов
   `openTextDocument`), а секции, которые ядро умеет из `language-configuration.json` (`comments`,
-  `brackets`, `autoClosingPairs`, `onEnterRules`, `wordPattern` — его читает linked editing), уезжают notify `languages.setLanguageConfiguration` слоем в
+  `brackets`, `autoClosingPairs`, `onEnterRules`, `indentationRules`, `wordPattern` — его читает linked editing), уезжают notify `languages.setLanguageConfiguration` слоем в
   `ILanguageConfigurationService.register` — как `register(…, priority)` эталона: секция слоя
   заменяет секцию файла, поздний слой побеждает ранний, результат слияния разворачивается тем же
   `resolveLanguageConfiguration`. Снятие — `languages.unsetLanguageConfiguration` по handle; смерть
-  субпроцесса снимает все его слои (кастомер живёт один спавн). `indentationRules` не
-  применяются: ядро не умеет их и из файла. `onEnterRules` регулярки идут как `{ pattern, flags }`, действие — в формате файла.
+  субпроцесса снимает все его слои (кастомер живёт один спавн). Регулярки `onEnterRules` и
+  `indentationRules` идут как `{ pattern, flags }`, действие правила — в формате файла.
 - **Значки `$(name)` в тексте расширений:** подменщик — `renderCodicons` (`base/common/codicons.ts`
   над генерируемой таблицей `codicons.generated.ts`: `scripts/import-codicons.mjs`, пин в лок-степе
   с `vscode.d.ts`). Политика: известное имя → глиф, **неизвестное выбрасывается** (литерал `$(foo)`

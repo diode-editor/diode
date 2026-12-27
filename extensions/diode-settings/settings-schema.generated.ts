@@ -283,6 +283,14 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
             "Controls whether suggestions should be accepted on commit characters. For example, in JavaScript, the semi-colon (`;`) can be a commit character that accepts a suggestion and types that character.",
     },
     {
+        key: "editor.autoIndent",
+        type: "string",
+        default: "full",
+        description:
+            "Controls whether the editor should automatically adjust the indentation when users type, paste, move or indent lines.",
+        enum: ["none", "keep", "brackets", "advanced", "full"],
+    },
+    {
         key: "editor.codeActionsOnSave",
         type: "object | array",
         default: {},

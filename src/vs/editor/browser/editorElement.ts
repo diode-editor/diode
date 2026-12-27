@@ -2130,7 +2130,7 @@ export class EditorElement extends TUIElement implements IScrollable {
     }
 
     private pushNewLine(): void {
-        this.pushUndo(this.viewState.insertNewLine(this.languageConfigurationSource?.()?.onEnterRules), true);
+        this.pushUndo(this.viewState.insertNewLine(this.languageConfigurationSource?.()), true);
     }
 
     private typeChar(char: string): void {

@@ -456,6 +456,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         this.onDidChangeCursorStyleSettingEmitter.fire();
     }
 
+    public setAutoIndent(setting: string): void {
+        this.component.setAutoIndent(setting);
+    }
+
     public setCursorSurroundingLines(lines: number): void {
         this.component.setCursorSurroundingLines(lines);
     }

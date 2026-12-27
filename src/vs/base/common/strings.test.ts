@@ -4,6 +4,8 @@ import {
     commonPrefixLength,
     commonSuffixLength,
     convertSimple2RegExpPattern,
+    escapeRegExpCharacters,
+    getLeadingWhitespace,
     isEmojiImprecise,
     removeAnsiEscapeCodes,
     splitLines,
@@ -146,5 +148,23 @@ describe("removeAnsiEscapeCodes", () => {
 
     it("leaves a text without sequences alone", () => {
         expect(removeAnsiEscapeCodes("expected 2 to be 3")).toBe("expected 2 to be 3");
+    });
+});
+
+describe("getLeadingWhitespace", () => {
+    it.each([
+        ["    foo", "    "],
+        ["\t  foo\tbar", "\t  "],
+        ["foo", ""],
+        ["   ", "   "],
+        ["", ""],
+    ])("%j → %j", (line, expected) => {
+        expect(getLeadingWhitespace(line)).toBe(expected);
+    });
+});
+
+describe("escapeRegExpCharacters", () => {
+    it("escapes every special and nothing else", () => {
+        expect(escapeRegExpCharacters("a{}*+?|^$.[]()\\-<{")).toBe("a\\{\\}\\*\\+\\?\\|\\^\\$\\.\\[\\]\\(\\)\\\\-<\\{");
     });
 });

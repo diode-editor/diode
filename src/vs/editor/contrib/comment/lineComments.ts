@@ -1,8 +1,8 @@
+import { getLeadingWhitespace } from "../../../base/common/strings.ts";
 import type { IPosition } from "../../common/core/iPosition.ts";
 import { createRange } from "../../common/core/iRange.ts";
 import type { ITextEdit } from "../../common/core/iTextEdit.ts";
 import { createTextEdit } from "../../common/core/iTextEdit.ts";
-import { getLeadingWhitespace } from "../../common/languages/autoIndent.ts";
 
 // VS Code `LineCommentCommand`.
 

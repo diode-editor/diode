@@ -66,6 +66,11 @@ export default defineConfig({
         "src/vs/editor/common/encodedTokenAttributes.ts",
         "src/vs/editor/common/tokens/{lineTokens,contiguousMultilineTokens,contiguousMultilineTokensBuilder,contiguousTokensEditing}.ts",
         "src/vs/editor/common/languages/nullTokenize.ts",
+        // Auto-indent: gate is the upstream cases in viewModel/editorViewState.indentationRules.test.ts and the
+        // upstream onEnter test (editor/test/common/modes/supports/).
+        "src/vs/editor/common/languages/{autoIndent,enterAction,supports}.ts",
+        "src/vs/editor/common/languages/supports/**",
+        "src/vs/editor/test/common/modes/supports/onEnterRules.ts",
         // PieceTree and buffer search: gate is the upstream PieceTree tests with
         // random edits (editor/test/common/model/pieceTreeTextBuffer/).
         "src/vs/editor/common/model/pieceTreeTextBuffer/**",

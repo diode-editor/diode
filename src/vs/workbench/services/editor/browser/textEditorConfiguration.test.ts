@@ -8,6 +8,7 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUti
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { createTestEditorContextMenuController } from "../../../../../TestUtils/testEditorContextMenu.ts";
 import { Uri } from "../../../../base/common/uri.ts";
+import { EditorAutoIndentStrategy } from "../../../../editor/common/config/editorOptions.ts";
 import { NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
 import { NULL_TOKEN_STYLE_RESOLVER } from "../../../../editor/common/languages/iTokenStyleResolver.ts";
 import { TokenizationRegistry } from "../../../../editor/common/languages/tokenizationRegistry.ts";
@@ -284,6 +285,24 @@ describe("TextEditorConfiguration", () => {
             ctrl.openFile(writeFile("a.ts", "const x = 1;"));
 
             expect(ctrl.getActiveEditor()!.viewState.cursorSurroundingLines).toBe(5);
+        });
+
+        it("seeds autoIndent from the configuration service", () => {
+            const ctrl = createEditorService({
+                configurationService: stubConfigurationService({ "editor.autoIndent": "brackets" }),
+            });
+            ctrl.openFile(writeFile("a.ts", "const x = 1;"));
+
+            expect(ctrl.getActiveEditor()!.viewState.autoIndent).toBe(EditorAutoIndentStrategy.Brackets);
+        });
+
+        it("an invalid editor.autoIndent value falls back to full", () => {
+            const ctrl = createEditorService({
+                configurationService: stubConfigurationService({ "editor.autoIndent": "sideways" }),
+            });
+            ctrl.openFile(writeFile("a.ts", "const x = 1;"));
+
+            expect(ctrl.getActiveEditor()!.viewState.autoIndent).toBe(EditorAutoIndentStrategy.Full);
         });
 
         it("seeds wordWrap and wordWrapColumn from the configuration service", () => {

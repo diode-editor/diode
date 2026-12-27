@@ -6,7 +6,7 @@ import { type IRange, rangeContainsRange } from "../../../common/core/iRange.ts"
 import { createSelection, type ISelection, selectionToRange } from "../../../common/core/iSelection.ts";
 import { createTextEdit, type ITextEdit } from "../../../common/core/iTextEdit.ts";
 import { countEOL } from "../../../common/core/misc/eolCounter.ts";
-import { getLeadingWhitespace } from "../../../common/languages/autoIndent.ts";
+import { normalizeIndentation } from "../../../common/core/misc/indentation.ts";
 import type { ITextDocument } from "../../../common/model/iTextDocument.ts";
 import { TrackedRangeStickiness } from "../../../common/model/trackedDecorations.ts";
 
@@ -58,20 +58,6 @@ export interface ISnippetInsert {
 }
 
 const EOL = "\n";
-
-/** Upstream `normalizeIndentation` (`core/misc/indentation.ts`): the leading whitespace for the tab settings. */
-function normalizeIndentation(
-    line: string,
-    { tabSize, insertSpaces }: Pick<ISnippetInsertOptions, "tabSize" | "insertSpaces">,
-): string {
-    const leading = getLeadingWhitespace(line);
-    let columns = 0;
-    for (const char of leading) columns += char === "\t" ? tabSize - (columns % tabSize) : 1;
-    const indent = insertSpaces
-        ? " ".repeat(columns)
-        : "\t".repeat(Math.floor(columns / tabSize)) + " ".repeat(columns % tabSize);
-    return indent + line.slice(leading.length);
-}
 
 /** Every line after the first gets `lineLeadingWhitespace`, normalized for the tab settings. */
 function indentFollowingLines(

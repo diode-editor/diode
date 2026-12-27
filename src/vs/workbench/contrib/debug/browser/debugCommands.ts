@@ -880,6 +880,8 @@ function addLaunchConfiguration(accessor: ServiceAccessor, editor: TextEditorPan
     const position = positionAt(text, configurationsArrayOffset);
     // Check if there are more characters on a line after a "configurations": [, if yes enter a newline
     const line = editor.getLinesContent()[position.line];
+    // Just opened, the file may have no tokens yet, and Enter would only keep the indentation of the line.
+    editor.viewState.tokenStore?.forceTokenization(position.line);
     editor.goToPosition(position.line, position.character);
     if (line.slice(position.character).trim().length > 0) {
         editor.insertLineBreak();
