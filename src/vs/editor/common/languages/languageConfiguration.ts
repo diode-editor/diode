@@ -1,4 +1,5 @@
 import type {
+    AutoClosingNotIn,
     CharacterPair,
     IAutoClosingPair,
     ICommentRule,
@@ -15,7 +16,7 @@ export const DEFAULT_AUTO_CLOSE_BEFORE = ";:.,=}])> \n\t";
 export interface IResolvedAutoClosingPair {
     readonly open: string;
     readonly close: string;
-    readonly notIn: readonly ("string" | "comment")[];
+    readonly notIn: readonly AutoClosingNotIn[];
 }
 
 export interface IResolvedOnEnterRule {

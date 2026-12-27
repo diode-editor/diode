@@ -12,7 +12,7 @@ async function typeText(editor: { sendKey(name: string): Promise<void> }, text: 
 
 export default defineScenario({
     name: "auto-close",
-    title: "Auto-closing pairs, typeover and auto-surround while typing",
+    title: "Auto-closing pairs, typeover, auto-surround and notIn while typing",
     open: [repoRoot, sampleFile],
     cols: 100,
     rows: 24,
@@ -36,5 +36,15 @@ export default defineScenario({
         await editor.sendKey("'");
         await editor.waitForText((t) => t.includes("const 'pair' = {};"));
         await editor.capture("auto-surround");
+
+        // TypeScript excludes `'` from strings and comments: one apostrophe, not a pair.
+        await editor.sendKey("End");
+        await editor.sendKey("Enter");
+        await typeText(editor, `const text = "the dogs ' bowl`);
+        await editor.waitForText((t) => t.includes(`const text = "the dogs ' bowl"`));
+        await editor.sendKey("End");
+        await typeText(editor, "; // a 'quote");
+        await editor.waitForText((t) => t.includes(`bowl"; // a 'quote`) && !t.includes("quote'"));
+        await editor.capture("not-in-string-and-comment");
     },
 });

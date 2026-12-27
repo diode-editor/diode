@@ -1,21 +1,26 @@
 import type { CharacterPair } from "../../../platform/extensions/common/iLanguageConfiguration.ts";
 import { isWordChar } from "../core/wordClassification.ts";
+import { StandardTokenType } from "../encodedTokenAttributes.ts";
 
 import type { IResolvedAutoClosingPair } from "./languageConfiguration.ts";
 
 /**
- * Deliberate simplifications compared to VS Code:
- *  - `notIn: string/comment` is ignored since the planner has no tokens; instead a quote
- *    is not doubled after a word character or the same quote (`don't` does not become
- *    `don''t`);
- *  - typeover fires when the next character matches, without tracking "we inserted this
- *    character" (`autoClosingOvertype: "auto"` is stricter).
+ * Deliberate simplification compared to VS Code: typeover fires when the next character matches,
+ * without tracking "we inserted this character" (`autoClosingOvertype: "auto"` is stricter).
  */
 
 export type AutoCloseDecision =
     | { readonly kind: "typeover" }
     | { readonly kind: "autoClose"; readonly close: string }
     | { readonly kind: "plain" };
+
+/** What the tokenizer says about the caret position. */
+export interface IAutoCloseTokens {
+    /** The type of the token before the caret. */
+    readonly before: StandardTokenType;
+    /** The type `character` would get if it were typed at the caret. */
+    typeIfInserting(character: string): StandardTokenType;
+}
 
 export interface IAutoClosePlanParams {
     /** Exactly one character. */
@@ -24,11 +29,39 @@ export interface IAutoClosePlanParams {
     readonly column: number;
     readonly autoClosingPairs: readonly IResolvedAutoClosingPair[];
     readonly autoCloseBefore: string;
+    /** Asked only once a pair matches; `undefined`: exact tokens are not cheap to get, nothing is closed then. */
+    readonly getTokens: () => IAutoCloseTokens | undefined;
+}
+
+/** `other` has no name here: as upstream, `notIn: ["other"]` excludes nothing. */
+const NOT_IN_NAMES = {
+    [StandardTokenType.Other]: undefined,
+    [StandardTokenType.Comment]: "comment",
+    [StandardTokenType.String]: "string",
+    [StandardTokenType.RegEx]: "regex",
+} as const;
+
+const NEUTRAL_CHARACTERS = Array.from("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
+
+/** Upstream `StandardAutoClosingPairConditional.isOK`. */
+function isAllowedIn(pair: IResolvedAutoClosingPair, type: StandardTokenType): boolean {
+    const name = NOT_IN_NAMES[type];
+    return name === undefined || !pair.notIn.includes(name);
+}
+
+/**
+ * The token before the caret does not tell whether a quote would start a string or end one, so, as upstream,
+ * the tokenizer is also asked what a neutral character typed here would be.
+ */
+function isAllowedAtCaret(pair: IResolvedAutoClosingPair, tokens: IAutoCloseTokens): boolean {
+    if (!isAllowedIn(pair, tokens.before)) return false;
+    const neutral = NEUTRAL_CHARACTERS.find((char) => !pair.open.includes(char) && !pair.close.includes(char));
+    return neutral === undefined || isAllowedIn(pair, tokens.typeIfInserting(neutral));
 }
 
 /** For ONE collapsed cursor. */
 export function planAutoClose(params: IAutoClosePlanParams): AutoCloseDecision {
-    const { typedChar, lineContent, column, autoClosingPairs, autoCloseBefore } = params;
+    const { typedChar, lineContent, column, autoClosingPairs, autoCloseBefore, getTokens } = params;
     const next = lineContent.at(column);
 
     if (next === typedChar && autoClosingPairs.some((pair) => pair.close === typedChar)) {
@@ -47,11 +80,13 @@ export function planAutoClose(params: IAutoClosePlanParams): AutoCloseDecision {
 
     if (next !== undefined && !autoCloseBefore.includes(next)) return { kind: "plain" };
 
-    if (matched.open === matched.close && matched.open.length === 1) {
-        // Index −1 yields undefined; `.at(-1)` won't do here, it would return the last character.
-        const prev = lineContent[column - 1] as string | undefined;
-        if (prev !== undefined && (isWordChar(prev) || prev === typedChar)) return { kind: "plain" };
+    // An apostrophe: `don't` does not become `don't'`. As upstream, a backtick is not one.
+    if (matched.open === "'" || matched.open === '"') {
+        if (isWordChar(lineContent.charAt(column - 1))) return { kind: "plain" };
     }
+
+    const tokens = getTokens();
+    if (tokens === undefined || !isAllowedAtCaret(matched, tokens)) return { kind: "plain" };
 
     return { kind: "autoClose", close: matched.close };
 }

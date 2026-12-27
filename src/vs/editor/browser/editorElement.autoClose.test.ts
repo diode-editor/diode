@@ -2,11 +2,13 @@ import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import { describe, expect, it } from "vitest";
 
 import { createCursorSelection, createSelection } from "../common/core/iSelection.ts";
+import { WordTokenizer } from "../common/languages/builtin/wordTokenizer.ts";
 import {
     EMPTY_LANGUAGE_CONFIGURATION,
     type IResolvedLanguageConfiguration,
 } from "../common/languages/languageConfiguration.ts";
 import { TextDocument } from "../common/model/textDocument.ts";
+import { DocumentTokenStore } from "../common/tokens/documentTokenStore.ts";
 import { EditorViewState } from "../common/viewModel/editorViewState.ts";
 
 import { EditorElement } from "./editorElement.ts";
@@ -124,6 +126,41 @@ describe("EditorElement — auto-close on type", () => {
         const { editor, viewState } = makeEditor("a\nword", [createCursorSelection(0, 1), createCursorSelection(1, 2)]);
         press(editor, "{");
         expect(viewState.document.getText()).toBe("a{\nwo{rd");
+    });
+});
+
+describe("EditorElement — notIn of auto-closing pairs", () => {
+    function typeInto(text: string, line: number, character: number, char: string): string {
+        const { editor, viewState } = makeEditor(text, [createCursorSelection(line, character)]);
+        const store = new DocumentTokenStore(viewState.document, new WordTokenizer());
+        viewState.tokenStore = store;
+        editor.languageConfigurationSource = () => ({
+            ...TS_LIKE,
+            autoClosingPairs: [
+                { open: "{", close: "}", notIn: [] },
+                { open: "'", close: "'", notIn: ["string", "comment"] },
+            ],
+        });
+        press(editor, char);
+        store.dispose();
+        return viewState.document.getText();
+    }
+
+    it("the token before the caret decides: the caret right after a string is still in it", () => {
+        expect(typeInto('"a" ', 0, 3, "'")).toBe(`"a"' `);
+        expect(typeInto('"a" ', 0, 4, "'")).toBe(`"a" ''`);
+    });
+
+    it("the neutral character is probed at the caret, not next to it", () => {
+        // Before the caret is code; what is typed at the caret goes in front of the comment, so it is code too.
+        expect(typeInto("a; // b", 0, 2, "'")).toBe("a;'' // b");
+        // A letter between the slashes makes it a division, not a comment.
+        expect(typeInto("+/ /", 0, 2, "'")).toBe("+/'' /");
+    });
+
+    it("a line the tokenizer has not reached closes nothing, the first unreached one does", () => {
+        expect(typeInto("a\nb", 1, 1, "{")).toBe("a\nb{");
+        expect(typeInto("a\nb", 0, 1, "{")).toBe("a{}\nb");
     });
 });
 

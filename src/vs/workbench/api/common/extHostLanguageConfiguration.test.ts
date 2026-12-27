@@ -39,7 +39,7 @@ describe("languages.setLanguageConfiguration", () => {
         expect(without.params.configuration).not.toHaveProperty("wordPattern");
     });
 
-    it("sections the core supports go to the host as a layer in configuration file format", () => {
+    it("[api:AutoClosingPair.notIn] [api:SyntaxTokenType.RegEx] [api:SyntaxTokenType.Other] sections the core supports go to the host as a layer in configuration file format", () => {
         const { setLanguageConfiguration, sent } = setup();
         setLanguageConfiguration("go", {
             comments: { lineComment: "//", blockComment: ["/*", "*/"] },
@@ -76,8 +76,8 @@ describe("languages.setLanguageConfiguration", () => {
                             ["(", ")"],
                         ],
                         autoClosingPairs: [
-                            { open: "{", close: "}", notIn: [] },
-                            { open: '"', close: '"', notIn: ["string", "comment"] },
+                            { open: "{", close: "}" },
+                            { open: '"', close: '"', notIn: ["string", "comment", "regex", "other"] },
                         ],
                         onEnterRules: [
                             {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { findSurroundingPair, planAutoClose } from "./autoClosing.ts";
+import { StandardTokenType } from "../encodedTokenAttributes.ts";
+
+import { findSurroundingPair, type IAutoCloseTokens, planAutoClose } from "./autoClosing.ts";
 import type { IResolvedAutoClosingPair } from "./languageConfiguration.ts";
 import { DEFAULT_AUTO_CLOSE_BEFORE } from "./languageConfiguration.ts";
 
@@ -11,6 +13,11 @@ const PAIRS: IResolvedAutoClosingPair[] = [
     { open: "/**", close: " */", notIn: [] },
 ];
 
+const CODE: IAutoCloseTokens = {
+    before: StandardTokenType.Other,
+    typeIfInserting: () => StandardTokenType.Other,
+};
+
 function plan(
     typedChar: string,
     lineContent: string,
@@ -18,7 +25,14 @@ function plan(
     pairs = PAIRS,
     before = DEFAULT_AUTO_CLOSE_BEFORE,
 ) {
-    return planAutoClose({ typedChar, lineContent, column, autoClosingPairs: pairs, autoCloseBefore: before });
+    return planAutoClose({
+        typedChar,
+        lineContent,
+        column,
+        autoClosingPairs: pairs,
+        autoCloseBefore: before,
+        getTokens: () => CODE,
+    });
 }
 
 describe("planAutoClose — pair insertion", () => {
@@ -97,8 +111,101 @@ describe("planAutoClose — quotes (symmetric pairs)", () => {
         expect(plan("'", "don", 3)).toEqual({ kind: "plain" });
     });
 
-    it("a quote after the same quote is not doubled", () => {
-        expect(plan("'", "' ", 1, PAIRS, " ")).toEqual({ kind: "plain" });
+    it("as upstream, only ' and \" are apostrophes: a backtick after a word opens a pair", () => {
+        const quotes = ['"', "`"].map((quote) => ({ open: quote, close: quote, notIn: [] }));
+        expect(plan('"', "tag", 3, quotes)).toEqual({ kind: "plain" });
+        expect(plan("`", "tag", 3, quotes)).toEqual({ kind: "autoClose", close: "`" });
+    });
+
+    it("a quote after the same quote opens a pair unless the tokens forbid it", () => {
+        expect(plan("'", "' ", 1, PAIRS, " ")).toEqual({ kind: "autoClose", close: "'" });
+    });
+});
+
+describe("planAutoClose — notIn", () => {
+    type NotIn = IResolvedAutoClosingPair["notIn"];
+    const { Other, Comment, String, RegEx } = StandardTokenType;
+
+    /** Types `(` at the end of `x = `. */
+    function planIn(notIn: NotIn, before: StandardTokenType, inserted: StandardTokenType) {
+        return planAutoClose({
+            typedChar: "(",
+            lineContent: "x = ",
+            column: 4,
+            autoClosingPairs: [{ open: "(", close: ")", notIn }],
+            autoCloseBefore: DEFAULT_AUTO_CLOSE_BEFORE,
+            getTokens: () => ({ before, typeIfInserting: () => inserted }),
+        }).kind;
+    }
+
+    it.each<[string, NotIn, StandardTokenType, StandardTokenType[]]>([
+        [
+            "[api:AutoClosingPair.notIn] [api:SyntaxTokenType.String] string",
+            ["string"],
+            String,
+            [Other, Comment, RegEx],
+        ],
+        ["[api:SyntaxTokenType.Comment] comment", ["comment"], Comment, [Other, String, RegEx]],
+        ["[api:SyntaxTokenType.RegEx] regex", ["regex"], RegEx, [Other, Comment, String]],
+    ])("%s: no pair there, by the token before the caret or by the neutral character", (_name, notIn, type, others) => {
+        expect(planIn(notIn, type, Other)).toBe("plain");
+        expect(planIn(notIn, Other, type)).toBe("plain");
+        for (const other of others) expect(planIn(notIn, other, other)).toBe("autoClose");
+    });
+
+    it("[api:SyntaxTokenType.Other] other excludes nothing, as upstream", () => {
+        for (const type of [Other, Comment, String, RegEx]) expect(planIn(["other"], type, type)).toBe("autoClose");
+    });
+
+    it("the neutral character is one absent from both parts of the pair", () => {
+        const asked: string[] = [];
+        const planPair = (open: string, close: string) =>
+            planAutoClose({
+                typedChar: open.slice(-1),
+                lineContent: open.slice(0, -1),
+                column: open.length - 1,
+                autoClosingPairs: [{ open, close, notIn: ["string"] }],
+                autoCloseBefore: "",
+                getTokens: () => ({
+                    before: Other,
+                    typeIfInserting: (char) => {
+                        asked.push(char);
+                        return String;
+                    },
+                }),
+            }).kind;
+        expect(planPair("(", ")")).toBe("plain");
+        expect(planPair("0(", "1)")).toBe("plain");
+        expect(asked).toEqual(["0", "2"]);
+
+        // No neutral character left: only the token before the caret decides.
+        const everything = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        expect(planPair(everything, ")")).toBe("autoClose");
+        expect(asked).toHaveLength(2);
+    });
+
+    it("without exact tokens no pair is closed, not even one without notIn", () => {
+        const decision = planAutoClose({
+            typedChar: "{",
+            lineContent: "",
+            column: 0,
+            autoClosingPairs: PAIRS,
+            autoCloseBefore: "",
+            getTokens: () => undefined,
+        });
+        expect(decision).toEqual({ kind: "plain" });
+    });
+
+    it("typeover does not look at the tokens", () => {
+        const decision = planAutoClose({
+            typedChar: "'",
+            lineContent: "''",
+            column: 1,
+            autoClosingPairs: [{ open: "'", close: "'", notIn: ["string"] }],
+            autoCloseBefore: "",
+            getTokens: () => ({ before: String, typeIfInserting: () => String }),
+        });
+        expect(decision).toEqual({ kind: "typeover" });
     });
 });
 
