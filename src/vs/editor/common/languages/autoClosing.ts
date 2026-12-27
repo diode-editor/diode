@@ -45,8 +45,7 @@ const NEUTRAL_CHARACTERS = Array.from("0123456789abcdefghijklmnopqrstuvwxyzABCDE
 
 /** Upstream `StandardAutoClosingPairConditional.isOK`. */
 function isAllowedIn(pair: IResolvedAutoClosingPair, type: StandardTokenType): boolean {
-    const name = NOT_IN_NAMES[type];
-    return name === undefined || !pair.notIn.includes(name);
+    return !pair.notIn.some((name) => name === NOT_IN_NAMES[type]);
 }
 
 /**

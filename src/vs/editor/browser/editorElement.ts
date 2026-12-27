@@ -2195,6 +2195,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         const store = this.viewState.tokenStore;
         // Nothing tokenizes the document: as with upstream's null tokenizer, it is all code.
         if (store === undefined) {
+            // Stryker disable next-line ArrowFunction: `notIn` cannot exclude `Other`, so no type at all decides the same
             return { before: StandardTokenType.Other, typeIfInserting: () => StandardTokenType.Other };
         }
         if (!store.tokenizeIfCheap(position.line)) return undefined;

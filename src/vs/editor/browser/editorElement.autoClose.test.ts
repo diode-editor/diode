@@ -2,7 +2,9 @@ import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import { describe, expect, it } from "vitest";
 
 import { createCursorSelection, createSelection } from "../common/core/iSelection.ts";
+import { EncodedTokenizationResult } from "../common/languages.ts";
 import { WordTokenizer } from "../common/languages/builtin/wordTokenizer.ts";
+import type { IState } from "../common/languages/iState.ts";
 import {
     EMPTY_LANGUAGE_CONFIGURATION,
     type IResolvedLanguageConfiguration,
@@ -130,17 +132,40 @@ describe("EditorElement — auto-close on type", () => {
 });
 
 describe("EditorElement — notIn of auto-closing pairs", () => {
-    function typeInto(text: string, line: number, character: number, char: string): string {
+    const NOT_IN: IResolvedLanguageConfiguration = {
+        ...TS_LIKE,
+        autoClosingPairs: [
+            { open: "{", close: "}", notIn: [] },
+            { open: "'", close: "'", notIn: ["string", "comment"] },
+        ],
+    };
+
+    /** Everything after the first line is a comment, but only text gets the type: an empty line reads as code. */
+    class CommentAfterFirstLineTokenizer extends WordTokenizer {
+        private readonly inComment: IState = {
+            clone: () => this.inComment,
+            equals: (other) => other === this.inComment,
+        };
+
+        public override tokenizeEncoded(line: string, hasEOL: boolean, state: IState): EncodedTokenizationResult {
+            const isComment = state === this.inComment && line !== "";
+            const { tokens } = super.tokenizeEncoded(isComment ? "//" : line, hasEOL, state);
+            return new EncodedTokenizationResult(tokens, [], this.inComment);
+        }
+    }
+
+    function typeInto(
+        text: string,
+        line: number,
+        character: number,
+        char: string,
+        { tokenizer = new WordTokenizer(), tokenizedLines = 0 } = {},
+    ): string {
         const { editor, viewState } = makeEditor(text, [createCursorSelection(line, character)]);
-        const store = new DocumentTokenStore(viewState.document, new WordTokenizer());
+        const store = new DocumentTokenStore(viewState.document, tokenizer);
         viewState.tokenStore = store;
-        editor.languageConfigurationSource = () => ({
-            ...TS_LIKE,
-            autoClosingPairs: [
-                { open: "{", close: "}", notIn: [] },
-                { open: "'", close: "'", notIn: ["string", "comment"] },
-            ],
-        });
+        for (let reached = 0; reached < tokenizedLines; reached++) store.forceTokenization(reached);
+        editor.languageConfigurationSource = () => NOT_IN;
         press(editor, char);
         store.dispose();
         return viewState.document.getText();
@@ -156,6 +181,19 @@ describe("EditorElement — notIn of auto-closing pairs", () => {
         expect(typeInto("a; // b", 0, 2, "'")).toBe("a;'' // b");
         // A letter between the slashes makes it a division, not a comment.
         expect(typeInto("+/ /", 0, 2, "'")).toBe("+/'' /");
+    });
+
+    it("the neutral character decides where the token before the caret is code: an empty line of a comment", () => {
+        const options = { tokenizer: new CommentAfterFirstLineTokenizer(), tokenizedLines: 1 };
+        expect(typeInto("a\n", 1, 0, "'", options)).toBe("a\n'");
+        expect(typeInto("\n", 0, 0, "'", options)).toBe("''\n");
+    });
+
+    it("a document without a tokenizer is all code", () => {
+        const { editor, viewState } = makeEditor("");
+        editor.languageConfigurationSource = () => NOT_IN;
+        press(editor, "'");
+        expect(viewState.document.getText()).toBe("''");
     });
 
     it("a line the tokenizer has not reached closes nothing, the first unreached one does", () => {
