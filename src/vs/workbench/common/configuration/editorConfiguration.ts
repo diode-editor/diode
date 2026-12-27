@@ -60,7 +60,6 @@ export const editorConfiguration = {
                 "Controls whether `editor.tabSize` and `editor.insertSpaces` are automatically detected " +
                 "from the file contents when a file is opened.",
         },
-        // Upstream defaults to 0; the margin comes from issue #89: the cursor doesn't hug the edge when scrolled into view.
         "editor.autoIndent": {
             scope: "language-overridable",
             type: "string",
@@ -76,6 +75,7 @@ export const editorConfiguration = {
             description:
                 "Controls whether the editor should automatically adjust the indentation when users type, paste, move or indent lines.",
         },
+        // Upstream defaults to 0; the margin comes from issue #89: the cursor doesn't hug the edge when scrolled into view.
         "editor.cursorSurroundingLines": {
             scope: "language-overridable",
             type: "number",

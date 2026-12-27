@@ -18,7 +18,7 @@ export interface ILanguageConfigurationService {
     getLanguageConfiguration(languageId: string): ResolvedLanguageConfiguration;
 }
 
-export class ResolvedLanguageConfiguration {
+class ResolvedLanguageConfiguration {
     public readonly indentRulesSupport: IndentRulesSupport | null;
     public readonly bracketsNew: { getBracketRegExp(options: { readonly global: true }): RegExp };
     private readonly onEnterSupport: OnEnterSupport;
@@ -43,6 +43,20 @@ export class ResolvedLanguageConfiguration {
     ): EnterAction | null {
         return this.onEnterSupport.onEnter(autoIndent, previousLineText, beforeEnterText, afterEnterText);
     }
+}
+
+/** Expanding a configuration compiles regexes; it is immutable, so once per object is enough. */
+const services = new WeakMap<IResolvedLanguageConfiguration, ILanguageConfigurationService>();
+
+/** A document has a single language: whatever id is asked for, the rules are of `config`. */
+export function singleLanguageService(config: IResolvedLanguageConfiguration): ILanguageConfigurationService {
+    let service = services.get(config);
+    if (service === undefined) {
+        const resolved = new ResolvedLanguageConfiguration(config);
+        service = { getLanguageConfiguration: () => resolved };
+        services.set(config, service);
+    }
+    return service;
 }
 
 /** Upstream `createBracketOrRegExp` of `supports/richEditBrackets.ts` over both ends of every pair. */

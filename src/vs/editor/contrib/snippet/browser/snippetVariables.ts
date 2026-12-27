@@ -1,7 +1,6 @@
 import * as path from "node:path";
 
-import { commonPrefixLength, splitLines } from "../../../../base/common/strings.ts";
-import { getLeadingWhitespace } from "../../../../base/common/strings.ts";
+import { commonPrefixLength, getLeadingWhitespace, splitLines } from "../../../../base/common/strings.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import { generateUuid } from "../../../../base/common/uuid.ts";
 import type { IClipboard } from "../../../../platform/clipboard/common/iClipboard.ts";

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { encodedResult } from "../../../../TestUtils/encodedTokens.ts";
 import { createCursorSelection, createSelection, type ISelection } from "../core/iSelection.ts";
-import { EncodedTokenizationResult, type ITokenizationSupport } from "../languages.ts";
+import type { ITokenizationSupport } from "../languages.ts";
 import { WordTokenizer } from "../languages/builtin/wordTokenizer.ts";
-import type { IState } from "../languages/iState.ts";
+import { NULL_STATE } from "../languages/iState.ts";
 import {
     EMPTY_LANGUAGE_CONFIGURATION,
     type IndentationRule,
@@ -32,8 +33,6 @@ function languageWith(indentationRules: IndentationRule): IResolvedLanguageConfi
 interface IOptions {
     readonly insertSpaces?: boolean;
     readonly tabSize?: number;
-    readonly rules?: IndentationRule;
-    readonly tokenizer?: ITokenizationSupport;
 }
 
 /** Enter at each 0-based position (or selection) in turn; the text and the last cursor after them. */
@@ -47,12 +46,10 @@ function enter(
     view.detectIndentation = false;
     view.insertSpaces = options.insertSpaces ?? false;
     view.tabSize = options.tabSize ?? 4;
-    if (options.tokenizer !== undefined) view.tokenStore = new DocumentTokenStore(document, options.tokenizer);
     for (const place of at) {
         view.selections = ["anchor" in place ? place : createCursorSelection(place[0], place[1])];
-        view.insertNewLine(languageWith(options.rules ?? RULES));
+        view.insertNewLine(languageWith(RULES));
     }
-    view.tokenStore?.dispose();
     const { line, character } = view.selections[0].active;
     return { lines: document.getText().split("\n"), cursor: [line, character] };
 }
@@ -194,11 +191,11 @@ describe("EditorViewState.insertNewLine — tokens", () => {
         colorizedBracketPairs: [["<", ">"]],
     };
 
-    function enterAtEnd(text: string, config: IResolvedLanguageConfiguration, tokenizer: ITokenizationSupport): string {
+    function enterAtEnd(text: string, config: IResolvedLanguageConfiguration): string {
         const document = new TextDocument(text);
         const view = new EditorViewState(document, [createCursorSelection(0, text.length)]);
         view.detectIndentation = false;
-        const store = new DocumentTokenStore(document, tokenizer);
+        const store = new DocumentTokenStore(document, quotedAsString);
         view.tokenStore = store;
         view.insertNewLine(config);
         store.dispose();
@@ -206,15 +203,15 @@ describe("EditorViewState.insertNewLine — tokens", () => {
     }
 
     it("a bracket inside a string does not indent, in code it does", () => {
-        expect(enterAtEnd('foo("a {b")', language, quotedAsString)).toBe("");
-        expect(enterAtEnd("foo(a {b", language, quotedAsString)).toBe("\t");
+        expect(enterAtEnd('foo("a {b")', language)).toBe("");
+        expect(enterAtEnd("foo(a {b", language)).toBe("\t");
     });
 
     it("colorized pairs are cut out of strings too, other text stays", () => {
         const arrow: IndentationRule = { increaseIndentPattern: /=>"$/, decreaseIndentPattern: /^x/ };
-        expect(enterAtEnd('"=>"', { ...language, indentationRules: arrow }, quotedAsString)).toBe("");
+        expect(enterAtEnd('"=>"', { ...language, indentationRules: arrow })).toBe("");
         const plain = { ...language, indentationRules: arrow, colorizedBracketPairs: [] };
-        expect(enterAtEnd('"=>"', plain, quotedAsString)).toBe("\t");
+        expect(enterAtEnd('"=>"', plain)).toBe("\t");
     });
 
     it("a word bracket is cut out only as a whole word, in any case", () => {
@@ -222,17 +219,15 @@ describe("EditorViewState.insertNewLine — tokens", () => {
             ...languageWith({ increaseIndentPattern: /begin/i, decreaseIndentPattern: /^x/ }),
             brackets: [["begin", "end"]],
         };
-        expect(enterAtEnd('"a BEGIN b"', word, quotedAsString)).toBe("");
-        expect(enterAtEnd('"beginning"', word, quotedAsString)).toBe("\t");
-        expect(enterAtEnd('"abegin"', word, quotedAsString)).toBe("\t");
+        expect(enterAtEnd('"a BEGIN b"', word)).toBe("");
+        expect(enterAtEnd('"beginning"', word)).toBe("\t");
+        expect(enterAtEnd('"abegin"', word)).toBe("\t");
     });
 
     it("a line not cheap to tokenize only keeps its indentation", () => {
-        const initial: IState = { clone: () => initial, equals: (other) => other === initial };
         const tokenizer: ITokenizationSupport = {
-            getInitialState: () => initial,
-            tokenizeEncoded: (_line, _hasEOL, state) =>
-                new EncodedTokenizationResult(new Uint32Array([0, 0]), [], state),
+            getInitialState: () => NULL_STATE,
+            tokenizeEncoded: (_line, _hasEOL, state) => encodedResult([[0, 0]], state),
         };
         const long = "x".repeat(3000);
         const document = new TextDocument(`${long}\n  {`);

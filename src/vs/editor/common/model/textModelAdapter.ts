@@ -1,4 +1,5 @@
 import { assertReturnsDefined } from "../../../base/common/assert.ts";
+import { firstNonWhitespaceIndex } from "../../../base/common/strings.ts";
 import { LanguageId } from "../encodedTokenAttributes.ts";
 import type { ILanguageIdCodec } from "../languages.ts";
 import type { ITextModel } from "../model.ts";
@@ -38,7 +39,7 @@ export function createTextModel(document: ITextDocument, tokens: ITextModelToken
         getLineLength: (lineNumber) => document.getLineLength(lineNumber - 1),
         getLineMaxColumn: (lineNumber) => document.getLineLength(lineNumber - 1) + 1,
         getLineFirstNonWhitespaceColumn: (lineNumber) =>
-            firstNonWhitespaceColumn(document.getLineContent(lineNumber - 1)),
+            firstNonWhitespaceIndex(document.getLineContent(lineNumber - 1)) + 1,
         // The store lives as long as the view; after dispose DefaultBackgroundTokenizer stops itself.
         isAttachedToEditor: () => true,
         tokenization: {
@@ -54,9 +55,4 @@ export function createTextModel(document: ITextDocument, tokens: ITextModelToken
                     : assertReturnsDefined(tokens.getLineTokens(lineNumber - 1)),
         },
     };
-}
-
-/** 1-based column; 0 when there is no non-whitespace (search returns -1). */
-function firstNonWhitespaceColumn(text: string): number {
-    return text.search(/[^ \t]/) + 1;
 }
