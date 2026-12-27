@@ -8,7 +8,6 @@ import { Emitter, Event } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { EditorCursorStyleSetting } from "../../../../editor/common/config/editorCursorStyle.ts";
-import type { AutoIndentSetting } from "../../../../editor/common/config/editorOptions.ts";
 import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
@@ -457,7 +456,7 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         this.onDidChangeCursorStyleSettingEmitter.fire();
     }
 
-    public setAutoIndent(setting: AutoIndentSetting): void {
+    public setAutoIndent(setting: string): void {
         this.component.setAutoIndent(setting);
     }
 

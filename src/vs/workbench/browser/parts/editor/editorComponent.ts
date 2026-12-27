@@ -9,7 +9,7 @@ import { Emitter } from "../../../../base/common/event.ts";
 import { combinedDisposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { mark } from "../../../../base/common/performance.ts";
 import { EditorElement, type TypeDelegate } from "../../../../editor/browser/editorElement.ts";
-import { AUTO_INDENT_STRATEGIES, type AutoIndentSetting } from "../../../../editor/common/config/editorOptions.ts";
+import { autoIndentFromString } from "../../../../editor/common/config/editorOptions.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
 import { LanguageFeatureRegistry } from "../../../../editor/common/languageFeatureRegistry.ts";
@@ -732,8 +732,8 @@ export class EditorComponent extends Component {
     }
 
     /** `editor.autoIndent`. */
-    public setAutoIndent(setting: AutoIndentSetting): void {
-        this.editorViewState.autoIndent = AUTO_INDENT_STRATEGIES[setting];
+    public setAutoIndent(setting: string): void {
+        this.editorViewState.autoIndent = autoIndentFromString(setting);
     }
 
     public setCursorSurroundingLines(lines: number): void {

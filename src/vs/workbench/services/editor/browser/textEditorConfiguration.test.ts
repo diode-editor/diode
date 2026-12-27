@@ -296,6 +296,15 @@ describe("TextEditorConfiguration", () => {
             expect(ctrl.getActiveEditor()!.viewState.autoIndent).toBe(EditorAutoIndentStrategy.Brackets);
         });
 
+        it("an invalid editor.autoIndent value falls back to full", () => {
+            const ctrl = createEditorService({
+                configurationService: stubConfigurationService({ "editor.autoIndent": "sideways" }),
+            });
+            ctrl.openFile(writeFile("a.ts", "const x = 1;"));
+
+            expect(ctrl.getActiveEditor()!.viewState.autoIndent).toBe(EditorAutoIndentStrategy.Full);
+        });
+
         it("seeds wordWrap and wordWrapColumn from the configuration service", () => {
             const ctrl = createEditorService({
                 configurationService: stubConfigurationService({

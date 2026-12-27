@@ -37,6 +37,7 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "editor.tabSize": "language-overridable",
     "editor.insertSpaces": "language-overridable",
     "editor.detectIndentation": "language-overridable",
+    "editor.autoIndent": "language-overridable",
     "editor.cursorStyle": "language-overridable",
     "editor.cursorBlinking": "language-overridable",
     "editor.cursorSurroundingLines": "language-overridable",

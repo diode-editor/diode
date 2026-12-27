@@ -14,13 +14,18 @@ export const enum EditorAutoIndentStrategy {
     Full = 4,
 }
 
-/** `editor.autoIndent` value to strategy, upstream `_autoIndentFromString`. */
-export const AUTO_INDENT_STRATEGIES = {
-    none: EditorAutoIndentStrategy.None,
-    keep: EditorAutoIndentStrategy.Keep,
-    brackets: EditorAutoIndentStrategy.Brackets,
-    advanced: EditorAutoIndentStrategy.Advanced,
-    full: EditorAutoIndentStrategy.Full,
-} as const;
-
-export type AutoIndentSetting = keyof typeof AUTO_INDENT_STRATEGIES;
+/** Upstream `_autoIndentFromString`; a value outside the enum gets the default, as upstream `EditorEnumOption.validate`. */
+export function autoIndentFromString(autoIndent: string): EditorAutoIndentStrategy {
+    switch (autoIndent) {
+        case "none":
+            return EditorAutoIndentStrategy.None;
+        case "keep":
+            return EditorAutoIndentStrategy.Keep;
+        case "brackets":
+            return EditorAutoIndentStrategy.Brackets;
+        case "advanced":
+            return EditorAutoIndentStrategy.Advanced;
+        default:
+            return EditorAutoIndentStrategy.Full;
+    }
+}

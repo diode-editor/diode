@@ -4,7 +4,7 @@ import type {
     ILanguageConfiguration,
     IOnEnterAction,
 } from "../../../platform/extensions/common/iLanguageConfiguration.ts";
-import { AUTO_INDENT_STRATEGIES, EditorAutoIndentStrategy } from "../config/editorOptions.ts";
+import { autoIndentFromString, EditorAutoIndentStrategy } from "../config/editorOptions.ts";
 import { createRange } from "../core/iRange.ts";
 import { resolveLanguageConfiguration } from "../languages/languageConfiguration.ts";
 import { TextDocument } from "../model/textDocument.ts";
@@ -85,7 +85,7 @@ describe("planEnter — editor.autoIndent levels", () => {
         ["advanced", ["\n    ", "\n  !", "\n  "]],
         ["full", ["\n    ", "\n  !", "\n    "]],
     ] as const)("%s", (setting, expected) => {
-        const autoIndent = AUTO_INDENT_STRATEGIES[setting];
+        const autoIndent = autoIndentFromString(setting);
         const texts = ["  {", "  rule", "  then"].map((line) => plan(line, { autoIndent, language }).text);
         expect(texts).toEqual(expected);
     });
