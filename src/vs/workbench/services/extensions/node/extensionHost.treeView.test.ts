@@ -221,6 +221,15 @@ describe("ExtensionHost — extension tree views over the wire", () => {
         ]);
     });
 
+    it("[api:ViewBadge.value] an infinite number takes the old count away, as upstream", async () => {
+        await harness.commandRegistry.execute("test.tree.setBadge", { value: 3, tooltip: "3 items" });
+        await harness.commandRegistry.execute("test.tree.setInfiniteBadge");
+        // A later change proves the infinite one has been through the wire.
+        await harness.commandRegistry.execute("test.tree.setBadge", { value: 5, tooltip: "5 items" });
+        await waitUntil("the last badge", () => sink.badges.at(-1)?.value === 5);
+        expect(sink.badges.map((badge) => badge.value)).toEqual([3, 0, 5]);
+    });
+
     it("reveal without getParent rejects, as upstream", async () => {
         expect(await harness.commandRegistry.execute("test.tree.revealWithoutParent")).toBe(
             "Required registered TreeDataProvider to implement 'getParent' method to access 'reveal' method",

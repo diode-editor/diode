@@ -110,6 +110,10 @@ exports.activate = function activate(context) {
         vscode.commands.registerCommand("test.tree.setBadge", function (badge) {
             view.badge = badge === null ? undefined : badge;
         }),
+        // Infinity cannot arrive as a command argument (JSON turns it into null), so the extension makes it itself.
+        vscode.commands.registerCommand("test.tree.setInfiniteBadge", function () {
+            view.badge = { value: Infinity, tooltip: "a rate over zero" };
+        }),
         vscode.commands.registerCommand("test.tree.revealWithoutParent", function () {
             return view.reveal(roots[0]).then(
                 function () {
