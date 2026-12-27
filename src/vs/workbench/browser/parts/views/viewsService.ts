@@ -307,6 +307,9 @@ export class ViewsService implements IContextKeyContributor {
      * false, or one its tree arrived for first): it returns with the view.
      */
     private readonly detached = new Map<string, IDetachedViewState>();
+    /** Some view has had a count; until then a rebuild has no badge to carry over. */
+    // Stryker disable next-line BooleanLiteral: equivalent — `true` only makes a rebuild set the null every header starts with
+    private hasBadges = false;
     /** Stored moves are applied (from then on, late views place themselves by them). */
     private customizationsApplied = false;
     /** Restoring or resetting moves: the store is not written, this is not a user action. */
@@ -509,6 +512,7 @@ export class ViewsService implements IContextKeyContributor {
      * that is not registered gets it when it is.
      */
     public setViewBadge(viewId: string, count: number): void {
+        this.hasBadges = true;
         const found = this.findRecord(viewId);
         if (found === undefined) {
             this.detachedState(viewId).badge = count;
@@ -1669,7 +1673,8 @@ export class ViewsService implements IContextKeyContributor {
             paneView.setCollapsed(view.id, previous.get(view.id) ?? view.collapsed);
         }
         this.refreshContainerTitleActions(entry);
-        this.applyBadge(entry);
+        // Stryker disable next-line ConditionalExpression: equivalent — without counts applyBadge only sets the null every header starts with
+        if (this.hasBadges) this.applyBadge(entry);
         this.syncContainerFrame(entry);
         this.syncExpanded(entry);
         // A section that joined a container already on screen; a first build is announced by whoever shows it.

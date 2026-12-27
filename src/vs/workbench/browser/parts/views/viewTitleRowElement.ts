@@ -99,7 +99,6 @@ export class ViewTitleRowElement extends HFlexElement {
         this.chevron = options?.chevron ?? true;
         this.titleLabel = new TextLabelElement(this.composeTitle());
         this.descriptionLabel.style = { fg: "descriptionForeground" };
-        this.badgeLabel.style = { fg: "badge.foreground", bg: "badge.background" };
         this.switcherLabel.id = "viewTitleSwitcher";
         this.menuLabel = new TextLabelElement(buttonLabel(MENU_ICON));
         // "⋯" is always enabled: it opens a popup rather than running a command.
@@ -134,7 +133,11 @@ export class ViewTitleRowElement extends HFlexElement {
 
     public setBadge(badge: string | null): void {
         this.badge = badge;
-        if (badge !== null) this.badgeLabel.setText(` ${badge} `);
+        if (badge !== null) {
+            this.badgeLabel.style = { fg: "badge.foreground", bg: "badge.background" };
+            this.badgeLabel.layoutStyle = { width: hflexFit(), height: 1 };
+            this.badgeLabel.setText(` ${badge} `);
+        }
         this.syncChildren();
     }
 
@@ -269,7 +272,6 @@ export class ViewTitleRowElement extends HFlexElement {
         this.filler.layoutStyle = { width: hflexFill(), height: 1 };
         this.menuLabel.layoutStyle = { width: hflexFixed(BUTTON_WIDTH), height: 1 };
         this.switcherLabel.layoutStyle = { width: hflexFit(), height: 1 };
-        this.badgeLabel.layoutStyle = { width: hflexFit(), height: 1 };
         const children: TUIElement[] = [this.titleLabel];
         if (this.switcher) children.push(this.switcherLabel);
         if (this.badge !== null) children.push(this.badgeLabel);

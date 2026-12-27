@@ -54,7 +54,7 @@
   расширений). Первый запуск субпроцесса в файле, в одиночку 1,5 с; юнит-job того же рана зелёный.
 - [ ] `inlineSuggestSettings.scenario.ts`, «inline-suggest-settings» (только Linux): последний шаг ждёт «Col 43» в
   статус-баре 5 с, а на 100 колонках бар прячет «Ln, Col», пока висит «Initializing JS/TS language features…». Обе
-  попытки run 51061313353, PR #1475, дифф — настройки папок; на `main` сценарий прошёл на грани (9,8 с, run
+  попытки run 51061313353, PR #1475, дифф — настройки папок; повтор: run 52151733802 (PR #1568, дифф — `TreeView.badge`); на `main` сценарий прошёл на грани (9,8 с, run
   51056745204). Лечится как `inline-completion` ниже: расширить сценарий до 140 колонок.
 - [ ] `workbench.output.test.ts`, «Ctrl+S with focus in Output saves the tab instead of going to Save As»: вкладка
   осталась изменённой дольше таймаута `vi.waitFor` по умолчанию («expected true to be false») в initial test run
@@ -131,7 +131,8 @@
   `.vsix` с open-vsx.org — сеть раннера. Run 52034114339 (PR #1559), первый проход; перезапуск файла зелёный.
 - [ ] Marketplace-проверка `redhat.ansible` (только Linux): `waitUntil(screen text predicate) timed out after 60000ms`;
   на последнем кадре курсор на `ansible.builtin.copy` (Ln 5, Col 13), подсказки на экране нет. Run 52026441253
-  (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход, перезапуск файла зелёный. Причина не разобрана.
+  (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход, перезапуск файла зелёный. Ещё повтор:
+  run 52151733802 (PR #1568, дифф — `TreeView.badge`), так же. Причина не разобрана.
   Не в `test-flakes.json` по той же причине, что buf.
 - [ ] Marketplace-проверка `vscjava.vscode-java-test` (только Linux): `waitUntil(screen text predicate) timed out after
   120000ms` (`e2e/marketplace/checks.ts:529`) — прогон тестов начат («Test run at …» в TEST RESULTS), статус «Java:
@@ -143,7 +144,7 @@
   попытка, — здесь упал и сценарий `java-test` («renders "java-test"», 420 с), третья попытка зелёная. Падает уже
   четвёртый раз за неделю — пора разбирать причину.
   Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал
-  перезапуск файла, дерево на «0/0 36ms».
+  перезапуск файла, дерево на «0/0 36ms». Ещё повтор: run 52151733802 (PR #1568, дифф — `TreeView.badge`), тоже только перезапуск.
   Второй вид падения, с другим кадром: статус «Java: Warning», тестов нет («No tests have been found»), и вместе с
   проверкой оба прохода падает сценарий `java-test` (420 с), а остальные Java-наборы той же job зелёные. Run 51978207677
   (issue/1492) и run 52058230770 (PR #1561, дифф — `workspace.findFiles` через ripgrep). Похоже на Java-кластер ниже:
@@ -258,6 +259,7 @@
   Ещё: `main` fab4d676 (run 42736514194) и PR #1119 (run 42751223918, дифф — тест и доки
   `onDidChangeWorkspaceFolders`); следующий `main` e03f2ec7 зелёный.
   И PR #1478 (run 51153013357, дифф — безымянные воркспейсы), все повторы обоих проходов.
+  Ещё: run 52151733802 (PR #1568, дифф — `TreeView.badge`), первый проход.
 - [ ] `workbench.workspaceSymbols.accept.test.ts`, «a large answer renders and Enter takes the first row»: 20000
   символов под покрытием упёрлись в таймаут 5 с (run 41405396154, PR #1015); локально 1,1 с и с правкой
   `matchSymbol` этого PR, и без неё. Повторилось в run 41408127273, PR #1017, дифф — redhat.java и references-view. И в run 41578220575 (PR #1042, дифф — сниппеты) все повторы подряд; на `main` тот же тест под покрытием идёт 4,7 с при таймауте 5 с (run 41570204078) — тест на грани, а не случайный флак. Дан явный таймаут 15 с в PR #1042 (замер на `main` и на ветке

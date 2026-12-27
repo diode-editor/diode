@@ -106,6 +106,21 @@ describe("PanelService — view registry", () => {
         expect(onViews).not.toHaveBeenCalled();
     });
 
+    it("setViewBadge: the tab gets the count with a change event; an unknown tab is a no-op without one", () => {
+        const service = new PanelService();
+        service.addView({ id: "a", title: "A" });
+        let changes = 0;
+        service.onDidChangeViews(() => changes++);
+
+        service.setViewBadge("a", "3");
+        expect(service.getViews()[0].badge).toBe("3");
+        expect(changes).toBe(1);
+
+        service.setViewBadge("nope", "4");
+        expect(service.getViews()[0].badge).toBe("3");
+        expect(changes).toBe(1);
+    });
+
     it("setViewActions for an unknown tab — no-op", () => {
         const service = new PanelService();
         service.addView({ id: "a", title: "A" });
