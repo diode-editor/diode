@@ -27,7 +27,7 @@ export default defineScenario({
         await editor.sendKey("Alt+j");
         await editor.waitForText((t) => t.includes("No tests have been found"), { timeoutMs: 20_000 });
         await editor.sendKey("F1");
-        await editor.waitForText((t) => t.includes(">"));
+        await editor.waitForNode("#quickInput");
         await editor.sendText("Configure Test Profiles");
         await editor.waitForText((t) => t.includes("Test: Configure Test Profiles"));
         await editor.capture("the command is in the palette: a profile has a configureHandler");
