@@ -42,7 +42,8 @@
   файла, битый JSON, цикл `include`) — ошибка в лог с id расширения и label, пропуск; расширение и
   старт не падают. `dispose()` снимает регистрации.
 - **`ExtensionTokenizationContributor`** — регистрирует грамматики из всех `contributes.grammars` в
-  `TokenizationRegistry`. `apply()` синхронный и без I/O: кладёт **ленивые фабрики**
+  `TokenizationRegistry`. `tokenTypes` вклада (селектор скоупа → `string`/`comment`/`other`/`regex`) уходят в vscode-textmate и
+  переопределяют стандартный тип токена, как в эталоне: `${` шаблонной строки — код, хотя в скоупе есть `string`. `apply()` синхронный и без I/O: кладёт **ленивые фабрики**
   (`registerLazy`), а `.tmLanguage.json` парсится при первом `TokenizationRegistry.load(languageId)`
   — его дёргает `EditorComponent.ensureTokenizerForLanguage`, когда язык реально понадобился
   документу (наш аналог `onLanguage`; к activation-events extension host'а отношения не имеет —
