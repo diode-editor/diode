@@ -11,6 +11,7 @@ import {
     ThemeColor,
     ThemeIcon,
     TreeItem,
+    TreeItemCheckboxState,
     TreeItemCollapsibleState,
     Uri,
 } from "./vscodeTypes.ts";
@@ -105,7 +106,7 @@ describe("extHostTreeViews — registration", () => {
         ).toThrow("Options with treeDataProvider is mandatory");
     });
 
-    it("tells the host the view, its options and the owner", () => {
+    it("[api:TreeViewOptions.manageCheckboxStateManually] tells the host the view, its options and the owner", () => {
         const owner = new ExtensionOwner();
         const { members, stub } = setup(owner);
         owner.runAs("pub.ext", () =>
@@ -113,6 +114,7 @@ describe("extHostTreeViews — registration", () => {
                 treeDataProvider: provider(() => []),
                 showCollapseAll: true,
                 canSelectMany: true,
+                manageCheckboxStateManually: true,
             }),
         );
         members.registerTreeDataProvider(
@@ -120,8 +122,14 @@ describe("extHostTreeViews — registration", () => {
             provider(() => []),
         );
         expect(notifications(stub, "treeView.register")).toEqual([
-            { viewId: "v", showCollapseAll: true, canSelectMany: true, extensionId: "pub.ext" },
-            { viewId: "w", showCollapseAll: false, canSelectMany: false },
+            {
+                viewId: "v",
+                showCollapseAll: true,
+                canSelectMany: true,
+                manageCheckboxStateManually: true,
+                extensionId: "pub.ext",
+            },
+            { viewId: "w", showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
         ]);
     });
 
@@ -554,6 +562,84 @@ describe("extHostTreeViews — TreeView state", () => {
         expect(events).toEqual([]);
         expect(requests(stub, "treeView.refresh")).toEqual([]);
         expect(notifications(stub, "treeView.dispose")).toEqual([{ viewId: "v" }]);
+    });
+});
+
+describe("extHostTreeViews — checkboxes", () => {
+    function checkbox(label: string, state: vscode.TreeItem["checkboxState"] | null): INode {
+        const created = node(label);
+        created.item.checkboxState = state as vscode.TreeItem["checkboxState"];
+        return created;
+    }
+
+    it("[api:TreeItem.checkboxState] a number or an object reaches the host as the state; none is no checkbox", async () => {
+        const { members, children } = setup();
+        const roots = [
+            checkbox("a", TreeItemCheckboxState.Checked),
+            checkbox("b", TreeItemCheckboxState.Unchecked),
+            checkbox("c", {
+                state: TreeItemCheckboxState.Checked,
+                tooltip: "t",
+                accessibilityInformation: { label: "l" },
+            }),
+            checkbox("d", { state: TreeItemCheckboxState.Unchecked }),
+            checkbox("e", null),
+            node("f"),
+        ];
+        members.createTreeView("v", { treeDataProvider: provider(() => roots) });
+        expect((await children()).map((row) => row.checked)).toEqual([true, false, true, false, undefined, undefined]);
+    });
+
+    it("[api:TreeView.onDidChangeCheckboxState] [api:TreeItemCheckboxState] hands over the elements with their new states", async () => {
+        const { members, stub, children } = setup();
+        const a = checkbox("a", { state: TreeItemCheckboxState.Unchecked, tooltip: "t" });
+        const b = checkbox("b", TreeItemCheckboxState.Checked);
+        const view = members.createTreeView("v", { treeDataProvider: provider(() => [a, b]) });
+        const events: (readonly [INode, vscode.TreeItemCheckboxState])[][] = [];
+        const seen: unknown[] = [];
+        view.onDidChangeCheckboxState((e) => {
+            events.push([...e.items]);
+            seen.push(a.item.checkboxState, b.item.checkboxState);
+        });
+        await children();
+        stub.fire("treeView.setCheckboxState", {
+            viewId: "v",
+            items: [
+                { handle: "0/0:a", checked: true },
+                { handle: "gone", checked: true },
+                { handle: "0/0:b", checked: false },
+            ],
+        });
+        stub.fire("treeView.setCheckboxState", { viewId: "none", items: [] });
+        await vi.waitFor(() => {
+            expect(events).toEqual([
+                [
+                    [a, TreeItemCheckboxState.Checked],
+                    [b, TreeItemCheckboxState.Unchecked],
+                ],
+            ]);
+        });
+        expect(events[0][0][0]).toBe(a);
+        expect(seen).toEqual([TreeItemCheckboxState.Checked, TreeItemCheckboxState.Unchecked]);
+        // The cached rows answer with it, though the provider was not asked for them again.
+        expect((await children()).map((row) => row.checked)).toEqual([true, false]);
+    });
+
+    it("a getTreeItem that fails on the change is logged, and the extension hears nothing", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const { members, stub, children } = setup();
+        const p = provider(() => [checkbox("a", TreeItemCheckboxState.Unchecked)]);
+        const view = members.createTreeView("v", { treeDataProvider: p });
+        const heard = vi.fn();
+        view.onDidChangeCheckboxState(heard);
+        await children();
+        p.getTreeItem = () => Promise.reject(new Error("boom"));
+        stub.fire("treeView.setCheckboxState", { viewId: "v", items: [{ handle: "0/0:a", checked: true }] });
+        await vi.waitFor(() => {
+            expect(error).toHaveBeenCalledWith("[tree view v] Unable to change checkbox state: boom");
+        });
+        expect(heard).not.toHaveBeenCalled();
+        error.mockRestore();
     });
 });
 

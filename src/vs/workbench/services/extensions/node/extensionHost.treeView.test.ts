@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     createExtensionTestHarness,
@@ -96,6 +96,7 @@ describe("ExtensionHost — extension tree views over the wire", () => {
             viewId: "test.targets",
             showCollapseAll: true,
             canSelectMany: false,
+            manageCheckboxStateManually: false,
             extensionId: "test.tree",
         });
     });
@@ -127,6 +128,7 @@ describe("ExtensionHost — extension tree views over the wire", () => {
                 handle: "1/lib",
                 label: "//lib",
                 description: "library",
+                checked: false,
                 collapsibleState: 0,
                 themeIcon: { id: "play" },
                 contextValue: "target",
@@ -156,6 +158,14 @@ describe("ExtensionHost — extension tree views over the wire", () => {
         expect(await state()).toMatchObject({
             visible: true,
             events: ["visible:true", "expand://app", "selection://lib", "collapse://app"],
+        });
+    });
+
+    it("[api:TreeView.onDidChangeCheckboxState] a toggle reaches the event with the extension's own element", async () => {
+        await source().getChildren(undefined);
+        source().setCheckboxState([{ handle: "1/lib", checked: true }]);
+        await vi.waitFor(async () => {
+            expect((await state()).events).toEqual(["checkbox://lib=1/1"]);
         });
     });
 

@@ -23,18 +23,28 @@ describe("treeViewWireParsers", () => {
                 viewId: "v",
                 showCollapseAll: true,
                 canSelectMany: true,
+                manageCheckboxStateManually: true,
                 extensionId: "p.e",
             }),
         ).toEqual({
             viewId: "v",
             showCollapseAll: true,
             canSelectMany: true,
+            manageCheckboxStateManually: true,
             extensionId: "p.e",
         });
-        expect(parseWireTreeViewRegistration({ viewId: "v", showCollapseAll: 1, extensionId: 5 })).toEqual({
+        expect(
+            parseWireTreeViewRegistration({
+                viewId: "v",
+                showCollapseAll: 1,
+                manageCheckboxStateManually: 1,
+                extensionId: 5,
+            }),
+        ).toEqual({
             viewId: "v",
             showCollapseAll: false,
             canSelectMany: false,
+            manageCheckboxStateManually: false,
         });
         expect(parseWireTreeViewRegistration({ viewId: "" })).toBeNull();
         expect(parseWireTreeViewRegistration(null)).toBeNull();
@@ -118,6 +128,7 @@ describe("treeViewWireParsers", () => {
                     themeIcon: { id: "package", color: "c" },
                     resourceUri: "file:///a",
                     contextValue: "ctx",
+                    checked: false,
                     command: { id: "x", title: "X" },
                 },
                 {
@@ -129,6 +140,7 @@ describe("treeViewWireParsers", () => {
                     themeIcon: { id: "play", color: 1 },
                     resourceUri: 3,
                     contextValue: 4,
+                    checked: 1,
                     command: { id: "y" },
                 },
                 { handle: "k", description: false, themeIcon: { color: "c" }, command: { title: "no id" } },
@@ -146,6 +158,7 @@ describe("treeViewWireParsers", () => {
                 themeIcon: { id: "package", color: "c" },
                 resourceUri: "file:///a",
                 contextValue: "ctx",
+                checked: false,
                 command: { id: "x", title: "X" },
             },
             {

@@ -3,12 +3,20 @@ import type * as vscode from "vscode";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import type {
     IWireTreeItem,
+    IWireTreeItemCheckboxUpdate,
     IWireTreeItemHandleArg,
     IWireTreeViewReveal,
     WireTreeItemCollapsibleState,
 } from "./treeViewWireTypes.ts";
 import type { ExtensionOwner } from "./vscodeHostContext.ts";
-import { DisposableImpl, EventEmitter, MarkdownString, ThemeIcon, TreeItemCollapsibleState } from "./vscodeTypes.ts";
+import {
+    DisposableImpl,
+    EventEmitter,
+    MarkdownString,
+    ThemeIcon,
+    TreeItemCheckboxState,
+    TreeItemCollapsibleState,
+} from "./vscodeTypes.ts";
 
 /**
  * Upstream `extHostTreeViews.ts`: the extension's elements live only here, the host gets rows by
@@ -16,7 +24,7 @@ import { DisposableImpl, EventEmitter, MarkdownString, ThemeIcon, TreeItemCollap
  * upstream (`Event.debounce(…, 200, leading)`): the first change goes at once, the ones that follow
  * within the window go together.
  *
- * Deviations: no drag and drop, checkboxes, `resolveTreeItem` and `activeItem`; `title` reads
+ * Deviations: no drag and drop, `resolveTreeItem` and `activeItem`; `title` reads
  * `undefined` until the extension sets it (upstream starts from the contributed view name, which
  * the host shows anyway).
  */
@@ -89,6 +97,15 @@ export function createExtHostTreeViews(rpc: SubprocessRpc, options: IExtHostTree
         const { viewId, handles } = params as { viewId: string; handles: readonly string[] };
         views.get(viewId)?.setSelection(handles);
     });
+    rpc.handleNotification("treeView.setCheckboxState", (params) => {
+        const { viewId, items } = params as { viewId: string; items: readonly IWireTreeItemCheckboxUpdate[] };
+        views
+            .get(viewId)
+            ?.setCheckboxState(items)
+            .catch((err: unknown) => {
+                console.error(`[tree view ${viewId}] Unable to change checkbox state: ${errorText(err)}`);
+            });
+    });
 
     function createTreeView<T>(viewId: string, viewOptions: vscode.TreeViewOptions<T>): vscode.TreeView<T> {
         // The extension's input is not trusted to match the types.
@@ -100,6 +117,7 @@ export function createExtHostTreeViews(rpc: SubprocessRpc, options: IExtHostTree
             viewId,
             showCollapseAll: viewOptions.showCollapseAll === true,
             canSelectMany: viewOptions.canSelectMany === true,
+            manageCheckboxStateManually: viewOptions.manageCheckboxStateManually === true,
             extensionId: options.owner?.current,
         });
         return view.createApi(() => {
@@ -267,6 +285,27 @@ class ExtHostTreeView<T> {
         if (sameHandles(this.selectedHandles, handles)) return;
         this.selectedHandles = [...handles];
         this.onDidChangeSelection.fire(Object.freeze({ selection: this.selectedElements() }));
+    }
+
+    /** Upstream `setCheckboxState`: the item is asked again and gets the new state before the extension hears of it. */
+    public async setCheckboxState(updates: readonly IWireTreeItemCheckboxUpdate[]): Promise<void> {
+        const changes: Promise<[T, vscode.TreeItem, TreeItemCheckboxState]>[] = [];
+        for (const { handle, checked } of updates) {
+            const node = this.byHandle.get(handle);
+            if (node === undefined) continue;
+            // A cached row is answered to the host as it draws it now.
+            node.item = { ...node.item, checked };
+            changes.push(
+                Promise.resolve(this.provider.getTreeItem(node.element)).then((treeItem) => [
+                    node.element,
+                    treeItem,
+                    checked ? TreeItemCheckboxState.Checked : TreeItemCheckboxState.Unchecked,
+                ]),
+            );
+        }
+        const items = await Promise.all(changes);
+        for (const [, treeItem, state] of items) treeItem.checkboxState = state;
+        this.onDidChangeCheckboxState.fire({ items: items.map(([element, , state]) => [element, state]) });
     }
 
     private selectedElements(): T[] {
@@ -558,11 +597,19 @@ function toWireItem(handle: string, parentHandle: string | undefined, item: vsco
             item.iconPath instanceof ThemeIcon ? { id: item.iconPath.id, color: item.iconPath.color?.id } : undefined,
         resourceUri: item.resourceUri?.toString(),
         contextValue: typeof item.contextValue === "string" ? item.contextValue : undefined,
+        checked: checkedOf(item.checkboxState),
         command:
             item.command === undefined
                 ? undefined
                 : { id: item.command.command, title: String(item.command.title as unknown) },
     };
+}
+
+/** Upstream `_getCheckbox`; `tooltip` and `accessibilityInformation` have nowhere to show. */
+function checkedOf(checkbox: vscode.TreeItem["checkboxState"] | null): boolean | undefined {
+    if (checkbox === undefined || checkbox === null) return undefined;
+    const state = typeof checkbox === "object" ? checkbox.state : checkbox;
+    return (state as number) === (TreeItemCheckboxState.Checked as number);
 }
 
 function collapsibleStateOf(state: vscode.TreeItemCollapsibleState | undefined): WireTreeItemCollapsibleState {

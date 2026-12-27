@@ -107,6 +107,7 @@ import type {
 } from "./testingWireTypes.ts";
 import type {
     IWireTreeItem,
+    IWireTreeViewCheckboxes,
     IWireTreeViewExpansion,
     IWireTreeViewGetChildren,
     IWireTreeViewId,
@@ -578,6 +579,7 @@ export interface IHostToSubprocess {
         readonly "treeView.setVisible": IWireTreeViewVisibility;
         readonly "treeView.setExpanded": IWireTreeViewExpansion;
         readonly "treeView.setSelection": IWireTreeViewSelection;
+        readonly "treeView.setCheckboxState": IWireTreeViewCheckboxes;
 
         /** Upstream `$cancelExtensionTestRun`: the run's token; a second cancel ends its `TestRun`s at once. */
         readonly "testing.cancelExtensionTestRun": IWireCancelTestRun;

@@ -56,13 +56,28 @@ describe("TreeViewsCustomer", () => {
             seen.push(["execute", params]);
             return null;
         });
-        for (const method of ["treeView.setVisible", "treeView.setExpanded", "treeView.setSelection"] as const) {
+        for (const method of [
+            "treeView.setVisible",
+            "treeView.setExpanded",
+            "treeView.setSelection",
+            "treeView.setCheckboxState",
+        ] as const) {
             peer.handleNotification(method, (params) => seen.push([method, params]));
         }
-        peer.notify("treeView.register", { viewId: "v", showCollapseAll: true, canSelectMany: false });
+        peer.notify("treeView.register", {
+            viewId: "v",
+            showCollapseAll: true,
+            canSelectMany: false,
+            manageCheckboxStateManually: false,
+        });
         peer.notify("treeView.register", { viewId: "" } as never);
         await flushMicrotasks();
-        expect(calls).toEqual([["register", { viewId: "v", showCollapseAll: true, canSelectMany: false }]]);
+        expect(calls).toEqual([
+            [
+                "register",
+                { viewId: "v", showCollapseAll: true, canSelectMany: false, manageCheckboxStateManually: false },
+            ],
+        ]);
 
         const source = sources[0];
         expect(await source.getChildren(undefined)).toEqual([{ handle: "h", label: "l", collapsibleState: 0 }]);
@@ -72,6 +87,7 @@ describe("TreeViewsCustomer", () => {
         source.setExpanded("h", false);
         source.setSelection(["h"], "h");
         source.setSelection([], undefined);
+        source.setCheckboxState([{ handle: "h", checked: true }]);
         await flushMicrotasks();
         expect(seen).toEqual([
             ["children", { viewId: "v" }],
@@ -81,6 +97,7 @@ describe("TreeViewsCustomer", () => {
             ["treeView.setExpanded", { viewId: "v", handle: "h", expanded: false }],
             ["treeView.setSelection", { viewId: "v", handles: ["h"], focusedHandle: "h" }],
             ["treeView.setSelection", { viewId: "v", handles: [] }],
+            ["treeView.setCheckboxState", { viewId: "v", items: [{ handle: "h", checked: true }] }],
         ]);
     });
 

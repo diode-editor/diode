@@ -27,7 +27,12 @@ import {
 import { ViewMessageElement } from "../../browser/parts/views/viewMessageElement.ts";
 import type { IShownDecoration } from "../../services/decorations/common/decorationSettings.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
-import type { IWireTreeItem, IWireTreeItemHandleArg, IWireTreeViewReveal } from "../common/treeViewWireTypes.ts";
+import type {
+    IWireTreeItem,
+    IWireTreeItemHandleArg,
+    IWireTreeViewRegistration,
+    IWireTreeViewReveal,
+} from "../common/treeViewWireTypes.ts";
 
 import type { IWelcomeTree } from "./extensionViewWelcomes.ts";
 
@@ -72,6 +77,11 @@ export interface IExtensionTreeViewHost {
     readonly logger?: ILogger;
 }
 
+export type IExtensionTreeViewOptions = Pick<
+    IWireTreeViewRegistration,
+    "canSelectMany" | "manageCheckboxStateManually"
+>;
+
 /** The host's row: the handle is the key, the item is replaced in place on refresh, so the tree holds one object. */
 export interface IExtensionTreeNode {
     readonly handle: string;
@@ -94,7 +104,6 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     private readonly tree: TreeViewElement<IExtensionTreeNode>;
     private readonly message = new ViewMessageElement();
     private source: IExtensionTreeDataSource;
-    private canSelectMany: boolean;
     private readonly nodes = new Map<string, IExtensionTreeNode>();
     /** The resources of the rows drawn so far: a decoration change about another resource redraws nothing. */
     private readonly drawnResources = new Set<string>();
@@ -118,8 +127,6 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     private stale = true;
     /** The latest root read: `reveal` and a refresh wait for it. */
     private loading: Promise<void> = Promise.resolve();
-    /** A redraw: the rows come from the last answers, the subprocess is not asked. */
-    private redrawing = false;
     private readonly subscriptions = new DisposableStore();
     /** Upstream `isTreeEmpty`: `true` until the first root answer, as upstream's `_isEmpty`. */
     private empty = true;
@@ -129,21 +136,21 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     public constructor(
         public readonly viewId: string,
         source: IExtensionTreeDataSource,
-        options: { readonly canSelectMany: boolean },
+        private options: IExtensionTreeViewOptions,
         private readonly host: IExtensionTreeViewHost,
     ) {
         this.source = source;
-        this.canSelectMany = options.canSelectMany;
         const provider: ITreeDataProvider<IExtensionTreeNode> = {
             getTreeItem: (node) => this.toTreeItem(node.item),
             getChildren: (node) => this.loadChildren(node),
             getKey: (node) => node.handle,
         };
         // The same 1-column indent and gestures as Explorer; a row with a command opens on click and expands
-        // only by its chevron, as upstream (`expandOnlyOnTwistieClick: !!e.command || …`).
+        // only by its chevron, as does one with a checkbox (upstream `!!e.command || !!e.checkbox || …`).
         this.tree = new TreeViewElement(provider, {
             leftPadding: 1,
-            expandOnlyOnTwistieClick: (node) => node.item.command !== undefined || !host.expandOnRowClick(),
+            expandOnlyOnTwistieClick: ({ item }) =>
+                item.command !== undefined || item.checked !== undefined || !host.expandOnRowClick(),
             openOnSingleClick: () => host.openOnSingleClick(),
             renderIndentGuides: () => host.renderIndentGuides(),
         });
@@ -166,15 +173,19 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         this.tree.onInlineAction = (node, index) => {
             this.runInlineAction(node, index);
         };
+        this.tree.onToggleCheckbox = (node) => {
+            this.toggleCheckbox(node);
+        };
         this.tree.onSelect = (node) => {
-            const selected = this.canSelectMany ? this.tree.getSelectedNodes() : [node];
+            const selected = this.options.canSelectMany ? this.tree.getSelectedNodes() : [node];
             this.source.setSelection(
                 selected.map((entry) => entry.handle),
                 node.handle,
             );
         };
+        // The glyphs are baked into the rows: they are rebuilt, the subprocess is not asked.
         const redraw = (): void => {
-            void this.redraw();
+            this.tree.rerender();
         };
         this.subscriptions.add(host.icons.onDidChange(redraw));
         this.subscriptions.add(
@@ -201,9 +212,9 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     }
 
     /** A repeated registration: the new provider answers, the tree rereads, expansion stays by handle. */
-    public setSource(source: IExtensionTreeDataSource, options: { readonly canSelectMany: boolean }): void {
+    public setSource(source: IExtensionTreeDataSource, options: IExtensionTreeViewOptions): void {
         this.source = source;
-        this.canSelectMany = options.canSelectMany;
+        this.options = options;
         // The new subprocess-side view starts hidden: tell it the truth.
         if (this.visible) source.setVisible(true);
         void this.refreshRoot();
@@ -222,12 +233,16 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             await this.refreshRoot();
             return;
         }
+        for (const item of items) {
+            const node = this.nodes.get(item.previousHandle ?? item.handle);
+            if (node === undefined) continue;
+            const toggled = node.item.checked !== item.checked;
+            node.item = item;
+            // Upstream redraws the parents that followed and tells the extension nothing: the change was its own.
+            if (toggled) this.checkParents(node);
+        }
         // Stryker disable next-line ConditionalExpression: equivalent, forget(undefined) deletes nothing and returns false
         const rekeyed = items.filter((item) => item.previousHandle !== undefined && this.forget(item.previousHandle));
-        for (const item of items) {
-            const node = this.nodes.get(item.handle);
-            if (node !== undefined) node.item = item;
-        }
         // Not read yet: the rows are drawn from the updated items when the section shows.
         if (this.stale) return;
         for (const item of items) {
@@ -280,7 +295,10 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         if (this.stale) void this.loadRoot();
         await this.loading;
         if (request.item !== undefined) {
-            const chain = [...request.parentChain, request.item].map((item) => this.nodeFor(item));
+            const chain = [...request.parentChain, request.item].map(
+                // A known row is drawn as it is: its checkbox may have followed another one since.
+                (item) => this.nodes.get(item.handle) ?? this.nodeFor(item),
+            );
             await this.tree.reveal(chain);
             // `true` is one level, a number is that many, `false` none.
             await this.expandLevels([chain[chain.length - 1]], Number(request.expand));
@@ -347,7 +365,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
 
     /** Upstream `MultipleSelectionActionRunner`: a selection of several counts only when the row is in it. */
     private selectionOf(node: IExtensionTreeNode): readonly IExtensionTreeNode[] | null {
-        if (!this.canSelectMany) return null;
+        if (!this.options.canSelectMany) return null;
         const selected = this.tree.getSelectedNodes();
         // Stryker disable next-line ConditionalExpression,LogicalOperator: the tree widget moves the selection to a row right-clicked outside it; kept as upstream for a cursor outside the selection
         return selected.length > 1 && selected.includes(node) ? selected : null;
@@ -375,23 +393,47 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         );
     }
 
-    /** The glyphs are baked into the rows: they are rebuilt from the last answers. */
-    private async redraw(): Promise<void> {
-        // Not read yet: the rows are drawn with the current glyphs when the section shows.
-        if (this.stale) return;
-        this.redrawing = true;
-        try {
-            await this.tree.refresh();
-        } finally {
-            this.redrawing = false;
-        }
+    /** Upstream `TreeRenderer.updateCheckboxes`: the row, then the ones that follow it, in one event. */
+    private toggleCheckbox(node: IExtensionTreeNode): void {
+        setChecked(node, node.item.checked !== true);
+        this.reportCheckboxes([node, ...this.checkChildren(node), ...this.checkParents(node)]);
+        this.tree.rerender();
+    }
+
+    private reportCheckboxes(nodes: readonly IExtensionTreeNode[]): void {
+        this.source.setCheckboxState(nodes.map(({ handle, item }) => ({ handle, checked: item.checked === true })));
+    }
+
+    /** Upstream `setCascadingCheckboxUpdates`, down: the loaded children take the row's state; returns the changed. */
+    private checkChildren(node: IExtensionTreeNode): IExtensionTreeNode[] {
+        const checked = node.item.checked === true;
+        return this.checkable(node).flatMap((child) => {
+            if (child.item.checked === checked) return [];
+            setChecked(child, checked);
+            return [child, ...this.checkChildren(child)];
+        });
+    }
+
+    /** Up: a parent is checked while every child with a checkbox is; returns the changed. */
+    private checkParents(node: IExtensionTreeNode): IExtensionTreeNode[] {
+        const parent = node.item.parentHandle === undefined ? undefined : this.nodes.get(node.item.parentHandle);
+        if (node.item.checked === undefined || parent?.item.checked === undefined) return [];
+        const siblings = this.checkable(parent);
+        const checked = siblings.every((child) => child.item.checked);
+        if (siblings.length === 0 || parent.item.checked === checked) return [];
+        setChecked(parent, checked);
+        return [parent, ...this.checkParents(parent)];
+    }
+
+    /** The loaded children whose checkbox follows the row's; none when the extension manages them itself. */
+    private checkable(node: IExtensionTreeNode): readonly IExtensionTreeNode[] {
+        if (this.options.manageCheckboxStateManually) return NO_CHILDREN;
+        return (this.lastChildren.get(node.handle) ?? NO_CHILDREN).filter((child) => child.item.checked !== undefined);
     }
 
     private async loadChildren(parent: IExtensionTreeNode | undefined): Promise<IExtensionTreeNode[]> {
         const key = parent?.handle ?? "";
-        // A row expanded during the redraw has no answer yet: it is asked as usual.
-        const cached = this.redrawing && this.lastChildren.has(key);
-        if (cached || this.underFailure(parent)) return [...(this.lastChildren.get(key) ?? NO_CHILDREN)];
+        if (this.underFailure(parent)) return [...(this.lastChildren.get(key) ?? NO_CHILDREN)];
         const source = this.source;
         let items: readonly IWireTreeItem[];
         try {
@@ -406,6 +448,11 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         const children = items.map((item) => this.nodeFor(item));
         this.lastChildren.set(key, children);
         if (parent === undefined) this.setEmpty(children.length === 0);
+        // Upstream `findCheckboxesUpdated`: what a checked row loads comes checked, and the extension hears of it.
+        const followed =
+            parent?.item.checked === true ? this.checkable(parent).filter((child) => child.item.checked === false) : [];
+        for (const child of followed) setChecked(child, true);
+        if (followed.length > 0) this.reportCheckboxes(followed);
         const firstExpanded = children.filter((node) => {
             const fresh = !this.seen.has(node.handle);
             this.seen.add(node.handle);
@@ -470,6 +517,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         return {
             label: item.label,
             collapsible: item.collapsibleState !== 0,
+            checked: item.checked,
             icon: icon?.glyph,
             iconColor: icon?.color,
             description: this.descriptionOf(item),
@@ -498,6 +546,10 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         }
         return undefined;
     }
+}
+
+function setChecked(node: IExtensionTreeNode, checked: boolean): void {
+    node.item = { ...node.item, checked };
 }
 
 /** Upstream `filterNonUniversalActions` compares action ids: an item by its command, a submenu by its label. */

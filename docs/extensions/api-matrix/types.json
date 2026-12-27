@@ -6089,8 +6089,7 @@
       "class": "ok"
     },
     "TreeCheckboxChangeEvent.items": {
-      "class": "B",
-      "note": "checkboxes are not supported"
+      "class": "ok"
     },
     "TreeDataProvider.getChildren": {
       "class": "ok"
@@ -6132,8 +6131,8 @@
       "note": "stored, not drawn"
     },
     "TreeItem.checkboxState": {
-      "class": "B",
-      "note": "checkboxes are not supported"
+      "class": "ok",
+      "note": "`tooltip` and `accessibilityInformation` are not shown; deviation: Space on the row toggles it"
     },
     "TreeItem.collapsibleState": {
       "class": "ok"
@@ -6165,16 +6164,13 @@
       "note": "stored, not drawn"
     },
     "TreeItemCheckboxState": {
-      "class": "B",
-      "note": "checkboxes are not supported"
+      "class": "ok"
     },
     "TreeItemCheckboxState.Checked": {
-      "class": "B",
-      "note": "checkboxes are not supported"
+      "class": "ok"
     },
     "TreeItemCheckboxState.Unchecked": {
-      "class": "B",
-      "note": "checkboxes are not supported"
+      "class": "ok"
     },
     "TreeItemCollapsibleState": {
       "class": "ok"
@@ -6206,8 +6202,7 @@
       "class": "ok"
     },
     "TreeView.onDidChangeCheckboxState": {
-      "class": "B",
-      "note": "checkboxes are not supported"
+      "class": "ok"
     },
     "TreeView.onDidChangeSelection": {
       "class": "ok"
@@ -6244,8 +6239,7 @@
       "note": "no drag and drop in the editor"
     },
     "TreeViewOptions.manageCheckboxStateManually": {
-      "class": "B",
-      "note": "checkboxes are not supported"
+      "class": "ok"
     },
     "TreeViewOptions.showCollapseAll": {
       "class": "ok"

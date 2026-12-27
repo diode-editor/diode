@@ -1,0 +1,34 @@
+{
+    "name": "tree-checkboxes",
+    "displayName": "Tree Checkboxes",
+    "description": "E2E demo extension: two trees with checkboxes; each onDidChangeCheckboxState writes its elements and states to the Tree Checkboxes output. The second tree has manageCheckboxStateManually.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "contributes": {
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "treeCheckboxes",
+                    "title": "Checks",
+                    "icon": "$(checklist)"
+                }
+            ]
+        },
+        "views": {
+            "treeCheckboxes": [
+                {
+                    "id": "treeCheckboxes.cascade",
+                    "name": "Cascade"
+                },
+                {
+                    "id": "treeCheckboxes.manual",
+                    "name": "Manual"
+                }
+            ]
+        }
+    }
+}

@@ -30,6 +30,7 @@ function source(rows: readonly IWireTreeItem[]): IExtensionTreeDataSource {
         setVisible: () => undefined,
         setExpanded: () => undefined,
         setSelection: () => undefined,
+        setCheckboxState: () => undefined,
     };
 }
 
@@ -70,7 +71,10 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
             decorations,
             notifyError: () => undefined,
         });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source(rows));
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(rows),
+        );
         const app = TestApp.createWithContent(h.root("sb"), new Size(40, 10));
         const badgeOf = (label: string): string => {
             app.render();

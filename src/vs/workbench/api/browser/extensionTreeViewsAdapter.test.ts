@@ -65,6 +65,7 @@ function source(children: Record<string, readonly IWireTreeItem[]> = { "": [item
         setSelection: (handles) => {
             recorded.selections.push(handles);
         },
+        setCheckboxState: () => undefined,
     };
     return recorded;
 }
@@ -122,7 +123,10 @@ describe("ExtensionTreeViewsAdapter", () => {
         const { adapter, frame } = setup();
         expect(frame()).toContain("nothing yet");
         const tree = source();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         expect(tree.visibility).toEqual([true]);
         expect(frame()).toContain("alpha");
@@ -132,7 +136,10 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("collapsing the section or switching the container hides the tree; showing it again rereads nothing", async () => {
         const { h, adapter } = setup();
         const tree = source();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         h.paneView("sb").toggleCollapsed(VIEW);
         expect(tree.visibility).toEqual([true, false]);
@@ -147,7 +154,10 @@ describe("ExtensionTreeViewsAdapter", () => {
         const { h, adapter } = setup();
         h.paneView("sb").toggleCollapsed(VIEW);
         const tree = source();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         expect(tree.requests).toEqual([]);
         expect(tree.visibility).toEqual([]);
@@ -159,7 +169,15 @@ describe("ExtensionTreeViewsAdapter", () => {
         h.service.registerView(testView("spell.issues", "spell", 0, { body: null }));
         h.service.attachRegisteredContainers();
         const tree = source();
-        adapter.register({ viewId: "spell.issues", showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            {
+                viewId: "spell.issues",
+                showCollapseAll: false,
+                canSelectMany: false,
+                manageCheckboxStateManually: false,
+            },
+            tree,
+        );
         await flushMicrotasks(10);
         expect(tree.requests).toEqual([]);
         h.service.openView("spell.issues");
@@ -178,7 +196,15 @@ describe("ExtensionTreeViewsAdapter", () => {
             h.service.registerView(testView("spell.issues", "spell", 0, { body: null }));
             h.service.attachRegisteredContainers();
             const tree = source();
-            adapter.register({ viewId: "spell.issues", showCollapseAll: false, canSelectMany: false }, tree);
+            adapter.register(
+                {
+                    viewId: "spell.issues",
+                    showCollapseAll: false,
+                    canSelectMany: false,
+                    manageCheckboxStateManually: false,
+                },
+                tree,
+            );
             h.service.openView("spell.issues");
             await flushMicrotasks(10);
             expect(tree.visibility).toEqual([true]);
@@ -195,10 +221,19 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("a tree for a view nobody contributed is an Output line naming the extension", () => {
         const { adapter, warnings } = setup();
         adapter.register(
-            { viewId: "ghost.view", showCollapseAll: false, canSelectMany: false, extensionId: "pub.ext" },
+            {
+                viewId: "ghost.view",
+                showCollapseAll: false,
+                canSelectMany: false,
+                manageCheckboxStateManually: false,
+                extensionId: "pub.ext",
+            },
             source(),
         );
-        adapter.register({ viewId: "ghost.two", showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: "ghost.two", showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         expect(warnings).toEqual([
             'tree view "ghost.view" (pub.ext): no view with this id is contributed (contributes.views), the tree is not shown',
             'tree view "ghost.two": no view with this id is contributed (contributes.views), the tree is not shown',
@@ -208,7 +243,10 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("a contributed view whose `when` is false is not warned about and gets the tree when it shows", async () => {
         const { h, adapter, warnings, frame } = setup();
         h.service.unregisterView(VIEW);
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         expect(warnings).toEqual([]);
         h.service.registerView(testView(VIEW, "sb", 1, { body: null, placeholder: "nothing yet" }));
         await flushMicrotasks(10);
@@ -217,7 +255,10 @@ describe("ExtensionTreeViewsAdapter", () => {
 
     it("a view in a container is not warned about even without its focus command", () => {
         const { adapter, warnings } = setup();
-        adapter.register({ viewId: "sb.files", showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: "sb.files", showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         expect(warnings).toEqual([]);
     });
 
@@ -235,7 +276,10 @@ describe("ExtensionTreeViewsAdapter", () => {
             },
         });
         const { adapter } = setup({ icons: counting });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         expect(subscriptions.live).toBe(1);
         adapter.unregister(VIEW);
         expect(subscriptions.live).toBe(0);
@@ -243,11 +287,17 @@ describe("ExtensionTreeViewsAdapter", () => {
 
     it("a repeated registration rereads from the new provider", async () => {
         const { adapter, frame } = setup();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         await flushMicrotasks(10);
         const first = adapter.getTree(VIEW);
         const second = source({ "": [item("b", "beta")] });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, second);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            second,
+        );
         await flushMicrotasks(10);
         expect(second.visibility).toEqual([true]);
         // The same tree, so expansion and the cursor stay by handle.
@@ -258,7 +308,10 @@ describe("ExtensionTreeViewsAdapter", () => {
 
     it("unregister and reset take the section back to empty, with its registered title", async () => {
         const { h, adapter, frame } = setup();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         adapter.setTitle({ viewId: VIEW, title: "Mine" });
         await flushMicrotasks(10);
         adapter.unregister(VIEW);
@@ -267,7 +320,10 @@ describe("ExtensionTreeViewsAdapter", () => {
         expect(paneTitles(h.paneView("sb"))).toEqual(["SB.FILES", "EXT.TARGETS"]);
         expect(adapter.getTree(VIEW)).toBeUndefined();
 
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         adapter.reset();
         expect(frame()).toContain("nothing yet");
     });
@@ -275,7 +331,10 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("title is upper-cased like the other sections, description goes next to it", () => {
         const { h, adapter } = setup();
         adapter.setTitle({ viewId: VIEW, title: "Ignored before registration" });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         expect(paneTitles(h.paneView("sb"))).toEqual(["SB.FILES", "EXT.TARGETS"]);
         adapter.setTitle({ viewId: VIEW, title: "Providers", description: "2 found" });
         expect(paneTitles(h.paneView("sb"))).toEqual(["SB.FILES", "PROVIDERS"]);
@@ -289,7 +348,10 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("refresh, message and reveal reach the registered tree only", async () => {
         const { h, adapter, frame } = setup();
         const tree = source();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         adapter.setMessage(VIEW, "Hello there");
         adapter.setMessage("ghost", "nobody");
@@ -316,7 +378,10 @@ describe("ExtensionTreeViewsAdapter", () => {
 
     it("reveal of a tree whose view is not registered right now doesn't open anything", async () => {
         const { h, adapter } = setup();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         h.service.unregisterView(VIEW);
         const shown = h.shownViewlets.length;
         await adapter.reveal({ viewId: VIEW, parentChain: [], select: true, focus: true, expand: false });
@@ -329,7 +394,10 @@ describe("ExtensionTreeViewsAdapter", () => {
             "": [item("p", "pkg", { collapsibleState: 2 })],
             p: [item("p/c", "child")],
         });
-        adapter.register({ viewId: VIEW, showCollapseAll: true, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: true, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         const id = `workbench.actions.treeView.${VIEW}.collapseAll`;
         const groups = h.menuService.getEntryGroups(MenuId.ViewTitle, { view: VIEW }, { view: VIEW });
@@ -353,7 +421,10 @@ describe("ExtensionTreeViewsAdapter", () => {
                 item("b", "unknown", { themeIcon: { id: "package", color: "toString" } }),
             ],
         });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         // An unknown token would throw while painting.
         expect(frame()).toContain("unknown");
@@ -372,7 +443,10 @@ describe("ExtensionTreeViewsAdapter", () => {
                 item("d", "web.tf", { description: true, resourceUri: "untitled:/scratch/web.tf" }),
             ],
         });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         const text = frame();
         const line = (label: string): string | undefined =>
@@ -404,7 +478,10 @@ describe("ExtensionTreeViewsAdapter", () => {
                 described("c", "far.tf", "/elsewhere/x/far.tf"),
             ],
         });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         expect(frame()).toMatch(/main\.tf app • infra *\n[^\n]*root\.tf server *\n[^\n]*far\.tf \/elsewhere\/x/u);
     });
@@ -412,7 +489,10 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("dispose drops every tree and stops listening", async () => {
         const { h, adapter, frame } = setup();
         const tree = source();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         adapter.dispose();
         expect(frame()).toContain("nothing yet");
@@ -426,7 +506,10 @@ describe("ExtensionTreeViewsAdapter", () => {
             "": [item("p", "pkg", { collapsibleState: 1 })],
             p: [item("p/c", "deep child", { parentHandle: "p" })],
         });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         h.paneView("sb").toggleCollapsed(VIEW);
         expect(frame()).not.toContain("pkg");
@@ -448,7 +531,10 @@ describe("ExtensionTreeViewsAdapter", () => {
         const run = async (settings: Record<string, unknown>): Promise<string[]> => {
             const { adapter, app, frame } = setup({ settings });
             const tree = source({ "": [item("a", "runnable", { command: { id: "x", title: "X" } })] });
-            adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+            adapter.register(
+                { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+                tree,
+            );
             await flushMicrotasks(10);
             const row = frame()
                 .split("\n")
@@ -480,7 +566,10 @@ describe("ExtensionTreeViewsAdapter", () => {
                 "": [item("p", "pkg", { collapsibleState: 1 })],
                 p: [item("p/c", "child", { parentHandle: "p" })],
             });
-            adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+            adapter.register(
+                { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+                tree,
+            );
             await flushMicrotasks(10);
             const element = adapter.getTree(VIEW)?.treeElement;
             element?.focus();
@@ -500,7 +589,10 @@ describe("ExtensionTreeViewsAdapter", () => {
             "": [item("p", "pkg", { collapsibleState: 2 })],
             p: [item("p/c", "child", { parentHandle: "p" })],
         });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         const childLine = (): string =>
             frame()
@@ -517,7 +609,10 @@ describe("ExtensionTreeViewsAdapter", () => {
         const { adapter, errors } = setup();
         const tree = source({ "": [item("a", "runnable", { command: { id: "x", title: "X" } })] });
         tree.commandError = new Error("command exploded");
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         const element = adapter.getTree(VIEW)?.treeElement;
         element?.focus();
@@ -531,7 +626,7 @@ describe("ExtensionTreeViewsAdapter", () => {
         const unknown = setup();
         for (const { adapter } of [known, unknown]) {
             adapter.register(
-                { viewId: VIEW, showCollapseAll: false, canSelectMany: false },
+                { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
                 source({ "": [item("a", "tinted", { themeIcon: { id: "package", color: "terminal.ansiRed" } })] }),
             );
         }
@@ -549,7 +644,10 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("canSelectMany reports every selected row", async () => {
         const { adapter } = setup();
         const tree = source({ "": [item("a", "alpha"), item("b", "beta")] });
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: true }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: true, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         const element = adapter.getTree(VIEW)?.treeElement;
         element?.focus();
@@ -560,20 +658,34 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("without a logger a tree for a view nobody contributed is still drawn nowhere and nothing throws", () => {
         const { adapter } = setup({ withoutLogger: true });
         expect(() => {
-            adapter.register({ viewId: "ghost.view", showCollapseAll: false, canSelectMany: false }, source());
+            adapter.register(
+                {
+                    viewId: "ghost.view",
+                    showCollapseAll: false,
+                    canSelectMany: false,
+                    manageCheckboxStateManually: false,
+                },
+                source(),
+            );
         }).not.toThrow();
     });
 
     it("no Collapse All without showCollapseAll", () => {
         const { h, adapter } = setup();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         expect(h.commands.has(`workbench.actions.treeView.${VIEW}.collapseAll`)).toBe(false);
         expect(h.menuService.getEntryGroups(MenuId.ViewTitle, { view: VIEW }, { view: VIEW })).toEqual([]);
     });
 
     it("Collapse All shows up in the section header at once, with its codicon", async () => {
         const { h, adapter, frame } = setup();
-        adapter.register({ viewId: VIEW, showCollapseAll: true, canSelectMany: false }, source());
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: true, canSelectMany: false, manageCheckboxStateManually: false },
+            source(),
+        );
         await flushMicrotasks(10);
         const entry = h.menuService
             .getEntryGroups(MenuId.ViewTitle, { view: VIEW }, { view: VIEW })
@@ -591,7 +703,10 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("a section moved into a container that isn't shown is no longer visible", async () => {
         const { h, adapter } = setup();
         const tree = source();
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, tree);
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            tree,
+        );
         await flushMicrotasks(10);
         h.service.moveViewsToContainer([VIEW], "other");
         expect(tree.visibility.at(-1)).toBe(false);
@@ -600,7 +715,7 @@ describe("ExtensionTreeViewsAdapter", () => {
     it("`description: true` of a non-file resource under a folder's path stays the full folder", async () => {
         const { adapter, frame } = setup({ folders: ["/work/app"] });
         adapter.register(
-            { viewId: VIEW, showCollapseAll: false, canSelectMany: false },
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
             source({ "": [item("a", "web.tf", { description: true, resourceUri: "untitled:/work/app/x/web.tf" })] }),
         );
         await flushMicrotasks(10);

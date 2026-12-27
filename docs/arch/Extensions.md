@@ -939,10 +939,10 @@
   хост знает строки по **handle**: `1/<TreeItem.id>` либо `<handle родителя>/<n>:<label>` (первый
   `/` в метке удваивается, `n` — первый свободный среди уже зарегистрированных соседей, поэтому
   узлы регистрируются по одному). Протокол (`treeViewWireTypes.ts`): субпроцесс шлёт
-  `treeView.register {viewId, showCollapseAll, canSelectMany, extensionId}` / `dispose` /
+  `treeView.register {viewId, showCollapseAll, canSelectMany, manageCheckboxStateManually, extensionId}` / `dispose` /
   `setMessage` / `setTitle` и запросы `treeView.refresh {items?}` (без `items` — корень) и
   `treeView.reveal`; хост просит `treeView.getChildren {parentHandle?}` и
-  `treeView.executeCommand {handle}`, шлёт `setVisible`/`setExpanded`/`setSelection`. Команда строки
+  `treeView.executeCommand {handle}`, шлёт `setVisible`/`setExpanded`/`setSelection`/`setCheckboxState`. Команда строки
   **выполняется в субпроцессе** (`vscode.commands.executeCommand` с её `arguments`): аргументы —
   объекты расширения, через провод они дошли бы копиями без прототипа (эталон делает то же через
   `_internal_command_delegation`); ошибка команды — reject запроса и тост на хосте. Кэш детей —
@@ -961,10 +961,20 @@
   Extensions), дерево показывает прежние строки. Повторная регистрация того же `viewId` подменяет
   провайдер, `dispose` старого вида новый не трогает; смерть субпроцесса — все секции пустые (или
   их welcome).
+  **Чекбоксы** (`TreeItem.checkboxState`, #1506): по проводу — `IWireTreeItem.checked`, рисует
+  `ITreeItem.checked` tuidom. Переключение и каскад считает хост (`ExtensionTreeView`,
+  `setCascadingCheckboxUpdates` эталона): вниз — загруженные дети, вверх — родитель отмечен, пока
+  отмечены все его дети с чекбоксом; дети, пришедшие под отмеченным родителем, становятся отмеченными.
+  Все изменённые строки уходят одним `treeView.setCheckboxState {items}`; субпроцесс перечитывает
+  `getTreeItem`, пишет `checkboxState`, обновляет кэш строки и стреляет `onDidChangeCheckboxState`.
+  Refresh с новым состоянием тянет родителей, но события нет — как в эталоне.
+  `manageCheckboxStateManually` выключает каскад целиком (эталон на refresh его не выключает).
+  Отступление по решению 2026-12-24: Space на строке с чекбоксом переключает его, как отметку в quick
+  pick (`canPickMany`); в эталоне для этого Tab-фокус на самом чекбоксе, а Space раскрывает строку.
   Отступления: дерево для незаконтрибьюченного вида — warn в Output, а не ошибка эталона; иконки — по
   решению 2026-10-24 (`ThemeIcon` — глиф codicon, цвет — токен темы, если тема его знает, иначе без
   цвета: неизвестный токен ронял бы кадр; `resourceUri` — значок файла как в Explorer; SVG/PNG — без
-  иконки); tooltip не показывается (ховеров нет), `badge` хранится, но не рисуется; чекбоксы, drag and
+  иконки); tooltip не показывается (ховеров нет), `badge` хранится, но не рисуется; drag and
   drop, `resolveTreeItem`, `TreeItemLabel.highlights`, `activeItem` не поддержаны.
 - **Сток диагностик (LSP):** `languages.createDiagnosticCollection` (наивная: хранит оригинальные
   `Diagnostic`, честные get/has/forEach/итератор; `dispose` снимает её и из контекста code actions)
