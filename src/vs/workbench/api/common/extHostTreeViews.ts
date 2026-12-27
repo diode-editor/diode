@@ -325,9 +325,9 @@ class ExtHostTreeView<T> {
     /** As upstream: anything that is neither a badge nor `undefined` is ignored, the number is a whole positive one. */
     private setBadge(badge: vscode.ViewBadge | undefined): void {
         if (badge !== undefined && !isViewBadge(badge)) return;
-        const previous = this.badge?.value ?? 0;
+        const previous = shownCount(this.badge);
         this.badge = badge && { value: Math.floor(Math.abs(badge.value)), tooltip: badge.tooltip };
-        const value = this.badge?.value ?? 0;
+        const value = shownCount(this.badge);
         if (value !== previous) this.rpc.notify("treeView.setBadge", { viewId: this.viewId, value });
     }
 
@@ -659,6 +659,11 @@ function uriBasename(uri: vscode.Uri): string {
 function isViewBadge(badge: unknown): boolean {
     const { value, tooltip } = (badge ?? {}) as Partial<Record<keyof vscode.ViewBadge, unknown>>;
     return typeof value === "number" && !Number.isNaN(value) && (!tooltip || typeof tooltip === "string");
+}
+
+/** 0 — nothing to show. An infinite number is none too: upstream's reaches the renderer as `null`. */
+function shownCount(badge: vscode.ViewBadge | undefined): number {
+    return badge !== undefined && Number.isFinite(badge.value) ? badge.value : 0;
 }
 
 /** A `MarkdownString` (proposed upstream) is shown as its source text: there is no markdown renderer for a line. */
