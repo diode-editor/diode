@@ -34,7 +34,12 @@ import {
 } from "../common/core/iSelection.ts";
 import { findWordRangeAt } from "../common/core/wordClassification.ts";
 import { StandardTokenType } from "../common/encodedTokenAttributes.ts";
-import { findSurroundingPair, type IAutoCloseTokens, planAutoClose } from "../common/languages/autoClosing.ts";
+import {
+    type AutoCloseDecision,
+    findSurroundingPair,
+    type IAutoCloseTokens,
+    planAutoClose,
+} from "../common/languages/autoClosing.ts";
 import type { CodeLensCommand, ICodeLensAction, ICodeLensZone } from "../common/languages/iCodeLensSource.ts";
 import type { ISemanticTokensLegend } from "../common/languages/iSemanticTokensSource.ts";
 import {
@@ -2152,17 +2157,32 @@ export class EditorElement extends TUIElement implements IScrollable {
     private tryTypePaired(char: string): boolean {
         const config = this.languageConfigurationSource?.();
         if (config === undefined) return false;
-        const selections = this.viewState.selections;
+        const closing = this.autoCloseDecision(char, config);
 
-        if (selections.every((sel) => !isSelectionCollapsed(sel))) {
+        // First, as upstream: a character that moves its line wins over typeover and over surrounding a selection.
+        const close = closing.kind === "autoClose" ? closing.close : "";
+        const indented = this.viewState.typeWithAutoIndent(char, close, config);
+        if (indented !== undefined) {
+            this.pushUndo(indented, true);
+            return true;
+        }
+
+        if (this.viewState.selections.every((sel) => !isSelectionCollapsed(sel))) {
             const pair = findSurroundingPair(char, config.surroundingPairs);
             if (pair === undefined) return false;
             this.pushUndo(this.viewState.surroundSelections(pair[0], pair[1]));
             return true;
         }
-        if (!selections.every((sel) => isSelectionCollapsed(sel))) return false;
+        if (closing.kind === "plain") return false;
+        if (closing.kind === "typeover") this.viewState.typeOverClosingChar();
+        else this.pushUndo(this.viewState.typeWithAutoClose(char, closing.close), true);
+        return true;
+    }
 
-        const decisions = selections.map((sel) =>
+    private autoCloseDecision(char: string, config: IResolvedLanguageConfiguration): AutoCloseDecision {
+        const selections = this.viewState.selections;
+        if (!selections.every((sel) => isSelectionCollapsed(sel))) return { kind: "plain" };
+        const [first, ...rest] = selections.map((sel) =>
             planAutoClose({
                 typedChar: char,
                 lineContent: this.viewState.document.getLineContent(sel.active.line),
@@ -2172,23 +2192,9 @@ export class EditorElement extends TUIElement implements IScrollable {
                 getTokens: () => this.autoCloseTokensAt(sel.active),
             }),
         );
-        const first = decisions[0];
-        if (decisions.every((d) => d.kind === "typeover")) {
-            this.viewState.typeOverClosingChar();
-            return true;
-        }
-        if (
-            // Stryker disable next-line ConditionalExpression: `first` is one of `decisions`, so the
-            // `every` below already checks it; here it is for the types (narrows the union to get `first.close`)
-            first.kind === "autoClose" &&
-            // Stryker disable next-line ConditionalExpression: comparing closers already filters out
-            // non-autoClose (they lack `close`); the kind check is for the types, without it there is no `d.close`
-            decisions.every((d) => d.kind === "autoClose" && d.close === first.close)
-        ) {
-            this.pushUndo(this.viewState.typeWithAutoClose(char, first.close), true);
-            return true;
-        }
-        return false;
+        const closeOf = (decision: AutoCloseDecision) => (decision.kind === "autoClose" ? decision.close : undefined);
+        const agreed = rest.every((other) => other.kind === first.kind && closeOf(other) === closeOf(first));
+        return agreed ? first : { kind: "plain" };
     }
 
     private autoCloseTokensAt(position: IPosition): IAutoCloseTokens | undefined {
