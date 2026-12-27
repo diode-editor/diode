@@ -1,6 +1,6 @@
 import * as path from "node:path";
 
-import { CancellationTokenNone, type ICancellationToken } from "../../../base/common/cancellation.ts";
+import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import { matchAnyGlob, matchGlob } from "../../../base/common/glob.ts";
 
 export interface IFindFilesEntry {
@@ -35,8 +35,8 @@ export interface IFindFilesRequest {
  */
 export async function walkForFiles(
     scanner: IFindFilesScanner,
-    request: Omit<IFindFilesRequest, "followSymlinks">,
-    token: ICancellationToken = CancellationTokenNone,
+    request: IFindFilesRequest,
+    token: ICancellationToken,
 ): Promise<string[]> {
     const limit = request.maxResults ?? Number.POSITIVE_INFINITY;
     const found: string[] = [];

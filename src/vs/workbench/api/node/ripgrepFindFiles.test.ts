@@ -67,7 +67,11 @@ describe("findFiles over the real rg", () => {
             ["", ""],
         ];
         for (const [include, exclude] of cases) {
-            const own = await walkForFiles(createNodeFindFilesScanner(), request(include, { excludes: [exclude] }));
+            const own = await walkForFiles(
+                createNodeFindFilesScanner(),
+                request(include, { excludes: [exclude] }),
+                CancellationTokenNone,
+            );
             await expect(find(include, { excludes: [exclude] }), include).resolves.toEqual(own.toSorted());
         }
         expect(warn).not.toHaveBeenCalled();

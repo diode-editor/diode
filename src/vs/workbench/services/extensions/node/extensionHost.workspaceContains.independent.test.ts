@@ -29,7 +29,6 @@ describe.skipIf(process.platform === "win32")("ExtensionHost — workspaceContai
     let fake: IFakeRipgrep | null = null;
 
     afterEach(() => {
-        for (const pid of fake?.pids() ?? []) if (isProcessAlive(pid)) process.kill(pid, "SIGKILL");
         fake?.dispose();
         fake = null;
     });

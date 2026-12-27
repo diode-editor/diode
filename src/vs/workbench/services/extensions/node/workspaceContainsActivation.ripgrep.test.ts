@@ -204,7 +204,6 @@ describe.skipIf(process.platform === "win32")("createRipgrepWorkspaceScanner —
     });
 
     afterEach(() => {
-        for (const pid of fake?.pids() ?? []) if (isProcessAlive(pid)) process.kill(pid, "SIGKILL");
         fake?.dispose();
         fake = null;
         fs.rmSync(root, { recursive: true, force: true });

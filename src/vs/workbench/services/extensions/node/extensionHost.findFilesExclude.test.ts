@@ -108,7 +108,6 @@ describe.skipIf(process.platform === "win32")("ExtensionHost — findFiles and t
             await harness.dispose();
             await waitUntil("rg death", () => !isProcessAlive(fake.onlyPid()));
         } finally {
-            for (const pid of fake.pids()) if (isProcessAlive(pid)) process.kill(pid, "SIGKILL");
             fake.dispose();
         }
     });
