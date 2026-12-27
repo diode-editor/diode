@@ -10,7 +10,8 @@ export interface IGrammarContribution {
     /** Not passed to the TextMate loader yet. */
     readonly embeddedLanguages?: Readonly<Record<string, string>>;
 
-    readonly tokenTypes?: Readonly<Record<string, "string" | "comment" | "other">>;
+    /** Scope selector → the standard token type that replaces the one derived from the scope name. */
+    readonly tokenTypes?: Readonly<Record<string, "string" | "comment" | "other" | "regex">>;
 
     readonly injectTo?: readonly string[];
 

@@ -13,6 +13,7 @@ import { RenderContext, TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { IScrollable, IScrollBarMarker } from "@tuidom/elements/scrollbar/iScrollable";
 
 import { findFirstIdxMonotonousOrArrLen } from "../../base/common/arraysFind.ts";
+import { assertReturnsDefined } from "../../base/common/assert.ts";
 import { runWhenGlobalIdle } from "../../base/common/async.ts";
 import { codicon, iconGlyph } from "../../base/common/codicons.ts";
 import { Emitter } from "../../base/common/event.ts";
@@ -32,7 +33,8 @@ import {
     selectionToRange,
 } from "../common/core/iSelection.ts";
 import { findWordRangeAt } from "../common/core/wordClassification.ts";
-import { findSurroundingPair, planAutoClose } from "../common/languages/autoClosing.ts";
+import { StandardTokenType } from "../common/encodedTokenAttributes.ts";
+import { findSurroundingPair, type IAutoCloseTokens, planAutoClose } from "../common/languages/autoClosing.ts";
 import type { CodeLensCommand, ICodeLensAction, ICodeLensZone } from "../common/languages/iCodeLensSource.ts";
 import type { ISemanticTokensLegend } from "../common/languages/iSemanticTokensSource.ts";
 import {
@@ -2167,6 +2169,7 @@ export class EditorElement extends TUIElement implements IScrollable {
                 column: sel.active.character,
                 autoClosingPairs: config.autoClosingPairs,
                 autoCloseBefore: config.autoCloseBefore,
+                getTokens: () => this.autoCloseTokensAt(sel.active),
             }),
         );
         const first = decisions[0];
@@ -2186,6 +2189,21 @@ export class EditorElement extends TUIElement implements IScrollable {
             return true;
         }
         return false;
+    }
+
+    private autoCloseTokensAt(position: IPosition): IAutoCloseTokens | undefined {
+        const store = this.viewState.tokenStore;
+        // Nothing tokenizes the document: as with upstream's null tokenizer, it is all code.
+        if (store === undefined) {
+            // Stryker disable next-line ArrowFunction: `notIn` cannot exclude `Other`, so no type at all decides the same
+            return { before: StandardTokenType.Other, typeIfInserting: () => StandardTokenType.Other };
+        }
+        if (!store.tokenizeIfCheap(position.line)) return undefined;
+        const tokens = assertReturnsDefined(store.getLineTokens(position.line));
+        return {
+            before: tokens.getStandardTokenType(tokens.findTokenIndexAtOffset(position.character - 1)),
+            typeIfInserting: (character) => store.getTokenTypeIfInsertingCharacter(position, character),
+        };
     }
 
     private handlePaste(event: TUIPasteEvent): void {

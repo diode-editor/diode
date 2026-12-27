@@ -108,6 +108,7 @@ export class ExtensionTokenizationContributor implements IDisposable {
                     scopeName: grammar.scopeName,
                     path: joinVirtualPath(ext.location, grammar.path),
                     injections: grammar.injectTo,
+                    tokenTypes: grammar.tokenTypes,
                 });
             }
         }

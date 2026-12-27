@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { joinVirtualPath } from "../../../../base/common/assets/assetBundleFormat.ts";
 import { createDevAssetAccess } from "../../../../base/node/assets/createDefaultAssetAccess.ts";
-import { ColorId, TokenMetadata } from "../../../../editor/common/encodedTokenAttributes.ts";
+import { ColorId, StandardTokenType, TokenMetadata } from "../../../../editor/common/encodedTokenAttributes.ts";
 import { scanBuiltinExtensions } from "../../../../platform/extensions/common/extensionScanner.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import type { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
@@ -87,6 +87,26 @@ describe("TextMateGrammarLoader", () => {
         expect(colorAt(tokens, 0, theme.colorMap)).toBe("#6A9955");
         loader.dispose();
     });
+
+    it.each([
+        ["other", StandardTokenType.Other],
+        ["comment", StandardTokenType.Comment],
+        ["string", StandardTokenType.String],
+        ["regex", StandardTokenType.RegEx],
+        ["unknown", StandardTokenType.String],
+        [undefined, StandardTokenType.String],
+    ])(
+        "tokenTypes: a string scope mapped to %s gets that type, an unknown name changes nothing",
+        async (name, type) => {
+            const js = (await recordsPromise).find((record) => record.scopeName === "source.js")!;
+            const tokenTypes = name === undefined ? undefined : { "string.quoted": name };
+            const loader = new TextMateGrammarLoader(assets, [{ ...js, tokenTypes } as IGrammarRecord]);
+            const support = await loader.loadSupport("source.js");
+            const { tokens } = support!.tokenizeEncoded('"a"', true, support!.getInitialState());
+            expect(TokenMetadata.getTokenType(tokens[1])).toBe(type);
+            loader.dispose();
+        },
+    );
 
     it("setTheme recolors an already loaded grammar: indices follow the new theme's colorMap", async () => {
         const loader = new TextMateGrammarLoader(assets, await recordsPromise);
