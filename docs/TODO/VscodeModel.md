@@ -135,7 +135,8 @@ Go, YAML) по 6 встроенным темам — Dark Modern, Light Modern, 
 безскоупное правило перекрывало цвет, эталон такие правила игнорирует; родительский селектор
 `meta.structure.dictionary.json string…`), Dark 2026 — заголовки Markdown
 (`markup.heading entity.name`). Не перенесено: цвета лог-токенов по умолчанию
-(`token.info-token` и др.), `tokenTypes`/`embeddedLanguages` грамматик из `contributes.grammars`.
+(`token.info-token` и др.), `embeddedLanguages` грамматик из `contributes.grammars`
+(`tokenTypes` применяются с #1502).
 
 **Замер после** (те же условия): heap токенов xlarge **652 → 48 МБ** (2.2 М токенов с темой Dark
 Modern), GC за полную токенизацию 1.2–2.3 с → 0.27 с, макс. пауза **278 → 28 мс**, mark-compact

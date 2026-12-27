@@ -3,8 +3,10 @@ import { assertReturnsDefined } from "../../../base/common/assert.ts";
 import type { Event } from "../../../base/common/event.ts";
 import { Emitter } from "../../../base/common/event.ts";
 import { Disposable } from "../../../base/common/lifecycle.ts";
+import type { IPosition } from "../core/iPosition.ts";
+import { Position } from "../core/position.ts";
 import { LineRange } from "../core/ranges/lineRange.ts";
-import { LanguageId } from "../encodedTokenAttributes.ts";
+import { LanguageId, type StandardTokenType } from "../encodedTokenAttributes.ts";
 import type { ILanguageIdCodec, ITokenizationSupport } from "../languages.ts";
 import type { IState } from "../languages/iState.ts";
 import type { ITextModel } from "../model.ts";
@@ -158,8 +160,19 @@ export class DocumentTokenStore extends Disposable {
         this.backgroundTokenizer.checkFinished();
     }
 
-    public tokenizeIfCheap(line: number): void {
-        if (this.tokenizer.isCheapToTokenize(line + 1)) this.forceTokenization(line);
+    /** `false`: not cheap, the line may have no exact tokens. */
+    public tokenizeIfCheap(line: number): boolean {
+        if (!this.tokenizer.isCheapToTokenize(line + 1)) return false;
+        this.forceTokenization(line);
+        return true;
+    }
+
+    /** Tokens up to the line must be exact, see {@link tokenizeIfCheap}. */
+    public getTokenTypeIfInsertingCharacter(position: IPosition, character: string): StandardTokenType {
+        return this.tokenizer.getTokenTypeIfInsertingCharacter(
+            new Position(position.line + 1, position.character + 1),
+            character,
+        );
     }
 
     public hasAccurateTokensForLine(line: number): boolean {

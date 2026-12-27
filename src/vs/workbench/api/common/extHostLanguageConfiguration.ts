@@ -54,15 +54,15 @@ function toWireConfiguration(configuration: vscode.LanguageConfiguration): ILang
     };
 }
 
-/** The core distinguishes only strings and comments; `regex`/`other` are dropped. */
-function toWireAutoClosingPair(pair: vscode.AutoClosingPair): IAutoClosingPair {
-    const notIn: ("string" | "comment")[] = [];
-    // Stryker disable next-line ArrayDeclaration: the fallback array is empty by design — any non-SyntaxTokenType element would be filtered out below, observably the same
-    for (const kind of pair.notIn ?? []) {
-        if ((kind as number) === (SyntaxTokenType.String as number)) notIn.push("string");
-        else if ((kind as number) === (SyntaxTokenType.Comment as number)) notIn.push("comment");
-    }
-    return { open: pair.open, close: pair.close, notIn };
+const WIRE_TOKEN_TYPES = {
+    [SyntaxTokenType.Other]: "other",
+    [SyntaxTokenType.Comment]: "comment",
+    [SyntaxTokenType.String]: "string",
+    [SyntaxTokenType.RegEx]: "regex",
+} as const;
+
+function toWireAutoClosingPair({ open, close, notIn }: vscode.AutoClosingPair): IAutoClosingPair {
+    return { open, close, ...(notIn === undefined ? {} : { notIn: notIn.map((type) => WIRE_TOKEN_TYPES[type]) }) };
 }
 
 function toWireRegExp(regex: RegExp): IRegExpDefinition {

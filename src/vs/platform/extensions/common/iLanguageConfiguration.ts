@@ -25,10 +25,13 @@ export interface ICommentRule {
     readonly blockComment?: CharacterPair;
 }
 
+/** The token types of the API `SyntaxTokenType`; the file schema offers only `string` and `comment`. */
+export type AutoClosingNotIn = "other" | "comment" | "string" | "regex";
+
 export interface IAutoClosingPair {
     readonly open: string;
     readonly close: string;
-    readonly notIn?: readonly ("string" | "comment")[];
+    readonly notIn?: readonly AutoClosingNotIn[];
 }
 
 export interface ISurroundingPair {

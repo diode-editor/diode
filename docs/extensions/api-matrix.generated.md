@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 305 |
+| test | 308 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -430,7 +430,7 @@ Proposed API or a false hit: class X when real.
 | `AuthenticationWwwAuthenticateRequest.fallbackScopes` | B |  | 0 | 0 |  |
 | `AuthenticationWwwAuthenticateRequest.wwwAuthenticate` | B |  | 0 | 0 |  |
 | `AutoClosingPair.close` | ok |  | 0 | 0 |  |
-| `AutoClosingPair.notIn` | ok |  | 0 | 0 |  |
+| `AutoClosingPair.notIn` | ok | yes | 0 | 0 |  |
 | `AutoClosingPair.open` | ok |  | 0 | 0 |  |
 | `BranchCoverage` | C |  | 4 | 33,009,818 |  |
 | `BranchCoverage.executed` | C |  | 0 | 0 |  |
@@ -1921,8 +1921,8 @@ Proposed API or a false hit: class X when real.
 | `SymbolTag.Deprecated` | ok |  | 76 | 594,077,450 |  |
 | `SyntaxTokenType` | ok |  | 0 | 0 |  |
 | `SyntaxTokenType.Comment` | ok |  | 0 | 0 |  |
-| `SyntaxTokenType.Other` | ok |  | 0 | 0 |  |
-| `SyntaxTokenType.RegEx` | ok |  | 0 | 0 |  |
+| `SyntaxTokenType.Other` | ok | yes | 0 | 0 |  |
+| `SyntaxTokenType.RegEx` | ok | yes | 0 | 0 |  |
 | `SyntaxTokenType.String` | ok |  | 1 | 519,363 |  |
 | `Tab.group` | ok |  | 0 | 0 |  |
 | `Tab.input` | ok |  | 0 | 0 |  |
