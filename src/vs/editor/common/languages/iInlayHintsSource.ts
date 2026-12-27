@@ -30,7 +30,7 @@ export interface InlayHintLabelPart {
     readonly command?: CodeLensCommand;
 }
 
-/** upstream `languages.InlayHint`, 0-based like the rest of the core. `tooltip` and `textEdits` are carried, not used. */
+/** upstream `languages.InlayHint`, 0-based like the rest of the core. `tooltip` is carried, not used. */
 export interface InlayHint {
     readonly position: IPosition;
     readonly label: string | readonly InlayHintLabelPart[];

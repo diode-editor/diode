@@ -5,6 +5,7 @@ import {
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
 import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
@@ -118,6 +119,29 @@ describe("ExtensionHost — inlay hints providers (subprocess)", () => {
                 { stage: "provided", ...received },
                 { stage: "resolved", ...received },
             ]);
+        } finally {
+            await harness.dispose();
+        }
+    });
+
+    it("[api:InlayHint.textEdits] [api:InlayHintsProvider.resolveInlayHint] a double click writes the hint into the text, with edits of the answer or of the resolve, and the hint goes away", async () => {
+        const { harness, editor, frame } = await open("const a = f(1);\n");
+        const doubleClick = (text: string): void => {
+            const rows = frame().split("\n");
+            const y = rows.findIndex((row) => row.includes(text));
+            for (let i = 0; i < 2; i++) simulateClick(harness.app, rows[y].indexOf(text), y);
+        };
+        try {
+            await waitUntil("both hints", () => frame().includes("const a : number = f(count: 1);"));
+            doubleClick(": number");
+            await waitUntil("the type in the text", () => editor.getText() === "const a: number = f(1);\n");
+            await waitUntil("only the other hint", () => frame().includes("const a: number = f(count: 1);"));
+
+            doubleClick("count");
+            await waitUntil("the resolved edit in the text", () =>
+                editor.getText().includes("const a: number = f(/* count */ 1);"),
+            );
+            await waitUntil("no hints", () => frame().includes("const a: number = f(/* count */ 1);"));
         } finally {
             await harness.dispose();
         }

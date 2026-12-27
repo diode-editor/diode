@@ -83,6 +83,7 @@ import {
     docPositionAt,
     forEachRangeCell,
     forEachVisibleSortedRange,
+    insertionAtCell,
     paintCarets,
     paintExtensionTextDecorationOpacity,
     paintExtensionTextDecorations,
@@ -232,6 +233,9 @@ export class EditorElement extends TUIElement implements IScrollable {
     private readonly onDidClickCodeLensEmitter = new Emitter<CodeLensCommand>();
     /** A left click on the title of a code lens. */
     public readonly onDidClickCodeLens = this.onDidClickCodeLensEmitter.event;
+    private readonly onDidDoubleClickInsertionEmitter = new Emitter<unknown>();
+    /** A double click on an insertion with {@link IInlineInsertion.attachedData}, which it carries; selects no word. */
+    public readonly onDidDoubleClickInsertion = this.onDidDoubleClickInsertionEmitter.event;
     private readonly onDidClickGlyphMarginEmitter = new Emitter<IGlyphMarginClick>();
     /** A press of the left or middle button on the glyph lane of a line, with its glyph or without one; the cursor stays. */
     public readonly onDidClickGlyphMargin = this.onDidClickGlyphMarginEmitter.event;
@@ -1780,6 +1784,11 @@ export class EditorElement extends TUIElement implements IScrollable {
         return docPositionAt(this.viewState, this.gutterWidth, localX, localY, this.viewState.lineInsertions);
     }
 
+    /** {@link IInlineInsertion.attachedData} of the insertion in this very cell. */
+    public insertionDataAt(localX: number, localY: number): unknown {
+        return insertionAtCell(this.viewState, this.gutterWidth, localX, localY)?.attachedData;
+    }
+
     private handleMouseDown(event: TUIMouseEvent): void {
         // On right click editor/contrib/contextmenu moves the cursor (or not) on the "contextmenu"
         // event, which the engine sends on release.
@@ -1852,6 +1861,12 @@ export class EditorElement extends TUIElement implements IScrollable {
         if (event.localX < this.gutterWidth) return;
         // docPositionAt would take the nearest line of the document under a zone.
         if (this.viewState.viewLineKind(this.viewState.scrollTop + event.localY) === "zone") return;
+
+        const insertionData = this.insertionDataAt(event.localX, event.localY);
+        if (insertionData !== undefined) {
+            this.onDidDoubleClickInsertionEmitter.fire(insertionData);
+            return;
+        }
 
         const pos = this.docPositionAt(event.localX, event.localY);
         const lineContent = this.viewState.document.getLineContent(pos.line);

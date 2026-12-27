@@ -1,12 +1,12 @@
 "use strict";
 
 /**
- * Fixture for extensionHost.inlayHints.test.ts. `const NAME = ` gets a type hint after the name; a document with
+ * Fixture for extensionHost.inlayHints.test.ts. `const NAME` without a type gets a type hint with text edits after the name; a document with
  * `THROW` gets an exception. `providesInlayHints.refresh` changes the label and fires `onDidChangeInlayHints`,
  * `providesInlayHints.unregister` disposes the registration. A second provider marks every `f(` with its own hint,
  * so its answer is on the frame whatever the first one does. The `count` part of that hint has a location and a command
  * with real objects as arguments (`providesInlayHints.runs` tells what it received); its resolve answers a new object
- * with a tooltip, text edits and another command argument.
+ * with a tooltip, text edits and another command argument. An `f(` with the comment these edits insert gets no hint.
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -30,13 +30,14 @@ exports.activate = function activate(context) {
                 const text = document.getText();
                 if (text.includes("THROW")) throw new Error("hints exploded");
                 const hints = [];
-                const re = /const (\w+)/g;
+                const re = /const (\w+)\b(?!:)/g;
                 let match;
                 while ((match = re.exec(text)) !== null) {
                     const position = document.positionAt(match.index + match[0].length);
                     if (!range.contains(position)) continue;
                     const hint = new vscode.InlayHint(position, typeLabel, vscode.InlayHintKind.Type);
                     hint.paddingLeft = true;
+                    hint.textEdits = [vscode.TextEdit.insert(position, typeLabel)];
                     hints.push(hint);
                 }
                 return hints;
@@ -57,7 +58,7 @@ exports.activate = function activate(context) {
             provideInlayHints: function (document) {
                 const hints = [];
                 const text = document.getText();
-                const re = /f\(/g;
+                const re = /f\((?!\/\*)/g;
                 let match;
                 while ((match = re.exec(text)) !== null) {
                     const position = document.positionAt(match.index + match[0].length);

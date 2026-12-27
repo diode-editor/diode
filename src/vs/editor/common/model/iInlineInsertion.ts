@@ -36,6 +36,11 @@ export interface IInlineInsertion {
      * a thin bar between cells and stays left of the swatch.
      */
     readonly caretSide?: "left" | "right";
+    /**
+     * Upstream `InjectedTextOptions.attachedData`: the owner's data for the mouse. A double click on such an
+     * insertion goes to the owner instead of selecting the word next to it.
+     */
+    readonly attachedData?: unknown;
 }
 
 export const NO_INLINE_INSERTIONS: readonly IInlineInsertion[] = [];
