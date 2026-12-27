@@ -15,14 +15,17 @@ function failureMessage(error: unknown): string | null {
 
 /**
  * Upstream `commandService.executeCommand(...).catch(notificationService.error)`. Our registry answers an unknown
- * id with `undefined`, so that case is checked here, in upstream's wording.
+ * id with `undefined`, so that case is checked here, in upstream's wording. `source` — whose command it is, as the
+ * toast's upstream label.
  */
 export async function runCodeLensCommand(
     commands: CommandRegistry | undefined,
     notifications: NotificationService | undefined,
     command: CodeLensCommand,
+    source?: string,
 ): Promise<void> {
-    const fail = (message: string): void => {
+    const fail = (reason: string): void => {
+        const message = source === undefined ? reason : `${reason}\nSource: ${source}`;
         notifications?.show({ severity: "error", message, modal: false, items: [] });
     };
     const known = commands?.has(command.id) === true ? commands : null;

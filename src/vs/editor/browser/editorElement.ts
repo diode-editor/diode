@@ -128,6 +128,13 @@ interface IShownGlyph {
     readonly glyph: IGlyphMarginDecoration;
 }
 const NO_PAINT_INSERTIONS: readonly IPaintTextLineInsertion[] = [];
+
+/** The insertion with {@link IInlineInsertion.attachedData} under the pointer. */
+interface IHoveredInsertion {
+    readonly data: unknown;
+    readonly ctrlKey: boolean;
+}
+const NO_HOVERED_INSERTION: IHoveredInsertion = { data: undefined, ctrlKey: false };
 // In a cell grid VS Code's thin dirty-diff border becomes a bold vertical bar centered in the
 // cell; modified is dashed (VS Code uses hatching).
 const GUTTER_CHANGE_BAR = "┃";
@@ -236,6 +243,12 @@ export class EditorElement extends TUIElement implements IScrollable {
     private readonly onDidDoubleClickInsertionEmitter = new Emitter<unknown>();
     /** A double click on an insertion with {@link IInlineInsertion.attachedData}, which it carries; selects no word. */
     public readonly onDidDoubleClickInsertion = this.onDidDoubleClickInsertionEmitter.event;
+    private readonly onDidHoverInsertionEmitter = new Emitter<unknown>();
+    /** The {@link IInlineInsertion.attachedData} that came under the pointer; `undefined` once it is not there. */
+    public readonly onDidHoverInsertion = this.onDidHoverInsertionEmitter.event;
+    private readonly onDidClickLinkInsertionEmitter = new Emitter<unknown>();
+    /** Ctrl+click: the press and the release on one {@link IInlineInsertion.isLink} insertion; carries its data. */
+    public readonly onDidClickLinkInsertion = this.onDidClickLinkInsertionEmitter.event;
     private readonly onDidClickGlyphMarginEmitter = new Emitter<IGlyphMarginClick>();
     /** A press of the left or middle button on the glyph lane of a line, with its glyph or without one; the cursor stays. */
     public readonly onDidClickGlyphMargin = this.onDidClickGlyphMarginEmitter.event;
@@ -455,8 +468,41 @@ export class EditorElement extends TUIElement implements IScrollable {
         // Stryker disable next-line ConditionalExpression,EqualityOperator,OptionalChaining: see above
         if (this.hoveredCodeLens?.action === hovered?.action) return;
         this.hoveredCodeLens = hovered;
-        this.pointerShape = hovered === null ? null : "pointer";
+        this.updatePointerShape();
         this.markDirty();
+    }
+
+    private hoveredInsertion: IHoveredInsertion = NO_HOVERED_INSERTION;
+
+    /** `ctrlKey` — only as far as the terminal reports modifiers on a move. */
+    private setHoveredInsertion(data: unknown, ctrlKey: boolean): void {
+        const previous = this.hoveredInsertion;
+        // Saves a repaint and a resolve per mouse move over the same insertion.
+        if (previous.data === data && previous.ctrlKey === ctrlKey) return;
+        this.hoveredInsertion = { data, ctrlKey };
+        this.updatePointerShape();
+        this.markDirty();
+        if (previous.data !== data) this.onDidHoverInsertionEmitter.fire(data);
+    }
+
+    /** Upstream `ClickLinkGesture._resetHandler`: a scroll or a fold under a still pointer; the next move looks anew. */
+    private dropMovedHoveredInsertion(): void {
+        const pointer = this.pointerCell;
+        const { data } = this.hoveredInsertion;
+        // Stryker disable next-line ConditionalExpression: saves a hit test per scroll with nothing to drop
+        if (pointer === null || data === undefined) return;
+        if (this.insertionDataAt(pointer.x, pointer.y) === data) return;
+        this.setHoveredInsertion(undefined, false);
+    }
+
+    private isActiveInsertion(insertion: IInlineInsertion): boolean {
+        return insertion.isLink === true && insertion.attachedData === this.hoveredInsertion.data;
+    }
+
+    private updatePointerShape(): void {
+        const onLink =
+            this.hoveredInsertion.ctrlKey && this.inlineInsertionsValue.some((i) => this.isActiveInsertion(i));
+        this.pointerShape = this.hoveredCodeLens !== null || onLink ? "pointer" : null;
     }
 
     /** The last cell of the pointer over the element, `null` once it left. */
@@ -505,6 +551,11 @@ export class EditorElement extends TUIElement implements IScrollable {
     /** Insertions of the owner (color decorators); ghost text has its own, both are drawn. */
     public setInlineInsertions(insertions: readonly IInlineInsertion[]): void {
         this.inlineInsertionsValue = insertions;
+        const { data } = this.hoveredInsertion;
+        // By identity, not by the cell: this runs in the middle of an edit, when the rows are not to be read yet.
+        if (!insertions.some((insertion) => insertion.attachedData === data))
+            this.setHoveredInsertion(undefined, false);
+        this.updatePointerShape();
         this.syncInlineInsertions();
     }
 
@@ -1012,10 +1063,13 @@ export class EditorElement extends TUIElement implements IScrollable {
                 this.syncCodeLensZones();
             }
             this.updateHoveredCodeLens();
+            this.dropMovedHoveredInsertion();
             this.markDirty();
         });
         this.viewState.document.onDidChangeContent((change) => {
             if (change.isFlush === true) this.largeFileMaxWidth = 0;
+            // The hint has moved with the text. Not by the cell: the rows are not to be read in the middle of an edit.
+            this.setHoveredInsertion(undefined, false);
             this.markDirty();
         });
 
@@ -1052,12 +1106,15 @@ export class EditorElement extends TUIElement implements IScrollable {
         });
         this.addEventListener("mouseup", (event) => {
             this.dragAnchor = null;
+            this.releaseLinkInsertion(event);
             this.releaseDocumentLink(event);
         });
         this.addEventListener("mouseleave", () => {
             this.setFoldGutterHovered(false);
             this.pointerCell = null;
             this.setHoveredCodeLens(null);
+            this.pressedLinkInsertion = undefined;
+            this.setHoveredInsertion(undefined, false);
             this.pressedDocumentLink = null;
             this.setActiveDocumentLink(null);
         });
@@ -1579,17 +1636,28 @@ export class EditorElement extends TUIElement implements IScrollable {
         editorBg: number,
     ): readonly IPaintTextLineInsertion[] {
         if (insertions === undefined) return NO_PAINT_INSERTIONS;
-        return insertions.map((insertion) => ({
-            offset: insertion.offset,
-            length: insertion.text.length,
-            fg: insertion.fg ?? (insertion.colorToken !== undefined ? this.styleVar(insertion.colorToken) : editorFg),
-            // Composited once, here, like the line backgrounds: the frame paints a line in several passes.
-            bg: this.insertionBg(insertion, editorBg),
-            style:
-                (insertion.italic === true ? StyleFlags.Italic : StyleFlags.None) |
-                (insertion.dim === true ? StyleFlags.Dim : StyleFlags.None) |
-                (insertion.style ?? StyleFlags.None),
-        }));
+        return insertions.map((insertion) => {
+            const active = this.isActiveInsertion(insertion);
+            return {
+                offset: insertion.offset,
+                length: insertion.text.length,
+                fg:
+                    active && this.hoveredInsertion.ctrlKey
+                        ? this.styleVar("editorLink.activeForeground")
+                        : this.insertionFg(insertion, editorFg),
+                // Composited once, here, like the line backgrounds: the frame paints a line in several passes.
+                bg: this.insertionBg(insertion, editorBg),
+                style:
+                    (insertion.italic === true ? StyleFlags.Italic : StyleFlags.None) |
+                    (insertion.dim === true ? StyleFlags.Dim : StyleFlags.None) |
+                    (active ? StyleFlags.Underline : StyleFlags.None) |
+                    (insertion.style ?? StyleFlags.None),
+            };
+        });
+    }
+
+    private insertionFg(insertion: IInlineInsertion, editorFg: number): number {
+        return insertion.fg ?? (insertion.colorToken !== undefined ? this.styleVar(insertion.colorToken) : editorFg);
     }
 
     private insertionBg(insertion: IInlineInsertion, editorBg: number): number | undefined {
@@ -1769,6 +1837,8 @@ export class EditorElement extends TUIElement implements IScrollable {
     private activeDocumentLink: IRange | null = null;
     /** The link of a Ctrl+left press, kept for its release. */
     private pressedDocumentLink: IRange | null = null;
+    /** The data of the link insertion of a Ctrl+left press, kept for its release. */
+    private pressedLinkInsertion: unknown = undefined;
 
     // Expanded regions show the chevron only on hover (VS Code `showFoldingControls: "mouseover"`).
     private foldGutterHovered = false;
@@ -1787,6 +1857,20 @@ export class EditorElement extends TUIElement implements IScrollable {
     /** {@link IInlineInsertion.attachedData} of the insertion in this very cell. */
     public insertionDataAt(localX: number, localY: number): unknown {
         return insertionAtCell(this.viewState, this.gutterWidth, localX, localY)?.attachedData;
+    }
+
+    private linkInsertionDataAt(localX: number, localY: number): unknown {
+        const insertion = insertionAtCell(this.viewState, this.gutterWidth, localX, localY);
+        return insertion?.isLink === true ? insertion.attachedData : undefined;
+    }
+
+    private releaseLinkInsertion(event: TUIMouseEvent): void {
+        const pressed = this.pressedLinkInsertion;
+        if (pressed === undefined) return;
+        this.pressedLinkInsertion = undefined;
+        if (this.linkInsertionDataAt(event.localX, event.localY) === pressed) {
+            this.onDidClickLinkInsertionEmitter.fire(pressed);
+        }
     }
 
     private handleMouseDown(event: TUIMouseEvent): void {
@@ -1827,6 +1911,9 @@ export class EditorElement extends TUIElement implements IScrollable {
         }
 
         if (event.ctrlKey) {
+            this.pressedLinkInsertion = this.linkInsertionDataAt(event.localX, event.localY);
+            // Runs on release; the caret stays.
+            if (this.pressedLinkInsertion !== undefined) return;
             const link = this.documentLinkAtCell(event.localX, event.localY);
             if (link !== null) {
                 // Opens on release, like the terminal's links; the caret stays.
@@ -1986,9 +2073,18 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.setFoldGutterHovered(event.localX >= 0 && event.localX < this.gutterWidth);
         this.pointerCell = { x: event.localX, y: event.localY };
         this.updateHoveredCodeLens();
-        this.setActiveDocumentLink(event.ctrlKey ? this.documentLinkAtCell(event.localX, event.localY) : null);
+        const insertion = insertionAtCell(this.viewState, this.gutterWidth, event.localX, event.localY);
+        this.setActiveDocumentLink(
+            event.ctrlKey && insertion?.isLink !== true ? this.documentLinkAtCell(event.localX, event.localY) : null,
+        );
 
-        if (this.dragAnchor === null) return;
+        if (this.dragAnchor === null) {
+            const data = insertion?.attachedData;
+            this.setHoveredInsertion(data, data !== undefined && event.ctrlKey);
+            return;
+        }
+        // Upstream drops the link once a selection is being dragged.
+        this.setHoveredInsertion(undefined, false);
         /* v8 ignore start -- unreachable: getViewLineCount() is never 0 (document always has a line; fold headers stay visible) */
         if (this.viewState.getViewLineCount() === 0) return;
         /* v8 ignore stop */

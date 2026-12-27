@@ -533,8 +533,8 @@
   исполняется как у линзы (ниже): `run` → `languages.executeInlayHintCommand {handle, cacheId, part}`, где `part` —
   индекс среди непустых частей. `onDidChangeInlayHints` объявляется в регистрации (`hasOnDidChange`) и идёт
   нотификацией `languages.didChangeInlayHints` до события прокси; контроллер перезапрашивает. **Отступления:**
-  `displayName` не возим; resolve зовёт двойной клик, жеста для команды пока нет
-  ([InlayHintsCodeLens.md](../TODO/InlayHintsCodeLens.md)).
+  `displayName` по проводу не возим: прокси берёт имя у хоста по `extensionId` регистрации, неизвестное — сам id.
+  Resolve зовут двойной клик и наведение, команду и `location` — Ctrl+клик → [Editor.md](Editor.md#editorcontribinlayhints-inlay-hints).
 - **Code lens seam:** `languages.registerCodeLensProvider` — по рецепту реестра (`kind: "codeLens"`,
   `ILanguageFeaturesService.codeLensProvider`, RPC `languages.provideCodeLenses` и `languages.resolveCodeLens`,
   по 5000 мс; отмена уходит провайдеру токеном). Как `CodeLensAdapter` эталона, субпроцесс держит оригинальные

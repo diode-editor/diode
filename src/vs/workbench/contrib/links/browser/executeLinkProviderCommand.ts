@@ -7,7 +7,7 @@ import {
 import { getLinks, resolveLinkTarget } from "../../../../editor/contrib/links/browser/getLinks.ts";
 import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
-import { openDocumentModels } from "../../../api/browser/documentSyncAdapter.ts";
+import { findOpenDocumentModel } from "../../../api/browser/documentSyncAdapter.ts";
 import { type IWireExecutedDocumentLink, reviveWireUri } from "../../../api/common/wireTypes.ts";
 import type { IWorkbenchContribution } from "../../../common/iWorkbenchContribution.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../../services/editor/common/editorService.ts";
@@ -50,8 +50,8 @@ async function executeLinkProvider(
     rawUri: unknown,
     resolveCount: unknown,
 ): Promise<IWireExecutedDocumentLink[]> {
-    const uri = reviveWireUri(rawUri)?.toString();
-    const model = [...openDocumentModels(editors)].find((candidate) => candidate.uri.toString() === uri);
+    const uri = reviveWireUri(rawUri);
+    const model = uri === null ? undefined : findOpenDocumentModel(editors, uri.toString());
     if (model === undefined) return [];
     const document = model.document;
     const links = await getLinks(

@@ -39,7 +39,10 @@ import type {
     ICodeLensPick,
 } from "../../../../editor/contrib/codelens/browser/codeLensController.ts";
 import type { IColorDecoratorsOptions } from "../../../../editor/contrib/colorPicker/browser/colorDetector.ts";
-import type { IInlayHintsOptions } from "../../../../editor/contrib/inlayHints/browser/inlayHintsController.ts";
+import type {
+    IInlayHintsOptions,
+    RenderedInlayHintLabelPart,
+} from "../../../../editor/contrib/inlayHints/browser/inlayHintsController.ts";
 import type { IMarkerDecoration } from "../../../../platform/markers/common/iMarker.ts";
 import type { WorkbenchColorKey } from "../../../../platform/theme/common/colors/colorContributions.ts";
 import type { IUndoRedoElement } from "../../../../platform/undoRedo/common/iUndoRedoElement.ts";
@@ -479,6 +482,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
 
     public getLinksAtSelections(): readonly ILink[] {
         return this.component.getLinksAtSelections();
+    }
+
+    public onDidClickInlayHintPart(listener: (part: RenderedInlayHintLabelPart) => void): IDisposable {
+        return this.component.onDidClickInlayHintPart(listener);
     }
 
     public setInlayHints(options: IInlayHintsOptions): void {

@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
     createExtensionTestHarness,
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
-import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
+import { simulateClick, simulateMouse } from "../../../../../TestUtils/simulateClick.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
 import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
@@ -15,6 +15,8 @@ import { InlayHintItem } from "../../../../editor/contrib/inlayHints/browser/inl
 import { DEFAULT_INLAY_HINTS_OPTIONS } from "../../../../editor/contrib/inlayHints/browser/inlayHintsController.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
+import { InlayHintLinksService } from "../../../contrib/inlayHints/browser/inlayHintLinksService.ts";
+import type { NotificationService } from "../../notification/browser/notificationService.ts";
 
 // The whole path of `registerInlayHintsProvider`: an extension in the subprocess → the core's registry →
 // the controller → a pill on the frame.
@@ -156,6 +158,36 @@ describe("ExtensionHost — inlay hints providers (subprocess)", () => {
             editor.setInlayHints({ ...DEFAULT_INLAY_HINTS_OPTIONS, enabled: true });
             await waitUntil("the hint again", () => frame().includes("const a : number = 1;"));
         } finally {
+            await harness.dispose();
+        }
+    });
+
+    it("[api:InlayHintLabelPart.command] a Ctrl+click on a part runs its command in the subprocess with the extension's own arguments; a failure is a toast naming the extension", async () => {
+        const { harness, frame } = await open("g(1);\n");
+        const show = vi.fn();
+        const links = new InlayHintLinksService(harness.group, { goToDefinitionAt: vi.fn() }, harness.commandRegistry, {
+            show,
+        } as unknown as NotificationService);
+        try {
+            await waitUntil("the hint", () => frame().includes("g(runfail1);"));
+            const ctrlClick = (text: string): void => {
+                const rows = frame().split("\n");
+                const y = rows.findIndex((row) => row.includes("g(runfail1);"));
+                for (const action of ["press", "release"] as const) {
+                    simulateMouse(harness.app, action, rows[y].indexOf(text), y, { ctrlKey: true });
+                }
+            };
+            ctrlClick("run");
+            ctrlClick("fail");
+            await waitUntil("the toast", () => show.mock.calls.length > 0);
+            expect(show.mock.calls).toMatchObject([
+                [{ severity: "error", message: "command exploded\nSource: test.providesInlayHints" }],
+            ]);
+            expect(await harness.commandRegistry.execute("providesInlayHints.runs")).toEqual([
+                { stage: "clicked", isPosition: true, isMarker: true },
+            ]);
+        } finally {
+            links.dispose();
             await harness.dispose();
         }
     });
