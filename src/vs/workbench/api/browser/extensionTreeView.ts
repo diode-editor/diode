@@ -254,9 +254,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         }
         // Upstream `getItemsToRefresh`: the tree keys rows by handle, so a row under a new one comes from its parent.
         for (const parentHandle of new Set(rekeyed.map((item) => item.parentHandle))) {
-            // Stryker disable next-line ConditionalExpression: the guard is for the type, nodes.get(undefined) is undefined
-            const parent = parentHandle === undefined ? undefined : this.nodes.get(parentHandle);
-            await this.tree.refresh(parent);
+            await this.tree.refresh(this.rowOf(parentHandle));
         }
     }
 
@@ -417,7 +415,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
 
     /** Up: a parent is checked while every child with a checkbox is; returns the changed. */
     private checkParents(node: IExtensionTreeNode): IExtensionTreeNode[] {
-        const parent = node.item.parentHandle === undefined ? undefined : this.nodes.get(node.item.parentHandle);
+        const parent = this.rowOf(node.item.parentHandle);
         if (node.item.checked === undefined || parent?.item.checked === undefined) return [];
         const siblings = this.checkable(parent);
         const checked = siblings.every((child) => child.item.checked);
@@ -483,6 +481,12 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             handle = this.nodes.get(handle)?.item.parentHandle;
         }
         return false;
+    }
+
+    /** `undefined` — the root, or a row the tree doesn't have. */
+    private rowOf(handle: string | undefined): IExtensionTreeNode | undefined {
+        // Stryker disable next-line ConditionalExpression: the guard is for the type, nodes.get(undefined) is undefined
+        return handle === undefined ? undefined : this.nodes.get(handle);
     }
 
     private nodeFor(item: IWireTreeItem): IExtensionTreeNode {

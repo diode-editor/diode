@@ -78,6 +78,13 @@ describe("ExtensionTreeView — checkboxes", () => {
         expect(f.events()).toEqual(["parent: 1, a: 1, b: 1", "b: 0, parent: 0", "b: 1, parent: 1"]);
     });
 
+    it("a parent reports only the children it changed", async () => {
+        const f = await setup({ "": [parentRow("parent", false)], parent: [row("a", true), row("b", false)] });
+        await f.click("[ ] parent", 1);
+        expect(f.lines()).toEqual(["[✓] parent", "[✓] a", "[✓] b"]);
+        expect(f.events()).toEqual(["parent: 1, b: 1"]);
+    });
+
     it("goes through every level both ways; rows without a box don't count and stop it", async () => {
         const f = await setup({
             "": [parentRow("top", false)],
