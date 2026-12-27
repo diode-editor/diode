@@ -2119,7 +2119,8 @@
       "class": "ok"
     },
     "FileSystem.copy": {
-      "class": "ok"
+      "class": "ok",
+      "note": "without isCaseSensitive: true a case-only copy is refused, as upstream"
     },
     "FileSystem.createDirectory": {
       "class": "ok"
@@ -2137,7 +2138,8 @@
       "class": "ok"
     },
     "FileSystem.rename": {
-      "class": "ok"
+      "class": "ok",
+      "note": "without isCaseSensitive: true a case-only rename goes straight to the provider, as upstream"
     },
     "FileSystem.stat": {
       "class": "ok"

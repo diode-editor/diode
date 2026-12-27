@@ -21,7 +21,8 @@
       "note": "ripgrep over the whole tree, as upstream; symlinks by search.followSymlinks, .gitignore is not applied."
     },
     "workspace.fs": {
-      "class": "ok"
+      "class": "ok",
+      "note": "paths of a provider compare without case unless it has isCaseSensitive: true, as upstream"
     },
     "workspace.getConfiguration": {
       "class": "ok"
@@ -111,7 +112,7 @@
     },
     "workspace.registerFileSystemProvider": {
       "class": "A",
-      "note": "opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice"
+      "note": "opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice, isCaseSensitive counts in workspace.fs only (a.txt and A.txt are two tabs and documents)"
     },
     "workspace.registerNotebookSerializer": {
       "class": "X",

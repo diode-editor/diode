@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 302 |
+| test | 305 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -45,7 +45,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `StatementCoverage` | C | 7 | 145,960,119 | coverage is not shown: no coverage view or gutter |
 | `window.activeNotebookEditor` | X | 17 | 141,108,243 | notebook |
 | `window.registerTerminalLinkProvider` | A | 9 | 131,566,423 | Ctrl+hover underline only, tooltip not drawn; not in Open Detected Link (as VS Code) |
-| `workspace.registerFileSystemProvider` | A | 16 | 130,014,285 | opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice |
+| `workspace.registerFileSystemProvider` | A | 16 | 130,014,285 | opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice, isCaseSensitive counts in workspace.fs only (a.txt and A.txt are two tabs and documents) |
 | `FileCoverage` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `TestCoverageCount` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `window.registerFileDecorationProvider` | A | 11 | 116,361,382 | by request, as upstream: the explorer, the editor tabs, Open Editors and the tree views of extensions (rows with a resourceUri, by the whole uri with its query) ask the provider about what they show (batched, cached until its event); tooltip is carried but not drawn, codicon badges are not supported |
@@ -1085,15 +1085,15 @@ Proposed API or a false hit: class X when real.
 | `FileStat.permissions` | ok |  | 0 | 0 |  |
 | `FileStat.size` | ok |  | 0 | 0 |  |
 | `FileStat.type` | ok |  | 0 | 0 |  |
-| `FileSystem.copy` | ok |  | 0 | 0 |  |
+| `FileSystem.copy` | ok | yes | 0 | 0 |  |
 | `FileSystem.createDirectory` | ok |  | 0 | 0 |  |
 | `FileSystem.delete` | ok |  | 0 | 0 |  |
 | `FileSystem.isWritableFileSystem` | ok |  | 0 | 0 |  |
 | `FileSystem.readDirectory` | ok |  | 0 | 0 |  |
 | `FileSystem.readFile` | ok |  | 0 | 0 |  |
-| `FileSystem.rename` | ok |  | 0 | 0 |  |
+| `FileSystem.rename` | ok | yes | 0 | 0 |  |
 | `FileSystem.stat` | ok |  | 0 | 0 |  |
-| `FileSystem.writeFile` | ok |  | 0 | 0 |  |
+| `FileSystem.writeFile` | ok | yes | 0 | 0 |  |
 | `FileSystemError` | ok |  | 17 | 94,851,245 |  |
 | `FileSystemError.code` | ok |  | 0 | 0 |  |
 | `FileSystemError.FileExists` | ok |  | 5 | 76,605,231 |  |
