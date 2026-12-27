@@ -120,8 +120,13 @@
   closed Spell Checker panel again» — за 3 с после закрытия панели курсор на слове с ошибкой снова открыл WORDS WITH
   ISSUES. Run 47518733830 (PR #1362, дифф — Gradle for Java), первая попытка e2e, вторая зелёная. Повтор: run
   49876059778 (PR #1427, дифф — vscode.authentication), обе попытки одного прогона; тот же код на прошлом коммите
-  ветки прошёл. Ещё повтор: run 50523845587 (PR #1442, дифф — `LogOutputChannel`). Ещё повтор: run 51449416701 (main, `0.24.0`), re-run зелёный. Не в
+  ветки прошёл. Ещё повтор: run 50523845587 (PR #1442, дифф — `LogOutputChannel`). Ещё повтор: run 51449416701 (main, `0.24.0`), re-run зелёный. Ещё повтор: run 52026441253
+  (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал перезапуск файла. Не в
   `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
+- [ ] Marketplace-проверка `redhat.ansible` (только Linux): `waitUntil(screen text predicate) timed out after 60000ms`;
+  на последнем кадре курсор на `ansible.builtin.copy` (Ln 5, Col 13), подсказки на экране нет. Run 52026441253
+  (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход, перезапуск файла зелёный. Причина не разобрана.
+  Не в `test-flakes.json` по той же причине, что buf.
 - [ ] Marketplace-проверка `vscjava.vscode-java-test` (только Linux): `waitUntil(screen text predicate) timed out after
   120000ms` (`e2e/marketplace/checks.ts:529`) — прогон тестов начат («Test run at …» в TEST RESULTS), статус «Java:
   Ready», но дерево TEST стоит на «0/0 23ms», результатов нет. Run 51137496805 (PR #1477, дифф — настройки папок для
@@ -134,7 +139,7 @@
   Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал
   перезапуск файла, дерево на «0/0 36ms».
   Причина не разобрана. Не в `test-flakes.json` по той же причине, что buf.
-- [ ] `api-conformance`, «workspace vscode API - workspace encoding: encode»: `REGRESSIONS`, 204 green, 1 red. Run
+- [ ] `api-conformance`, «workspace vscode API - workspace encoding: encode»: `REGRESSIONS`, 204 green, 1 red, re-run зелёный. Run
   52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке); прошлый коммит той же ветки (run 52007211134) и
   соседний PR (run 52016514589) зелёные. Причина не видна: ни лог, ни артефакт `api-conformance-report` не хранят
   текст ошибки теста. Не в `test-flakes.json`: этот прогон идёт мимо vitest.
