@@ -24,7 +24,7 @@
     "src/vs/workbench/browser/parts/editor/tabSwitcherComponent.ts": 1,
     "src/vs/workbench/browser/parts/paneCompositePartComponent.ts": 1,
     "src/vs/workbench/browser/parts/quickinput/quickPickElement.ts": 2,
-    "src/vs/workbench/browser/parts/views/viewsService.ts": 3,
+    "src/vs/workbench/browser/parts/views/viewsService.ts": 2,
     "src/vs/workbench/contrib/files/browser/openEditorsView.ts": 1,
     "src/vs/workbench/contrib/find/browser/findService.ts": 5,
     "src/vs/workbench/contrib/gotoDefinition/browser/definitionService.ts": 1,

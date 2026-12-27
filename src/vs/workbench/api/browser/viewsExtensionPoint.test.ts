@@ -1,10 +1,12 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
+import type { MenuEntry, MenuItemEntry } from "@tuidom/elements/menu/popupMenuElement";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderElement } from "../../../../TestUtils/renderElement.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
 import { Emitter } from "../../../base/common/event.ts";
+import { CHECKED_ICON } from "../../../platform/actions/common/menuRegistry.ts";
 import type { IExtension } from "../../../platform/extensions/common/iExtension.ts";
 import type { IExtensionManifest } from "../../../platform/extensions/common/iExtensionManifest.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
@@ -532,6 +534,120 @@ describe("registerExtensionViews — `when`", () => {
         h.contextKeys.setRaw("go.showExplorer", true);
         await Promise.resolve();
         expect(h.service.getViewContainerByViewId("go.explorer")).toBeNull();
+    });
+});
+
+describe("registerExtensionViews — `visibility: hidden`", () => {
+    const CONTAINER = "workbench.view.extension.lens";
+    const lens = (views: readonly object[]): IExtension =>
+        extension("acme.lens", {
+            viewsContainers: { activitybar: [{ id: "lens", title: "Lens", icon: "i" }] },
+            views: { lens: views },
+        } as never);
+    const LENS = lens([
+        { id: "lens.a", name: "Commits", visibility: "visible" },
+        { id: "lens.b", name: "Stashes", visibility: "hidden" },
+    ]);
+
+    function screen(h: IViewsHarness): string {
+        const app = TestApp.createWithContent(h.root(CONTAINER), new Size(30, 10));
+        app.render();
+        return app.backend.screenToString();
+    }
+
+    /** The Views submenu as the "⋯" of the given section (merged) or of the container shows it. */
+    function viewsMenu(h: IViewsHarness, mergedInto?: string): MenuItemEntry[] {
+        const anchor = { screenX: 0, screenY: 0 };
+        if (mergedInto === undefined) h.header(CONTAINER)!.onMenu!(anchor);
+        else h.paneView(CONTAINER).onDidRequestPaneMenu!(mergedInto, anchor);
+        const find = (entries: readonly MenuEntry[]): MenuItemEntry[] | null => {
+            for (const entry of entries) {
+                if (entry.type !== "submenu") continue;
+                const inner = typeof entry.entries === "function" ? entry.entries() : entry.entries;
+                const found = entry.label === "Views" ? (inner as MenuItemEntry[]) : find(inner);
+                if (found !== null) return found;
+            }
+            return null;
+        };
+        return find(h.shown.at(-1)!.getEntries!())!;
+    }
+
+    it('the section is off until the user picks it in "⋯" → Views, and picking it again turns it off', () => {
+        const { h, log } = setup([LENS]);
+        h.showViewlet(CONTAINER);
+        expect(screen(h)).toContain("COMMITS");
+        expect(screen(h)).not.toContain("STASHES");
+
+        const menu = viewsMenu(h, "lens.a");
+        expect(menu.map((entry) => [entry.label, entry.icon])).toEqual([
+            ["COMMITS", CHECKED_ICON],
+            ["STASHES", undefined],
+        ]);
+        menu[1].onSelect!();
+        expect(screen(h)).toContain("STASHES");
+
+        const again = viewsMenu(h);
+        expect(again[1].icon).toBe(CHECKED_ICON);
+        again[1].onSelect!();
+        expect(screen(h)).not.toContain("STASHES");
+        expect(log).toEqual([]);
+    });
+
+    it("`onView:` fires for it only once it is shown", () => {
+        const { h } = setup([LENS]);
+        const events: string[] = [];
+        bindViewActivation(h.service.onDidShowView, (event) => events.push(event));
+        h.showViewlet(CONTAINER);
+        expect(events).toEqual(["onView:lens.a"]);
+        expect(h.service.isViewShown("lens.b")).toBe(false);
+
+        viewsMenu(h, "lens.a")[1].onSelect!();
+        expect(events).toEqual(["onView:lens.a", "onView:lens.b"]);
+        expect(h.service.isViewShown("lens.b")).toBe(true);
+    });
+
+    it("`<view>.focus` shows it", () => {
+        const { h } = setup([LENS]);
+        h.commands.execute("lens.b.focus");
+        expect(screen(h)).toContain("STASHES");
+    });
+
+    it("behind a `when`: off when it first appears, and the user's choice survives the clause turning false", () => {
+        const { h } = setup([
+            lens([
+                { id: "lens.a", name: "Commits" },
+                { id: "lens.b", name: "Stashes", visibility: "hidden", when: "lens.on" },
+            ]),
+        ]);
+        const toggle = (on: boolean): void => {
+            h.contextKeys.setRaw("lens.on", on);
+            h.contextKeys.flush();
+        };
+        toggle(true);
+        expect(screen(h)).not.toContain("STASHES");
+        h.service.setViewVisible("lens.b", true);
+
+        toggle(false);
+        expect(screen(h)).not.toContain("STASHES");
+        toggle(true);
+        expect(screen(h)).toContain("STASHES");
+
+        h.service.setViewVisible("lens.b", false);
+        toggle(false);
+        toggle(true);
+        expect(screen(h)).not.toContain("STASHES");
+    });
+
+    it("an unknown `visibility` rejects the whole list, as upstream; an empty one is no value", () => {
+        const { h, log } = setup([
+            lens([{ id: "lens.a" }, { id: "lens.b", visibility: "invisible" }]),
+            extension("acme.blank", { views: { explorer: [{ id: "blank.view", name: "Blank", visibility: "" }] } }),
+        ]);
+        expect(h.service.getViewContainerByViewId("lens.a")).toBeNull();
+        expect(h.service.isViewVisible("blank.view")).toBe(true);
+        expect(log).toEqual([
+            "error: acme.lens: views.lens: property `visibility` can be omitted or must be one of visible, hidden, collapsed",
+        ]);
     });
 });
 

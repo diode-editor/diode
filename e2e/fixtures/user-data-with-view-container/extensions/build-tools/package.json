@@ -1,7 +1,7 @@
 {
     "name": "build-tools",
     "displayName": "Build Tools",
-    "description": "E2E demo extension: an activity bar container with two tree views; it activates only when one of its views is shown.",
+    "description": "E2E demo extension: an activity bar container with three tree views, one hidden by default; it activates only when one of its views is shown.",
     "version": "0.0.1",
     "publisher": "test",
     "main": "./extension.js",
@@ -31,6 +31,11 @@
                     "id": "buildTools.history",
                     "name": "Build History",
                     "visibility": "collapsed"
+                },
+                {
+                    "id": "buildTools.cache",
+                    "name": "Build Cache",
+                    "visibility": "hidden"
                 }
             ]
         }
