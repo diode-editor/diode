@@ -69,6 +69,12 @@ describe("ExtensionTreeView — label highlights", () => {
         expect(matched(f, 1)).toBe("mat");
     });
 
+    it("[api:TreeItemLabel.highlights] a match that ends a label with a tab keeps all its cells", async () => {
+        const f = await showRows([item("r", "a\tb match", { labelHighlights: [[4, 9]], description: "desc" })]);
+        expect(f.lines()[1]).toContain("match desc");
+        expect(matched(f, 1)).toBe("match");
+    });
+
     it("[api:TreeItemLabel.highlights] stays visible on the cursor row", async () => {
         const f = await showRows([item("r", "foo matched bar", { labelHighlights: [[4, 11]] })]);
         f.tree.focus();
