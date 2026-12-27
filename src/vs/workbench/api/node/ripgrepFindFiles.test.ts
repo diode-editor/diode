@@ -176,6 +176,14 @@ describe.skipIf(process.platform === "win32")("findFiles against a fake rg", () 
         await waitForDeath();
     });
 
+    it("lines that arrive after the exit of rg are in the answer", async () => {
+        // rg itself exits at once, while a child that inherited its stdout prints a line later.
+        const script = ws.writeFile("rg", "#!/bin/sh\necho a.ts\n(sleep 0.3; echo late.ts) &\nexit 0\n");
+        fs.chmodSync(script, 0o755);
+        const disk = createNodeExtHostDisk({ logger: { warn }, ripgrepPath: () => script });
+        await expect(disk.findFiles(request("**/*"), CancellationTokenNone)).resolves.toEqual(["a.ts", "late.ts"]);
+    });
+
     it("the depth is limited only for a pattern without `**`", async () => {
         await start({}, {}, "*/pom.xml").run();
         expect(fake.lastArgs().join(" ")).toContain("--max-depth 2");

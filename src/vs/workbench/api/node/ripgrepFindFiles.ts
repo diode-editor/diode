@@ -58,6 +58,8 @@ async function searchWithRipgrep(
 ): Promise<string[]> {
     const limit = request.maxResults ?? Number.POSITIVE_INFINITY;
     const child = spawn(ripgrepPath(), rgArgs(request), { cwd: request.base, stdio: ["ignore", "pipe", "pipe"] });
+    // End on `close`: stdout may still hold lines after `exit`.
+    // Stryker disable next-line StringLiteral: the label only names the process in a guard warning, and the guard has no logger here
     const guard = searches.add(new GuardedChildProcess(child, { label: "rg", waitForStdio: true }));
     const found: string[] = [];
     let globError: string | undefined;
