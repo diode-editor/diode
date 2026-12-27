@@ -245,6 +245,8 @@
   PR #1560, дифф — ссылки в inlay hints): похоже, узел прочитан до перекладки. Локально на той же ветке зелёный.
 - [ ] Сценарий `multi-root-typescript`: таймаут 60 с на ubuntu (тот же run 52045941077): в Add Folder to Workspace путь
   дописался к старому значению (`…/web//tmp/…/api/`), диалог остался открыт. Локально на той же ветке зелёный.
+  То же в `untitled-workspace` на windows (`…\web\C:\…\api\`, run 52125771156, PR #1566, дифф — чекбоксы в деревьях
+  расширений); предыдущий прогон той же ветки зелёный.
 - [ ] Сценарий `linked-editing`: `waitUntil(screen text predicate) timed out after 10000ms` на ubuntu (run 41933177040,
   PR #1065, дифф — сопоставление хорд в реестре клавиш); `--failed` зеленит.
 - [ ] `e2e/todoTreeStock.test.ts`, «a click on a tag line moves the keyboard to the editor»: набор не дошёл до строки
