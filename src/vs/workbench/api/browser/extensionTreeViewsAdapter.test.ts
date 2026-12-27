@@ -345,6 +345,24 @@ describe("ExtensionTreeViewsAdapter", () => {
         expect(paneTitles(h.paneView("sb"))).toEqual(["SB.FILES", "EXT.TARGETS"]);
     });
 
+    it("[api:ViewBadge.value] the badge is drawn on the container's header until the tree goes away", () => {
+        const { adapter, frame } = setup();
+        const header = (): string => frame().split("\n")[0];
+        const registration = {
+            viewId: VIEW,
+            showCollapseAll: false,
+            canSelectMany: false,
+            manageCheckboxStateManually: false,
+        };
+        adapter.setBadge({ viewId: VIEW, value: 8 });
+        adapter.register(registration, source());
+        expect(header()).not.toContain("8");
+        adapter.setBadge({ viewId: VIEW, value: 3 });
+        expect(header()).toMatch(/ SB .* 3 /u);
+        adapter.unregister(VIEW);
+        expect(header()).not.toContain("3");
+    });
+
     it("refresh, message and reveal reach the registered tree only", async () => {
         const { h, adapter, frame } = setup();
         const tree = source();

@@ -1,5 +1,4 @@
-import { CODICON_GLYPHS } from "../../../../base/common/codicons.generated.ts";
-import { codicon, type IProductIcon } from "../../../../base/common/codicons.ts";
+import { codiconFromString, type IProductIcon } from "../../../../base/common/codicons.ts";
 import type { IMenuContribution, ISubmenuContribution } from "../../../../platform/actions/common/iMenuContribution.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import type { MenuRegistry } from "../../../../platform/actions/common/menuRegistry.ts";
@@ -183,19 +182,14 @@ function toContribution(
     };
 }
 
-/** Like upstream `ThemeIcon.fromString`; the modifier (`~spin`) isn't rendered. */
-const THEME_ICON = /^\$\(([a-z0-9-]+)(?:~[a-z0-9-]+)?\)$/u;
-
 /** An SVG icon can't be drawn in a terminal, so such a command has no icon. */
-function commandIcons(extensions: readonly IExtension[]): Map<string, IProductIcon | undefined> {
-    const icons = new Map<string, IProductIcon | undefined>();
+function commandIcons(extensions: readonly IExtension[]): Map<string, IProductIcon> {
+    const icons = new Map<string, IProductIcon>();
     for (const ext of extensions) {
         // Stryker disable next-line ArrayDeclaration: without commands there is nothing to iterate — the placeholder string's elements have no `icon`, the check below filters them out
         for (const command of ext.manifest.contributes?.commands ?? []) {
-            // Stryker disable next-line ConditionalExpression: narrowing for TS — an SVG object under the regex would become the string "[object Object]" and not match
-            const match = typeof command.icon === "string" ? THEME_ICON.exec(command.icon) : null;
-            if (match !== null)
-                icons.set(command.command, CODICON_GLYPHS[match[1]] === undefined ? undefined : codicon(match[1]));
+            const icon = codiconFromString(command.icon);
+            if (icon !== undefined) icons.set(command.command, icon);
         }
     }
     return icons;

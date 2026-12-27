@@ -1,6 +1,7 @@
 import type {
     IWireThemeIcon,
     IWireTreeItem,
+    IWireTreeViewBadge,
     IWireTreeViewMessage,
     IWireTreeViewRefresh,
     IWireTreeViewRegistration,
@@ -9,7 +10,7 @@ import type {
     WireLabelHighlight,
     WireTreeItemCollapsibleState,
 } from "../../../api/common/treeViewWireTypes.ts";
-import { isNumberPair } from "../../../api/common/wireTypes.ts";
+import { isFiniteNumber, isNumberPair } from "../../../api/common/wireTypes.ts";
 
 // Tree view messages from the subprocess (`treeView.*`); `null` — a malformed message, ignored.
 // An absent optional field stays `undefined` (the wire carries `undefined` as is).
@@ -60,6 +61,12 @@ export function parseWireTreeViewTitle(raw: unknown): IWireTreeViewTitle | null 
     const p = viewEnvelope(raw);
     if (p === null) return null;
     return { viewId: p.viewId, title: optionalString(p.title), description: optionalString(p.description) };
+}
+
+export function parseWireTreeViewBadge(raw: unknown): IWireTreeViewBadge | null {
+    const p = viewEnvelope(raw);
+    if (p === null || !isFiniteNumber(p.value)) return null;
+    return { viewId: p.viewId, value: p.value };
 }
 
 export function parseWireTreeViewReveal(raw: unknown): IWireTreeViewReveal | null {

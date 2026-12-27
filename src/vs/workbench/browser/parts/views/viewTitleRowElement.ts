@@ -60,7 +60,7 @@ export interface IViewTitleRowOptions {
 }
 
 /**
- * `[ ␣chevron? ␣TITLE ][ ␣description? ][ fill ][ widget? ][ inline buttons ][ ⋯ ]`
+ * `[ ␣chevron? ␣TITLE ][ ␣badge␣? ][ ␣description? ][ fill ][ widget? ][ inline buttons ][ ⋯ ]`
  *
  * The owner handles gestures: it takes mouse input on the labels (otherwise pointer capture for the
  * boundary drag won't work), so which button was hit is zone arithmetic in {@link hitZone}.
@@ -75,6 +75,10 @@ export class ViewTitleRowElement extends HFlexElement {
     // Stryker disable next-line StringLiteral: equivalent — the label joins the row only after setDescription sets its text
     private readonly descriptionLabel = new TextLabelElement("");
     private description: string | null = null;
+    /** The container's count; keeps its columns when the title is clipped. */
+    // Stryker disable next-line StringLiteral: equivalent — the label gets its text whenever it joins the row
+    private readonly badgeLabel = new TextLabelElement("");
+    private badge: string | null = null;
     private readonly filler = new FillerElement();
     private readonly menuLabel: TextLabelElement;
     private readonly chevron: boolean;
@@ -125,6 +129,11 @@ export class ViewTitleRowElement extends HFlexElement {
 
     public getDescription(): string | null {
         return this.description;
+    }
+
+    public setBadge(badge: string | null): void {
+        this.badge = badge;
+        this.syncChildren();
     }
 
     public get isExpanded(): boolean {
@@ -260,6 +269,12 @@ export class ViewTitleRowElement extends HFlexElement {
         this.switcherLabel.layoutStyle = { width: hflexFit(), height: 1 };
         const children: TUIElement[] = [this.titleLabel];
         if (this.switcher) children.push(this.switcherLabel);
+        if (this.badge !== null) {
+            this.badgeLabel.setText(` ${this.badge} `);
+            this.badgeLabel.style = { fg: "badge.foreground", bg: "badge.background" };
+            this.badgeLabel.layoutStyle = { width: hflexFit(), height: 1 };
+            children.push(this.badgeLabel);
+        }
         if (this.description !== null) children.push(this.descriptionLabel);
         children.push(this.filler);
         if (this.titleWidget !== null) {

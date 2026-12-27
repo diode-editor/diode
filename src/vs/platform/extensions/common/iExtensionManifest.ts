@@ -191,10 +191,12 @@ export interface IViewContribution {
     readonly when?: string;
     /** `visible` (default), `collapsed` or `hidden` (off until the user shows it); anything else rejects the list. */
     readonly visibility?: string;
+    /** Stands for the view in a container of its own (after "Move To"); only a `$(codicon)` is drawn. */
+    readonly icon?: string;
     readonly [key: string]: unknown;
 }
 
-/** Upstream requires all three; `icon` is checked but not drawn (the switcher lists titles). */
+/** Upstream requires all three; a `$(codicon)` icon is drawn in the container switcher, an image path is not. */
 export interface IViewContainerContribution {
     readonly id: string;
     readonly title: string;

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderElement } from "../../../../TestUtils/renderElement.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
+import { codicon } from "../../../base/common/codicons.ts";
 import { Emitter } from "../../../base/common/event.ts";
 import { CHECKED_ICON } from "../../../platform/actions/common/menuRegistry.ts";
 import type { IExtension } from "../../../platform/extensions/common/iExtension.ts";
@@ -118,6 +119,31 @@ describe("registerExtensionViews — containers", () => {
             "Infra Runs",
         ]);
         expect(log).toEqual([]);
+    });
+
+    it("a `$(codicon)` icon is the container's, an image path is none; a moved view brings its own", () => {
+        const { h } = setup([
+            extension("acme.icons", {
+                viewsContainers: {
+                    activitybar: [
+                        { id: "demo", title: "Demo", icon: "$(beaker)" },
+                        { id: "image", title: "Image", icon: "media/image.svg" },
+                    ],
+                },
+                views: {
+                    demo: [
+                        { id: "demo.own", name: "Own", icon: "$(bell)" },
+                        { id: "demo.rest", name: "Rest" },
+                    ],
+                    image: [{ id: "image.view", name: "View" }],
+                },
+            }),
+        ]);
+        h.service.moveViewToLocation("demo.own", "sidebar");
+        const icons = new Map(h.service.getViewContainers().map((c) => [c.title, c.icon]));
+        expect(icons.get("DEMO")).toEqual(codicon("beaker"));
+        expect(icons.get("IMAGE")).toBeUndefined();
+        expect(icons.get("OWN")).toEqual(codicon("bell"));
     });
 
     it("the sections of an own container follow manifest order, with names upper-cased and `collapsed` applied", () => {

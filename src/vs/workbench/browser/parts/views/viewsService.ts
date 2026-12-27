@@ -3,6 +3,7 @@ import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import type { MenuEntry, MenuSubmenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
+import type { IProductIcon } from "../../../../base/common/codicons.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import { generateUuid } from "../../../../base/common/uuid.ts";
@@ -46,6 +47,7 @@ import { PanelServiceDIToken } from "../panel/panelService.ts";
 import type { BooleanContextKey, SidebarService } from "../sidebar/sidebarService.ts";
 import { SidebarServiceDIToken } from "../sidebar/sidebarService.ts";
 
+import { formatBadge } from "./containerBadge.ts";
 import { containerSwitcherEntries } from "./containerSwitcher.ts";
 import type { IPaneMenuAnchor } from "./paneHeaderElement.ts";
 import type { IPaneContentBounds } from "./paneViewElement.ts";
@@ -73,6 +75,8 @@ export interface IViewContainerDescriptor {
      * the switcher derives one from the upper-case `title`.
      */
     readonly label?: string;
+    /** Drawn in the container switcher. */
+    readonly icon?: IProductIcon;
     readonly location: ViewContainerLocation;
     /** Lower comes first; containers without it go after all ordered ones. */
     readonly order?: number;
@@ -87,6 +91,8 @@ export interface IViewDescriptor {
     readonly containerId: string;
     /** UPPERCASE, as in VS Code (`"CHANGES"`). */
     readonly title: string;
+    /** For a generated container of the view (upstream `containerIcon`); without it the home container's is taken. */
+    readonly icon?: IProductIcon;
     /** Lower is higher up. */
     readonly order: number;
     /** `null` draws {@link placeholder}. */
@@ -120,6 +126,9 @@ export interface IViewContainerSnapshot {
     readonly id: string;
     readonly title: string;
     readonly label?: string;
+    readonly icon?: IProductIcon;
+    /** The sum of its views' {@link ViewsService.setViewBadge}, hidden sections included as upstream; 0 — none. */
+    readonly badge: number;
     readonly location: ViewContainerLocation;
     /** Visible sections in display order. */
     readonly views: readonly IViewSnapshot[];
@@ -180,6 +189,9 @@ interface ViewRecord {
     titleOverride: string | undefined;
     title: string;
     description: string | null;
+    readonly icon: IProductIcon | undefined;
+    /** Counts towards whatever container the view is in now ({@link ViewsService.setViewBadge}). */
+    badge: number;
     readonly order: number;
     readonly focus: () => void;
     readonly minBodyHeight: number | undefined;
@@ -201,6 +213,7 @@ interface IDetachedViewState {
     body: TUIElement | null;
     title: string | undefined;
     description: string | null;
+    badge: number;
 }
 
 interface ContainerEntry {
@@ -294,6 +307,9 @@ export class ViewsService implements IContextKeyContributor {
      * false, or one its tree arrived for first): it returns with the view.
      */
     private readonly detached = new Map<string, IDetachedViewState>();
+    /** Some view has had a count; until then a rebuild has no badge to carry over. */
+    // Stryker disable next-line BooleanLiteral: equivalent — `true` only makes a rebuild set the null every header starts with
+    private hasBadges = false;
     /** Stored moves are applied (from then on, late views place themselves by them). */
     private customizationsApplied = false;
     /** Restoring or resetting moves: the store is not written, this is not a user action. */
@@ -388,6 +404,8 @@ export class ViewsService implements IContextKeyContributor {
             titleOverride: detached?.title,
             title: detached?.title ?? descriptor.title,
             description: detached?.description ?? null,
+            icon: descriptor.icon,
+            badge: detached?.badge ?? 0,
             order: descriptor.order,
             focus: descriptor.focus,
             minBodyHeight: descriptor.minBodyHeight,
@@ -427,7 +445,12 @@ export class ViewsService implements IContextKeyContributor {
         const found = this.findRecord(viewId);
         if (found === undefined) return;
         const { record } = found;
-        this.detached.set(viewId, { body: record.body, title: record.titleOverride, description: record.description });
+        this.detached.set(viewId, {
+            body: record.body,
+            title: record.titleOverride,
+            description: record.description,
+            badge: record.badge,
+        });
         this.removeRecord(found);
         this.syncPresence(found.entry);
         // A view that is gone is not expanded: registered again, it reports expanding once more.
@@ -483,11 +506,39 @@ export class ViewsService implements IContextKeyContributor {
         this.rebuildPanes(entry);
     }
 
+    /**
+     * Upstream `IActivityService.showViewActivity` with a `NumberBadge`: the count is shown on the container
+     * the view is in, summed with its other views, and follows the view when it moves; 0 — no badge. A view
+     * that is not registered gets it when it is.
+     */
+    public setViewBadge(viewId: string, count: number): void {
+        this.hasBadges = true;
+        const found = this.findRecord(viewId);
+        if (found === undefined) {
+            this.detachedState(viewId).badge = count;
+            return;
+        }
+        found.record.badge = count;
+        if (found.entry.paneView !== null) this.applyBadge(found.entry);
+    }
+
+    /** On whatever carries the container's name: its tab, its header or, when merged, the only section's header. */
+    private applyBadge(entry: ContainerEntry): void {
+        const { descriptor, paneView, header } = attached(entry);
+        const badge = formatBadge(containerBadge(entry));
+        if (this.isTabbed(entry)) {
+            this.partOf(entry).setViewBadge(descriptor.id, badge);
+            return;
+        }
+        header.setBadge(badge);
+        if (this.isMerged(entry)) paneView.setPaneBadge(visibleViews(entry)[0].id, badge);
+    }
+
     private detachedState(viewId: string): IDetachedViewState {
         let state = this.detached.get(viewId);
         if (state === undefined) {
             // Stryker disable next-line ObjectLiteral: equivalent — registerView falls back to the same defaults for every missing field
-            state = { body: null, title: undefined, description: null };
+            state = { body: null, title: undefined, description: null, badge: 0 };
             this.detached.set(viewId, state);
         }
         return state;
@@ -737,9 +788,14 @@ export class ViewsService implements IContextKeyContributor {
             getAnchor: () => anchor,
             getEntries: () =>
                 // Only sidebar containers are listed; the picked one takes the keyboard.
-                containerSwitcherEntries(this.getViewContainers(), this.sidebarService.getActiveViewletId(), (id) => {
-                    this.openViewContainer(id, true);
-                }),
+                containerSwitcherEntries(
+                    this.getViewContainers(),
+                    this.sidebarService.getActiveViewletId(),
+                    this.icons,
+                    (id) => {
+                        this.openViewContainer(id, true);
+                    },
+                ),
         });
     }
 
@@ -835,10 +891,19 @@ export class ViewsService implements IContextKeyContributor {
                 id: entry.descriptor.id,
                 title: containerTitle(entry),
                 label: entry.descriptor.label,
+                icon: this.containerIcon(entry),
+                badge: containerBadge(entry),
                 location: entry.location,
                 views: this.getContainerViews(entry.descriptor.id).filter((view) => view.visible),
                 rejectAddedViews: entry.descriptor.rejectAddedViews === true,
             }));
+    }
+
+    /** Like {@link containerTitle}: a generated container shows its first view's. */
+    private containerIcon(entry: AttachedEntry): IProductIcon | undefined {
+        if (!entry.generated) return entry.descriptor.icon;
+        const first = entry.views[0];
+        return first.icon ?? this.ensureEntry(first.defaultContainerId).descriptor?.icon;
     }
 
     /** Into a NEW container at `location`; an immovable view is a no-op. */
@@ -1608,6 +1673,8 @@ export class ViewsService implements IContextKeyContributor {
             paneView.setCollapsed(view.id, previous.get(view.id) ?? view.collapsed);
         }
         this.refreshContainerTitleActions(entry);
+        // Stryker disable next-line ConditionalExpression: equivalent — without counts applyBadge only sets the null every header starts with
+        if (this.hasBadges) this.applyBadge(entry);
         this.syncContainerFrame(entry);
         this.syncExpanded(entry);
         // A section that joined a container already on screen; a first build is announced by whoever shows it.
@@ -1681,6 +1748,10 @@ function containerTitle(entry: ContainerEntry): string {
     // An emptied generated container is removed right away (syncPresence): its title is never asked for without views.
     if (entry.generated) return entry.views[0].title;
     return attached(entry).descriptor.title;
+}
+
+function containerBadge(entry: ContainerEntry): number {
+    return entry.views.reduce((sum, view) => sum + view.badge, 0);
 }
 
 /**

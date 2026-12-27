@@ -8,9 +8,9 @@ ViewContainer/PaneView/ViewsService VS Code). Ей подчиняются ВСЕ
 Terminal в нижней панели.
 
 **Дескрипторы (`viewsService.ts`).** Контейнер — «активити»:
-`{id, title, label?, location: "sidebar" | "panel" | "auxiliarybar", order?,
+`{id, title, label?, icon?, location: "sidebar" | "panel" | "auxiliarybar", order?,
 isDefault?, rejectAddedViews?}` (`label` — название в авторском регистре для
-переключателя, у встроенных его нет). Контейнер
+переключателя, у встроенных его нет; `icon` — codicon в обоих наборах глифов). Контейнер
 регистрирует фича-владелец в своём конструкторе (как `registerViewContainer`
 VS Code), строит их все `attachRegisteredContainers()` из `mount()` — по
 `order`, а не по порядку резолва компонентов: Explorer 0 (`isDefault`),
@@ -19,7 +19,7 @@ References 4, Testing 6 (`order` эталона; есть, пока есть к�
 результат запуска тестов) — это порядок вкладок,
 первая активна. Поздний `attachContainer` вставляет вкладку в позицию по
 `order`; контейнер без `order` встаёт после упорядоченных. View — секция внутри
-него: `{id, containerId, title, order, body, placeholder?, focus,
+него: `{id, containerId, title, icon?, order, body, placeholder?, focus,
 minBodyHeight?, canToggleVisibility?, collapsed?, hideByDefault?,
 requiresWorkspaceFolder?, canMoveView?}`. `containerId` —
 реестровая связь, а не свойство контрола: перенос view между контейнерами —
@@ -279,8 +279,33 @@ Problems / Output / Terminal (`location: "panel"`, по одной секции;
   `label` контейнера, иначе `switcherLabel(title)`: заглавный встроенный
   `SOURCE CONTROL` читается как «Source Control», название в авторском
   регистре (у сгенерированного контейнера — название вида) не трогается.
+- Иконка контейнера (`IViewContainerSnapshot.icon`) — перед названием: колонка иконок
+  меню занята отметкой `●`. Колонка есть, только когда иконка есть хоть у одной строки;
+  у остальных в ней пробел, названия стоят ровно. У сгенерированного контейнера —
+  иконка его первого вида, иначе домашнего контейнера этого вида (`containerIcon`
+  эталона). Счётчик — справа, на месте шортката.
 - Контейнеры расширений (`contributes.viewsContainers.activitybar`) попадают
   в список сами — это обычные контейнеры сайдбара (раздел ниже).
+
+### Счётчик контейнера
+
+`ViewsService.setViewBadge(viewId, count)` — аналог `IActivityService.showViewActivity`
+с `NumberBadge`. Число хранится в записи вида, контейнер отдаёт сумму
+(`IViewContainerSnapshot.badge`; скрытая секция тоже считается, как в эталоне),
+поэтому перенос вида переносит и счётчик; `0` — счётчика нет, незарегистрированный
+вид получает своё число при регистрации. Данные отделены от отрисовки: будущий
+activity bar и счётчики встроенных контейнеров берут их отсюда же (события о смене числа
+нет, пока у него нет подписчика: рисует сам `ViewsService`). Формат — `formatBadge`
+(`containerBadge.ts`): больше 999 — `1K`/`1K+`, как в `compositeBarActions.ts`.
+
+Рисуется на том, что носит название контейнера (`applyBadge`), цветами `badge.*`:
+вкладка панели и вторичного сайдбара (`PaneCompositePartService.setViewBadge`),
+заголовок контейнера в сайдбаре, у merged — заголовок единственной секции
+(`ViewTitleRowElement.setBadge`; при нехватке места ужимается название, а не
+счётчик). Секции внутри контейнера счётчика не получают. Заголовок сайдбара со
+счётчиком — отступление от эталона (решение 2026-12-24): там его несёт значок
+activity bar, видимый всегда, а наш переключатель закрыт. Подсказка (`tooltip`)
+не показывается.
 
 ## Виды расширений (`contributes.viewsContainers` / `views`)
 
@@ -295,7 +320,8 @@ layout'а находит их.
   ключи — предупреждение в лог. id — `workbench.view.extension.<id>`,
   `order` — после встроенных (7+ в сайдбаре, как `CUSTOM_VIEWS_START_ORDER`),
   `title` хранится заглавными (как CSS `text-transform` эталона), исходное —
-  в `label`. Проверка как у `isValidViewsContainer`: один плохой элемент
+  в `label`; `icon` вида `$(name)` — codicon (`codiconFromString`), путь к картинке —
+  без иконки. Проверка как у `isValidViewsContainer`: один плохой элемент
   (`id` вне `[a-z0-9_-]`, нет строкового `title` или `icon`) отбрасывает
   весь список этого места; пустой `title` — id. Контейнер без видимых видов
   места не занимает (`hideIfEmpty`). Команда показа
@@ -398,8 +424,8 @@ layout'а находит их.
   `extensionHostModule`) активирует его на `onDidShowView` любого вида — как
   эталон; показ до регистрации расширений ждёт барьера `ExtensionService`.
 - Не поддержаны: `viewsWelcome` для встроенных видов
-  (`explorer`, `scm`, …), иконки `$(name)` в тексте welcome, иконки контейнеров и
-  видов, `contextualTitle`, `initialSize`, `group` — [трекер](../../TODO/Extensions.md#ui-вклады-viewscontainers--views).
+  (`explorer`, `scm`, …), иконки `$(name)` в тексте welcome,
+  `contextualTitle`, `initialSize`, `group` — [трекер](../../TODO/Extensions.md#ui-вклады-viewscontainers--views).
 
 ## Общие контролы списков
 
@@ -583,7 +609,7 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   found in this workspace…»), Debug Failed Tests (`Ctrl+; Ctrl+E`), Debug Last Run (`Ctrl+; Ctrl+L`),
   Debug Failed Tests from Last Run. Alt+клик по Rerun Last Run сводки — Debug Last Run (альтернативное
   действие `MenuItemAction` эталона). Тест без Debug-профиля не отлаживается: `runTests` его пропускает.
-- Не сделано: count badge (`testing.countBadge` — activity bar нет), View as List/Tree, Hide/Unhide Test,
+- Не сделано: count badge (`testing.countBadge`; механизм есть — `setViewBadge`), View as List/Tree, Hide/Unhide Test,
   Show in Active File Only, Coverage-пункты, Debug Tests by URI в контекстном меню Explorer (нет и Run-пары),
   выпадающий список профилей у Run/Debug Tests в заголовке, выбор профиля («Execute Using
   Profile...», «Select Default Profile», «Configure Test Profiles»), Fuzzy Match, печать символа из дерева

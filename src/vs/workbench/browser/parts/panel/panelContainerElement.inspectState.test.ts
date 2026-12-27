@@ -19,8 +19,8 @@ describe("PanelContainerElement.inspectState", () => {
         expect(state.activeId).toBe("b");
         expect(state.tabRow).toBe(0);
         expect(state.tabs).toEqual([
-            { id: "a", title: "PROBLEMS", active: false, x: 1, width: 10, centerX: 6 },
-            { id: "b", title: "OUTPUT", active: true, x: 11, width: 8, centerX: 15 },
+            { id: "a", title: "PROBLEMS", badge: null, active: false, x: 1, width: 10, centerX: 6 },
+            { id: "b", title: "OUTPUT", badge: null, active: true, x: 11, width: 8, centerX: 15 },
         ]);
     });
 

@@ -7,6 +7,7 @@ import type {
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import {
     parseWireTreeItems,
+    parseWireTreeViewBadge,
     parseWireTreeViewId,
     parseWireTreeViewMessage,
     parseWireTreeViewRefresh,
@@ -69,6 +70,12 @@ export class TreeViewsCustomer implements IExtensionHostCustomer {
             rpc.handleNotification("treeView.setTitle", (params) => {
                 const request = parseWireTreeViewTitle(params);
                 if (request !== null) sink.setTitle(request);
+            }),
+        );
+        store.add(
+            rpc.handleNotification("treeView.setBadge", (params) => {
+                const request = parseWireTreeViewBadge(params);
+                if (request !== null) sink.setBadge(request);
             }),
         );
         store.add({

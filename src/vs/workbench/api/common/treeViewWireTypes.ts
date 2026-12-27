@@ -74,6 +74,13 @@ export interface IWireTreeViewTitle {
     readonly description?: string;
 }
 
+/** Upstream `$setBadge`; the tooltip stays in the subprocess, there is nowhere to show it. */
+export interface IWireTreeViewBadge {
+    readonly viewId: string;
+    /** 0 — no badge. */
+    readonly value: number;
+}
+
 /** Upstream `$reveal`: `item` with its ancestors from the root; no `item` — only focus/selection of the view. */
 export interface IWireTreeViewReveal {
     readonly viewId: string;

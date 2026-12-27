@@ -940,7 +940,7 @@
   `/` в метке удваивается, `n` — первый свободный среди уже зарегистрированных соседей, поэтому
   узлы регистрируются по одному). Протокол (`treeViewWireTypes.ts`): субпроцесс шлёт
   `treeView.register {viewId, showCollapseAll, canSelectMany, manageCheckboxStateManually, extensionId}` / `dispose` /
-  `setMessage` / `setTitle` и запросы `treeView.refresh {items?}` (без `items` — корень) и
+  `setMessage` / `setTitle` / `setBadge` и запросы `treeView.refresh {items?}` (без `items` — корень) и
   `treeView.reveal`; хост просит `treeView.getChildren {parentHandle?}` и
   `treeView.executeCommand {handle}`, шлёт `setVisible`/`setExpanded`/`setSelection`/`setCheckboxState`. Команда строки
   **выполняется в субпроцессе** (`vscode.commands.executeCommand` с её `arguments`): аргументы —
@@ -974,7 +974,9 @@
   Отступления: дерево для незаконтрибьюченного вида — warn в Output, а не ошибка эталона; иконки — по
   решению 2026-10-24 (`ThemeIcon` — глиф codicon, цвет — токен темы, если тема его знает, иначе без
   цвета: неизвестный токен ронял бы кадр; `resourceUri` — значок файла как в Explorer; SVG/PNG — без
-  иконки); tooltip не показывается (ховеров нет), `badge` хранится, но не рисуется; drag and
+  иконки); tooltip не показывается (ховеров нет). `badge`: субпроцесс шлёт `treeView.setBadge {value}` только
+  при новом числе (`0` — снят, `tooltip` остаётся у него), рисует его контейнер вида
+  ([Views.md](workbench/Views.md#счётчик-контейнера)); drag and
   drop, `resolveTreeItem`, `activeItem` не поддержаны. `TreeItemLabel.highlights` едут по проводу как есть
   (`IWireTreeItem.labelHighlights`), нормализует их под подпись `extensionTreeView.ts` (как `treeView.ts`
   эталона), рисует `ITreeItem.labelHighlights` движка фоном `list.filterMatchBackground`.

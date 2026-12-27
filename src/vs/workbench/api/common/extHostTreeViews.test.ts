@@ -554,7 +554,7 @@ describe("extHostTreeViews — TreeView state", () => {
         ]);
     });
 
-    it("title, description and message go to the host; badge is kept", () => {
+    it("title, description and message go to the host", () => {
         const { members, stub } = setup();
         const view = members.createTreeView("v", { treeDataProvider: provider(() => []) });
         expect(view.title).toBeUndefined();
@@ -566,10 +566,8 @@ describe("extHostTreeViews — TreeView state", () => {
         view.message = "hello";
         view.message = new MarkdownString("**md**") as unknown as string;
         view.message = undefined;
-        view.badge = { value: 3, tooltip: "three" };
         expect(view.description).toBe("desc");
         expect(view.message).toBe("");
-        expect(view.badge).toEqual({ value: 3, tooltip: "three" });
         expect(notifications(stub, "treeView.setTitle")).toEqual([
             { viewId: "v", title: "Title" },
             { viewId: "v", title: "Title", description: "desc" },
@@ -579,6 +577,43 @@ describe("extHostTreeViews — TreeView state", () => {
             { viewId: "v", message: "hello" },
             { viewId: "v", message: "**md**" },
             { viewId: "v", message: "" },
+        ]);
+    });
+
+    it("[api:TreeView.badge] a new number goes to the host, the same one does not; undefined is 0", () => {
+        const { members, stub } = setup();
+        const view = members.createTreeView("v", { treeDataProvider: provider(() => []) });
+        const sent = () =>
+            notifications(stub, "treeView.setBadge").map((params) => (params as { value: number }).value);
+        expect(view.badge).toBeUndefined();
+        view.badge = undefined;
+        view.badge = { value: 0, tooltip: "" };
+        expect(sent()).toEqual([]);
+
+        view.badge = { value: 3, tooltip: "3 items" };
+        view.badge = { value: 3, tooltip: "three" };
+        expect(view.badge).toEqual({ value: 3, tooltip: "three" });
+        expect(notifications(stub, "treeView.setBadge")).toEqual([{ viewId: "v", value: 3 }]);
+
+        view.badge = { value: 4, tooltip: "" };
+        view.badge = undefined;
+        expect(view.badge).toBeUndefined();
+        expect(sent()).toEqual([3, 4, 0]);
+    });
+
+    it("[api:ViewBadge.value] a negative or fractional number is made whole; what is no badge is ignored, as upstream", () => {
+        const { members, stub } = setup();
+        const view = members.createTreeView("v", { treeDataProvider: provider(() => []) });
+        view.badge = { value: -2.5, tooltip: "t" };
+        expect(view.badge).toEqual({ value: 2, tooltip: "t" });
+        for (const junk of [null, 5, {}, { value: "7", tooltip: "" }, { value: NaN }, { value: 7, tooltip: 1 }]) {
+            view.badge = junk as never;
+        }
+        expect(view.badge).toEqual({ value: 2, tooltip: "t" });
+        view.badge = { value: 7 } as never;
+        expect(notifications(stub, "treeView.setBadge")).toEqual([
+            { viewId: "v", value: 2 },
+            { viewId: "v", value: 7 },
         ]);
     });
 

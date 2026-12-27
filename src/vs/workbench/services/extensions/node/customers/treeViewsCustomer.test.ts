@@ -31,6 +31,7 @@ function recordingSink() {
         },
         setMessage: (viewId, message) => calls.push(["message", viewId, message]),
         setTitle: (title) => calls.push(["title", title]),
+        setBadge: (badge) => calls.push(["badge", badge]),
         reset: () => calls.push(["reset"]),
     };
     return { sink, calls, sources };
@@ -101,7 +102,7 @@ describe("TreeViewsCustomer", () => {
         ]);
     });
 
-    it("dispose, refresh, reveal, message and title reach the sink; malformed ones don't", async () => {
+    it("dispose, refresh, reveal, message, title and badge reach the sink; malformed ones don't", async () => {
         const { sink, calls } = recordingSink();
         const { peer } = setup(sink);
         peer.notify("treeView.dispose", { viewId: "v" });
@@ -122,6 +123,8 @@ describe("TreeViewsCustomer", () => {
         peer.notify("treeView.setMessage", { viewId: "v" } as never);
         peer.notify("treeView.setTitle", { viewId: "v", title: "T" });
         peer.notify("treeView.setTitle", {} as never);
+        peer.notify("treeView.setBadge", { viewId: "v", value: 3 });
+        peer.notify("treeView.setBadge", { viewId: "v" } as never);
         await flushMicrotasks();
         expect(calls).toEqual([
             ["unregister", "v"],
@@ -129,6 +132,7 @@ describe("TreeViewsCustomer", () => {
             ["reveal", { viewId: "v", parentChain: [], select: true, focus: false, expand: false }],
             ["message", "v", "m"],
             ["title", { viewId: "v", title: "T" }],
+            ["badge", { viewId: "v", value: 3 }],
         ]);
     });
 

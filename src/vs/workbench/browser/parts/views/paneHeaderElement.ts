@@ -115,6 +115,10 @@ export class PaneHeaderElement extends TUIElement {
         this.row.setDescription(description);
     }
 
+    public setBadge(badge: string | null): void {
+        this.row.setBadge(badge);
+    }
+
     public setNerdFont(nerdFont: boolean): void {
         this.row.setNerdFont(nerdFont);
     }

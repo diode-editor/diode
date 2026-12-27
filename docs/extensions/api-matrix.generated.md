@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1567 |
+| ok | 1569 |
 | A | 4 |
-| B | 76 |
+| B | 74 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 319 |
+| test | 321 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2370,7 +2370,7 @@ Proposed API or a false hit: class X when real.
 | `TreeItemCollapsibleState.None` | ok |  | 54 | 401,926,369 |  |
 | `TreeItemLabel.highlights` | ok | yes | 0 | 0 |  |
 | `TreeItemLabel.label` | ok | yes | 0 | 0 |  |
-| `TreeView.badge` | B |  | 0 | 0 |  |
+| `TreeView.badge` | ok | yes | 0 | 0 |  |
 | `TreeView.description` | ok |  | 0 | 0 |  |
 | `TreeView.message` | ok |  | 0 | 0 |  |
 | `TreeView.onDidChangeCheckboxState` | ok | yes | 0 | 0 |  |
@@ -2422,7 +2422,7 @@ Proposed API or a false hit: class X when real.
 | `UriHandler.handleUri` | ok |  | 0 | 0 |  |
 | `version` | ok |  | 114 | 960,563,388 |  |
 | `ViewBadge.tooltip` | B |  | 0 | 0 |  |
-| `ViewBadge.value` | B |  | 0 | 0 |  |
+| `ViewBadge.value` | ok | yes | 0 | 0 |  |
 | `ViewColumn` | ok |  | 1 | 2,352,863 |  |
 | `ViewColumn.Active` | ok |  | 46 | 311,651,194 |  |
 | `ViewColumn.Beside` | ok |  | 47 | 357,974,411 |  |

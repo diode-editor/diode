@@ -10,6 +10,8 @@ export interface PanelView {
     content: TUIElement | null;
     /** VS Code `MenuId.ViewTitle` area. */
     actions?: TUIElement | null;
+    /** Drawn after the title in `badge.*` colors. */
+    badge?: string | null;
     readonly placeholder?: string;
 }
 
@@ -21,6 +23,16 @@ interface TabSegment {
 
 const TAB_PAD = 1;
 const TAB_INDENT = 1;
+
+/** Text of the count's cells: a space on each side, as in the sidebar header. */
+function tabBadge(view: PanelView): string {
+    return view.badge == null ? "" : ` ${view.badge} `;
+}
+
+function tabWidth(view: PanelView): number {
+    return view.title.length + TAB_PAD * 2 + tabBadge(view).length;
+}
+
 /**
  * Defaults match the bottom panel; the auxiliary bar (upstream the same
  * `AbstractPaneCompositePart`) is drawn like the sidebar.
@@ -136,6 +148,14 @@ export class PanelContainerElement extends TUIElement {
         this.syncChildren();
     }
 
+    public setViewBadge(id: string, badge: string | null): void {
+        const view = this.views.find((v) => v.id === id);
+        if (view === undefined || view.badge === badge) return;
+        view.badge = badge;
+        // The tab's width changed: the active tab's controls are laid out after the tabs.
+        this.syncChildren();
+    }
+
     public setViewContent(id: string, content: TUIElement | null): void {
         const view = this.views.find((v) => v.id === id);
         if (view === undefined) return;
@@ -183,12 +203,13 @@ export class PanelContainerElement extends TUIElement {
         const originX = this.globalPosition.x;
         let x = TAB_INDENT;
         const tabs = this.views.map((view) => {
-            const width = view.title.length + TAB_PAD * 2;
+            const width = tabWidth(view);
             const start = x;
             x += width;
             return {
                 id: view.id,
                 title: view.title,
+                badge: view.badge ?? null,
                 active: view.id === this.activeId,
                 x: originX + start,
                 width,
@@ -208,7 +229,7 @@ export class PanelContainerElement extends TUIElement {
     }
 
     private tabsEnd(): number {
-        return this.views.reduce((x, view) => x + view.title.length + TAB_PAD * 2, TAB_INDENT);
+        return this.views.reduce((x, view) => x + tabWidth(view), TAB_INDENT);
     }
 
     /** `null` when the panel is narrower than the button itself. */
@@ -236,7 +257,7 @@ export class PanelContainerElement extends TUIElement {
         const segments: TabSegment[] = [];
         let x = TAB_INDENT;
         for (const view of this.views) {
-            const width = view.title.length + TAB_PAD * 2;
+            const width = tabWidth(view);
             segments.push({ id: view.id, start: x, end: x + width });
             x += width;
         }
@@ -296,6 +317,12 @@ export class PanelContainerElement extends TUIElement {
                     style,
                 });
             }
+            const badge = tabBadge(view);
+            if (badge === "") continue;
+            context.drawText(segment.end - badge.length, this.tabRow, badge, {
+                fg: this.styleVar("badge.foreground"),
+                bg: this.styleVar("badge.background"),
+            });
         }
 
         // Controls are drawn after the tabs so they win the shared row.

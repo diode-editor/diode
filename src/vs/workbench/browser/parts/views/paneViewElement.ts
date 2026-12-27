@@ -161,6 +161,10 @@ export class PaneViewElement extends TUIElement implements IFrameJointSource {
         this.paneOrThrow(id).header.setTitleWidget(widget);
     }
 
+    public setPaneBadge(id: string, badge: string | null): void {
+        this.paneOrThrow(id).header.setBadge(badge);
+    }
+
     public setPaneSpinner(id: string, frame: string | null): void {
         this.paneOrThrow(id).header.setSpinnerFrame(frame);
     }

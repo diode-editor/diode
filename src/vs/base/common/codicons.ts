@@ -21,6 +21,19 @@ export function iconGlyph(icon: IProductIcon, nerdFont: boolean): string {
     return nerdFont ? icon.nerdFont : icon.unicode;
 }
 
+/** Like upstream `ThemeIcon.fromString`; the modifier (`~spin`) isn't rendered. */
+const THEME_ICON = /^\$\(([a-z0-9-]+)(?:~[a-z0-9-]+)?\)$/u;
+
+/**
+ * A manifest's `icon` that is a whole `$(name)` of a known codicon. An image path or an unknown name is
+ * `undefined`: a terminal draws no image.
+ */
+export function codiconFromString(icon: unknown): IProductIcon | undefined {
+    const match = typeof icon === "string" ? THEME_ICON.exec(icon) : null;
+    // `hasOwn`: `constructor` is no codicon.
+    return match !== null && Object.hasOwn(CODICON_GLYPHS, match[1]) ? codicon(match[1]) : undefined;
+}
+
 /** `$(name)`, `$(name~modifier)` or escaped `\$(name)`; mirrors upstream's `renderLabelWithIcons`. */
 const ICON_MARKUP = /(\\)?\$\(([a-z0-9-]+?)(?:~[a-z0-9-]*?)?\)/giu;
 

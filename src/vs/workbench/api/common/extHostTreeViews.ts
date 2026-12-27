@@ -235,12 +235,11 @@ class ExtHostTreeView<T> {
                 view.description = description;
                 view.notifyTitle();
             },
-            // Kept, never drawn: there is no activity bar to badge.
             get badge(): vscode.ViewBadge | undefined {
                 return view.badge;
             },
             set badge(badge: vscode.ViewBadge | undefined) {
-                view.badge = badge;
+                view.setBadge(badge);
             },
             reveal: (element: T, revealOptions?: IRevealOptions): Thenable<void> => view.reveal(element, revealOptions),
             dispose: (): void => {
@@ -321,6 +320,15 @@ class ExtHostTreeView<T> {
 
     private notifyTitle(): void {
         this.rpc.notify("treeView.setTitle", { viewId: this.viewId, title: this.title, description: this.description });
+    }
+
+    /** As upstream: anything that is neither a badge nor `undefined` is ignored, the number is a whole positive one. */
+    private setBadge(badge: vscode.ViewBadge | undefined): void {
+        if (badge !== undefined && !isViewBadge(badge)) return;
+        const previous = shownCount(this.badge);
+        this.badge = badge && { value: Math.floor(Math.abs(badge.value)), tooltip: badge.tooltip };
+        const value = shownCount(this.badge);
+        if (value !== previous) this.rpc.notify("treeView.setBadge", { viewId: this.viewId, value });
     }
 
     private async reveal(element: T | undefined, revealOptions?: IRevealOptions): Promise<void> {
@@ -645,6 +653,17 @@ function labelHighlights(label: string | vscode.TreeItemLabel | undefined): Wire
 
 function uriBasename(uri: vscode.Uri): string {
     return uri.path.slice(uri.path.lastIndexOf("/") + 1);
+}
+
+/** Upstream `ViewBadge.isViewBadge`; the extension's input is not trusted to match the types. */
+function isViewBadge(badge: unknown): boolean {
+    const { value, tooltip } = (badge ?? {}) as Partial<Record<keyof vscode.ViewBadge, unknown>>;
+    return typeof value === "number" && !Number.isNaN(value) && (!tooltip || typeof tooltip === "string");
+}
+
+/** 0 — nothing to show. An infinite number is none too: upstream's reaches the renderer as `null`. */
+function shownCount(badge: vscode.ViewBadge | undefined): number {
+    return badge !== undefined && Number.isFinite(badge.value) ? badge.value : 0;
 }
 
 /** A `MarkdownString` (proposed upstream) is shown as its source text: there is no markdown renderer for a line. */

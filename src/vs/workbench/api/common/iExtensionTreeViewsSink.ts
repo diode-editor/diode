@@ -1,6 +1,7 @@
 import type {
     IWireTreeItem,
     IWireTreeItemCheckboxUpdate,
+    IWireTreeViewBadge,
     IWireTreeViewRegistration,
     IWireTreeViewReveal,
     IWireTreeViewTitle,
@@ -28,6 +29,7 @@ export interface IExtensionTreeViewsSink {
     reveal(request: IWireTreeViewReveal): Promise<void>;
     setMessage(viewId: string, message: string): void;
     setTitle(title: IWireTreeViewTitle): void;
+    setBadge(badge: IWireTreeViewBadge): void;
     /** The subprocess is gone: every tree goes back to an empty section. */
     reset(): void;
 }

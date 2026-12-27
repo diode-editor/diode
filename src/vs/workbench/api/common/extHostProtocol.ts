@@ -107,6 +107,7 @@ import type {
 } from "./testingWireTypes.ts";
 import type {
     IWireTreeItem,
+    IWireTreeViewBadge,
     IWireTreeViewCheckboxes,
     IWireTreeViewExpansion,
     IWireTreeViewGetChildren,
@@ -787,6 +788,7 @@ export interface ISubprocessToHost {
         readonly "treeView.dispose": IWireTreeViewId;
         readonly "treeView.setMessage": IWireTreeViewMessage;
         readonly "treeView.setTitle": IWireTreeViewTitle;
+        readonly "treeView.setBadge": IWireTreeViewBadge;
 
         readonly "testing.registerController": IWireTestController;
         readonly "testing.updateController": IWireTestControllerPatch;
