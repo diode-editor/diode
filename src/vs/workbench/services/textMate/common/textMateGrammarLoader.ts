@@ -1,4 +1,4 @@
-import type { IGrammar, IRawGrammar, Registry } from "vscode-textmate";
+import type { IGrammar, IRawGrammar, ITokenTypeMap, Registry } from "vscode-textmate";
 import vsctm from "vscode-textmate";
 
 import type { IAssetAccess } from "../../../../base/common/assets/iAssetAccess.ts";
@@ -17,7 +17,8 @@ export interface IGrammarRecord {
     readonly tokenTypes?: IGrammarContribution["tokenTypes"];
 }
 
-const TOKEN_TYPES = new Map<string, StandardTokenType>([
+/** `number`: vscode-textmate declares its own `StandardTokenType` enum with the same values. */
+const TOKEN_TYPES = new Map<string, number>([
     ["other", StandardTokenType.Other],
     ["comment", StandardTokenType.Comment],
     ["string", StandardTokenType.String],
@@ -102,8 +103,8 @@ export class TextMateGrammarLoader {
 }
 
 /** As upstream, an unknown type name in the manifest is dropped. */
-function toTokenTypeMap(tokenTypes: IGrammarRecord["tokenTypes"]): Record<string, StandardTokenType> {
-    const result: Record<string, StandardTokenType> = {};
+function toTokenTypeMap(tokenTypes: IGrammarRecord["tokenTypes"]): ITokenTypeMap {
+    const result: ITokenTypeMap = {};
     for (const [selector, name] of Object.entries(tokenTypes ?? {})) {
         const type = TOKEN_TYPES.get(name);
         if (type !== undefined) result[selector] = type;
