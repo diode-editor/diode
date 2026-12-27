@@ -58,6 +58,16 @@ export function firstNonWhitespaceIndex(str: string): number {
     return -1;
 }
 
+/** The leading spaces and tabs. */
+export function getLeadingWhitespace(str: string): string {
+    const end = firstNonWhitespaceIndex(str);
+    return end === -1 ? str : str.slice(0, end);
+}
+
+export function escapeRegExpCharacters(value: string): string {
+    return value.replace(/[\\{}*+?|^$.[\]()]/g, "\\$&");
+}
+
 /**
  * Returns last index of the string that is not whitespace.
  * If string is empty or contains only whitespaces, returns -1

@@ -248,7 +248,17 @@ Ctrl+D и родня — состояние плюс чистые функции
 
 **Клавиши через `type`.** Печатная клавиша и Enter (`{ text: "\n" }`) спрашивают `EditorElement.typeDelegate` (эталон — `commandDelegate.type` в `CodeEditorWidget._createView`): делегат подключает воркбенч — `typeThroughCommand` (`services/editor/browser/typeThroughCommand.ts`) в `TextEditorPaneBuilder` и в `DiffEditorPane2` для обеих сторон diff, — `editor/` реестра команд не знает. Пока `type` не переопределён (`CommandRegistry.isOverridden`), делегат отказывается и редактор печатает сам — синхронно, как раньше; переопределён (vim) — нажатие уходит в команду, редактор ничего не вставляет, в том числе read-only. Вставка (`paste`) идёт мимо. Переопределение держит `CommandRegistry`: регистрация с тем же id заслоняет прежнюю, `dispose` возвращает её, как `CommandsRegistry` эталона.
 
-**Enter и `onEnterRules`.** `insertNewLine` получает правила языка (`language-configuration.json` и `setLanguageConfiguration`); первая подошедшая правила (`findOnEnterAction`) важнее скобочной логики, как `OnEnterSupport.onEnter`. `indentationRules` пока не применяются.
+**Enter и авто-отступ.** `insertNewLine(language)` считает правку каждой каретки в `planEnter` (`editor/common/cursor/cursorTypeEditOperations.ts`, порт `EnterOperation._enter`), уровень — `viewState.autoIndent` из настройки `editor.autoIndent` (ключ, значения и дефолт `full` эталона, language-overridable; yaml стоковым `configurationDefaults` ставит `advanced`):
+
+| Уровень | Что делает Enter |
+|---|---|
+| `none` | только перевод строки |
+| `keep` | отступ строки до каретки; так же — строка, которую дорого токенизировать |
+| `brackets` | плюс `brackets` языка: уровень глубже после открывающей, две строки между парой |
+| `advanced` | плюс `onEnterRules`, они важнее скобок |
+| `full` | плюс `indentationRules`, если ни правило, ни скобка не сработали |
+
+Сами правила — код эталона, перенесённый дословно (`languages/{autoIndent,enterAction,supports}.ts`, `languages/supports/`): перед сверкой скобки языка вырезаются из строк, комментариев и регулярок по токенам. Он 1-based и читает `ITextModel` — это `createTextModel` (`model/textModelAdapter.ts`) над документом и `DocumentTokenStore`; без токенайзера вся строка — код. Правила языка он берёт из шима `languages/languageConfigurationRegistry.ts` поверх нашего `IResolvedLanguageConfiguration`. Отступ всегда нормализуется под `tabSize`/`insertSpaces`. Отличия от эталона: язык на документ один (встроенный JS в HTML живёт по правилам HTML); язык совсем без конфигурации получает скобки по умолчанию `()`, `{}`, `[]` (у эталона они есть у `plaintext`, а у прочих таких языков скобочного отступа нет). Отступ при наборе (`}`, `end`), при вставке и reindent по `indentationRules` пока не сделаны.
 
 **Tab по табстопам.** `EditorViewState.indentUnitAt(pos)`: при `insertSpaces` вставляется `tabSize - (видимая колонка % tabSize)` пробелов, при табах — один `\t` (эталон — `TabOperation._replaceJumpToNextIndent`). Добавка у каждой каретки своя, поэтому `type(text)` расцеплен на `typeEach(textFor)`: `buildEditsFromSelections` спрашивает текст на **каждую** правку батча — это общий путь для любой позиционно-зависимой вставки. Сознательно не взято из эталона: выравнивание по табстопу самого отступа при многострочном Tab (`ShiftCommand` с `useTabStops`; у нас — один уровень, симметрично `computeOutdentRemoval`), Tab по выделению ровно на всю строку как отступ строки, reindent строки из одних пробелов по `autoIndent`.
 

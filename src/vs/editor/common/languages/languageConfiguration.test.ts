@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-    ILanguageConfiguration,
-    IOnEnterAction,
-} from "../../../platform/extensions/common/iLanguageConfiguration.ts";
+import type { ILanguageConfiguration } from "../../../platform/extensions/common/iLanguageConfiguration.ts";
 
 import {
     DEFAULT_AUTO_CLOSE_BEFORE,
     EMPTY_LANGUAGE_CONFIGURATION,
+    IndentAction,
     resolveLanguageConfiguration,
 } from "./languageConfiguration.ts";
 
-const ENTER_NONE: IOnEnterAction = { indent: "none" };
-const ENTER_INDENT: IOnEnterAction = { indent: "indent" };
+const ENTER_NONE = { indent: "none" } as const;
+const ENTER_INDENT = { indent: "indent" } as const;
+const NONE = { indentAction: IndentAction.None };
+const INDENT = { indentAction: IndentAction.Indent };
 
 describe("resolveLanguageConfiguration", () => {
     it("resolves a full configuration with explicit sections", () => {
@@ -54,6 +54,12 @@ describe("resolveLanguageConfiguration", () => {
             { open: "{", close: "}", notIn: [] },
             { open: "(", close: ")", notIn: [] },
         ]);
+    });
+
+    it("has no pairs to close or surround with when no section names any", () => {
+        const resolved = resolveLanguageConfiguration({});
+        expect(resolved.autoClosingPairs).toEqual([]);
+        expect(resolved.surroundingPairs).toEqual([]);
     });
 
     it("derives surroundingPairs from autoClosingPairs when the section is absent", () => {
@@ -145,7 +151,7 @@ describe("resolveLanguageConfiguration", () => {
         } as unknown as ILanguageConfiguration;
 
         const resolved = resolveLanguageConfiguration(raw);
-        expect(resolved.brackets).toEqual([]);
+        expect(resolved.brackets).toBeUndefined();
         expect(resolved.autoClosingPairs).toEqual([]);
         expect(resolved.surroundingPairs).toEqual([]);
     });
@@ -157,7 +163,8 @@ describe("resolveLanguageConfiguration", () => {
 
     it("EMPTY_LANGUAGE_CONFIGURATION carries no rules but the default autoCloseBefore", () => {
         expect(EMPTY_LANGUAGE_CONFIGURATION.comments).toBeUndefined();
-        expect(EMPTY_LANGUAGE_CONFIGURATION.brackets).toEqual([]);
+        expect(EMPTY_LANGUAGE_CONFIGURATION.brackets).toBeUndefined();
+        expect(EMPTY_LANGUAGE_CONFIGURATION.indentationRules).toBeUndefined();
         expect(EMPTY_LANGUAGE_CONFIGURATION.autoClosingPairs).toEqual([]);
         expect(EMPTY_LANGUAGE_CONFIGURATION.surroundingPairs).toEqual([]);
         expect(EMPTY_LANGUAGE_CONFIGURATION.autoCloseBefore).toBe(DEFAULT_AUTO_CLOSE_BEFORE);
@@ -165,17 +172,22 @@ describe("resolveLanguageConfiguration", () => {
 });
 
 describe("resolveLanguageConfiguration — onEnterRules", () => {
-    it.each(["none", "indent", "indentOutdent", "outdent"] as const)("keeps the %s action whole", (indent) => {
+    it.each([
+        ["none", IndentAction.None],
+        ["indent", IndentAction.Indent],
+        ["indentOutdent", IndentAction.IndentOutdent],
+        ["outdent", IndentAction.Outdent],
+    ] as const)("keeps the %s action whole", (indent, indentAction) => {
         const action = { indent, appendText: "a", removeText: 2 };
         const [rule] = resolveLanguageConfiguration({ onEnterRules: [{ beforeText: "a", action }] }).onEnterRules;
-        expect(rule.action).toStrictEqual(action);
+        expect(rule.action).toStrictEqual({ indentAction, appendText: "a", removeText: 2 });
     });
 
     it("no optional action fields stay absent", () => {
         const [rule] = resolveLanguageConfiguration({
             onEnterRules: [{ beforeText: "a", action: ENTER_NONE }],
         }).onEnterRules;
-        expect(rule.action).toStrictEqual(ENTER_NONE);
+        expect(rule.action).toStrictEqual(NONE);
     });
 
     it("a regex that is not a string or a pattern counts as absent", () => {
@@ -187,9 +199,7 @@ describe("resolveLanguageConfiguration — onEnterRules", () => {
                 { beforeText: "a", afterText: null, previousLineText: {}, action: ENTER_NONE },
             ],
         } as never).onEnterRules;
-        expect(rules).toEqual([
-            { beforeText: /a/, afterText: undefined, previousLineText: undefined, action: ENTER_NONE },
-        ]);
+        expect(rules).toEqual([{ beforeText: /a/, afterText: undefined, previousLineText: undefined, action: NONE }]);
     });
 
     it("takes a string or a pattern with flags", () => {
@@ -208,9 +218,9 @@ describe("resolveLanguageConfiguration — onEnterRules", () => {
             beforeText: /a/,
             afterText: undefined,
             previousLineText: undefined,
-            action: ENTER_NONE,
+            action: NONE,
         });
-        expect(second).toEqual({ beforeText: /b/i, afterText: /c/, previousLineText: /d/, action: ENTER_INDENT });
+        expect(second).toEqual({ beforeText: /b/i, afterText: /c/, previousLineText: /d/, action: INDENT });
     });
 
     it("drops a rule with a broken beforeText, action or indent, and only that rule", () => {
@@ -244,12 +254,46 @@ describe("resolveLanguageConfiguration — onEnterRules", () => {
             beforeText: /a/,
             afterText: undefined,
             previousLineText: undefined,
-            action: ENTER_NONE,
+            action: NONE,
         });
     });
 
     it("a section that is not an array resolves to no rules", () => {
         expect(resolveLanguageConfiguration({ onEnterRules: "x" } as never).onEnterRules).toEqual([]);
         expect(resolveLanguageConfiguration({}).onEnterRules).toEqual([]);
+    });
+});
+
+describe("resolveLanguageConfiguration — indentationRules", () => {
+    it("takes strings and patterns with flags, optional ones may be missing or broken", () => {
+        const both = { increaseIndentPattern: "a", decreaseIndentPattern: { pattern: "b", flags: "i" } };
+        expect(resolveLanguageConfiguration({ indentationRules: both }).indentationRules).toEqual({
+            increaseIndentPattern: /a/,
+            decreaseIndentPattern: /b/i,
+        });
+        expect(
+            resolveLanguageConfiguration({
+                indentationRules: { ...both, indentNextLinePattern: "c", unIndentedLinePattern: "(" },
+            }).indentationRules,
+        ).toEqual({ increaseIndentPattern: /a/, decreaseIndentPattern: /b/i, indentNextLinePattern: /c/ });
+        expect(
+            resolveLanguageConfiguration({ indentationRules: { ...both, unIndentedLinePattern: "d" } }).indentationRules
+                ?.unIndentedLinePattern,
+        ).toEqual(/d/);
+    });
+
+    it.each([
+        ["no section", undefined],
+        ["null", null],
+        ["no decreaseIndentPattern", { increaseIndentPattern: "a" }],
+        ["a broken increaseIndentPattern", { increaseIndentPattern: "(", decreaseIndentPattern: "b" }],
+    ])("%s: no rules", (_name, indentationRules) => {
+        expect(resolveLanguageConfiguration({ indentationRules } as never).indentationRules).toBeUndefined();
+    });
+
+    it("colorizedBracketPairs are pairs, an empty brackets section stays empty", () => {
+        const resolved = resolveLanguageConfiguration({ brackets: [], colorizedBracketPairs: [["<", ">"]] });
+        expect(resolved.brackets).toEqual([]);
+        expect(resolved.colorizedBracketPairs).toEqual([["<", ">"]]);
     });
 });

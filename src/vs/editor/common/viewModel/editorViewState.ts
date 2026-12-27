@@ -6,6 +6,7 @@ import type { IDisposable } from "../../../base/common/lifecycle.ts";
 import type { IMarkerDecoration } from "../../../platform/markers/common/iMarker.ts";
 import type { IFoldingRegion } from "../../contrib/folding/iFoldingRegion.ts";
 import type { IMultiCursorFindSession } from "../../contrib/multicursor/iMultiCursorFindSession.ts";
+import { EditorAutoIndentStrategy } from "../config/editorOptions.ts";
 import type { IPosition } from "../core/iPosition.ts";
 import { comparePositions, createPosition, positionsEqual } from "../core/iPosition.ts";
 import type { IRange } from "../core/iRange.ts";
@@ -17,15 +18,19 @@ import { compareTextEditsInDocumentOrder, createTextEdit } from "../core/iTextEd
 import { sortAndMergeSelections } from "../core/sortAndMergeSelections.ts";
 import { charClass } from "../core/wordClassification.ts";
 import { DEFAULT_WORD_REGEXP, getWordAtText } from "../core/wordHelper.ts";
-import { computeNewLinePlan, findOnEnterAction } from "../languages/autoIndent.ts";
+import { type IEnterEdit, planEnter } from "../cursor/cursorTypeEditOperations.ts";
 import { EMPTY_WORD_HIGHLIGHT_SET, type IWordHighlightSet } from "../languages/iDocumentHighlightSource.ts";
-import type { IResolvedOnEnterRule } from "../languages/languageConfiguration.ts";
+import {
+    EMPTY_LANGUAGE_CONFIGURATION,
+    type IResolvedLanguageConfiguration,
+} from "../languages/languageConfiguration.ts";
 import type { IDocumentContentChange } from "../model/iDocumentContentChange.ts";
 import type { IInlineInsertion } from "../model/iInlineInsertion.ts";
 import { NO_INLINE_INSERTIONS } from "../model/iInlineInsertion.ts";
 import { detectIndentation } from "../model/indentationDetector.ts";
 import type { ITextDocument } from "../model/iTextDocument.ts";
 import type { IUndoElement } from "../model/iUndoElement.ts";
+import { createTextModel } from "../model/textModelAdapter.ts";
 import { TrackedRangeStickiness } from "../model/trackedDecorations.ts";
 import type { DocumentTokenStore } from "../tokens/documentTokenStore.ts";
 import type { LineTokens } from "../tokens/lineTokens.ts";
@@ -185,6 +190,8 @@ export class EditorViewState {
     public wordWrap: WordWrapMode = "off";
     public wordWrapColumn = 80;
     public cursorSurroundingLines = 0;
+    /** `editor.autoIndent`: how much of the language {@link insertNewLine} honors. */
+    public autoIndent = EditorAutoIndentStrategy.Full;
     /**
      * Not a setting but the result of {@link runDetectIndentation}: {@link indentExplicitlySet}
      * → detection from content → {@link configuredTabSize}.
@@ -1336,34 +1343,37 @@ export class EditorViewState {
         };
     }
 
-    // Stryker disable next-line ArrayDeclaration: a junk rule has no action, the same as no rules
-    public insertNewLine(onEnterRules: readonly IResolvedOnEnterRule[] = []): IUndoElement | undefined {
+    /** Enter at every cursor, by `autoIndent` and the rules of the language. */
+    public insertNewLine(
+        language: IResolvedLanguageConfiguration = EMPTY_LANGUAGE_CONFIGURATION,
+    ): IUndoElement | undefined {
         if (this.readOnly) return undefined;
         const beforeSelections = this.cloneSelections();
         const versionBefore = this.document.versionId;
-        const sorted = this.sortedSelections();
-        const plans = sorted.map((sel) => {
-            const range = selectionToRange(sel);
-            const lineContent = this.document.getLineContent(range.start.line);
-            return computeNewLinePlan({
-                lineContent,
-                column: range.start.character,
-                tabSize: this.tabSize,
-                insertSpaces: this.insertSpaces,
-                enterAction: findOnEnterAction(
-                    onEnterRules,
-                    range.start.line > 0 ? this.document.getLineContent(range.start.line - 1) : "",
-                    lineContent.slice(0, range.start.character),
-                    this.document.getLineContent(range.end.line).slice(range.end.character),
-                ),
-            });
-        });
-        const edits = sorted.map((sel, i) => createTextEdit(selectionToRange(sel), plans[i].editText));
+        const config = {
+            autoIndent: this.autoIndent,
+            tabSize: this.tabSize,
+            insertSpaces: this.insertSpaces,
+            language,
+        };
+        const model = this.tokenStore?.textModel ?? createTextModel(this.document, undefined);
+        const plans: IEnterEdit[] = [];
+        for (const sel of this.sortedSelections()) {
+            const plan = planEnter(config, model, selectionToRange(sel));
+            // In the leading whitespace an edit takes the rest of it along: a second cursor there is dropped, as
+            // upstream drops a cursor whose edit overlaps another one's.
+            const previous = plans.at(-1);
+            if (previous !== undefined && comparePositions(plan.range.start, previous.range.end) < 0) continue;
+            plans.push(plan);
+        }
+        const edits = plans.map((plan) => createTextEdit(plan.range, plan.text));
         const { appliedVersion, inverseEdits } = this.applyDocumentEdits(edits);
         this.adjustFoldingRegionsForEdits(edits);
-        // On block expansion the closing bracket takes the last inserted line, so the cursor goes one line up.
-        this.selections = this.selectionsAfterEdits(inverseEdits).map((sel, i) =>
-            plans[i].blockExpand ? createCursorSelection(sel.active.line - 1, plans[i].cursorColumn) : sel,
+        this.selections = this.selectionsAfterEdits(inverseEdits).map(({ active }, i) =>
+            createCursorSelection(
+                active.line + plans[i].cursorLineDelta,
+                active.character + plans[i].cursorColumnDelta,
+            ),
         );
         this.ensureCursorVisible();
         return {

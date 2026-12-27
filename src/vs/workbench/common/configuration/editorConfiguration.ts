@@ -60,6 +60,21 @@ export const editorConfiguration = {
                 "Controls whether `editor.tabSize` and `editor.insertSpaces` are automatically detected " +
                 "from the file contents when a file is opened.",
         },
+        "editor.autoIndent": {
+            scope: "language-overridable",
+            type: "string",
+            enum: ["none", "keep", "brackets", "advanced", "full"],
+            default: "full",
+            enumDescriptions: [
+                "The editor will not insert indentation automatically.",
+                "The editor will keep the current line's indentation.",
+                "The editor will keep the current line's indentation and honor language defined brackets.",
+                "The editor will keep the current line's indentation, honor language defined brackets and invoke special onEnterRules defined by languages.",
+                "The editor will keep the current line's indentation, honor language defined brackets, invoke special onEnterRules defined by languages, and honor indentationRules defined by languages.",
+            ],
+            description:
+                "Controls whether the editor should automatically adjust the indentation when users type, paste, move or indent lines.",
+        },
         // Upstream defaults to 0; the margin comes from issue #89: the cursor doesn't hug the edge when scrolled into view.
         "editor.cursorSurroundingLines": {
             scope: "language-overridable",

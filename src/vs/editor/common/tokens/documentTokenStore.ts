@@ -6,12 +6,13 @@ import { Disposable } from "../../../base/common/lifecycle.ts";
 import type { IPosition } from "../core/iPosition.ts";
 import { Position } from "../core/position.ts";
 import { LineRange } from "../core/ranges/lineRange.ts";
-import { LanguageId, type StandardTokenType } from "../encodedTokenAttributes.ts";
+import type { StandardTokenType } from "../encodedTokenAttributes.ts";
 import type { ILanguageIdCodec, ITokenizationSupport } from "../languages.ts";
 import type { IState } from "../languages/iState.ts";
 import type { ITextModel } from "../model.ts";
 import type { IDocumentContentChange } from "../model/iDocumentContentChange.ts";
 import type { ITextDocument } from "../model/iTextDocument.ts";
+import { createLanguageIdCodec, createTextModel } from "../model/textModelAdapter.ts";
 import { DefaultBackgroundTokenizer, TokenizerWithStateStoreAndTextModel } from "../model/textModelTokens.ts";
 
 import type { ContiguousMultilineTokens } from "./contiguousMultilineTokens.ts";
@@ -34,14 +35,14 @@ export interface ITokensChangedEvent {
 export class DocumentTokenStore extends Disposable {
     private readonly document: ITextDocument;
     private support: ITokenizationSupport;
-    private readonly textModel: ITextModel;
+    /** The document with these tokens for the vendored code that reads a model. */
+    public readonly textModel: ITextModel;
 
     /**
      * Like upstream `ContiguousTokensStore`: two numbers per token, the END offset and
      * metadata. `undefined` means not tokenized or edited since.
      */
     private cachedTokens!: (Uint32Array | undefined)[];
-    /** Languages are not encoded by id: metadata always holds 0, decoding returns the document language. */
     private readonly languageIdCodec: ILanguageIdCodec;
     // All three are set by resetTokenization() from the constructor.
     private tokenizer!: TokenizerWithStateStoreAndTextModel;
@@ -60,23 +61,8 @@ export class DocumentTokenStore extends Disposable {
         super();
         this.document = document;
         this.support = support;
-        this.languageIdCodec = {
-            // Stryker disable next-line ArrowFunction: `undefined` shifted into metadata gives the same 0
-            encodeLanguageId: () => LanguageId.Null,
-            decodeLanguageId: () => document.languageId,
-        };
-        this.textModel = {
-            // Upstream puts the language only into token metadata via the codec; ours returns 0 for any language.
-            // Stryker disable next-line ArrowFunction: equivalent, the value goes nowhere
-            getLanguageId: () => document.languageId,
-            getLineCount: () => document.lineCount,
-            getLineContent: (lineNumber) => document.getLineContent(lineNumber - 1),
-            getLineLength: (lineNumber) => document.getLineLength(lineNumber - 1),
-            getLineFirstNonWhitespaceColumn: (lineNumber) =>
-                firstNonWhitespaceColumn(document.getLineContent(lineNumber - 1)),
-            // The store lives as long as the view; after dispose DefaultBackgroundTokenizer stops itself.
-            isAttachedToEditor: () => true,
-        };
+        this.languageIdCodec = createLanguageIdCodec(document);
+        this.textModel = createTextModel(document, this);
 
         this.resetTokenization();
 
@@ -162,9 +148,13 @@ export class DocumentTokenStore extends Disposable {
 
     /** `false`: not cheap, the line may have no exact tokens. */
     public tokenizeIfCheap(line: number): boolean {
-        if (!this.tokenizer.isCheapToTokenize(line + 1)) return false;
+        if (!this.isCheapToTokenize(line)) return false;
         this.forceTokenization(line);
         return true;
+    }
+
+    public isCheapToTokenize(line: number): boolean {
+        return this.tokenizer.isCheapToTokenize(line + 1);
     }
 
     /** Tokens up to the line must be exact, see {@link tokenizeIfCheap}. */
@@ -245,9 +235,4 @@ export class DocumentTokenStore extends Disposable {
         this.tokenizer.store.acceptChange(new LineRange(startLine + 1, oldEndLine + 2), newEndLine - startLine + 1);
         this.backgroundTokenizer.handleChanges();
     }
-}
-
-/** 1-based column; 0 when there is no non-whitespace (search returns -1). */
-function firstNonWhitespaceColumn(text: string): number {
-    return text.search(/[^ \t]/) + 1;
 }

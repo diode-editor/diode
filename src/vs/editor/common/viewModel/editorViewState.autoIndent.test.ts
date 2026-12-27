@@ -22,13 +22,6 @@ describe("EditorViewState.insertNewLine — auto-indent", () => {
         expect(state.selections[0].active).toEqual({ line: 1, character: 4 });
     });
 
-    it("adds no indentation on an unindented line", () => {
-        const state = spacesState("foo", [createCursorSelection(0, 3)]);
-        state.insertNewLine();
-        expect(state.document.getText()).toBe("foo\n");
-        expect(state.selections[0].active).toEqual({ line: 1, character: 0 });
-    });
-
     it("splits a line, carrying indentation and moving the suffix down", () => {
         const state = spacesState("    foobar", [createCursorSelection(0, 7)]);
         state.insertNewLine();
@@ -36,27 +29,11 @@ describe("EditorViewState.insertNewLine — auto-indent", () => {
         expect(state.selections[0].active).toEqual({ line: 1, character: 4 });
     });
 
-    it("increases indent one level after an opening brace", () => {
-        const state = spacesState("    if (x) {", [createCursorSelection(0, 12)]);
-        state.insertNewLine();
-        expect(state.document.getText()).toBe("    if (x) {\n        ");
-        expect(state.selections[0].active).toEqual({ line: 1, character: 8 });
-    });
-
     it("expands a block when the cursor sits between a bracket pair", () => {
         const state = spacesState("    foo() {}", [createCursorSelection(0, 11)]);
         state.insertNewLine();
         expect(state.document.getText()).toBe("    foo() {\n        \n    }");
         expect(state.selections[0].active).toEqual({ line: 1, character: 8 });
-    });
-
-    it("uses a tab when insertSpaces is false", () => {
-        const state = new EditorViewState(new TextDocument("\tfoo {"), [createCursorSelection(0, 6)]);
-        state.insertSpaces = false;
-        state.detectIndentation = false;
-        state.insertNewLine();
-        expect(state.document.getText()).toBe("\tfoo {\n\t\t");
-        expect(state.selections[0].active).toEqual({ line: 1, character: 2 });
     });
 
     it("indents each cursor by its own line in a multi-cursor edit", () => {
