@@ -2,9 +2,15 @@ import { compositeOver } from "@tuidom/core/common/colorUtils";
 import { Point } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
+import {
+    fakeSource,
+    type IFakeSource,
+    type IFixture,
+    item,
+    mount,
+    vars,
+} from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import type { IWireTreeItem, WireLabelHighlight } from "../common/treeViewWireTypes.ts";
-
-import { fakeSource, type IFakeSource, type IFixture, item, mount, vars } from "./extensionTreeView.testUtils.ts";
 
 const MATCH = vars["list.filterMatchBackground"];
 const MATCH_ON_ROW = compositeOver(MATCH, vars["sideBar.background"]);

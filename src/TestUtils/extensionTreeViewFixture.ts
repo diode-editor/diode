@@ -1,17 +1,18 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
+import { vi } from "vitest";
 
-import { TestApp } from "../../../../TestUtils/TestApp.ts";
-import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
-import { Event } from "../../../base/common/event.ts";
-import type { ILogger } from "../../../platform/log/common/iLogger.ts";
-import { computeThemeVars } from "../../../platform/theme/browser/themeStyleVars.ts";
-import { NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
-import { WorkbenchTheme } from "../../../platform/theme/common/workbenchTheme.ts";
-import { darkPlusTheme } from "../../services/themes/common/themes/darkPlus.ts";
-import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
-import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
+import { Event } from "../vs/base/common/event.ts";
+import type { ILogger } from "../vs/platform/log/common/iLogger.ts";
+import { computeThemeVars } from "../vs/platform/theme/browser/themeStyleVars.ts";
+import { NERD_FONT_ICONS } from "../vs/platform/theme/common/productIconService.ts";
+import { WorkbenchTheme } from "../vs/platform/theme/common/workbenchTheme.ts";
+import { ExtensionTreeView, type IExtensionTreeViewHost } from "../vs/workbench/api/browser/extensionTreeView.ts";
+import type { IExtensionTreeDataSource } from "../vs/workbench/api/common/iExtensionTreeViewsSink.ts";
+import type { IWireTreeItem } from "../vs/workbench/api/common/treeViewWireTypes.ts";
+import { darkPlusTheme } from "../vs/workbench/services/themes/common/themes/darkPlus.ts";
 
-import { ExtensionTreeView, type IExtensionTreeViewHost } from "./extensionTreeView.ts";
+import { TestApp } from "./TestApp.ts";
+import { flushMicrotasks } from "./timing.ts";
 
 export function item(handle: string, label: string, extra: Partial<IWireTreeItem> = {}): IWireTreeItem {
     return { handle, label, collapsibleState: 0, ...extra };
@@ -82,7 +83,7 @@ export function mount(
         source,
         { canSelectMany: options.canSelectMany ?? false },
         {
-            openOnSingleClick: () => true,
+            openOnSingleClick: vi.fn().mockReturnValue(true),
             expandOnRowClick: () => true,
             renderIndentGuides: () => "none",
             onDidChangeRenderIndentGuides: Event.None,
@@ -92,8 +93,8 @@ export function mount(
             icons: NERD_FONT_ICONS,
             itemMenu: () => [],
             onDidChangeItemMenu: Event.None,
-            showContextMenu: () => undefined,
-            executeCommand: () => undefined,
+            showContextMenu: vi.fn(),
+            executeCommand: vi.fn(),
             decoration: () => undefined,
             onDidChangeDecorations: Event.None,
             logger,

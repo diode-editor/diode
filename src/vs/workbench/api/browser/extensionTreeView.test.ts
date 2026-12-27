@@ -5,14 +5,20 @@ import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import type { TreeIndentGuides } from "@tuidom/elements/tree/treeViewElement";
 import { describe, expect, it } from "vitest";
 
+import {
+    fakeSource,
+    type IFakeSource,
+    type IFixture,
+    item,
+    mount,
+    vars,
+} from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import { createSwitchableIcons } from "../../../../TestUtils/switchableIcons.ts";
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
 import { CODICON_UNICODE } from "../../../base/common/codiconsUnicode.ts";
 import { Emitter } from "../../../base/common/event.ts";
 import { getFileIcon } from "../../../base/common/fileIcons.ts";
 import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
-
-import { fakeSource, type IFakeSource, type IFixture, item, mount, vars } from "./extensionTreeView.testUtils.ts";
 
 describe("ExtensionTreeView — loading", () => {
     it("is a section body with its own id, painted in the sidebar colors", async () => {
