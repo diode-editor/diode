@@ -29,7 +29,7 @@ describe("notIn of auto-closing pairs in the builtin languages", () => {
         const extensions = await scanBuiltinExtensions(assets, "Extensions/builtin/");
         const contributor = new ExtensionTokenizationContributor(assets, extensions, tokenization);
         contributor.apply();
-        for (const language of ["javascript", "python"]) {
+        for (const language of ["javascript", "python", "makefile"]) {
             await tokenization.load(language);
             await builtin.configurations.ensureLoaded(language);
         }
@@ -89,5 +89,15 @@ describe("notIn of auto-closing pairs in the builtin languages", () => {
         ["a prefixed string", "a = f|", "'", "a = f''"],
     ])("Python: %s", (_where, text, typed, expected) => {
         expect(rowAfterTyping("a.py", text, typed)).toBe(expected);
+    });
+
+    // `contributes.grammars[].tokenTypes` of the stock packs turns these scopes into code (`other`),
+    // although their names contain `string`.
+    it.each([
+        ["right after `${` of a template string", "a.js", "const a = `it ${|}`;", "'", "const a = `it ${''}`;"],
+        ["a template string typed key by key", "a.js", "|", "a = `it ${'b", "a = `it ${'b'}`"],
+        ["a make function call", "Makefile", "A = $(shell echo |)", "'", "A = $(shell echo '')"],
+    ])("tokenTypes of the grammar contribution: %s", (_where, file, text, typed, expected) => {
+        expect(rowAfterTyping(file, text, typed)).toBe(expected);
     });
 });
