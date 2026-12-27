@@ -53,6 +53,12 @@ export const editorColors = {
         description:
             "Background color of a textual occurrence for a symbol. The color must not be opaque so as not to hide underlying decorations.",
     },
+    // The editor's own matches don't read it yet, `list.filterMatchBackground` derives from it.
+    "editor.findMatchHighlightBackground": {
+        defaults: { dark: "#EA5C0055", light: "#EA5C0055" },
+        description:
+            "Color of the other search matches. The color must not be opaque so as not to hide underlying decorations.",
+    },
     // VS Code's hcDark is cyan and its hcLight #292929; hc kinds map to dark/light here.
     "editorLink.activeForeground": {
         defaults: { dark: "#4E94CE", light: "#0000FF" },

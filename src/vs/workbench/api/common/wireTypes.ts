@@ -118,6 +118,10 @@ export function isFiniteNumber(v: unknown): v is number {
     return typeof v === "number" && Number.isFinite(v);
 }
 
+export function isNumberPair(v: unknown): v is [number, number] {
+    return Array.isArray(v) && v.length === 2 && v.every(isFiniteNumber);
+}
+
 export interface IWireUriParams {
     readonly uri: string;
 }

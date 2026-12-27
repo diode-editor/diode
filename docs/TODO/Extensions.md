@@ -125,7 +125,7 @@
   activity bar); сейчас — в «⋯» заголовка.
 - [x] TreeView-API поверх RPC (`registerTreeDataProvider`/`createTreeView`, pull по handles как
   `extHostTreeViews` эталона, рендер в `TreeViewElement`) — #822. Хвосты: чекбоксы, drag and drop,
-  `resolveTreeItem`, tooltip, `TreeItemLabel.highlights`.
+  `resolveTreeItem`, tooltip.
 - [x] Меню пункта дерева расширения (`view/item/context`, inline-глифы, аргумент — объект провайдера,
   мультивыбор) — #824. Хвост: `$focusedTreeItem` (`TreeViewPaneHandleArg`) для команд `view/title`.
 

@@ -5,10 +5,12 @@ import type {
     IWireTreeItem,
     IWireTreeItemHandleArg,
     IWireTreeViewReveal,
+    WireLabelHighlight,
     WireTreeItemCollapsibleState,
 } from "./treeViewWireTypes.ts";
 import type { ExtensionOwner } from "./vscodeHostContext.ts";
 import { DisposableImpl, EventEmitter, MarkdownString, ThemeIcon, TreeItemCollapsibleState } from "./vscodeTypes.ts";
+import { isNumberPair } from "./wireTypes.ts";
 
 /**
  * Upstream `extHostTreeViews.ts`: the extension's elements live only here, the host gets rows by
@@ -548,10 +550,13 @@ function validateTreeItem(viewId: string, extensionItem: vscode.TreeItem): void 
 }
 
 function toWireItem(handle: string, parentHandle: string | undefined, item: vscode.TreeItem): IWireTreeItem {
+    const label = labelText(item.label);
     return {
         handle,
         parentHandle,
-        label: labelText(item.label) || (item.resourceUri === undefined ? "" : uriBasename(item.resourceUri)),
+        label: label || (item.resourceUri === undefined ? "" : uriBasename(item.resourceUri)),
+        // Upstream drops a label without text as a whole: its ranges are not the resource name's.
+        labelHighlights: label === "" ? undefined : labelHighlights(item.label),
         description: typeof item.description === "string" || item.description === true ? item.description : undefined,
         collapsibleState: collapsibleStateOf(item.collapsibleState),
         themeIcon:
@@ -573,7 +578,7 @@ function collapsibleStateOf(state: vscode.TreeItemCollapsibleState | undefined):
     return 0;
 }
 
-/** Upstream `toTreeItemLabel`; `highlights` are not drawn. */
+/** Upstream `toTreeItemLabel`, the text. */
 function labelText(label: string | vscode.TreeItemLabel | undefined): string {
     const raw: unknown = label;
     if (typeof raw === "string") return raw;
@@ -581,6 +586,14 @@ function labelText(label: string | vscode.TreeItemLabel | undefined): string {
     const value: unknown = (raw as { label?: unknown }).label;
     if (typeof value === "string") return value;
     return value instanceof MarkdownString ? value.value : "";
+}
+
+/** Upstream `toTreeItemLabel`, the ranges: only pairs of numbers, none is `undefined`. */
+function labelHighlights(label: string | vscode.TreeItemLabel | undefined): WireLabelHighlight[] | undefined {
+    const raw: unknown = (label as { highlights?: unknown }).highlights;
+    if (!Array.isArray(raw)) return undefined;
+    const pairs = raw.filter(isNumberPair);
+    return pairs.length === 0 ? undefined : pairs;
 }
 
 function uriBasename(uri: vscode.Uri): string {

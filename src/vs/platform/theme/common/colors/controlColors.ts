@@ -228,4 +228,15 @@ export const controlColors = {
         description:
             "List/Tree foreground color of the match highlights on actively focused items when searching inside the list/tree.",
     },
+    // Upstream's hc defaults are `null`; hc kinds map to dark/light here.
+    "list.filterMatchBackground": {
+        defaults: { dark: "editor.findMatchHighlightBackground", light: "editor.findMatchHighlightBackground" },
+        description: "Background color of the filtered match.",
+    },
+    // For themes only: a terminal cell has no border to draw. Upstream's default is
+    // `editor.findMatchHighlightBorder`, `null` in dark and light.
+    "list.filterMatchBorder": {
+        defaults: null,
+        description: "Border color of the filtered match.",
+    },
 } as const satisfies ColorContribution;

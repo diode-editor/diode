@@ -4,6 +4,9 @@
 /** `vscode.TreeItemCollapsibleState`: 0 — a leaf, 1 — collapsed, 2 — expanded on first show. */
 export type WireTreeItemCollapsibleState = 0 | 1 | 2;
 
+/** `[start, end)` in code units of the label; negative counts from its end. */
+export type WireLabelHighlight = readonly [number, number];
+
 /** `color` is the `ThemeColor` id, a theme token name. */
 export interface IWireThemeIcon {
     readonly id: string;
@@ -24,6 +27,8 @@ export interface IWireTreeItem {
     readonly parentHandle?: string;
     /** Already resolved: `TreeItemLabel.label`, or the `resourceUri` basename when there is no label. */
     readonly label: string;
+    /** `TreeItemLabel.highlights` as the extension gave them; the host normalizes them against the label. */
+    readonly labelHighlights?: readonly WireLabelHighlight[];
     /** `true` is upstream's "the `resourceUri` path": the host renders it relative to the workspace. */
     readonly description?: string | boolean;
     readonly collapsibleState: WireTreeItemCollapsibleState;
