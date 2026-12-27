@@ -1662,8 +1662,7 @@ type StoredCollapsed = IViewContainerViewsState["collapsed"];
 function visibleViews(entry: ContainerEntry): ViewRecord[] {
     const chosen = entry.views.filter((view) => !entry.hidden.has(view.id));
     if (chosen.length > 0) return chosen;
-    const standIn = entry.views.find((view) => !view.hideByDefault) ?? entry.views.at(0);
-    return standIn === undefined ? [] : [standIn];
+    return [...entry.views.filter((view) => !view.hideByDefault), ...entry.views].slice(0, 1);
 }
 
 function isHidden(entry: ContainerEntry, viewId: string): boolean {

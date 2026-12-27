@@ -313,6 +313,22 @@ describe("ViewsService — the section shown for want of others", () => {
         expect(h.paneView("ext").getPaneIds()).toEqual(["x", "y", "w"]);
     });
 
+    it("an attempt to hide it is not a choice to keep it: it still yields to a regular section", () => {
+        const h = allHidden();
+        h.service.setViewVisible("x", false);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["x"]);
+
+        h.service.registerView(REGULAR_Y);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["y"]);
+    });
+
+    it("does not replace the last section the user left: that one cannot be hidden", () => {
+        const h = extContainer([testView("a", "ext", 0), REGULAR_Y]);
+        h.service.setViewVisible("a", false);
+        h.service.setViewVisible("y", false);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["y"]);
+    });
+
     it("stays once the user opened it", () => {
         const h = allHidden();
         h.service.openView("x");

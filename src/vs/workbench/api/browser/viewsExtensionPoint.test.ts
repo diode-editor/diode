@@ -422,6 +422,7 @@ describe("registerExtensionViews — views", () => {
                         nowhere: [{ id: "x" }],
                         explorer: [{ id: "infra.providers" }, { id: "odd", type: "notebook" }],
                         scm: [{ name: "no id" } as never],
+                        test: [{ id: "bad.visibility", visibility: "sometimes" as never }],
                         broken: "not-a-list" as never,
                     },
                 }),
@@ -431,6 +432,7 @@ describe("registerExtensionViews — views", () => {
         );
         expect(h.service.getViewContainerByViewId("x")).toBe("explorer");
         expect(h.commands.has("infra.providers.focus")).toBe(true);
+        expect(h.commands.has("bad.visibility.focus")).toBe(false);
         dispose();
         expect(h.commands.has("infra.providers.focus")).toBe(false);
         expect(h.commands.has("workbench.view.extension.infra")).toBe(false);
