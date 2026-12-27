@@ -57,6 +57,7 @@ export class LanguageFeaturesAdapter extends Disposable {
     public constructor(
         private readonly bridge: IExtensionLanguageFeaturesBridge,
         private readonly languageFeatures: ILanguageFeaturesService,
+        private readonly extensionDisplayName: (extensionId: string) => string | undefined = () => undefined,
     ) {
         super();
         this.register(
@@ -262,8 +263,10 @@ export class LanguageFeaturesAdapter extends Disposable {
                 provideInlineValues: (request, token) => this.bridge.provideInlineValues(handle, request, token),
             }),
         // Upstream `MainThreadLanguageFeatures.$registerInlayHintsProvider`.
-        inlayHints: ({ handle, selector, hasOnDidChange, hasResolve }) =>
+        inlayHints: ({ handle, selector, hasOnDidChange, hasResolve, extensionId }) =>
             this.languageFeatures.inlayHintsProvider.register(selector, {
+                displayName:
+                    extensionId === undefined ? undefined : (this.extensionDisplayName(extensionId) ?? extensionId),
                 ...(hasOnDidChange === true ? { onDidChangeInlayHints: this.inlayHintsChangeEvent(handle) } : {}),
                 provideInlayHints: async (model, range, token) => {
                     const request = {

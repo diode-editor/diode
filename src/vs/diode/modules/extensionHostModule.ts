@@ -240,8 +240,9 @@ export function bindExtensionHostToEditors(
     group: IEditorService,
     editorGroups: IEditorGroupsService,
     languageFeatures: ILanguageFeaturesService,
+    extensionDisplayName?: (extensionId: string) => string | undefined,
 ): void {
-    new LanguageFeaturesAdapter(host, languageFeatures);
+    new LanguageFeaturesAdapter(host, languageFeatures, extensionDisplayName);
     group.saveParticipant = (snapshot) => host.willSaveTextDocument(snapshot);
     group.onEditorSaved((meta) => {
         host.didSaveTextDocument(meta);
@@ -526,6 +527,8 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
             group,
             container.get(EditorGroupsServiceDIToken),
             container.get(LanguageFeaturesServiceDIToken),
+            // Stryker disable next-line ArrowFunction: production module wiring — the decision lives in `LanguageFeaturesAdapter`/`installedExtensionDisplayName`, covered by unit tests
+            (id) => installedExtensionDisplayName(ctx.extensions, id),
         );
 
         // Whatever outlives the shared timeout gets a signal in the sync phase: a reload then

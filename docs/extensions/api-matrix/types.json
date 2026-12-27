@@ -2369,7 +2369,7 @@
     },
     "InlayHint.tooltip": {
       "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
+      "note": "carried to the core, no effect: a hint has no hover yet"
     },
     "InlayHintKind": {
       "class": "ok"
@@ -2384,16 +2384,14 @@
       "class": "ok"
     },
     "InlayHintLabelPart.command": {
-      "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
+      "class": "ok"
     },
     "InlayHintLabelPart.location": {
-      "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
+      "class": "ok"
     },
     "InlayHintLabelPart.tooltip": {
       "class": "B",
-      "note": "carried to the core, no effect: a hint has no hover or Ctrl+click yet"
+      "note": "carried to the core, no effect: a hint has no hover yet"
     },
     "InlayHintLabelPart.value": {
       "class": "ok"

@@ -7,6 +7,7 @@
  * so its answer is on the frame whatever the first one does. The `count` part of that hint has a location and a command
  * with real objects as arguments (`providesInlayHints.runs` tells what it received); its resolve answers a new object
  * with a tooltip, text edits and another command argument. An `f(` with the comment these edits insert gets no hint.
+ * Every `g(` gets two parts with a command and no location: `run` works, `fail` throws.
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -48,6 +49,7 @@ exports.activate = function activate(context) {
         { language: "typescript" },
         {
             resolveInlayHint: function (hint) {
+                if (hint.label[0].location === undefined) return hint;
                 const uri = hint.label[0].location.uri;
                 const label = countLabel(uri, hint.position, "resolved");
                 const resolved = new vscode.InlayHint(hint.position, label, hint.kind);
@@ -70,6 +72,15 @@ exports.activate = function activate(context) {
                     hint.paddingRight = true;
                     hints.push(hint);
                 }
+                for (const call of text.matchAll(/g\(/g)) {
+                    const position = document.positionAt(call.index + call[0].length);
+                    const run = countLabel(document.uri, position, "clicked")[0];
+                    run.value = "run";
+                    run.location = undefined;
+                    const fail = new vscode.InlayHintLabelPart("fail");
+                    fail.command = { title: "Fail", command: "providesInlayHints.fail" };
+                    hints.push(new vscode.InlayHint(position, [run, fail], vscode.InlayHintKind.Parameter));
+                }
                 return hints;
             },
         },
@@ -79,6 +90,9 @@ exports.activate = function activate(context) {
         second,
         vscode.commands.registerCommand("providesInlayHints.run", function (stage, position, opaque) {
             runs.push({ stage, isPosition: position instanceof vscode.Position, isMarker: opaque === marker });
+        }),
+        vscode.commands.registerCommand("providesInlayHints.fail", function () {
+            throw new Error("command exploded");
         }),
         vscode.commands.registerCommand("providesInlayHints.runs", function () {
             return runs;

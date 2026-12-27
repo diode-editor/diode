@@ -947,6 +947,25 @@ describe("LanguageFeaturesAdapter", () => {
         expect(md.retriggerCharacters).toEqual([]);
     });
 
+    it("inlay hints: the provider bears the name of its extension, or the id of an unknown one", () => {
+        const bridge = makeBridge();
+        const selector = [{ language: "typescript" }];
+        bridge.providers = [
+            { handle: 1, kind: "inlayHints", selector, extensionId: "test.named" },
+            { handle: 2, kind: "inlayHints", selector, extensionId: "test.unknown" },
+            { handle: 3, kind: "inlayHints", selector },
+        ];
+        const features = new LanguageFeaturesService();
+        const displayNames = new Map<string | undefined, string>([
+            ["test.named", "Named"],
+            [undefined, "Nobody"],
+        ]);
+        new LanguageFeaturesAdapter(bridge, features, (id) => displayNames.get(id));
+        const names = features.inlayHintsProvider.ordered(TS).map((provider) => provider.displayName);
+        expect(names).toHaveLength(3);
+        expect(new Set(names)).toEqual(new Set(["Named", "test.unknown", undefined]));
+    });
+
     it("completion: triggers from metadata, provide with handle, resolve by item id", async () => {
         const bridge = makeBridge();
         bridge.providers = [

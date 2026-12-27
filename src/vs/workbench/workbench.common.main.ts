@@ -206,6 +206,7 @@ import { GoToLocationsCommandContributionDIToken } from "./contrib/gotoDefinitio
 import { HOVER_ACTIONS } from "./contrib/hover/browser/hoverActions.ts";
 import { HoverComponentDIToken } from "./contrib/hover/browser/hoverComponent.ts";
 import { HoverServiceDIToken } from "./contrib/hover/browser/hoverService.ts";
+import { InlayHintLinksServiceDIToken } from "./contrib/inlayHints/browser/inlayHintLinksService.ts";
 import { INLINE_COMPLETIONS_ACTIONS } from "./contrib/inlineCompletions/browser/inlineCompletionsActions.ts";
 import { InlineCompletionsServiceDIToken } from "./contrib/inlineCompletions/browser/inlineCompletionsService.ts";
 import { LanguageStatusContributionDIToken } from "./contrib/languageStatus/browser/languageStatus.ts";
@@ -330,6 +331,7 @@ export const WORKBENCH_CONTRIBUTIONS: readonly IWorkbenchContributionRegistratio
     { token: SnippetsServiceDIToken, phase: "blockStartup" },
     { token: SnippetCodeActionsDIToken, phase: "blockStartup" },
     { token: LinksServiceDIToken, phase: "blockStartup" },
+    { token: InlayHintLinksServiceDIToken, phase: "blockStartup" },
     { token: FormatOnTypeServiceDIToken, phase: "blockStartup" },
     // Stryker disable next-line ObjectLiteral,StringLiteral: the component is resolved anyway (ParameterHintsService in the next entry holds it) — the entry only hands over lifetime ownership
     { token: ParameterHintsComponentDIToken, phase: "blockStartup" },

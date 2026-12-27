@@ -16,10 +16,12 @@ import { CommandRegistryDIToken } from "../../../../platform/commands/common/com
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import { findOpenDocumentModel } from "../../../api/browser/documentSyncAdapter.ts";
 import {
     EditorStateCancellationTokenSource,
     EditorStateFlag,
 } from "../../../browser/parts/editor/editorStateCancellation.ts";
+import type { BaseTextEditorModel } from "../../../common/editor/textEditorModel.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import type { IJumpRecorder } from "../../../services/history/browser/historyService.ts";
@@ -159,6 +161,15 @@ export class DefinitionService {
         return this.navigate(DEFINITION_NAVIGATION, toSide);
     }
 
+    /**
+     * Upstream `goToDefinitionWithLocation` (Ctrl+click on an inlay hint): the providers are asked at the start of
+     * `location` in its own document, which gets no tab for that; no definition there — nothing happens. Deviation:
+     * a document that cannot be held without a tab (`jdt:`) is opened at `location` itself; upstream resolves any scheme.
+     */
+    public async goToDefinitionAt(location: ICoreDefinitionLocation): Promise<void> {
+        await this.navigate(DEFINITION_NAVIGATION, false, location);
+    }
+
     public goToImplementation(): Promise<void> {
         return this.navigate(IMPLEMENTATION_NAVIGATION, false);
     }
@@ -177,7 +188,11 @@ export class DefinitionService {
      * Switching to another editor counts too: upstream's source cancels on `onDidChangeModel`, and a pane here
      * holds one model, so the switch is seen at the service.
      */
-    private async navigate(navigation: ISymbolNavigation, toSide: boolean): Promise<void> {
+    private async navigate(
+        navigation: ISymbolNavigation,
+        toSide: boolean,
+        anchor?: ICoreDefinitionLocation,
+    ): Promise<void> {
         const editor = this.group.getActiveEditor();
         if (editor === null) return;
 
@@ -192,18 +207,15 @@ export class DefinitionService {
         // cancel a token nobody needs anymore.
         // Stryker disable BlockStatement: see above, the empty-finally mutant
         try {
-            model = await navigation.getLocations(
-                this.languageFeatures,
-                editor,
-                {
-                    uri: editor.uri.toString(),
-                    languageId: editor.languageId,
-                    versionId: editor.model.document.versionId,
-                    line: caret.line,
-                    character: caret.character,
-                },
-                ticket.token,
-            );
+            if (anchor === undefined) {
+                model = await this.locationsAt(navigation, editor.model, caret, ticket.token);
+            } else {
+                const target = await this.documentAt(Uri.parse(anchor.uri));
+                model =
+                    target === undefined
+                        ? createLocationModel([anchor])
+                        : await this.locationsAt(navigation, target, anchor.range.start, ticket.token);
+            }
         } finally {
             // Stryker disable next-line CallExpression: see above
             switched.dispose();
@@ -215,6 +227,7 @@ export class DefinitionService {
 
         const overrides = textResourceOverrides(editor);
         if (model.references.length === 0) {
+            if (anchor !== undefined) return;
             const word = wordAt(editor.getText(), caret);
             this.showInfo(word === null ? navigation.noResults : navigation.noResultsForWord(word));
             return;
@@ -234,6 +247,31 @@ export class DefinitionService {
             toSide,
             openInPeek: false,
         });
+    }
+
+    private locationsAt(
+        navigation: ISymbolNavigation,
+        target: BaseTextEditorModel,
+        position: IPosition,
+        token: ICancellationToken,
+    ): Promise<ILocationModel> {
+        const request = {
+            uri: target.uri.toString(),
+            languageId: target.languageId,
+            versionId: target.document.versionId,
+            line: position.line,
+            character: position.character,
+        };
+        return navigation.getLocations(this.languageFeatures, target, request, token);
+    }
+
+    /** Opened for the providers if nobody has it open: a request carries no text. */
+    private async documentAt(uri: Uri): Promise<BaseTextEditorModel | undefined> {
+        const key = uri.toString();
+        const open = findOpenDocumentModel(this.group, key);
+        if (open !== undefined) return open;
+        await this.group.openTextDocumentWithoutEditor(uri);
+        return findOpenDocumentModel(this.group, key);
     }
 
     /** `editor.action.goToLocations`: go to `position` of `uri`, then handle `locations` like a go-to result. */

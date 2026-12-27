@@ -261,6 +261,10 @@ import {
 import { HoverComponent, HoverComponentDIToken } from "../../workbench/contrib/hover/browser/hoverComponent.ts";
 import { HoverService, HoverServiceDIToken } from "../../workbench/contrib/hover/browser/hoverService.ts";
 import {
+    InlayHintLinksService,
+    InlayHintLinksServiceDIToken,
+} from "../../workbench/contrib/inlayHints/browser/inlayHintLinksService.ts";
+import {
     InlineCompletionsService,
     InlineCompletionsServiceDIToken,
 } from "../../workbench/contrib/inlineCompletions/browser/inlineCompletionsService.ts";
@@ -789,6 +793,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(SnippetCodeActionsDIToken, SnippetCodeActions);
     container.bind(TabCompletionControllerDIToken, TabCompletionController);
     container.bind(LinksServiceDIToken, LinksService);
+    container.bind(InlayHintLinksServiceDIToken, InlayHintLinksService);
     container.bind(FormatOnTypeServiceDIToken, FormatOnTypeService);
     container.bind(ParameterHintsComponentDIToken, ParameterHintsComponent);
     container.bind(ParameterHintsServiceDIToken, ParameterHintsService);
