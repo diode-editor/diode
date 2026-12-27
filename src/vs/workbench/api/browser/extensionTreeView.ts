@@ -474,7 +474,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         const decoration = item.resourceUri === undefined ? undefined : this.decorationOf(item.resourceUri, item);
         return {
             label: item.label,
-            labelHighlights: item.labelHighlights?.flatMap((range) => visibleHighlight(item.label, range)),
+            labelHighlights: item.labelHighlights && visibleHighlights(item.label, item.labelHighlights),
             collapsible: item.collapsibleState !== 0,
             icon: icon?.glyph,
             iconColor: icon?.color,
@@ -510,11 +510,12 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
  * Upstream `treeView.ts` `renderElement`: a negative bound counts from the end of the label, a range past the end
  * is dropped, a reversed one is turned around.
  */
-function visibleHighlight(label: string, [from, to]: WireLabelHighlight): ITreeLabelHighlight[] {
-    const start = from < 0 ? label.length + from : from;
-    const end = to < 0 ? label.length + to : to;
-    if (start >= label.length || end > label.length) return [];
-    return [{ start: Math.min(start, end), end: Math.max(start, end) }];
+function visibleHighlights(label: string, ranges: readonly WireLabelHighlight[]): ITreeLabelHighlight[] {
+    const fromStart = (offset: number): number => (offset < 0 ? label.length + offset : offset);
+    return ranges
+        .map(([from, to]) => ({ start: fromStart(from), end: fromStart(to) }))
+        .filter(({ start, end }) => start < label.length && end <= label.length)
+        .map(({ start, end }) => ({ start: Math.min(start, end), end: Math.max(start, end) }));
 }
 
 /** Upstream `filterNonUniversalActions` compares action ids: an item by its command, a submenu by its label. */

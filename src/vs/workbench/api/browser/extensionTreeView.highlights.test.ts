@@ -54,6 +54,7 @@ describe("ExtensionTreeView — label highlights", () => {
             [[-3, -1], "ba"],
             [[-3, 15], "bar"],
             [[11, 4], "matched"],
+            [[3, 0], "foo"],
             [[-100, 3], "foo"],
             [[0, 15], "foo matched bar"],
             [[4, 16], ""],
