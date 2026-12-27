@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     parseWireTreeItems,
+    parseWireTreeViewBadge,
     parseWireTreeViewId,
     parseWireTreeViewMessage,
     parseWireTreeViewRefresh,
@@ -61,6 +62,12 @@ describe("treeViewWireParsers", () => {
         expect(parseWireTreeViewRegistration({ viewId: "" })).toBeNull();
         expect(parseWireTreeViewRegistration(null)).toBeNull();
         expect(parseWireTreeViewRegistration({ viewId: 3 })).toBeNull();
+    });
+
+    it("badge: a view and a number, anything else is malformed", () => {
+        expect(parseWireTreeViewBadge({ viewId: "v", value: 3, extra: 1 })).toEqual({ viewId: "v", value: 3 });
+        expect(parseWireTreeViewBadge({ viewId: "v", value: "3" })).toBeNull();
+        expect(parseWireTreeViewBadge({ value: 3 })).toBeNull();
     });
 
     it("view id", () => {

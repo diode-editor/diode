@@ -1,3 +1,4 @@
+import { codiconFromString } from "../../../base/common/codicons.ts";
 import type { Event } from "../../../base/common/event.ts";
 import type { IDisposable } from "../../../base/common/lifecycle.ts";
 import type { CommandRegistry } from "../../../platform/commands/common/commandRegistry.ts";
@@ -167,7 +168,14 @@ function registerContainers(
             nextOrder.set(location, order + 1);
             const title = descriptor.title.trim() === "" ? id : descriptor.title;
             // Upper-case like the built-in titles: upstream shows container titles through `text-transform`.
-            host.views.registerContainer({ id, title: title.toUpperCase(), label: title, location, order });
+            host.views.registerContainer({
+                id,
+                title: title.toUpperCase(),
+                label: title,
+                icon: codiconFromString(descriptor.icon),
+                location,
+                order,
+            });
             owners.set(id, extension.id);
             if (host.commands.has(id)) continue;
             disposables.push(
@@ -256,6 +264,7 @@ function registerViews(
                 id,
                 containerId: target,
                 title: name.toUpperCase(),
+                icon: codiconFromString(view.icon),
                 order: ownContainer ? index : FOREIGN_VIEW_ORDER + index,
                 // Empty until the extension registers its tree (`ExtensionTreeViewsAdapter`), as upstream.
                 body: null,

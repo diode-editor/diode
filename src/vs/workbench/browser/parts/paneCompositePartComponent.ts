@@ -68,6 +68,7 @@ export class PaneCompositePartComponent extends Component {
                         title: view.title,
                         content: view.content,
                         actions: view.actions,
+                        badge: view.badge,
                         placeholder: view.placeholder,
                     },
                     views.indexOf(view),
@@ -75,6 +76,7 @@ export class PaneCompositePartComponent extends Component {
             } else {
                 if (this.contents.get(view.id) !== view.content) this.view.setViewContent(view.id, view.content);
                 if (this.actions.get(view.id) !== view.actions) this.view.setViewActions(view.id, view.actions);
+                this.view.setViewBadge(view.id, view.badge);
             }
             this.contents.set(view.id, view.content);
             this.actions.set(view.id, view.actions);

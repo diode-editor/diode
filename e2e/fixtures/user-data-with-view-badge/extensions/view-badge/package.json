@@ -1,0 +1,57 @@
+{
+    "name": "view-badge",
+    "displayName": "View Badge",
+    "description": "E2E demo extension: TreeView.badge on a sidebar container with a codicon icon and on a panel tab; commands change the counts.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "contributes": {
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "demo",
+                    "title": "Demo",
+                    "icon": "$(beaker)"
+                }
+            ],
+            "panel": [
+                {
+                    "id": "demoRuns",
+                    "title": "Runs",
+                    "icon": "$(play)"
+                }
+            ]
+        },
+        "views": {
+            "demo": [
+                {
+                    "id": "demo.items",
+                    "name": "Items"
+                },
+                {
+                    "id": "demo.reviews",
+                    "name": "Reviews"
+                }
+            ],
+            "demoRuns": [
+                {
+                    "id": "demo.runs",
+                    "name": "Runs"
+                }
+            ]
+        },
+        "commands": [
+            {
+                "command": "demo.setBadges",
+                "title": "Demo: Set Badges"
+            },
+            {
+                "command": "demo.clearBadges",
+                "title": "Demo: Clear Badges"
+            }
+        ]
+    }
+}

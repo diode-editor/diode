@@ -6191,8 +6191,8 @@
       "class": "ok"
     },
     "TreeView.badge": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok",
+      "note": "on the container: view switcher, sidebar title, panel tab"
     },
     "TreeView.description": {
       "class": "ok"
@@ -6350,8 +6350,7 @@
       "note": "stored, not drawn"
     },
     "ViewBadge.value": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok"
     },
     "ViewColumn": {
       "class": "ok"

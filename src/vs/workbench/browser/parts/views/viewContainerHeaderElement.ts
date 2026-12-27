@@ -76,6 +76,10 @@ export class ViewContainerHeaderElement extends TUIElement {
         this.row.setTitle(title);
     }
 
+    public setBadge(badge: string | null): void {
+        this.row.setBadge(badge);
+    }
+
     public setNerdFont(nerdFont: boolean): void {
         this.row.setNerdFont(nerdFont);
     }

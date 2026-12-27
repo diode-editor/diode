@@ -12,6 +12,7 @@ import type {
 } from "../../../../workbench/api/common/iExtensionTreeViewsSink.ts";
 import type {
     IWireTreeItem,
+    IWireTreeViewBadge,
     IWireTreeViewRegistration,
     IWireTreeViewReveal,
     IWireTreeViewTitle,
@@ -21,6 +22,7 @@ interface IRecordingSink extends IExtensionTreeViewsSink {
     readonly registrations: { registration: IWireTreeViewRegistration; source: IExtensionTreeDataSource }[];
     readonly refreshes: { viewId: string; items: readonly IWireTreeItem[] | undefined }[];
     readonly titles: IWireTreeViewTitle[];
+    readonly badges: IWireTreeViewBadge[];
     readonly messages: string[];
     readonly reveals: IWireTreeViewReveal[];
     readonly unregistered: string[];
@@ -32,6 +34,7 @@ function recordingSink(): IRecordingSink {
         registrations: [],
         refreshes: [],
         titles: [],
+        badges: [],
         messages: [],
         reveals: [],
         unregistered: [],
@@ -55,6 +58,9 @@ function recordingSink(): IRecordingSink {
         },
         setTitle: (title) => {
             sink.titles.push(title);
+        },
+        setBadge: (badge) => {
+            sink.badges.push(badge);
         },
         reset: () => {
             sink.resets++;
@@ -203,6 +209,16 @@ describe("ExtensionHost — extension tree views over the wire", () => {
         await waitUntil("the message", () => sink.messages.length === 1);
         expect(sink.titles.at(-1)).toEqual({ viewId: "test.targets", title: "Targets", description: "3 found" });
         expect(sink.messages).toEqual(["Pick a target"]);
+    });
+
+    it("[api:TreeView.badge] the badge's number reaches the host, clearing it is 0", async () => {
+        await harness.commandRegistry.execute("test.tree.setBadge", { value: 3, tooltip: "3 items" });
+        await harness.commandRegistry.execute("test.tree.setBadge", null);
+        await waitUntil("both badges", () => sink.badges.length === 2);
+        expect(sink.badges).toEqual([
+            { viewId: "test.targets", value: 3 },
+            { viewId: "test.targets", value: 0 },
+        ]);
     });
 
     it("reveal without getParent rejects, as upstream", async () => {

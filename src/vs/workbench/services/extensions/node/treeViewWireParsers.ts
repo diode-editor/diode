@@ -1,6 +1,7 @@
 import type {
     IWireThemeIcon,
     IWireTreeItem,
+    IWireTreeViewBadge,
     IWireTreeViewMessage,
     IWireTreeViewRefresh,
     IWireTreeViewRegistration,
@@ -60,6 +61,12 @@ export function parseWireTreeViewTitle(raw: unknown): IWireTreeViewTitle | null 
     const p = viewEnvelope(raw);
     if (p === null) return null;
     return { viewId: p.viewId, title: optionalString(p.title), description: optionalString(p.description) };
+}
+
+export function parseWireTreeViewBadge(raw: unknown): IWireTreeViewBadge | null {
+    const p = viewEnvelope(raw);
+    if (p === null || typeof p.value !== "number") return null;
+    return { viewId: p.viewId, value: p.value };
 }
 
 export function parseWireTreeViewReveal(raw: unknown): IWireTreeViewReveal | null {

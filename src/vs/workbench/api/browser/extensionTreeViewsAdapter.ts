@@ -26,6 +26,7 @@ import type { IExtensionTreeDataSource, IExtensionTreeViewsSink } from "../commo
 import type { IThemeColorResolver } from "../common/iThemeColorResolver.ts";
 import type {
     IWireTreeItem,
+    IWireTreeViewBadge,
     IWireTreeViewRegistration,
     IWireTreeViewReveal,
     IWireTreeViewTitle,
@@ -177,6 +178,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
         registered.store.dispose();
         this.services.welcomes.setTree(viewId, null);
         this.services.views.setViewTitle(viewId, undefined, null);
+        this.services.views.setViewBadge(viewId, 0);
     }
 
     public async refresh(viewId: string, items: readonly IWireTreeItem[] | undefined): Promise<void> {
@@ -201,6 +203,11 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
     public setTitle({ viewId, title, description }: IWireTreeViewTitle): void {
         if (!this.trees.has(viewId)) return;
         this.services.views.setViewTitle(viewId, title?.toUpperCase(), description ?? null);
+    }
+
+    public setBadge({ viewId, value }: IWireTreeViewBadge): void {
+        if (!this.trees.has(viewId)) return;
+        this.services.views.setViewBadge(viewId, value);
     }
 
     public reset(): void {

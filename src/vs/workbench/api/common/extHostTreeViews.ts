@@ -235,12 +235,11 @@ class ExtHostTreeView<T> {
                 view.description = description;
                 view.notifyTitle();
             },
-            // Kept, never drawn: there is no activity bar to badge.
             get badge(): vscode.ViewBadge | undefined {
                 return view.badge;
             },
             set badge(badge: vscode.ViewBadge | undefined) {
-                view.badge = badge;
+                view.setBadge(badge);
             },
             reveal: (element: T, revealOptions?: IRevealOptions): Thenable<void> => view.reveal(element, revealOptions),
             dispose: (): void => {
@@ -321,6 +320,15 @@ class ExtHostTreeView<T> {
 
     private notifyTitle(): void {
         this.rpc.notify("treeView.setTitle", { viewId: this.viewId, title: this.title, description: this.description });
+    }
+
+    /** As upstream: anything that is neither a badge nor `undefined` is ignored, the number is a whole positive one. */
+    private setBadge(badge: vscode.ViewBadge | undefined): void {
+        if (badge !== undefined && !isViewBadge(badge)) return;
+        const previous = this.badge?.value ?? 0;
+        this.badge = badge && { value: Math.floor(Math.abs(badge.value)), tooltip: badge.tooltip };
+        const value = this.badge?.value ?? 0;
+        if (value !== previous) this.rpc.notify("treeView.setBadge", { viewId: this.viewId, value });
     }
 
     private async reveal(element: T | undefined, revealOptions?: IRevealOptions): Promise<void> {
@@ -648,6 +656,12 @@ function uriBasename(uri: vscode.Uri): string {
 }
 
 /** A `MarkdownString` (proposed upstream) is shown as its source text: there is no markdown renderer for a line. */
+/** Upstream `ViewBadge.isViewBadge`; the extension's input is not trusted to match the types. */
+function isViewBadge(badge: unknown): boolean {
+    const { value, tooltip } = (badge ?? {}) as Partial<Record<keyof vscode.ViewBadge, unknown>>;
+    return typeof value === "number" && !Number.isNaN(value) && (!tooltip || typeof tooltip === "string");
+}
+
 function messageText(message: unknown): string {
     if (typeof message === "string") return message;
     return message instanceof MarkdownString ? message.value : "";

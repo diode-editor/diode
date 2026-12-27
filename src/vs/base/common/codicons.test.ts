@@ -2,11 +2,33 @@ import { getCharDisplayWidth } from "@tuidom/core/common/unicodeWidth";
 import { describe, expect, it } from "vitest";
 
 import { CODICON_GLYPHS } from "./codicons.generated.ts";
-import { codicon, iconGlyph, renderCodicons, stripCodicons } from "./codicons.ts";
+import { codicon, codiconFromString, iconGlyph, renderCodicons, stripCodicons } from "./codicons.ts";
 import { CODICON_UNICODE } from "./codiconsUnicode.ts";
 
 const CHECK = CODICON_GLYPHS.check;
 const SYNC = CODICON_GLYPHS.sync;
+
+describe("codiconFromString", () => {
+    it("a whole `$(name)` of a known codicon, the modifier dropped", () => {
+        expect(codiconFromString("$(sync)")).toEqual(codicon("sync"));
+        expect(codiconFromString("$(sync~spin)")).toEqual(codicon("sync"));
+    });
+
+    it("an image path, an unknown name, markup inside a text and a non-string are none", () => {
+        for (const icon of [
+            "media/a.svg",
+            "$(no-such)",
+            "$(constructor)",
+            "$(sync) x",
+            "x $(sync)",
+            "",
+            undefined,
+            {},
+        ]) {
+            expect(codiconFromString(icon)).toBeUndefined();
+        }
+    });
+});
 
 describe("stripCodicons", () => {
     it("drops known and unknown icons with modifiers, keeps an escaped one literal", () => {

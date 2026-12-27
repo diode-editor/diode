@@ -107,6 +107,9 @@ exports.activate = function activate(context) {
             view.description = "3 found";
             view.message = "Pick a target";
         }),
+        vscode.commands.registerCommand("test.tree.setBadge", function (badge) {
+            view.badge = badge === null ? undefined : badge;
+        }),
         vscode.commands.registerCommand("test.tree.revealWithoutParent", function () {
             return view.reveal(roots[0]).then(
                 function () {

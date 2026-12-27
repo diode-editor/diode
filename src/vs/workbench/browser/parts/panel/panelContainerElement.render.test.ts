@@ -24,6 +24,8 @@ const VARS = {
     "panelTitle.inactiveForeground": TITLE_FG,
     descriptionForeground: CLOSE_FG,
     "toolbar.hoverBackground": HOVER_BG,
+    "badge.foreground": CLOSE_FG,
+    "badge.background": HOVER_BG,
 };
 
 class MarkerContent extends TUIElement {
@@ -69,6 +71,15 @@ function twoTabs(): PanelContainerElement {
 }
 
 describe("PanelContainerElement: rendering", () => {
+    it("the active tab's underline stays under its title, not under the count", () => {
+        const panel = twoTabs();
+        panel.setViewBadge("a", "3");
+        const screen = paint(panel, new Size(28, 5));
+        expect(row(screen, 0, 0, 14)).toBe("  PROBLEMS  3 ");
+        expect(at(screen, 9, 0).style).toBe(StyleFlags.Underline);
+        expect(at(screen, 12, 0).style).toBe(StyleFlags.None);
+    });
+
     it("fills exactly its own rectangle with the background, not a column more", () => {
         const screen = paint(twoTabs(), new Size(20, 5));
 

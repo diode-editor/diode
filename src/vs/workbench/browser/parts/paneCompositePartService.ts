@@ -16,6 +16,8 @@ export interface IPaneCompositeView {
     readonly content: TUIElement | null;
     /** View title row, as in the sidebar but without the name (`ViewContainerHeaderElement`). */
     readonly actions: TUIElement | null;
+    /** The container's count, already formatted. */
+    readonly badge: string | null;
     readonly placeholder?: string;
 }
 
@@ -31,6 +33,7 @@ interface PaneCompositeViewRecord {
     readonly title: string;
     content: TUIElement | null;
     actions: TUIElement | null;
+    badge: string | null;
     readonly placeholder?: string;
 }
 
@@ -73,6 +76,7 @@ export class PaneCompositePartService {
             title: view.title,
             content: view.content ?? null,
             actions: null,
+            badge: null,
             placeholder: view.placeholder,
         });
         this.activeId ??= view.id;
@@ -103,6 +107,14 @@ export class PaneCompositePartService {
         const view = this.viewList.find((v) => v.id === id);
         if (view === undefined) return;
         view.actions = actions;
+        this.onDidChangeViewsEmitter.fire();
+    }
+
+    /** Unknown id is a no-op. */
+    public setViewBadge(id: string, badge: string | null): void {
+        const view = this.viewList.find((v) => v.id === id);
+        if (view === undefined || view.badge === badge) return;
+        view.badge = badge;
         this.onDidChangeViewsEmitter.fire();
     }
 
