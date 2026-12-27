@@ -1,5 +1,6 @@
 import type {
     IWireTreeItem,
+    IWireTreeItemCheckboxUpdate,
     IWireTreeViewRegistration,
     IWireTreeViewReveal,
     IWireTreeViewTitle,
@@ -14,6 +15,7 @@ export interface IExtensionTreeDataSource {
     setVisible(visible: boolean): void;
     setExpanded(handle: string, expanded: boolean): void;
     setSelection(handles: readonly string[], focusedHandle: string | undefined): void;
+    setCheckboxState(items: readonly IWireTreeItemCheckboxUpdate[]): void;
 }
 
 /** Upstream `MainThreadTreeViews`; the requests are already parsed by the host. */

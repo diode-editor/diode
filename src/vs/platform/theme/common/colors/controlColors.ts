@@ -104,6 +104,27 @@ export const controlColors = {
         defaults: { dark: "#1F1F1F", light: "#FFFFFF" },
         description: "Dropdown list background.",
     },
+    // Derived as in the VS Code registry (`inputColors.ts`).
+    "checkbox.background": {
+        defaults: { dark: "dropdown.background", light: "dropdown.background" },
+        description: "Background color of checkbox widget.",
+    },
+    "checkbox.selectBackground": {
+        defaults: { dark: "editorWidget.background", light: "editorWidget.background" },
+        description: "Background color of checkbox widget when the element it's in is selected.",
+    },
+    "checkbox.foreground": {
+        defaults: { dark: "dropdown.foreground", light: "dropdown.foreground" },
+        description: "Foreground color of checkbox widget.",
+    },
+    "checkbox.border": {
+        defaults: { dark: "dropdown.border", light: "dropdown.border" },
+        description: "Border color of checkbox widget.",
+    },
+    "checkbox.selectBorder": {
+        defaults: { dark: "icon.foreground", light: "icon.foreground" },
+        description: "Border color of checkbox widget when the element it's in is selected.",
+    },
     // Derived as in the VS Code registry: the menu inherits dropdown.*, the item selection
     // inherits list.activeSelection*.
     "menu.foreground": {

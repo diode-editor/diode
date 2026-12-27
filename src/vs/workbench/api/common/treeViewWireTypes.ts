@@ -36,15 +36,19 @@ export interface IWireTreeItem {
     /** `uri.toString()`. */
     readonly resourceUri?: string;
     readonly contextValue?: string;
+    /** `TreeItem.checkboxState`; none — the row has no checkbox. Its tooltip and accessibility information stay behind. */
+    readonly checked?: boolean;
     /** Only the title: the command runs in the subprocess (`treeView.executeCommand`), its arguments stay there. */
     readonly command?: { readonly id: string; readonly title: string };
 }
 
-/** Upstream `$registerTreeViewDataProvider` options; drag and drop and checkboxes are not supported. */
+/** Upstream `$registerTreeViewDataProvider` options; drag and drop is not supported. */
 export interface IWireTreeViewRegistration {
     readonly viewId: string;
     readonly showCollapseAll: boolean;
     readonly canSelectMany: boolean;
+    /** The extension keeps parents and children in step itself: a toggle changes one row only. */
+    readonly manageCheckboxStateManually: boolean;
     /** Who registered: the host names it in an Output line about a view that is not contributed. */
     readonly extensionId?: string;
 }
@@ -110,6 +114,17 @@ export interface IWireTreeViewExpansion {
     readonly viewId: string;
     readonly handle: string;
     readonly expanded: boolean;
+}
+
+export interface IWireTreeItemCheckboxUpdate {
+    readonly handle: string;
+    readonly checked: boolean;
+}
+
+/** Upstream `$changeCheckboxState`: the row the person toggled first, then the ones that followed it. */
+export interface IWireTreeViewCheckboxes {
+    readonly viewId: string;
+    readonly items: readonly IWireTreeItemCheckboxUpdate[];
 }
 
 export interface IWireTreeViewSelection {

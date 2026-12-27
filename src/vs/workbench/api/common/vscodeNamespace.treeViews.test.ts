@@ -51,6 +51,7 @@ describe("tree views in the vscode namespace", () => {
             viewId: "v",
             showCollapseAll: false,
             canSelectMany: false,
+            manageCheckboxStateManually: false,
             extensionId: "pub.ext",
         });
     });

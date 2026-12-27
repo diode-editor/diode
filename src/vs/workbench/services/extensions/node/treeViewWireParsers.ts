@@ -34,6 +34,7 @@ export function parseWireTreeViewRegistration(raw: unknown): IWireTreeViewRegist
         viewId: p.viewId,
         showCollapseAll: p.showCollapseAll === true,
         canSelectMany: p.canSelectMany === true,
+        manageCheckboxStateManually: p.manageCheckboxStateManually === true,
         extensionId: optionalString(p.extensionId),
     };
 }
@@ -101,6 +102,7 @@ function parseWireTreeItem(raw: unknown): IWireTreeItem | null {
         themeIcon: parseThemeIcon(row.themeIcon),
         resourceUri: optionalString(row.resourceUri),
         contextValue: optionalString(row.contextValue),
+        checked: typeof row.checked === "boolean" ? row.checked : undefined,
         command: parseCommand(row.command),
     };
 }

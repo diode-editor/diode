@@ -103,6 +103,7 @@ function source(children: Record<string, readonly IWireTreeItem[]>): IExtensionT
         setVisible: () => undefined,
         setExpanded: () => undefined,
         setSelection: () => undefined,
+        setCheckboxState: () => undefined,
     };
 }
 
@@ -153,7 +154,12 @@ async function setup(
     });
     const children: Record<string, readonly IWireTreeItem[]> = { "": options.rows ?? ROWS };
     adapter.register(
-        { viewId: VIEW, showCollapseAll: false, canSelectMany: options.canSelectMany ?? false },
+        {
+            viewId: VIEW,
+            showCollapseAll: false,
+            canSelectMany: options.canSelectMany ?? false,
+            manageCheckboxStateManually: false,
+        },
         source(children),
     );
     const app = TestApp.createWithContent(h.root("sb"), new Size(40, 12));

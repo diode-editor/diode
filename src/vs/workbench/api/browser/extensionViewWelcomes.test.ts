@@ -44,6 +44,7 @@ function source(rows: { root: readonly IWireTreeItem[] }): IExtensionTreeDataSou
         setVisible: () => undefined,
         setExpanded: () => undefined,
         setSelection: () => undefined,
+        setCheckboxState: () => undefined,
     };
     return recorded;
 }
@@ -253,7 +254,10 @@ describe("ExtensionViewWelcomes — welcome against the tree", () => {
         const { adapter, welcomes, frame } = setup();
         welcomes.registerContents(new Map([[VIEW, [{ contents: "nothing to list" }]]]));
         const rows = { root: [] as readonly IWireTreeItem[] };
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source(rows));
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source(rows),
+        );
         await flushMicrotasks(10);
         expect(frame()).toContain("nothing to list");
 
@@ -278,7 +282,10 @@ describe("ExtensionViewWelcomes — welcome against the tree", () => {
             setViewBody(viewId, body);
         };
         welcomes.registerContents(new Map([[VIEW, [{ contents: "keyed", when: "nope" }]]]));
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source({ root: [] }));
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source({ root: [] }),
+        );
         await flushMicrotasks(10);
         expect(frame()).not.toContain("keyed");
         // The tree element itself, not the empty state.
@@ -288,7 +295,10 @@ describe("ExtensionViewWelcomes — welcome against the tree", () => {
     it("a TreeView.message hides the welcome; clearing it brings the welcome back", async () => {
         const { adapter, welcomes, frame } = setup();
         welcomes.registerContents(new Map([[VIEW, [{ contents: "nothing to list" }]]]));
-        adapter.register({ viewId: VIEW, showCollapseAll: false, canSelectMany: false }, source({ root: [] }));
+        adapter.register(
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            source({ root: [] }),
+        );
         await flushMicrotasks(10);
 
         adapter.setMessage(VIEW, "Loading providers");
@@ -303,7 +313,7 @@ describe("ExtensionViewWelcomes — welcome against the tree", () => {
         const { adapter, welcomes, frame } = setup();
         welcomes.registerContents(new Map([[VIEW, [{ contents: "nothing to list" }]]]));
         adapter.register(
-            { viewId: VIEW, showCollapseAll: false, canSelectMany: false },
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
             source({ root: [item("a", "alpha")] }),
         );
         await flushMicrotasks(10);
@@ -318,7 +328,7 @@ describe("ExtensionViewWelcomes — welcome against the tree", () => {
         const { h, adapter, welcomes } = setup();
         welcomes.registerContents(new Map([[VIEW, [{ contents: "nothing to list" }]]]));
         adapter.register(
-            { viewId: VIEW, showCollapseAll: false, canSelectMany: false },
+            { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
             source({ root: [item("a", "alpha")] }),
         );
         await flushMicrotasks(10);
