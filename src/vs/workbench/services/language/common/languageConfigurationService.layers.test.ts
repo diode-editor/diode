@@ -63,6 +63,15 @@ describe("LanguageConfigurationService: extension layers", () => {
         expect(service.get("go")?.surroundingPairs).toEqual([["<", ">"]]);
     });
 
+    it("ensureLoaded of a loaded language sees the layers of the moment", async () => {
+        const service = createService();
+        await service.ensureLoaded("go");
+        const layer = service.register("go", { comments: { lineComment: "#" } });
+        expect((await service.ensureLoaded("go")).comments?.lineComment).toBe("#");
+        layer.dispose();
+        expect((await service.ensureLoaded("go")).comments?.lineComment).toBe("//");
+    });
+
     it("a later layer beats an earlier one; a removed layer brings back the previous one", async () => {
         const service = createService();
         await service.ensureLoaded("go");
