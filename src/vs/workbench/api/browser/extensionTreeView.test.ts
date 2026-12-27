@@ -1,135 +1,24 @@
-import { Point, Size } from "@tuidom/core/common/geometryPromitives";
+import { Point } from "@tuidom/core/common/geometryPromitives";
 import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import type { MouseToken } from "@tuidom/core/input/rawTerminalToken";
 import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import type { TreeIndentGuides } from "@tuidom/elements/tree/treeViewElement";
 import { describe, expect, it } from "vitest";
 
+import {
+    fakeSource,
+    type IFakeSource,
+    type IFixture,
+    item,
+    mount,
+    vars,
+} from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import { createSwitchableIcons } from "../../../../TestUtils/switchableIcons.ts";
-import { TestApp } from "../../../../TestUtils/TestApp.ts";
-import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
 import { CODICON_UNICODE } from "../../../base/common/codiconsUnicode.ts";
-import { Emitter, Event } from "../../../base/common/event.ts";
+import { Emitter } from "../../../base/common/event.ts";
 import { getFileIcon } from "../../../base/common/fileIcons.ts";
-import type { ILogger } from "../../../platform/log/common/iLogger.ts";
-import { computeThemeVars } from "../../../platform/theme/browser/themeStyleVars.ts";
-import { NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
-import { WorkbenchTheme } from "../../../platform/theme/common/workbenchTheme.ts";
-import { darkPlusTheme } from "../../services/themes/common/themes/darkPlus.ts";
-import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
-
-import { ExtensionTreeView, type IExtensionTreeViewHost } from "./extensionTreeView.ts";
-
-function item(handle: string, label: string, extra: Partial<IWireTreeItem> = {}): IWireTreeItem {
-    return { handle, label, collapsibleState: 0, ...extra };
-}
-
-interface IFakeSource extends IExtensionTreeDataSource {
-    /** `""` — the root. */
-    children: Record<string, readonly IWireTreeItem[]>;
-    readonly requests: (string | undefined)[];
-    readonly executed: string[];
-    readonly visibility: boolean[];
-    readonly expansions: [string, boolean][];
-    readonly selections: [readonly string[], string | undefined][];
-    fail: Error | null;
-    commandError: Error | null;
-}
-
-function fakeSource(children: Record<string, readonly IWireTreeItem[]>): IFakeSource {
-    const source: IFakeSource = {
-        children,
-        requests: [],
-        executed: [],
-        visibility: [],
-        expansions: [],
-        selections: [],
-        fail: null,
-        commandError: null,
-        getChildren: (parentHandle) => {
-            source.requests.push(parentHandle);
-            if (source.fail !== null) return Promise.reject(source.fail);
-            return Promise.resolve(source.children[parentHandle ?? ""] ?? []);
-        },
-        executeCommand: (handle) => {
-            source.executed.push(handle);
-            return source.commandError === null ? Promise.resolve() : Promise.reject(source.commandError);
-        },
-        setVisible: (visible) => {
-            source.visibility.push(visible);
-        },
-        setExpanded: (handle, expanded) => {
-            source.expansions.push([handle, expanded]);
-        },
-        setSelection: (handles, focused) => {
-            source.selections.push([handles, focused]);
-        },
-    };
-    return source;
-}
-
-interface IFixture {
-    readonly tree: ExtensionTreeView;
-    readonly app: TestApp;
-    readonly errors: string[];
-    readonly logged: string[];
-    lines(): string[];
-    settle(): Promise<void>;
-}
-
-function mount(
-    source: IExtensionTreeDataSource,
-    options: { canSelectMany?: boolean; width?: number; host?: Partial<IExtensionTreeViewHost> } = {},
-): IFixture {
-    const errors: string[] = [];
-    const logged: string[] = [];
-    const logger = { error: (message: string) => logged.push(message) } as unknown as ILogger;
-    const tree = new ExtensionTreeView(
-        "test.view",
-        source,
-        { canSelectMany: options.canSelectMany ?? false },
-        {
-            openOnSingleClick: () => true,
-            expandOnRowClick: () => true,
-            renderIndentGuides: () => "none",
-            onDidChangeRenderIndentGuides: Event.None,
-            notifyError: (message) => errors.push(message),
-            hasColor: (token) => typeof vars[token] === "number",
-            relativeDirectory: (uri) => `dir-of(${uri})`,
-            icons: NERD_FONT_ICONS,
-            itemMenu: () => [],
-            onDidChangeItemMenu: Event.None,
-            showContextMenu: () => undefined,
-            executeCommand: () => undefined,
-            decoration: () => undefined,
-            onDidChangeDecorations: Event.None,
-            logger,
-            ...options.host,
-        },
-    );
-    const app = TestApp.createWithContent(tree.view, new Size(options.width ?? 40, 8));
-    return {
-        tree,
-        app,
-        errors,
-        logged,
-        lines: () => {
-            app.render();
-            return app.backend
-                .screenToString()
-                .split("\n")
-                .map((line) => line.trimEnd())
-                .filter((line) => line !== "");
-        },
-        settle: async () => {
-            await flushMicrotasks(10);
-        },
-    };
-}
-
-const vars = computeThemeVars(WorkbenchTheme.fromThemeFile(darkPlusTheme));
 
 describe("ExtensionTreeView — loading", () => {
     it("is a section body with its own id, painted in the sidebar colors", async () => {

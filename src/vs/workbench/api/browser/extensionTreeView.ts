@@ -2,7 +2,7 @@ import type { OverlayAnchorPosition } from "@tuidom/core/dom/overlayLayer";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { MenuEntry, MenuItemEntry } from "@tuidom/elements/menu/popupMenuElement";
 import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerElement";
-import type { ITreeDataProvider, ITreeItem } from "@tuidom/elements/tree/iTreeDataProvider";
+import type { ITreeDataProvider, ITreeItem, ITreeLabelHighlight } from "@tuidom/elements/tree/iTreeDataProvider";
 import { type TreeIndentGuides, TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
@@ -27,7 +27,12 @@ import {
 import { ViewMessageElement } from "../../browser/parts/views/viewMessageElement.ts";
 import type { IShownDecoration } from "../../services/decorations/common/decorationSettings.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
-import type { IWireTreeItem, IWireTreeItemHandleArg, IWireTreeViewReveal } from "../common/treeViewWireTypes.ts";
+import type {
+    IWireTreeItem,
+    IWireTreeItemHandleArg,
+    IWireTreeViewReveal,
+    WireLabelHighlight,
+} from "../common/treeViewWireTypes.ts";
 
 import type { IWelcomeTree } from "./extensionViewWelcomes.ts";
 
@@ -469,6 +474,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         const decoration = item.resourceUri === undefined ? undefined : this.decorationOf(item.resourceUri, item);
         return {
             label: item.label,
+            labelHighlights: item.labelHighlights && visibleHighlights(item.label, item.labelHighlights),
             collapsible: item.collapsibleState !== 0,
             icon: icon?.glyph,
             iconColor: icon?.color,
@@ -498,6 +504,18 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         }
         return undefined;
     }
+}
+
+/**
+ * Upstream `treeView.ts` `renderElement`: a negative bound counts from the end of the label, a range past the end
+ * is dropped, a reversed one is turned around.
+ */
+function visibleHighlights(label: string, ranges: readonly WireLabelHighlight[]): ITreeLabelHighlight[] {
+    const fromStart = (offset: number): number => (offset < 0 ? label.length + offset : offset);
+    return ranges
+        .map(([from, to]) => ({ start: fromStart(from), end: fromStart(to) }))
+        .filter(({ start, end }) => start < label.length && end <= label.length)
+        .map(({ start, end }) => ({ start: Math.min(start, end), end: Math.max(start, end) }));
 }
 
 /** Upstream `filterNonUniversalActions` compares action ids: an item by its command, a submenu by its label. */

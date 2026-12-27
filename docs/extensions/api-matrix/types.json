@@ -6189,8 +6189,7 @@
       "class": "ok"
     },
     "TreeItemLabel.highlights": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok"
     },
     "TreeItemLabel.label": {
       "class": "ok"

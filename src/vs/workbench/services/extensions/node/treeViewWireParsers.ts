@@ -6,8 +6,10 @@ import type {
     IWireTreeViewRegistration,
     IWireTreeViewReveal,
     IWireTreeViewTitle,
+    WireLabelHighlight,
     WireTreeItemCollapsibleState,
 } from "../../../api/common/treeViewWireTypes.ts";
+import { isNumberPair } from "../../../api/common/wireTypes.ts";
 
 // Tree view messages from the subprocess (`treeView.*`); `null` — a malformed message, ignored.
 // An absent optional field stays `undefined` (the wire carries `undefined` as is).
@@ -93,6 +95,7 @@ function parseWireTreeItem(raw: unknown): IWireTreeItem | null {
         previousHandle: optionalString(row.previousHandle),
         parentHandle: optionalString(row.parentHandle),
         label: optionalString(row.label) ?? "",
+        labelHighlights: parseHighlights(row.labelHighlights),
         description: typeof row.description === "string" || row.description === true ? row.description : undefined,
         collapsibleState: collapsibleStateOf(row.collapsibleState),
         themeIcon: parseThemeIcon(row.themeIcon),
@@ -100,6 +103,10 @@ function parseWireTreeItem(raw: unknown): IWireTreeItem | null {
         contextValue: optionalString(row.contextValue),
         command: parseCommand(row.command),
     };
+}
+
+function parseHighlights(raw: unknown): WireLabelHighlight[] | undefined {
+    return Array.isArray(raw) ? raw.filter(isNumberPair) : undefined;
 }
 
 function collapsibleStateOf(raw: unknown): WireTreeItemCollapsibleState {
