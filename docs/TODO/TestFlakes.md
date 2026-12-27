@@ -237,6 +237,10 @@
   того же прогона зелёный.
 - [ ] `testResultsOutput.test.ts`, «the no-output text»: упал в initial test run Stryker'а мутационного гейта (run
   52044036591, PR #1560, дифф — ссылки в inlay hints); тот же файл, что двумя записями с пустым экраном выше.
+- [ ] Сценарий `testing-results-sash`: `the tree at column 63, expected 33` после `Alt+w` на ubuntu (run 52045941077,
+  PR #1560, дифф — ссылки в inlay hints): похоже, узел прочитан до перекладки. Локально на той же ветке зелёный.
+- [ ] Сценарий `multi-root-typescript`: таймаут 60 с на ubuntu (тот же run 52045941077): в Add Folder to Workspace путь
+  дописался к старому значению (`…/web//tmp/…/api/`), диалог остался открыт. Локально на той же ветке зелёный.
 - [ ] Сценарий `linked-editing`: `waitUntil(screen text predicate) timed out after 10000ms` на ubuntu (run 41933177040,
   PR #1065, дифф — сопоставление хорд в реестре клавиш); `--failed` зеленит.
 - [ ] `e2e/todoTreeStock.test.ts`, «a click on a tag line moves the keyboard to the editor»: набор не дошёл до строки
