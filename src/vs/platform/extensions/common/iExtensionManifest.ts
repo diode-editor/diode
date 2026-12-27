@@ -189,7 +189,7 @@ export interface IViewContribution {
     readonly type?: string;
     /** The view exists only while the clause holds (re-evaluated on every context key change). */
     readonly when?: string;
-    /** `visible` (default), `collapsed`; `hidden` is not supported yet and reads as `visible`. */
+    /** `visible` (default), `collapsed` or `hidden` (off until the user shows it); anything else rejects the list. */
     readonly visibility?: string;
     readonly [key: string]: unknown;
 }

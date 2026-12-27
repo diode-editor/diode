@@ -5,6 +5,7 @@ import { SIDEBAR_VIEWS_STATE } from "../../../common/stateKeys.ts";
 
 import type { IViewsHarness } from "./viewsService.testUtils.ts";
 import { makeViewsHarness, testView } from "./viewsService.testUtils.ts";
+import type { IViewDescriptor } from "./viewsService.ts";
 
 /** Upstream's Explorer shape: Open Editors (hidden by default) above the file tree. */
 function explorer(options: { attach?: boolean; editorsFirst?: boolean } = {}): IViewsHarness {
@@ -156,5 +157,240 @@ describe("ViewsService — hideByDefault", () => {
         h.service.restoreViewsState();
 
         expect(h.service.isViewVisible("files")).toBe(true);
+    });
+});
+
+/** A container built and restored over `stored`, like a window start. */
+function extContainer(views: readonly IViewDescriptor[], stored?: unknown): IViewsHarness {
+    const h = makeViewsHarness();
+    if (stored !== undefined) h.stored.set(SIDEBAR_VIEWS_STATE.key, stored);
+    h.service.registerContainer({ id: "ext", title: "EXT", location: "sidebar", isDefault: true });
+    for (const view of views) h.service.registerView(view);
+    h.service.attachRegisteredContainers();
+    h.service.restoreViewsState();
+    return h;
+}
+
+/** `x` and `y` come and go like extension views behind a `when`; `a` is always there. */
+function conditional(stored?: unknown): IViewsHarness {
+    return extContainer([testView("a", "ext", 0)], stored);
+}
+
+const HIDDEN_X = testView("x", "ext", 1, { hideByDefault: true, canMoveView: true });
+const REGULAR_Y = testView("y", "ext", 2);
+
+describe("ViewsService — the choice about a view that comes and goes", () => {
+    it("a section the user showed is shown when it comes back", () => {
+        const h = conditional();
+        h.service.registerView(HIDDEN_X);
+        expect(h.service.isViewVisible("x")).toBe(false);
+        h.service.setViewVisible("x", true);
+
+        h.service.unregisterView("x");
+        h.service.registerView(HIDDEN_X);
+
+        expect(h.paneView("ext").getPaneIds()).toEqual(["a", "x"]);
+    });
+
+    it("a section the user hid stays hidden when it comes back", () => {
+        const h = conditional();
+        h.service.registerView(REGULAR_Y);
+        h.service.setViewVisible("y", false);
+
+        h.service.unregisterView("y");
+        h.service.registerView(REGULAR_Y);
+
+        expect(h.paneView("ext").getPaneIds()).toEqual(["a"]);
+    });
+
+    it("both choices reach a view registered after a restart, even if the state was saved while it was away", () => {
+        const first = conditional();
+        first.service.registerView(HIDDEN_X);
+        first.service.registerView(REGULAR_Y);
+        first.service.setViewVisible("x", true);
+        first.service.setViewVisible("y", false);
+        first.service.unregisterView("x");
+        first.service.unregisterView("y");
+        first.service.registerView(testView("z", "ext", 3));
+        first.service.setViewVisible("z", false);
+
+        const next = conditional(first.stored.get(SIDEBAR_VIEWS_STATE.key));
+        next.service.registerView(HIDDEN_X);
+        next.service.registerView(REGULAR_Y);
+
+        expect(next.paneView("ext").getPaneIds()).toEqual(["a", "x"]);
+    });
+
+    it("a section that cannot be toggled ignores a stored hidden", () => {
+        const h = conditional({ ext: { collapsed: {}, weights: {}, hidden: ["y"] } });
+
+        h.service.registerView({ ...REGULAR_Y, canToggleVisibility: false });
+
+        expect(h.service.isViewVisible("y")).toBe(true);
+    });
+
+    it("a view registered before the containers are built takes nothing from the store of another window", () => {
+        const h = makeViewsHarness();
+        h.stored.set(SIDEBAR_VIEWS_STATE.key, { ext: { collapsed: {}, weights: {}, hidden: [], visible: ["x"] } });
+        h.service.registerContainer({ id: "ext", title: "EXT", location: "sidebar", isDefault: true });
+        h.service.registerView(testView("a", "ext", 0));
+        h.service.registerView(HIDDEN_X);
+        // The project's own store opens between the registration and the build.
+        h.stored.clear();
+
+        h.service.attachRegisteredContainers();
+
+        expect(h.paneView("ext").getPaneIds()).toEqual(["a"]);
+    });
+
+    it("a section moved to another container stays shown there after a restart", () => {
+        const two = (stored?: ReadonlyMap<string, unknown>): IViewsHarness => {
+            const h = makeViewsHarness();
+            for (const [key, value] of stored ?? []) h.stored.set(key, value);
+            for (const id of ["ext", "other"]) {
+                h.service.registerContainer({ id, title: id.toUpperCase(), location: "sidebar" });
+                h.service.registerView(testView(`${id}.a`, id, 0));
+            }
+            h.service.registerView(testView("other.b", "other", 5));
+            h.service.registerView(HIDDEN_X);
+            h.service.attachRegisteredContainers();
+            h.service.restoreViewsState();
+            return h;
+        };
+        const first = two();
+        // The target has a stored state of its own that knows nothing about the view.
+        first.service.setViewVisible("other.b", false);
+        first.service.setViewVisible("x", true);
+        first.service.moveViewsToContainer(["x"], "other");
+
+        const next = two(first.stored);
+        expect(next.paneView("other").getPaneIds()).toEqual(["other.a", "x"]);
+
+        // Hidden there, it stays hidden when registered anew.
+        next.service.setViewVisible("x", false);
+        next.service.unregisterView("x");
+        next.service.registerView(HIDDEN_X);
+        expect(next.paneView("other").getPaneIds()).toEqual(["other.a"]);
+
+        // Back home, the choice made there before the move still holds after another restart.
+        next.service.resetViewLocation("x");
+        expect(two(next.stored).paneView("ext").getPaneIds()).toEqual(["ext.a", "x"]);
+    });
+});
+
+describe("ViewsService — the section shown for want of others", () => {
+    function allHidden(stored?: unknown): IViewsHarness {
+        return extContainer([HIDDEN_X, testView("w", "ext", 3, { hideByDefault: true })], stored);
+    }
+
+    it("is the first one, and yields as soon as a regular section arrives", () => {
+        const h = allHidden();
+        expect(h.paneView("ext").getPaneIds()).toEqual(["x"]);
+
+        h.service.registerView(REGULAR_Y);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["y"]);
+
+        h.service.unregisterView("y");
+        expect(h.paneView("ext").getPaneIds()).toEqual(["x"]);
+    });
+
+    it("gives way to the next one when it goes away itself, and comes back hidden", () => {
+        const h = allHidden();
+        h.service.unregisterView("x");
+        expect(h.paneView("ext").getPaneIds()).toEqual(["w"]);
+
+        h.service.registerView(REGULAR_Y);
+        h.service.registerView(HIDDEN_X);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["y"]);
+    });
+
+    it("stays when the user shows another section next to it", () => {
+        const h = allHidden();
+        h.service.setViewVisible("w", true);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["x", "w"]);
+
+        h.service.registerView(REGULAR_Y);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["x", "y", "w"]);
+    });
+
+    it("an attempt to hide it is not a choice to keep it: it still yields to a regular section", () => {
+        const h = allHidden();
+        h.service.setViewVisible("x", false);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["x"]);
+
+        h.service.registerView(REGULAR_Y);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["y"]);
+    });
+
+    it("does not replace the last section the user left: that one cannot be hidden", () => {
+        const h = extContainer([testView("a", "ext", 0), REGULAR_Y]);
+        h.service.setViewVisible("a", false);
+        h.service.setViewVisible("y", false);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["y"]);
+    });
+
+    it("stays once the user opened it", () => {
+        const h = allHidden();
+        h.service.openView("x");
+        h.service.registerView(REGULAR_Y);
+        expect(h.paneView("ext").getPaneIds()).toEqual(["x", "y"]);
+    });
+
+    it("is not stored as the user's choice", () => {
+        const h = allHidden();
+        // A collapsed state change saves the container without touching visibility.
+        h.paneView("ext").onDidChangeState?.();
+        const saved = h.stored.get(SIDEBAR_VIEWS_STATE.key) as Record<string, object>;
+        expect(saved.ext).toMatchObject({ hidden: ["x", "w"] });
+        expect(saved.ext).not.toHaveProperty("visible");
+
+        const next = allHidden(saved);
+        next.service.registerView(REGULAR_Y);
+        expect(next.paneView("ext").getPaneIds()).toEqual(["y"]);
+    });
+});
+
+describe("ViewsService — onDidShowView of a section that joins its container", () => {
+    function events(h: IViewsHarness): string[] {
+        const shown: string[] = [];
+        h.service.onDidShowView((id) => shown.push(id));
+        return shown;
+    }
+
+    it("a section shown in a container on screen is announced once, the others are not repeated", () => {
+        const h = conditional();
+        h.service.registerView(HIDDEN_X);
+        const shown = events(h);
+
+        h.service.setViewVisible("x", true);
+
+        expect(shown).toEqual(["x"]);
+    });
+
+    it("in a container off screen it is announced when the container is shown", () => {
+        const h = conditional();
+        h.service.registerContainer({ id: "bg", title: "BG", location: "sidebar" });
+        h.service.registerView(testView("bg.a", "bg", 0));
+        h.service.registerView(testView("bg.x", "bg", 1, { hideByDefault: true }));
+        h.service.attachContainer("bg");
+        const shown = events(h);
+
+        h.service.setViewVisible("bg.x", true);
+        expect(shown).toEqual([]);
+
+        h.showViewlet("bg");
+        expect(shown).toEqual(["bg.a", "bg.x"]);
+    });
+
+    it("a panel container being built announces its section once", () => {
+        const h = conditional();
+        h.panelService.setVisible(true);
+        h.service.registerContainer({ id: "tab", title: "TAB", location: "panel" });
+        h.service.registerView(testView("tab.a", "tab", 0));
+        const shown = events(h);
+
+        h.service.attachContainer("tab");
+
+        expect(shown).toEqual(["tab.a"]);
     });
 });
