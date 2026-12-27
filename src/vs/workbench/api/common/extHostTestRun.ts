@@ -338,12 +338,11 @@ export class TestRunCoordinator {
 
         const runId = generateUuid();
         const { controllerId, root } = controller;
-        const idOf = (test: vscode.TestItem): string => testIdOfItem(test, controllerId);
         this.rpc.notify("testing.startedExtensionTestRun", {
             runId,
             controllerId,
-            include: request.include?.map(idOf) ?? [root.id],
-            exclude: request.exclude?.map(idOf) ?? [],
+            include: request.include?.map((test) => testIdOfItem(test, controllerId)) ?? [root.id],
+            exclude: request.exclude?.map((test) => testIdOfItem(test, controllerId)) ?? [],
             profileId,
             preserveFocus: request.preserveFocus,
             persist,

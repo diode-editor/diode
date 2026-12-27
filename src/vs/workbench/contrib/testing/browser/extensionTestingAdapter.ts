@@ -140,8 +140,7 @@ export class ExtensionTestingAdapter implements IExtensionTestingSink {
 
     /** Upstream `$markTestRetired`. */
     public markTestRetired(testIds: readonly string[]): void {
-        const retired = new Set(testIds);
-        for (const result of this.results.results) result.markRetired(retired);
+        for (const result of this.results.results) result.markRetired(testIds);
     }
 
     public reset(): void {

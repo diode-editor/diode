@@ -227,16 +227,16 @@ describe("LiveTestResult — outdated results", () => {
         expect(retired()).toEqual([]);
         changes.length = 0;
 
-        result.markRetired(new Set([testId("ctrl", "math", "fails"), testId("ctrl", "gone")]));
+        result.markRetired([testId("ctrl", "math", "fails"), testId("ctrl", "gone")]);
         expect(retired()).toEqual(["fails"]);
-        result.markRetired(new Set([testId("ctrl", "math")]));
+        result.markRetired([testId("ctrl", "math")]);
         // A sibling whose id only starts the same stays.
         expect(retired()).toEqual(["math", "adds", "fails"]);
         expect(changes).toEqual(["fails:computedState", "math:computedState", "adds:computedState"]);
         expect(state("ctrl", "math", "adds")).toEqual([Passed, Passed]);
         expect(result.getStateById(testId("ctrl", "math", "adds"))?.ownDuration).toBe(12);
 
-        result.markRetired(new Set(["ctrl"]));
+        result.markRetired(["ctrl"]);
         expect(retired()).toHaveLength(5);
     });
 });

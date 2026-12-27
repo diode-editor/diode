@@ -243,11 +243,17 @@ export class LiveTestResult extends Disposable {
     }
 
     /** Upstream `markRetired`: the tests and everything under them in the run; the states stay. */
-    public markRetired(testIds: ReadonlySet<string>): void {
-        for (const test of this.testById.values()) {
-            if (test.retired || !isUnderAny(test.item.extId, testIds)) continue;
-            test.retired = true;
-            this.changeEmitter.fire({ item: test, result: this, reason: "computedState" });
+    public markRetired(testIds: readonly string[]): void {
+        const retire = (test: IMutableResultItem): void => {
+            if (!test.retired) {
+                test.retired = true;
+                this.changeEmitter.fire({ item: test, result: this, reason: "computedState" });
+            }
+            test.children.forEach(retire);
+        };
+        for (const testId of testIds) {
+            const test = this.testById.get(testId);
+            if (test !== undefined) retire(test);
         }
     }
 
@@ -314,12 +320,4 @@ export class LiveTestResult extends Disposable {
             node = parentId === undefined ? undefined : this.testById.get(parentId);
         }
     }
-}
-
-/** Upstream `WellDefinedPrefixTree.hasKeyOrParent`: the test or an ancestor of it is among `testIds`. */
-function isUnderAny(testId: string, testIds: ReadonlySet<string>): boolean {
-    for (let id: string | undefined = testId; id !== undefined; id = TestId.parentId(id)) {
-        if (testIds.has(id)) return true;
-    }
-    return false;
 }

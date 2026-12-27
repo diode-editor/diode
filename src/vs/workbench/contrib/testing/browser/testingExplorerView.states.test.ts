@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { add, setupExplorer, THEME, wireItem } from "../../../../../TestUtils/testingExplorerHarness.ts";
 import { testId } from "../../../../../TestUtils/testTree.ts";
+import { settle } from "../../../../../TestUtils/timing.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import {
@@ -282,7 +283,7 @@ describe("Test Explorer — outdated results", () => {
         const run = liveResult(explorer);
         run.state(["c", "suite", "t"], Running);
         await explorer.waitFrame((text) => text.includes("0/1"));
-        await new Promise((resolve) => setTimeout(resolve, SUMMARY_RENDER_INTERVAL / 4));
+        await settle(SUMMARY_RENDER_INTERVAL / 4);
         const before = explorer.lines()[3];
         clock = 5000;
         vi.useFakeTimers();
@@ -308,7 +309,9 @@ describe("Test Explorer — outdated results", () => {
             const entries = explorer.views.shown.at(-1)?.getEntries?.() ?? [];
             return entries.flatMap((entry) => (entry.type === "separator" ? [] : [entry.label]));
         };
-        expect(labels("t")).toContain("Outdated Only");
+        await vi.waitFor(() => {
+            expect(labels("t")).toContain("Outdated Only");
+        });
         expect(labels("t")).not.toContain("Fresh Only");
         expect(labels("x")).toContain("Fresh Only");
         expect(labels("x")).not.toContain("Outdated Only");
