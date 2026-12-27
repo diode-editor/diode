@@ -407,6 +407,12 @@
             "note": "expected '\\n\\n\\n\\n\\n\\n\\n\\n\\n' to contain 'new' in the mutation gate's Stryker initial test run (run 42538740300, PR #1094, whose diff is the Extensions view); green in the same run's unit job"
         },
         {
+            "file": "src/vs/workbench/contrib/testing/browser/testResultsOutput.test.ts",
+            "test": "TestResultsOutput > the no-output text: not after output, written or live; after a live run that wrote only empty pieces",
+            "action": "retry",
+            "note": "failed in the mutation gate's Stryker initial test run (run 52044036591, PR #1560, whose diff is the inlay hint links)"
+        },
+        {
             "file": "src/vs/platform/log/node/fileSink.test.ts",
             "test": "FileSink > serializes Error with stack",
             "action": "retry",
