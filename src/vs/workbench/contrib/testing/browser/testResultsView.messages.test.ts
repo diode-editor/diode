@@ -441,6 +441,31 @@ describe("TEST RESULTS — a message's actions", () => {
         expect(menuLabels(harness, "boom")).toEqual(["Outdated"]);
     });
 
+    it("a report of the shown message's running test keeps its buttons: a click in progress is not lost", async () => {
+        const { harness, executed } = setup();
+        harness.views.menuRegistry.appendMenuItem({
+            menuId: MenuId.TestMessageContent,
+            command: "ext.copy",
+            title: "Copy Error",
+        });
+        const result = harness.results.createLiveResult({ targets: [], group: TestRunProfileBitset.Run });
+        result.addTask({ id: "vitest", name: "vitest", ctrlId: "vitest" });
+        result.addTestChainToRun(
+            "vitest",
+            FAILS.map((_, i) => wireItem(FAILS.slice(0, i + 1))),
+        );
+        result.updateState(testId(...FAILS), "vitest", TestResultState.Running);
+        result.appendMessage(testId(...FAILS), "vitest", { message: "boom" });
+        const lines = await choose(harness, "boom", "Copy Error");
+        const y = lines.findIndex((line) => line.includes("Copy Error"));
+        const x = lines[y].indexOf("Copy Error");
+        executed.mockClear();
+        harness.panel.mouse("press", x, y);
+        result.appendOutput("still running", "vitest", undefined, testId(...FAILS));
+        harness.panel.mouse("release", x, y);
+        expect(executed).toHaveBeenCalledWith("ext.copy", expect.anything());
+    });
+
     it("a message without a place of a test without a file has no resource keys; no context value, no testMessage", async () => {
         const { harness } = setup();
         harness.views.menuRegistry.appendMenuItem({
