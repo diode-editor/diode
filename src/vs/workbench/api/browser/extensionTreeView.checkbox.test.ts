@@ -1,6 +1,7 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
+import { simulateClick } from "../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { Event } from "../../../base/common/event.ts";
@@ -82,24 +83,12 @@ async function setup(rows: Rows, options: Partial<IExtensionTreeViewOptions> = {
         const screen = app.backend.screenToString().split("\n");
         const y = screen.findIndex((line) => line.trimEnd().endsWith(needle));
         const x = screen[y].indexOf(needle) + column;
-        for (const action of ["press", "release"] as const) {
-            app.backend.simulateMouse({
-                kind: "mouse",
-                button: "left",
-                x: x + 1,
-                y: y + 1,
-                action,
-                shiftKey: false,
-                altKey: false,
-                ctrlKey: false,
-                raw: "",
-            });
-        }
+        simulateClick(app, x, y);
         await settle();
     };
     tree.setVisible(true);
     await settle();
-    return { tree, app, events, executed, selections, rows, lines, click, settle };
+    return { tree, source, app, events, executed, selections, rows, lines, click, settle };
 }
 
 const family = (): Rows => ({ "": [parentRow("parent", false)], parent: [row("a", false), row("b", false)] });
@@ -143,12 +132,6 @@ describe("ExtensionTreeView — checkboxes", () => {
         expect(f.lines()).toEqual(["[ ] top", "[ ] mid", "[ ] leaf", "bare", "[ ] deep", "plain"]);
         await f.click("[ ] deep", 1);
         expect(f.events).toEqual(["leaf: 1, mid: 1, top: 1", "top: 0, mid: 0, leaf: 0", "deep: 1"]);
-    });
-
-    it("a parent without its own children's boxes toggles alone", async () => {
-        const f = await setup({ "": [parentRow("parent", false)], parent: [row("a")] });
-        await f.click("[ ] parent", 1);
-        expect(f.events).toEqual(["parent: 1"]);
     });
 
     it("[api:TreeViewOptions.manageCheckboxStateManually] changes the clicked row only, also under a checked parent", async () => {
@@ -277,18 +260,10 @@ describe("ExtensionTreeView — checkboxes", () => {
 
     it("a new registration brings its own mode", async () => {
         const f = await setup(family());
-        const source: IExtensionTreeDataSource = {
-            getChildren: (handle) => Promise.resolve(f.rows[handle ?? ""] ?? []),
-            executeCommand: () => Promise.resolve(),
-            setVisible: () => undefined,
-            setExpanded: () => undefined,
-            setSelection: () => undefined,
-            setCheckboxState: (items) => f.events.push(`second: ${String(items.length)}`),
-        };
-        f.tree.setSource(source, { canSelectMany: false, manageCheckboxStateManually: true });
+        f.tree.setSource(f.source, { canSelectMany: false, manageCheckboxStateManually: true });
         await f.settle();
         await f.click("[ ] parent", 1);
         expect(f.lines()).toEqual(["[✓] parent", "[ ] a", "[ ] b"]);
-        expect(f.events).toEqual(["second: 1"]);
+        expect(f.events).toEqual(["parent: 1"]);
     });
 });

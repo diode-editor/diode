@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
 import { findTextCell } from "../helpers/frame.ts";
+import { waitUntil } from "../helpers/waitFor.ts";
 
 import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
 
@@ -24,13 +25,13 @@ async function expectRows(editor: ScenarioDriver, ...rows: string[]): Promise<vo
 }
 
 async function expectOutput(editor: ScenarioDriver, expected: readonly string[]): Promise<void> {
-    const deadline = Date.now() + 10_000;
-    for (;;) {
-        const lines = (await editor.getOutput("Tree Checkboxes")).split("\n").filter((line) => line !== "");
-        if (lines.join("|") === expected.join("|")) return;
-        if (Date.now() > deadline) throw new Error(`output is ${lines.join("|")}, expected ${expected.join("|")}`);
-        await new Promise((done) => setTimeout(done, 50));
-    }
+    const text = expected.join("
+");
+    await waitUntil(
+        async () => (await editor.getOutput("Tree Checkboxes")).trimEnd(),
+        (output) => output === text,
+        { describe: `the output "${text}"` },
+    );
 }
 
 export default defineScenario({
