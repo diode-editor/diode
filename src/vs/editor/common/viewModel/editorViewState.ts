@@ -18,12 +18,18 @@ import { compareTextEditsInDocumentOrder, createTextEdit } from "../core/iTextEd
 import { sortAndMergeSelections } from "../core/sortAndMergeSelections.ts";
 import { charClass } from "../core/wordClassification.ts";
 import { DEFAULT_WORD_REGEXP, getWordAtText } from "../core/wordHelper.ts";
-import { type IEnterEdit, planEnter } from "../cursor/cursorTypeEditOperations.ts";
+import {
+    type ICursorEdit,
+    type ITypeConfiguration,
+    planEnter,
+    planTypeWithAutoIndent,
+} from "../cursor/cursorTypeEditOperations.ts";
 import { EMPTY_WORD_HIGHLIGHT_SET, type IWordHighlightSet } from "../languages/iDocumentHighlightSource.ts";
 import {
     EMPTY_LANGUAGE_CONFIGURATION,
     type IResolvedLanguageConfiguration,
 } from "../languages/languageConfiguration.ts";
+import type { ITextModel } from "../model.ts";
 import type { IDocumentContentChange } from "../model/iDocumentContentChange.ts";
 import type { IInlineInsertion } from "../model/iInlineInsertion.ts";
 import { NO_INLINE_INSERTIONS } from "../model/iInlineInsertion.ts";
@@ -190,7 +196,7 @@ export class EditorViewState {
     public wordWrap: WordWrapMode = "off";
     public wordWrapColumn = 80;
     public cursorSurroundingLines = 0;
-    /** `editor.autoIndent`: how much of the language {@link insertNewLine} honors. */
+    /** `editor.autoIndent`: how much of the language {@link insertNewLine} and {@link typeWithAutoIndent} honor. */
     public autoIndent = EditorAutoIndentStrategy.Full;
     /**
      * Not a setting but the result of {@link runDetectIndentation}: {@link indentExplicitlySet}
@@ -1215,27 +1221,14 @@ export class EditorViewState {
 
     /** The cursor lands between `text` and `close`; the caller decides whether to close (`planAutoClose`). `close` is single-line. */
     public typeWithAutoClose(text: string, close: string): IUndoElement | undefined {
-        if (this.readOnly) return undefined;
-        const beforeSelections = this.cloneSelections();
-        const versionBefore = this.document.versionId;
-        const edits = this.buildEditsFromSelections(() => text + close);
-        const { appliedVersion, inverseEdits } = this.applyDocumentEdits(edits);
-        // Stryker disable next-line CallExpression: pair tokens are single-line, the line count doesn't
-        // change, so no fold bounds move; the call keeps the common mutator order
-        this.adjustFoldingRegionsForEdits(edits);
-        this.selections = this.selectionsAfterEdits(inverseEdits).map((sel) =>
-            createCursorSelection(sel.active.line, sel.active.character - close.length),
+        return this.applyCursorEdits((_model, ranges) =>
+            ranges.map((range) => ({
+                range,
+                text: text + close,
+                cursorLineDelta: 0,
+                cursorColumnDelta: -close.length,
+            })),
         );
-        this.ensureCursorVisible();
-        return {
-            label: "type",
-            versionBefore,
-            versionAfter: appliedVersion,
-            forwardEdits: edits,
-            backwardEdits: inverseEdits,
-            beforeSelections,
-            afterSelections: this.cloneSelections(),
-        };
     }
 
     /** The document doesn't change, so no undo step. The caller ensures the precondition "this char is under the cursor". */
@@ -1269,8 +1262,8 @@ export class EditorViewState {
             );
         }
         const { appliedVersion, inverseEdits } = this.applyDocumentEdits(edits);
-        // Stryker disable next-line CallExpression: as in typeWithAutoClose, surrounding with
-        // single-line tokens doesn't change the line count, fold bounds have nowhere to move
+        // Stryker disable next-line CallExpression: surrounding with single-line tokens
+        // doesn't change the line count, fold bounds have nowhere to move
         this.adjustFoldingRegionsForEdits(edits);
 
         // Tokens are single-line: drift is column-only, the shift accumulates per line in document order.
@@ -1347,20 +1340,43 @@ export class EditorViewState {
     public insertNewLine(
         language: IResolvedLanguageConfiguration = EMPTY_LANGUAGE_CONFIGURATION,
     ): IUndoElement | undefined {
+        const config = this.typeConfiguration(language);
+        return this.applyCursorEdits((model, ranges) => ranges.map((range) => planEnter(config, model, range)));
+    }
+
+    /**
+     * Types `char` where it moves the line to another indentation by the rules of the language (Lua `end`), with
+     * `close` after the cursor. `undefined`: it moves nothing, or not at every cursor, and nothing is typed.
+     */
+    public typeWithAutoIndent(
+        char: string,
+        close: string,
+        language: IResolvedLanguageConfiguration,
+    ): IUndoElement | undefined {
+        // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: the planner gives the same answer, only after preparing the model and tokenizing the line on every key
+        if (this.autoIndent < EditorAutoIndentStrategy.Full || language.indentationRules === undefined)
+            return undefined;
+        const config = this.typeConfiguration(language);
+        return this.applyCursorEdits((model, ranges) => planTypeWithAutoIndent(config, model, ranges, char, close));
+    }
+
+    private typeConfiguration(language: IResolvedLanguageConfiguration): ITypeConfiguration {
+        return { autoIndent: this.autoIndent, tabSize: this.tabSize, insertSpaces: this.insertSpaces, language };
+    }
+
+    /** An edit per selection, planned in document order; the cursor of each goes where its edit says. */
+    private applyCursorEdits(
+        planEdits: (model: ITextModel, ranges: readonly IRange[]) => readonly ICursorEdit[] | null,
+    ): IUndoElement | undefined {
         if (this.readOnly) return undefined;
+        const model = this.tokenStore?.textModel ?? createTextModel(this.document, undefined);
+        const planned = planEdits(model, this.sortedSelections().map(selectionToRange));
+        if (planned === null) return undefined;
         const beforeSelections = this.cloneSelections();
         const versionBefore = this.document.versionId;
-        const config = {
-            autoIndent: this.autoIndent,
-            tabSize: this.tabSize,
-            insertSpaces: this.insertSpaces,
-            language,
-        };
-        const model = this.tokenStore?.textModel ?? createTextModel(this.document, undefined);
-        const plans: IEnterEdit[] = [];
-        for (const sel of this.sortedSelections()) {
-            const plan = planEnter(config, model, selectionToRange(sel));
-            // In the leading whitespace an edit takes the rest of it along: a second cursor there is dropped, as
+        const plans: ICursorEdit[] = [];
+        for (const plan of planned) {
+            // An edit may take the leading whitespace of its line along: a second cursor there is dropped, as
             // upstream drops a cursor whose edit overlaps another one's.
             const previous = plans.at(-1);
             if (previous !== undefined && comparePositions(plan.range.start, previous.range.end) < 0) continue;

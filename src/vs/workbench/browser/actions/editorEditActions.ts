@@ -156,7 +156,7 @@ export const indentLinesAction: CommandAction = {
 
 /**
  * Upstream `ReindentSelectedLinesAction`. Its edits come from the language's `indentationRules`, which so far
- * only Enter honors (docs/TODO/Extensions.md): the command changes nothing, as upstream without the rules. vim runs
+ * only Enter and typing honor (docs/TODO/Extensions.md): the command changes nothing, as upstream without the rules. vim runs
  * it for `cc`/`S` with `vim.autoindent`.
  */
 export const reindentSelectedLinesAction: CommandAction = {
