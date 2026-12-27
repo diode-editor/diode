@@ -1,12 +1,12 @@
 import { groupAdjacentBy } from "../../../../base/common/arrays.ts";
 import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { splitLines } from "../../../../base/common/strings.ts";
+import { getLeadingWhitespace } from "../../../../base/common/strings.ts";
 import { comparePositions, type IPosition, positionsEqual } from "../../../common/core/iPosition.ts";
 import { type IRange, rangeContainsRange } from "../../../common/core/iRange.ts";
 import { createSelection, type ISelection, selectionToRange } from "../../../common/core/iSelection.ts";
 import { createTextEdit, type ITextEdit } from "../../../common/core/iTextEdit.ts";
 import { countEOL } from "../../../common/core/misc/eolCounter.ts";
-import { getLeadingWhitespace } from "../../../common/languages/autoIndent.ts";
 import type { ITextDocument } from "../../../common/model/iTextDocument.ts";
 import { TrackedRangeStickiness } from "../../../common/model/trackedDecorations.ts";
 

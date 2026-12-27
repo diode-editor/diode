@@ -5,10 +5,10 @@ export interface ILanguageConfiguration {
     readonly autoCloseBefore?: string;
     readonly surroundingPairs?: readonly (CharacterPair | ISurroundingPair)[];
     readonly onEnterRules?: readonly IOnEnterRule[];
-    // Not honored yet: `resolveLanguageConfiguration` drops the sections below.
     readonly colorizedBracketPairs?: readonly CharacterPair[];
     readonly wordPattern?: string | IRegExpDefinition;
     readonly indentationRules?: IIndentationRules;
+    /** Not honored yet: `resolveLanguageConfiguration` drops it. */
     readonly folding?: IFoldingRules;
 }
 

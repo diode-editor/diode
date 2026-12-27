@@ -1,8 +1,8 @@
+import { getLeadingWhitespace } from "../../../base/common/strings.ts";
 import { overrideCursorChangeSource } from "../../../editor/common/core/cursorChangeSource.ts";
 import { createRange } from "../../../editor/common/core/iRange.ts";
 import { createCursorSelection } from "../../../editor/common/core/iSelection.ts";
 import { createTextEdit } from "../../../editor/common/core/iTextEdit.ts";
-import { getLeadingWhitespace } from "../../../editor/common/languages/autoIndent.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import type { ServiceAccessor } from "../../../platform/instantiation/common/diContainer.ts";

@@ -3,6 +3,7 @@ import type {
     CharacterPair,
     IAutoClosingPair,
     ICommentRule,
+    IIndentationRules,
     ILanguageConfiguration,
     IOnEnterAction,
     IOnEnterRule,
@@ -19,11 +20,46 @@ export interface IResolvedAutoClosingPair {
     readonly notIn: readonly AutoClosingNotIn[];
 }
 
-export interface IResolvedOnEnterRule {
+// The names and shapes below are upstream's: the vendored auto-indent imports them from here.
+export type { CharacterPair };
+
+export enum IndentAction {
+    /** Insert new line and copy the previous line's indentation. */
+    None = 0,
+    /** Insert new line and indent once (relative to the previous line's indentation). */
+    Indent = 1,
+    /** Insert two new lines: the first one indented which will hold the cursor, the second one at the same indentation. */
+    IndentOutdent = 2,
+    /** Insert new line and outdent once (relative to the previous line's indentation). */
+    Outdent = 3,
+}
+
+export interface EnterAction {
+    readonly indentAction: IndentAction;
+    readonly appendText?: string;
+    readonly removeText?: number;
+}
+
+/** {@link EnterAction} with the indentation of the line it applies to. */
+export interface CompleteEnterAction {
+    readonly indentAction: IndentAction;
+    readonly appendText: string;
+    readonly removeText: number;
+    readonly indentation: string;
+}
+
+export interface OnEnterRule {
     readonly beforeText: RegExp;
-    readonly afterText: RegExp | undefined;
-    readonly previousLineText: RegExp | undefined;
-    readonly action: IOnEnterAction;
+    readonly afterText?: RegExp;
+    readonly previousLineText?: RegExp;
+    readonly action: EnterAction;
+}
+
+export interface IndentationRule {
+    readonly increaseIndentPattern: RegExp;
+    readonly decreaseIndentPattern: RegExp;
+    readonly indentNextLinePattern?: RegExp;
+    readonly unIndentedLinePattern?: RegExp;
 }
 
 /** Like VS Code `ICommentsConfiguration`: both forms of `lineComment` come down to the token and a flag. */
@@ -36,22 +72,28 @@ export interface IResolvedCommentRule {
 /** Like VS Code `ResolvedLanguageConfiguration`: encodings and section inheritance are resolved. */
 export interface IResolvedLanguageConfiguration {
     readonly comments: IResolvedCommentRule | undefined;
-    readonly brackets: readonly CharacterPair[];
+    /** `undefined`: the language names none; Enter falls back to upstream's default pairs. */
+    readonly brackets: readonly CharacterPair[] | undefined;
+    /** Count as brackets where strings and comments are cleared of them before the indentation rules look. */
+    readonly colorizedBracketPairs: readonly CharacterPair[];
     readonly autoClosingPairs: readonly IResolvedAutoClosingPair[];
     readonly surroundingPairs: readonly CharacterPair[];
     readonly autoCloseBefore: string;
-    readonly onEnterRules: readonly IResolvedOnEnterRule[];
+    readonly onEnterRules: readonly OnEnterRule[];
+    readonly indentationRules: IndentationRule | undefined;
     /** `undefined`: the language has none, upstream's `getWordDefinition` falls back to the default. */
     readonly wordPattern: RegExp | undefined;
 }
 
 export const EMPTY_LANGUAGE_CONFIGURATION: IResolvedLanguageConfiguration = {
     comments: undefined,
-    brackets: [],
+    brackets: undefined,
+    colorizedBracketPairs: [],
     autoClosingPairs: [],
     surroundingPairs: [],
     autoCloseBefore: DEFAULT_AUTO_CLOSE_BEFORE,
     onEnterRules: [],
+    indentationRules: undefined,
     wordPattern: undefined,
 };
 
@@ -104,12 +146,12 @@ function mapSection<T, R>(value: readonly T[] | undefined, convert: (entry: T) =
 export function resolveLanguageConfiguration(raw: ILanguageConfiguration): IResolvedLanguageConfiguration {
     const comments = resolveComments(raw.comments);
 
-    const brackets = mapSection(raw.brackets, toCharacterPair);
+    const brackets = isArrayOf(raw.brackets) ? mapSection(raw.brackets, toCharacterPair) : undefined;
 
     const autoClosingPairs =
         raw.autoClosingPairs !== undefined
             ? mapSection(raw.autoClosingPairs, toAutoClosingPair)
-            : brackets.map((pair) => ({ open: pair[0], close: pair[1], notIn: [] as const }));
+            : (brackets ?? []).map((pair) => ({ open: pair[0], close: pair[1], notIn: [] as const }));
 
     const surroundingPairs =
         raw.surroundingPairs !== undefined
@@ -122,7 +164,30 @@ export function resolveLanguageConfiguration(raw: ILanguageConfiguration): IReso
 
     const wordPattern = toRegExp(raw.wordPattern);
 
-    return { comments, brackets, autoClosingPairs, surroundingPairs, autoCloseBefore, onEnterRules, wordPattern };
+    return {
+        comments,
+        brackets,
+        colorizedBracketPairs: mapSection(raw.colorizedBracketPairs, toCharacterPair),
+        autoClosingPairs,
+        surroundingPairs,
+        autoCloseBefore,
+        onEnterRules,
+        indentationRules: resolveIndentationRules(raw.indentationRules),
+        wordPattern,
+    };
+}
+
+/** As upstream `_mapIndentationRules`: without either of the two required patterns there are no rules. */
+function resolveIndentationRules(raw: IIndentationRules | null | undefined): IndentationRule | undefined {
+    const increaseIndentPattern = toRegExp(raw?.increaseIndentPattern);
+    const decreaseIndentPattern = toRegExp(raw?.decreaseIndentPattern);
+    if (increaseIndentPattern === undefined || decreaseIndentPattern === undefined) return undefined;
+    return {
+        increaseIndentPattern,
+        decreaseIndentPattern,
+        indentNextLinePattern: toRegExp(raw?.indentNextLinePattern),
+        unIndentedLinePattern: toRegExp(raw?.unIndentedLinePattern),
+    };
 }
 
 function toRegExp(value: string | IRegExpDefinition | null | undefined): RegExp | undefined {
@@ -137,12 +202,20 @@ function toRegExp(value: string | IRegExpDefinition | null | undefined): RegExp 
     // Stryker restore BlockStatement
 }
 
+const INDENT_ACTIONS = new Map<unknown, IndentAction>([
+    ["none", IndentAction.None],
+    ["indent", IndentAction.Indent],
+    ["indentOutdent", IndentAction.IndentOutdent],
+    ["outdent", IndentAction.Outdent],
+]);
+
 /** As upstream `_extractValidOnEnterRules`: a broken `beforeText` or `indent` drops the rule, a broken optional regex only itself. */
-function toOnEnterRule(rule: IOnEnterRule | null): IResolvedOnEnterRule | undefined {
+function toOnEnterRule(rule: IOnEnterRule | null): OnEnterRule | undefined {
     if (rule === null) return undefined;
     const action = rule.action as IOnEnterAction | null | undefined;
     if (typeof action !== "object" || action === null) return undefined;
-    if (!["none", "indent", "indentOutdent", "outdent"].includes(action.indent)) return undefined;
+    const indentAction = INDENT_ACTIONS.get(action.indent);
+    if (indentAction === undefined) return undefined;
     const beforeText = toRegExp(rule.beforeText);
     if (beforeText === undefined) return undefined;
     return {
@@ -150,7 +223,7 @@ function toOnEnterRule(rule: IOnEnterRule | null): IResolvedOnEnterRule | undefi
         afterText: toRegExp(rule.afterText),
         previousLineText: toRegExp(rule.previousLineText),
         action: {
-            indent: action.indent,
+            indentAction,
             ...(typeof action.appendText === "string" ? { appendText: action.appendText } : {}),
             ...(typeof action.removeText === "number" ? { removeText: action.removeText } : {}),
         },

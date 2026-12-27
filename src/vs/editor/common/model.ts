@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 //@diode:shim microsoft/vscode@1.127.0 src/vs/editor/common/model.ts
-// Narrow extraction: `ITextModel` for model/textModelTokens.ts (adapter:
-// tokens/documentTokenStore.ts) and the buffer contract for pieceTreeTextBuffer/*,
+// Narrow extraction: `ITextModel` for model/textModelTokens.ts and the auto-indent of languages/ (adapter:
+// model/textModelAdapter.ts) and the buffer contract for pieceTreeTextBuffer/*,
 // verbatim from upstream. Coordinates are 1-based; ±1 only in adapters (docs/arch/Editor.md).
 
 import type { Event } from "../../base/common/event.ts";
@@ -16,12 +16,25 @@ import type { Range } from "./core/range.ts";
 import type { TextChange } from "./core/textChange.ts";
 import type { WordCharacterClassifier } from "./core/wordCharacterClassifier.ts";
 import type { IModelContentChange } from "./model/mirrorTextModel.ts";
+import type { LineTokens } from "./tokens/lineTokens.ts";
+
+export interface ITokenizationTextModelPart {
+    getLanguageId(): string;
+    getLanguageIdAtPosition(lineNumber: number, column: number): string;
+    isCheapToTokenize(lineNumber: number): boolean;
+    forceTokenization(lineNumber: number): void;
+    /** The line must be tokenized, see `forceTokenization`. */
+    getLineTokens(lineNumber: number): LineTokens;
+}
 
 export interface ITextModel {
+    readonly tokenization: ITokenizationTextModelPart;
     getLanguageId(): string;
+    getLanguageIdAtPosition(lineNumber: number, column: number): string;
     getLineCount(): number;
     getLineContent(lineNumber: number): string;
     getLineLength(lineNumber: number): number;
+    getLineMaxColumn(lineNumber: number): number;
     /** 0 when the line is empty or whitespace only. */
     getLineFirstNonWhitespaceColumn(lineNumber: number): number;
     isAttachedToEditor(): boolean;

@@ -12,7 +12,7 @@ describe("EditorViewState.insertNewLine — onEnterRules", () => {
     }
 
     it("the rule sees the previous line, the text before the cursor and the text after it", () => {
-        const rules = resolveLanguageConfiguration({
+        const language = resolveLanguageConfiguration({
             onEnterRules: [
                 {
                     beforeText: "^b$",
@@ -21,14 +21,14 @@ describe("EditorViewState.insertNewLine — onEnterRules", () => {
                     action: { indent: "none", appendText: "!" },
                 },
             ],
-        }).onEnterRules;
+        });
         const view = state("a\nbc");
-        view.insertNewLine(rules);
+        view.insertNewLine(language);
         expect(view.document.getText()).toBe("a\nb\n!c");
     });
 
     it("the text after a multiline selection comes from its last line; the first line has no previous one", () => {
-        const rules = resolveLanguageConfiguration({
+        const language = resolveLanguageConfiguration({
             onEnterRules: [
                 {
                     beforeText: "^a$",
@@ -37,18 +37,18 @@ describe("EditorViewState.insertNewLine — onEnterRules", () => {
                     action: { indent: "none", appendText: "!" },
                 },
             ],
-        }).onEnterRules;
+        });
         const view = state("ab\nyz", createSelection(0, 1, 1, 1));
-        view.insertNewLine(rules);
+        view.insertNewLine(language);
         expect(view.document.getText()).toBe("a\n!z");
     });
 
     it("the cursor lands after the appended text", () => {
-        const rules = resolveLanguageConfiguration({
+        const language = resolveLanguageConfiguration({
             onEnterRules: [{ beforeText: "^//", action: { indent: "none", appendText: "// " } }],
-        }).onEnterRules;
+        });
         const view = state("// a", createCursorSelection(0, 4));
-        view.insertNewLine(rules);
+        view.insertNewLine(language);
         expect(view.selections[0].active).toEqual({ line: 1, character: 3 });
     });
 });

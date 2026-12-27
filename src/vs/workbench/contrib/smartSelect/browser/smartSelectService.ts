@@ -68,7 +68,7 @@ export class SmartSelectService {
                 uri: editor.uri.toString(),
                 positions,
                 providers: this.languageFeatures.selectionRangeProvider.ordered(editor),
-                brackets,
+                brackets: brackets ?? [],
                 isCodeAt: tokenCodeAt(viewState.tokenStore, positions),
                 options: this.options(editor),
             },

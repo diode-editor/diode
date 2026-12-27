@@ -1,7 +1,7 @@
+import { getLeadingWhitespace } from "../../../base/common/strings.ts";
 import type { ISelection } from "../../common/core/iSelection.ts";
 import { createSelection, selectionToRange } from "../../common/core/iSelection.ts";
 import type { ITextEdit } from "../../common/core/iTextEdit.ts";
-import { getLeadingWhitespace } from "../../common/languages/autoIndent.ts";
 import type { IResolvedCommentRule } from "../../common/languages/languageConfiguration.ts";
 import type { IUndoElement } from "../../common/model/iUndoElement.ts";
 import type { EditorViewState } from "../../common/viewModel/editorViewState.ts";

@@ -85,6 +85,10 @@ describe("languages.setLanguageConfiguration", () => {
                                 action: { indent: "none", appendText: "// " },
                             },
                         ],
+                        indentationRules: {
+                            increaseIndentPattern: { pattern: "{$", flags: "" },
+                            decreaseIndentPattern: { pattern: "^}", flags: "" },
+                        },
                     },
                 },
             },
@@ -130,6 +134,29 @@ describe("languages.setLanguageConfiguration", () => {
         });
         expect(sent().map((n) => (n.params as { configuration: unknown }).configuration)).toStrictEqual([
             { onEnterRules: [{ beforeText: { pattern: "a", flags: "" }, action: { indent: "none" } }] },
+        ]);
+    });
+
+    it("[api:LanguageConfiguration.indentationRules] every pattern goes with its flags, an unset one is not sent", () => {
+        const { setLanguageConfiguration, sent } = setup();
+        const required = { increaseIndentPattern: /a/i, decreaseIndentPattern: /b/ };
+        setLanguageConfiguration("go", { indentationRules: required });
+        setLanguageConfiguration("go", {
+            indentationRules: { ...required, indentNextLinePattern: /c/g, unIndentedLinePattern: /d/ },
+        });
+        const wire = {
+            increaseIndentPattern: { pattern: "a", flags: "i" },
+            decreaseIndentPattern: { pattern: "b", flags: "" },
+        };
+        expect(sent().map((n) => (n.params as { configuration: unknown }).configuration)).toStrictEqual([
+            { indentationRules: wire },
+            {
+                indentationRules: {
+                    ...wire,
+                    indentNextLinePattern: { pattern: "c", flags: "g" },
+                    unIndentedLinePattern: { pattern: "d", flags: "" },
+                },
+            },
         ]);
     });
 
