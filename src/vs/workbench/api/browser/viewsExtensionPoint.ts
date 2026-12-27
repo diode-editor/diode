@@ -49,6 +49,9 @@ const COLLAPSED_CONTAINERS: ReadonlySet<string> = new Set(["explorer", "scm"]);
 /** After the owner's sections (upstream orders a foreign view by its `group` within the container). */
 const FOREIGN_VIEW_ORDER = 100;
 
+/** Upstream `InitialVisibility`. */
+const INITIAL_VISIBILITIES: readonly unknown[] = ["visible", "hidden", "collapsed"];
+
 const CONTAINER_ID_PATTERN = /^[a-z0-9_-]+$/i;
 
 /** The slice of `ContextKeyService` a view's `when` needs. */
@@ -77,8 +80,8 @@ export interface IExtensionViewsHost {
  * disappears with it, as upstream.
  *
  * Deviations: webview views are not registered (a terminal can't draw them; their `.focus` explains it in
- * a toast), so a container of only webviews stays empty and hidden, as upstream hides an empty one;
- * `visibility: hidden` is not applied yet. The extension set is fixed for the window, so containers are
+ * a toast), so a container of only webviews stays empty and hidden, as upstream hides an empty one.
+ * The extension set is fixed for the window, so containers are
  * never unregistered; the returned disposable drops the commands and the `when` tracking.
  */
 export function registerExtensionViews(extensions: readonly IExtension[], host: IExtensionViewsHost): IDisposable {
@@ -217,6 +220,12 @@ function registerViews(
             host.logger?.error(`${extension.id}: views.${key}: property \`id\` is mandatory and must be a string`);
             continue;
         }
+        if (views.some((view) => view.visibility && !INITIAL_VISIBILITIES.includes(view.visibility))) {
+            host.logger?.error(
+                `${extension.id}: views.${key}: property \`visibility\` can be omitted or must be one of ${INITIAL_VISIBILITIES.join(", ")}`,
+            );
+            continue;
+        }
         const containerId = resolveContainer(key, host.views);
         if (containerId === null) {
             host.logger?.warn(
@@ -251,6 +260,7 @@ function registerViews(
                 // Empty until the extension registers its tree (`ExtensionTreeViewsAdapter`), as upstream.
                 body: null,
                 collapsed: COLLAPSED_CONTAINERS.has(target) || view.visibility === "collapsed",
+                hideByDefault: view.visibility === "hidden",
                 canMoveView: true,
                 focus: () => {
                     host.views.focusViewHeader(id);

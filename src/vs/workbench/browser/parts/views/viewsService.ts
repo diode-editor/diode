@@ -215,6 +215,7 @@ interface ContainerEntry {
     /** Container created by moving a view (`workbench.views.service.<location>.<uuid>`). */
     generated: boolean;
     readonly views: ViewRecord[];
+    /** The choice (the user's or the default); what is on screen is {@link visibleViews}. */
     readonly hidden: Set<string>;
     paneView: PaneViewElement | null;
     header: ViewContainerHeaderElement | null;
@@ -378,7 +379,7 @@ export class ViewsService implements IContextKeyContributor {
             entry.views.splice(existing, 1);
         }
         const detached = this.detached.get(descriptor.id);
-        entry.views.push({
+        const record: ViewRecord = {
             id: descriptor.id,
             containerId: previous?.record.containerId ?? descriptor.containerId,
             defaultContainerId: descriptor.containerId,
@@ -400,12 +401,13 @@ export class ViewsService implements IContextKeyContributor {
             titleWidget: null,
             spinner: null,
             placeholderView: null,
-        });
+        };
+        entry.views.push(record);
         entry.views.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-        // A first registration only: re-registering keeps whatever the user chose since. The stored
-        // choice is applied by restoreViewsState.
-        if (previous === undefined && descriptor.hideByDefault === true) {
-            entry.hidden.add(descriptor.id);
+        // A first registration only: re-registering keeps whatever the user chose since. Before the containers
+        // are built the window's store may not be open yet: restoreContainerState applies it then.
+        if (previous === undefined) {
+            this.restoreViewVisibility(entry, record, this.customizationsApplied ? this.storedState(entry) : undefined);
         }
         // A view registered after moves are restored goes where it was moved last time.
         // Stryker disable next-line ConditionalExpression,LogicalOperator: a re-registered view or one registered before the restore would land in the same place — the moves store already matches the current location, and the restore places early views itself
@@ -477,7 +479,7 @@ export class ViewsService implements IContextKeyContributor {
         record.titleOverride = title;
         record.title = nextTitle;
         record.description = description;
-        if (entry.paneView === null || entry.hidden.has(viewId)) return;
+        if (entry.paneView === null || isHidden(entry, viewId)) return;
         this.rebuildPanes(entry);
     }
 
@@ -496,7 +498,7 @@ export class ViewsService implements IContextKeyContributor {
         const { entry, record } = this.recordOrThrow(viewId);
         if (record.titleWidget === widget) return;
         record.titleWidget = widget;
-        if (entry.paneView === null || entry.hidden.has(viewId)) return;
+        if (entry.paneView === null || isHidden(entry, viewId)) return;
         this.refreshContainerTitleActions(entry);
     }
 
@@ -523,7 +525,7 @@ export class ViewsService implements IContextKeyContributor {
         // Stryker disable next-line ConditionalExpression: the recompute is idempotent, so an extra call shows only in cost; skipping a needed one is covered by the test for the strip appearing and disappearing
         const appeared = (record.spinner === null) !== (frame === null);
         record.spinner = frame;
-        if (entry.paneView === null || entry.hidden.has(viewId)) return;
+        if (entry.paneView === null || isHidden(entry, viewId)) return;
         this.applySpinner(entry, record);
         // Stryker disable next-line ConditionalExpression,LogicalOperator: same reason as the line above — an extra recompute is unobservable
         if (appeared && this.isTabbed(entry)) this.refreshContainerTitleActions(entry);
@@ -536,7 +538,7 @@ export class ViewsService implements IContextKeyContributor {
     public setViewContentBounds(viewId: string, bounds: IPaneContentBounds): void {
         const { entry, record } = this.recordOrThrow(viewId);
         record.contentBounds = bounds;
-        if (entry.paneView === null || entry.hidden.has(viewId)) return;
+        if (entry.paneView === null || isHidden(entry, viewId)) return;
         entry.paneView.setPaneContentBounds(viewId, bounds);
     }
 
@@ -549,20 +551,20 @@ export class ViewsService implements IContextKeyContributor {
         return entry.views.map((v) => ({
             id: v.id,
             title: v.title,
-            visible: !entry.hidden.has(v.id),
+            visible: !isHidden(entry, v.id),
             canToggleVisibility: v.canToggleVisibility,
         }));
     }
 
     public isViewVisible(viewId: string): boolean {
         const { entry } = this.recordOrThrow(viewId);
-        return !entry.hidden.has(viewId);
+        return !isHidden(entry, viewId);
     }
 
     /** The container is built and the section is neither hidden nor collapsed; a merged section is always expanded. */
     public isViewExpanded(viewId: string): boolean {
         const { entry } = this.recordOrThrow(viewId);
-        if (entry.paneView === null || entry.hidden.has(viewId)) return false;
+        if (entry.paneView === null || isHidden(entry, viewId)) return false;
         return !entry.paneView.isCollapsed(viewId);
     }
 
@@ -585,8 +587,11 @@ export class ViewsService implements IContextKeyContributor {
     public setViewVisible(viewId: string, visible: boolean): void {
         const { entry, record } = this.recordOrThrow(viewId);
         if (!record.canToggleVisibility) return;
-        if (entry.hidden.has(viewId) === !visible) return;
-        if (!visible && this.visibleViews(entry).length <= 1) return;
+        const shown = visibleViews(entry);
+        // The user is choosing sections: the one shown for want of others stays next to the new one.
+        if (visible) for (const view of shown) entry.hidden.delete(view.id);
+        if (shown.includes(record) === visible) return;
+        if (!visible && shown.length <= 1) return;
         if (visible) {
             entry.hidden.delete(viewId);
         } else {
@@ -758,26 +763,12 @@ export class ViewsService implements IContextKeyContributor {
 
     private restoreContainerState(entry: ContainerEntry): void {
         const paneView = entry.paneView;
-        const state =
-            entry.descriptor === null ? undefined : this.stateService.get(SIDEBAR_VIEWS_STATE)[entry.descriptor.id];
+        const state = this.storedState(entry);
         if (paneView === null || state === undefined) return;
         // Apply hidden state before weights: it rebuilds the sections, and
         // the only section left visible becomes merged.
-        // Stryker disable next-line ArrayDeclaration: an unknown id in the hidden list is skipped below — a junk element is unobservable
-        const hidden = state.hidden ?? [];
         entry.hidden.clear();
-        for (const viewId of hidden) {
-            const record = entry.views.find((v) => v.id === viewId);
-            if (record?.canToggleVisibility === true) entry.hidden.add(viewId);
-        }
-        // A hidden-by-default section the store never saw shown stays hidden (older stores have no list).
-        // Stryker disable next-line ArrayDeclaration: no view has the id a non-empty fallback would bring
-        const shown = state.visible ?? [];
-        for (const record of entry.views) {
-            if (record.hideByDefault && record.canToggleVisibility && !shown.includes(record.id)) {
-                entry.hidden.add(record.id);
-            }
-        }
+        for (const record of entry.views) this.restoreViewVisibility(entry, record, state);
         this.rebuildPanes(entry);
         paneView.setWeights(state.weights);
         for (const paneId of paneView.getPaneIds()) {
@@ -788,6 +779,26 @@ export class ViewsService implements IContextKeyContributor {
         // The programmatic `setCollapsed` path doesn't call `onDidChangeState`,
         // so we notify subscribers about the restored collapsed state ourselves.
         this.syncExpanded(entry);
+    }
+
+    private storedState(entry: ContainerEntry): IViewContainerViewsState | undefined {
+        return entry.descriptor === null ? undefined : this.stateService.get(SIDEBAR_VIEWS_STATE)[entry.descriptor.id];
+    }
+
+    /**
+     * The stored choice, else the default. A view away from its default container was put there by the
+     * user, so `hideByDefault` no longer applies to it.
+     */
+    private restoreViewVisibility(
+        entry: ContainerEntry,
+        record: ViewRecord,
+        state: IViewContainerViewsState | undefined,
+    ): void {
+        if (!record.canToggleVisibility) return;
+        const hiddenByDefault = record.hideByDefault && record.containerId === record.defaultContainerId;
+        if (state?.hidden?.includes(record.id) === true || (hiddenByDefault && !state?.visible?.includes(record.id))) {
+            entry.hidden.add(record.id);
+        }
     }
 
     public getViewContainerLocation(containerId: string): ViewContainerLocation | null {
@@ -939,7 +950,7 @@ export class ViewsService implements IContextKeyContributor {
      */
     public isViewShown(viewId: string): boolean {
         const found = this.findRecord(viewId);
-        if (found?.entry.view == null || found.entry.hidden.has(viewId)) return false;
+        if (found?.entry.view == null || isHidden(found.entry, viewId)) return false;
         const containerId = found.record.containerId;
         if (!this.isTabbed(found.entry)) return this.sidebarService.isViewletVisible(containerId);
         const part = this.partOf(found.entry);
@@ -972,7 +983,7 @@ export class ViewsService implements IContextKeyContributor {
         const entry = this.containers.get(containerId);
         if (entry?.view == null) return;
         for (const record of entry.views) {
-            if (!entry.hidden.has(record.id)) emitter.fire(record.id);
+            if (!isHidden(entry, record.id)) emitter.fire(record.id);
         }
     }
 
@@ -1207,6 +1218,7 @@ export class ViewsService implements IContextKeyContributor {
         // Stryker disable next-line ConditionalExpression: the store holds only views outside their own container, while a new view is in its own — "→ true" would move the record to the same place
         if (found.entry !== target) {
             this.moveRecord(found, target);
+            this.restoreViewVisibility(target, found.record, this.storedState(target));
             this.syncPresence(found.entry);
         }
         this.syncPresence(target);
@@ -1226,8 +1238,8 @@ export class ViewsService implements IContextKeyContributor {
         const entry = this.containerOrThrow(containerId);
         const paneView = entry.paneView;
         if (paneView === null) return;
-        // A built container always has a visible section (ensureVisibleView).
-        const visible = this.visibleViews(entry);
+        // A built container always has a visible section (visibleViews).
+        const visible = visibleViews(entry);
         const target = visible.find((v) => !paneView.isCollapsed(v.id)) ?? visible[0];
         // If the empty state is on screen, focus goes there: the way out of "no folder opened"
         // is a single Enter on the welcome button, not Tabbing out of an invisible input.
@@ -1239,7 +1251,7 @@ export class ViewsService implements IContextKeyContributor {
     /** For a view without a body of its own (an extension view's placeholder): focus lands on its header. */
     public focusViewHeader(viewId: string): void {
         const found = this.findRecord(viewId);
-        if (found?.entry.paneView == null || found.entry.hidden.has(viewId)) return;
+        if (found?.entry.paneView == null || isHidden(found.entry, viewId)) return;
         found.entry.paneView.focusPane(viewId);
     }
 
@@ -1307,7 +1319,7 @@ export class ViewsService implements IContextKeyContributor {
             type: "submenu",
             label: VIEWS_SUBMENU_LABEL,
             entries: entry.views.map((record) => {
-                const visible = !entry.hidden.has(record.id);
+                const visible = !isHidden(entry, record.id);
                 return {
                     label: record.title,
                     id: record.id,
@@ -1327,7 +1339,7 @@ export class ViewsService implements IContextKeyContributor {
     private headerTargetView(entry: ContainerEntry): string | null {
         if (!this.isTabbed(entry) || !this.isMerged(entry)) return null;
         // Merged means exactly one visible section, so index 0 exists.
-        return this.visibleViews(entry)[0].id;
+        return visibleViews(entry)[0].id;
     }
 
     private titleGroups(entry: ContainerEntry): IMenuEntryGroup[] {
@@ -1395,7 +1407,7 @@ export class ViewsService implements IContextKeyContributor {
         entry.titleActionsStale = !shown;
         const paneView = attached(entry).paneView;
         const headerViewId = this.headerTargetView(entry);
-        for (const record of this.visibleViews(entry)) {
+        for (const record of visibleViews(entry)) {
             if (shown) {
                 paneView.setPaneActions(record.id, inlineActions(this.viewTitleGroups(record.id)));
                 // A "⋯" that opens nothing looks broken (Explorer had this).
@@ -1503,13 +1515,9 @@ export class ViewsService implements IContextKeyContributor {
         return entry;
     }
 
-    private visibleViews(entry: ContainerEntry): ViewRecord[] {
-        return entry.views.filter((v) => !entry.hidden.has(v.id));
-    }
-
     /** Exactly one visible section — the container and section headers merge. */
     private isMerged(entry: ContainerEntry): boolean {
-        return this.visibleViews(entry).length === 1;
+        return visibleViews(entry).length === 1;
     }
 
     /** A tab in a part's tab bar (panel or auxiliary bar), not a sidebar viewlet. */
@@ -1531,7 +1539,7 @@ export class ViewsService implements IContextKeyContributor {
     }
 
     private refreshPaneBody(entry: ContainerEntry, record: ViewRecord): void {
-        if (entry.paneView === null || entry.hidden.has(record.id)) return;
+        if (entry.paneView === null || isHidden(entry, record.id)) return;
         entry.paneView.setPaneBody(record.id, this.bodyOf(record));
     }
 
@@ -1560,7 +1568,7 @@ export class ViewsService implements IContextKeyContributor {
             const paneView = entry.paneView;
             if (paneView === null) continue;
             for (const record of entry.views) {
-                if (!record.requiresWorkspaceFolder || entry.hidden.has(record.id)) continue;
+                if (!record.requiresWorkspaceFolder || isHidden(entry, record.id)) continue;
                 paneView.setPaneBody(record.id, this.bodyOf(record));
             }
         }
@@ -1569,14 +1577,13 @@ export class ViewsService implements IContextKeyContributor {
     /** Collapsed state and weights survive the rebuild, otherwise showing a hidden section would reset the layout. */
     private rebuildPanes(entry: ContainerEntry): void {
         const paneView = attached(entry).paneView;
-        ensureVisibleView(entry);
         // A section not yet in the container gets the descriptor default.
         const previous = new Map(paneView.getPaneIds().map((id) => [id, paneView.isCollapsed(id)]));
         const weights = paneView.getWeights();
         for (const paneId of [...paneView.getPaneIds()]) {
             paneView.removePane(paneId);
         }
-        const visible = this.visibleViews(entry);
+        const visible = visibleViews(entry);
         const merged = visible.length === 1;
         // In the panel a merged section's header is the tab itself, so it gets no row.
         const headerVisible = !(merged && this.isTabbed(entry));
@@ -1603,21 +1610,31 @@ export class ViewsService implements IContextKeyContributor {
         this.refreshContainerTitleActions(entry);
         this.syncContainerFrame(entry);
         this.syncExpanded(entry);
+        // A section that joined a container already on screen; a first build is announced by whoever shows it.
+        if (previous.size === 0) return;
+        for (const view of visible) {
+            if (!previous.has(view.id) && this.isViewShown(view.id)) this.onDidShowViewEmitter.fire(view.id);
+        }
     }
 
     private persistContainerState(containerId: string, entry: ContainerEntry): void {
         const paneView = attached(entry).paneView;
+        const stored = this.storedState(entry);
+        // A view that is not here now (its `when` is false) keeps its stored choice.
+        const absent = (ids: readonly string[] = []): string[] =>
+            ids.filter((id) => !entry.views.some((view) => view.id === id));
         // Only a hidden-by-default section needs its "shown" recorded; others are visible unless listed hidden.
-        const shown = this.visibleViews(entry)
-            .filter((view) => view.hideByDefault)
+        const shown = entry.views
+            .filter((view) => view.hideByDefault && !entry.hidden.has(view.id))
             .map((view) => view.id);
+        const visible = [...shown, ...absent(stored?.visible)];
         const state: IViewContainerViewsState = {
             // Write BOTH states, not just the collapsed ones: being expanded is also
             // the user's choice and must override the descriptor default.
             collapsed: Object.fromEntries(paneView.getPaneIds().map((id) => [id, paneView.isCollapsed(id)])),
             weights: paneView.getWeights(),
-            hidden: [...entry.hidden],
-            ...(shown.length > 0 ? { visible: shown } : {}),
+            hidden: [...entry.hidden, ...absent(stored?.hidden)],
+            ...(visible.length > 0 ? { visible } : {}),
         };
         this.stateService.store(SIDEBAR_VIEWS_STATE, {
             ...this.stateService.get(SIDEBAR_VIEWS_STATE),
@@ -1639,14 +1656,17 @@ type StoredCollapsed = IViewContainerViewsState["collapsed"];
 
 /**
  * A container never shows zero sections (see {@link ViewsService.setViewVisible}): a stale store, a
- * removed view or a hidden-by-default one registered alone may hide them all. The first section that is
- * not hidden by default comes back.
+ * removed view or hidden-by-default ones alone may hide them all. Then the first section that is not
+ * hidden by default stands in, until another one is there to show.
  */
-function ensureVisibleView(entry: ContainerEntry): void {
-    // Stryker disable next-line ConditionalExpression,LogicalOperator: defensive — a container without views is detached and never rebuilt
-    if (entry.views.length === 0 || entry.views.some((view) => !entry.hidden.has(view.id))) return;
-    const fallback = entry.views.find((view) => !view.hideByDefault) ?? entry.views[0];
-    entry.hidden.delete(fallback.id);
+function visibleViews(entry: ContainerEntry): ViewRecord[] {
+    const chosen = entry.views.filter((view) => !entry.hidden.has(view.id));
+    if (chosen.length > 0) return chosen;
+    return [...entry.views.filter((view) => !view.hideByDefault), ...entry.views].slice(0, 1);
+}
+
+function isHidden(entry: ContainerEntry, viewId: string): boolean {
+    return !visibleViews(entry).some((view) => view.id === viewId);
 }
 
 function isLegacyCollapsedList(stored: StoredCollapsed): stored is readonly string[] {

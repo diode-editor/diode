@@ -112,8 +112,7 @@
 - [x] `viewsContainers` (`activitybar`/`panel`/`secondarySidebar`) и `views` —
   `api/browser/viewsExtensionPoint.ts`: контейнеры, секции-заглушки, `when` вживую, `collapsed`,
   команда `workbench.view.extension.<id>`, `<view>.focus`, неявный `onView:<id>` и его активация.
-- [ ] `visibility: hidden` — вид скрыт до явного показа (нужен начальный «скрыт» без записи в
-  пользовательский выбор).
+- [x] `visibility: hidden` — вид скрыт до явного показа («⋯» → Views, `<view>.focus`), выбор хранится.
 - [x] `viewsWelcome` для видов расширений — `api/browser/viewsWelcomeExtensionPoint.ts` +
   `extensionViewWelcomes.ts`: текст со ссылками, кнопки, `when`/`default`/`enablement` вживую,
   `command:` с JSON-аргументами, `https:` наружу; потребитель — стоковый terraform (#823).

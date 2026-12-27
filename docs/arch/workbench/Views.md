@@ -305,8 +305,18 @@ layout'а находит их.
   эталона. Порядок — по манифесту в своём контейнере, после встроенных
   секций в чужом (у эталона — по `group`); в Explorer и Source Control
   чужие виды стартуют свёрнутыми (`showCollapsed`), `visibility: collapsed` —
-  тоже. Список с элементом без `id` отбрасывается целиком; дубль id и
+  тоже. `visibility: hidden` — `hideByDefault`: секции нет, пока её не включат в
+  «⋯» → Views или `<view>.focus`. Список с элементом без `id` или с неизвестным
+  `visibility` отбрасывается целиком (`isValidViewDescriptors`); дубль id и
   неизвестный `type` — ошибка в лог, вид пропускается.
+- **Выбор человека о секции** (показана/скрыта) живёт в `SIDEBAR_VIEWS_STATE`
+  контейнера и переживает снятие вида по `when` и перезапуск: `persistContainerState`
+  не выбрасывает id видов, которых сейчас нет, а `registerView` читает их выбор
+  (`restoreViewVisibility`). Вид, унесённый из своего контейнера, `hideByDefault`
+  не слушает. Все секции скрыты — показывается одна (`visibleViews`);
+  это не выбор человека: `entry.hidden` и хранилище держат её скрытой, и она уступает
+  место первой обычной секции. У эталона такого правила нет. Секция, появившаяся в
+  контейнере на экране, шлёт `onDidShowView` — отсюда её `onView:<id>`.
 - **Тело — дерево расширения**: до `createTreeView`/`registerTreeDataProvider`
   секция пустая (или welcome, см. ниже); регистрация
   ставит телом `ExtensionTreeView` (`api/browser/extensionTreeView.ts`: строка
@@ -387,7 +397,7 @@ layout'а находит их.
   (`activationEvents.ts`), `bindViewActivation` (проводка в
   `extensionHostModule`) активирует его на `onDidShowView` любого вида — как
   эталон; показ до регистрации расширений ждёт барьера `ExtensionService`.
-- Не поддержаны: `visibility: hidden`, `viewsWelcome` для встроенных видов
+- Не поддержаны: `viewsWelcome` для встроенных видов
   (`explorer`, `scm`, …), иконки `$(name)` в тексте welcome, иконки контейнеров и
   видов, `contextualTitle`, `initialSize`, `group` — [трекер](../../TODO/Extensions.md#ui-вклады-viewscontainers--views).
 
