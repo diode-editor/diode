@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type * as vscode from "vscode";
 
+import { MemFsProvider } from "../../../../TestUtils/memFsProviderFixture.ts";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
 import { DocumentRegistry, DocumentSyncTracker } from "./extHostDocuments.ts";
@@ -42,5 +43,19 @@ describe("WorkspaceNamespace — workspace.fs sends workspace.fs.activateProvide
 
         expect(new TextDecoder().decode(bytes)).toBe("A");
         expect(stub.requests).toEqual([{ method: "workspace.fs.activateProvider", params: { scheme: "memfs" } }]);
+    });
+});
+
+describe("WorkspaceNamespace — registerFileSystemProvider passes isCaseSensitive to workspace.fs [api:workspace.registerFileSystemProvider]", () => {
+    it.each([
+        { options: undefined, copied: undefined },
+        { options: { isCaseSensitive: true }, copied: "</a.txt>" },
+    ])("options $options: the target of a case-only copy is $copied", async ({ options, copied }) => {
+        const { workspace } = makeWorkspace();
+        const provider = new MemFsProvider().seed("/a.txt");
+        workspace.registerFileSystemProvider("memfs", provider, options);
+        const uri = (path: string) => Uri.parse(`memfs:${path}`) as unknown as vscode.Uri;
+        await Promise.resolve(workspace.fs.copy(uri("/a.txt"), uri("/A.txt"))).catch(() => undefined);
+        expect(provider.read("/A.txt")).toBe(copied);
     });
 });

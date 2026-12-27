@@ -816,7 +816,10 @@
   (`fileSystemNamespace.ts`) — роутер по схеме: `file` идёт на диск, прочие схемы — провайдеру
   расширения (`registerFileSystemProvider`), схема без провайдера получает
   `FileSystemError.Unavailable`; гейт схемы не декоративный — `fsPath` у `untitled:` отдаёт
-  относительный путь, и `writeFile` без него создавал бы файл в `$CWD`. `findFiles`
+  относительный путь, и `writeFile` без него создавал бы файл в `$CWD`. Пути провайдера без
+  `isCaseSensitive: true` сравниваются без регистра (`IFileSystemBackend.comparable`, как
+  `providerExtUri` эталона): `rename`/`copy` и ключ очереди записей; вкладки и документы ядра
+  регистр по-прежнему различают. `findFiles`
   (`api/node/ripgrepFindFiles.ts`) — `rg --files` на базу поиска, как `ripgrepFileSearch.ts` эталона:
   потолка каталогов нет, останавливают только `maxResults` и `CancellationToken` (rg убивается сразу;
   выход субпроцесса тоже убивает живые поиски). `.gitignore` не учитывается, симлинки — по

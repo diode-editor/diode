@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { MemFsProvider } from "../../../../TestUtils/memFsProviderFixture.ts";
+import { MemFsProvider, slowFirstWrite } from "../../../../TestUtils/memFsProviderFixture.ts";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
 import { createFileSystemNamespace, SubprocessFileSystemProviders } from "./fileSystemNamespace.ts";
@@ -85,22 +85,11 @@ describe("workspace.fs on an async provider", () => {
     });
 
     it("two unawaited writes keep call order even when the first one is slower", async () => {
-        const order: string[] = [];
-        const own = mem.writeFile.bind(mem);
-        let first = true;
-        mem.writeFile = async (uri, content, opts) => {
-            const label = new TextDecoder().decode(content);
-            if (first) {
-                first = false;
-                await new Promise((r) => setTimeout(r, 30));
-            }
-            order.push(label);
-            own(uri, content, opts);
-        };
+        const finished = slowFirstWrite(mem);
         const a = wfs.writeFile(m("/f.txt"), new TextEncoder().encode("one"));
         const b = wfs.writeFile(m("/f.txt"), new TextEncoder().encode("two"));
         await Promise.all([a, b]);
-        expect(order).toEqual(["one", "two"]);
+        expect(finished).toEqual(["one", "two"]);
         expect(mem.read("/f.txt")).toBe("two");
     });
 });

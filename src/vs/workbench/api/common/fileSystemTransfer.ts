@@ -12,6 +12,8 @@ import { FileSystemError, FileType, Uri } from "./vscodeTypes.ts";
  */
 export interface IFileSystemBackend {
     readonly writable: boolean;
+    /** The uri to compare by: two uris name one resource when these are equal (upstream `extUri.getComparisonKey`). */
+    comparable(uri: vscode.Uri): vscode.Uri;
     stat(uri: vscode.Uri): Promise<vscode.FileStat>;
     readFile(uri: vscode.Uri): Promise<Uint8Array>;
     readDirectory(uri: vscode.Uri): Promise<[string, vscode.FileType][]>;
@@ -43,6 +45,7 @@ function assertProviderHas(
 export function diskBackend(disk: IDiskFileSystem): IFileSystemBackend {
     return {
         writable: true,
+        comparable: (uri) => uri,
         stat: async (uri) => await disk.stat(uri),
         readFile: async (uri) => await disk.readFile(uri),
         readDirectory: async (uri) => await disk.readDirectory(uri),
@@ -58,9 +61,14 @@ export function diskBackend(disk: IDiskFileSystem): IFileSystemBackend {
     };
 }
 
-export function providerBackend(provider: vscode.FileSystemProvider, writable: boolean): IFileSystemBackend {
+/** Case-insensitive paths compare lowercased, as upstream `extUriIgnorePathCase`. */
+export function providerBackend(
+    provider: vscode.FileSystemProvider,
+    { writable, isCaseSensitive }: { readonly writable: boolean; readonly isCaseSensitive: boolean },
+): IFileSystemBackend {
     const backend: IFileSystemBackend = {
         writable,
+        comparable: (uri) => (isCaseSensitive ? uri : uri.with({ path: uri.path.toLowerCase() })),
         stat: async (uri) => await provider.stat(uri),
         readFile: async (uri) => await provider.readFile(uri),
         readDirectory: async (uri) => {
@@ -123,13 +131,22 @@ export async function mkdirp(backend: IFileSystemBackend, directory: vscode.Uri)
 }
 
 /**
- * `candidate` is a folder above `resource` (upstream `extUri.isEqualOrParent`; equal uris never get here,
- * `transfer` returns first). By path only, case-sensitive: `isCaseSensitive` is ignored (API-COVERAGE).
+ * `candidate` is a folder above `resource` (upstream `extUri.isEqualOrParent`; `transfer` handles equal uris
+ * itself). By path only; both uris are already `comparable`.
  */
 function isInside(resource: vscode.Uri, candidate: vscode.Uri): boolean {
     if (resource.authority !== candidate.authority) return false;
     const prefix = candidate.path.endsWith("/") ? candidate.path : `${candidate.path}/`;
     return resource.path.startsWith(prefix);
+}
+
+async function exists(backend: IFileSystemBackend, uri: vscode.Uri): Promise<boolean> {
+    try {
+        await backend.stat(uri);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -149,22 +166,25 @@ export async function transfer(
     const sameBackend = source.scheme === target.scheme;
     const s = resourceForError(source);
     const d = resourceForError(target);
-    if (sameBackend && isInside(target, source)) {
+    const comparableSource = from.comparable(source);
+    const comparableTarget = to.comparable(target);
+    // The strings differ, so only the case does: the target is the source itself and must not be deleted.
+    const sameResource = comparableSource.toString() === comparableTarget.toString();
+    if (sameResource && !move) {
+        throw new FileSystemError(
+            `Unable to copy when source '${s}' is same as target '${d}' with different path case on a case insensitive file system`,
+        );
+    }
+    if (sameBackend && !sameResource && isInside(comparableTarget, comparableSource)) {
         throw new FileSystemError(`Unable to move/copy when source '${s}' is parent of target '${d}'.`);
     }
-    let exists = true;
-    try {
-        await to.stat(target);
-    } catch {
-        exists = false;
-    }
-    if (exists) {
+    if (!sameResource && (await exists(to, target))) {
         if (!overwrite) {
             throw FileSystemError.FileExists(
                 `Unable to move/copy '${s}' because target '${d}' already exists at destination.`,
             );
         }
-        if (sameBackend && isInside(source, target)) {
+        if (sameBackend && isInside(comparableSource, comparableTarget)) {
             throw new FileSystemError(
                 `Unable to move/copy '${s}' into '${d}' since a file would replace the folder it is contained in.`,
             );
