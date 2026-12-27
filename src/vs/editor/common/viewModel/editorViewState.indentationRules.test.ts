@@ -170,6 +170,21 @@ describe("EditorViewState.insertNewLine — indentationRules, upstream cases", (
         expect(view.selections.map((sel) => sel.active)).toEqual([{ line: 2, character: 1 }]);
     });
 
+    it("a cursor in the indent and one right before the text both break the line", () => {
+        const document = new TextDocument("    foo");
+        const view = new EditorViewState(document, [createCursorSelection(0, 1), createCursorSelection(0, 4)]);
+        view.detectIndentation = false;
+        view.insertSpaces = true;
+        view.insertNewLine(languageWith(RULES));
+        expect(document.lineCount).toBe(3);
+        expect(view.selections).toHaveLength(2);
+    });
+
+    it("a cursor right before the text keeps its visible column when the rules indent deeper", () => {
+        const { lines, cursor } = enter(["if (true) {", "foo"], [[1, 0]], { insertSpaces: true });
+        expect({ lines, cursor }).toEqual({ lines: ["if (true) {", "", "    foo"], cursor: [2, 0] });
+    });
+
     it("two cursors at the two ends of a word both break the line", () => {
         const document = new TextDocument("a  b");
         const view = new EditorViewState(document, [createCursorSelection(0, 1), createCursorSelection(0, 3)]);
@@ -219,6 +234,19 @@ describe("EditorViewState.insertNewLine — tokens", () => {
         expect(enterAtEnd('"a BEGIN b"', word)).toBe("");
         expect(enterAtEnd('"beginning"', word)).toBe("\t");
         expect(enterAtEnd('"abegin"', word)).toBe("\t");
+    });
+
+    it("a bracket of a word and a sign needs no word around it", () => {
+        const mixed: IResolvedLanguageConfiguration = {
+            ...languageWith({ increaseIndentPattern: /if/, decreaseIndentPattern: /^x/ }),
+            brackets: [
+                ["#if", "#fi"],
+                ["if:", "fi:"],
+            ],
+        };
+        expect(enterAtEnd('"#if"', mixed)).toBe("");
+        expect(enterAtEnd('"if:"', mixed)).toBe("");
+        expect(enterAtEnd('"if"', mixed)).toBe("\t");
     });
 
     it("a line not cheap to tokenize only keeps its indentation", () => {

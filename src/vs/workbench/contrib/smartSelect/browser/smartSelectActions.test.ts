@@ -30,7 +30,7 @@ describe("Expand / Shrink Selection — commands and keybindings", () => {
     let ws: ITempWorkspace;
     let h: IAppHarness;
 
-    function boot(settings: Record<string, unknown> = {}): void {
+    function boot(settings: Record<string, unknown> = {}, configuration = CONFIGURATION): void {
         h = createAppTestHarness({
             workspaceFolder: ws.dir,
             openFile: ws.path("main.ts"),
@@ -39,8 +39,8 @@ describe("Expand / Shrink Selection — commands and keybindings", () => {
             containerOverrides: (container) => {
                 container.bind(LanguageConfigurationServiceDIToken, () => ({
                     ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
-                    get: () => CONFIGURATION,
-                    ensureLoaded: () => Promise.resolve(CONFIGURATION),
+                    get: () => configuration,
+                    ensureLoaded: () => Promise.resolve(configuration),
                 }));
             },
         });
@@ -83,6 +83,14 @@ describe("Expand / Shrink Selection — commands and keybindings", () => {
             "{\n  call(fooBar)\n}",
         ]);
         expect(await press("Shift+Alt+ArrowLeft", 2)).toEqual(["\n  call(fooBar)\n", "  call(fooBar)"]);
+    });
+
+    it("a language without brackets has no bracket steps", async () => {
+        boot({}, EMPTY_LANGUAGE_CONFIGURATION);
+        const { viewState } = h.activeEditor();
+        viewState.document.setText("S foo t");
+        viewState.selections = [createCursorSelection(0, 3)];
+        expect(await press("Shift+Alt+ArrowRight", 2)).toEqual(["foo", "S foo t"]);
     });
 
     it("editor.smartSelect.* settings turn off subword and line steps", async () => {

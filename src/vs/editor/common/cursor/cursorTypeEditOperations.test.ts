@@ -129,6 +129,11 @@ describe("planEnter — onEnterRules", () => {
         expect(byRule("\t\tx", { indent: "outdent", appendText: "- " }, false).text).toBe("\n\t- ");
     });
 
+    it("a cursor inside the indent: the rule continues only what is before it", () => {
+        const language: ILanguageConfiguration = { onEnterRules: [{ beforeText: "^ *$", action: { indent: "none" } }] };
+        expect(plan("      foo", { column: 2, language }).text).toBe("\n  ");
+    });
+
     it("removeText takes characters off the indent, not past its start", () => {
         expect(byRule("     x", { indent: "none", removeText: 1 }).text).toBe("\n    ");
         expect(byRule(" x", { indent: "none", removeText: 5 }).text).toBe("\n");

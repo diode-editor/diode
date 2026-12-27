@@ -56,6 +56,12 @@ describe("resolveLanguageConfiguration", () => {
         ]);
     });
 
+    it("has no pairs to close or surround with when no section names any", () => {
+        const resolved = resolveLanguageConfiguration({});
+        expect(resolved.autoClosingPairs).toEqual([]);
+        expect(resolved.surroundingPairs).toEqual([]);
+    });
+
     it("derives surroundingPairs from autoClosingPairs when the section is absent", () => {
         const resolved = resolveLanguageConfiguration({
             autoClosingPairs: [{ open: "<", close: ">" }],

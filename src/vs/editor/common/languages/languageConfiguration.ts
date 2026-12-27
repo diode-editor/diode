@@ -179,14 +179,15 @@ export function resolveLanguageConfiguration(raw: ILanguageConfiguration): IReso
 
 /** As upstream `_mapIndentationRules`: without either of the two required patterns there are no rules. */
 function resolveIndentationRules(raw: IIndentationRules | null | undefined): IndentationRule | undefined {
-    const increaseIndentPattern = toRegExp(raw?.increaseIndentPattern);
-    const decreaseIndentPattern = toRegExp(raw?.decreaseIndentPattern);
+    if (raw === null || raw === undefined) return undefined;
+    const increaseIndentPattern = toRegExp(raw.increaseIndentPattern);
+    const decreaseIndentPattern = toRegExp(raw.decreaseIndentPattern);
     if (increaseIndentPattern === undefined || decreaseIndentPattern === undefined) return undefined;
     return {
         increaseIndentPattern,
         decreaseIndentPattern,
-        indentNextLinePattern: toRegExp(raw?.indentNextLinePattern),
-        unIndentedLinePattern: toRegExp(raw?.unIndentedLinePattern),
+        indentNextLinePattern: toRegExp(raw.indentNextLinePattern),
+        unIndentedLinePattern: toRegExp(raw.unIndentedLinePattern),
     };
 }
 
