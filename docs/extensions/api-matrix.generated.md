@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 310 |
+| test | 315 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1157,10 +1157,10 @@ Proposed API or a false hit: class X when real.
 | `IndentAction.IndentOutdent` | ok |  | 13 | 28,080,795 |  |
 | `IndentAction.None` | ok |  | 9 | 86,293,924 |  |
 | `IndentAction.Outdent` | ok |  | 4 | 73,419,762 |  |
-| `IndentationRule.decreaseIndentPattern` | ok |  | 0 | 0 |  |
-| `IndentationRule.increaseIndentPattern` | ok |  | 0 | 0 |  |
-| `IndentationRule.indentNextLinePattern` | ok |  | 0 | 0 |  |
-| `IndentationRule.unIndentedLinePattern` | ok |  | 0 | 0 |  |
+| `IndentationRule.decreaseIndentPattern` | ok | yes | 0 | 0 |  |
+| `IndentationRule.increaseIndentPattern` | ok | yes | 0 | 0 |  |
+| `IndentationRule.indentNextLinePattern` | ok | yes | 0 | 0 |  |
+| `IndentationRule.unIndentedLinePattern` | ok | yes | 0 | 0 |  |
 | `InlayHint` | ok | yes | 72 | 569,669,335 |  |
 | `InlayHint.kind` | ok | yes | 0 | 0 |  |
 | `InlayHint.label` | ok | yes | 0 | 0 |  |
@@ -1239,7 +1239,7 @@ Proposed API or a false hit: class X when real.
 | `LanguageConfiguration.autoClosingPairs` | ok |  | 0 | 0 |  |
 | `LanguageConfiguration.brackets` | ok |  | 0 | 0 |  |
 | `LanguageConfiguration.comments` | ok |  | 0 | 0 |  |
-| `LanguageConfiguration.indentationRules` | ok |  | 0 | 0 |  |
+| `LanguageConfiguration.indentationRules` | ok | yes | 0 | 0 |  |
 | `LanguageConfiguration.onEnterRules` | ok |  | 0 | 0 |  |
 | `LanguageConfiguration.wordPattern` | ok |  | 0 | 0 |  |
 | `LanguageModelAccessInformation.canSendRequest` | C |  | 0 | 0 |  |

@@ -155,16 +155,16 @@ export const indentLinesAction: CommandAction = {
 };
 
 /**
- * Upstream `ReindentSelectedLinesAction`. Its edits come from the language's `indentationRules`, which are not
- * honored yet (docs/TODO/Extensions.md): upstream `getReindentEditOperations` returns none without them, so the
- * command changes nothing. vim runs it for `cc`/`S` with `vim.autoindent`.
+ * Upstream `ReindentSelectedLinesAction`. Its edits come from the language's `indentationRules`, which so far
+ * only Enter honors (docs/TODO/Extensions.md): the command changes nothing, as upstream without the rules. vim runs
+ * it for `cc`/`S` with `vim.autoindent`.
  */
 export const reindentSelectedLinesAction: CommandAction = {
     id: "editor.action.reindentselectedlines",
     title: "Reindent Selected Lines",
     enablement: "!editorReadonly",
     run() {
-        // No edits without `indentationRules`; see above.
+        // No edits yet; see above.
     },
 };
 
