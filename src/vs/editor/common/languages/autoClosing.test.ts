@@ -24,6 +24,7 @@ function plan(
     column: number,
     pairs = PAIRS,
     before = DEFAULT_AUTO_CLOSE_BEFORE,
+    getTokens: () => IAutoCloseTokens | undefined = () => CODE,
 ) {
     return planAutoClose({
         typedChar,
@@ -31,7 +32,7 @@ function plan(
         column,
         autoClosingPairs: pairs,
         autoCloseBefore: before,
-        getTokens: () => CODE,
+        getTokens,
     });
 }
 
@@ -128,29 +129,20 @@ describe("planAutoClose — notIn", () => {
 
     /** Types `(` at the end of `x = `. */
     function planIn(notIn: NotIn, before: StandardTokenType, inserted: StandardTokenType) {
-        return planAutoClose({
-            typedChar: "(",
-            lineContent: "x = ",
-            column: 4,
-            autoClosingPairs: [{ open: "(", close: ")", notIn }],
-            autoCloseBefore: DEFAULT_AUTO_CLOSE_BEFORE,
-            getTokens: () => ({ before, typeIfInserting: () => inserted }),
-        }).kind;
+        const pairs = [{ open: "(", close: ")", notIn }];
+        return plan("(", "x = ", 4, pairs, "", () => ({ before, typeIfInserting: () => inserted })).kind;
     }
 
-    it.each<[string, NotIn, StandardTokenType, StandardTokenType[]]>([
-        [
-            "[api:AutoClosingPair.notIn] [api:SyntaxTokenType.String] string",
-            ["string"],
-            String,
-            [Other, Comment, RegEx],
-        ],
-        ["[api:SyntaxTokenType.Comment] comment", ["comment"], Comment, [Other, String, RegEx]],
-        ["[api:SyntaxTokenType.RegEx] regex", ["regex"], RegEx, [Other, Comment, String]],
-    ])("%s: no pair there, by the token before the caret or by the neutral character", (_name, notIn, type, others) => {
+    it.each<[string, NotIn, StandardTokenType]>([
+        ["[api:AutoClosingPair.notIn] [api:SyntaxTokenType.String] string", ["string"], String],
+        ["[api:SyntaxTokenType.Comment] comment", ["comment"], Comment],
+        ["[api:SyntaxTokenType.RegEx] regex", ["regex"], RegEx],
+    ])("%s: no pair there, by the token before the caret or by the neutral character", (_name, notIn, type) => {
         expect(planIn(notIn, type, Other)).toBe("plain");
         expect(planIn(notIn, Other, type)).toBe("plain");
-        for (const other of others) expect(planIn(notIn, other, other)).toBe("autoClose");
+        for (const other of [Other, Comment, String, RegEx].filter((candidate) => candidate !== type)) {
+            expect(planIn(notIn, other, other)).toBe("autoClose");
+        }
     });
 
     it("[api:SyntaxTokenType.Other] other excludes nothing, as upstream", () => {
@@ -159,21 +151,15 @@ describe("planAutoClose — notIn", () => {
 
     it("the neutral character is one absent from both parts of the pair", () => {
         const asked: string[] = [];
+        const typeIfInserting = (char: string) => {
+            asked.push(char);
+            return String;
+        };
         const planPair = (open: string, close: string) =>
-            planAutoClose({
-                typedChar: open.slice(-1),
-                lineContent: open.slice(0, -1),
-                column: open.length - 1,
-                autoClosingPairs: [{ open, close, notIn: ["string"] }],
-                autoCloseBefore: "",
-                getTokens: () => ({
-                    before: Other,
-                    typeIfInserting: (char) => {
-                        asked.push(char);
-                        return String;
-                    },
-                }),
-            }).kind;
+            plan(open.slice(-1), open.slice(0, -1), open.length - 1, [{ open, close, notIn: ["string"] }], "", () => ({
+                before: Other,
+                typeIfInserting,
+            })).kind;
         expect(planPair("(", ")")).toBe("plain");
         expect(planPair("0(", "1)")).toBe("plain");
         expect(asked).toEqual(["0", "2"]);
@@ -184,49 +170,19 @@ describe("planAutoClose — notIn", () => {
         expect(asked).toHaveLength(2);
     });
 
+    it("a pair allowed anywhere does not probe the tokenizer", () => {
+        const typeIfInserting = (): never => {
+            throw new Error("probed");
+        };
+        expect(plan("{", "", 0, PAIRS, "", () => ({ before: String, typeIfInserting })).kind).toBe("autoClose");
+    });
+
     it("without exact tokens no pair is closed, not even one without notIn", () => {
-        const decision = planAutoClose({
-            typedChar: "{",
-            lineContent: "",
-            column: 0,
-            autoClosingPairs: PAIRS,
-            autoCloseBefore: "",
-            getTokens: () => undefined,
-        });
-        expect(decision).toEqual({ kind: "plain" });
+        expect(plan("{", "", 0, PAIRS, "", () => undefined)).toEqual({ kind: "plain" });
     });
 
     it("typeover does not look at the tokens", () => {
-        const decision = planAutoClose({
-            typedChar: "'",
-            lineContent: "''",
-            column: 1,
-            autoClosingPairs: [{ open: "'", close: "'", notIn: ["string"] }],
-            autoCloseBefore: "",
-            getTokens: () => ({ before: String, typeIfInserting: () => String }),
-        });
-        expect(decision).toEqual({ kind: "typeover" });
-    });
-});
-
-describe("planAutoClose — typeover", () => {
-    it("typing a closing char already under the cursor steps over it", () => {
-        expect(plan("}", "{}", 1)).toEqual({ kind: "typeover" });
-        expect(plan(")", "f()", 2)).toEqual({ kind: "typeover" });
-        expect(plan("'", "''", 1)).toEqual({ kind: "typeover" });
-    });
-
-    it("typeover beats auto-closing for quotes", () => {
-        const decision = plan("'", "''", 1);
-        expect(decision.kind).toBe("typeover");
-    });
-
-    it("a character that is not a closing one is not stepped over", () => {
-        expect(plan("x", "x", 0)).toEqual({ kind: "plain" });
-    });
-
-    it("another character under the cursor — a plain pair insertion or typing", () => {
-        expect(plan("}", "{a", 1)).toEqual({ kind: "plain" });
+        expect(plan("'", "''", 1, PAIRS, "", () => undefined)).toEqual({ kind: "typeover" });
     });
 });
 

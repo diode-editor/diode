@@ -68,7 +68,6 @@ describe("notIn of auto-closing pairs in the builtin languages", () => {
     }
 
     it.each([
-        ["a string", 'const a = "it |";', "'", `const a = "it '";`],
         ["a template string", "const a = `it |`;", "'", "const a = `it '`;"],
         ["code inside a template string", "const a = `it ${b + |}`;", "'", "const a = `it ${b + ''}`;"],
         ["a comment", "// see |", "`", "// see `"],

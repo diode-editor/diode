@@ -54,6 +54,8 @@ function isAllowedIn(pair: IResolvedAutoClosingPair, type: StandardTokenType): b
  * the tokenizer is also asked what a neutral character typed here would be.
  */
 function isAllowedAtCaret(pair: IResolvedAutoClosingPair, tokens: IAutoCloseTokens): boolean {
+    // The probe tokenizes the line once more: spare the brackets, which are allowed anywhere.
+    if (pair.notIn.length === 0) return true;
     if (!isAllowedIn(pair, tokens.before)) return false;
     const neutral = NEUTRAL_CHARACTERS.find((char) => !pair.open.includes(char) && !pair.close.includes(char));
     return neutral === undefined || isAllowedIn(pair, tokens.typeIfInserting(neutral));
@@ -81,9 +83,8 @@ export function planAutoClose(params: IAutoClosePlanParams): AutoCloseDecision {
     if (next !== undefined && !autoCloseBefore.includes(next)) return { kind: "plain" };
 
     // An apostrophe: `don't` does not become `don't'`. As upstream, a backtick is not one.
-    if (matched.open === "'" || matched.open === '"') {
-        if (isWordChar(lineContent.charAt(column - 1))) return { kind: "plain" };
-    }
+    const isQuote = matched.open === "'" || matched.open === '"';
+    if (isQuote && isWordChar(lineContent.charAt(column - 1))) return { kind: "plain" };
 
     const tokens = getTokens();
     if (tokens === undefined || !isAllowedAtCaret(matched, tokens)) return { kind: "plain" };
