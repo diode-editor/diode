@@ -1,21 +1,13 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
+import { builtinExtension } from "../../../../../TestUtils/extensionManifests.ts";
 import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { buildTaskServiceHarness, tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
-import type { IContributingExtension } from "../common/problemMatcherRegistry.ts";
 
 // Matchers contributed by extensions in tasks the service runs: by name, as `base`, and before the
 // registry is ready.
-
-function builtin(name: string): IContributingExtension {
-    const path = resolve(import.meta.dirname, "../../../../../../extensions", name, "package.json");
-    return { id: `vscode.${name}`, manifest: JSON.parse(readFileSync(path, "utf8")) as IExtensionManifest };
-}
 
 type Harness = ReturnType<typeof buildTaskServiceHarness>;
 
@@ -49,7 +41,7 @@ const TSC_ERRORS = [
 describe("TaskService — matchers contributed by extensions", () => {
     it("`$tsc` of diode-lsp-typescript: both tsc output forms become markers, relative to the task's cwd", async () => {
         const h = buildTaskServiceHarness({
-            matcherExtensions: [builtin("diode-lsp-typescript")],
+            matcherExtensions: [builtinExtension("diode-lsp-typescript")],
             tasksJson: tasksJsonOf([{ label: "tsc", type: "shell", command: "tsc --noEmit", problemMatcher: "$tsc" }]),
         });
         await runFirst(h, TSC_ERRORS);
@@ -63,7 +55,7 @@ describe("TaskService — matchers contributed by extensions", () => {
 
     it("`$tsc` applies to closed documents only: an open one keeps its language server diagnostics", async () => {
         const h = buildTaskServiceHarness({
-            matcherExtensions: [builtin("diode-lsp-typescript")],
+            matcherExtensions: [builtinExtension("diode-lsp-typescript")],
             tasksJson: tasksJsonOf([{ label: "tsc", type: "shell", command: "tsc", problemMatcher: "$tsc" }]),
         });
         h.openDocument("/ws/src/a.ts");
@@ -74,7 +66,7 @@ describe("TaskService — matchers contributed by extensions", () => {
 
     it('`$nvcc` of builtin cpp resolves in a tasks.json task instead of "can\'t be resolved"', async () => {
         const h = buildTaskServiceHarness({
-            matcherExtensions: [builtin("cpp")],
+            matcherExtensions: [builtinExtension("cpp")],
             tasksJson: tasksJsonOf([{ label: "nvcc", type: "shell", command: "nvcc a.cu", problemMatcher: "$nvcc" }]),
         });
         await runFirst(h, ['a.cu(3): error: identifier "y" is undefined']);
@@ -85,7 +77,7 @@ describe("TaskService — matchers contributed by extensions", () => {
 
     it("a contributed matcher is the `base` of an inline tasks.json matcher", async () => {
         const h = buildTaskServiceHarness({
-            matcherExtensions: [builtin("diode-lsp-typescript")],
+            matcherExtensions: [builtinExtension("diode-lsp-typescript")],
             tasksJson: tasksJsonOf([
                 {
                     label: "tsc",
@@ -101,7 +93,7 @@ describe("TaskService — matchers contributed by extensions", () => {
     });
 
     it("a provider's task refers to a contributed matcher by name", async () => {
-        const h = buildTaskServiceHarness({ matcherExtensions: [builtin("diode-lsp-typescript")] });
+        const h = buildTaskServiceHarness({ matcherExtensions: [builtinExtension("diode-lsp-typescript")] });
         const task = makeTask({ label: "build", problemMatchers: ["$tsc"] });
         await finish(h, h.service.run(task), TSC_ERRORS.slice(0, 1));
         expect(found(h)).toStrictEqual([
@@ -136,7 +128,7 @@ describe("TaskService — matchers contributed by extensions", () => {
         const run = h.service.run(makeTask({ label: "build", problemMatchers: ["$tsc"] }));
         await settle();
         expect(h.sessions).toHaveLength(0);
-        h.registerMatchers([builtin("diode-lsp-typescript")]);
+        h.registerMatchers([builtinExtension("diode-lsp-typescript")]);
         const [task] = (await configuration).tasks;
         expect(task.problemMatchers).toStrictEqual(["$tsc"]);
         await finish(h, run, TSC_ERRORS.slice(1));
@@ -154,7 +146,7 @@ describe("TaskService — matchers contributed by extensions", () => {
         });
         const configuration = h.service.getWorkspaceConfiguration();
         await settle();
-        h.registerMatchers([builtin("diode-lsp-typescript")]);
+        h.registerMatchers([builtinExtension("diode-lsp-typescript")]);
         const [task] = (await configuration).tasks;
         expect(task.problemMatchers).toMatchObject([{ owner: "mine", source: "ts" }]);
         expect(h.logger.warn).not.toHaveBeenCalled();

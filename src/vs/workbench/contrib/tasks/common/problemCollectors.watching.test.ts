@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
+import { builtinExtension } from "../../../../../TestUtils/extensionManifests.ts";
+import { settle } from "../../../../../TestUtils/timing.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
-import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
 import { type IMarkerData, MarkerSeverity } from "../../../../platform/markers/common/iMarker.ts";
 import { MarkerService } from "../../../../platform/markers/common/markerService.ts";
 
@@ -17,10 +15,8 @@ const uri = (name: string): string => Uri.file(`/ws/${name}.ts`).toString();
 
 /** `$tsc-watch` of the built-in TypeScript extension, with `${cwd}` resolved as a run does. */
 function tscWatch(): IProblemMatcher {
-    const path = resolve(import.meta.dirname, "../../../../../../extensions/diode-lsp-typescript/package.json");
     const registry = new ProblemMatcherRegistry();
-    const manifest = JSON.parse(readFileSync(path, "utf8")) as IExtensionManifest;
-    registry.registerExtensions([{ id: "ts", manifest }], () => undefined);
+    registry.registerExtensions([builtinExtension("diode-lsp-typescript")], () => undefined);
     return { ...registry.resolve("$tsc-watch")!, filePrefix: "/ws" };
 }
 
@@ -65,7 +61,7 @@ function build(matchers: readonly IProblemMatcher[], open: readonly string[] = [
         /** Resolves once the lines are processed. */
         feed: async (...lines: string[]) => {
             for (const line of lines) collector.processLine(line);
-            await new Promise((done) => setTimeout(done, 0));
+            await settle(0);
         },
     };
 }

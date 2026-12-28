@@ -46,6 +46,13 @@ function mergeApplyTo(current: ApplyToKind, value: ApplyToKind): ApplyToKind {
     return current === value ? current : "allDocuments";
 }
 
+/** The merged `applyTo` of an owner's matchers and the resources to clean. */
+interface IProblemOwner {
+    readonly name: string;
+    applyTo: ApplyToKind;
+    readonly toClean: Set<string>;
+}
+
 /** The markers found for one resource of one owner, and how many of them the marker service has. */
 interface IResourceMarkers {
     readonly owner: string;
@@ -66,8 +73,7 @@ abstract class AbstractProblemCollector {
     private maxSeverity: MarkerSeverity | undefined;
     /** Settles when all lines so far are processed. */
     protected tail: Promise<void> = Promise.resolve();
-    /** By owner: the merged `applyTo` of its matchers and the resources to clean. */
-    protected readonly owners = new Map<string, { applyTo: ApplyToKind; readonly toClean: Set<string> }>();
+    private readonly owners = new Map<string, IProblemOwner>();
     /** By `[owner, resource]`. */
     private readonly found = new Map<string, IResourceMarkers>();
     /** Where the output is now: its markers are delivered once it moves on. */
@@ -83,12 +89,8 @@ abstract class AbstractProblemCollector {
             const sameLength = this.matchers.get(matcher.matchLength) ?? [];
             sameLength.push(matcher);
             this.matchers.set(matcher.matchLength, sameLength);
-            const owner = this.owners.get(problemMatcher.owner);
-            if (owner !== undefined) {
-                owner.applyTo = mergeApplyTo(owner.applyTo, problemMatcher.applyTo);
-                continue;
-            }
-            this.owners.set(problemMatcher.owner, { applyTo: problemMatcher.applyTo, toClean: new Set() });
+            const owner = this.ownerOf(problemMatcher);
+            owner.applyTo = mergeApplyTo(owner.applyTo, problemMatcher.applyTo);
         }
     }
 
@@ -109,42 +111,46 @@ abstract class AbstractProblemCollector {
     public async done(): Promise<void> {
         await this.tail;
         for (const found of this.found.values()) this.deliver(found);
-        for (const owner of this.owners.keys()) this.cleanMarkers(owner);
+        for (const owner of this.owners.values()) this.cleanMarkers(owner);
     }
 
     protected async processLineInternal(line: string): Promise<void> {
         const markerMatch = this.tryFindMarker(line);
         if (markerMatch === null) return;
-        const owner = markerMatch.description.owner;
+        const owner = this.ownerOf(markerMatch.description);
         const resource = (await markerMatch.resource).toString();
-        // Stryker disable next-line OptionalChaining: equivalent: every matcher's owner is in the map
-        this.owners.get(owner)?.toClean.delete(resource);
+        owner.toClean.delete(resource);
         if (!this.shouldApplyMatch(markerMatch.description.applyTo, resource)) return;
-        const found = this.recordMarker(markerMatch.marker, owner, resource);
+        const found = this.recordMarker(markerMatch.marker, owner.name, resource);
         if (this.current === found) return;
         this.deliverCurrent();
         this.current = found;
     }
 
-    /** The resources the owner has markers on now are to be cleaned, unless the output mentions them again. */
-    protected recordResourcesToClean(owner: string): void {
-        // Stryker disable next-line ObjectLiteral: equivalent: clearing another owner's resource for this owner changes nothing
-        for (const { resource } of this.host.markers.read({ owner })) this.recordResourceToClean(owner, resource);
-    }
-
-    protected recordResourceToClean(owner: string, resource: string): void {
-        // Stryker disable next-line OptionalChaining: equivalent: every matcher's owner is in the map
-        this.owners.get(owner)?.toClean.add(resource);
-    }
-
-    protected cleanMarkers(owner: string): void {
-        const entry = this.owners.get(owner);
-        // Stryker disable next-line ConditionalExpression: equivalent: every matcher's owner is in the map
-        if (entry === undefined) return;
-        for (const resource of entry.toClean) {
-            if (this.shouldApplyMatch(entry.applyTo, resource)) this.host.markers.changeOne(owner, resource, []);
+    protected ownerOf({ owner: name, applyTo }: IProblemMatcher): IProblemOwner {
+        let owner = this.owners.get(name);
+        if (owner === undefined) {
+            owner = { name, applyTo, toClean: new Set() };
+            this.owners.set(name, owner);
         }
-        entry.toClean.clear();
+        return owner;
+    }
+
+    /** The resources the owner has markers on now are to be cleaned, unless the output mentions them again. */
+    protected recordResourcesToClean(owner: IProblemOwner): void {
+        // Stryker disable next-line ObjectLiteral: equivalent: clearing another owner's resource for this owner changes nothing
+        for (const { resource } of this.host.markers.read({ owner: owner.name })) owner.toClean.add(resource);
+    }
+
+    protected recordAllResourcesToClean(): void {
+        for (const owner of this.owners.values()) this.recordResourcesToClean(owner);
+    }
+
+    protected cleanMarkers(owner: IProblemOwner): void {
+        for (const resource of owner.toClean) {
+            if (this.shouldApplyMatch(owner.applyTo, resource)) this.host.markers.changeOne(owner.name, resource, []);
+        }
+        owner.toClean.clear();
     }
 
     protected deliverCurrent(): void {
@@ -234,7 +240,7 @@ abstract class AbstractProblemCollector {
 export class StartStopProblemCollector extends AbstractProblemCollector {
     public constructor(problemMatchers: readonly IProblemMatcher[], host: IProblemCollectorHost) {
         super(problemMatchers, host);
-        for (const owner of this.owners.keys()) this.recordResourcesToClean(owner);
+        this.recordAllResourcesToClean();
     }
 }
 
@@ -246,6 +252,7 @@ export interface IProblemCollectorEvent {
 
 interface IBackground {
     readonly matcher: IProblemMatcher;
+    readonly owner: IProblemOwner;
     readonly watching: IWatchingMatcher;
     /** Between a begin line and an end line. */
     active: boolean;
@@ -263,7 +270,9 @@ export class WatchingProblemCollector extends AbstractProblemCollector {
     public constructor(problemMatchers: readonly IProblemMatcher[], host: IProblemCollectorHost) {
         super(problemMatchers, host);
         this.backgrounds = problemMatchers.flatMap((matcher) =>
-            matcher.watching === undefined ? [] : [{ matcher, watching: matcher.watching, active: false }],
+            matcher.watching === undefined
+                ? []
+                : [{ matcher, owner: this.ownerOf(matcher), watching: matcher.watching, active: false }],
         );
     }
 
@@ -278,7 +287,7 @@ export class WatchingProblemCollector extends AbstractProblemCollector {
             if (!background.watching.activeOnStart) continue;
             background.active = true;
             this.onDidStateChangeEmitter.fire({ kind: "backgroundProcessingBegins" });
-            this.recordResourcesToClean(background.matcher.owner);
+            this.recordResourcesToClean(background.owner);
         }
     }
 
@@ -290,7 +299,7 @@ export class WatchingProblemCollector extends AbstractProblemCollector {
     /** The watcher is gone, and so are the markers it delivered. */
     public override async done(): Promise<void> {
         await this.tail;
-        for (const owner of this.owners.keys()) this.recordResourcesToClean(owner);
+        this.recordAllResourcesToClean();
         await super.done();
     }
 
@@ -303,7 +312,7 @@ export class WatchingProblemCollector extends AbstractProblemCollector {
     private async tryBegin(line: string): Promise<boolean> {
         let result = false;
         for (const background of this.backgrounds) {
-            const { matcher, watching } = background;
+            const { matcher, owner, watching } = background;
             if (background.active) continue;
             const matches = watching.beginsPattern.regexp.exec(line);
             if (matches === null) continue;
@@ -314,9 +323,9 @@ export class WatchingProblemCollector extends AbstractProblemCollector {
             const file = captureOf(matches, watching.beginsPattern.file);
             if (isSet(file)) {
                 const resource = await getResource(file, matcher, this.host.files);
-                this.recordResourceToClean(matcher.owner, resource.toString());
+                owner.toClean.add(resource.toString());
             } else {
-                this.recordResourcesToClean(matcher.owner);
+                this.recordResourcesToClean(owner);
             }
         }
         return result;
@@ -336,7 +345,7 @@ export class WatchingProblemCollector extends AbstractProblemCollector {
                 kind: "backgroundProcessingEnds",
                 ...(matches.groups !== undefined ? { capturedVariables: new Map(Object.entries(matches.groups)) } : {}),
             });
-            this.cleanMarkers(background.matcher.owner);
+            this.cleanMarkers(background.owner);
             this.cleanMarkerCaches();
         }
         return result;

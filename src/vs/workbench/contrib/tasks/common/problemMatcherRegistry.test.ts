@@ -1,20 +1,12 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
-import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
+import { builtinExtension } from "../../../../../TestUtils/extensionManifests.ts";
 
 import { getBuiltinProblemMatcher, type IProblemMatcher, type IProblemPattern } from "./problemMatcher.ts";
 import { type IContributingExtension, ProblemMatcherRegistry } from "./problemMatcherRegistry.ts";
 
 // Upstream's `problemPatternExtPoint`/`problemMatchersExtPoint` handlers: manifests' contributions in the
 // registry, with upstream's messages for broken ones.
-
-function builtin(name: string): IContributingExtension {
-    const path = resolve(import.meta.dirname, "../../../../../../extensions", name, "package.json");
-    return { id: `vscode.${name}`, manifest: JSON.parse(readFileSync(path, "utf8")) as IExtensionManifest };
-}
 
 function synthetic(id: string, contributes: Readonly<Record<string, unknown>>): IContributingExtension {
     return { id, manifest: { name: id, publisher: "test", version: "1.0.0", engines: { vscode: "*" }, contributes } };
@@ -42,7 +34,7 @@ const NAMED_PATTERN = { name: "p", regexp: "^(.*):(\\d+): (.*)$", file: 1, line:
 
 describe("ProblemMatcherRegistry", () => {
     it("builtin cpp: `$nvcc` resolves with the extension's own `$nvcc-location` pattern", () => {
-        const { registry, reported } = registryOf(builtin("cpp"));
+        const { registry, reported } = registryOf(builtinExtension("cpp"));
         const matcher = matcherOf(registry, "$nvcc");
         expect(matcher).toMatchObject({
             owner: "cuda-cpp",
@@ -61,7 +53,7 @@ describe("ProblemMatcherRegistry", () => {
     });
 
     it("builtin less and scss: matchers with inline single and multi-line patterns", () => {
-        const { registry, reported } = registryOf(builtin("less"), builtin("scss"));
+        const { registry, reported } = registryOf(builtinExtension("less"), builtinExtension("scss"));
         expect(matcherOf(registry, "lessc")).toMatchObject({
             owner: "lessc",
             source: "less",
@@ -74,7 +66,7 @@ describe("ProblemMatcherRegistry", () => {
     });
 
     it("diode-lsp-typescript: `$tsc` as upstream's typescript-language-features declares it", () => {
-        const { registry, reported } = registryOf(builtin("diode-lsp-typescript"));
+        const { registry, reported } = registryOf(builtinExtension("diode-lsp-typescript"));
         const matcher = matcherOf(registry, "tsc");
         expect(matcher).toMatchObject({
             owner: "typescript",
@@ -99,7 +91,7 @@ describe("ProblemMatcherRegistry", () => {
     });
 
     it("diode-lsp-typescript: `$tsc-watch` begins and ends a cycle on the lines `tsc --watch` prints", () => {
-        const { registry } = registryOf(builtin("diode-lsp-typescript"));
+        const { registry } = registryOf(builtinExtension("diode-lsp-typescript"));
         const { watching, ...matcher } = matcherOf(registry, "$tsc-watch");
         expect(matcher).toStrictEqual(matcherOf(registry, "$tsc"));
         expect(watching?.activeOnStart).toBe(true);
