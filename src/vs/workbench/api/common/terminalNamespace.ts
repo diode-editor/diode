@@ -246,9 +246,11 @@ function toWireAppearance({
     iconPath,
     color,
 }: vscode.TerminalOptions | vscode.ExtensionTerminalOptions): Pick<IWireTerminalCreate, "icon" | "color"> {
+    // `null` from plain JS is no color, as upstream's `isThemeColor`.
+    const colorId = color?.id;
     return {
         ...(iconPath instanceof ThemeIcon ? { icon: { id: iconPath.id, color: iconPath.color?.id } } : {}),
-        ...(color !== undefined ? { color: color.id } : {}),
+        ...(colorId !== undefined ? { color: colorId } : {}),
     };
 }
 

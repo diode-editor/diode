@@ -8,10 +8,6 @@ import type { EditorViewState } from "../../../../editor/common/viewModel/editor
 /** Upstream `DEFAULT_EDITOR_ASSOCIATION.id`: the text editor, also both sides of a text diff. */
 export const DEFAULT_EDITOR_ID = "default";
 
-/**
- * What a group needs from any pane (in vscode that is `EditorInput` + `EditorPane`; here the pane
- * is both its own model and view). Everything text-specific lives on {@link TextEditorPane}.
- */
 /** Upstream `EditorInput.getIcon`. */
 export interface IEditorPaneIcon {
     readonly glyph: IProductIcon;
@@ -19,6 +15,10 @@ export interface IEditorPaneIcon {
     readonly color?: string;
 }
 
+/**
+ * What a group needs from any pane (in vscode that is `EditorInput` + `EditorPane`; here the pane
+ * is both its own model and view). Everything text-specific lives on {@link TextEditorPane}.
+ */
 export interface IEditorPane extends IDisposable {
     /** Also the tab identity: reopening the resource switches to this tab. */
     readonly uri: Uri;

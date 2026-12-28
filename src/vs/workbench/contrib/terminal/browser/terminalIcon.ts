@@ -1,5 +1,4 @@
-import { CODICON_GLYPHS } from "../../../../base/common/codicons.generated.ts";
-import { codicon, type IProductIcon } from "../../../../base/common/codicons.ts";
+import { codicon, type IProductIcon, knownCodicon } from "../../../../base/common/codicons.ts";
 import { TERMINAL_ANSI_COLOR_KEYS } from "../../../../platform/theme/common/colors/terminalColors.ts";
 
 /** Upstream `TerminalIcon`, only the `ThemeIcon` form: a terminal draws no images. */
@@ -24,9 +23,7 @@ const STANDARD_COLORS: readonly string[] = TERMINAL_ANSI_COLOR_KEYS.slice(0, 8);
 
 /** The terminal's own codicon; an unknown one, or one missing from the Unicode set, is the default icon. */
 export function terminalIcon({ icon }: ITerminalAppearance): IProductIcon {
-    // `hasOwn`: `constructor` is no codicon.
-    if (icon === undefined || !Object.hasOwn(CODICON_GLYPHS, icon.id)) return DEFAULT_ICON;
-    const { nerdFont, unicode } = codicon(icon.id);
+    const { nerdFont, unicode } = (icon && knownCodicon(icon.id)) ?? DEFAULT_ICON;
     return { nerdFont, unicode: unicode || DEFAULT_ICON.unicode };
 }
 

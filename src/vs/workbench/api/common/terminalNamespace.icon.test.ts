@@ -49,5 +49,6 @@ describe.each(KINDS)("window.createTerminal — icon and color of $type", ({ typ
             ...wire,
             color: "terminal.ansiGreen",
         });
+        expect(create({ color: null as unknown as undefined })).toStrictEqual(wire);
     });
 });
