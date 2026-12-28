@@ -269,7 +269,7 @@ export interface IExtensionHostOptions {
     readonly icons?: IProductIconService;
     readonly diagnosticsSink?: DiagnosticsSink;
     readonly markers?: IMarkerReader;
-    readonly languageConfigurations?: Pick<ILanguageConfigurationService, "register">;
+    readonly languageConfigurations?: ILanguageConfigurationService;
     /** When the subprocess dies, the host itself sends `end` to all live handles. */
     readonly progressSink?: IProgressSink;
     readonly outputSink?: IOutputSink;
@@ -367,6 +367,7 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
     private readonly environmentVariableCollections: EnvironmentVariableCollectionsCustomer;
     private readonly env: EnvCustomer;
     private readonly windowState: WindowStateCustomer;
+    private readonly languageConfiguration: LanguageConfigurationCustomer;
     private readonly diagnostics: DiagnosticsCustomer;
     private readonly fileSystem: FileSystemCustomer;
     private readonly uriHandlersCustomer: UriHandlersCustomer;
@@ -453,6 +454,9 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             options.externalOpener,
             options.environment ?? fallbackExtensionHostEnvironment(),
         );
+        this.languageConfiguration = new LanguageConfigurationCustomer(
+            options.languageConfigurations ?? NULL_LANGUAGE_CONFIGURATION_SERVICE,
+        );
         this.diagnostics = new DiagnosticsCustomer(options.diagnosticsSink, options.markers);
         this.windowState = new WindowStateCustomer(options.windowState ?? ALWAYS_FOCUSED_AND_ACTIVE);
         this.customers = [
@@ -482,7 +486,7 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             new DebugCustomer(options.debugSink),
             new TreeViewsCustomer(options.treeViewsSink),
             new TestingCustomer(options.testingSink),
-            new LanguageConfigurationCustomer(options.languageConfigurations ?? NULL_LANGUAGE_CONFIGURATION_SERVICE),
+            this.languageConfiguration,
             new WorkspaceFoldersCustomer(options.workspaceFoldersSink),
             new LanguageStatusCustomer(options.languageStatusSink),
             this.uriHandlersCustomer,
@@ -901,6 +905,7 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
     }
 
     public didOpenTextDocument(source: IDocumentSyncSource): void {
+        this.languageConfiguration.didOpenTextDocument(source.languageId);
         this.documents.didOpenTextDocument(source);
     }
 
@@ -1404,6 +1409,7 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             this.decorations.pushActiveColorTheme();
             this.windowState.pushInitialState();
             rpc.notify("extensions.catalog", this.extensionCatalog());
+            this.languageConfiguration.pushInitialState(rpc);
             this.documents.pushInitialState();
             this.diagnostics.pushInitialState();
             this.terminals.pushInitialState();

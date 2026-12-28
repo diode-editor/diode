@@ -24,6 +24,8 @@ export interface ISelectionRangesInput {
     /** For the fallback when there are no providers. */
     readonly brackets: readonly CharacterPair[];
     readonly isCodeAt?: IsCodeAt;
+    /** Of the document's language. */
+    readonly wordPattern?: RegExp;
     readonly options: ISelectionRangesOptions;
 }
 
@@ -46,7 +48,9 @@ export async function provideSelectionRanges(
             Promise.resolve(provideBracketSelectionRanges(document, positions, input.brackets, input.isCodeAt)),
         );
     }
-    answers.push(Promise.resolve(provideWordSelectionRanges(document, positions, options.selectSubwords)));
+    answers.push(
+        Promise.resolve(provideWordSelectionRanges(document, positions, options.selectSubwords, input.wordPattern)),
+    );
 
     const raw: IRange[][] = positions.map(() => []);
     for (const answer of await Promise.all(answers)) {

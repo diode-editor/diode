@@ -2,7 +2,6 @@ import { type ICancellationToken, LatestRequest } from "../../../../base/common/
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { createRange, rangeContainsPosition } from "../../../../editor/common/core/iRange.ts";
-import { findWordRangeAt } from "../../../../editor/common/core/wordClassification.ts";
 import type { ILanguageFeatureTarget } from "../../../../editor/common/languageFeatureRegistry.ts";
 import type {
     ICoreDefinitionLocation,
@@ -228,8 +227,8 @@ export class DefinitionService {
         const overrides = textResourceOverrides(editor);
         if (model.references.length === 0) {
             if (anchor !== undefined) return;
-            const word = wordAt(editor.getText(), caret);
-            this.showInfo(word === null ? navigation.noResults : navigation.noResultsForWord(word));
+            const word = editor.viewState.getWordAtPosition(caret)?.word;
+            this.showInfo(word === undefined ? navigation.noResults : navigation.noResultsForWord(word));
             return;
         }
         const [only, ...rest] = model.references;
@@ -371,10 +370,4 @@ export class DefinitionService {
 /** Anything else in the settings file means the default, like upstream's `stringSet`. */
 function toMode(value: unknown): GoToLocationMode {
     return value === "gotoAndPeek" || value === "goto" ? value : "peek";
-}
-
-function wordAt(text: string, caret: IPosition): string | null {
-    const line = text.split("\n")[caret.line];
-    const word = findWordRangeAt(line, caret.character);
-    return word === null ? null : line.slice(word.start, word.end);
 }

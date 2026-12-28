@@ -10,7 +10,6 @@ import {
 } from "../../../common/core/iPosition.ts";
 import type { IRange } from "../../../common/core/iRange.ts";
 import { type ISelection, isSelectionCollapsed } from "../../../common/core/iSelection.ts";
-import { findWordRangeAt } from "../../../common/core/wordClassification.ts";
 import type { ILanguageFeatureTarget, LanguageFeatureRegistry } from "../../../common/languageFeatureRegistry.ts";
 import {
     type DocumentHighlightProvider,
@@ -38,15 +37,12 @@ function sameSelection(a: ISelection, b: ISelection): boolean {
 /** Upstream `_run`: the selection is on one line and inside the word at its start, or surrounds exactly that word. */
 function isWithinOneWord(viewState: EditorViewState, selection: ISelection): boolean {
     if (selection.anchor.line !== selection.active.line) return false;
-    // A reload to a shorter text: the selections are remapped only after the document has changed.
-    // Stryker disable next-line BooleanLiteral: the guard only keeps getLineContent from throwing; the remap decides again
-    if (selection.active.line >= viewState.document.lineCount) return false;
     const [start, end] =
         // Stryker disable next-line EqualityOperator: with equal characters both branches give the same pair
         selection.anchor.character <= selection.active.character
             ? [selection.anchor.character, selection.active.character]
             : [selection.active.character, selection.anchor.character];
-    const word = findWordRangeAt(viewState.document.getLineContent(selection.active.line), start);
+    const word = viewState.getWordAtPosition({ line: selection.active.line, character: start });
     return word !== null && end <= word.end;
 }
 
@@ -277,7 +273,7 @@ export class WordHighlighter extends Disposable {
     private renderTextual(position: IPosition, renderAt: number): void {
         this.render(() => {
             this.viewState.wordHighlights = textWordHighlightSet(
-                computeWordOccurrences(this.viewState.document, position),
+                computeWordOccurrences(this.viewState.document, position, this.viewState.wordPattern),
             );
         }, renderAt);
     }

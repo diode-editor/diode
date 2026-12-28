@@ -11,7 +11,6 @@
     "src/vs/editor/contrib/colorPicker/browser/colorDetector.ts": 1,
     "src/vs/editor/contrib/comment/lineComments.ts": 1,
     "src/vs/editor/contrib/find/backgroundFind.ts": 1,
-    "src/vs/editor/contrib/smartSelect/wordSelections.ts": 1,
     "src/vs/platform/commands/common/commandRegistry.ts": 1,
     "src/vs/platform/configuration/common/inMemoryConfigurationService.ts": 1,
     "src/vs/platform/extensionManagement/node/extensionInstaller.ts": 1,

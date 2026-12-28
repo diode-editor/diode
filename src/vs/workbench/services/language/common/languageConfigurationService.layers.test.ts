@@ -122,4 +122,34 @@ describe("LanguageConfigurationService: extension layers", () => {
         expect(service.get("go")).not.toBe(before);
         expect(service.get("go")).toEqual(before);
     });
+
+    it("onDidChange: the file has loaded, a layer came, a layer went — `get` already answers anew", async () => {
+        const service = createService();
+        const seen: [string, string | undefined][] = [];
+        service.onDidChange(({ languageId, configuration }) => {
+            expect(service.get(languageId)).toBe(configuration);
+            seen.push([languageId, configuration.comments?.lineComment]);
+        });
+        await service.ensureLoaded("go");
+        await service.ensureLoaded("go");
+        const layer = service.register("go", { comments: { lineComment: "#" } });
+        layer.dispose();
+        expect(seen).toEqual([
+            ["go", "//"],
+            ["go", "#"],
+            ["go", "//"],
+        ]);
+    });
+
+    it("onDidChange: a layer of a language not loaded yet changes nothing until the load", async () => {
+        const service = createService();
+        const seen: string[] = [];
+        service.onDidChange(({ languageId }) => seen.push(languageId));
+        service.register("go", { comments: { lineComment: "#" } });
+        expect(seen).toEqual([]);
+        expect([...service.loaded]).toEqual([]);
+        await service.ensureLoaded("go");
+        expect(seen).toEqual(["go"]);
+        expect([...service.loaded]).toEqual([{ languageId: "go", configuration: service.get("go") }]);
+    });
 });

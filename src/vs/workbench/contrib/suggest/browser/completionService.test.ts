@@ -12,7 +12,9 @@ import type { ICancellationToken } from "../../../../base/common/cancellation.ts
 import { Emitter, Event } from "../../../../base/common/event.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { EditorElement } from "../../../../editor/browser/editorElement.ts";
+import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import { getWordAtPosition } from "../../../../editor/common/core/wordAtPosition.ts";
 import { StandardTokenType } from "../../../../editor/common/encodedTokenAttributes.ts";
 import type { ILanguageIdCodec } from "../../../../editor/common/languages.ts";
 import type {
@@ -27,7 +29,6 @@ import {
     type ILanguageConfigurationService,
     NULL_LANGUAGE_CONFIGURATION_SERVICE,
 } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
-import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
 import { LineTokens } from "../../../../editor/common/tokens/lineTokens.ts";
@@ -80,7 +81,13 @@ const STRING_TOKEN = tokenMetadata({ tokenType: StandardTokenType.String });
 const COMMENT_TOKEN = tokenMetadata({ tokenType: StandardTokenType.Comment });
 const CODE_TOKEN = tokenMetadata();
 
-function makeEditor(lineContent: string, character: number, docText = lineContent, anchorChar = character): FakeEditor {
+function makeEditor(
+    lineContent: string,
+    character: number,
+    docText = lineContent,
+    anchorChar = character,
+    wordPattern?: RegExp,
+): FakeEditor {
     const state: {
         line: string;
         lineNo: number;
@@ -105,6 +112,8 @@ function makeEditor(lineContent: string, character: number, docText = lineConten
                     active: { line: state.lineNo + i, character: state.activeChar },
                 })),
                 document: { getLineContent: (_line: number) => state.line },
+                getWordAtPosition: ({ character }: IPosition) =>
+                    getWordAtPosition(new TextDocument(state.line), { line: 0, character }, wordPattern),
                 tokenStore:
                     state.tokens === undefined
                         ? undefined
@@ -301,7 +310,6 @@ function newService(
     focusTracker: FocusTracker,
     languageFeatures: LanguageFeaturesService,
     initial: TestSettings = {},
-    languageConfigurations: ILanguageConfigurationService = NULL_LANGUAGE_CONFIGURATION_SERVICE,
 ): CompletionService {
     const settings: TestSettings = { "editor.quickSuggestionsDelay": 0, ...initial };
     const service = new CompletionService(
@@ -313,7 +321,7 @@ function newService(
         languageFeatures,
         makeConfiguration(settings),
         new InMemoryClipboard(),
-        languageConfigurations,
+        NULL_LANGUAGE_CONFIGURATION_SERVICE,
         new WorkspaceContextService(),
     );
     settingsOf.set(service, settings);
@@ -325,7 +333,6 @@ function createService(
     state: IStateService = makeStateService(),
     settings: TestSettings = {},
     languageFeatures: LanguageFeaturesService = languageFeaturesOf(group),
-    languageConfigurations: ILanguageConfigurationService = NULL_LANGUAGE_CONFIGURATION_SERVICE,
 ): {
     service: CompletionService;
     component: SuggestComponent;
@@ -338,16 +345,7 @@ function createService(
     const body = new BodyElement();
     const component = new SuggestComponent(testLayoutService(body));
     const focusTracker = new FocusTracker();
-    const service = newService(
-        component,
-        group,
-        commands,
-        state,
-        focusTracker,
-        languageFeatures,
-        settings,
-        languageConfigurations,
-    );
+    const service = newService(component, group, commands, state, focusTracker, languageFeatures, settings);
     return { service, component, body, execute, focusTracker };
 }
 
@@ -473,25 +471,18 @@ describe("CompletionService", () => {
         });
     });
 
-    it("items without a range: a language configuration not loaded yet gives the default word", async () => {
+    it("items without a range: without a wordPattern the default word sets the prefix", async () => {
         const fake = makeEditor("os.pa", 5);
         const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));
-        const { service, component } = createService(group, undefined, {}, undefined, {
-            ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
-            get: () => undefined,
-        });
+        const { service, component } = createService(group);
         await service.trigger();
         expect(component.view.items.map((i) => i.label)).toEqual(["pardir", "path"]);
     });
 
     it("items without a range: the language's wordPattern sets the prefix", async () => {
-        const fake = makeEditor("os.pa", 5);
+        const fake = makeEditor("os.pa", 5, undefined, undefined, /[\w.]+/g);
         const group = makeGroup(fake.editor, () => Promise.resolve(completionResult(MODULE_MEMBERS)));
-        const dotted = { ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern: /[\w.]+/g };
-        const { service, component } = createService(group, undefined, {}, undefined, {
-            ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
-            get: () => dotted,
-        });
+        const { service, component } = createService(group);
         await service.trigger();
         // The word is `os.pa`: nothing matches it, so the explicit popup falls back to the full list.
         expect(component.view.items).toHaveLength(3);
@@ -2149,6 +2140,22 @@ describe("CompletionService — quick suggest (upstream suggestModel)", () => {
         await flushTimers();
         expect(source).toHaveBeenCalled();
         void service;
+    });
+
+    it("the word is the language's: with a hyphen in `wordPattern`, `-` continues it and requests", async () => {
+        for (const [wordPattern, requests] of [
+            [/[\w-]+/g, 1],
+            [undefined, 0],
+        ] as const) {
+            const fake = makeEditor("font", 4, undefined, undefined, wordPattern);
+            const source = vi.fn(() => Promise.resolve(completionResult(ITEMS)));
+            createService(makeGroup(fake.editor, source));
+
+            fake.type("font-", 5);
+            await flushTimers();
+
+            expect(source).toHaveBeenCalledTimes(requests);
+        }
     });
 
     it("a non-ASCII letter also requests: a word per the upstream definition, not \\w", async () => {

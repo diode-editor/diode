@@ -4,7 +4,10 @@ import { createEditorPane, type TextEditorPane } from "../../../../../TestUtils/
 import { Emitter } from "../../../../base/common/event.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createCursorSelection } from "../../../../editor/common/core/iSelection.ts";
-import type { ILanguageConfigurationService } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import {
+    type ILanguageConfigurationService,
+    NULL_LANGUAGE_CONFIGURATION_SERVICE,
+} from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -36,9 +39,9 @@ function setup(initial = true, wordPattern?: RegExp) {
     const get = vi.fn((_key: string, _overrides?: { overrideIdentifier?: string }) => setting);
     const configuration = { get, onDidChangeConfiguration: changes.event };
     const languageConfiguration: ILanguageConfigurationService = {
+        ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
         get: () => ({ ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern }),
         ensureLoaded: vi.fn(() => Promise.resolve(EMPTY_LANGUAGE_CONFIGURATION)),
-        register: () => ({ dispose: () => undefined }),
     };
     const service = new LinkedEditingService(
         group,

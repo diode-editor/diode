@@ -185,6 +185,11 @@ describe("createSnippetInsert: variables", () => {
         expect(insert("foo bar", [at(0, 5)], "[$TM_CURRENT_WORD|$TM_CURRENT_LINE]")).toBe("foo b[bar|foo bar]|ar");
     });
 
+    it("TM_CURRENT_WORD is the word of the document's language", () => {
+        const variables = { wordPattern: /[\w-]+/ };
+        expect(insert("font-size", [at(0, 9)], ":$TM_CURRENT_WORD", { variables })).toBe("font-size:font-size|");
+    });
+
     it("no word at the position: TM_CURRENT_WORD is empty", () => {
         expect(insert("a  b", [at(0, 2)], "<$TM_CURRENT_WORD>")).toBe("a <>| b");
     });

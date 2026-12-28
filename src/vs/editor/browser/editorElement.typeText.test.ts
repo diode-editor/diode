@@ -23,7 +23,7 @@ function makeEditor(text: string, selections = [createCursorSelection(0, 0)]) {
     viewState.viewportWidth = 80;
     viewState.viewportHeight = 20;
     const editor = new EditorElement(viewState);
-    editor.languageConfigurationSource = () => CONFIG;
+    editor.viewState.languageConfigurationSource = () => CONFIG;
     const typed: string[] = [];
     editor.onDidType((char) => typed.push(char));
     return { editor, viewState, typed };
@@ -97,10 +97,10 @@ describe("EditorElement.typeText", () => {
 
     it("no configuration yet: a plain line break", () => {
         const { editor, viewState } = makeEditor("// note", [createCursorSelection(0, 7)]);
-        editor.languageConfigurationSource = () => undefined;
+        editor.viewState.languageConfigurationSource = () => undefined;
         editor.typeText("\n");
         expect(viewState.document.getText()).toBe("// note\n");
-        editor.languageConfigurationSource = () => EMPTY_LANGUAGE_CONFIGURATION;
+        editor.viewState.languageConfigurationSource = () => EMPTY_LANGUAGE_CONFIGURATION;
         editor.typeText("\n");
         expect(viewState.document.getText()).toBe("// note\n\n");
     });

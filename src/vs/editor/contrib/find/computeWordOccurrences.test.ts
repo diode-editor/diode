@@ -6,7 +6,7 @@ import { TextDocument } from "../../common/model/textDocument.ts";
 import { computeWordOccurrences } from "./computeWordOccurrences.ts";
 
 function occurrences(text: string, line: number, character: number) {
-    return computeWordOccurrences(new TextDocument(text), { line, character });
+    return computeWordOccurrences(new TextDocument(text), { line, character }, undefined);
 }
 
 describe("computeWordOccurrences", () => {
@@ -53,8 +53,8 @@ describe("computeWordOccurrences", () => {
         expect(occurrences("foo Foo FOO foo", 0, 0)).toEqual([createRange(0, 0, 0, 3), createRange(0, 12, 0, 15)]);
     });
 
-    it("returns nothing for an out-of-range line", () => {
-        expect(occurrences("foo", 5, 0)).toEqual([]);
+    it("a stale out-of-range line is clamped to the end of the text", () => {
+        expect(occurrences("foo", 5, 0)).toEqual([createRange(0, 0, 0, 3)]);
     });
 
     it("handles a word at the very end of a line (no trailing char)", () => {
@@ -72,5 +72,13 @@ describe("computeWordOccurrences", () => {
 
     it("negative column does not crash highlight", () => {
         expect(occurrences("bar\nbar", 0, -3)).toEqual([createRange(0, 0, 0, 3), createRange(1, 0, 1, 3)]);
+    });
+
+    it("the word is the language's, its occurrences are bounded by the separators", () => {
+        const document = new TextDocument("font-size font size x-font-size font-sizes");
+        expect(computeWordOccurrences(document, { line: 0, character: 1 }, /[\w-]+/)).toEqual([
+            createRange(0, 0, 0, 9),
+            createRange(0, 22, 0, 31),
+        ]);
     });
 });

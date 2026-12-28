@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
-import { frameLine } from "../helpers/frame.ts";
+import { bgAfterText, frameLine } from "../helpers/frame.ts";
+import { waitUntil } from "../helpers/waitFor.ts";
 
 import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
 
@@ -29,11 +30,24 @@ async function waitForUsageHighlight(editor: ScenarioDriver, highlighted: boolea
     }
 }
 
+/** The first `length` cells of `text` on the frame have one background, other than the cell right after them. */
+async function waitForHighlightOf(editor: ScenarioDriver, text: string, length: number): Promise<void> {
+    await waitUntil(
+        () => editor.captureFrame(),
+        (frame) => {
+            const word = new Set(Array.from({ length }, (_, dx) => bgAfterText(frame, text, dx)));
+            return word.size === 1 && !word.has(bgAfterText(frame, text, length));
+        },
+        { describe: `the first ${length} characters of \`${text}\` highlighted` },
+    );
+}
+
 export default defineScenario({
     name: "word-highlight-navigation",
     title: "F7 / Shift+F7: jump between occurrences of the word under the cursor",
     open: [repoRoot, sampleFile],
-    cols: 100,
+    // Wide enough for the caret position in the status bar beside the status of a language server.
+    cols: 150,
     rows: 24,
     async run(editor) {
         await editor.waitForText((t) => t.includes("greeting"));
@@ -69,5 +83,18 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Ln 5, Col 13"));
         await waitForUsageHighlight(editor, true);
         await editor.capture("explicit-move-restores");
+
+        // The word is the language's: by the `wordPattern` of CSS it is `font-size`, not `font`.
+        await editor.sendKey("Ctrl+P");
+        await editor.waitForNode("#quickInput");
+        await editor.sendText("wordPattern.css");
+        await editor.waitForText((t) => t.includes("e2e/fixtures"));
+        await editor.sendKey("Enter");
+        await editor.waitForText((t) => t.includes("font: serif"));
+        await editor.sendKey("ArrowDown");
+        for (let i = 0; i < 6; i++) await editor.sendKey("ArrowRight");
+        await editor.waitForText((t) => t.includes("Ln 2, Col 7"));
+        await waitForHighlightOf(editor, "font-size: 1em", "font-size".length);
+        await editor.capture("css-word-with-hyphen");
     },
 });

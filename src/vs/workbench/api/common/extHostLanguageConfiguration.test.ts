@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
 import { DocumentRegistry } from "./extHostDocuments.ts";
-import { createSetLanguageConfiguration } from "./extHostLanguageConfiguration.ts";
+import { acceptWordDefinitions, createSetLanguageConfiguration } from "./extHostLanguageConfiguration.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
 import type { IVscodeHostContext } from "./vscodeHostContext.ts";
 import { buildVscodeNamespace } from "./vscodeNamespace.ts";
@@ -183,7 +183,7 @@ describe("languages.setLanguageConfiguration", () => {
         ]);
     });
 
-    it("wordPattern becomes the language word definition for documents; dispose does not remove it (as upstream)", () => {
+    it("wordPattern becomes the language word definition for documents; dispose leaves it to the host's push (as upstream)", () => {
         const { registry, setLanguageConfiguration } = setup();
         const doc = registry.upsertFull({ uri: Uri.file("/a.go").toString(), languageId: "go", text: "foo.bar-baz" });
         const other = registry.upsertFull({
@@ -211,5 +211,31 @@ describe("languages.setLanguageConfiguration", () => {
             "Invalid language configuration: wordPattern '/\\w*/g' is not allowed to match the empty string.",
         );
         expect(sent()).toEqual([]);
+    });
+});
+
+describe("languages.setWordDefinition", () => {
+    const at = new Position(0, 6);
+    const open = (registry: DocumentRegistry, languageId: string) =>
+        registry.upsertFull({ uri: Uri.file(`/a.${languageId}`).toString(), languageId, text: "font-size: 1px" });
+
+    it("[api:LanguageConfiguration.wordPattern] [api:TextDocument.getWordRangeAtPosition] the pushed word is the one of the language's documents", () => {
+        const { stub, registry } = setup();
+        acceptWordDefinitions({ rpc: stub.rpc, registry });
+        const css = open(registry, "css");
+        const other = open(registry, "plaintext");
+        expect(css.getWordRangeAtPosition(at)).toEqual(new Range(0, 5, 0, 9));
+
+        stub.fire("languages.setWordDefinition", { languageId: "css", pattern: "[A-Z-]+", flags: "gi" });
+        expect(css.getWordRangeAtPosition(at)).toEqual(new Range(0, 0, 0, 9));
+        expect(other.getWordRangeAtPosition(at)).toEqual(new Range(0, 5, 0, 9));
+    });
+
+    it("the namespace listens to it", () => {
+        const stub = makeStubRpc();
+        buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
+        expect(() => {
+            stub.fire("languages.setWordDefinition", { languageId: "css", pattern: "x", flags: "" });
+        }).not.toThrow();
     });
 });

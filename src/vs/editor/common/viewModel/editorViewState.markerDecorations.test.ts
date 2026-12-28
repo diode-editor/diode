@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MarkerSeverity } from "../../../platform/markers/common/iMarker.ts";
 import { createRange } from "../core/iRange.ts";
 import { createTextEdit } from "../core/iTextEdit.ts";
+import { EMPTY_LANGUAGE_CONFIGURATION } from "../languages/languageConfiguration.ts";
 import { TextDocument } from "../model/textDocument.ts";
 
 import { EditorViewState } from "./editorViewState.ts";
@@ -102,5 +103,18 @@ describe("EditorViewState — marker decorations", () => {
         expect(right.getMarkerDecorations()).toEqual([
             { range: createRange(0, 0, 0, 3), severity: MarkerSeverity.Warning },
         ]);
+    });
+
+    it("an empty range covers the word of the document's language", () => {
+        const viewState = new EditorViewState(new TextDocument("  font-size: 1px"));
+        viewState.languageConfigurationSource = () => ({ ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern: /[\w-]+/ });
+        const markers = [{ range: createRange(0, 2, 0, 2), severity: MarkerSeverity.Error }];
+        viewState.setMarkerDecorations(markers);
+        expect(viewState.getMarkerDecorations()[0].range).toEqual(createRange(0, 2, 0, 11));
+
+        // The configuration has not loaded yet: the default word.
+        viewState.languageConfigurationSource = () => undefined;
+        viewState.setMarkerDecorations(markers);
+        expect(viewState.getMarkerDecorations()[0].range).toEqual(createRange(0, 2, 0, 6));
     });
 });

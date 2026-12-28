@@ -48,7 +48,7 @@ function makeEditor(lines: readonly string[], selections: ISelection[], options:
     viewState.insertSpaces = options.insertSpaces ?? false;
     viewState.tabSize = options.tabSize ?? 4;
     const editor = new EditorElement(viewState);
-    editor.languageConfigurationSource = () => ({
+    editor.viewState.languageConfigurationSource = () => ({
         ...LANGUAGE,
         autoClosingPairs: options.autoClosingPairs ?? LANGUAGE.autoClosingPairs,
         indentationRules: options.rules ?? UPSTREAM_INDENTATION_RULES,

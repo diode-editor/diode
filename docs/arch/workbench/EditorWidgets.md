@@ -134,8 +134,8 @@
 `_waitForInlineCompletionsAndTrigger`); код — `quickSuggestions.ts` + `CompletionService.doQuickSuggest`.
 
 - **Слово, а не символ**: попап открывается, только если каретка в конце слова (или сразу за его первым
-  символом) и слово не число; слово — `DEFAULT_WORD_REGEXP` эталона (пробел, скобка, `.`, `-`, `42`
-  попап не открывают; кириллица — открывает). Языкового `wordPattern` нет.
+  символом) и слово не число; слово — по `wordPattern` языка, без него `DEFAULT_WORD_REGEXP` эталона (пробел, скобка, `.`, `-`, `42`
+  попап не открывают; кириллица — открывает).
 - **Где — `editor.quickSuggestions`**: дефолт эталона — код `offWhenInlineCompletions`, комментарии и
   строки `off`. Вид токена — по TextMate-скоупам символа перед кареткой (`comment`/`string`,
   `meta.embedded` — снова код). Для `[json]`/`[jsonc]` строки включены `configurationDefaults`

@@ -306,6 +306,7 @@ import type {
     IWireWillSaveParams,
     IWireWindowActive,
     IWireWindowFocus,
+    IWireWordDefinition,
     IWireWorkspaceEditOp,
     IWireWorkspaceFoldersChanged,
     IWireWorkspaceInitialize,
@@ -488,6 +489,8 @@ export interface IHostToSubprocess {
         readonly "host.shutdown": readonly [undefined, null];
     };
     readonly notifications: {
+        /** Upstream `$setWordDefinitions`, one language each: on start and whenever its configuration changes. */
+        readonly "languages.setWordDefinition": IWireWordDefinition;
         readonly "languages.releaseDocumentSemanticTokens": IWireReleaseSemanticTokens;
         readonly "languages.releaseCallHierarchy": IWireReleaseCallHierarchy;
         readonly "languages.releaseTypeHierarchy": IWireReleaseTypeHierarchy;

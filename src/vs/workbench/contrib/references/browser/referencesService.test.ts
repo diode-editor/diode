@@ -4,12 +4,16 @@ import { settle } from "../../../../../TestUtils/timing.ts";
 import type { ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { createCursorSelection } from "../../../../editor/common/core/iSelection.ts";
 import type {
     ICoreReference,
     IReferenceRequest,
     ReferenceProvider,
 } from "../../../../editor/common/languages/iReferenceSource.ts";
+import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
+import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
+import { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 import { type IFileService } from "../../../../platform/files/common/files.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { WorkspaceContextService } from "../../../../platform/workspace/common/workspaceContextService.ts";
@@ -58,6 +62,7 @@ interface IFakeEditorOptions {
     /** 0-based. */
     readonly caret?: [number, number];
     readonly text?: string;
+    readonly wordPattern?: RegExp;
     readonly source?: ReferenceProvider["provideReferences"];
     readonly noEditor?: boolean;
     readonly openModels?: Record<string, string>;
@@ -67,13 +72,17 @@ interface IFakeEditorOptions {
 
 function fakeGroup(opts: IFakeEditorOptions = {}): IEditorService {
     const [line, character] = opts.caret ?? [2, 15];
+    const viewState = new EditorViewState(new TextDocument(opts.text ?? MAIN_TEXT), [
+        createCursorSelection(line, character),
+    ]);
+    const wordPattern = opts.wordPattern;
+    viewState.languageConfigurationSource = () => ({ ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern });
     const editor = {
         uri: Uri.file(MAIN),
         languageId: "typescript",
-        getText: () => opts.text ?? MAIN_TEXT,
         // The request carries the model version instead of the document text.
         model: { document: { versionId: 3 } },
-        viewState: { selections: [{ active: { line, character } }] },
+        viewState,
     };
     const group = {
         getActiveEditor: () => (opts.noEditor === true ? null : editor),
@@ -380,6 +389,24 @@ describe("ReferencesService — findReferences", () => {
 
         expect(panel.shown).toEqual([]);
         expect(sidebar.shown).toEqual([]);
+    });
+
+    it("the cursor is on a word of the document's language: a separator may be one", async () => {
+        const panel = fakeComponent();
+        const service = createService(
+            panel.component,
+            fakeGroup({
+                text: "a = &",
+                caret: [0, 5],
+                wordPattern: /&/,
+                source: () => Promise.resolve([reference(MAIN, 0, 0, 1)]),
+            }),
+            fakeWorkspace(),
+            fakeProviders({ [MAIN]: "a = &" }),
+            fakeSidebar().service,
+        );
+        await service.findReferences();
+        expect(panel.shown).toHaveLength(1);
     });
 
     it("without an open folder paths are shown as is", async () => {

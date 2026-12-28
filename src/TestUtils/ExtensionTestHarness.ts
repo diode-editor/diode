@@ -256,7 +256,7 @@ export interface IExtensionHarnessOptions {
     /** `window.state`: the terminal's focus and the user's activity; without it — always focused and active. */
     readonly windowState?: IExtensionHostWindowState;
     readonly environmentVariableCollections?: IEnvironmentVariableCollectionStore;
-    readonly languageConfigurations?: Pick<ILanguageConfigurationService, "register">;
+    readonly languageConfigurations?: ILanguageConfigurationService;
     /** What the editors read pairs and `onEnterRules` from; pass the same service as {@link languageConfigurations}. */
     readonly editorLanguageConfigurations?: ILanguageConfigurationService;
     /** `env.clipboard` and `$CLIPBOARD` of a snippet; in-memory by default. */

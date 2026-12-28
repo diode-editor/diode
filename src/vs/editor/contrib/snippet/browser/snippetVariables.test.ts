@@ -281,4 +281,20 @@ describe("snippetVariablesNow / readSnippetVariables", () => {
         expect(read).toBeInstanceOf(Promise);
         expect((await read).comments).toEqual({ lineComment: "#" });
     });
+
+    it("both give the word pattern of the language", async () => {
+        const loaded = { comments: { lineComment: "//" }, wordPattern: /[\w-]+/ };
+        const services = {
+            ...notLoaded,
+            languageConfigurations: { get: () => loaded, ensureLoaded: () => Promise.resolve(loaded) },
+        } as unknown as Parameters<typeof snippetVariablesNow>[0];
+        const waiting = {
+            ...notLoaded,
+            languageConfigurations: { get: () => undefined, ensureLoaded: () => Promise.resolve(loaded) },
+        } as unknown as Parameters<typeof snippetVariablesNow>[0];
+        const expected = { ...loaded, resource };
+        expect(snippetVariablesNow(services, resource, "css")).toEqual(expected);
+        expect(readSnippetVariables(services, resource, "css", "")).toEqual(expected);
+        expect(await readSnippetVariables(waiting, resource, "css", "")).toEqual(expected);
+    });
 });

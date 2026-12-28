@@ -1,11 +1,8 @@
 import type { IWordRange } from "./wordClassification.ts";
 
-/**
- * Mirrors upstream `wordHelper.ts`. We have no per-language `wordPattern`: without an
- * extension's regex, {@link DEFAULT_WORD_REGEXP} applies.
- */
+// Mirrors upstream `wordHelper.ts`: the word of a language, not of `editor.wordSeparators` (`wordClassification.ts`).
 
-/** Upstream `createWordRegExp()` without exceptions. */
+/** Upstream `createWordRegExp()` without exceptions: the word of a language without a `wordPattern`. */
 export const DEFAULT_WORD_REGEXP = /(-?\d*\.\d\w*)|([^`~!@#$%^&*()\-=+[{\]}\\|;:'",.<>/?\s]+)/g;
 
 /**
@@ -23,9 +20,9 @@ export function regExpMatchesEmptyString(regex: RegExp): boolean {
  * calls.
  *
  * Deliberately without upstream's window and budgets (`maxLen` 1000, `windowSize` 15,
- * `timeBudget` 150 ms): they protect the UI thread, while this is called from the extension
- * host. Results differ only on lines longer than 1000 with a word longer than 500: upstream
- * cuts the word at the window edge, we return it whole.
+ * `timeBudget` 150 ms): they protect the UI thread, and the extension host calls this one; the editor's
+ * `getWordAtPosition` has `maxLen`. Results differ only on lines longer than 1000 with a word longer than 500:
+ * upstream cuts the word at the window edge, we return it whole.
  */
 export function getWordAtText(character: number, wordDefinition: RegExp, text: string): IWordRange | null {
     const regex = new RegExp(

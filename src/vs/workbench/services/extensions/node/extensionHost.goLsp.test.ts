@@ -27,6 +27,7 @@ import { createTestConfigurationService } from "../../../../../TestUtils/testCon
 import { createLoggerSpy } from "../../../../../TestUtils/themeExtensionFixture.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ILanguageConfiguration } from "../../../../platform/extensions/common/iLanguageConfiguration.ts";
 import type { WireMarker } from "../../../api/common/wireTypes.ts";
 
@@ -76,6 +77,7 @@ describe.skipIf(MARKETPLACE_OFFLINE || skipReason !== undefined)(
                         outputLines.push({ level, value }),
                     ),
                     languageConfigurations: {
+                        ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
                         register: (languageId, configuration) => {
                             layers.push({ languageId, configuration });
                             return { dispose: () => undefined };

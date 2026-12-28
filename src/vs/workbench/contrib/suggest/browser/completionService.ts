@@ -28,7 +28,6 @@ import {
 } from "../../../../editor/common/core/iSelection.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
-import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../../editor/common/core/wordHelper.ts";
 import type {
     CompletionItemProvider,
     ICoreCompletionItem,
@@ -423,7 +422,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const prefixStart =
             reused !== null
                 ? assertReturnsDefined(this.prefixRange).start.character
-                : (commonPrefixStart(extensionItems, active) ?? this.wordStart(editor, caretLine, caret.character));
+                : (commonPrefixStart(extensionItems, active) ?? this.wordStart(editor, caret));
         const prefix = caretLine.slice(prefixStart, caret.character);
 
         // Upstream's word provider is registered for `*`, in the last group of `orderedGroups`, and
@@ -506,12 +505,8 @@ export class CompletionService extends Disposable implements IContextKeyContribu
     }
 
     /** Upstream `getWordUntilPosition`: the start of the language's word at the cursor, or the cursor itself. */
-    private wordStart(editor: TextEditorPane, line: string, character: number): number {
-        return getWordAtText(character, this.wordPattern(editor), line)?.start ?? character;
-    }
-
-    private wordPattern(editor: TextEditorPane): RegExp {
-        return this.snippetVariables.languageConfigurations.get(editor.languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
+    private wordStart(editor: TextEditorPane, position: IPosition): number {
+        return editor.viewState.getWordAtPosition(position)?.start ?? position.character;
     }
 
     public close(): void {
@@ -589,8 +584,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const range = selectionToRange(editor.viewState.selections[0]);
         const { line, character } = range.start;
         if (range.end.line !== line) return false;
-        const word = getWordAtText(character, this.wordPattern(editor), editor.viewState.document.getLineContent(line));
-        return word?.end === character;
+        return editor.viewState.getWordAtPosition(range.start)?.end === character;
     }
 
     public selectNext(): void {
@@ -726,7 +720,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         if (!triggers.includes(text)) return false;
         if (!this.configuration.get("editor.suggestOnTriggerCharacters", textResourceOverrides(editor))) return false;
         const caret = editor.viewState.selections[0].active;
-        return !shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character);
+        return !shouldAutoTrigger(editor.viewState.getWordAtPosition(caret), caret.character);
     }
 
     private refilterOpen(editor: TextEditorPane, active: IPosition, line: string): void {
@@ -762,8 +756,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const prefix = line.slice(prefixStart, active.character);
         const view = this.component.view;
         const keepLastNonEmpty =
-            (!this.autoSession || this.isIncomplete) &&
-            getWordAtText(active.character, DEFAULT_WORD_REGEXP, line) !== null;
+            (!this.autoSession || this.isIncomplete) && editor.viewState.getWordAtPosition(active) !== null;
         if (keepLastNonEmpty) {
             view.refineFilter(prefix);
         } else {
@@ -825,7 +818,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         // A selection and multi-cursor are cut off by trigger() and by the wait's finish.
         const caret = editor.viewState.selections[0].active;
-        if (!shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character)) return;
+        if (!shouldAutoTrigger(editor.viewState.getWordAtPosition(caret), caret.character)) return;
 
         // Upstream skips tokenization when everything is `on`/`off`; here the mode is always
         // looked up — the cursor is in the viewport, so rendering has already tokenized the line.

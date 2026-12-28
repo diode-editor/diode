@@ -16,7 +16,7 @@ import { moveToWordHighlight } from "./wordHighlightNavigation.ts";
 /** With the set a textual query would paint: the navigation only reads what is on the frame. */
 function makeState(text: string, line: number, character: number): EditorViewState {
     const state = new EditorViewState(new TextDocument(text), [createCursorSelection(line, character)]);
-    state.wordHighlights = textWordHighlightSet(computeWordOccurrences(state.document, { line, character }));
+    state.wordHighlights = textWordHighlightSet(computeWordOccurrences(state.document, { line, character }, undefined));
     return state;
 }
 
