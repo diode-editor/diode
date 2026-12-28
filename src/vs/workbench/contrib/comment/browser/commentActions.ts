@@ -1,4 +1,3 @@
-import { LanguageConfigurationServiceDIToken } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { IResolvedCommentRule } from "../../../../editor/common/languages/languageConfiguration.ts";
 import type { IUndoElement } from "../../../../editor/common/model/iUndoElement.ts";
 import type { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
@@ -12,27 +11,15 @@ import type { CommandAction } from "../../../../platform/actions/common/commandA
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
-import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
+import { editWithLanguageConfiguration } from "../../../browser/actions/editWithLanguageConfiguration.ts";
 
-// Comment tokens come from the language configuration; loading is lazy, the first call per language waits for the file read.
-
-async function withCommentRule(
+function withCommentRule(
     accessor: ServiceAccessor,
     apply: (viewState: EditorViewState, comments: IResolvedCommentRule) => IUndoElement | undefined,
 ): Promise<void> {
-    const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
-    if (editor === null) return;
-    const document = editor.viewState.document;
-    const versionBefore = document.versionId;
-
-    const configuration = await accessor.get(LanguageConfigurationServiceDIToken).ensureLoaded(document.languageId);
-    if (configuration.comments === undefined) return;
-    // While the configuration was being read from disk, the user could switch
-    // tabs or keep typing — the command must apply to the
-    // state it was invoked in, or not apply at all.
-    if (editor.viewState.document !== document || document.versionId !== versionBefore) return;
-
-    editor.pushUndo(apply(editor.viewState, configuration.comments));
+    return editWithLanguageConfiguration(accessor, (viewState, { comments }) =>
+        comments === undefined ? undefined : apply(viewState, comments),
+    );
 }
 
 export const commentLineAction: CommandAction = {

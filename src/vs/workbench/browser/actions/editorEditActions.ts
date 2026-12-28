@@ -155,20 +155,6 @@ export const indentLinesAction: CommandAction = {
 };
 
 /**
- * Upstream `ReindentSelectedLinesAction`. Its edits come from the language's `indentationRules`, which so far
- * only Enter and typing honor (docs/TODO/Extensions.md): the command changes nothing, as upstream without the rules. vim runs
- * it for `cc`/`S` with `vim.autoindent`.
- */
-export const reindentSelectedLinesAction: CommandAction = {
-    id: "editor.action.reindentselectedlines",
-    title: "Reindent Selected Lines",
-    enablement: "!editorReadonly",
-    run() {
-        // No edits yet; see above.
-    },
-};
-
-/**
  * Upstream `InsertLineAfterAction`: a new line below each caret's line, whatever the column.
  * Deviation: no default `ctrl+enter`, so the key keeps doing what it did outside the extensions that bind it.
  */

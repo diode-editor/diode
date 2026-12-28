@@ -180,8 +180,9 @@ EOL); экшены фич — `contrib/<f>/browser/*Actions.ts`. Как они �
 - Команды, которые vim-подобные расширения зовут на частых клавишах (#1384), — в своих
   местах: `editor.action.insertLineBefore` («Insert Line Above», `Ctrl+Shift+Enter` под
   `tier != 'legacy'`; новая строка берёт отступ строки каретки — отступление от эталона, там
-  Enter в конце строки выше) и `editor.action.reindentselectedlines` (пока
-  ничего не меняет: `indentationRules` работают только на Enter и при наборе) — `browser/actions/editorEditActions.ts`;
+  Enter в конце строки выше) — `browser/actions/editorEditActions.ts`;
+  `editor.action.reindentselectedlines` (отступы выделенных
+  строк по `indentationRules`; рядом `editor.action.reindentlines` — весь документ) — `contrib/indentation/browser/indentationActions.ts`;
   `workbench.action.files.revert` («File: Revert File», меню File перед Close Editor, пункт
   доступен по ключу `activeEditorCanRevert` — вкладка файла на диске) — `contrib/files/browser/fileActions.ts`;
   `workbench.action.revertAndCloseActiveEditor` («View: Revert and Close Editor»: откат, при

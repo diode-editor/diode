@@ -139,6 +139,7 @@
     "editor.action.indentLines",
     "editor.action.insertLineAfter",
     "editor.action.insertLineBefore",
+    "editor.action.reindentlines",
     "editor.action.reindentselectedlines",
     "editor.action.outdentLines",
     "editor.action.copyLinesUpAction",
