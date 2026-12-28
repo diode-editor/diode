@@ -55,6 +55,7 @@ function buildHarness(settings: Readonly<Record<string, unknown>> = {}) {
         colors,
         createPlainTerminalWidget,
         views.state,
+        views.menuService,
     );
     const testApp = TestApp.createWithContent(panelComponent.view, new Size(70, 12));
     const widget = (): TUIElement => views.paneView(TERMINAL_VIEW_ID).querySelectorAll("TerminalViewElement")[0];

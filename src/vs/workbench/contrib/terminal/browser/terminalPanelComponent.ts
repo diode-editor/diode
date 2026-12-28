@@ -1,10 +1,13 @@
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
+import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import { type ISelectOptionItem, SelectBoxElement } from "@tuidom/elements/selectbox/selectBoxElement";
 import type { TerminalViewElement } from "@tuidom/elements/terminal/terminalViewElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
+import { joinMenuGroups } from "../../../../platform/actions/common/menuRegistry.ts";
+import { type MenuService, MenuServiceDIToken } from "../../../../platform/actions/common/menuService.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
@@ -100,6 +103,7 @@ export class TerminalPanelComponent extends Disposable implements IContextKeyCon
         TerminalColorsServiceDIToken,
         TerminalWidgetFactoryDIToken,
         StateServiceDIToken,
+        MenuServiceDIToken,
         ProductIconServiceDIToken,
     ] as const;
 
@@ -126,6 +130,7 @@ export class TerminalPanelComponent extends Disposable implements IContextKeyCon
         private readonly colors: TerminalColorsService,
         private readonly createWidget: TerminalWidgetFactory,
         private readonly state: IStateService,
+        private readonly menus: MenuService,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {
         super();
@@ -142,6 +147,9 @@ export class TerminalPanelComponent extends Disposable implements IContextKeyCon
                 },
                 onDidRequestContextMenu: (id, screenX, screenY) => {
                     this.showTabContextMenu(id, screenX, screenY);
+                },
+                onDidRequestEmptyAreaContextMenu: (screenX, screenY) => {
+                    this.showEmptyAreaContextMenu(screenX, screenY);
                 },
             },
             icons.nerdFont,
@@ -384,6 +392,25 @@ export class TerminalPanelComponent extends Disposable implements IContextKeyCon
             getAnchor: () => ({ screenX, screenY }),
             menuId: MenuId.TerminalTabContext,
             menuContext: context,
+        });
+    }
+
+    /** Upstream `_tabsListEmptyMenu` followed by `_getTabActions`, of which we have no Move Tabs Left/Right. */
+    private showEmptyAreaContextMenu(screenX: number, screenY: number): void {
+        const hideTabs: MenuEntry = {
+            label: "Hide Tabs",
+            onSelect: () => {
+                void this.configuration.updateValue("terminal.integrated.tabs.enabled", false);
+            },
+        };
+        this.contextMenuService.showContextMenu({
+            getOwner: () => this.view,
+            getAnchor: () => ({ screenX, screenY }),
+            getEntries: () =>
+                joinMenuGroups([
+                    ...this.menus.getEntryGroups(MenuId.TerminalTabEmptyAreaContext),
+                    { entries: [hideTabs] },
+                ]),
         });
     }
 }

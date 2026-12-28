@@ -1,6 +1,6 @@
 import type { StyleFlags } from "@tuidom/core/common/styleFlags";
 import type { TUIEventBase } from "@tuidom/core/dom/events/tuiEventBase";
-import type { TUIContextMenuEvent, TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
+import type { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { StyleColor } from "@tuidom/core/dom/styles/tuiStyle";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { InputElement } from "@tuidom/elements/inputbox/inputElement";
@@ -186,8 +186,6 @@ export class LazyTreeControl<T> {
     public onContextMenu: (element: T | undefined, screenX: number, screenY: number) => void = () => undefined;
     /** The rows on screen were built anew: a toggle, a load landing, a refresh (upstream's `onDidChangeContentHeight`). */
     public onDidChangeRows: () => void = () => undefined;
-    /** The list has handed the current context menu event to a row. */
-    private contextMenuOnRow = false;
 
     private roots: readonly T[] = [];
     /** The user's word on a node; a node without one follows {@link ILazyTreeSource.isInitiallyExpanded}. */
@@ -226,18 +224,11 @@ export class LazyTreeControl<T> {
             if (!this.movingCursor && item !== undefined) this.onSelect(item);
         };
         this.list.onContextMenu = (row, screenX, screenY) => {
-            this.contextMenuOnRow = true;
             this.onContextMenu(this.items.get(String(row.id)), screenX, screenY);
         };
-        // The list says nothing of a click on no row: its listener runs before the list's own handling, and the
-        // microtask after it tells whether a row got the event.
-        this.list.addEventListener("contextmenu", (event) => {
-            const { screenX, screenY } = event as TUIContextMenuEvent;
-            this.contextMenuOnRow = false;
-            queueMicrotask(() => {
-                if (!this.contextMenuOnRow) this.onContextMenu(undefined, screenX, screenY);
-            });
-        });
+        this.list.onEmptyAreaContextMenu = (screenX, screenY) => {
+            this.onContextMenu(undefined, screenX, screenY);
+        };
     }
 
     /**

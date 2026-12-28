@@ -26,6 +26,8 @@ export class MenuId {
     public static readonly EditorTitleRun = new MenuId("EditorTitleRun");
     /** Targets the instance under the mouse (`TerminalTabMenuContext`). */
     public static readonly TerminalTabContext = new MenuId("TerminalTabContext");
+    /** The tab list below its last tab; the owner adds Hide Tabs. */
+    public static readonly TerminalTabEmptyAreaContext = new MenuId("TerminalTabEmptyAreaContext");
     /** The arrow at the "+" of the TERMINAL title, the items around the profiles (`TerminalNewDropdown`). */
     public static readonly TerminalNewDropdownContext = new MenuId("TerminalNewDropdownContext");
     /**
