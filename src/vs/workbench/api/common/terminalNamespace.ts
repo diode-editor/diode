@@ -64,50 +64,35 @@ class ExtensionPty {
     ) {}
 
     public start(cols: number, rows: number): void {
-        this.subscriptions.push(
-            this.pty.onDidWrite((data) => {
-                this.pending += data;
-                this.timer ??= setTimeout(() => {
-                    this.flush();
-                }, PTY_DATA_BUFFER_MS);
-            }),
-        );
-        // Upstream sends the name as a process property, unbuffered: it reaches the host before the data and `exit`.
-        const onDidChangeName = this.pty.onDidChangeName;
-        if (onDidChangeName !== undefined) {
-            this.subscriptions.push(
-                onDidChangeName((name) => {
-                    this.rpc.notify("terminal.pty.name", { terminal: this.ref, name });
-                }),
-            );
-        }
-        const onDidOverrideDimensions = this.pty.onDidOverrideDimensions;
-        if (onDidOverrideDimensions !== undefined) {
-            this.subscriptions.push(
-                onDidOverrideDimensions((dimensions) => {
-                    // As upstream: `undefined` does not lift an earlier override.
-                    if (!dimensions) return;
-                    this.rpc.notify("terminal.pty.overrideDimensions", {
-                        terminal: this.ref,
-                        cols: dimensions.columns,
-                        rows: dimensions.rows,
-                    });
-                }),
-            );
-        }
-        const onDidClose = this.pty.onDidClose;
-        if (onDidClose !== undefined) {
-            this.subscriptions.push(
-                onDidClose((code) => {
-                    this.flush();
-                    // `undefined` does not survive JSON — an exit without a code arrives as such.
-                    this.rpc.notify("terminal.pty.exit", { terminal: this.ref, code: code as number | undefined });
-                }),
-            );
-        }
+        this.listen(this.pty.onDidWrite, (data) => {
+            this.pending += data;
+            this.timer ??= setTimeout(() => {
+                this.flush();
+            }, PTY_DATA_BUFFER_MS);
+        });
+        // Upstream sends these as process properties, unbuffered: they reach the host before the data and `exit`.
+        this.listen(this.pty.onDidChangeName, (name) => {
+            this.rpc.notify("terminal.pty.name", { terminal: this.ref, name });
+        });
+        this.listen(this.pty.onDidOverrideDimensions, (dimensions) => {
+            // As upstream: `undefined` does not lift an earlier override.
+            if (!dimensions) return;
+            const { columns, rows } = dimensions;
+            this.rpc.notify("terminal.pty.overrideDimensions", { terminal: this.ref, cols: columns, rows });
+        });
+        this.listen(this.pty.onDidClose, (code) => {
+            this.flush();
+            // `undefined` does not survive JSON — an exit without a code arrives as such.
+            this.rpc.notify("terminal.pty.exit", { terminal: this.ref, code: code as number | undefined });
+        });
         const dimensions = { columns: cols, rows };
         this.pty.open(dimensions);
         this.pty.setDimensions?.(dimensions);
+    }
+
+    /** The pty's events are optional, all but `onDidWrite`. */
+    private listen<T>(event: vscode.Event<T> | undefined, listener: (value: T) => void): void {
+        if (event !== undefined) this.subscriptions.push(event(listener));
     }
 
     public input(data: string): void {

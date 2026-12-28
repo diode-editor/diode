@@ -483,7 +483,7 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
     }
 
     /** See `IExtensionPtySession.overrideDimensions`. */
-    protected setOverrideDimensions(cols: number, rows: number): void {
+    public overrideDimensions(cols: number, rows: number): void {
         this.sizeOverride = { cols, rows };
         if (this.fitGrid()) this.emitUpdate();
     }

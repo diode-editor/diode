@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FakeTerminalSurface } from "../../../../../../TestUtils/FakeTerminalSurface.ts";
 import { emulatorWith, fakeLinkProvider, feed } from "../../../../../../TestUtils/terminalLinks.ts";
+import { settle } from "../../../../../../TestUtils/timing.ts";
 import type { ExtensionPtySession } from "../../../terminal/node/extensionPtySession.ts";
 import type { ITerminalLink } from "../common/terminalLinkProvider.ts";
 
@@ -74,23 +75,21 @@ describe("TerminalLinkSurface", () => {
         const link = "/ws/src/a.ts";
         await setup("");
         session.overrideDimensions(8, 2);
-        const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 5));
         const click = async (from: [number, number], to = from): Promise<void> => {
             surface.sendMouse(mouse(...from, { button: "left", action: "down" }));
             surface.sendMouse(mouse(...to, { button: "left", action: "up" }));
-            await settle();
+            await settle(5);
         };
         // The link takes both rows of the grid.
         await feed(session, link);
         surface.sendMouse(mouse(9, 0));
-        await settle();
+        await settle(5);
         expect(hovered()).toBeUndefined();
         await click([9, 0]);
         await click([0, 0], [9, 0]);
         await click([9, 0], [0, 0]);
-        expect(opened).toHaveLength(0);
         await click([7, 1]);
-        expect(opened.map((l) => l.text)).toStrictEqual([]);
+        expect(opened).toHaveLength(0);
         await click([3, 1]);
         expect(opened.map((l) => l.text)).toStrictEqual([link]);
 
@@ -98,7 +97,7 @@ describe("TerminalLinkSurface", () => {
         await feed(session, `\x1b[2J\x1b[3J\x1b[Hx\r\ny\r\n${link}`);
         surface.scrollLines(-2);
         surface.sendMouse(mouse(1, 2));
-        await settle();
+        await settle(5);
         expect(hovered()).toBeUndefined();
         await click([1, 2]);
         expect(opened).toHaveLength(1);

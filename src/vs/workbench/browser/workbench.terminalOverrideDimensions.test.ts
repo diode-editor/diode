@@ -1,4 +1,4 @@
-import { Point } from "@tuidom/core/common/geometryPromitives";
+import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TerminalViewElement } from "@tuidom/elements/terminal/terminalViewElement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -32,7 +32,7 @@ describe("Workbench — [api:Pseudoterminal.onDidOverrideDimensions]", () => {
         "in %s a line wraps at the pty's column and the pty keeps hearing the real size",
         async (_, location) => {
             ws = createTempWorkspace({ prefix: "diode-terminal-override-", files: {} });
-            h = createAppTestHarness({ workspaceFolder: ws.dir, size: { width: 100, height: 40 } as never });
+            h = createAppTestHarness({ workspaceFolder: ws.dir, size: new Size(100, 40) });
             const adapter = new ExtensionTerminalAdapter(
                 h.container.get(TerminalServiceDIToken),
                 h.container.get(ViewsServiceDIToken),
@@ -70,12 +70,8 @@ describe("Workbench — [api:Pseudoterminal.onDidOverrideDimensions]", () => {
             expect(height).toBeGreaterThan(4);
             const { x: left, y: top } = widget.globalPosition;
             const rows = (): string[] =>
-                Array.from({ length: height }, (_row, y) =>
-                    Array.from({ length: width }, (_col, x) =>
-                        h.testApp.backend.getTextAt(new Point(left + x, top + y), 1),
-                    )
-                        .join("")
-                        .trimEnd(),
+                Array.from({ length: height }, (_, y) =>
+                    h.testApp.backend.getTextAt(new Point(left, top + y), width).trimEnd(),
                 );
             const blank = Array<string>(height - 3).fill("");
             expect(rows()).toStrictEqual(["top", "#".repeat(40), "#".repeat(20), ...blank]);
