@@ -1,22 +1,8 @@
 import { resolve } from "node:path";
 
-import { frameLine } from "../helpers/frame.ts";
-
-import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
+import { defineScenario, doubleClick, repoRoot } from "./framework.ts";
 
 const cssFile = resolve(repoRoot, "e2e", "fixtures", "wordPattern.css");
-
-async function doubleClick(editor: ScenarioDriver, text: string): Promise<void> {
-    const frame = await editor.captureFrame();
-    const y = Array.from({ length: frame.rows }, (_, row) => row).find((row) => frameLine(frame, row).includes(text));
-    if (y === undefined) throw new Error(`no \`${text}\` in the frame`);
-    const x = frameLine(frame, y).indexOf(text);
-    // Four events in a row fit the double-click window.
-    for (let i = 0; i < 2; i++) {
-        await editor.sendMouse({ action: "press", button: "left", x, y });
-        await editor.sendMouse({ action: "release", button: "left", x, y });
-    }
-}
 
 export default defineScenario({
     name: "word-separators",

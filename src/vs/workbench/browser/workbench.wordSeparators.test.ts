@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { useBuiltinLanguageEditor } from "../../../TestUtils/builtinLanguageEditor.ts";
 import { simulateClick } from "../../../TestUtils/simulateClick.ts";
+import { USUAL_WORD_SEPARATORS } from "../../editor/common/core/wordHelper.ts";
 import { IConfigurationServiceDIToken } from "../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 
-/** The default without the hyphen. */
-const WITHOUT_HYPHEN = "`~!@#$%^&*()=+[{]}\\|;:'\",.<>/?";
+const WITHOUT_HYPHEN = USUAL_WORD_SEPARATORS.replace("-", "");
 const CSS_ONLY = { "[css]": { "editor.wordSeparators": WITHOUT_HYPHEN } };
 
 /** `editor.wordSeparators` in the whole app: the setting, the language block, the keys, the mouse and the frame. */

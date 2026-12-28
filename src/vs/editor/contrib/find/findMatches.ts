@@ -73,7 +73,6 @@ function isWholeWordAt(classifier: WordCharacterClassifier, content: string, idx
 }
 
 export function findMatches(document: ITextDocument, query: string): IRange[] {
-    // Stryker disable next-line ObjectLiteral: findTextMatches reads the fields as truthy values, and a missing field equals false
     return findTextMatches(document, query, { matchCase: false, wordClassifier: null });
 }
 
