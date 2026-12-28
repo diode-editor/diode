@@ -15,7 +15,7 @@ export interface ITextModelTokens {
 }
 
 /** Languages are not encoded by id: metadata always holds 0, decoding returns the document language. */
-export function createLanguageIdCodec(document: ITextDocument): ILanguageIdCodec {
+export function createLanguageIdCodec(document: Pick<ITextDocument, "languageId">): ILanguageIdCodec {
     return {
         // Stryker disable next-line ArrowFunction: `undefined` shifted into metadata gives the same 0
         encodeLanguageId: () => LanguageId.Null,

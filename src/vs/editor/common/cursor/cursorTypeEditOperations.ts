@@ -6,6 +6,8 @@ import { getIndentActionForType, getIndentForEnter, type IIndentConverter } from
 import { getEnterAction } from "../languages/enterAction.ts";
 import { IndentAction, type IResolvedLanguageConfiguration } from "../languages/languageConfiguration.ts";
 import { singleLanguageService } from "../languages/languageConfigurationRegistry.ts";
+import { createScopedLineTokens, ignoreBracketsInToken } from "../languages/supports.ts";
+import { BracketsUtils, type RichEditBracket } from "../languages/supports/richEditBrackets.ts";
 import type { ITextModel } from "../model.ts";
 import { toBufferRange } from "../model/pieceTreeDocumentBuffer.ts";
 
@@ -113,6 +115,66 @@ export function planTypeWithAutoIndent(
         );
     }
     return edits;
+}
+
+/** At most this long to look for the opening bracket, as upstream. */
+const MATCH_BRACKET_TIMEOUT_MS = 500;
+
+/**
+ * Upstream `InterceptorElectricCharOperation`: `ch` completes a closing bracket with only whitespace before it, the
+ * line takes the indentation of the line with the opening one, whatever `editor.autoIndent` is. `null`: the character
+ * is typed the ordinary way. A selection does not come here: the character replaces it or surrounds it.
+ */
+export function planTypeElectricChar(
+    config: ITypeConfiguration,
+    model: ITextModel,
+    ranges: readonly IRange[],
+    ch: string,
+): ICursorEdit[] | null {
+    const languages = singleLanguageService(config.language);
+    const { brackets, electricCharacter, electricChars } = languages.getLanguageConfiguration(model.getLanguageId());
+    // Several cursors typing brackets would interfere with the matching.
+    if (!electricChars.has(ch) || ranges.length !== 1) return null;
+    const { line, character } = ranges[0].start;
+    const lineNumber = line + 1;
+    if (!model.tokenization.isCheapToTokenize(lineNumber)) return null;
+
+    model.tokenization.forceTokenization(lineNumber);
+    const tokens = createScopedLineTokens(model.tokenization.getLineTokens(lineNumber), character);
+    const action = electricCharacter.onElectricCharacter(ch, tokens, character + 1);
+    if (action === null) return null;
+    const openLineNumber = findOpenBracketAbove(model, brackets.textIsBracket[action.matchOpenBracket], lineNumber);
+    if (openLineNumber === null) return null;
+
+    const indentation = normalizeIndentation(getLeadingWhitespace(model.getLineContent(openLineNumber)), config);
+    const beforeCursor = model.getLineContent(lineNumber).slice(0, character);
+    const typed = beforeCursor.slice(getLeadingWhitespace(beforeCursor).length) + ch;
+    return [replaceWith(createRange(line, 0, line, character), indentation + typed)];
+}
+
+/**
+ * The line above `lineNumber` with the bracket that a closing one, first on `lineNumber`, pairs with. Upstream
+ * `BracketPairsTextModelPart._findMatchingBracketUp`: brackets in strings, comments and regexes do not count.
+ */
+function findOpenBracketAbove(model: ITextModel, bracket: RichEditBracket, lineNumber: number): number | null {
+    const deadline = Date.now() + MATCH_BRACKET_TIMEOUT_MS;
+    let depth = 1;
+    for (let above = lineNumber - 1; above >= 1 && Date.now() <= deadline; above--) {
+        const text = model.getLineContent(above);
+        const tokens = model.tokenization.getLineTokens(above);
+        let end = text.length;
+        for (;;) {
+            const found = BracketsUtils.findPrevBracketInRange(bracket.reversedRegex, above, text, 0, end);
+            if (found === null) break;
+            end = found.startColumn - 1;
+            if (ignoreBracketsInToken(tokens.getStandardTokenType(tokens.findTokenIndexAtOffset(end)))) continue;
+            const foundText = text.slice(end, found.endColumn - 1).toLowerCase();
+            if (bracket.isOpen(foundText)) depth--;
+            else if (bracket.isClose(foundText)) depth++;
+            if (depth === 0) return above;
+        }
+    }
+    return null;
 }
 
 function indentConverter(options: IIndentOptions): IIndentConverter {

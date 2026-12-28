@@ -22,6 +22,7 @@ import {
     type ICursorEdit,
     type ITypeConfiguration,
     planEnter,
+    planTypeElectricChar,
     planTypeWithAutoIndent,
 } from "../cursor/cursorTypeEditOperations.ts";
 import { EMPTY_WORD_HIGHLIGHT_SET, type IWordHighlightSet } from "../languages/iDocumentHighlightSource.ts";
@@ -1358,6 +1359,15 @@ export class EditorViewState {
             return undefined;
         const config = this.typeConfiguration(language);
         return this.applyCursorEdits((model, ranges) => planTypeWithAutoIndent(config, model, ranges, char, close));
+    }
+
+    /**
+     * Types `char` where it completes a closing bracket first on its line: the line goes under the one with the
+     * opening bracket. `undefined`: it does not, and nothing is typed.
+     */
+    public typeElectricChar(char: string, language: IResolvedLanguageConfiguration): IUndoElement | undefined {
+        const config = this.typeConfiguration(language);
+        return this.applyCursorEdits((model, ranges) => planTypeElectricChar(config, model, ranges, char));
     }
 
     private typeConfiguration(language: IResolvedLanguageConfiguration): ITypeConfiguration {

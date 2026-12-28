@@ -2177,7 +2177,11 @@ export class EditorElement extends TUIElement implements IScrollable {
             this.pushUndo(this.viewState.surroundSelections(pair[0], pair[1]));
             return true;
         }
-        if (closing.kind === "plain") return false;
+        if (closing.kind === "plain") {
+            const electric = this.viewState.typeElectricChar(char, config);
+            this.pushUndo(electric, true);
+            return electric !== undefined;
+        }
         if (closing.kind === "typeover") this.viewState.typeOverClosingChar();
         else this.pushUndo(this.viewState.typeWithAutoClose(char, closing.close), true);
         return true;

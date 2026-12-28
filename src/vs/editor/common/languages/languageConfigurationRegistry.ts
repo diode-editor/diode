@@ -3,16 +3,18 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 //@diode:shim microsoft/vscode@1.127.0 src/vs/editor/common/languages/languageConfigurationRegistry.ts
-// Narrow extraction for the vendored auto-indent: the enter and indentation rules of a language on top of our
-// `IResolvedLanguageConfiguration`. Loading and layering are `iLanguageConfigurationService.ts`.
+// Narrow extraction for the vendored auto-indent and electric brackets: the enter and indentation rules and the brackets
+// of a language on top of our `IResolvedLanguageConfiguration`. Loading and layering are `iLanguageConfigurationService.ts`.
 
-import { escapeRegExpCharacters, getLeadingWhitespace } from "../../../base/common/strings.ts";
+import { getLeadingWhitespace } from "../../../base/common/strings.ts";
 import type { EditorAutoIndentStrategy } from "../config/editorOptions.ts";
 import type { ITextModel } from "../model.ts";
 
-import type { CharacterPair, EnterAction, IResolvedLanguageConfiguration } from "./languageConfiguration.ts";
+import type { EnterAction, IResolvedLanguageConfiguration } from "./languageConfiguration.ts";
+import { BracketElectricCharacterSupport } from "./supports/electricCharacter.ts";
 import { IndentRulesSupport } from "./supports/indentRules.ts";
 import { OnEnterSupport } from "./supports/onEnter.ts";
+import { createBracketOrRegExp, RichEditBrackets } from "./supports/richEditBrackets.ts";
 
 export interface ILanguageConfigurationService {
     getLanguageConfiguration(languageId: string): ResolvedLanguageConfiguration;
@@ -21,6 +23,10 @@ export interface ILanguageConfigurationService {
 class ResolvedLanguageConfiguration {
     public readonly indentRulesSupport: IndentRulesSupport | null;
     public readonly bracketsNew: { getBracketRegExp(options: { readonly global: true }): RegExp };
+    public readonly brackets: RichEditBrackets;
+    public readonly electricCharacter: BracketElectricCharacterSupport;
+    /** Upstream `CursorConfiguration.electricChars`: the last characters of the closing brackets. */
+    public readonly electricChars: ReadonlySet<string>;
     private readonly onEnterSupport: OnEnterSupport;
 
     public constructor(config: IResolvedLanguageConfiguration) {
@@ -31,7 +37,14 @@ class ResolvedLanguageConfiguration {
             brackets: config.brackets === undefined ? undefined : [...config.brackets],
             onEnterRules: [...config.onEnterRules],
         });
-        const bracketRegExp = createBracketOrRegExp([...(config.brackets ?? []), ...config.colorizedBracketPairs]);
+        // The language id only tags the brackets: a document has a single language.
+        this.brackets = new RichEditBrackets("", config.brackets ?? []);
+        this.electricCharacter = new BracketElectricCharacterSupport(this.brackets);
+        this.electricChars = new Set(this.electricCharacter.getElectricCharacters());
+        const bracketRegExp = createBracketOrRegExp(
+            [...(config.brackets ?? []), ...config.colorizedBracketPairs].flat(),
+            { global: true },
+        );
         this.bracketsNew = { getBracketRegExp: () => bracketRegExp };
     }
 
@@ -57,15 +70,6 @@ export function singleLanguageService(config: IResolvedLanguageConfiguration): I
         services.set(config, service);
     }
     return service;
-}
-
-/** Upstream `createBracketOrRegExp` of `supports/richEditBrackets.ts` over both ends of every pair. */
-function createBracketOrRegExp(pairs: readonly CharacterPair[]): RegExp {
-    const pieces = pairs.flat().map((bracket) => {
-        const escaped = escapeRegExpCharacters(bracket);
-        return /^[\w ]+$/.test(bracket) ? `\\b${escaped}\\b` : escaped;
-    });
-    return new RegExp(`(${pieces.join(")|(")})`, "gi");
 }
 
 export function getIndentationAtPosition(model: ITextModel, lineNumber: number, column: number): string {
