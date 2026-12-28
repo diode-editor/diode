@@ -19,7 +19,7 @@ export interface ILineOperationResult {
 }
 
 /** An end at column 0 of the next line doesn't include that line (upstream semantics). */
-function selectionLineBlock(sel: ISelection): { startLine: number; endLine: number } {
+export function selectionLineBlock(sel: ISelection): { startLine: number; endLine: number } {
     const range = selectionToRange(sel);
     let endLine = range.end.line;
     if (endLine > range.start.line && range.end.character === 0) {

@@ -1,7 +1,13 @@
 import { firstNonWhitespaceIndex, getLeadingWhitespace } from "../../../base/common/strings.ts";
 import { EditorAutoIndentStrategy } from "../config/editorOptions.ts";
 import { createRange, type IRange } from "../core/iRange.ts";
-import { type IIndentOptions, indentOfWidth, indentWidth, normalizeIndentation } from "../core/misc/indentation.ts";
+import {
+    type IIndentOptions,
+    indentWidth,
+    normalizeIndentation,
+    shiftIndent,
+    unshiftIndent,
+} from "../core/misc/indentation.ts";
 import { getIndentActionForType, getIndentForEnter, type IIndentConverter } from "../languages/autoIndent.ts";
 import { getEnterAction } from "../languages/enterAction.ts";
 import { IndentAction, type IResolvedLanguageConfiguration } from "../languages/languageConfiguration.ts";
@@ -186,16 +192,4 @@ function indentConverter(options: IIndentOptions): IIndentConverter {
 
 function replaceWith(range: IRange, text: string, cursorLineDelta = 0, cursorColumnDelta = 0): ICursorEdit {
     return { range, text, cursorLineDelta, cursorColumnDelta };
-}
-
-/** Upstream `ShiftCommand.shiftIndent`: on to the next tab stop. */
-function shiftIndent(indentation: string, options: IIndentOptions): string {
-    const width = indentWidth(indentation, options.tabSize);
-    return indentOfWidth(width + options.tabSize - (width % options.tabSize), options);
-}
-
-/** Upstream `ShiftCommand.unshiftIndent`: back to the previous tab stop. */
-function unshiftIndent(indentation: string, options: IIndentOptions): string {
-    const width = indentWidth(indentation, options.tabSize);
-    return indentOfWidth(Math.max(0, width - (width % options.tabSize || options.tabSize)), options);
 }

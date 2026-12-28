@@ -19,7 +19,9 @@
 ## Вклады (`contributes`)
 
 - [ ] `contributes.iconThemes` / `productIconThemes` — файловые иконки.
-- [ ] Language configuration: `indentationRules` (умный отступ после `{`), bracket matching, folding markers.
+- [x] Language configuration: `indentationRules` на Enter, при наборе и в командах Reindent Lines / Reindent Selected
+  Lines (#1513).
+- [ ] Language configuration: `indentationRules` при вставке (`AutoIndentOnPaste`), bracket matching, folding markers.
   `onEnterRules` (#985) и `notIn` у auto-closing пар (#1502) работают.
 - [x] `contributes.snippets` — загрузка файлов сниппетов и пункты в попапе подсказок (#1293),
   `editor.snippetSuggestions`, `editor.suggest.showSnippets`.

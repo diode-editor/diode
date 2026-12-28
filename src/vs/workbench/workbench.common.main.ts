@@ -54,7 +54,6 @@ import {
     insertLineBeforeAction,
     outdentLinesAction,
     redoAction,
-    reindentSelectedLinesAction,
     selectAllAction,
     tabAction,
     typeAction,
@@ -206,6 +205,7 @@ import { GoToLocationsCommandContributionDIToken } from "./contrib/gotoDefinitio
 import { HOVER_ACTIONS } from "./contrib/hover/browser/hoverActions.ts";
 import { HoverComponentDIToken } from "./contrib/hover/browser/hoverComponent.ts";
 import { HoverServiceDIToken } from "./contrib/hover/browser/hoverService.ts";
+import { INDENTATION_ACTIONS } from "./contrib/indentation/browser/indentationActions.ts";
 import { InlayHintLinksServiceDIToken } from "./contrib/inlayHints/browser/inlayHintLinksService.ts";
 import { INLINE_COMPLETIONS_ACTIONS } from "./contrib/inlineCompletions/browser/inlineCompletionsActions.ts";
 import { InlineCompletionsServiceDIToken } from "./contrib/inlineCompletions/browser/inlineCompletionsService.ts";
@@ -519,7 +519,7 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     indentLinesAction,
     insertLineAfterAction,
     insertLineBeforeAction,
-    reindentSelectedLinesAction,
+    ...INDENTATION_ACTIONS,
     outdentLinesAction,
     ...LINES_OPERATIONS_ACTIONS,
     ...COMMENT_ACTIONS,

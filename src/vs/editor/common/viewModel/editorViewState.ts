@@ -1370,6 +1370,11 @@ export class EditorViewState {
         return this.applyCursorEdits((model, ranges) => planTypeElectricChar(config, model, ranges, char));
     }
 
+    /** The document with its tokens as the 1-based model of the upstream code. */
+    public get textModel(): ITextModel {
+        return this.tokenStore?.textModel ?? createTextModel(this.document, undefined);
+    }
+
     private typeConfiguration(language: IResolvedLanguageConfiguration): ITypeConfiguration {
         return { autoIndent: this.autoIndent, tabSize: this.tabSize, insertSpaces: this.insertSpaces, language };
     }
@@ -1379,8 +1384,7 @@ export class EditorViewState {
         planEdits: (model: ITextModel, ranges: readonly IRange[]) => readonly ICursorEdit[] | null,
     ): IUndoElement | undefined {
         if (this.readOnly) return undefined;
-        const model = this.tokenStore?.textModel ?? createTextModel(this.document, undefined);
-        const planned = planEdits(model, this.sortedSelections().map(selectionToRange));
+        const planned = planEdits(this.textModel, this.sortedSelections().map(selectionToRange));
         if (planned === null) return undefined;
         const beforeSelections = this.cloneSelections();
         const versionBefore = this.document.versionId;

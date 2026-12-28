@@ -22,3 +22,15 @@ export function normalizeIndentation(text: string, options: IIndentOptions): str
     const leading = getLeadingWhitespace(text);
     return indentOfWidth(indentWidth(leading, options.tabSize), options) + text.slice(leading.length);
 }
+
+/** Upstream `ShiftCommand.shiftIndent`: on to the next tab stop. */
+export function shiftIndent(indentation: string, options: IIndentOptions): string {
+    const width = indentWidth(indentation, options.tabSize);
+    return indentOfWidth(width + options.tabSize - (width % options.tabSize), options);
+}
+
+/** Upstream `ShiftCommand.unshiftIndent`: back to the previous tab stop. */
+export function unshiftIndent(indentation: string, options: IIndentOptions): string {
+    const width = indentWidth(indentation, options.tabSize);
+    return indentOfWidth(Math.max(0, width - (width % options.tabSize || options.tabSize)), options);
+}
