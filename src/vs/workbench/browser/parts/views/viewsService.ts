@@ -1506,6 +1506,7 @@ export class ViewsService implements IContextKeyContributor {
             }
             // The widget and spinner are set even while hidden: the frame must be in place the moment it shows.
             // The widget of a section moved into the tab bar goes to the container header: it can have only one parent.
+            // Stryker disable next-line ConditionalExpression: equivalent — the container header below takes the widget over, whatever the hidden section header got
             paneView.setPaneTitleWidget(record.id, record === headerRecord ? null : record.titleWidget);
             // Headers were just recreated — give them back the spinner frame,
             // otherwise an operation started before the rebuild loses its indicator.

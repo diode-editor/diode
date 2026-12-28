@@ -11,9 +11,9 @@ export const RUN_SELECTED_COMMAND = "testing.runSelected";
 export const DEBUG_SELECTED_COMMAND = "testing.debugSelected";
 
 /** The title's buttons with a dropdown of their group's profiles. */
-const COMMAND_GROUPS: Readonly<Partial<Record<string, OfferedTestRunGroup>>> = {
-    [RUN_SELECTED_COMMAND]: TestRunProfileBitset.Run,
-    [DEBUG_SELECTED_COMMAND]: TestRunProfileBitset.Debug,
+const GROUP_COMMANDS: Readonly<Record<OfferedTestRunGroup, string>> = {
+    [TestRunProfileBitset.Run]: RUN_SELECTED_COMMAND,
+    [TestRunProfileBitset.Debug]: DEBUG_SELECTED_COMMAND,
 };
 
 export interface ITestProfilesDropdownServices {
@@ -32,8 +32,8 @@ export function testProfilesDropdown(
     commandId: string,
     { tests, profiles, commands, runWith }: ITestProfilesDropdownServices,
 ): MenuEntry[] {
-    const group = COMMAND_GROUPS[commandId];
-    if (group === undefined || !profiles.getGroupsWithChoice().includes(group)) return [];
+    const group = profiles.getGroupsWithChoice().find((candidate) => GROUP_COMMANDS[candidate] === commandId);
+    if (group === undefined) return [];
     const controllers = tests.testControllers
         .map(({ id, label }) => ({
             label,
