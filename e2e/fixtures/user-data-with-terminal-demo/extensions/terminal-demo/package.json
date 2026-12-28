@@ -1,7 +1,7 @@
 {
     "name": "terminal-demo",
     "displayName": "Terminal Demo",
-    "description": "Terminals demo: createTerminal + sendText + show, like the bazel-java cleanup commands and Code Runner; a pty log terminal, like Bazel Build Status; window.terminals, events and terminal state in the status bar; a pty that renames itself.",
+    "description": "Terminals demo: createTerminal + sendText + show, like the bazel-java cleanup commands and Code Runner; a pty log terminal, like Bazel Build Status; window.terminals, events and terminal state in the status bar; a pty that renames itself; terminals with their own icon and color.",
     "version": "0.0.1",
     "publisher": "test",
     "main": "./extension.js",
@@ -36,6 +36,10 @@
             {
                 "command": "terminalDemo.rename",
                 "title": "Terminal Demo: Self-Renaming Pty"
+            },
+            {
+                "command": "terminalDemo.icons",
+                "title": "Terminal Demo: Icons and Colors"
             }
         ]
     }

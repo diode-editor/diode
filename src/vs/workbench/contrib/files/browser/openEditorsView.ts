@@ -21,6 +21,7 @@ import type { IWorkspaceContextService } from "../../../../platform/workspace/co
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { Component } from "../../../browser/component.ts";
 import { EditorDecorations } from "../../../browser/parts/editor/editorDecorations.ts";
+import { editorPaneIcon } from "../../../browser/parts/editor/editorPaneIcon.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
@@ -286,15 +287,15 @@ export class OpenEditorsView extends Component implements IContextKeyContributor
         }
         const { pane, group } = element;
         const label = this.editors.displayName(pane);
-        const fileIcon = this.icons.fileIcon(pane.label);
+        const icon = editorPaneIcon(pane, this.icons);
         const { labelColor, badge } = this.decorations.decorationOf(pane);
         return {
             label,
             labelColor,
             // The space keeps the letter off the edge, as in Explorer.
             badge: badge && `${badge} `,
-            icon: fileIcon?.icon,
-            iconColor: fileIcon?.color,
+            icon: icon?.icon,
+            iconColor: icon?.color,
             description: this.descriptionOf(pane),
             // A preview tab is italic in the tab strip; the row follows it.
             italic: !group.isPinned(pane),

@@ -241,7 +241,24 @@ function normalizeOptions(
     };
 }
 
-/** `iconPath`/`color`/`isTransient` are not sent: tabs have no icons or colors, and terminals are never restored anyway. */
+/**
+ * Upstream `asTerminalIcon`: whatever has an `id` is a `ThemeIcon`. A `Uri` or `{ light, dark }` stays behind: a
+ * terminal draws no images.
+ */
+function toWireAppearance({
+    iconPath,
+    color,
+}: vscode.TerminalOptions | vscode.ExtensionTerminalOptions): Pick<IWireTerminalCreate, "icon" | "color"> {
+    // `null` from plain JS is no color, as upstream's `isThemeColor`.
+    const colorId = color?.id;
+    const icon = iconPath as Partial<vscode.ThemeIcon> | null | undefined;
+    return {
+        ...(icon?.id !== undefined ? { icon: { id: icon.id, color: icon.color?.id } } : {}),
+        ...(colorId !== undefined ? { color: colorId } : {}),
+    };
+}
+
+/** `isTransient` is not sent: terminals are never restored anyway. */
 function toWireCreate(
     extHostId: number,
     options: vscode.TerminalOptions,
@@ -264,6 +281,7 @@ function toWireCreate(
         ...(options.strictEnv === true ? { strictEnv: true } : {}),
         ...(options.hideFromUser === true ? { hideFromUser: true } : {}),
         ...(options.message !== undefined ? { message: options.message } : {}),
+        ...toWireAppearance(options),
         ...(location !== undefined ? { location } : {}),
         ...(options.shellIntegrationNonce !== undefined
             ? { shellIntegrationNonce: options.shellIntegrationNonce }
@@ -417,6 +435,7 @@ export function createTerminalNamespace(rpc: SubprocessRpc): ITerminalNamespace 
                 extHostId,
                 pty: true,
                 name: nameOrOptions.name,
+                ...toWireAppearance(nameOrOptions),
                 ...(location !== undefined ? { location } : {}),
                 ...(nonce !== undefined ? { shellIntegrationNonce: nonce } : {}),
             });

@@ -268,6 +268,11 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
   (`tabs.focusMode`), Delete — `killActiveTab`.
 - Kill и выход шелла — активным становится сосед с тем же индексом (`removeGroup` эталона); последний
   закрытый прячет панель (`hideOnLastClosed`). Имя — `basename` шелла, без дедупликации, как у эталона.
+- **Иконка и цвет** — `terminalIcon.ts` над `ITerminalInstance.icon`/`color`, их задаёт только расширение (`iconPath`,
+  `color` в `createTerminal`); у терминала человека — глиф `terminal`. Правила `getColorClass`/`getStandardColors`
+  эталона: красится только иконка, `color` терминала важнее цвета `ThemeIcon` — даже если сам не из восьми стандартных
+  `terminal.ansi*` и потому ничего не красит. Цвет — токен темы, резолвится при отрисовке. Картинка (`Uri`,
+  `{ light, dark }`) остаётся в подпроцессе; модификатор (`sync~spin`) отбрасывает `knownCodicon`, неизвестный кодикон и кодикон без символа в Unicode-наборе — глиф `terminal`.
 - Групп (сплитов) нет: группа эталона здесь — один терминал (`singleGroup` = `singleTerminal`).
 - Ширина списка меняется sash'ем — ниже, «Ширина списка вкладок». **Не поддержаны** ключи `tabs.showActions`, `tabs.title`/`description`/`separator` (нет трекинга процесса и
   cwd), `tabs.defaultIcon`/`defaultColor`, `tabs.enableAnimation`, `tabs.allowAgentCliTitle`,
@@ -316,7 +321,8 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
 - Место инстанса — `ITerminalInstance.target` (`panel`/`editor`); редакторные — отдельным списком: вид
   TERMINAL их не видит, активным терминалом они не становятся; `moveToEditor`/`moveToPanel` переселяют
   инстанс без процесса.
-- Вкладка — `TerminalEditorPane` (ресурс `vscode-terminal:/<id>`, метка — имя терминала, цвета панели).
+- Вкладка — `TerminalEditorPane` (ресурс `vscode-terminal:/<id>`, метка — имя терминала, цвета панели, иконка — как в
+  списке вкладок вида).
   Колонка — `columnToEditorGroup`, общий с `showTextDocument`. Жизни связаны: закрыли вкладку — процесс
   убит; процесс вышел — вкладка закрыта. Сплит и копия вкладки заводят НОВЫЙ шелл; рестарт вкладка не
   переживает.
@@ -325,7 +331,7 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
 - `terminal.integrated.defaultLocation` (`view`/`editor`) — куда ставят New Terminal и `createTerminal`
   без `location`. Вкладка — свой хост активного терминала: активный редактор-терминал становится
   `activeTerminal` для расширений ([Extensions.md](../Extensions.md)), активный инстанс вида TERMINAL
-  он не меняет. **Отступления:** нет `confirmOnKill`, иконки терминала на вкладке, окон.
+  он не меняет. **Отступления:** нет `confirmOnKill`, окон.
 
 ## Клавиши в фокусе терминала
 

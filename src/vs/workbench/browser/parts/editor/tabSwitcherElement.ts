@@ -2,6 +2,7 @@ import { DisplayLine } from "@tuidom/core/common/displayLine";
 import { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitives";
 import { truncateEnd } from "@tuidom/core/common/textTruncation";
 import { BORDER_THICKNESS } from "@tuidom/core/dom/borderStyle";
+import type { StyleColor } from "@tuidom/core/dom/styles/tuiStyle";
 import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { FillerElement } from "@tuidom/elements/layout/fillerElement";
 import { HFlexElement, hflexFill, hflexFixed } from "@tuidom/elements/layout/hFlexElement";
@@ -17,8 +18,8 @@ const MODIFIED_MARKER = " ●";
 export interface TabSwitcherItem {
     /** `undefined`: no file icons (`diode.icons.nerdFont: off`), the column and its gap disappear. */
     readonly icon?: string;
-    /** Packed RGB, as in the tab strip. */
-    readonly iconColor?: number;
+    /** As in the tab strip: a number or a theme token; absent — the row's text color. */
+    readonly iconColor?: StyleColor;
     readonly label: string;
     readonly isModified: boolean;
 }

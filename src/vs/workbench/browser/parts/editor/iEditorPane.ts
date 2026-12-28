@@ -1,11 +1,19 @@
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 
+import type { IProductIcon } from "../../../../base/common/codicons.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 
 /** Upstream `DEFAULT_EDITOR_ASSOCIATION.id`: the text editor, also both sides of a text diff. */
 export const DEFAULT_EDITOR_ID = "default";
+
+/** Upstream `EditorInput.getIcon`. */
+export interface IEditorPaneIcon {
+    readonly glyph: IProductIcon;
+    /** A theme token; absent — the color of the text next to the icon. */
+    readonly color?: string;
+}
 
 /**
  * What a group needs from any pane (in vscode that is `EditorInput` + `EditorPane`; here the pane
@@ -17,6 +25,9 @@ export interface IEditorPane extends IDisposable {
 
     /** Separate from {@link uri}: a diff has a label like `a.ts ↔ HEAD` that is not in the path. */
     readonly label: string;
+
+    /** Absent — the file icon by {@link label}. */
+    readonly icon?: IEditorPaneIcon;
 
     /**
      * Only a diff has it: its modified side, `null` when that is no resource. File decorations go by it

@@ -28,6 +28,7 @@ import type {
     SerializableEnvironmentVariableCollection,
 } from "../../../platform/terminal/common/environmentVariable.ts";
 
+import type { IWireThemeIcon } from "./treeViewWireTypes.ts";
 import type { LogLevel } from "./vscodeTypes.ts";
 
 /** `setEndOfLine` is the whole document's `vscode.EndOfLine`: 1=LF, 2=CRLF. */
@@ -963,6 +964,9 @@ export interface IWireTerminalCreate {
     readonly strictEnv?: boolean;
     readonly hideFromUser?: boolean;
     readonly message?: string;
+    readonly icon?: IWireThemeIcon;
+    /** `ThemeColor` id; wins over the icon's own. */
+    readonly color?: string;
     /** Absent means `terminal.integrated.defaultLocation`. */
     readonly location?: IWireTerminalLocation;
     /** `TerminalOptions.shellIntegrationNonce`: shell integration sequences carrying it are trusted. */

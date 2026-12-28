@@ -106,7 +106,7 @@ function parseWireTreeItem(raw: unknown): IWireTreeItem | null {
         labelHighlights: parseHighlights(row.labelHighlights),
         description: typeof row.description === "string" || row.description === true ? row.description : undefined,
         collapsibleState: collapsibleStateOf(row.collapsibleState),
-        themeIcon: parseThemeIcon(row.themeIcon),
+        themeIcon: parseWireThemeIcon(row.themeIcon),
         resourceUri: optionalString(row.resourceUri),
         contextValue: optionalString(row.contextValue),
         checked: typeof row.checked === "boolean" ? row.checked : undefined,
@@ -122,7 +122,7 @@ function collapsibleStateOf(raw: unknown): WireTreeItemCollapsibleState {
     return raw === 1 || raw === 2 ? raw : 0;
 }
 
-function parseThemeIcon(raw: unknown): IWireThemeIcon | undefined {
+export function parseWireThemeIcon(raw: unknown): IWireThemeIcon | undefined {
     const p = raw as Fields | null | undefined;
     if (typeof p?.id !== "string") return undefined;
     return { id: p.id, color: optionalString(p.color) };

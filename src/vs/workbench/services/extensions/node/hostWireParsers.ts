@@ -123,6 +123,8 @@ import {
 } from "../../../api/common/wireTypes.ts";
 import type { IFileIndexResult, IFileQueryResult, IRawFileMatch } from "../../search/common/fileSearch.ts";
 
+import { parseWireThemeIcon } from "./treeViewWireParsers.ts";
+
 export function parseWireShowTextDocumentParams(raw: unknown): IWireShowTextDocumentParams | null {
     if (typeof raw !== "object" || raw === null) return null;
     const obj = raw as Record<string, unknown>;
@@ -582,6 +584,7 @@ export function parseWireTerminalCreate(raw: unknown): IWireTerminalCreate | nul
             extHostId: p.extHostId,
             pty: true,
             ...(typeof p.name === "string" && p.name !== "" ? { name: p.name } : {}),
+            ...appearanceOf(p),
             ...(location !== undefined ? { location } : {}),
             ...nonceOf(p),
         };
@@ -598,8 +601,17 @@ export function parseWireTerminalCreate(raw: unknown): IWireTerminalCreate | nul
         ...(p.strictEnv === true ? { strictEnv: true } : {}),
         ...(p.hideFromUser === true ? { hideFromUser: true } : {}),
         ...(typeof p.message === "string" ? { message: p.message } : {}),
+        ...appearanceOf(p),
         ...(location !== undefined ? { location } : {}),
         ...nonceOf(p),
+    };
+}
+
+function appearanceOf(p: NonNullable<TerminalEnvelope>): Pick<IWireTerminalCreate, "icon" | "color"> {
+    const icon = parseWireThemeIcon(p.icon);
+    return {
+        ...(icon !== undefined ? { icon } : {}),
+        ...(typeof p.color === "string" ? { color: p.color } : {}),
     };
 }
 

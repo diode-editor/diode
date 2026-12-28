@@ -256,13 +256,20 @@ export class ExtensionTerminalAdapter implements IExtensionTerminalSink, IExtens
     }
 
     /** `ptyStart` goes out at once, like upstream `$startExtensionTerminal`; the real size comes via `ptyResize`. */
-    private createPty({ extHostId, name, shellIntegrationNonce }: IWireTerminalCreate, place: TerminalPlace): void {
-        this.byExtHostId.set(extHostId, this.createPtySessionInstance(name ?? "", { shellIntegrationNonce }, place));
+    private createPty(request: IWireTerminalCreate, place: TerminalPlace): void {
+        const { extHostId, name, shellIntegrationNonce, icon, color } = request;
+        this.byExtHostId.set(
+            extHostId,
+            this.createPtySessionInstance(name ?? "", { shellIntegrationNonce, icon, color }, place),
+        );
     }
 
     private createPtySessionInstance(
         name: string,
-        extra: Pick<ITerminalCreateOptions, "message" | "waitOnExit" | "isFeatureTerminal" | "shellIntegrationNonce">,
+        extra: Pick<
+            ITerminalCreateOptions,
+            "message" | "waitOnExit" | "isFeatureTerminal" | "shellIntegrationNonce" | "icon" | "color"
+        >,
         place: TerminalPlace = { kind: "panel" },
     ): number {
         // The instance id is known only after createInstance; widget input and resize can't happen earlier.
