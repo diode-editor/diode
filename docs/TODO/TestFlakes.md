@@ -46,6 +46,9 @@
   в `afterEach` уборка каталога данных (`rmSync` в `AppTestHarness.dispose`) упала с `ENOTEMPTY` под покрытием в CI
   (run 51256065831, PR #1482, дифф — поиск по нескольким папкам); предыдущий прогон того же PR зелёный. Похоже, кто-то
   ещё пишет в каталог во время удаления, так что упасть может любой тест на этом харнессе.
+- [ ] `extensionHostModule.workspaceFolders.test.ts`, «a workspace opened while the settings are being reread wins over
+  the old file's folders»: та же уборка в `AppTestHarness.dispose`, тот же `ENOTEMPTY` под покрытием в CI (run 52284551509,
+  PR #1577, дифф — меню профилей в Test Explorer); два предыдущих прогона того же PR на этом тесте зелёные.
 - [ ] `extensionHost.angular.embeddedHtml.test.ts`, «hover in the inline template: Angular's where it has one, HTML's on a
   static attribute»: `until(the MDN hover of class) timed out after 120000ms` в initial test run Stryker'а мутационного
   гейта (run 51153013357, PR #1478, дифф — безымянные воркспейсы); юнит-job того же рана зелёный.
