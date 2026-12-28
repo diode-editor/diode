@@ -241,6 +241,20 @@ describe("PaneViewElement mouse", () => {
         expect(actions).toEqual([["a", "cmd.refresh"]]);
     });
 
+    it("a click on an inline header button nobody listens to does not throw or collapse the section", () => {
+        const { app, view, headerPos } = makeHarness();
+        view.setPaneActions("a", [{ id: "cmd.refresh", icon: "R" }]);
+        app.render();
+
+        const pos = headerPos("a");
+        const x = pos.x + 30 - 3 - 2;
+        app.backend.simulateMouse(token({ action: "press", x: x + 1, y: pos.y + 1 }));
+        expect(() => {
+            app.backend.simulateMouse(token({ action: "release", x: x + 1, y: pos.y + 1 }));
+        }).not.toThrow();
+        expect(view.isCollapsed("a")).toBe(false);
+    });
+
     it("hover highlights the button under the pointer, leaving clears it", () => {
         const { app, view, headerPos } = makeHarness();
         view.setPaneActions("a", [{ id: "cmd.refresh", icon: "R" }]);

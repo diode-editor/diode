@@ -628,12 +628,20 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   контроллерам (разделитель — подпись контроллера), отмечены действующие дефолты (`getGroupDefaultProfiles`); Enter —
   `TestProfileService.setGroupDefaultProfiles`, Escape и пустой выбор ничего не меняют. Аргумент — группа; без него при
   выборе в обеих группах сначала спрашивается группа, при одной — берётся она. Отступление: у эталона команда только в
-  дропдауне Run/Debug Tests заголовка, у нас она в палитре при своём ключе `testing.canSelectDefaultProfile` — в группе
+  дропдауне Run/Debug Tests заголовка, у нас она и в палитре при своём ключе `testing.canSelectDefaultProfile` — в группе
   Run или Debug больше одного профиля по всем контроллерам. Rerun/Debug Last Run повторяет профили прошлого запуска, как
   эталон, остальные запуски берут выбранный.
+- **Дропдаун профилей у Run/Debug Tests** (`testProfilesDropdown.ts`, `getRunGroupDropdown` эталона) — стрелка `▾` у
+  кнопки, пока в её группе больше одного профиля по всем контроллерам: неактивный заголовок контроллера, его профили
+  (дефолтные с «(Default)»), затем Select Default Profile и, если в группе есть профиль с `configureHandler`, Configure
+  Test Profiles — обе с группой аргументом. Профиль запускает видимые тесты своего контроллера
+  (`getTreeIncludeExclude` с профилем): без фильтра — корень (его, как в эталоне, берёт профиль с любым тегом), с
+  фильтром — совпавшие тесты с его тегом; нечего запускать — запуска нет. Стрелку даёт секция:
+  `IViewDescriptor.titleActionDropdown` (аналог `createActionViewItem`), рисует и открывает `ViewsService`; состав
+  профилей контекстных ключей может не менять, поэтому вид сам зовёт `refreshTitleActions`.
 - Не сделано: count badge (`testing.countBadge`; механизм есть — `setViewBadge`), View as List/Tree, Hide/Unhide Test,
   Show in Active File Only, Coverage-пункты, Debug Tests by URI в контекстном меню Explorer (нет и Run-пары),
-  выпадающий список профилей у Run/Debug Tests в заголовке, Fuzzy Match, печать символа из дерева
+  меню `testing/profiles/context` в дропдауне профилей, Fuzzy Match, печать символа из дерева
   в фильтр. В заголовке ещё Show Output (`testing.showMostRecentOutput`, `navigation` 16) — панель
   TEST RESULTS ниже.
 

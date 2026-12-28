@@ -60,6 +60,17 @@ describe("Test: Configure Test Profiles", () => {
         expect(configured).toEqual([`go/${Run}`]);
     });
 
+    it("[api:TestRunProfile.configureHandler] a group as the argument lists only its profiles", async () => {
+        const { adapter, configured, register, rows, execute, press } = setup();
+        register("vitest", "Vitest");
+        adapter.publishProfile(testProfile(Run, { label: "All", hasConfigurationHandler: true }));
+        adapter.publishProfile(testProfile(Debug, { label: "Attach", hasConfigurationHandler: true }));
+        void execute(Debug);
+        expect(rows()).toEqual(["Select a profile to update", "Attach Vitest Debug"]);
+        await press("Enter");
+        expect(configured).toEqual([`vitest/${Debug}`]);
+    });
+
     it("[api:TestRunProfile.configureHandler] Escape configures nothing; a removed profile and controller are not offered", async () => {
         const { adapter, configured, failures, register, rows, open, press } = setup();
         register("vitest", "Vitest");

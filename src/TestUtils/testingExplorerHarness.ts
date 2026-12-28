@@ -1,5 +1,6 @@
 import { Point, Size } from "@tuidom/core/common/geometryPromitives";
-import { expect, vi } from "vitest";
+import type { MenuItemEntry } from "@tuidom/elements/menu/popupMenuElement";
+import { assert, expect, vi } from "vitest";
 
 import type { ICancellationToken } from "../vs/base/common/cancellation.ts";
 import { Emitter } from "../vs/base/common/event.ts";
@@ -295,6 +296,20 @@ export function setupExplorer(options: ISetupOptions = {}) {
         return registration;
     };
 
+    /** The entries of the last menu shown. */
+    const menuEntries = () => {
+        const entries = views.shown.at(-1)?.getEntries?.();
+        assert(entries, "a menu was shown");
+        return entries;
+    };
+    const selectMenu = (label: string): void => {
+        const entry = menuEntries().find(
+            (candidate): candidate is MenuItemEntry => candidate.type === undefined && candidate.label === label,
+        );
+        assert(entry, `"${label}" in the menu`);
+        entry.onSelect?.();
+    };
+
     const width = options.width ?? 40;
     const height = options.height ?? 12;
     let app: TestApp | null = null;
@@ -405,6 +420,8 @@ export function setupExplorer(options: ISetupOptions = {}) {
         sendKey,
         mouse,
         click,
+        menuEntries,
+        selectMenu,
         width,
         setSetting,
         configuration,

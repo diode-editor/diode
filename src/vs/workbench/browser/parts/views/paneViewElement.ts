@@ -74,7 +74,7 @@ export class PaneViewElement extends TUIElement implements IFrameJointSource {
     /** Fires only on user action, not from performLayout or programmatic setters. */
     public onDidChangeState?: () => void;
     public onDidRequestPaneMenu?: (paneId: string, anchor: IPaneMenuAnchor) => void;
-    public onDidRequestPaneAction?: (paneId: string, actionId: string) => void;
+    public onDidRequestPaneAction?: (paneId: string, actionId: string, anchor: IPaneMenuAnchor) => void;
     public onDidRequestSwitcher?: (anchor: IPaneMenuAnchor) => void;
 
     private panes: PaneRecord[] = [];
@@ -117,7 +117,7 @@ export class PaneViewElement extends TUIElement implements IFrameJointSource {
             this.dragBoundary(record, boundaryScreenY);
         };
         header.onMenu = (anchor) => this.onDidRequestPaneMenu?.(record.id, anchor);
-        header.onAction = (actionId) => this.onDidRequestPaneAction?.(record.id, actionId);
+        header.onAction = (actionId, anchor) => this.onDidRequestPaneAction?.(record.id, actionId, anchor);
         header.onSwitch = (anchor) => this.onDidRequestSwitcher?.(anchor);
         this.panes.push(record);
         this.appendChild(header);

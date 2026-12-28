@@ -108,24 +108,14 @@ function titleButtons(explorer: Explorer): string {
 }
 
 /** The entries of the last context menu, a separator as "-". */
-function menuEntries(explorer: Explorer) {
-    return explorer.views.shown.at(-1)?.getEntries?.() ?? [];
-}
-
 function menuLabels(explorer: Explorer): string[] {
-    return menuEntries(explorer).map((entry) => (entry.type === "separator" ? "-" : entry.label));
+    return explorer.menuEntries().map((entry) => (entry.type === "separator" ? "-" : entry.label));
 }
 
 function menuIcons(explorer: Explorer): (string | undefined)[] {
-    return menuEntries(explorer).map((entry) => (entry.type === undefined || entry.type === "item" ? entry.icon : "-"));
-}
-
-function selectMenu(explorer: Explorer, label: string): void {
-    const entry = menuEntries(explorer).find(
-        (candidate) => candidate.type !== "separator" && candidate.label === label,
-    );
-    if (entry === undefined || entry.type === "separator" || entry.type === "submenu") throw new Error(`no "${label}"`);
-    entry.onSelect?.();
+    return explorer
+        .menuEntries()
+        .map((entry) => (entry.type === undefined || entry.type === "item" ? entry.icon : "-"));
 }
 
 describe("Test Explorer — a run from the title", () => {
@@ -452,14 +442,14 @@ describe("Test Explorer — state filters and sortings", () => {
         explorer.click(glyph.x, glyph.y);
         expect(menuLabels(explorer)).toEqual(["Show Only Failed Tests", "Show Only Executed Tests"]);
         expect(explorer.views.shown.at(-1)?.getOwner()).toBe(explorer.component.filterInput);
-        selectMenu(explorer, "Show Only Failed Tests");
+        explorer.selectMenu("Show Only Failed Tests");
         await explorer.waitFrame(
             (text) => text.includes("@failed") && !text.includes(" adds") && text.includes(" fails"),
         );
         expect(explorer.component.isFilteringFor("@failed")).toBe(true);
         explorer.click(glyph.x, glyph.y);
         expect(menuIcons(explorer)).toEqual(["✓", undefined]);
-        selectMenu(explorer, "Show Only Failed Tests");
+        explorer.selectMenu("Show Only Failed Tests");
         await explorer.waitFrame((text) => !text.includes("@failed") && text.includes(" adds"));
         explorer.component.toggleFilteringFor("@executed");
         await explorer.waitFrame(
