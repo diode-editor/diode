@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createRange } from "../../common/core/iRange.ts";
+import { USUAL_WORD_CLASSIFIER } from "../../common/core/wordClassification.ts";
 import { TextDocument } from "../../common/model/textDocument.ts";
 
 import {
@@ -73,7 +74,7 @@ describe("findMatches", () => {
 
 describe("findTextMatches word boundaries", () => {
     const whole = (text: string, query: string): number[] =>
-        findTextMatches(new TextDocument(text), query, { matchCase: true, wholeWord: true }).map(
+        findTextMatches(new TextDocument(text), query, { matchCase: true, wordClassifier: USUAL_WORD_CLASSIFIER }).map(
             (match) => match.start.character,
         );
 
@@ -93,7 +94,7 @@ describe("findTextMatches word boundaries", () => {
  * `MATCHES_LIMIT` and the list does not hold the whole document.
  */
 describe("findNextMatch / findPreviousMatch", () => {
-    const PLAIN: ITextMatchOptions = { matchCase: false, wholeWord: false };
+    const PLAIN: ITextMatchOptions = { matchCase: false, wordClassifier: null };
     const doc = new TextDocument("foo bar foo\nnothing\nfoo foofoo");
 
     it("next: the first match at or after the position, same line included", () => {
@@ -130,7 +131,7 @@ describe("findNextMatch / findPreviousMatch", () => {
     });
 
     it("honours the match options", () => {
-        const strict: ITextMatchOptions = { matchCase: true, wholeWord: true };
+        const strict: ITextMatchOptions = { matchCase: true, wordClassifier: USUAL_WORD_CLASSIFIER };
         const cased = new TextDocument("Foo foobar foo");
         expect(findNextMatch(cased, { line: 0, character: 0 }, "foo", strict)).toEqual(createRange(0, 11, 0, 14));
         expect(findPreviousMatch(cased, { line: 0, character: 10 }, "foo", strict)).toEqual(createRange(0, 11, 0, 14));

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createRange } from "../../common/core/iRange.ts";
 import { createCursorSelection, createSelection, withIdealColumn } from "../../common/core/iSelection.ts";
+import { USUAL_WORD_CLASSIFIER } from "../../common/core/wordClassification.ts";
 import { TextDocument } from "../../common/model/textDocument.ts";
 
 import {
@@ -17,7 +18,7 @@ const SUBSTRING = { searchText: "foo", wholeWord: false, matchCase: true };
 describe("deriveSearchSpec", () => {
     it("collapsed cursor on a word yields the word and whole-word search", () => {
         const doc = new TextDocument("foo bar");
-        const spec = deriveSearchSpec(doc, createCursorSelection(0, 1));
+        const spec = deriveSearchSpec(doc, createCursorSelection(0, 1), USUAL_WORD_CLASSIFIER);
         expect(spec).toEqual({
             searchText: "foo",
             wholeWord: true,
@@ -28,23 +29,23 @@ describe("deriveSearchSpec", () => {
 
     it("cursor right after a word is still on it", () => {
         const doc = new TextDocument("foo bar");
-        expect(deriveSearchSpec(doc, createCursorSelection(0, 3))?.searchText).toBe("foo");
+        expect(deriveSearchSpec(doc, createCursorSelection(0, 3), USUAL_WORD_CLASSIFIER)?.searchText).toBe("foo");
     });
 
     it("cursor in whitespace between words yields nothing", () => {
         // Two spaces: position 4 touches no word.
         const doc = new TextDocument("foo  bar");
-        expect(deriveSearchSpec(doc, createCursorSelection(0, 4))).toBeNull();
+        expect(deriveSearchSpec(doc, createCursorSelection(0, 4), USUAL_WORD_CLASSIFIER)).toBeNull();
     });
 
     it("cursor on punctuation yields nothing", () => {
         const doc = new TextDocument("a + b");
-        expect(deriveSearchSpec(doc, createCursorSelection(0, 2))).toBeNull();
+        expect(deriveSearchSpec(doc, createCursorSelection(0, 2), USUAL_WORD_CLASSIFIER)).toBeNull();
     });
 
     it("non-empty single-line selection is searched as a substring", () => {
         const doc = new TextDocument("foobar");
-        expect(deriveSearchSpec(doc, createSelection(0, 0, 0, 4))).toEqual({
+        expect(deriveSearchSpec(doc, createSelection(0, 0, 0, 4), USUAL_WORD_CLASSIFIER)).toEqual({
             searchText: "foob",
             wholeWord: false,
             matchCase: true,
@@ -54,7 +55,7 @@ describe("deriveSearchSpec", () => {
 
     it("multi-line selection is not supported", () => {
         const doc = new TextDocument("foo\nbar");
-        expect(deriveSearchSpec(doc, createSelection(0, 0, 1, 3))).toBeNull();
+        expect(deriveSearchSpec(doc, createSelection(0, 0, 1, 3), USUAL_WORD_CLASSIFIER)).toBeNull();
     });
 });
 
@@ -62,51 +63,57 @@ describe("findNextOccurrence", () => {
     const doc = new TextDocument("foo one foo\ntwo foo three");
 
     it("goes forward from the reference point", () => {
-        const next = findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), 1, []);
+        const next = findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), 1, [], USUAL_WORD_CLASSIFIER);
         expect(next).toEqual(createRange(0, 8, 0, 11));
     });
 
     it("wraps around the document end", () => {
-        const next = findNextOccurrence(doc, SUBSTRING, createRange(1, 4, 1, 7), 1, []);
+        const next = findNextOccurrence(doc, SUBSTRING, createRange(1, 4, 1, 7), 1, [], USUAL_WORD_CLASSIFIER);
         expect(next).toEqual(createRange(0, 0, 0, 3));
     });
 
     it("goes backwards", () => {
-        const next = findNextOccurrence(doc, SUBSTRING, createRange(1, 4, 1, 7), -1, []);
+        const next = findNextOccurrence(doc, SUBSTRING, createRange(1, 4, 1, 7), -1, [], USUAL_WORD_CLASSIFIER);
         expect(next).toEqual(createRange(0, 8, 0, 11));
     });
 
     it("wraps around the document start", () => {
-        const next = findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), -1, []);
+        const next = findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), -1, [], USUAL_WORD_CLASSIFIER);
         expect(next).toEqual(createRange(1, 4, 1, 7));
     });
 
     it("skips already taken occurrences", () => {
         const taken = [createRange(0, 0, 0, 3), createRange(0, 8, 0, 11)];
-        expect(findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), 1, taken)).toEqual(createRange(1, 4, 1, 7));
+        expect(findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), 1, taken, USUAL_WORD_CLASSIFIER)).toEqual(
+            createRange(1, 4, 1, 7),
+        );
     });
 
     it("all occurrences taken yields null", () => {
         const taken = [createRange(0, 0, 0, 3), createRange(0, 8, 0, 11), createRange(1, 4, 1, 7)];
-        expect(findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), 1, taken)).toBeNull();
+        expect(findNextOccurrence(doc, SUBSTRING, createRange(0, 0, 0, 3), 1, taken, USUAL_WORD_CLASSIFIER)).toBeNull();
     });
 
     it("no occurrences at all yields null", () => {
         const spec = { searchText: "zzz", wholeWord: false, matchCase: true };
-        expect(findNextOccurrence(doc, spec, createRange(0, 0, 0, 3), 1, [])).toBeNull();
+        expect(findNextOccurrence(doc, spec, createRange(0, 0, 0, 3), 1, [], USUAL_WORD_CLASSIFIER)).toBeNull();
     });
 
     it("whole-word: text inside context is not found", () => {
         const words = new TextDocument("text context text");
         const spec = { searchText: "text", wholeWord: true, matchCase: true };
-        expect(findNextOccurrence(words, spec, createRange(0, 0, 0, 4), 1, [])).toEqual(createRange(0, 13, 0, 17));
+        expect(findNextOccurrence(words, spec, createRange(0, 0, 0, 4), 1, [], USUAL_WORD_CLASSIFIER)).toEqual(
+            createRange(0, 13, 0, 17),
+        );
     });
 
     it("matchCase: FOO is not found by foo", () => {
         const mixed = new TextDocument("foo FOO");
         // `foo` itself is taken, so if `FOO` counted as a match, it would be found.
         const taken = [createRange(0, 0, 0, 3)];
-        expect(findNextOccurrence(mixed, SUBSTRING, createRange(0, 0, 0, 3), 1, taken)).toBeNull();
+        expect(
+            findNextOccurrence(mixed, SUBSTRING, createRange(0, 0, 0, 3), 1, taken, USUAL_WORD_CLASSIFIER),
+        ).toBeNull();
     });
 });
 

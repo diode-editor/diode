@@ -2,6 +2,8 @@ import type { IWordRange } from "./wordClassification.ts";
 
 // Mirrors upstream `wordHelper.ts`: the word of a language, not of `editor.wordSeparators` (`wordClassification.ts`).
 
+export const USUAL_WORD_SEPARATORS = "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?";
+
 /** Upstream `createWordRegExp()` without exceptions: the word of a language without a `wordPattern`. */
 export const DEFAULT_WORD_REGEXP = /(-?\d*\.\d\w*)|([^`~!@#$%^&*()\-=+[{\]}\\|;:'",.<>/?\s]+)/g;
 

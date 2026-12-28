@@ -12,6 +12,8 @@ import { EditorElement, type TypeDelegate } from "../../../../editor/browser/edi
 import { autoIndentFromString } from "../../../../editor/common/config/editorOptions.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
+import { getMapForWordSeparators } from "../../../../editor/common/core/wordCharacterClassifier.ts";
+import { USUAL_WORD_SEPARATORS } from "../../../../editor/common/core/wordHelper.ts";
 import { LanguageFeatureRegistry } from "../../../../editor/common/languageFeatureRegistry.ts";
 import type { ITokenizationSupport } from "../../../../editor/common/languages.ts";
 import { PlainTextTokenizer } from "../../../../editor/common/languages/builtin/plainTextTokenizer.ts";
@@ -734,6 +736,11 @@ export class EditorComponent extends Component {
     /** `editor.autoIndent`. */
     public setAutoIndent(setting: string): void {
         this.editorViewState.autoIndent = autoIndentFromString(setting);
+    }
+
+    /** `editor.wordSeparators`; unset (a configuration service without defaults): the default. */
+    public setWordSeparators(separators = USUAL_WORD_SEPARATORS): void {
+        this.editorViewState.wordClassifier = getMapForWordSeparators(separators, []);
     }
 
     public setCursorSurroundingLines(lines: number): void {

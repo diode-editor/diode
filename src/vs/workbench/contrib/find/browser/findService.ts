@@ -30,8 +30,7 @@ import { FindComponentDIToken } from "./findComponent.ts";
 export const FindServiceDIToken = token<FindService>("FindService");
 
 /** The widget has no case/word toggles yet: the same options `findMatches` uses. */
-// Stryker disable next-line ObjectLiteral: the walks read the fields as truthy values, and a missing field equals false
-const FIND_OPTIONS: ITextMatchOptions = { matchCase: false, wholeWord: false };
+const FIND_OPTIONS: ITextMatchOptions = { matchCase: false, wordClassifier: null };
 
 /** Search session state of one group (the widget may be closed: F3). */
 interface IFindSession {

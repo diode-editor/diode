@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MemoryRandomAccessFile } from "../../../../TestUtils/memoryRandomAccessFile.ts";
 import type { IRange } from "../../common/core/iRange.ts";
+import { USUAL_WORD_CLASSIFIER } from "../../common/core/wordClassification.ts";
 import { DiskTextBuffer } from "../../common/model/diskTextBuffer.ts";
 import type { ITextDocument } from "../../common/model/iTextDocument.ts";
 import { TextDocument } from "../../common/model/textDocument.ts";
@@ -9,7 +10,7 @@ import { TextDocument } from "../../common/model/textDocument.ts";
 import { BackgroundFind, type IBackgroundFindProgress, type IGrowingDocument } from "./backgroundFind.ts";
 import { findTextMatches, type ITextMatchOptions, MATCHES_LIMIT } from "./findMatches.ts";
 
-const PLAIN: ITextMatchOptions = { matchCase: false, wholeWord: false };
+const PLAIN: ITextMatchOptions = { matchCase: false, wordClassifier: null };
 
 /** The slices run when the test says so. */
 function manualScheduler() {
@@ -170,9 +171,9 @@ describe("BackgroundFind", () => {
         expect(last.matches[10].start.line).toBe(20);
     });
 
-    it("honours matchCase and wholeWord like the sync walk", () => {
+    it("honours matchCase and the word boundaries like the sync walk", () => {
         const doc = new TextDocument("Foo foo foobar FOO\nfoo");
-        const options: ITextMatchOptions = { matchCase: true, wholeWord: true };
+        const options: ITextMatchOptions = { matchCase: true, wordClassifier: USUAL_WORD_CLASSIFIER };
         const { reports, scheduler } = start(doc, "foo", 0, {}, options);
         scheduler.drain();
         expect(reports[reports.length - 1].matches).toEqual(findTextMatches(doc, "foo", options));
