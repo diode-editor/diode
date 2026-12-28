@@ -123,7 +123,8 @@
   (PR #1559, дифф — `lineComment` объектом), оба прохода, re-run зелёный — упало шагом раньше: `waitUntil(screen text
   predicate) timed out after 10000ms` сразу после `workbench.action.closePanel`, курсор ещё в Ln 1, а панель на экране.
   Значит, дело не только в движении курсора. Ещё повтор: run 52172998892 (PR #1569, дифф — авто-отступ при наборе):
-  первый проход зелёный, упал перезапуск файла, «opened the closed … again». Не в
+  первый проход зелёный, упал перезапуск файла, «opened the closed … again». Ещё повтор: run 52193374859 (PR #1571,
+  дифф — `configureHandler` профилей тестов), оба прохода; предыдущий прогон той же ветки зелёный. Не в
   `test-flakes.json` по той же причине, что buf: имя `it` строится из списка расширений.
 - [ ] Marketplace-проверка `vscjava.vscode-gradle` (только Linux): `waitUntil(screen text predicate) timed out after
   300000ms` (`e2e/marketplace/checks.ts:1819`) — за 5 минут в Gradle Projects не появился проект с Tasks, на кадре всё
@@ -254,7 +255,8 @@
   Повтор: run 52163218180 (PR #1568), первый проход.
   То же в `untitled-workspace` на windows (`…\web\C:\…\api\`, run 52125771156, PR #1566, дифф — чекбоксы в деревьях
   расширений); предыдущий прогон той же ветки зелёный. Повтор: run 52185906690 (PR #1570, дифф — устаревшие
-  результаты тестов); с него сценарий в `test-flakes.json`.
+  результаты тестов); с него сценарий в `test-flakes.json`. Ещё повтор: run 52193374859 (PR #1571) на ubuntu,
+  первый проход, второй зелёный.
 - [ ] Сценарий `linked-editing`: `waitUntil(screen text predicate) timed out after 10000ms` на ubuntu (run 41933177040,
   PR #1065, дифф — сопоставление хорд в реестре клавиш); `--failed` зеленит.
 - [ ] `e2e/todoTreeStock.test.ts`, «a click on a tag line moves the keyboard to the editor»: набор не дошёл до строки

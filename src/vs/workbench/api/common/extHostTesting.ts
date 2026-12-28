@@ -213,8 +213,8 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
 
     /** Upstream `$configureRunProfile`; a profile or a handler gone meanwhile is nothing. */
     async function configureRunProfile({ controllerId, profileId }: IWireTestRunProfileId): Promise<void> {
-        const profile = controllers.get(controllerId)?.profiles.get(profileId);
         try {
+            const profile = controllers.get(controllerId)?.profiles.get(profileId);
             // Typed `() => void`, yet extensions pass async functions: their rejection is awaited too.
             await (profile?.configureHandler as (() => unknown) | undefined)?.();
         } catch (error) {

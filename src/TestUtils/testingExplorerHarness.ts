@@ -282,7 +282,7 @@ export function setupExplorer(options: ISetupOptions = {}) {
             cancelTestRun: (runId, taskId) => {
                 cancels.push(taskId === undefined ? runId : `${runId}/${taskId}`);
             },
-            configureRunProfile: () => undefined,
+            configureRunProfile: vi.fn(),
         });
         controllers.set(id, registration);
         return registration;

@@ -12,6 +12,7 @@ import { CommandRegistry } from "../../../../platform/commands/common/commandReg
 import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
+import { NULL_LOGGER } from "../../../../platform/log/common/nullLogService.ts";
 import { TestRunProfileBitset } from "../../../api/common/testingWireTypes.ts";
 import { menuItemsOfAction } from "../../../browser/actions/menuContributions.ts";
 import { QuickInputComponent } from "../../../browser/parts/quickinput/quickInputComponent.ts";
@@ -38,7 +39,8 @@ function setup() {
         [ContextKeyServiceDIToken, contextKeys],
         [QuickInputServiceDIToken, new QuickInputService(component)],
     ]);
-    const commands = new CommandRegistry();
+    const failures: string[] = [];
+    const commands = new CommandRegistry({ ...NULL_LOGGER, error: (message) => failures.push(message) });
     const keybindings = new KeybindingRegistry();
     const accessor = { get: (token: unknown) => services.get(token) } as unknown as ServiceAccessor;
     registerAction(commands, keybindings, accessor, configureTestProfilesAction);
@@ -76,6 +78,8 @@ function setup() {
     return {
         adapter,
         configured,
+        /** The commands that failed: the registry logs them. */
+        failures,
         register,
         rows,
         paletteLabels: () => palette.getItems(">Configure Test").map((item) => item.label),
@@ -140,7 +144,7 @@ describe("Test: Configure Test Profiles", () => {
     });
 
     it("[api:TestRunProfile.configureHandler] Escape configures nothing; a removed profile and controller are not offered", async () => {
-        const { adapter, configured, register, rows, open, press } = setup();
+        const { adapter, configured, failures, register, rows, open, press } = setup();
         register("vitest", "Vitest");
         register("go", "Go");
         adapter.publishProfile(testProfile(Run, { label: "All", hasConfigurationHandler: true }));
@@ -153,6 +157,7 @@ describe("Test: Configure Test Profiles", () => {
         await press("Escape");
         expect(rows()).toEqual([]);
         expect(configured).toEqual([]);
+        expect(failures).toEqual([]);
     });
 
     it("[api:TestRunProfile.configureHandler] typing hides no profile, as upstream's alwaysShow", async () => {
@@ -168,12 +173,13 @@ describe("Test: Configure Test Profiles", () => {
     });
 
     it("[api:TestRunProfile.configureHandler] a controller gone while the picker is open: the pick does nothing", async () => {
-        const { adapter, configured, register, open, press } = setup();
+        const { adapter, configured, failures, register, open, press } = setup();
         register("vitest", "Vitest");
         adapter.publishProfile(testProfile(Run, { hasConfigurationHandler: true }));
         open();
         adapter.unregisterController("vitest");
         await press("Enter");
         expect(configured).toEqual([]);
+        expect(failures).toEqual([]);
     });
 });
