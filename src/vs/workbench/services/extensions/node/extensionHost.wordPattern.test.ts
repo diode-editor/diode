@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBuiltinLanguages } from "../../../../../TestUtils/builtinLanguages.ts";
 import {
@@ -35,24 +35,26 @@ describe("ExtensionHost — the word of the language (subprocess)", () => {
     const execute = (id: string, ...args: unknown[]): Promise<unknown> =>
         Promise.resolve(harness.commandRegistry.execute(`test.word.${id}`, ...args));
 
+    /** The definition comes with a push of its own, later than the command's answer. */
+    const expectWord = (path: string, word: string): Promise<void> =>
+        vi.waitFor(async () => {
+            expect(await execute("at", path, 0, 6)).toBe(word);
+        }, 5000);
+
     it("[api:TextDocument.getWordRangeAtPosition] the word of CSS has the hyphen, already in activate()", async () => {
         expect(await execute("atActivation")).toBe("font-size");
     });
 
     it("[api:TextDocument.getWordRangeAtPosition] a document opened without an editor brings its language", async () => {
         const less = harness.writeFile("closed.less", CSS);
-        await execute("at", less, 0, 6);
-        await settle();
-        expect(await execute("at", less, 0, 6)).toBe("font-size");
+        await expectWord(less, "font-size");
     });
 
     it("[api:LanguageConfiguration.wordPattern] the extension's pattern wins, dispose brings back the file's", async () => {
         const css = harness.writeFile("other.css", CSS);
         await execute("set", "css", "[a-z]+");
-        await settle();
-        expect(await execute("at", css, 0, 6)).toBe("font");
+        await expectWord(css, "font");
         await execute("unset");
-        await settle();
-        expect(await execute("at", css, 0, 6)).toBe("font-size");
+        await expectWord(css, "font-size");
     });
 });

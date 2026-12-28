@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
-import { frameLine } from "../helpers/frame.ts";
+import { bgAfterText, frameLine } from "../helpers/frame.ts";
+import { waitUntil } from "../helpers/waitFor.ts";
 
 import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
 
@@ -31,26 +32,22 @@ async function waitForUsageHighlight(editor: ScenarioDriver, highlighted: boolea
 
 /** The first `length` cells of `text` on the frame have one background, other than the cell right after them. */
 async function waitForHighlightOf(editor: ScenarioDriver, text: string, length: number): Promise<void> {
-    const deadline = Date.now() + 10_000;
-    for (;;) {
-        const frame = await editor.captureFrame();
-        for (let y = 0; y < frame.rows; y++) {
-            const x = frameLine(frame, y).indexOf(text);
-            if (x < 0) continue;
-            const bg = (col: number) => frame.cells[y * frame.cols + x + col]?.bg;
-            const word = new Set(Array.from({ length }, (_, col) => bg(col)));
-            if (word.size === 1 && !word.has(bg(length))) return;
-        }
-        if (Date.now() > deadline) throw new Error(`the first ${length} characters of \`${text}\` are not highlighted`);
-        await new Promise((r) => setTimeout(r, 50));
-    }
+    await waitUntil(
+        () => editor.captureFrame(),
+        (frame) => {
+            const word = new Set(Array.from({ length }, (_, dx) => bgAfterText(frame, text, dx)));
+            return word.size === 1 && !word.has(bgAfterText(frame, text, length));
+        },
+        { describe: `the first ${length} characters of \`${text}\` highlighted` },
+    );
 }
 
 export default defineScenario({
     name: "word-highlight-navigation",
     title: "F7 / Shift+F7: jump between occurrences of the word under the cursor",
     open: [repoRoot, sampleFile],
-    cols: 100,
+    // Wide enough for the caret position in the status bar beside the status of a language server.
+    cols: 150,
     rows: 24,
     async run(editor) {
         await editor.waitForText((t) => t.includes("greeting"));

@@ -80,7 +80,6 @@ function fakeGroup(opts: IFakeEditorOptions = {}): IEditorService {
     const editor = {
         uri: Uri.file(MAIN),
         languageId: "typescript",
-        getText: () => opts.text ?? MAIN_TEXT,
         // The request carries the model version instead of the document text.
         model: { document: { versionId: 3 } },
         viewState,

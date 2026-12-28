@@ -38,7 +38,7 @@ function openEditor(content: string) {
     const editor = createEditorPane();
     editor.openFile(Uri.file(ws.writeFile("doc.txt", content)));
     editor.viewState.wordHighlights = textWordHighlightSet(
-        computeWordOccurrences(editor.viewState.document, { line: 0, character: 0 }),
+        computeWordOccurrences(editor.viewState.document, { line: 0, character: 0 }, undefined),
     );
     return { editor, ...setup(createTestActiveEditorService(editor)) };
 }

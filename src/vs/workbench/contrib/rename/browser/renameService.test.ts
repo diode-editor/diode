@@ -185,7 +185,6 @@ describe("RenameService — Rename Symbol", () => {
             getActiveEditor: () => ({
                 uri: Uri.file(ws.path("main.ts")),
                 languageId: "typescript",
-                getText: () => "const value = 1;\n",
                 model: { document: { versionId: 1 } },
                 viewState: new EditorViewState(new TextDocument("const value = 1;\n"), [createCursorSelection(99, 0)]),
             }),

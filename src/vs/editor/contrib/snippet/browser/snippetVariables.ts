@@ -45,7 +45,7 @@ export interface ISnippetVariableServices {
 }
 
 /**
- * What needs no waiting: no clipboard, the comment tokens only of a language configuration already loaded. For an
+ * What needs no waiting: no clipboard, the language's sources only of a configuration already loaded. For an
  * insert that cannot wait (a completion accepted by a commit character).
  */
 export function snippetVariablesNow(
@@ -80,7 +80,7 @@ export function readSnippetVariables(
     const needsClipboard = clipboard !== undefined && SnippetParser.guessNeedsClipboard(template);
     const configuration = languageConfigurations.get(languageId);
     if (!needsClipboard && configuration !== undefined) {
-        return { resource, ...languageSources(configuration), workspace };
+        return snippetVariablesNow(services, resource, languageId);
     }
     return Promise.all([
         needsClipboard ? clipboard.readText() : undefined,

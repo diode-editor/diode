@@ -16,8 +16,8 @@ import { createCursorSelection, createSelection, isSelectionCollapsed, selection
 import type { ITextEdit } from "../core/iTextEdit.ts";
 import { compareTextEditsInDocumentOrder, createTextEdit } from "../core/iTextEdit.ts";
 import { sortAndMergeSelections } from "../core/sortAndMergeSelections.ts";
-import { charClass } from "../core/wordClassification.ts";
 import { getWordAtPosition, type IWordAtPosition } from "../core/wordAtPosition.ts";
+import { charClass } from "../core/wordClassification.ts";
 import {
     type ICursorEdit,
     type ITypeConfiguration,

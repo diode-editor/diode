@@ -6,7 +6,7 @@ import { TextDocument } from "../../common/model/textDocument.ts";
 import { computeWordOccurrences } from "./computeWordOccurrences.ts";
 
 function occurrences(text: string, line: number, character: number) {
-    return computeWordOccurrences(new TextDocument(text), { line, character });
+    return computeWordOccurrences(new TextDocument(text), { line, character }, undefined);
 }
 
 describe("computeWordOccurrences", () => {

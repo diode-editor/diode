@@ -4,16 +4,12 @@ import { describe, expect, it } from "vitest";
 import type { IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { useBuiltinLanguageEditor } from "../../../TestUtils/builtinLanguageEditor.ts";
 import { settle, waitUntil } from "../../../TestUtils/timing.ts";
-import { selectionToRange } from "../../editor/common/core/iSelection.ts";
 
 /** The real CSS `wordPattern` of the builtin pack: a hyphen is a part of the word. */
 describe("the word of the language in the builtin CSS", () => {
     const editor = useBuiltinLanguageEditor(["css"]);
 
-    const selected = (h: IAppHarness): string => {
-        const { viewState } = h.activeEditor();
-        return viewState.document.getTextInRange(selectionToRange(viewState.selections[0]));
-    };
+    const selected = (h: IAppHarness): string => h.activeEditor().viewState.getSelectedText();
 
     /** Background colors of the first `length` cells of the text on its row of the frame. */
     function backgrounds(h: IAppHarness, row: string, length: number): (number | undefined)[] {

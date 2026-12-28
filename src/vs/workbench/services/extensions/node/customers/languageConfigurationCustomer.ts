@@ -43,11 +43,6 @@ export class LanguageConfigurationCustomer implements IExtensionHostCustomer {
         const store = new DisposableStore();
         this.rpc = rpc;
         store.add(
-            this.languageConfigurations.onDidChange((languageId) => {
-                this.pushWordDefinitions([languageId]);
-            }),
-        );
-        store.add(
             rpc.handleNotification("languages.setLanguageConfiguration", (params) => {
                 const parsed = parseWireLanguageConfiguration(params);
                 // Stryker disable next-line ConditionalExpression: without the null check it throws on `.handle` — RpcEndpoint swallows the notification exception, the observable result is the same “ignored”
@@ -76,6 +71,12 @@ export class LanguageConfigurationCustomer implements IExtensionHostCustomer {
                 for (const layer of layers.values()) layer.dispose();
             },
         });
+        // Last, so disposed first: the layers going with the subprocess are not news for it.
+        store.add(
+            this.languageConfigurations.onDidChange((languageId) => {
+                this.pushWordDefinitions([languageId]);
+            }),
+        );
         return store;
     }
 }
