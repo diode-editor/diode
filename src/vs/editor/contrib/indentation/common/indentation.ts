@@ -33,8 +33,7 @@ export function getReindentEditOperations(
     const rules = new ProcessedIndentRulesSupport(model, indentRulesSupport, languages);
     const endLineNumber = endLine + 1;
     let baseLineNumber = startLine + 1;
-    while (baseLineNumber <= endLineNumber && rules.shouldIgnore(baseLineNumber)) baseLineNumber++;
-    if (baseLineNumber > endLineNumber) return [];
+    while (baseLineNumber < endLineNumber && rules.shouldIgnore(baseLineNumber)) baseLineNumber++;
     model.tokenization.forceTokenization(endLineNumber);
 
     let blockIndent = getLeadingWhitespace(model.getLineContent(baseLineNumber));
