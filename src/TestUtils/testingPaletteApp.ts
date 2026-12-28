@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+
 import { type CommandAction, registerAction } from "../vs/platform/actions/common/commandAction.ts";
 import { MenuRegistry } from "../vs/platform/actions/common/menuRegistry.ts";
 import { CommandRegistry } from "../vs/platform/commands/common/commandRegistry.ts";
@@ -38,12 +40,12 @@ export function createTestingPaletteApp(action: CommandAction) {
         adapter.registerController(
             { controllerId, label, canRefresh: false },
             {
-                expandTest: () => Promise.resolve(),
-                refreshTests: () => Promise.resolve(),
-                runTests: () => Promise.resolve([]),
-                cancelTestRun: () => undefined,
+                expandTest: vi.fn(),
+                refreshTests: vi.fn(),
+                runTests: vi.fn(),
+                cancelTestRun: vi.fn(),
                 configureRunProfile: (profileId) => configured.push(`${controllerId}/${profileId}`),
-                setDefaultRunProfiles: () => undefined,
+                setDefaultRunProfiles: vi.fn(),
             },
         );
     };

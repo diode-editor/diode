@@ -315,7 +315,8 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
             ) => {
                 let profileId = labelHash(profileLabel);
                 while (profiles.has(profileId)) profileId++;
-                let unpublished: IWireTestRunProfile | undefined = {
+                let published = false;
+                let initial: IWireTestRunProfile = {
                     controllerId,
                     profileId,
                     label: profileLabel,
@@ -328,20 +329,19 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
                 // As upstream: what the extension sets right after the creation is the profile's initial state, an
                 // `isDefault` among it doesn't overwrite the user's choice.
                 queueMicrotask(() => {
-                    if (unpublished !== undefined && controllers.get(controllerId)?.profiles === profiles) {
-                        rpc.notify("testing.publishProfile", unpublished);
-                    }
-                    unpublished = undefined;
+                    // It or its controller may have been disposed meanwhile.
+                    if (profiles.get(profileId) !== profile) return;
+                    published = true;
+                    rpc.notify("testing.publishProfile", initial);
                 });
                 const profile = new TestRunProfileImpl(
                     (update) => {
-                        if (unpublished !== undefined) unpublished = { ...unpublished, ...update };
-                        else rpc.notify("testing.updateProfile", { controllerId, profileId, update });
+                        if (published) rpc.notify("testing.updateProfile", { controllerId, profileId, update });
+                        else initial = { ...initial, ...update };
                     },
                     () => {
                         profiles.delete(profileId);
-                        if (unpublished !== undefined) unpublished = undefined;
-                        else rpc.notify("testing.removeProfile", { controllerId, profileId });
+                        if (published) rpc.notify("testing.removeProfile", { controllerId, profileId });
                     },
                     controllerId,
                     profileId,
@@ -379,6 +379,7 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
             dispose: () => {
                 if (controllers.get(controllerId)?.controller !== controller) return;
                 controllers.delete(controllerId);
+                profiles.clear();
                 collection.dispose();
                 rpc.notify("testing.unregisterController", { controllerId });
             },

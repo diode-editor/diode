@@ -106,6 +106,17 @@ describe("TestProfileService — the chosen default profiles", () => {
         expect(service.getGroupDefaultProfiles(Coverage)).toEqual([]);
     });
 
+    it("without a default only the first of several profiles acts as one", () => {
+        const { service } = setup([SLOW, { ...SLOW, profileId: 3, label: "All" }]);
+        expect(labels(service.getGroupDefaultProfiles(Run))).toEqual(["All"]);
+    });
+
+    it("same-named profiles of one group are chosen apart", () => {
+        const { service } = setup([RUN, { ...RUN, profileId: 3 }]);
+        service.setGroupDefaultProfiles(Run, [{ controllerId: "vitest", profileId: 3 }]);
+        expect(service.getGroupDefaultProfiles(Run).map((p) => p.profileId)).toEqual([3]);
+    });
+
     it("another workspace has its own choice", () => {
         const { service, state, shown } = setup();
         service.setGroupDefaultProfiles(Run, [SLOW]);
