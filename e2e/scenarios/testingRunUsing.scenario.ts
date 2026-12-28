@@ -50,7 +50,8 @@ export default defineScenario({
         await editor.sendKey("Enter");
         const tree = await editor.waitForText((t) => t.includes(" adds"), { timeoutMs: 10_000 });
 
-        const row = findTextCell(tree, "adds");
+        // With the space: the opened file has `it("adds"` higher on the screen.
+        const row = findTextCell(tree, " adds");
         if (row === null) throw new Error("adds is not on screen");
         await editor.sendMouse({ x: row.x, y: row.y, button: "right", action: "press" });
         await editor.sendMouse({ x: row.x, y: row.y, button: "right", action: "release" });
