@@ -5537,8 +5537,7 @@
       "class": "ok"
     },
     "TestRunProfile.label": {
-      "class": "B",
-      "note": "only orders the profiles: no Execute Using Profile picker, a non-default profile of a group is never run from the UI"
+      "class": "ok"
     },
     "TestRunProfile.loadDetailedCoverage": {
       "class": "C",

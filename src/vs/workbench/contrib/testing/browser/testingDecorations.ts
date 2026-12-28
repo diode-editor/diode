@@ -24,6 +24,7 @@ import {
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
 import {
+    HAS_NON_DEFAULT_PROFILE,
     type IWireTestItemArg,
     TestId,
     TestItemExpandState,
@@ -55,7 +56,7 @@ import {
 } from "../common/testService.ts";
 
 import { stateIconColor, testingRunAllIcon, testingRunIcon, testingStatesToIcons } from "./icons.ts";
-import { cancelTestRunAction } from "./testingActions.ts";
+import { cancelTestRunAction, runUsingProfileAction } from "./testingActions.ts";
 import { REVEAL_TEST_COMMAND, TESTING_EXPLORER_VIEW_ID } from "./testingExplorerView.ts";
 import { getTestItemContextOverlay } from "./testItemContextOverlay.ts";
 
@@ -387,7 +388,7 @@ export class TestingDecorations extends Disposable {
         this.tests.runTests({ tests: outermost, group }).catch(onUnexpectedError);
     }
 
-    /** Upstream `getTestContextMenuActions` without Coverage and profiles. */
+    /** Upstream `getTestContextMenuActions` without Coverage. */
     private testEntries(test: ITestNode): MenuEntry[] {
         const testId = test.item.extId;
         const state = this.testState(test);
@@ -400,6 +401,14 @@ export class TestingDecorations extends Disposable {
                 },
             }),
         );
+        if (capabilities & HAS_NON_DEFAULT_PROFILE) {
+            entries.push({
+                label: runUsingProfileAction.title,
+                onSelect: () => {
+                    this.execute(runUsingProfileAction.id, { $testId: testId } satisfies IWireTestItemArg);
+                },
+            });
+        }
         if (isFailedState(state) && this.commands.has(PEEK_TEST_ERROR_COMMAND)) {
             entries.push({
                 label: "Peek Error",

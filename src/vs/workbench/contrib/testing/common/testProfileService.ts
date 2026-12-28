@@ -6,6 +6,7 @@ import {
 } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
+    HAS_NON_DEFAULT_PROFILE,
     type IWireTestRunProfile,
     type IWireTestRunProfileUpdate,
     TestId,
@@ -47,18 +48,37 @@ export type OfferedTestRunGroup = keyof typeof CAPABILITY_CONTEXT_KEY;
 
 const OFFERED_GROUPS = [TestRunProfileBitset.Run, TestRunProfileBitset.Debug] as const;
 
+export function isOfferedGroup(group: TestRunProfileGroup): boolean {
+    return group in CAPABILITY_CONTEXT_KEY;
+}
+
 /** Upstream `capabilityContextKeys`: a test's menus see what it can do. */
 export function capabilityContextKeys(capabilities: number): Record<string, boolean> {
-    return Object.fromEntries(
-        OFFERED_GROUPS.map((group) => [CAPABILITY_CONTEXT_KEY[group], (capabilities & group) !== 0]),
-    );
+    return {
+        ...Object.fromEntries(
+            OFFERED_GROUPS.map((group) => [CAPABILITY_CONTEXT_KEY[group], (capabilities & group) !== 0]),
+        ),
+        "testing.hasNonDefaultProfile": (capabilities & HAS_NON_DEFAULT_PROFILE) !== 0,
+    };
+}
+
+/** The groups of one controller's profiles; a second profile of an offered group is one to choose. */
+function capabilitiesOf(profiles: readonly ITestRunProfile[]): number {
+    let capabilities = 0;
+    for (const { group } of profiles) {
+        const chooses = isOfferedGroup(group) && (capabilities & group) !== 0;
+        capabilities |= chooses ? HAS_NON_DEFAULT_PROFILE : group;
+    }
+    return capabilities;
 }
 
 /**
  * Upstream `TestProfileService`: the run profiles of every controller, `testing.hasRunnableTests`,
- * `testing.hasDebuggableTests` and `testing.hasConfigurableProfile`. Deviations: Coverage profiles are kept but not run
- * from anywhere, `testing.hasCoverableTests` stays `false` (coverage is a later wave); `testing.hasConfigurableProfile`
- * follows `hasConfigurationHandler`, while upstream's `refreshContextKeys` never sets its bit, so the key stays off.
+ * `testing.hasDebuggableTests`, `testing.hasNonDefaultProfile` and `testing.hasConfigurableProfile`. Deviations:
+ * Coverage profiles are kept but not run from anywhere, `testing.hasCoverableTests` stays `false` (coverage is a later
+ * wave); the global `testing.hasNonDefaultProfile` counts each controller's profiles apart, while upstream's is on for
+ * two controllers with a Run profile each; `testing.hasConfigurableProfile` follows `hasConfigurationHandler`, while
+ * upstream's `refreshContextKeys` never sets its bit, so the key stays off.
  */
 export class TestProfileService extends Disposable {
     public static dependencies = [ContextKeyServiceDIToken] as const;
@@ -104,23 +124,27 @@ export class TestProfileService extends Disposable {
         return this.profiles.get(controllerId) ?? [];
     }
 
+    /** The controller's profiles that can run the test, the defaults first. */
+    public getProfilesForTest(test: ITestCapabilitySubject): readonly ITestRunProfile[] {
+        return this.getControllerProfiles(test.controllerId).filter((profile) => canRunTest(profile, test));
+    }
+
     /** Upstream `getDefaultProfileForTest`: the controller's first profile of the group that can run the test. */
     public getDefaultProfileForTest(group: TestRunProfileGroup, test: ITestNode): ITestRunProfile | undefined {
-        return this.getControllerProfiles(test.controllerId).find(
-            (profile) => profile.group === group && canRunTest(profile, test),
-        );
+        return this.getProfilesForTest(test).find((profile) => profile.group === group);
     }
 
     /**
-     * Upstream `capabilitiesForTest`: the groups of the test's controller's profiles whose tag it has. Unlike
-     * `canRunTest`, a root takes no tagged profile: its own tags are what count, as upstream.
+     * Upstream `capabilitiesForTest`: the groups of the test's controller's profiles whose tag it has, and whether
+     * some group has several. Unlike `canRunTest`, a root takes no tagged profile: its own tags are what count, as
+     * upstream.
      */
     public capabilitiesForTest(test: ITestCapabilitySubject): number {
-        let capabilities = 0;
-        for (const profile of this.getControllerProfiles(test.controllerId)) {
-            if (profile.tag === null || test.item.tags.includes(profile.tag)) capabilities |= profile.group;
-        }
-        return capabilities;
+        return capabilitiesOf(
+            this.getControllerProfiles(test.controllerId).filter(
+                (profile) => profile.tag === null || test.item.tags.includes(profile.tag),
+            ),
+        );
     }
 
     private changed(): void {
@@ -129,14 +153,14 @@ export class TestProfileService extends Disposable {
     }
 
     private refreshContextKeys(): void {
-        const profiles = [...this.profiles.values()].flat();
-        const capabilities = profiles.reduce((bits, profile) => bits | profile.group, 0);
-        for (const group of OFFERED_GROUPS) {
-            this.contextKeys.set(CAPABILITY_CONTEXT_KEY[group], (capabilities & group) !== 0);
+        const controllers = [...this.profiles.values()];
+        const capabilities = controllers.reduce((bits, profiles) => bits | capabilitiesOf(profiles), 0);
+        for (const [key, value] of Object.entries(capabilityContextKeys(capabilities))) {
+            this.contextKeys.setRaw(key, value);
         }
         this.contextKeys.set(
             "testing.hasConfigurableProfile",
-            profiles.some((profile) => profile.hasConfigurationHandler),
+            controllers.flat().some((profile) => profile.hasConfigurationHandler),
         );
     }
 }

@@ -662,6 +662,9 @@
             "testing.debug",
             "testing.editFocusedTest"
         ],
+        "builtin@2": [
+            "testing.runUsing"
+        ],
         "inline": [
             "testing.run",
             "testing.debug",

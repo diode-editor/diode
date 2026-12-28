@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 
-import { type ITestRunProfile, TestProfileService } from "./testProfileService.ts";
+import { capabilityContextKeys, type ITestRunProfile, TestProfileService } from "./testProfileService.ts";
 import type { ITestNode } from "./testService.ts";
 
 function profile(overrides: Partial<ITestRunProfile> = {}): ITestRunProfile {
@@ -101,6 +101,47 @@ describe("TestProfileService", () => {
         service.removeProfile("d");
         expect(service.getControllerProfiles("d")).toEqual([]);
         expect(changes()).toBe(6);
+    });
+});
+
+describe("TestProfileService — testing.hasNonDefaultProfile", () => {
+    it("[api:TestController.createRunProfile] holds while some controller has several Run or several Debug profiles", () => {
+        const { contextKeys, service } = setup();
+        const key = () => contextKeys.get("testing.hasNonDefaultProfile");
+        expect(key()).toBe(false);
+        service.addProfile(profile({ profileId: 1 }));
+        service.addProfile(profile({ profileId: 2, group: 4 }));
+        // One per group, a profile of another controller, several Coverage ones: nothing to choose.
+        service.addProfile(profile({ controllerId: "d", profileId: 1 }));
+        service.addProfile(profile({ profileId: 3, group: 8 }));
+        service.addProfile(profile({ profileId: 4, group: 8 }));
+        expect(key()).toBe(false);
+        service.addProfile(profile({ controllerId: "d", profileId: 2 }));
+        expect(key()).toBe(true);
+        service.addProfile(profile({ profileId: 5, group: 4 }));
+        service.removeProfile("d", 2);
+        expect(key()).toBe(true);
+        service.removeProfile("c", 2);
+        expect(key()).toBe(false);
+        expect(contextKeys.get("testing.hasDebuggableTests")).toBe(true);
+    });
+
+    it("[api:TestController.createRunProfile] of a test: several profiles of a group that its tags allow", () => {
+        const { service } = setup();
+        const key = (extId: string, tags: string[] = []) =>
+            capabilityContextKeys(
+                service.capabilitiesForTest({
+                    controllerId: "c",
+                    item: { extId, tags } as unknown as ITestNode["item"],
+                }),
+            )["testing.hasNonDefaultProfile"];
+        service.addProfile(profile({ profileId: 1 }));
+        service.addProfile(profile({ profileId: 2, tag: "c\0slow" }));
+        expect(key("c\0a")).toBe(false);
+        expect(key("c\0a", ["c\0slow"])).toBe(true);
+        expect(key("c")).toBe(false);
+        service.addProfile(profile({ profileId: 3 }));
+        expect(key("c\0a")).toBe(true);
     });
 });
 

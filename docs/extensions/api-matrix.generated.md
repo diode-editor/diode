@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1571 |
+| ok | 1572 |
 | A | 4 |
-| B | 72 |
+| B | 71 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 323 |
+| test | 326 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2107,7 +2107,7 @@ Proposed API or a false hit: class X when real.
 | `TerminalSplitLocationOptions.parentTerminal` | ok |  | 0 | 0 |  |
 | `TerminalState.isInteractedWith` | ok | yes | 0 | 0 |  |
 | `TerminalState.shell` | ok | yes | 0 | 0 |  |
-| `TestController.createRunProfile` | ok |  | 0 | 0 |  |
+| `TestController.createRunProfile` | ok | yes | 0 | 0 |  |
 | `TestController.createTestItem` | ok |  | 0 | 0 |  |
 | `TestController.createTestRun` | ok |  | 0 | 0 |  |
 | `TestController.dispose` | ok |  | 0 | 0 |  |
@@ -2167,7 +2167,7 @@ Proposed API or a false hit: class X when real.
 | `TestRunProfile.dispose` | ok |  | 0 | 0 |  |
 | `TestRunProfile.isDefault` | ok |  | 0 | 0 |  |
 | `TestRunProfile.kind` | ok |  | 0 | 0 |  |
-| `TestRunProfile.label` | B |  | 0 | 0 |  |
+| `TestRunProfile.label` | ok | yes | 0 | 0 |  |
 | `TestRunProfile.loadDetailedCoverage` | C |  | 0 | 0 |  |
 | `TestRunProfile.loadDetailedCoverageForTest` | C |  | 0 | 0 |  |
 | `TestRunProfile.onDidChangeDefault` | B |  | 0 | 0 |  |
@@ -2183,7 +2183,7 @@ Proposed API or a false hit: class X when real.
 | `TestRunRequest.exclude` | ok |  | 0 | 0 |  |
 | `TestRunRequest.include` | ok |  | 0 | 0 |  |
 | `TestRunRequest.preserveFocus` | ok |  | 0 | 0 |  |
-| `TestRunRequest.profile` | ok |  | 0 | 0 |  |
+| `TestRunRequest.profile` | ok | yes | 0 | 0 |  |
 | `tests.createTestController` | ok | yes | 16 | 246,121,819 |  |
 | `TestTag` | ok |  | 9 | 129,120,738 |  |
 | `TestTag.id` | ok |  | 0 | 0 |  |

@@ -6,12 +6,19 @@ import {
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { appendOnlyOutputSink } from "../../../../../TestUtils/outputSink.ts";
+import { createQuickPickApp } from "../../../../../TestUtils/quickPickApp.ts";
 import { makeTestingServices } from "../../../../../TestUtils/testingServices.ts";
 import { testTree } from "../../../../../TestUtils/testTree.ts";
 import { settle, waitUntil } from "../../../../../TestUtils/timing.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
-import type { TestProfileService } from "../../../contrib/testing/common/testProfileService.ts";
-import type { TestService } from "../../../contrib/testing/common/testService.ts";
+import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
+import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import { runUsingProfileAction } from "../../../contrib/testing/browser/testingActions.ts";
+import {
+    type TestProfileService,
+    TestProfileServiceDIToken,
+} from "../../../contrib/testing/common/testProfileService.ts";
+import { type TestService, TestServiceDIToken } from "../../../contrib/testing/common/testService.ts";
 
 const ROOT = "fixture";
 const FILE = "fixture\0math.test.ts";
@@ -147,6 +154,31 @@ describe("ExtensionHost — test controllers reach the TestService", () => {
             ["Run Tests", true],
             ["Run Tests with Coverage", false],
         ]);
+    });
+
+    it("[api:TestRunRequest.profile] Execute Using Profile... calls the picked profile's runHandler, not the default's", async () => {
+        await tests.expandTest(ROOT, 0);
+        const picker = createQuickPickApp();
+        const services = new Map<unknown, unknown>([
+            [TestServiceDIToken, tests],
+            [TestProfileServiceDIToken, profiles],
+            [QuickInputServiceDIToken, picker.quickInput],
+        ]);
+        const accessor = { get: (token: unknown) => services.get(token) } as unknown as ServiceAccessor;
+        expect(contextKeys.get("testing.hasNonDefaultProfile")).toBe(false);
+        await harness.commandRegistry.execute("test.testing.addSlowRunProfile");
+        await waitUntil("the second Run profile", () => contextKeys.get("testing.hasNonDefaultProfile") === true);
+        const running = runUsingProfileAction.run(accessor, { $testId: FILE });
+        expect(picker.rows()).toEqual([
+            "Pick a test profile to use",
+            "Run Tests Run",
+            "Run (slow)",
+            "Debug Tests Debug",
+        ]);
+        await picker.press("ArrowDown");
+        await picker.press("Enter");
+        await running;
+        expect(await state()).toEqual(["resolve:<root>", "run with Run (slow): math.test.ts"]);
     });
 
     it("[api:TestRunProfile.configureHandler] a handler set later reaches the core and is called from it; its error is an Output line", async () => {

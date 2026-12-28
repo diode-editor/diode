@@ -1177,7 +1177,7 @@
   Хост: `TestingCustomer` → порт `IExtensionTestingSink` → `ExtensionTestingAdapter`
   (`contrib/testing/browser`) → `TestService` (контроллеры, зеркало дерева, `onDidProcessDiff`, ключи
   `testing.providerCount`/`canRefresh`/`isRefreshing`) и `TestProfileService` (профили,
-  `testing.hasRunnableTests`, `testing.hasDebuggableTests`, `testing.hasConfigurableProfile`, `capabilitiesForTest`). Команды `testing.refreshTests` (`Ctrl+; Ctrl+R`, доступна при
+  `testing.hasRunnableTests`, `testing.hasDebuggableTests`, `testing.hasNonDefaultProfile`, `testing.hasConfigurableProfile`, `capabilitiesForTest`). Команды `testing.refreshTests` (`Ctrl+; Ctrl+R`, доступна при
   `testing.canRefresh`) и `testing.cancelTestRefresh` — `contrib/testing/browser/testingActions.ts`.
   Смерть субпроцесса — `reset()`: контроллеры уходят с деревьями и профилями.
   Debug-профиль запускается так же, как Run (`testing.runControllerTests` с его `profileId`): отладочную сессию
