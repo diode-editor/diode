@@ -5,7 +5,7 @@ import { findWordRangeAt, isWordCharAt, USUAL_WORD_CLASSIFIER } from "./wordClas
 
 describe("isWordCharAt", () => {
     it("word characters only: not a separator, not whitespace, not a line boundary", () => {
-        const text = "a. \tя";
+        const text = "a. \té";
         const words = [-1, 0, 1, 2, 3, 4, 5].filter((offset) => isWordCharAt(USUAL_WORD_CLASSIFIER, text, offset));
         expect(words).toEqual([0, 4]);
     });

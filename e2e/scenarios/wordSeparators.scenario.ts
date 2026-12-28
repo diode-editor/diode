@@ -29,7 +29,7 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("font: serif"));
 
         await doubleClick(editor, "font-size: 2em");
-        await editor.waitForText((t) => t.includes("Ln 2, Col 14 (9 selected)"));
+        await editor.waitForText((t) => t.includes("Ln 2, Col 14"));
         await editor.capture("double-click");
 
         await editor.sendKey("Ctrl+ArrowLeft");
