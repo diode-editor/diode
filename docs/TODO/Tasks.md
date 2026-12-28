@@ -68,9 +68,8 @@
   `$tsc` — в манифесте `diode-lsp-typescript`, оживают `$nvcc` (cpp), `$lessc` (less), `$node-sass` (scss).
 - [x] Фоновая часть матчера (#1520): разбор `background`/`watching`/`watchedTask*RegExp`, сборщик
   `WatchingProblemCollector`, `$tsc-watch` в манифесте `diode-lsp-typescript`.
-- [ ] Фоновые задачи с матчером: `TerminalTaskSystem` ещё не подключает `WatchingProblemCollector` — у
-  `isBackground`-задачи матчер игнорируется с предупреждением в лог `Tasks`, задача «бежит» до выхода
-  процесса.
+- [x] Фоновые задачи с матчером (#1522): Problems по циклам вывода, Active/Inactive и `getBusyTasks` по циклам,
+  `revealProblems: onProblem` и `reveal: silent` на конце цикла с ошибками.
 - [ ] Пикер матчера при запуске («Continue without scanning the task output») и
   `task.problemMatchers.neverPrompt` (решение человека 2026-10-24 — не сейчас).
 - [ ] Show Task Log; события `ProblemMatcherStarted`/`FoundErrors`/`Ended` (для `dependsOn`).

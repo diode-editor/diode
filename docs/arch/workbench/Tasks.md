@@ -84,10 +84,7 @@
   перевода — тоже строка), а события конца задачи (ProcessEnded…End) — доставки маркеров. Terminate
   и закрытие терминала оставляют найденное. `presentation.revealProblems`: `always` — Problems вместо
   терминала на старте, `onProblem` — Problems на выходе, если было совпадение; `reveal: silent`
-  показывает терминал и при ошибках (severity ≥ Error) в выводе с кодом 0. **Отступления:** у
-  `isBackground`-задачи матчер игнорируется с предупреждением «Problem matchers are not supported for
-  background tasks yet; the matcher is ignored» (`WatchingProblemCollector` есть, система задач его ещё не
-  подключает); в tasks.json
+  показывает терминал и при ошибках (severity ≥ Error) в выводе с кодом 0. **Отступления:** в tasks.json
   неизвестное имя матчера не ошибка разбора («Invalid problemMatcher reference» эталона), а сообщение
   при запуске; `Severity` эвристика Windows (`#77475`, длиннее сообщение — заменяет) не перенесена.
 - **Фоновая часть матчера** (#1520): `background` (`activeOnStart`, `beginsPattern`, `endsPattern`),
@@ -102,6 +99,18 @@
   `deprecationMessage` схемы tasks.json, схемы у нас нет); обход `onModelRemoved` (повтор строк цикла при
   закрытии файла) и события `onDidFindFirstMatch`/`onDidFindErrors`/`onDidRequestInvalidateLastMarker` не
   перенесены.
+- **Фоновые задачи** (#1522, `TerminalTaskSystem.watchProblems`): `isBackground`-задача с фоновым матчером
+  получает `WatchingProblemCollector` на строках терминала. Своего Active у фоновой задачи нет: Active — начало
+  цикла, Inactive — конец (с `activeOnStart` первый Active идёт перед Start); `getBusyTasks()` — задачи, у которых
+  сейчас открыт цикл, и все нефоновые. Маркеры последнего ресурса доставляются и посреди цикла, если вывод молчит
+  3 с (`forceDelivery`). Когда закрылся последний открытый цикл и в нём были ошибки (не предупреждения):
+  `revealProblems: onProblem` открывает Problems, иначе `reveal: silent` показывает терминал. Выход процесса —
+  ProcessEnded, по Inactive на каждый незакрытый цикл, End; доставленные маркеры уходят вместе с вотчером, а
+  недоставленные маркеры последнего ресурса остаются — как у эталона. Матчер без фоновой части — «Task … is a
+  background task but uses a problem matcher without a background pattern» в лог `Tasks`. **Отступления:** такой
+  матчер маркеров не собирает (решение issue; эталон собирает), и вывод `Tasks` сам не открывается; при нескольких
+  фоновых матчерах задача занята до конца последнего цикла (у эталона — до конца первого); именованные группы
+  строки конца не становятся переменными `taskVar:`; событий `ProblemMatcherFoundErrors`/`Ended` нет.
 - **Матчеры из расширений** (#809; `common/problemMatcherRegistry.ts` — `ProblemPatternRegistry` и
   `ProblemMatcherRegistry` эталона в одном классе, экземпляр держит `TaskService`):
   `contributes.problemPatterns` и `contributes.problemMatchers` всех расширений окна. Регистрирует их

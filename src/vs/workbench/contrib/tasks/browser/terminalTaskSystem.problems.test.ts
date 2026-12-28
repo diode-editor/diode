@@ -96,21 +96,6 @@ describe("TerminalTaskSystem — problem matchers", () => {
         h.dispose();
     });
 
-    it("a background task: the matcher is ignored with a warning, the task ends with its process", async () => {
-        const h = buildTerminalTaskSystemHarness();
-        const result = h.system.run(lint({ isBackground: true }), h.context());
-        expect(h.warnings).toStrictEqual([
-            "Problem matchers are not supported for background tasks yet; the matcher is ignored",
-        ]);
-        h.sessions[0].emitLines("/ws/src/a.ts(1,1): error E1: found");
-        h.sessions[0].emitExit(0);
-        // No collector: the end is synchronous, as for a task without matchers.
-        expect(h.events.at(-1)).toBe("end:lint:1");
-        await result.promise;
-        expect(messages(h)).toStrictEqual([]);
-        h.dispose();
-    });
-
     it("an inline matcher's filePrefix gets task variables; output without matches creates nothing", async () => {
         const h = buildTerminalTaskSystemHarness();
         const relative: IProblemMatcher = {

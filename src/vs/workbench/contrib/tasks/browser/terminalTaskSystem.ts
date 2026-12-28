@@ -1,9 +1,11 @@
 // Task event order matches upstream: Start → Active → ProcessStarted → … →
 // ProcessEnded → Inactive → End (plus Terminated if the terminal was closed).
-// Problem matchers run on tasks that are not background ones (docs/TODO/Tasks.md).
+// A background task has no Active of its own: Active and Inactive are the begin and the end of the cycles its
+// problem matchers see in the output; with `activeOnStart` the first Active precedes Start.
 
 import * as paths from "node:path";
 
+import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { MarkerSeverity } from "../../../../platform/markers/common/iMarker.ts";
@@ -22,7 +24,11 @@ import {
 } from "../../terminal/browser/terminalService.ts";
 import type { DefaultShellResolver } from "../../terminal/common/defaultShell.ts";
 import type { IExtensionPtyTerminals } from "../../terminal/common/extensionPtyTerminals.ts";
-import { type IProblemCollectorHost, StartStopProblemCollector } from "../common/problemCollectors.ts";
+import {
+    type IProblemCollectorHost,
+    StartStopProblemCollector,
+    WatchingProblemCollector,
+} from "../common/problemCollectors.ts";
 import type { IProblemMatcher, ISearchFileLocationArgs } from "../common/problemMatcher.ts";
 import type { TaskPlatform } from "../common/taskConfiguration.ts";
 import {
@@ -69,6 +75,9 @@ export type ITaskExecuteResult =
     | { readonly kind: "started"; readonly task: ITask; readonly promise: Promise<ITaskSummary> }
     | { readonly kind: "active"; readonly task: ITask; readonly promise: Promise<ITaskSummary> };
 
+/** How long a background task's output is quiet before the last resource's markers are delivered, as upstream. */
+const FORCE_DELIVERY_DELAY_MS = 3000;
+
 /** Terminal process kind: only terminals of the same kind are reused. */
 type TerminalKind = "process" | "custom";
 
@@ -85,8 +94,10 @@ interface IIdleTerminal {
     readonly data: ITerminalData;
 }
 
+type ProblemCollector = StartStopProblemCollector | WatchingProblemCollector;
+
 interface IProblemCollection {
-    readonly collector: StartStopProblemCollector;
+    readonly collector: ProblemCollector;
     readonly lines: IDisposable;
 }
 
@@ -95,7 +106,9 @@ interface IActiveTask {
     readonly terminalId: number;
     readonly terminal: ITerminalData;
     readonly summary: PromiseWithResolvers<ITaskSummary>;
-    readonly problems: IProblemCollection | undefined;
+    problems: IProblemCollection | undefined;
+    /** Active events without their Inactive yet; a task that is not a background one is a single cycle. */
+    openCycles: number;
 }
 
 interface ILaunchBase {
@@ -195,6 +208,11 @@ export function waitOnExitOf(presentation: IPresentationOptions, isBackground: b
     return !presentation.close;
 }
 
+/** Error is the highest severity: "at least an error" is "an error". */
+function hasErrors(collector: ProblemCollector | undefined): boolean {
+    return collector?.maxMarkerSeverity === MarkerSeverity.Error;
+}
+
 export class TerminalTaskSystem extends Disposable {
     /** Keyed by `getMapKey`. */
     private readonly active = new Map<string, IActiveTask>();
@@ -228,6 +246,11 @@ export class TerminalTaskSystem extends Disposable {
                 this.forgetTerminal(instance.id);
             }),
         );
+        this.register({
+            dispose: () => {
+                for (const { problems } of this.active.values()) problems?.lines.dispose();
+            },
+        });
     }
 
     /** Without the bridge there is nothing to run a `CustomExecution` task with. */
@@ -237,6 +260,11 @@ export class TerminalTaskSystem extends Disposable {
 
     public getActiveTasks(): readonly ITask[] {
         return [...this.active.values()].map((a) => a.task);
+    }
+
+    /** The running tasks at work now: a background one only inside a cycle. */
+    public getBusyTasks(): readonly ITask[] {
+        return [...this.active.values()].filter((a) => a.openCycles > 0).map((a) => a.task);
     }
 
     /**
@@ -314,12 +342,16 @@ export class TerminalTaskSystem extends Disposable {
             terminalId: instance.id,
             terminal,
             summary: Promise.withResolvers<ITaskSummary>(),
-            problems: this.collectProblems(task, launch.matchers, instance),
+            problems: undefined,
+            openCycles: 0,
         };
         this.active.set(key, active);
         this.lastTask = { task, launch };
+        active.problems = task.isBackground
+            ? this.watchProblems(active, launch.matchers, instance)
+            : this.collectProblems(launch.matchers, instance);
         this.fire({ kind: "start", task, terminalId: instance.id, resolvedDefinition: launch.resolvedDefinition });
-        this.fire({ kind: "active", task, terminalId: instance.id });
+        if (!task.isBackground) this.beginCycle(active);
         // Our shell process is ready immediately (pid is known at creation); an extension
         // pty has no process, upstream reports pid -1 (`ExtHostPseudoterminal`).
         this.fire({ kind: "processStarted", task, terminalId: instance.id, processId: instance.processId ?? -1 });
@@ -328,19 +360,70 @@ export class TerminalTaskSystem extends Disposable {
         return { kind: "started", task, promise: active.summary.promise };
     }
 
-    /** Upstream's `StartStopProblemCollector` over the terminal's lines; background tasks get none yet. */
-    private collectProblems(
-        task: ITask,
+    private beginCycle(active: IActiveTask): void {
+        active.openCycles++;
+        this.fire({ kind: "active", task: active.task, terminalId: active.terminalId });
+    }
+
+    private endCycle(active: IActiveTask): void {
+        active.openCycles--;
+        this.fire({ kind: "inactive", task: active.task, terminalId: active.terminalId });
+    }
+
+    /** Upstream's `WatchingProblemCollector` over the terminal's lines. */
+    private watchProblems(
+        active: IActiveTask,
         matchers: readonly IProblemMatcher[],
         instance: ITerminalInstance,
     ): IProblemCollection | undefined {
         if (matchers.length === 0) return undefined;
-        if (task.isBackground) {
+        const collector = new WatchingProblemCollector(matchers, this.problemsHost);
+        if (!collector.isWatching()) {
             this.problemsHost.warn(
-                "Problem matchers are not supported for background tasks yet; the matcher is ignored",
+                `Task ${active.task._label} is a background task but uses a problem matcher without a background pattern`,
             );
             return undefined;
         }
+        collector.onDidStateChange(({ kind }) => {
+            if (kind === "backgroundProcessingBegins") {
+                this.beginCycle(active);
+                return;
+            }
+            this.endCycle(active);
+            if (active.openCycles === 0 && hasErrors(collector)) this.revealCycleErrors(active);
+        });
+        collector.aboutToStart();
+        const delivery = new RunOnceScheduler(() => {
+            collector.forceDelivery();
+        }, FORCE_DELIVERY_DELAY_MS);
+        const listener = instance.session.onLineData((line) => {
+            collector.processLine(line);
+            delivery.schedule();
+        });
+        return {
+            collector,
+            lines: {
+                dispose: () => {
+                    listener.dispose();
+                    delivery.dispose();
+                },
+            },
+        };
+    }
+
+    private revealCycleErrors({ task, terminalId }: IActiveTask): void {
+        const { reveal, revealProblems } = task.command.presentation;
+        if (revealProblems === "onProblem") this.views.openView(PROBLEMS_VIEW_ID);
+        // The last lines may be processed after the terminal was closed.
+        else if (reveal === "silent" && this.terminals.has(terminalId)) this.show(terminalId, false);
+    }
+
+    /** Upstream's `StartStopProblemCollector` over the terminal's lines. */
+    private collectProblems(
+        matchers: readonly IProblemMatcher[],
+        instance: ITerminalInstance,
+    ): IProblemCollection | undefined {
+        if (matchers.length === 0) return undefined;
         const collector = new StartStopProblemCollector(matchers, this.problemsHost);
         const lines = instance.session.onLineData((line) => {
             collector.processLine(line);
@@ -458,21 +541,20 @@ export class TerminalTaskSystem extends Disposable {
         active: IActiveTask,
         exitCode: number | undefined,
         reason: TerminalExitReason | undefined,
-        collector: StartStopProblemCollector | undefined,
+        collector: ProblemCollector | undefined,
     ): void {
         const { task, terminalId } = active;
         const { reveal, revealProblems } = task.command.presentation;
         const foundProblems = collector !== undefined && collector.numberOfMatches > 0;
-        // Error is the highest severity: "at least an error" is "an error".
-        const foundErrors = foundProblems && collector.maxMarkerSeverity === MarkerSeverity.Error;
-        if (revealProblems === "onProblem" && foundProblems) {
+        // A background task's problems are gone with it: they were shown at the end of a cycle.
+        if (!task.isBackground && revealProblems === "onProblem" && foundProblems) {
             this.views.openView(PROBLEMS_VIEW_ID);
-        } else if (reason === undefined && reveal === "silent" && (exitCode !== 0 || foundErrors)) {
+        } else if (reason === undefined && reveal === "silent" && (exitCode !== 0 || hasErrors(collector))) {
             // `silent` reveals the terminal only if the task failed or its output has errors.
             this.show(terminalId, false);
         }
         this.fire({ kind: "processEnded", task, terminalId, exitCode });
-        this.fire({ kind: "inactive", task, terminalId });
+        while (active.openCycles > 0) this.endCycle(active);
         this.fire({ kind: "end", task, terminalId });
         if (reason !== undefined) this.fire({ kind: "terminated", task, terminalId, exitReason: reason });
         active.summary.resolve({ exitCode });

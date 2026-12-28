@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 //@diode:shim microsoft/vscode@1.127.0 src/vs/workbench/contrib/debug/browser/debugTaskRunner.ts
 // Runs the `preLaunchTask`/`postDebugTask` of a debug configuration and decides by `debug.onTaskErrors` whether
-// debugging goes on. Deviations: our task system marks every task active as it starts, so upstream's "the task has
-// not exited and doesn't have a 'problemMatcher'" timeout cannot fire and is left out; a background task has no
-// problem matcher yet (the task system ignores it), so the session waits for its process to end, and an already
-// running background task is taken as ready (upstream asks whether it is busy); the slow-task warning is a
-// notification with the same buttons, not a progress one; "Configure Task" runs Tasks: Configure Task.
+// debugging goes on. Deviations (the first three are #1524): upstream's "the task has not exited and doesn't have a
+// 'problemMatcher'" timeout is left out; the session waits for a background task's process to end, not for the end of
+// its problem matcher's cycle; an already running background task is taken as ready (upstream asks whether it is busy);
+// the slow-task warning is a notification with the same buttons, not a progress one; "Configure Task" runs Tasks:
+// Configure Task.
 
 import { CancellationTokenSource, type ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../base/common/event.ts";

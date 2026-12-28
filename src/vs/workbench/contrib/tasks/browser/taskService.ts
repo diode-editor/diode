@@ -447,6 +447,11 @@ export class TaskService extends Disposable {
         return this.system.getActiveTasks();
     }
 
+    /** The running tasks at work now: a background one only inside a cycle of its problem matcher. */
+    public getBusyTasks(): readonly ITask[] {
+        return this.system.getBusyTasks();
+    }
+
     public async getTaskById(id: string): Promise<ITask | undefined> {
         return (await this.tasks()).find((task) => task._id === id);
     }
