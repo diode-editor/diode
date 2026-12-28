@@ -2864,7 +2864,8 @@ function clipDeletionOverlaps(edits: readonly ITextEdit[]): ITextEdit[] {
 /** Like upstream Ctrl+Left: whitespace, then chars of one class. */
 function findWordBoundaryLeft(classifier: WordCharacterClassifier, line: string, offset: number): number {
     let pos = offset;
-    while (pos > 0 && classifier.get(line.charCodeAt(pos - 1)) === WordCharacterClass.Whitespace) {
+    // No bounds check: past the line edge `charCodeAt` is NaN, which the classifier calls Regular.
+    while (classifier.get(line.charCodeAt(pos - 1)) === WordCharacterClass.Whitespace) {
         pos--;
     }
     if (pos === 0) return 0;
@@ -2886,7 +2887,8 @@ function findWordBoundaryRight(classifier: WordCharacterClassifier, line: string
     while (pos < len && classifier.get(line.charCodeAt(pos)) === cls) {
         pos++;
     }
-    while (pos < len && classifier.get(line.charCodeAt(pos)) === WordCharacterClass.Whitespace) {
+    // No bounds check: past the line edge `charCodeAt` is NaN, which the classifier calls Regular.
+    while (classifier.get(line.charCodeAt(pos)) === WordCharacterClass.Whitespace) {
         pos++;
     }
     return pos;
