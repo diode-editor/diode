@@ -46,15 +46,16 @@ describe("Workbench — Insert Line Above and Reindent Selected Lines", () => {
         expect(lines[logRow + 1]).toContain("    call();");
     });
 
-    it("the command palette lists Insert Line Above and Reindent Selected Lines", () => {
+    it("the command palette lists Insert Line Above and the Reindent commands", () => {
         expect(h.commands.getTitle("editor.action.insertLineBefore")).toBe("Insert Line Above");
+        expect(h.commands.getTitle("editor.action.reindentlines")).toBe("Reindent Lines");
         expect(h.commands.getTitle("editor.action.reindentselectedlines")).toBe("Reindent Selected Lines");
     });
 
-    it("Reindent Selected Lines on a language without indentation rules changes nothing and does not throw", () => {
+    it("Reindent Selected Lines on a language without indentation rules changes nothing", async () => {
         h.activeEditor().viewState.selections = [createCursorSelection(1, 0)];
 
-        expect(() => h.commands.execute("editor.action.reindentselectedlines")).not.toThrow();
+        await h.commands.execute("editor.action.reindentselectedlines");
 
         expect(h.activeEditor().getText()).toBe("if (x) {\n    call();\n}\n");
         expect(h.activeEditor().isModified).toBe(false);
