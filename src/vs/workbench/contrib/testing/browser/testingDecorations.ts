@@ -24,7 +24,6 @@ import {
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
 import {
-    HAS_NON_DEFAULT_PROFILE,
     type IWireTestItemArg,
     TestId,
     TestItemExpandState,
@@ -44,7 +43,11 @@ import {
     type ILineNumberMenuEditor,
 } from "../../codeEditor/browser/editorLineNumberMenu.ts";
 import { isFailedState, maxPriority } from "../common/testingStates.ts";
-import { type TestProfileService, TestProfileServiceDIToken } from "../common/testProfileService.ts";
+import {
+    HAS_NON_DEFAULT_PROFILE,
+    type TestProfileService,
+    TestProfileServiceDIToken,
+} from "../common/testProfileService.ts";
 import type { ITestResultItem } from "../common/testResult.ts";
 import { type TestResultService, TestResultServiceDIToken } from "../common/testResultService.ts";
 import {

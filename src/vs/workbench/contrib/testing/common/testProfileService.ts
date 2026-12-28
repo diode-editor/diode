@@ -6,7 +6,6 @@ import {
 } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
-    HAS_NON_DEFAULT_PROFILE,
     type IWireTestRunProfile,
     type IWireTestRunProfileUpdate,
     TestId,
@@ -51,6 +50,9 @@ const OFFERED_GROUPS = [TestRunProfileBitset.Run, TestRunProfileBitset.Debug] as
 export function isOfferedGroup(group: TestRunProfileGroup): boolean {
     return group in CAPABILITY_CONTEXT_KEY;
 }
+
+/** Upstream `TestRunProfileBitset.HasNonDefaultProfile`: a capability next to the groups' bits, not a group. */
+export const HAS_NON_DEFAULT_PROFILE = 16;
 
 /** Upstream `capabilityContextKeys`: a test's menus see what it can do. */
 export function capabilityContextKeys(capabilities: number): Record<string, boolean> {

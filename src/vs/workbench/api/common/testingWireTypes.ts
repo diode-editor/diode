@@ -45,9 +45,6 @@ export const TestRunProfileBitset = {
 } as const;
 export type TestRunProfileGroup = (typeof TestRunProfileBitset)[keyof typeof TestRunProfileBitset];
 
-/** Upstream `TestRunProfileBitset.HasNonDefaultProfile`: a capability next to the groups' bits, not a group. */
-export const HAS_NON_DEFAULT_PROFILE = 16;
-
 /** Upstream `ITestItem` as serialized: the `vscode.TestItem` fields without children. */
 export interface IWireTestItem {
     /** The full test id: `<controller id>\0<id>\0<id>…`. */
