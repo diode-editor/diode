@@ -169,6 +169,25 @@ describe("ExtensionTestingAdapter", () => {
         expect(result?.tasks).toHaveLength(1);
     });
 
+    it("[api:TestController.invalidateTestResults] the outdated tests are marked in every run, a live one too; other tests are not", () => {
+        const { results, adapter } = setup();
+        const runs = [1, 2].map(() => {
+            const result = results.createLiveResult({ targets: [], group: 2 });
+            result.addTestChainToRun("c", [wireItem("c"), wireItem("c\0a")]);
+            result.addTestChainToRun("d", [wireItem("d")]);
+            return result;
+        });
+        runs[0].markComplete();
+        adapter.markTestRetired(["c", "zz"]);
+        for (const run of runs) {
+            expect([...run.tests].map((test) => [test.item.extId, test.retired])).toEqual([
+                ["c", true],
+                ["c\0a", true],
+                ["d", false],
+            ]);
+        }
+    });
+
     it("the run's profile is found by its id among the controller's", () => {
         const { results, adapter, proxy } = setup();
         adapter.registerController({ controllerId: "c", label: "C", canRefresh: false }, proxy);

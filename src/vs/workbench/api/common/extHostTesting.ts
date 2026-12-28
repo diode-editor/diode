@@ -6,7 +6,7 @@ import { Uri } from "../../../base/common/uri.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { TestItemImpl, TestItemRootImpl } from "./extHostTestItem.ts";
 import { ExtHostTestItemCollection } from "./extHostTestItemCollection.ts";
-import { TestRunCoordinator, type TestRunTracker } from "./extHostTestRun.ts";
+import { testIdOfItem, TestRunCoordinator, type TestRunTracker } from "./extHostTestRun.ts";
 import { toVscodeRange } from "./extHostTypeConverters.ts";
 import { TestMessage, TestRunProfileKind, TestRunRequest } from "./testingTypes.ts";
 import {
@@ -342,7 +342,11 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
                     persist,
                 );
             },
-            invalidateTestResults: (): void => undefined,
+            invalidateTestResults: (items) => {
+                rpc.notify("testing.markTestRetired", {
+                    testIds: [items ?? collection.root].flat().map((item) => testIdOfItem(item, controllerId)),
+                });
+            },
             dispose: () => {
                 if (controllers.get(controllerId)?.controller !== controller) return;
                 controllers.delete(controllerId);

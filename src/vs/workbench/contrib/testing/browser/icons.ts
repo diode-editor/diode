@@ -31,3 +31,8 @@ export const testingStatesToIcons: Readonly<Partial<Record<TestResultState, ITes
     [TestResultState.Skipped]: { icon: codicon("debug-step-over"), color: "testing.iconSkipped" },
     [TestResultState.Unset]: { icon: codicon("circle-outline"), color: "testing.iconUnset" },
 };
+
+/** The icon's color; upstream `testStatesToRetiredIconColors` for an outdated result. */
+export function stateIconColor(icon: ITestStateIcon, retired: boolean): string {
+    return retired ? `${icon.color}.retired` : icon.color;
+}

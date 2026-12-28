@@ -33,6 +33,11 @@
                 "command": "demoTests.copyError",
                 "title": "Copy Error",
                 "category": "Demo Tests"
+            },
+            {
+                "command": "demoTests.invalidate",
+                "title": "Invalidate Results",
+                "category": "Demo Tests"
             }
         ],
         "menus": {
@@ -40,6 +45,10 @@
                 {
                     "command": "demoTests.updateSnapshot",
                     "when": "controllerId == 'demo'"
+                },
+                {
+                    "command": "demoTests.invalidate",
+                    "when": "controllerId == 'demo' && !testResultOutdated"
                 }
             ],
             "testing/item/gutter": [

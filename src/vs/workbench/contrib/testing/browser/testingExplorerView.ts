@@ -97,7 +97,7 @@ import type { ITestResultItemChange, LiveTestResult } from "../common/testResult
 import { type TestResultService, TestResultServiceDIToken } from "../common/testResultService.ts";
 import { type ITestNode, type TestService, TestServiceDIToken } from "../common/testService.ts";
 
-import { testingRerunIcon, testingStatesToIcons } from "./icons.ts";
+import { stateIconColor, testingRerunIcon, testingStatesToIcons } from "./icons.ts";
 import { getTestItemContextOverlay } from "./testItemContextOverlay.ts";
 
 /** Upstream `Testing.ViewletId`. */
@@ -161,6 +161,8 @@ export interface ITestRow {
 interface IComputedTestState {
     readonly state: TestResultState;
     readonly duration: number | undefined;
+    /** Upstream `TestItemTreeElement.retired`: the test's own result is outdated, whatever its children's are. */
+    readonly retired: boolean;
 }
 
 /**
@@ -342,7 +344,13 @@ export class TestingExplorerComponent extends Component {
             void this.refresh().catch(onUnexpectedError);
         };
         // A run reports test by test: its changes come to the tree in one refresh per frame.
-        const resultsRefresh = this.register(new RunOnceScheduler(refreshLater, RESULTS_REFRESH_DELAY));
+        const resultsRefresh = this.register(
+            new RunOnceScheduler(() => {
+                // Results went outdated; a run in progress redraws the summary on its own clock.
+                if (!results.isRunning) this.renderSummary();
+                refreshLater();
+            }, RESULTS_REFRESH_DELAY),
+        );
         this.register(tests.onDidProcessDiff(refreshLater));
         this.register(
             results.onTestChanged((change) => {
@@ -678,9 +686,10 @@ export class TestingExplorerComponent extends Component {
         // Stryker disable next-line ConditionalExpression: equivalent — computing again gives the same state; the memo only saves the work of a spinner tick
         if (cached !== undefined) return cached;
         const own = this.results.getStateById(testId)?.[1];
+        const retired = own?.retired ?? false;
         let computed: IComputedTestState;
         if (node.children.size === 0) {
-            computed = { state: own?.computedState ?? TestResultState.Unset, duration: own?.ownDuration };
+            computed = { state: own?.computedState ?? TestResultState.Unset, duration: own?.ownDuration, retired };
         } else {
             const children = this.childNodes(node).map((child) => this.stateOf(child));
             let duration = own?.ownDuration;
@@ -695,6 +704,7 @@ export class TestingExplorerComponent extends Component {
                     children.map((child) => child.state),
                 ),
                 duration,
+                retired,
             };
         }
         // Stryker disable next-line CallExpression: equivalent — see the memo above
@@ -732,7 +742,7 @@ export class TestingExplorerComponent extends Component {
             // An error row is listed only while its test has an error.
             return { label: String(node.item.error), collapsible: false, labelColor: "list.errorForeground" };
         }
-        const { state, duration } = this.stateOf(node);
+        const { state, duration, retired } = this.stateOf(node);
         // Running has no icon: the spinner.
         const icon = isBusy(node) ? undefined : testingStatesToIcons[state];
         let description = node.item.description ?? undefined;
@@ -743,7 +753,7 @@ export class TestingExplorerComponent extends Component {
         return {
             label: node.item.label,
             icon: icon === undefined ? this.spinnerFrame() : this.icons.glyph(icon.icon),
-            iconColor: icon?.color,
+            iconColor: icon === undefined ? undefined : stateIconColor(icon, retired),
             collapsible:
                 node.children.size > 0 || node.item.error !== null || node.expand !== TestItemExpandState.NotExpandable,
             description,
@@ -815,7 +825,11 @@ export class TestingExplorerComponent extends Component {
             // A completed run has no running test.
             const icon = assertReturnsDefined(testingStatesToIcons[dominant]);
             status = this.icons.glyph(icon.icon);
-            color = icon.color;
+            // Upstream's summary does not dim; here, as a line's glyph, one outdated test of the run is enough.
+            color = stateIconColor(
+                icon,
+                [...last.tests].some((test) => test.retired),
+            );
             duration = formatDuration(assertReturnsDefined(last.completedAt) - last.startedAt);
         }
         const { passed, totalWillBeRun } = countStates(live.length > 0 ? live : [results[0]]);
@@ -901,6 +915,7 @@ export class TestingExplorerComponent extends Component {
         if (row.kind === "error") return [];
         const keys: MenuContextKeys = {
             view: TESTING_EXPLORER_VIEW_ID,
+            testResultOutdated: this.stateOf(row.node).retired,
             ...getTestItemContextOverlay(row.node, this.profiles.capabilitiesForTest(row.node)),
         };
         return this.menus

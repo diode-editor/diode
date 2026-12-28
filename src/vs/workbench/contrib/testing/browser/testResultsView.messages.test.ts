@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { setupExplorer, THEME, wireItem } from "../../../../../TestUtils/testingExplorerHarness.ts";
 import { testId } from "../../../../../TestUtils/testTree.ts";
+import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { type IWireTestMessage, TestResultState, TestRunProfileBitset } from "../../../api/common/testingWireTypes.ts";
@@ -416,6 +417,85 @@ describe("TEST RESULTS — a message's actions", () => {
         ).toBe("");
         harness.panel.click(button, y);
         expect(executed).toHaveBeenLastCalledWith("vitest.copyErrorOutput", arg);
+    });
+
+    it("[api:TestController.invalidateTestResults] testResultOutdated turns true in the row's menu and on the shown message's buttons", async () => {
+        const { harness } = setup();
+        for (const menuId of [MenuId.TestMessageContext, MenuId.TestMessageContent]) {
+            for (const [title, when] of [
+                ["Fresh", "!testResultOutdated"],
+                ["Outdated", "testResultOutdated"],
+            ])
+                harness.views.menuRegistry.appendMenuItem({ menuId, command: title, title, when });
+        }
+        failed(harness, { message: "boom" });
+        await choose(harness, "boom", "Fresh");
+        expect(menuLabels(harness, "boom")).toEqual(["Fresh"]);
+
+        // Another test's result says nothing about this one.
+        harness.adapter.markTestRetired([testId("vitest", "other")]);
+        expect(content(harness).join("\n")).toContain("Fresh");
+        harness.adapter.markTestRetired([testId(...SUITE)]);
+        const shown = content(harness).join("\n");
+        expect(shown).toContain("Outdated");
+        expect(shown).not.toContain("Fresh");
+        expect(menuLabels(harness, "boom")).toEqual(["Outdated"]);
+    });
+
+    it("the shown result is cleared: a run in progress goes outdated with nothing shown", async () => {
+        const { harness } = setup();
+        harness.views.menuRegistry.appendMenuItem({
+            menuId: MenuId.TestMessageContent,
+            command: "outdated",
+            title: "Outdated",
+            when: "testResultOutdated",
+        });
+        const old = failed(harness, { message: "old" });
+        const live = harness.results.createLiveResult({ targets: [], group: TestRunProfileBitset.Run });
+        live.addTask({ id: "vitest", name: "vitest", ctrlId: "vitest" });
+        live.addTestChainToRun(
+            "vitest",
+            FAILS.map((_, i) => wireItem(FAILS.slice(0, i + 1))),
+        );
+        live.updateState(testId(...FAILS), "vitest", TestResultState.Failed);
+        live.appendMessage(testId(...FAILS), "vitest", { message: "boom" });
+        const test = assertReturnsDefined(old.getStateById(testId(...FAILS)));
+        harness.panel.component.showMessage(
+            { kind: "message", result: old, taskIndex: 0, test, messageIndex: 0 },
+            true,
+        );
+        expect(content(harness).join("\n")).toContain("old");
+        harness.results.clear();
+        harness.adapter.markTestRetired([testId(...SUITE)]);
+        await choose(harness, "boom", "Outdated");
+    });
+
+    it("a report of the shown message's running test keeps its buttons: a click in progress is not lost", async () => {
+        const { harness, executed } = setup();
+        harness.views.menuRegistry.appendMenuItem({
+            menuId: MenuId.TestMessageContent,
+            command: "ext.copy",
+            title: "Copy Error",
+        });
+        const result = harness.results.createLiveResult({ targets: [], group: TestRunProfileBitset.Run });
+        result.addTask({ id: "vitest", name: "vitest", ctrlId: "vitest" });
+        result.addTestChainToRun(
+            "vitest",
+            FAILS.map((_, i) => wireItem(FAILS.slice(0, i + 1))),
+        );
+        result.addTestChainToRun("vitest", [wireItem([...SUITE, "adds"])]);
+        result.updateState(testId(...FAILS), "vitest", TestResultState.Running);
+        result.appendMessage(testId(...FAILS), "vitest", { message: "boom" });
+        const lines = await choose(harness, "boom", "Copy Error");
+        const y = lines.findIndex((line) => line.includes("Copy Error"));
+        const x = lines[y].indexOf("Copy Error");
+        executed.mockClear();
+        harness.panel.mouse("press", x, y);
+        result.appendOutput("still running", "vitest", undefined, testId(...FAILS));
+        // So does another test's result that went outdated.
+        harness.adapter.markTestRetired([testId(...SUITE, "adds")]);
+        harness.panel.mouse("release", x, y);
+        expect(executed).toHaveBeenCalledWith("ext.copy", expect.anything());
     });
 
     it("a message without a place of a test without a file has no resource keys; no context value, no testMessage", async () => {

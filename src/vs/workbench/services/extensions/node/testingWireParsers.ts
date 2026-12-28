@@ -1,6 +1,7 @@
 import {
     type IWireAddTestsToRun,
     type IWireExtensionTestRun,
+    type IWireRetiredTests,
     type IWireTestController,
     type IWireTestControllerPatch,
     type IWireTestItem,
@@ -303,6 +304,11 @@ export function parseWireTestMessagesInRun(raw: unknown): IWireTestMessagesInRun
         testId: p.testId,
         messages: p.messages.flatMap((message) => parseTestMessage(message) ?? []),
     };
+}
+
+export function parseWireRetiredTests(raw: unknown): IWireRetiredTests | null {
+    const p = fields(raw);
+    return p === null ? null : { testIds: strings(p.testIds) };
 }
 
 export function parseWireTestOutputInRun(raw: unknown): IWireTestOutputInRun | null {

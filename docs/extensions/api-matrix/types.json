@@ -5368,8 +5368,7 @@
       "class": "ok"
     },
     "TestController.invalidateTestResults": {
-      "class": "B",
-      "note": "no-op: earlier results are not marked outdated"
+      "class": "ok"
     },
     "TestController.items": {
       "class": "ok"

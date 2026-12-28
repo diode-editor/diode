@@ -144,6 +144,11 @@ export class TestMessageView extends Disposable {
         this.setCollapsed(true);
     }
 
+    /** The buttons of `testing/message/content` anew: a key of their `when` changed. */
+    public updateActions(): void {
+        this.setCollapsed(this.collapsed);
+    }
+
     private setCollapsed(collapsed: boolean): void {
         if (this.subject === null) return;
         this.collapsed = collapsed;

@@ -170,7 +170,7 @@ export interface ContextKeyTypes {
     "testing.testItemHasUri": boolean;
     /** A test message's menus only: the message's `contextValue`. */
     testMessage: string;
-    /** A test message's menus only: the run has been retired by a newer one; ours are never, so `false`. */
+    /** A Test Explorer row's and a test message's menus only: the extension marked the test's result as outdated. */
     testResultOutdated: boolean;
     /** The message shown in TEST RESULTS has a stack trace: Collapse Stack Frames has something to do. */
     "testing.peekHasStack": boolean;

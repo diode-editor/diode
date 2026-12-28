@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     parseWireAddTestsToRun,
     parseWireExtensionTestRun,
+    parseWireRetiredTests,
     parseWireTestController,
     parseWireTestControllerId,
     parseWireTestControllerPatch,
@@ -347,6 +348,12 @@ describe("testing wire parsers — runs", () => {
         ]) {
             expect(parseWireTestMessagesInRun(bad)).toBeNull();
         }
+    });
+
+    it("outdated tests: only the string ids stay; no ids, no tests", () => {
+        expect(parseWireRetiredTests({ testIds: ["c", 1, "c\0a"] })).toEqual({ testIds: ["c", "c\0a"] });
+        expect(parseWireRetiredTests({})).toEqual({ testIds: [] });
+        expect(parseWireRetiredTests(null)).toBeNull();
     });
 
     it("output needs the text; its location without a range and a non-string test are dropped", () => {

@@ -437,8 +437,30 @@ describe("vscode.tests — run profiles reach the host", () => {
     });
 });
 
+describe("vscode.tests — invalidateTestResults", () => {
+    it("[api:TestController.invalidateTestResults] an item, an array and nothing (the controller's root) go as full ids", () => {
+        const { stub, vscode } = makeVscode();
+        const controller = vscode.tests.createTestController("go", "Go");
+        const file = controller.createTestItem("file", "a_test.go");
+        const nested = controller.createTestItem("A", "TestA");
+        const other = controller.createTestItem("other", "b_test.go");
+        controller.items.replace([file, other]);
+        file.children.add(nested);
+        controller.invalidateTestResults(nested);
+        controller.invalidateTestResults([file, other]);
+        controller.invalidateTestResults([]);
+        controller.invalidateTestResults();
+        expect(sent(stub, "testing.markTestRetired")).toEqual([
+            { testIds: [testId("go", "file", "A")] },
+            { testIds: [testId("go", "file"), testId("go", "other")] },
+            { testIds: [] },
+            { testIds: ["go"] },
+        ]);
+    });
+});
+
 describe("vscode.tests — a TestRun's own fields", () => {
-    it("[api:tests.createTestController] a run has its name and persistence, accepts every report and ends once; coverage and invalidateTestResults are no-ops", () => {
+    it("[api:tests.createTestController] a run has its name and persistence, accepts every report and ends once; coverage is a no-op", () => {
         const { vscode } = makeVscode();
         const controller = vscode.tests.createTestController("go", "Go");
         const item = controller.createTestItem("A", "TestA");
@@ -457,7 +479,6 @@ describe("vscode.tests — a TestRun's own fields", () => {
         run.passed(item, 1);
         run.appendOutput("ok\r\n");
         run.addCoverage(new vscode.FileCoverage(vscode.Uri.file("/a.go"), new vscode.TestCoverageCount(1, 2)));
-        controller.invalidateTestResults();
 
         const ended = vi.fn();
         run.onDidDispose(ended);
