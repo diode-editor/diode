@@ -118,10 +118,13 @@ describe("WatchingProblemCollector", () => {
     it("a begin inside a cycle and an end outside one are ordinary lines", async () => {
         const any = { regexp: /^(\S+)()$/, kind: "file", file: 1, message: 1 } as const;
         const h = build([matcher({ pattern: any })]);
-        await h.feed("end", "begin", "begin");
-        expect(h.kinds()).toStrictEqual(["Begins"]);
+        await h.feed("end", "begin");
+        // The line that begins or ends a cycle is no problem itself.
+        expect(h.collector.numberOfMatches).toBe(0);
+        await h.feed("begin");
+        expect([h.kinds(), h.collector.numberOfMatches]).toStrictEqual([["Begins"], 1]);
         await h.feed("end");
-        expect(h.kinds()).toStrictEqual(["Begins", "Ends"]);
+        expect([h.kinds(), h.collector.numberOfMatches]).toStrictEqual([["Begins", "Ends"], 0]);
         // As problems: "end" of before the cycle was forgotten by its begin.
         expect(h.messages()).toStrictEqual(["begin"]);
     });
@@ -139,6 +142,10 @@ describe("WatchingProblemCollector", () => {
         await h.feed("begin", "end");
         expect(h.messages()).toStrictEqual([]);
         expect(h.messages("other")).toStrictEqual(["other's"]);
+        // What an earlier cycle cleaned is not cleaned again.
+        h.markers.changeOne("o", uri("b"), [marker("new b")]);
+        await h.feed("begin a.ts", "end");
+        expect(h.messages()).toStrictEqual(["new b"]);
     });
 
     it("a new cycle forgets the previous one's problems, undelivered ones too", async () => {
