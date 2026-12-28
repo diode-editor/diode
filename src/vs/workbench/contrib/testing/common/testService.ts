@@ -38,6 +38,8 @@ export interface ITestController {
     ): Promise<IWireRunControllerTestsResult[]>;
     /** The same function for the controllers of one extension host: a run is cancelled there once. */
     readonly cancelTestRun: (runId: string, taskId?: string) => void;
+    /** Calls the profile's `configureHandler`; a profile the extension no longer has is nothing. */
+    configureRunProfile(profileId: number): void;
 }
 
 /** Upstream `$updateController`: only the fields that changed. */
@@ -136,6 +138,11 @@ export class TestService extends Disposable {
         const nodes: ITestNode[] = [];
         for (const node of this.items.values()) if (node.item.uri === uri) nodes.push(node);
         return nodes;
+    }
+
+    /** In registration order. */
+    public get testControllers(): readonly ITestController[] {
+        return [...this.controllers.values()];
     }
 
     public getTestController(controllerId: string): ITestController | undefined {

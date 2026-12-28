@@ -1168,14 +1168,16 @@
   `unregisterController`, `publishDiff`, `publishProfile` / `updateProfile` / `removeProfile`
   (группа — битсет эталона `Run=2, Debug=4, Coverage=8`, id профиля — хеш метки, как у эталона);
   хост просит `testing.expandTest {testId, levels}` (отрицательное — «все уровни») и
-  `testing.refreshTests {controllerId}` с отменой по токену. **Ленивые дети:** без `resolveHandler`
+  `testing.refreshTests {controllerId}` с отменой по токену, notify `testing.configureRunProfile
+  {controllerId, profileId}` зовёт `configureHandler` профиля (его наличие — `hasConfigurationHandler`;
+  исключение или reject — error-строка в Output → Extensions). **Ленивые дети:** без `resolveHandler`
   элементы `NotExpandable`, с ним — `Expandable` при `canResolveChildren`; раскрытие → `BusyExpanding`
   → `resolveHandler(элемент | undefined для корня)` → `Expanded`; исключение или reject — error-строка
   `Unhandled error in resolveHandler of test controller "<id>"` в Output → Extensions, дерево как было.
   Хост: `TestingCustomer` → порт `IExtensionTestingSink` → `ExtensionTestingAdapter`
   (`contrib/testing/browser`) → `TestService` (контроллеры, зеркало дерева, `onDidProcessDiff`, ключи
   `testing.providerCount`/`canRefresh`/`isRefreshing`) и `TestProfileService` (профили,
-  `testing.hasRunnableTests`, `testing.hasDebuggableTests`, `capabilitiesForTest`). Команды `testing.refreshTests` (`Ctrl+; Ctrl+R`, доступна при
+  `testing.hasRunnableTests`, `testing.hasDebuggableTests`, `testing.hasConfigurableProfile`, `capabilitiesForTest`). Команды `testing.refreshTests` (`Ctrl+; Ctrl+R`, доступна при
   `testing.canRefresh`) и `testing.cancelTestRefresh` — `contrib/testing/browser/testingActions.ts`.
   Смерть субпроцесса — `reset()`: контроллеры уходят с деревьями и профилями.
   Debug-профиль запускается так же, как Run (`testing.runControllerTests` с его `profileId`): отладочную сессию

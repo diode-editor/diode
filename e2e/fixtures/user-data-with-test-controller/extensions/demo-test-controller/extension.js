@@ -75,7 +75,7 @@ exports.activate = (context) => {
         return out;
     };
 
-    controller.createRunProfile(
+    const runProfile = controller.createRunProfile(
         "Run",
         vscode.TestRunProfileKind.Run,
         async (request, token) => {
@@ -110,6 +110,14 @@ exports.activate = (context) => {
         },
         true,
     );
+
+    // "Test: Configure Test Profiles" offers it (the Debug profile has no handler).
+    const output = vscode.window.createOutputChannel("Demo Tests");
+    context.subscriptions.push(output);
+    runProfile.configureHandler = () => {
+        output.appendLine("configure run");
+        output.show(true);
+    };
 
     controller.createRunProfile(
         "Debug",

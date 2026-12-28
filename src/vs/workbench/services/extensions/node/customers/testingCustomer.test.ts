@@ -115,6 +115,20 @@ describe("TestingCustomer", () => {
         expect(cancelled).toBe(true);
     });
 
+    it("[api:TestRunProfile.configureHandler] a controller's proxy sends the profile to configure", async () => {
+        const { sink, proxies } = recordingSink();
+        const { peer } = setup(sink);
+        const seen: unknown[] = [];
+        peer.handleNotification("testing.configureRunProfile", (params) => {
+            seen.push(params);
+        });
+        peer.notify("testing.registerController", { controllerId: "c", label: "C", canRefresh: false });
+        await flushMicrotasks();
+        proxies[0].configureRunProfile(7);
+        await flushMicrotasks();
+        expect(seen).toEqual([{ controllerId: "c", profileId: 7 }]);
+    });
+
     it("well-formed messages reach the sink", async () => {
         const { sink, calls } = recordingSink();
         const { peer } = setup(sink);

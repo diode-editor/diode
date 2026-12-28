@@ -611,10 +611,15 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   found in this workspace…»), Debug Failed Tests (`Ctrl+; Ctrl+E`), Debug Last Run (`Ctrl+; Ctrl+L`),
   Debug Failed Tests from Last Run. Alt+клик по Rerun Last Run сводки — Debug Last Run (альтернативное
   действие `MenuItemAction` эталона). Тест без Debug-профиля не отлаживается: `runTests` его пропускает.
+- **Configure Test Profiles** (`testing.configureProfile`, в палитре при `testing.hasConfigurableProfile`) — quick
+  pick профилей с `configureHandler`: по контроллерам, внутри — группы Run / Debug / Coverage с разделителем,
+  описание — подпись контроллера (`buildPicker` эталона с `onlyConfigurable`); выбор зовёт обработчик в
+  субпроцессе. Отступление: ключ считается по `hasConfigurationHandler`, у эталона `refreshContextKeys` его бит не
+  выставляет, и из палитры команда недоступна.
 - Не сделано: count badge (`testing.countBadge`; механизм есть — `setViewBadge`), View as List/Tree, Hide/Unhide Test,
   Show in Active File Only, Coverage-пункты, Debug Tests by URI в контекстном меню Explorer (нет и Run-пары),
   выпадающий список профилей у Run/Debug Tests в заголовке, выбор профиля («Execute Using
-  Profile...», «Select Default Profile», «Configure Test Profiles»), Fuzzy Match, печать символа из дерева
+  Profile...», «Select Default Profile»), Fuzzy Match, печать символа из дерева
   в фильтр. В заголовке ещё Show Output (`testing.showMostRecentOutput`, `navigation` 16) — панель
   TEST RESULTS ниже.
 

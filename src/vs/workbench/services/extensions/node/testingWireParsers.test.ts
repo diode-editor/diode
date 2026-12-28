@@ -183,18 +183,31 @@ describe("testing wire parsers", () => {
             parseWireTestRunProfileUpdate({
                 controllerId: "c",
                 profileId: 1,
-                update: { label: "L", isDefault: false, tag: null, supportsContinuousRun: true, group: 4 },
+                update: {
+                    label: "L",
+                    isDefault: false,
+                    tag: null,
+                    hasConfigurationHandler: true,
+                    supportsContinuousRun: true,
+                    group: 4,
+                },
             }),
         ).toEqual({
             controllerId: "c",
             profileId: 1,
-            update: { label: "L", isDefault: false, tag: null, supportsContinuousRun: true },
+            update: {
+                label: "L",
+                isDefault: false,
+                tag: null,
+                hasConfigurationHandler: true,
+                supportsContinuousRun: true,
+            },
         });
         expect(
             parseWireTestRunProfileUpdate({
                 controllerId: "c",
                 profileId: 1,
-                update: { label: 1, isDefault: "x", tag: 3, supportsContinuousRun: "y" },
+                update: { label: 1, isDefault: "x", tag: 3, hasConfigurationHandler: 1, supportsContinuousRun: "y" },
             }),
         ).toEqual({ controllerId: "c", profileId: 1, update: { tag: null } });
         expect(
