@@ -4,12 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 //@diode:shim microsoft/vscode@1.127.0 src/vs/workbench/contrib/debug/browser/debugTaskRunner.ts
 // Runs the `preLaunchTask`/`postDebugTask` of a debug configuration and decides by `debug.onTaskErrors` whether
-// debugging goes on. Deviations (the first three are #1524): upstream's "the task has not exited and doesn't have a
-// 'problemMatcher'" timeout is left out; the session waits for a background task's process to end, not for the end of
-// its problem matcher's cycle; an already running background task is taken as ready (upstream asks whether it is busy);
-// the slow-task warning is a notification with the same buttons, not a progress one; "Configure Task" runs Tasks:
-// Configure Task.
+// debugging goes on. Deviations: a task counts as started by its cycle only (upstream also by its `dependsOn`, which tasks
+// do not have yet); the slow-task warning is a notification with the same buttons, not a progress one; "Configure Task"
+// runs Tasks: Configure Task.
 
+import { disposableTimeout } from "../../../../base/common/async.ts";
 import { CancellationTokenSource, type ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { DisposableStore, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
@@ -37,12 +36,21 @@ const ABORT_LABEL = "Abort";
 const DEBUG_ANYWAY_LABEL = "Debug Anyway";
 const CONFIGURE_TASK_LABEL = "Configure Task";
 export const SLOW_TASK_WARNING_DELAY_MS = 10_000;
+export const BACKGROUND_TASK_START_TIMEOUT_MS = 5000;
+export const TASK_START_TIMEOUT_MS = 10_000;
 
 /** What the runner talks to; the DI module builds it from the workbench services. */
 export interface IDebugTaskRunnerPorts {
     readonly tasks: Pick<
         TaskService,
-        "groupedTasks" | "taskIdentifierOf" | "findTask" | "run" | "terminate" | "getActiveTasks" | "onDidStateChange"
+        | "groupedTasks"
+        | "taskIdentifierOf"
+        | "findTask"
+        | "run"
+        | "terminate"
+        | "getActiveTasks"
+        | "getBusyTasks"
+        | "onDidStateChange"
     >;
     readonly markers: Pick<MarkerService, "read">;
     readonly configuration: Pick<IConfigurationService, "get" | "updateValue">;
@@ -205,13 +213,23 @@ export class DebugTaskRunner implements IDisposable {
         const store = new DisposableStore();
         const taskKey = getMapKey(task);
         const ofTask = (e: ITaskEvent): boolean => "task" in e && getMapKey(e.task) === taskKey;
+        const isRunning = (running: readonly ITask[]): boolean => running.some((t) => getMapKey(t) === taskKey);
+        // A background task without a background problem matcher never becomes active: the timeout below reports it.
+        let taskStarted = false;
         const inactivePromise = new Promise<ITaskSummary | null>((resolve) => {
             // The listener goes with the store when the run is over.
             store.add(
                 tasks.onDidStateChange((e) => {
-                    // The process end comes before `inactive` and carries the exit code.
-                    if (e.kind === "processEnded" && ofTask(e)) {
-                        resolve({ exitCode: e.exitCode });
+                    if (!ofTask(e)) return;
+                    if (e.kind === "active") {
+                        taskStarted = true;
+                    } else if (e.kind === "inactive") {
+                        // The end of a cycle: it is safe to launch.
+                        resolve(null);
+                    } else if (e.kind === "processEnded" && e.exitCode === undefined) {
+                        // Terminated by the user: this comes before the `inactive` of the open cycle, which would
+                        // start the session.
+                        resolve({ exitCode: undefined });
                     }
                 }),
             );
@@ -229,10 +247,12 @@ export class DebugTaskRunner implements IDisposable {
         // As upstream, the task starts a tick later: the listeners of the warning below are in place by then.
         // A run with a cancelled input has no summary (upstream: `null`).
         const taskDonePromise = Promise.resolve().then((): Promise<ITaskSummary | null | undefined> => {
-            if (tasks.getActiveTasks().some((t) => getMapKey(t) === taskKey)) {
+            if (isRunning(tasks.getActiveTasks())) {
                 didAcquireInput.fire();
-                // A running background task is ready; a running task of another kind is waited for.
-                return task.isBackground ? Promise.resolve(null) : inactivePromise;
+                // A task at work is waited for; a watcher between its cycles is ready.
+                if (!isRunning(tasks.getBusyTasks())) return Promise.resolve(null);
+                taskStarted = true;
+                return inactivePromise;
             }
 
             const taskPromise = tasks.run(task);
@@ -250,20 +270,33 @@ export class DebugTaskRunner implements IDisposable {
                 }),
             );
 
-            // Start the timeout once a terminal has been acquired
+            // Start the timeouts once a terminal has been acquired
             store.add(
                 didAcquireInput.event(() => {
+                    // Error shown if there's a background task with no problem matcher that doesn't exit quickly
+                    store.add(
+                        disposableTimeout(
+                            () => {
+                                if (taskStarted) return;
+                                const id = typeof taskId === "string" ? taskId : JSON.stringify(taskId);
+                                reject(
+                                    new Error(
+                                        `The task '${id}' has not exited and doesn't have a 'problemMatcher' defined. Make sure to define a problem matcher for watch tasks.`,
+                                    ),
+                                );
+                            },
+                            task.isBackground ? BACKGROUND_TASK_START_TIMEOUT_MS : TASK_START_TIMEOUT_MS,
+                        ),
+                    );
+
                     if (this.ports.configuration.get("debug.hideSlowPreLaunchWarning")) {
                         return;
                     }
                     // Notification shown on any task taking a while to resolve
-                    const timer = setTimeout(() => {
-                        this.showSlowTaskWarning(task, store, resolve);
-                    }, SLOW_TASK_WARNING_DELAY_MS);
                     store.add(
-                        toDisposable(() => {
-                            clearTimeout(timer);
-                        }),
+                        disposableTimeout(() => {
+                            this.showSlowTaskWarning(task, store, resolve);
+                        }, SLOW_TASK_WARNING_DELAY_MS),
                     );
                 }),
             );

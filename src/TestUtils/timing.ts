@@ -10,6 +10,14 @@ export async function settle(ms = 200): Promise<void> {
     await new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
+/** Whether the promise is already settled once pending microtasks have run. */
+export async function settled(promise: Promise<unknown>): Promise<boolean> {
+    let done = false;
+    void promise.then(() => (done = true));
+    await settle(0);
+    return done;
+}
+
 /**
  * Polls `probe` until it holds; for state that arrives at its own pace — a debounced recompute
  * (folding: 200+ ms after the trigger) plus a subprocess round trip. Throws with `what` on timeout.

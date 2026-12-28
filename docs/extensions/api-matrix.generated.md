@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1577 |
+| ok | 1578 |
 | A | 4 |
-| B | 66 |
+| B | 65 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 337 |
+| test | 338 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1967,7 +1967,7 @@ Proposed API or a false hit: class X when real.
 | `Task.detail` | ok |  | 0 | 0 |  |
 | `Task.execution` | ok |  | 0 | 0 |  |
 | `Task.group` | B | yes | 0 | 0 |  |
-| `Task.isBackground` | B |  | 0 | 0 |  |
+| `Task.isBackground` | ok | yes | 0 | 0 |  |
 | `Task.name` | ok |  | 0 | 0 |  |
 | `Task.presentationOptions` | ok |  | 0 | 0 |  |
 | `Task.problemMatchers` | B |  | 0 | 0 |  |

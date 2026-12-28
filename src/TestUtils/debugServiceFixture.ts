@@ -283,6 +283,8 @@ export function createDebugServiceFixture(
                 return Promise.resolve(true);
             },
             getActiveTasks: () => [],
+            /* v8 ignore next -- test helper: asked of a running task only, those are debugTaskRunner.test's */
+            getBusyTasks: () => [],
             onDidStateChange: taskEvents.event,
         },
         markers: { read: () => fixture.markers },

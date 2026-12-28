@@ -112,6 +112,12 @@
   обычных задач (эталон на конце цикла его забирает); при нескольких
   фоновых матчерах задача занята до конца последнего цикла (у эталона — до конца первого); именованные группы
   строки конца не становятся переменными `taskVar:`; событий `ProblemMatcherFoundErrors`/`Ended` нет.
+- **`preLaunchTask` на фоновой задаче** (#1524, `debug/browser/debugTaskRunner.ts`, как у эталона): сессия
+  стартует на первом Inactive задачи; уже бегущая задача ждётся, только если занята (`getBusyTasks`). ProcessEnded
+  без кода выхода (терминал закрыл пользователь) приходит раньше Inactive и отменяет старт. Процесс, вышедший сам
+  посреди цикла, — тоже Inactive: код выхода не учитывается, решают маркеры. Задача, не ставшая Active за 5 с
+  (нефоновая — за 10 с) после старта терминала, — ошибка «The task '…' has not exited and doesn't have a
+  'problemMatcher' defined…», сама задача продолжает работать.
 - **Матчеры из расширений** (#809; `common/problemMatcherRegistry.ts` — `ProblemPatternRegistry` и
   `ProblemMatcherRegistry` эталона в одном классе, экземпляр держит `TaskService`):
   `contributes.problemPatterns` и `contributes.problemMatchers` всех расширений окна. Регистрирует их

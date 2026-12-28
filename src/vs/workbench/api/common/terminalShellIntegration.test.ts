@@ -2,18 +2,10 @@ import { describe, expect, it } from "vitest";
 import type * as vscode from "vscode";
 
 import { HIGH, LOW, setupShellIntegrations as setup } from "../../../../TestUtils/shellIntegrationsHarness.ts";
-import { settle } from "../../../../TestUtils/timing.ts";
+import { settle, settled } from "../../../../TestUtils/timing.ts";
 
 /** A macrotask: the end event waits for the `read()` streams. */
 const macrotask = (): Promise<void> => settle(0);
-
-/** Whether the promise is already settled once pending microtasks have run. */
-async function settled(promise: Promise<unknown>): Promise<boolean> {
-    let done = false;
-    void promise.then(() => (done = true));
-    await macrotask();
-    return done;
-}
 
 describe("ext host shell integration", () => {
     it("changed: the first creates Terminal.shellIntegration, every one fires; an unknown terminal is ignored", () => {
