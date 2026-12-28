@@ -17,7 +17,7 @@ import {
     TestRunProfileBitset,
 } from "../../../api/common/testingWireTypes.ts";
 
-import { TESTING_EXPLORER_VIEW_ID } from "./testingExplorerView.ts";
+import { TESTING_EXPLORER_VIEW_ID, TESTING_VIEWLET_ID } from "./testingExplorerView.ts";
 
 // The dropdown of Run Tests and Debug Tests in the title (upstream `getRunGroupDropdown`): the arrow comes with the
 // group's second profile, its menu runs the visible tests with the picked one.
@@ -85,7 +85,7 @@ describe("Test Explorer — the profiles' dropdown in the title", () => {
     });
 
     it("[api:TestRunProfile.label] the arrow opens the profiles under their controllers, then the two commands", async () => {
-        const { openDropdown, menu, registerController, profiles, views } = await setup([
+        const { openDropdown, menu, title, registerController, profiles, views } = await setup([
             { ...RUN, hasConfigurationHandler: true },
             SLOW,
             NODE,
@@ -106,7 +106,9 @@ describe("Test Explorer — the profiles' dropdown in the title", () => {
             "Select Default Profile",
             "Configure Test Profiles",
         ]);
-        expect(views.shown.at(-1)?.getAnchor()).toMatchObject({ screenY: 0 });
+        const popup = views.shown.at(-1)!;
+        expect(popup.getAnchor()).toEqual({ screenX: title().indexOf("▷ ▾") + 2, screenY: 0 });
+        expect(popup.getOwner()).toBe(views.paneView(TESTING_VIEWLET_ID));
         openDropdown(1);
         // Nothing to configure among the Debug profiles.
         expect(menu()).toEqual(["[Vitest]", "Node (Default)", "Attach", "-", "Select Default Profile"]);
