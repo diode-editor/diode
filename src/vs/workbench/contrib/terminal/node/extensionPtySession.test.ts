@@ -215,4 +215,25 @@ describe("[api:Pseudoterminal.onDidOverrideDimensions] ExtensionPtySession — a
         expect([0, 1, 2, 3].map((y) => row(session, y, 30))).toStrictEqual(["a", "b", "", ""]);
         session.dispose();
     });
+
+    it("mouse reports past the grid's edges are clamped to it: a press and its release always come in a pair", async () => {
+        const { session, onInput } = make(); // 30x4
+        session.overrideDimensions(10, 2);
+        session.feed("\x1b[?1002h\x1b[?1006h");
+        await vi.waitFor(() => {
+            expect(session.mouseEventsActive).toBe(true);
+        });
+        const left = { button: "left", ctrl: false, alt: false, shift: false } as const;
+        session.sendMouse({ ...left, col: 20, row: 3, action: "down" });
+        session.sendMouse({ ...left, col: 9, row: 1, action: "up" });
+        session.sendMouse({ ...left, col: 3, row: 1, action: "down" });
+        session.sendMouse({ ...left, col: -5, row: -1, action: "up" });
+        expect(onInput.mock.calls.map(([data]) => data)).toStrictEqual([
+            "\x1b[<0;10;2M",
+            "\x1b[<0;10;2m",
+            "\x1b[<0;4;2M",
+            "\x1b[<0;1;1m",
+        ]);
+        session.dispose();
+    });
 });

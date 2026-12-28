@@ -501,14 +501,18 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
         return true;
     }
 
-    /** The emulator decides whether and how to encode a report from the program's mouse mode; col/row are 0-based. */
+    /**
+     * The emulator decides whether and how to encode a report from the program's mouse mode; col/row are 0-based.
+     * It drops a cell outside the grid, so the cell is clamped as in xterm's `getMouseReportCoords`: a button pressed
+     * in the grid and released past its edge is still reported as released.
+     */
     public sendMouse(event: TerminalMouseEventData): void {
         // No emulator yet — so no known mouse mode, nobody to send a report to.
         if (this.term === undefined) return;
         // After exit the emulator's report hits `write`, which doesn't send to a dead process.
         coreMouseService(this.term).triggerMouseEvent({
-            col: event.col,
-            row: event.row,
+            col: clampToGrid(event.col, this.cols),
+            row: clampToGrid(event.row, this.rows),
             button: mapButton(event.button),
             action: mapAction(event.action),
             ctrl: event.ctrl,
@@ -562,6 +566,10 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
         this.viewportScrollOffset = next;
         this.emitUpdate();
     }
+}
+
+function clampToGrid(cell: number, size: number): number {
+    return Math.max(0, Math.min(cell, size - 1));
 }
 
 /** Upstream `TerminalInstance.cols`/`rows`: 0 is no override. */
