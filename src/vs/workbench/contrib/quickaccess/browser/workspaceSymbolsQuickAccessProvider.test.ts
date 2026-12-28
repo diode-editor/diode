@@ -5,12 +5,16 @@ import type { ICancellationToken } from "../../../../base/common/cancellation.ts
 import { setUnexpectedErrorHandler } from "../../../../base/common/errors.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import { createCursorSelection } from "../../../../editor/common/core/iSelection.ts";
+import { getMapForWordSeparators } from "../../../../editor/common/core/wordCharacterClassifier.ts";
 import type {
     ICoreWorkspaceSymbol,
     WorkspaceSymbolProvider,
 } from "../../../../editor/common/languages/iWorkspaceSymbolSource.ts";
 import { SymbolKind, SymbolTagDeprecated } from "../../../../editor/common/languages/symbolKinds.ts";
+import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
+import { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
 import type { QuickAccessItem } from "../common/iQuickAccessProvider.ts";
 
@@ -40,6 +44,16 @@ interface IEditorOptions {
     readonly selected?: string;
     readonly line?: string;
     readonly column?: number;
+    /** `editor.wordSeparators`. */
+    readonly separators?: string;
+}
+
+function viewStateOf({ selected, line = "", column = 0, separators }: IEditorOptions): EditorViewState {
+    const viewState = new EditorViewState(new TextDocument(selected ?? line));
+    viewState.selections = [createCursorSelection(0, column)];
+    if (selected !== undefined) viewState.selectAll();
+    if (separators !== undefined) viewState.wordClassifier = getMapForWordSeparators(separators, []);
+    return viewState;
 }
 
 function setup(editorOptions: IEditorOptions | null = {}) {
@@ -49,12 +63,7 @@ function setup(editorOptions: IEditorOptions | null = {}) {
             ? null
             : {
                   uri: Uri.file("/w/src/a.ts"),
-                  viewState: {
-                      getSelectedText: () => editorOptions.selected ?? "",
-                      primaryCursorLine: 0,
-                      primaryCursorColumn: editorOptions.column ?? 0,
-                  },
-                  model: { document: { getLineContent: () => editorOptions.line ?? "" } },
+                  viewState: viewStateOf(editorOptions),
                   goToPosition: vi.fn(),
                   revealRange: vi.fn(),
               };
@@ -110,10 +119,14 @@ describe("WorkspaceSymbolsQuickAccessProvider", () => {
         it("is the selection on one line, the word under the cursor otherwise", () => {
             expect(setup({ selected: "two words" }).provider.getDefaultFilterValue()).toBe("two words");
             expect(setup({ line: "const reply = 1", column: 7 }).provider.getDefaultFilterValue()).toBe("reply");
+            expect(setup({ line: "get-reply x", column: 7 }).provider.getDefaultFilterValue()).toBe("reply");
+            expect(setup({ line: "get-reply x", column: 7, separators: "" }).provider.getDefaultFilterValue()).toBe(
+                "get-reply",
+            );
         });
 
         it("is absent for a multi-line selection, outside a word and without an editor", () => {
-            expect(setup({ selected: "a\nb", line: "word" }).provider.getDefaultFilterValue()).toBeUndefined();
+            expect(setup({ selected: "a\nb" }).provider.getDefaultFilterValue()).toBeUndefined();
             expect(setup({ line: "  =  ", column: 2 }).provider.getDefaultFilterValue()).toBeUndefined();
             expect(setup(null).provider.getDefaultFilterValue()).toBeUndefined();
         });

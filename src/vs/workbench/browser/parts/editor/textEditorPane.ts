@@ -460,6 +460,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         this.component.setAutoIndent(setting);
     }
 
+    public setWordSeparators(separators?: string): void {
+        this.component.setWordSeparators(separators);
+    }
+
     public setCursorSurroundingLines(lines: number): void {
         this.component.setCursorSurroundingLines(lines);
     }

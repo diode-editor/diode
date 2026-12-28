@@ -2,7 +2,8 @@ import type { IPosition } from "../../common/core/iPosition.ts";
 import { comparePositions } from "../../common/core/iPosition.ts";
 import type { IRange } from "../../common/core/iRange.ts";
 import { createRange } from "../../common/core/iRange.ts";
-import { isWordChar } from "../../common/core/wordClassification.ts";
+import type { WordCharacterClassifier } from "../../common/core/wordCharacterClassifier.ts";
+import { isWordCharAt } from "../../common/core/wordClassification.ts";
 import type { ITextDocument } from "../../common/model/iTextDocument.ts";
 
 /** Upstream `findModel.ts`: the find stops collecting here and the widget shows "19999+". */
@@ -10,7 +11,8 @@ export const MATCHES_LIMIT = 19999;
 
 export interface ITextMatchOptions {
     readonly matchCase: boolean;
-    readonly wholeWord: boolean;
+    /** What bounds a whole word; `null`: any match counts (upstream `wordSeparators` of `findMatches`). */
+    readonly wordClassifier: WordCharacterClassifier | null;
 }
 
 /** The query prepared once for every line: the sync walk, the background one and the navigation share it. */
@@ -43,7 +45,7 @@ export function appendLineMatches(
         if (idx === -1) return true;
         // Not `idx + 1` even for a rejected match: consumers don't expect overlaps.
         from = idx + length;
-        if (options.wholeWord && !isWholeWordAt(content, idx, length)) continue;
+        if (options.wordClassifier !== null && !isWholeWordAt(options.wordClassifier, content, idx, length)) continue;
         out.push(createRange(line, idx, line, idx + length));
         if (out.length >= limit) return false;
     }
@@ -66,17 +68,13 @@ export function findTextMatches(document: ITextDocument, query: string, options:
     return matches;
 }
 
-function isWholeWordAt(content: string, idx: number, length: number): boolean {
-    // Stryker disable next-line StringLiteral: isWordChar returns false for anything but exactly one char, so any non-empty replacement behaves like the empty string
-    const before = idx > 0 ? content[idx - 1] : "";
-    // Stryker disable next-line StringLiteral: see above — replacing the placeholder is unobservable
-    const after = idx + length < content.length ? content[idx + length] : "";
-    return !isWordChar(before) && !isWordChar(after);
+function isWholeWordAt(classifier: WordCharacterClassifier, content: string, idx: number, length: number): boolean {
+    return !isWordCharAt(classifier, content, idx - 1) && !isWordCharAt(classifier, content, idx + length);
 }
 
 export function findMatches(document: ITextDocument, query: string): IRange[] {
     // Stryker disable next-line ObjectLiteral: findTextMatches reads the fields as truthy values, and a missing field equals false
-    return findTextMatches(document, query, { matchCase: false, wholeWord: false });
+    return findTextMatches(document, query, { matchCase: false, wordClassifier: null });
 }
 
 /**

@@ -17,7 +17,8 @@ import type { ITextEdit } from "../core/iTextEdit.ts";
 import { compareTextEditsInDocumentOrder, createTextEdit } from "../core/iTextEdit.ts";
 import { sortAndMergeSelections } from "../core/sortAndMergeSelections.ts";
 import { getWordAtPosition, type IWordAtPosition } from "../core/wordAtPosition.ts";
-import { charClass } from "../core/wordClassification.ts";
+import { WordCharacterClass, type WordCharacterClassifier } from "../core/wordCharacterClassifier.ts";
+import { findWordRangeAt, type IWordRange, USUAL_WORD_CLASSIFIER } from "../core/wordClassification.ts";
 import {
     type ICursorEdit,
     type ITypeConfiguration,
@@ -199,6 +200,8 @@ export class EditorViewState {
     public cursorSurroundingLines = 0;
     /** `editor.autoIndent`: how much of the language {@link insertNewLine} and {@link typeWithAutoIndent} honor. */
     public autoIndent = EditorAutoIndentStrategy.Full;
+    /** `editor.wordSeparators`: the words of a double click, word navigation, word deletion and Ctrl+D. */
+    public wordClassifier = USUAL_WORD_CLASSIFIER;
     /**
      * Not a setting but the result of {@link runDetectIndentation}: {@link indentExplicitlySet}
      * → detection from content → {@link configuredTabSize}.
@@ -410,6 +413,11 @@ export class EditorViewState {
 
     public get wordPattern(): RegExp | undefined {
         return this.languageConfigurationSource?.()?.wordPattern;
+    }
+
+    /** The word by `editor.wordSeparators`. */
+    public getConfiguredWordAtPosition(position: IPosition): IWordRange | null {
+        return findWordRangeAt(this.wordClassifier, this.document.getLineContent(position.line), position.character);
     }
 
     /** The word of the document's language; a double click and word navigation go by the separators instead. */
@@ -1691,7 +1699,7 @@ export class EditorViewState {
                 return sel;
             }
             const line = this.document.getLineContent(pos.line);
-            const newChar = findWordBoundaryLeft(line, pos.character);
+            const newChar = findWordBoundaryLeft(this.wordClassifier, line, pos.character);
             const dl = this.displayLineFor(line);
             return this.buildSelection(sel, pos.line, newChar, dl.offsetToColumn(newChar), inSelectionMode);
         });
@@ -1710,7 +1718,7 @@ export class EditorViewState {
                 return sel;
             }
             const line = this.document.getLineContent(pos.line);
-            const newChar = findWordBoundaryRight(line, pos.character);
+            const newChar = findWordBoundaryRight(this.wordClassifier, line, pos.character);
             const dl = this.displayLineFor(line);
             return this.buildSelection(sel, pos.line, newChar, dl.offsetToColumn(newChar), inSelectionMode);
         });
@@ -2029,7 +2037,9 @@ export class EditorViewState {
     }
 
     public deleteWordLeft(): IUndoElement | undefined {
-        return this.deleteLeftTo("deleteWordLeft", (line, character) => findWordBoundaryLeft(line, character));
+        return this.deleteLeftTo("deleteWordLeft", (line, character) =>
+            findWordBoundaryLeft(this.wordClassifier, line, character),
+        );
     }
 
     public deleteAllLeft(): IUndoElement | undefined {
@@ -2093,7 +2103,7 @@ export class EditorViewState {
                 const lineLen = this.document.getLineLength(pos.line);
                 if (pos.character < lineLen) {
                     const line = this.document.getLineContent(pos.line);
-                    const wordEnd = findWordBoundaryRight(line, pos.character);
+                    const wordEnd = findWordBoundaryRight(this.wordClassifier, line, pos.character);
                     edits.push(createTextEdit(createRange(pos.line, pos.character, pos.line, wordEnd), ""));
                 } else if (pos.line < this.document.lineCount - 1) {
                     edits.push(createTextEdit(createRange(pos.line, lineLen, pos.line + 1, 0), ""));
@@ -2852,31 +2862,31 @@ function clipDeletionOverlaps(edits: readonly ITextEdit[]): ITextEdit[] {
 }
 
 /** Like upstream Ctrl+Left: whitespace, then chars of one class. */
-function findWordBoundaryLeft(line: string, offset: number): number {
+function findWordBoundaryLeft(classifier: WordCharacterClassifier, line: string, offset: number): number {
     let pos = offset;
-    while (pos > 0 && charClass(line[pos - 1]) === 0) {
+    while (pos > 0 && classifier.get(line.charCodeAt(pos - 1)) === WordCharacterClass.Whitespace) {
         pos--;
     }
     if (pos === 0) return 0;
-    const cls = charClass(line[pos - 1]);
-    while (pos > 0 && charClass(line[pos - 1]) === cls) {
+    const cls = classifier.get(line.charCodeAt(pos - 1));
+    while (pos > 0 && classifier.get(line.charCodeAt(pos - 1)) === cls) {
         pos--;
     }
     return pos;
 }
 
 /** Like upstream Ctrl+Right: chars of one class, then whitespace. */
-function findWordBoundaryRight(line: string, offset: number): number {
+function findWordBoundaryRight(classifier: WordCharacterClassifier, line: string, offset: number): number {
     let pos = offset;
     const len = line.length;
     /* v8 ignore start -- unreachable via callers: both cursorWordRight and deleteWordRight only call this when offset < line length */
     if (pos >= len) return len;
     /* v8 ignore stop */
-    const cls = charClass(line[pos]);
-    while (pos < len && charClass(line[pos]) === cls) {
+    const cls = classifier.get(line.charCodeAt(pos));
+    while (pos < len && classifier.get(line.charCodeAt(pos)) === cls) {
         pos++;
     }
-    while (pos < len && charClass(line[pos]) === 0) {
+    while (pos < len && classifier.get(line.charCodeAt(pos)) === WordCharacterClass.Whitespace) {
         pos++;
     }
     return pos;
