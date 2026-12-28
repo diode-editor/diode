@@ -20,7 +20,7 @@ export interface ITestProfilesDropdownServices {
     readonly tests: Pick<TestService, "testControllers">;
     readonly profiles: TestProfileService;
     readonly commands: CommandRegistry;
-    runWith(profile: ITestRunProfile): Promise<void>;
+    readonly runWith: (profile: ITestRunProfile) => Promise<void>;
 }
 
 /**

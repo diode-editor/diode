@@ -106,7 +106,7 @@ describe("Test Explorer — the profiles' dropdown in the title", () => {
             "Select Default Profile",
             "Configure Test Profiles",
         ]);
-        expect(views.shown.at(-1)?.getAnchor?.()).toMatchObject({ screenY: 0 });
+        expect(views.shown.at(-1)?.getAnchor()).toMatchObject({ screenY: 0 });
         openDropdown(1);
         // Nothing to configure among the Debug profiles.
         expect(menu()).toEqual(["[Vitest]", "Node (Default)", "Attach", "-", "Select Default Profile"]);
