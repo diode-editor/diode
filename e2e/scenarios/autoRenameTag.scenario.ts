@@ -67,21 +67,23 @@ export default defineScenario({
         // HTML completion may have opened on the typed name: it would take the arrows.
         await editor.sendKey("Escape");
 
-        // The inner closing tag (line 5): `</div>` → `</box>` renames only the inner opening tag.
+        // The inner closing tag (line 5): `</div>` → `</dl>` renames only the inner opening tag. The name
+        // never gets empty: the letter after `</` makes the line a closing one again and moves it (`autoIndent: full`),
+        // and the extension does not follow an edit that takes the indentation along.
         await editor.sendKey("ArrowDown");
         await editor.sendKey("ArrowDown");
         await editor.sendKey("ArrowDown");
         await editor.sendKey("ArrowDown");
         await editor.sendKey("End");
         await editor.sendKey("ArrowLeft");
-        await editTagName(editor, ["Backspace", "Backspace", "Backspace", "b", "o", "x"], "div");
-        await editor.waitForText((t) => showsEachOnce(t, ["<division>", "</division>", "<box>", "</box>"]));
+        await editTagName(editor, ["Backspace", "Backspace", "l"], "div");
+        await editor.waitForText((t) => showsEachOnce(t, ["<division>", "</division>", "<dl>", "</dl>"]));
         await editor.capture("closing-tag");
 
         // A letter and its rename are one undo step: Ctrl+Z takes back both, and the extension leaves the pair alone.
-        await editTagName(editor, ["s"], "box");
+        await editTagName(editor, ["s"], "dl");
         await editor.sendKey("Ctrl+Z");
-        await editor.waitForText((t) => showsPair(t, "box"));
+        await editor.waitForText((t) => showsPair(t, "dl"));
         await editor.capture("undo");
 
         // note.xml is not in activationOnLanguage: its closing tag stays as it was.
