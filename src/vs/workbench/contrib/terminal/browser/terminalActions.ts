@@ -118,6 +118,7 @@ export const newTerminalAction: CommandAction = {
         },
         { menuId: MenuId.MenubarTerminalMenu, group: "1_create", order: 1 },
         { menuId: MenuId.TerminalNewDropdownContext, group: "1_create" },
+        { menuId: MenuId.TerminalTabEmptyAreaContext, group: "1_create", order: 1 },
     ],
     run(accessor) {
         return inPickedFolder(accessor, (cwd) => {
@@ -192,6 +193,9 @@ const TARGET_BY_LOCATION: ReadonlyMap<unknown, TerminalTarget> = new Map<unknown
 export const newWithProfileAction: CommandAction = {
     id: NEW_WITH_PROFILE_COMMAND_ID,
     title: "Terminal: Create New Terminal (With Profile)",
+    shortTitle: "New Terminal With Profile...",
+    // After New Terminal: upstream gives neither an order and sorts them by title.
+    menus: [{ menuId: MenuId.TerminalTabEmptyAreaContext, group: "1_create", order: 2 }],
     async run(accessor, arg) {
         const { profileName, config, location } = (arg ?? {}) as INewWithProfileArgs;
         let profile: ProfileChoice | undefined;

@@ -56,6 +56,7 @@ function buildHarness(settings: Readonly<Record<string, unknown>> = {}) {
         colors,
         createPlainTerminalWidget,
         views.state,
+        views.menuService,
     );
     const testApp = TestApp.createWithContent(panelComponent.view, new Size(70, 12));
     const dispose = (): void => {
@@ -245,6 +246,7 @@ describe("TerminalPanelComponent", () => {
             makeTerminalColors(themeService, configuration).colors,
             createPlainTerminalWidget,
             views.state,
+            views.menuService,
         );
 
         expect(views.paneView(TERMINAL_VIEW_ID).querySelectorAll("TerminalViewElement")).toHaveLength(1);
