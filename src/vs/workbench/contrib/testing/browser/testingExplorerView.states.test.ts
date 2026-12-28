@@ -270,6 +270,8 @@ describe("Test Explorer — outdated results", () => {
 
     it("[api:TestController.invalidateTestResults] the summary's icon dims with one outdated test of the latest run", async () => {
         const { explorer } = await ran();
+        // The redraw the finished run has left on the summary's clock is over.
+        await settle(SUMMARY_RENDER_INTERVAL);
         expect(explorer.fgAt(1, 3)).toBe(RED);
         explorer.adapter.markTestRetired([testId("c", "suite", "t")]);
         await vi.waitFor(() => {

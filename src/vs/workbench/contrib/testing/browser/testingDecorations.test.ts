@@ -396,8 +396,15 @@ describe("TestingDecorations", () => {
         const open = s.show(s.openEditor());
         s.publishTests();
         await runAndFail(s, open);
-        // A second test on the line of `adds`, without a result.
-        s.explorer.tests.publishDiff([add(item([...SUITE, "twin"], 2), NotExpandable)]);
+        // Tests without a result: a second one on the line of `adds` and one on a line of its own.
+        s.explorer.tests.publishDiff([
+            add(item([...SUITE, "twin"], 2), NotExpandable),
+            add(item([...SUITE, "alone"], 3), NotExpandable),
+        ]);
+        await vi.waitFor(() => {
+            expect(open.gutter(3)).toBe(` ${RUN} 4   `);
+        });
+        expect(open.fg(1, 2)).toBe(THEME.getColor("testing.iconPassed"));
 
         s.explorer.adapter.markTestRetired([testId(...ADDS)]);
         await vi.waitFor(() => {
