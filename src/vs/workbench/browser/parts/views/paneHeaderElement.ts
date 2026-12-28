@@ -25,7 +25,8 @@ export class PaneHeaderElement extends TUIElement {
     /** Absolute screen row the top of the header is dragged to. */
     public onDrag?: (boundaryScreenY: number) => void;
     public onMenu?: (anchor: IPaneMenuAnchor) => void;
-    public onAction?: (actionId: string) => void;
+    /** `anchor` is where the press was, as in `ViewContainerHeaderElement`. */
+    public onAction?: (actionId: string, anchor: IPaneMenuAnchor) => void;
     public onSwitch?: (anchor: IPaneMenuAnchor) => void;
 
     private readonly row: ViewTitleRowElement;
@@ -78,7 +79,7 @@ export class PaneHeaderElement extends TUIElement {
             if (zone.kind === "menu") {
                 this.onMenu?.({ screenX: this.pressScreenX, screenY: this.pressScreenY });
             } else if (zone.kind === "action") {
-                this.onAction?.(zone.actionId);
+                this.onAction?.(zone.actionId, { screenX: this.pressScreenX, screenY: this.pressScreenY });
             } else if (zone.kind === "switcher") {
                 this.onSwitch?.(this.switcherAnchor());
             } else if (this.collapsible) {

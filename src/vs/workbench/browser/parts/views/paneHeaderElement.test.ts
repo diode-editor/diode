@@ -184,7 +184,19 @@ describe("PaneHeaderElement — inline buttons and widget", () => {
 
         mouse(header, "mousedown", { localX: 25 });
         mouse(header, "mouseup", { localX: 25 });
-        expect(onAction).toHaveBeenCalledWith("explorer.newFile");
+        expect(onAction).toHaveBeenCalledWith("explorer.newFile", { screenX: 25, screenY: 0 });
+        expect(onToggle).not.toHaveBeenCalled();
+    });
+
+    it("a button click without an action handler does not throw or collapse the section", () => {
+        const { header, onToggle } = makeHeader();
+        header.setActions([{ id: "explorer.newFile", icon: "N" }]);
+        header.layout(BoxConstraints.tight(new Size(30, 1)));
+
+        mouse(header, "mousedown", { localX: 25 });
+        expect(() => {
+            mouse(header, "mouseup", { localX: 25 });
+        }).not.toThrow();
         expect(onToggle).not.toHaveBeenCalled();
     });
 
