@@ -62,6 +62,7 @@ export function buildHarness(
         makeTerminalColors(new ThemeService(WorkbenchTheme.fromThemeFile(darkPlusTheme)), configuration).colors,
         createPlainTerminalWidget,
         views.state,
+        views.menuService,
         icons,
     );
     const testApp = TestApp.createWithContent(panelComponent.view, new Size(WIDTH, HEIGHT));

@@ -266,6 +266,11 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
   пункты `ViewTitle`.
 - Список: клик и стрелки делают терминал активным без кражи фокуса, Enter и двойной клик фокусируют
   (`tabs.focusMode`), Delete — `killActiveTab`.
+- Правый клик ниже последней вкладки — `MenuId.TerminalTabEmptyAreaContext` (New Terminal, New Terminal With Profile...)
+  и Hide Tabs (`tabs.enabled: false`; вернуть — Show Tabs в дропдауне). Hide Tabs, как в эталоне (`_getTabActions`), —
+  пункт владельца, а не команда; порядок первых двух — эталонная сортировка по заголовку. Move Tabs Left/Right нет.
+  Событие даёт `ListViewElement.onEmptyAreaContextMenu`; с клавиатуры в этом списке всегда меню вкладки: строка под
+  курсором есть, пока есть терминалы.
 - Kill и выход шелла — активным становится сосед с тем же индексом (`removeGroup` эталона); последний
   закрытый прячет панель (`hideOnLastClosed`). Имя — `basename` шелла, без дедупликации, как у эталона.
 - **Иконка и цвет** — `terminalIcon.ts` над `ITerminalInstance.icon`/`color`, их задаёт только расширение (`iconPath`,
@@ -285,8 +290,7 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
   ([../Extensions.md](../Extensions.md)). Аргументы `newWithProfile` — как у эталона: `{ profileName, location? }`
   (`view`/`editor`; имя ищется только среди своих профилей — у нас это `basename` шелла; чужое — тост
   `Could not find terminal profile "…"`, до вопроса о папке) и `{ config: { extensionIdentifier, id }, location? }` —
-  профиль расширения без пикера. Не поддержаны `terminal.integrated.profiles.*`/`defaultProfile.*` и профили в меню
-  пустого места списка вкладок.
+  профиль расширения без пикера. Не поддержаны `terminal.integrated.profiles.*`/`defaultProfile.*`.
 - **Стрелка у «+»** (`terminalNewDropdown.ts`, `getTerminalActionBarArgs` эталона) — через
   `IViewDescriptor.titleActionDropdown`: New Terminal, профили AI-расширений отдельной группой (как в эталоне), шелл с
   «(Default)» и остальные профили в порядке расширений, затем пункты `MenuId.TerminalNewDropdownContext` (Configure

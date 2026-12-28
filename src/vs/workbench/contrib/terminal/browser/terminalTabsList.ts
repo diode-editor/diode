@@ -42,6 +42,7 @@ export interface ITerminalTabsListHandlers {
     /** By now the row is already active — chosen with arrows or the first click. */
     onDidActivateInstance(): void;
     onDidRequestContextMenu(instanceId: number, screenX: number, screenY: number): void;
+    onDidRequestEmptyAreaContextMenu(screenX: number, screenY: number): void;
 }
 
 /** List cursor = active terminal. Semantics (activate, focus, kill, menu) belong to the owner via callbacks. */
@@ -69,6 +70,9 @@ export class TerminalTabsList {
         };
         this.list.onContextMenu = (element, screenX, screenY) => {
             handlers.onDidRequestContextMenu(instanceIdOf(element), screenX, screenY);
+        };
+        this.list.onEmptyAreaContextMenu = (screenX, screenY) => {
+            handlers.onDidRequestEmptyAreaContextMenu(screenX, screenY);
         };
     }
 

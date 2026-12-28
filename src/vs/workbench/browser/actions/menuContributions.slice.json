@@ -670,6 +670,12 @@
             "workbench.action.terminal.killActiveTab"
         ]
     },
+    "TerminalTabEmptyAreaContext": {
+        "1_create": [
+            "workbench.action.terminal.new",
+            "workbench.action.terminal.newWithProfile"
+        ]
+    },
     "TestItem": {
         "builtin@1": [
             "testing.run",
