@@ -52,7 +52,7 @@ describe("Workbench — the icon of an extension's terminal, from its options to
         const stub = makeStubRpc();
         createTerminalNamespace(stub.rpc).createTerminal({ name: "Watcher", pty, iconPath, location: 2 });
         const params = stub.notifies.find((n) => n.method === "terminal.create")?.params;
-        adapter.create(parseWireTerminalCreate(JSON.parse(JSON.stringify(params))));
+        adapter.create(parseWireTerminalCreate(JSON.parse(JSON.stringify(params)))!);
 
         h.testApp.render();
         const lines = h.testApp.backend.screenToString().split("\n");
