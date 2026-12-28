@@ -4,6 +4,7 @@ import {
     commonPrefixLength,
     commonSuffixLength,
     convertSimple2RegExpPattern,
+    createRegExp,
     escapeRegExpCharacters,
     getLeadingWhitespace,
     isEmojiImprecise,
@@ -160,6 +161,18 @@ describe("getLeadingWhitespace", () => {
         ["", ""],
     ])("%j → %j", (line, expected) => {
         expect(getLeadingWhitespace(line)).toBe(expected);
+    });
+});
+
+describe("createRegExp", () => {
+    it("ignores case; `global` finds every match", () => {
+        expect("a.b A.B".match(createRegExp("a.b", true, { global: true }))).toEqual(["a.b", "A.B"]);
+        expect(createRegExp("a", true).flags).toBe("i");
+    });
+
+    it("a plain string matches only itself", () => {
+        expect(createRegExp("a.b", false).test("axb")).toBe(false);
+        expect(createRegExp("a.b", true).test("axb")).toBe(true);
     });
 });
 

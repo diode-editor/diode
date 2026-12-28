@@ -80,17 +80,21 @@ const FILES = [
     "src/vs/editor/common/languages/nullTokenize.ts",
 
     // Auto-indent on Enter: `onEnterRules`, brackets and `indentationRules`, with brackets inside strings, comments and
-    // regexes cut out by tokens. The adapters are ours: `cursor/cursorTypeEditOperations.ts` and
+    // regexes cut out by tokens; electric brackets while typing. The adapters are ours: `cursor/cursorTypeEditOperations.ts` and
     // `model/textModelAdapter.ts`; `languageConfigurationRegistry.ts`, `cursorCommon.ts` and `config/editorOptions.ts`
     // are shims.
     "src/vs/editor/common/languages/autoIndent.ts",
     "src/vs/editor/common/languages/enterAction.ts",
     "src/vs/editor/common/languages/supports.ts",
+    "src/vs/editor/common/languages/supports/electricCharacter.ts",
     "src/vs/editor/common/languages/supports/indentRules.ts",
     "src/vs/editor/common/languages/supports/indentationLineProcessor.ts",
     "src/vs/editor/common/languages/supports/onEnter.ts",
+    "src/vs/editor/common/languages/supports/richEditBrackets.ts",
+    "src/vs/editor/test/common/modes/supports/electricCharacter.test.ts",
     "src/vs/editor/test/common/modes/supports/onEnter.test.ts",
     "src/vs/editor/test/common/modes/supports/onEnterRules.ts",
+    "src/vs/editor/test/common/modes/supports/richEditBrackets.test.ts",
 
     // The Debug Adapter Protocol declarations, verbatim like vscode.d.ts.
     "src/vs/workbench/contrib/debug/common/debugProtocol.d.ts",
@@ -414,7 +418,13 @@ const PRELUDES = {
     "src/vs/editor/contrib/snippet/test/browser/snippetParser.test.ts": [
         "import { suite, test } from '../../../../../../TestUtils/mochaCompat.ts';",
     ],
+    "src/vs/editor/test/common/modes/supports/electricCharacter.test.ts": [
+        "import { suite, test } from '../../../../../../TestUtils/mochaCompat.ts';",
+    ],
     "src/vs/editor/test/common/modes/supports/onEnter.test.ts": [
+        "import { suite, test } from '../../../../../../TestUtils/mochaCompat.ts';",
+    ],
+    "src/vs/editor/test/common/modes/supports/richEditBrackets.test.ts": [
         "import { suite, test } from '../../../../../../TestUtils/mochaCompat.ts';",
     ],
     "src/vs/base/test/common/filters.test.ts": ["import { suite, test } from '../../../../TestUtils/mochaCompat.ts';"],
@@ -482,10 +492,12 @@ const TYPE_ONLY = new Set([
     "CompleteEnterAction",
     "CursorConfiguration",
     "EnterAction",
+    "IElectricAction",
     "ILanguageConfigurationService",
     "IVirtualModel",
     "IndentationRule",
     "OnEnterRule",
+    "TokenText",
     // PieceTree: from the model.ts and lifecycle.ts shims
     "IDisposable",
     "IInternalModelContentChange",

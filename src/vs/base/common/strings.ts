@@ -68,6 +68,18 @@ export function escapeRegExpCharacters(value: string): string {
     return value.replace(/[\\{}*+?|^$.[\]()]/g, "\\$&");
 }
 
+export interface RegExpOptions {
+    readonly global?: boolean;
+}
+
+/** Ignores case, as upstream without `matchCase`. */
+export function createRegExp(searchString: string, isRegex: boolean, options: RegExpOptions = {}): RegExp {
+    return new RegExp(
+        isRegex ? searchString : escapeRegExpCharacters(searchString),
+        options.global === true ? "gi" : "i",
+    );
+}
+
 /**
  * Returns last index of the string that is not whitespace.
  * If string is empty or contains only whitespaces, returns -1

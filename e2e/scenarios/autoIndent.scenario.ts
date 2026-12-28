@@ -3,11 +3,12 @@ import { resolve } from "node:path";
 import { defineScenario, repoRoot } from "./framework.ts";
 
 const luaFile = resolve(repoRoot, "e2e", "fixtures", "autoIndent.lua");
+const pythonFile = resolve(repoRoot, "e2e", "fixtures", "electricBracket.py");
 
 export default defineScenario({
     name: "auto-indent",
-    title: "Enter and typing follow the indentation rules of the language: Lua after `then`, Lua `end`",
-    open: [repoRoot, luaFile],
+    title: "Enter and typing follow the indentation rules of the language: Lua after `then`, Lua `end`; a Python `]` under its bracket",
+    open: [repoRoot, pythonFile, luaFile],
     cols: 100,
     rows: 24,
     async run(editor) {
@@ -30,5 +31,16 @@ export default defineScenario({
         for (const key of "end") await editor.sendKey(key);
         await editor.waitForText((t) => t.includes("Ln 4, Col 4"));
         await editor.capture("lua-end-under-its-if");
+
+        // Python has brackets but no indentation rules: `]` finds the line of its `[`.
+        await editor.sendKey("Ctrl+PageUp");
+        await editor.waitForText((t) => t.includes("sizes = ["));
+        await editor.sendKey("Ctrl+End");
+        await editor.sendText(" ".repeat(12));
+        await editor.waitForText((t) => t.includes("Ln 4, Col 13"));
+        await editor.capture("python-inside-the-list");
+        await editor.sendKey("]");
+        await editor.waitForText((t) => t.includes("Ln 4, Col 6"));
+        await editor.capture("python-bracket-under-its-line");
     },
 });
