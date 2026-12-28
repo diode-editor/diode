@@ -282,6 +282,14 @@ export interface IWireTestMessagesInRun {
     readonly messages: readonly IWireTestMessage[];
 }
 
+/**
+ * Upstream `$markTestRetired`: the results of the tests and of everything under them are outdated. Upstream's
+ * `undefined` retires every controller's tests; here all of a controller's are its root id, as the API says.
+ */
+export interface IWireRetiredTests {
+    readonly testIds: readonly string[];
+}
+
 /** Upstream `$appendOutputToRun`: the text as it came. */
 export interface IWireTestOutputInRun {
     readonly runId: string;

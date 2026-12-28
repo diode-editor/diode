@@ -564,8 +564,8 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   Failed Tests» / «Show Only Executed Tests» с галочкой, пункт дописывает или убирает `@failed`/`@executed`)
   и сводка `ResultSummaryView`: без результатов «No test results yet.»; во время запуска — спиннер,
   `passed/totalWillBeRun` живых запусков и время с начала старейшего, перерисовка раз в 200 мс
-  (`SUMMARY_RENDER_INTERVAL`); после — иконка доминирующего состояния последнего запуска его цветом, счёт,
-  длительность и `↻` справа (`testing.reRunLastRun`).
+  (`SUMMARY_RENDER_INTERVAL`); после — иконка доминирующего состояния последнего запуска его цветом (тусклым `*.retired`, если в запуске
+  есть устаревший тест — отступление: сводка эталона не тускнеет), счёт, длительность и `↻` справа (`testing.reRunLastRun`).
   Фильтр — `common/testExplorerFilter.ts` (`setText` + `TestsFilter` эталона): термы через запятую,
   подстрока подписи теста или предка, `!` исключает, `@ctrlId:tag` — тег, `@failed` — упавшие (вычисленное
   состояние), `@executed` — с результатом; всё — И. Совпадение раскрывает дерево до себя. ArrowDown из
@@ -575,7 +575,9 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   умолчанию — так у эталона в storage: строка в одном файле, иначе `sortText ?? label`), «Sort by Status»,
   «Sort by Duration» в «⋯» (группа `sortBy`, ключ `testing.explorerViewSorting`, выбор — в state воркспейса).
   Строка: иконка состояния `testingStatesToIcons` своим цветом `testing.icon*` (`testingColors.ts`),
-  Running — спиннер; подпись, приглушённое `description: длительность` (`formatDuration`). Состояние —
+  Running — спиннер; результат, помеченный `TestController.invalidateTestResults` (`ITestResultItem.retired`), —
+  цветом `testing.icon*.retired` (`stateIconColor`), пока у теста нет нового; пометка — своя у каждого теста, детей
+  не поднимает, в меню строки это ключ `testResultOutdated`; подпись, приглушённое `description: длительность` (`formatDuration`). Состояние —
   последний результат теста из `TestResultService.getStateById`, у родителя поднятое детьми по
   `statePriority`; длительность родителя — сумма детей. После запуска предки упавших раскрываются;
   `testing.followRunningTest` ведёт курсор за запущенным тестом (до ближайшего показанного предка, а с
@@ -655,7 +657,7 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   У сообщения — Go to Error (`debug-stackframe`, есть `location`: файл на начале диапазона, клавиатура — в
   редактор) и пункты расширений `testing/message/context` (группа `inline` — глифы, прочие — контекстное
   меню). Ключи меню сообщения (`testMessageMenu.ts`): `testMessage` (`contextValue`), `testResultOutdated`
-  (всегда `false` — результаты не устаревают), `testId`, `controllerId` и семейство `resource*` по месту
+  (результат теста устарел; кнопки показанного сообщения следят за ним вживую), `testId`, `controllerId` и семейство `resource*` по месту
   сообщения, иначе по `uri` теста (эталон видит активный редактор — при peek это файл сообщения). Аргумент
   команды — `IWireTestMessageArg` (`{ $testMessageTestId, message }`), хост расширений превращает его в
   `{ test, message }` (`TestMessageMenuArgs` эталона; второго аргумента-задачи эталона нет).
@@ -694,6 +696,7 @@ false`, настройки редактора — `editorConfiguration.apply`); 
 ### Тесты в редакторе
 
 `contrib/testing/browser/testingDecorations.ts` — глифы поля (run, состояние) и пункты тестов в меню строки.
+Глиф состояния тускнеет (`*.retired`), если устарел результат хоть одного теста строки, как в эталоне.
 Левый клик — по `testing.defaultGutterClickAction`: `run` — Run-профиль, `debug` — Debug, `runWithCoverage` — Run
 (coverage нет), `contextMenu` — меню строки (выделение не трогает); Alt+клик — другое из Run/Debug
 (`RunTestDecoration.click` эталона). Отдельного меню глифа нет, как в эталоне: правый клик по глифу или по номеру его

@@ -1196,7 +1196,9 @@
   запуска, после отмены — только сам обработчик. Отчёты — notify: `startedTestRunTask`/`finishedTestRunTask`,
   `addTestsToRun` (цепочка от известного предка или корня, как `ensureTestIsKnown`), `updateTestStateInRun`
   (`TestResultState` эталона), `appendTestMessagesInRun` (markdown — текстом, локация теста по умолчанию),
-  `appendOutputToRun`. Отмена: токен запроса и `testing.cancelExtensionTestRun {runId?, taskId?}` (одна
+  `appendOutputToRun`. `invalidateTestResults` — notify `testing.markTestRetired {testIds}`
+  (`$markTestRetired`): `LiveTestResult.markRetired` помечает тесты и их потомков во всех запусках; без аргумента
+  уходит корень контроллера — эталон в этом случае гасит тесты всех контроллеров, вопреки своему d.ts. Отмена: токен запроса и `testing.cancelExtensionTestRun {runId?, taskId?}` (одна
   функция на спавн, ядро шлёт её раз на субпроцесс); через `RUN_CANCEL_DEADLINE = 10 с` трекер сам
   завершает `TestRun`, повторная отмена — сразу. `createTestRun` без запроса ядра — запуск расширения:
   `startedExtensionTestRun` → `finishedExtensionTestRun` с концом последнего `TestRun`. Хост:

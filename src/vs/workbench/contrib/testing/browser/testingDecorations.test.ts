@@ -391,6 +391,30 @@ describe("TestingDecorations", () => {
         expect(open.fg(1, 2)).toBe(THEME.getColor("testing.iconPassed"));
     });
 
+    it("[api:TestController.invalidateTestResults] an outdated test dims its line's glyph, also one of several on the line; other lines stay", async () => {
+        const s = setup();
+        const open = s.show(s.openEditor());
+        s.publishTests();
+        await runAndFail(s, open);
+        // Tests without a result: a second one on the line of `adds` and one on a line of its own.
+        s.explorer.tests.publishDiff([
+            add(item([...SUITE, "twin"], 2), NotExpandable),
+            add(item([...SUITE, "alone"], 3), NotExpandable),
+        ]);
+        await vi.waitFor(() => {
+            expect(open.gutter(3)).toBe(` ${RUN} 4   `);
+        });
+        expect(open.fg(1, 2)).toBe(THEME.getColor("testing.iconPassed"));
+
+        s.explorer.adapter.markTestRetired([testId(...ADDS)]);
+        await vi.waitFor(() => {
+            expect(open.fg(1, 2)).toBe(THEME.getColor("testing.iconPassed.retired"));
+        });
+        expect(open.gutter(2)).toBe(` ${PASS} 3   `);
+        expect(open.fg(1, 1)).toBe(THEME.getColor("testing.iconFailed"));
+        expect(open.fg(1, 4)).toBe(THEME.getColor("testing.iconFailed"));
+    });
+
     it("a running test spins with the progress clock", async () => {
         const s = setup();
         const open = s.show(s.openEditor());

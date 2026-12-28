@@ -17,8 +17,7 @@ export function testMessageMenuKeys(subject: TestMessageSubject, capabilities: n
     return {
         ...getTestItemContextOverlay(subject.test, capabilities),
         testMessage: message.contextValue ?? "",
-        // Upstream retires a result when its test changes; ours are not retired.
-        testResultOutdated: false,
+        testResultOutdated: subject.test.retired,
         ...(where === undefined ? {} : resourceContextKeysOf(Uri.parse(where))),
     };
 }

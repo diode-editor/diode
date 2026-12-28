@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1569 |
+| ok | 1570 |
 | A | 4 |
-| B | 74 |
+| B | 73 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 321 |
+| test | 322 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2112,7 +2112,7 @@ Proposed API or a false hit: class X when real.
 | `TestController.createTestRun` | ok |  | 0 | 0 |  |
 | `TestController.dispose` | ok |  | 0 | 0 |  |
 | `TestController.id` | ok |  | 0 | 0 |  |
-| `TestController.invalidateTestResults` | B |  | 0 | 0 |  |
+| `TestController.invalidateTestResults` | ok | yes | 0 | 0 |  |
 | `TestController.items` | ok |  | 0 | 0 |  |
 | `TestController.label` | ok |  | 0 | 0 |  |
 | `TestController.refreshHandler` | ok |  | 0 | 0 |  |

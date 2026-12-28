@@ -49,6 +49,12 @@ function assertTestItem(test: vscode.TestItem): asserts test is TestItemImpl {
     }
 }
 
+/** The full id of an item the extension passed; not one of `createTestItem`'s is an error. */
+export function testIdOfItem(test: vscode.TestItem, controllerId: string): string {
+    assertTestItem(test);
+    return fullTestId(test, controllerId);
+}
+
 function locationFrom(location: vscode.Location | undefined): IWireTestLocation | undefined {
     const range = rangeFrom(location?.range);
     // Stryker disable next-line ConditionalExpression: equivalent — rangeFrom(undefined) is null, a missing location takes the same branch
@@ -332,15 +338,11 @@ export class TestRunCoordinator {
 
         const runId = generateUuid();
         const { controllerId, root } = controller;
-        const idOf = (test: vscode.TestItem): string => {
-            assertTestItem(test);
-            return fullTestId(test, controllerId);
-        };
         this.rpc.notify("testing.startedExtensionTestRun", {
             runId,
             controllerId,
-            include: request.include?.map(idOf) ?? [root.id],
-            exclude: request.exclude?.map(idOf) ?? [],
+            include: request.include?.map((test) => testIdOfItem(test, controllerId)) ?? [root.id],
+            exclude: request.exclude?.map((test) => testIdOfItem(test, controllerId)) ?? [],
             profileId,
             preserveFocus: request.preserveFocus,
             persist,
