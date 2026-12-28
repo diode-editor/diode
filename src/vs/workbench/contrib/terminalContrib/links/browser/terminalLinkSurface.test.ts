@@ -82,12 +82,12 @@ describe("TerminalLinkSurface", () => {
         };
         // The link takes both rows of the grid.
         await feed(session, link);
-        surface.sendMouse(mouse(9, 0));
+        surface.sendMouse(mouse(8, 0));
         await settle(5);
         expect(hovered()).toBeUndefined();
-        await click([9, 0]);
-        await click([0, 0], [9, 0]);
-        await click([9, 0], [0, 0]);
+        await click([8, 0]);
+        await click([0, 0], [8, 0]);
+        await click([8, 0], [0, 0]);
         await click([7, 1]);
         expect(opened).toHaveLength(0);
         await click([3, 1]);

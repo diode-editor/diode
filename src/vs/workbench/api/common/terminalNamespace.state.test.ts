@@ -160,4 +160,24 @@ describe("[api:Pseudoterminal.onDidOverrideDimensions] a pty asks for its own gr
             { terminal: { extHostId: 1 }, cols: 40, rows: 10 },
         ]);
     });
+
+    it("undefined does not throw into an extension's own event implementation", () => {
+        const { ns, stub, sent } = setup();
+        const listeners: ((dimensions: vscode.TerminalDimensions | undefined) => unknown)[] = [];
+        const pty: vscode.Pseudoterminal = {
+            onDidWrite: new EventEmitter<string>().event,
+            onDidOverrideDimensions: (listener) => {
+                listeners.push(listener);
+                return { dispose: () => undefined };
+            },
+            open: () => undefined,
+            close: () => undefined,
+        };
+        ns.createTerminal({ name: "game", pty });
+        stub.fire("terminal.opened", { id: 1, extHostId: 1, name: "game", launch: {} });
+        stub.fire("terminal.pty.start", { id: 1, cols: 80, rows: 24 });
+        expect(listeners).toHaveLength(1);
+        listeners[0](undefined);
+        expect(sent("terminal.pty.overrideDimensions")).toStrictEqual([]);
+    });
 });

@@ -375,6 +375,8 @@ describe("TerminalSelectionSurface", () => {
 
         drag([5, 6]);
         drag([15, 0]);
+        // Below the grid is its last cell.
+        drag([5, 6], [9, 1]);
         expect(surface.hasSelection).toBe(false);
 
         drag([5, 6], [1, 1]);
