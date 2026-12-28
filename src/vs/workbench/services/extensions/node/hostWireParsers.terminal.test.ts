@@ -85,6 +85,20 @@ describe("parseWireTerminalCreate", () => {
     });
 });
 
+describe("parseWireTerminalCreate — icon and color", () => {
+    it.each([{ extHostId: 1 }, { extHostId: 1, pty: true }])("strings pass, garbage is dropped: %o", (base) => {
+        const parse = (look: object): unknown => parseWireTerminalCreate({ ...base, ...look });
+        expect(parse({ icon: { id: "beaker", color: "terminal.ansiRed" }, color: "terminal.ansiGreen" })).toStrictEqual(
+            { ...base, icon: { id: "beaker", color: "terminal.ansiRed" }, color: "terminal.ansiGreen" },
+        );
+        expect(parse({ icon: { id: "tools", color: 1 } })).toStrictEqual({
+            ...base,
+            icon: { id: "tools", color: undefined },
+        });
+        expect(parse({ icon: "tools", color: { id: "terminal.ansiRed" } })).toStrictEqual(base);
+    });
+});
+
 describe("parseWireTerminalCreate — pty", () => {
     it("pty: only tag and name, shell options are dropped", () => {
         expect(

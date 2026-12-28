@@ -905,8 +905,9 @@
   отключение и удаление расширения перезагружают окно, так что форматы живут столько же. Потребитель один —
   `EditorService.displayName`: текстовая вкладка без своей метки (`labelOverride`) берёт имя из сервиса. Отсюда
   же имя берут полоса вкладок, Ctrl+Tab, Open Editors, quick open открытых редакторов и `Tab.label` в
-  `window.tabGroups` — у эталона все они зовут `EditorInput.getName()`. Иконка вкладки — по `pane.label`, то есть
-  по имени файла: `a.ts (1a2b3c4)` остаётся TypeScript. Заголовок окна, breadcrumbs, история quick open и
+  `window.tabGroups` — у эталона все они зовут `EditorInput.getName()`. Иконка вкладки (`editorPaneIcon`, общий у тех же
+  мест, кроме `Tab.label`) — своя у панели (`IEditorPane.icon`, `EditorInput.getIcon` эталона; есть у терминала), иначе по
+  `pane.label`, то есть по имени файла: `a.ts (1a2b3c4)` остаётся TypeScript. Заголовок окна, breadcrumbs, история quick open и
   `resourceUri` в `showQuickPick` сервис не зовут ([TODO](../TODO/Extensions.md)). Стоковая приёмка — GitLens
   ([StockExtensions.md](StockExtensions.md)).
 - **`workspace.fs` на схеме провайдера (#1406):** все девять методов идут провайдеру прямо в

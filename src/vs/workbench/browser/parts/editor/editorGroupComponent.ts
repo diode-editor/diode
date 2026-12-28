@@ -19,6 +19,7 @@ import { Component } from "../../component.ts";
 import { FrameElement } from "../frameElement.ts";
 
 import type { EditorDecorations } from "./editorDecorations.ts";
+import { editorPaneIcon } from "./editorPaneIcon.ts";
 import { EditorTitleActions, type IEditorTitleActionsServices } from "./editorTitleActions.ts";
 import { EditorTitleActionsBox } from "./editorTitleActionsBox.ts";
 import { computeTabLabels } from "./tabLabels.ts";
@@ -187,13 +188,12 @@ export class EditorGroupComponent extends Component {
         const editors = this.group.getPanes();
         const labels = computeTabLabels(editors, (editor) => this.editorService.displayName(editor));
         const tabs: TabInfo[] = editors.map((editor, i) => {
-            // By the resource's own name: a formatted `a.ts (1a2b3c4)` is still a TypeScript file.
-            const fi = this.icons.fileIcon(editor.label);
+            const icon = editorPaneIcon(editor, this.icons);
             return {
                 label: labels[i],
                 // An empty icon drops the column and its gap.
-                icon: fi?.icon ?? "",
-                iconColor: fi?.color ?? 0,
+                icon: icon?.icon ?? "",
+                iconColor: icon?.color,
                 isModified: editor.isModified,
                 isReadOnly: editor.readOnly,
                 isDeleted: editor.isOrphaned === true,

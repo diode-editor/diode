@@ -250,7 +250,7 @@ describe("EditorGroupComponent", () => {
 
             await set(false);
             // No icon at all, not a blank cell: the strip drops the column together with its gap.
-            expect(setTabs.mock.lastCall?.[0][0]).toMatchObject({ label: "a.ts", icon: "", iconColor: 0 });
+            expect(setTabs.mock.lastCall?.[0][0]).toMatchObject({ label: "a.ts", icon: "", iconColor: undefined });
 
             await set(true);
             expect(setTabs.mock.lastCall?.[0][0]).toMatchObject({ icon: tsIcon.icon, iconColor: tsIcon.color });

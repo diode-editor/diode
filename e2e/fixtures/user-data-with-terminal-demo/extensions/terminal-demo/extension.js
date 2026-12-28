@@ -74,6 +74,21 @@ exports.activate = function activate(context) {
             };
             vscode.window.createTerminal({ name: "Pty Initial", pty }).show();
         }),
+        // The color of a shell's icon and a colored `ThemeIcon` of a pty.
+        vscode.commands.registerCommand("terminalDemo.icons", () => {
+            vscode.window.createTerminal({
+                name: "REPL",
+                pty: createLogPty(vscode),
+                iconPath: new vscode.ThemeIcon("beaker", new vscode.ThemeColor("terminal.ansiRed")),
+            });
+            vscode.window
+                .createTerminal({
+                    name: "Build",
+                    iconPath: new vscode.ThemeIcon("tools"),
+                    color: new vscode.ThemeColor("terminal.ansiGreen"),
+                })
+                .show();
+        }),
         vscode.commands.registerCommand("terminalDemo.log", () => {
             const log = getLogTerminal(vscode);
             log.sendText("\u001b[32mlog: build started\u001b[0m");

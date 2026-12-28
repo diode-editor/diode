@@ -4,10 +4,11 @@ import type { TerminalViewElement } from "@tuidom/elements/terminal/terminalView
 import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
-import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
+import type { IEditorPane, IEditorPaneIcon } from "../../../browser/parts/editor/iEditorPane.ts";
 
 import type { ITerminalColors } from "./terminalColorsService.ts";
 import { applyTerminalColors } from "./terminalColorsService.ts";
+import { terminalIcon, terminalIconColor } from "./terminalIcon.ts";
 import type { ITerminalInstance } from "./terminalService.ts";
 
 export const TERMINAL_EDITOR_SCHEME = "vscode-terminal";
@@ -31,6 +32,7 @@ export class TerminalEditorPane extends Disposable implements IEditorPane {
     // Upstream's terminal tab has no lock: its input's `Readonly` is about text commands.
     public readonly readOnly = false;
     public readonly editorId = TERMINAL_EDITOR_ID;
+    public readonly icon: IEditorPaneIcon;
 
     private readonly widget: TerminalViewElement;
     private readonly onDidChangeStateEmitter = this.register(new Emitter<void>());
@@ -44,6 +46,7 @@ export class TerminalEditorPane extends Disposable implements IEditorPane {
     ) {
         super();
         this.uri = terminalEditorUri(instance.id);
+        this.icon = { glyph: terminalIcon(instance), color: terminalIconColor(instance) };
         this.widget = widget;
         // No dots in the id — `#terminalEditor-3` works as an inspector selector.
         this.widget.id = `terminalEditor-${String(instance.id)}`;

@@ -8,6 +8,7 @@ import {
     ProductIconServiceDIToken,
 } from "../../../../platform/theme/common/productIconService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import { editorPaneIcon } from "../../../browser/parts/editor/editorPaneIcon.ts";
 import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
 import { BASENAME_BONUS } from "../../../services/search/common/fileSearch.ts";
 import type { IQuickAccessProvider, QuickAccessItem } from "../common/iQuickAccessProvider.ts";
@@ -101,7 +102,7 @@ export class OpenEditorsQuickAccessProvider implements IQuickAccessProvider {
             searchTextOf(entry).length - entry.label.length,
         );
         return {
-            icon: this.icons.fileIcon(entry.pane.label)?.icon,
+            icon: editorPaneIcon(entry.pane, this.icons)?.icon,
             label: entry.label,
             description: entry.description,
             hint: entry.pane.isModified ? MODIFIED_MARKER : undefined,

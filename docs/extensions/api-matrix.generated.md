@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1573 |
+| ok | 1577 |
 | A | 4 |
-| B | 70 |
+| B | 66 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 333 |
+| test | 337 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1046,8 +1046,8 @@ Proposed API or a false hit: class X when real.
 | `extensions.all` | ok |  | 37 | 418,177,928 | redhat.vscode-yaml, tamasfe.even-better-toml, yzhang.markdown-all-in-one |
 | `extensions.getExtension` | ok |  | 123 | 1,123,178,264 | redhat.vscode-yaml, svelte.svelte-vscode, vscjava.vscode-maven |
 | `extensions.onDidChange` | ok |  | 30 | 440,240,214 | redhat.vscode-yaml, yzhang.markdown-all-in-one |
-| `ExtensionTerminalOptions.color` | B |  | 0 | 0 |  |
-| `ExtensionTerminalOptions.iconPath` | B |  | 0 | 0 |  |
+| `ExtensionTerminalOptions.color` | ok | yes | 0 | 0 |  |
+| `ExtensionTerminalOptions.iconPath` | ok | yes | 0 | 0 |  |
 | `ExtensionTerminalOptions.isTransient` | ok |  | 0 | 0 |  |
 | `ExtensionTerminalOptions.location` | ok |  | 0 | 0 |  |
 | `ExtensionTerminalOptions.name` | ok |  | 0 | 0 |  |
@@ -2067,11 +2067,11 @@ Proposed API or a false hit: class X when real.
 | `TerminalLocation` | ok |  | 0 | 0 |  |
 | `TerminalLocation.Editor` | ok |  | 2 | 1,963,283 |  |
 | `TerminalLocation.Panel` | ok |  | 3 | 21,494,121 |  |
-| `TerminalOptions.color` | B |  | 0 | 0 |  |
+| `TerminalOptions.color` | ok | yes | 0 | 0 |  |
 | `TerminalOptions.cwd` | ok |  | 0 | 0 |  |
 | `TerminalOptions.env` | ok |  | 0 | 0 |  |
 | `TerminalOptions.hideFromUser` | ok |  | 0 | 0 |  |
-| `TerminalOptions.iconPath` | B |  | 0 | 0 |  |
+| `TerminalOptions.iconPath` | ok | yes | 0 | 0 |  |
 | `TerminalOptions.isTransient` | ok |  | 0 | 0 |  |
 | `TerminalOptions.location` | ok |  | 0 | 0 |  |
 | `TerminalOptions.message` | ok |  | 0 | 0 |  |

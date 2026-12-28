@@ -26,6 +26,7 @@ import {
     TerminalSessionFactoryDIToken,
 } from "../common/terminalSessionFactory.ts";
 
+import type { ITerminalAppearance } from "./terminalIcon.ts";
 import { type TerminalNewDropdown, TerminalNewDropdownDIToken } from "./terminalNewDropdown.ts";
 
 export const TERMINAL_VIEW_ID = "terminal";
@@ -54,7 +55,7 @@ export interface ITerminalLaunchInfo {
 /** The TERMINAL view tab list and the active instance are panel-only; `TerminalEditorService` owns editor ones. */
 export type TerminalTarget = "panel" | "editor";
 
-export interface ITerminalInstance {
+export interface ITerminalInstance extends ITerminalAppearance {
     readonly id: number;
     readonly target: TerminalTarget;
     /**
@@ -95,7 +96,7 @@ export interface IDisposedTerminalInstance extends ITerminalInstance {
     readonly exitReason: TerminalExitReason;
 }
 
-export interface ITerminalCreateOptions {
+export interface ITerminalCreateOptions extends ITerminalAppearance {
     readonly name?: string;
     readonly shellPath?: string;
     readonly shellArgs?: readonly string[];
@@ -130,7 +131,7 @@ export type TerminalWaitOnExit = boolean | string | ((exitCode: number) => strin
 
 export interface ITerminalRelaunchInstanceOptions extends Omit<
     ITerminalCreateOptions,
-    "session" | "hideFromUser" | "target"
+    "session" | "hideFromUser" | "target" | keyof ITerminalAppearance
 > {
     readonly clear?: boolean;
 }
@@ -332,6 +333,8 @@ export class TerminalService extends Disposable implements IContextKeyContributo
             id,
             target: options.target ?? "panel",
             title: titleOf(options, session),
+            icon: options.icon,
+            color: options.color,
             session,
             processId: session.pid,
             launch: launchInfo(options, session, cwd, hideFromUser),

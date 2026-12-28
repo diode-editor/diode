@@ -17,6 +17,7 @@ import type { IEditorService } from "../../../services/editor/common/editorServi
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import { Component } from "../../component.ts";
 
+import { editorPaneIcon } from "./editorPaneIcon.ts";
 import { computeTabLabels } from "./tabLabels.ts";
 import { TabSwitcherElement, type TabSwitcherItem } from "./tabSwitcherElement.ts";
 
@@ -99,10 +100,10 @@ export class TabSwitcherComponent extends Component implements IContextKeyContri
     private show(state: MruCycleState): void {
         const labels = computeTabLabels(state.panes, (pane) => this.editorService.displayName(pane));
         const items: TabSwitcherItem[] = state.panes.map((pane, index) => {
-            const fi = this.icons.fileIcon(pane.label);
+            const icon = editorPaneIcon(pane, this.icons);
             return {
-                icon: fi?.icon,
-                iconColor: fi?.color,
+                icon: icon?.icon,
+                iconColor: icon?.color,
                 label: labels[index],
                 isModified: pane.isModified,
             };

@@ -5,7 +5,7 @@ import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerEl
 import type { ITreeDataProvider, ITreeItem, ITreeLabelHighlight } from "@tuidom/elements/tree/iTreeDataProvider";
 import { type TreeIndentGuides, TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
-import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
+import { knownCodicon } from "../../../base/common/codicons.ts";
 import { Emitter, type Event } from "../../../base/common/event.ts";
 import { DisposableStore, type IDisposable } from "../../../base/common/lifecycle.ts";
 import { Uri } from "../../../base/common/uri.ts";
@@ -600,9 +600,8 @@ function iconOf(item: IWireTreeItem, host: IExtensionTreeViewHost): IRowIcon | n
         return fileIcon === undefined ? null : { glyph: fileIcon.icon, color: fileIcon.color };
     }
     if (themeIcon === undefined) return null;
-    // `hasOwn`: `toString` is no codicon. A name missing from the Unicode set is `""`, and the tree draws
-    // an empty icon as none.
-    const glyph = Object.hasOwn(CODICON_GLYPHS, themeIcon.id) ? host.icons.codicon(themeIcon.id) : "";
+    // A name unknown or missing from the Unicode set is `""`, and the tree draws an empty icon as none.
+    const glyph = host.icons.glyph(knownCodicon(themeIcon.id) ?? "");
     const color = themeIcon.color;
     // Stryker disable next-line ConditionalExpression: equivalent — no theme has an `undefined` token, the row is uncolored either way
     return { glyph, color: color !== undefined && host.hasColor(color) ? color : undefined };

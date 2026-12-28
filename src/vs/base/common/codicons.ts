@@ -17,6 +17,13 @@ export function codicon(name: string): IProductIcon {
     return { nerdFont: CODICON_GLYPHS[name] ?? "", unicode: CODICON_UNICODE[name] ?? "" };
 }
 
+/** A `ThemeIcon` id: `undefined` for an unknown one; the modifier (`sync~spin`) isn't rendered. */
+export function knownCodicon(id: string): IProductIcon | undefined {
+    const [name] = id.split("~", 1);
+    // `hasOwn`: `constructor` is no codicon.
+    return Object.hasOwn(CODICON_GLYPHS, name) ? codicon(name) : undefined;
+}
+
 export function iconGlyph(icon: IProductIcon, nerdFont: boolean): string {
     return nerdFont ? icon.nerdFont : icon.unicode;
 }
@@ -30,8 +37,7 @@ const THEME_ICON = /^\$\(([a-z0-9-]+)(?:~[a-z0-9-]+)?\)$/u;
  */
 export function codiconFromString(icon: unknown): IProductIcon | undefined {
     const match = typeof icon === "string" ? THEME_ICON.exec(icon) : null;
-    // `hasOwn`: `constructor` is no codicon.
-    return match !== null && Object.hasOwn(CODICON_GLYPHS, match[1]) ? codicon(match[1]) : undefined;
+    return match === null ? undefined : knownCodicon(match[1]);
 }
 
 /** `$(name)`, `$(name~modifier)` or escaped `\$(name)`; mirrors upstream's `renderLabelWithIcons`. */

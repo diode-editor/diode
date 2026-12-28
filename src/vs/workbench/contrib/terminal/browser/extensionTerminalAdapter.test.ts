@@ -103,6 +103,15 @@ describe("ExtensionTerminalAdapter", () => {
         h.service.dispose();
     });
 
+    it("[api:ExtensionTerminalOptions.iconPath] [api:ExtensionTerminalOptions.color] a shell and a pty terminal keep their icon and color", () => {
+        const h = setup();
+        const look = { icon: { id: "beaker", color: "terminal.ansiRed" }, color: "terminal.ansiGreen" };
+        h.adapter.create({ extHostId: 1, ...look });
+        h.adapter.create({ extHostId: 2, pty: true, name: "p", ...look });
+        expect(h.service.getInstances()).toMatchObject([look, look]);
+        h.service.dispose();
+    });
+
     it("opened: own tag and launch for an extension terminal; the user's shell has no tag", () => {
         const h = setup();
         h.service.setWorkingDirectory("/ws");
