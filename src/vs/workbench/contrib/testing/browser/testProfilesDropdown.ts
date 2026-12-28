@@ -25,15 +25,21 @@ export interface ITestProfilesDropdownServices {
 
 /**
  * Upstream `getTestConfigGroupActions` and `getRunGroupDropdown`: the profiles of the button's group under their
- * controllers' names, then Select Default Profile and Configure Test Profiles. Empty with fewer than two profiles: a
+ * controllers' names, then Select Default Profile and Configure Test Profiles. None with fewer than two profiles: a
  * plain button. Not here: `testing/profiles/context` items (we have no such menu).
  */
 export function testProfilesDropdown(
     commandId: string,
+    services: ITestProfilesDropdownServices,
+): (() => MenuEntry[]) | undefined {
+    const group = services.profiles.getGroupsWithChoice().find((candidate) => GROUP_COMMANDS[candidate] === commandId);
+    return group === undefined ? undefined : () => profilesMenu(group, services);
+}
+
+function profilesMenu(
+    group: OfferedTestRunGroup,
     { tests, profiles, commands, runWith }: ITestProfilesDropdownServices,
 ): MenuEntry[] {
-    const group = profiles.getGroupsWithChoice().find((candidate) => GROUP_COMMANDS[candidate] === commandId);
-    if (group === undefined) return [];
     const controllers = tests.testControllers
         .map(({ id, label }) => ({
             label,

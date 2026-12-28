@@ -650,6 +650,18 @@
             "git.clean"
         ]
     },
+    "TerminalNewDropdownContext": {
+        "1_create": [
+            "workbench.action.terminal.new"
+        ],
+        "3_configure": [
+            "workbench.action.terminal.openSettings"
+        ],
+        "4_tasks": [
+            "workbench.action.tasks.runTask",
+            "workbench.action.tasks.configureTaskRunner"
+        ]
+    },
     "TerminalTabContext": {
         "1_create": [
             "workbench.action.terminal.moveToEditor"

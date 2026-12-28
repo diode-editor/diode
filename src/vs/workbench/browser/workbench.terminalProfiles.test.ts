@@ -180,4 +180,76 @@ describe("Workbench — Create New Terminal (With Profile)", () => {
         expect(terminal.getInstances()).toStrictEqual([]);
         expect(h.container.get(PanelServiceDIToken).getActiveViewId()).not.toBe(TERMINAL_VIEW_ID);
     });
+
+    describe("with an argument", () => {
+        const DEBUG_CONFIG = { extensionIdentifier: JS_DEBUG, id: DEBUG_TERMINAL };
+        const run = (arg: unknown): Promise<unknown> => Promise.resolve(h.commands.execute(NEW_WITH_PROFILE, arg));
+        const panelTitles = (): string[] => terminal.getInstances().map((instance) => instance.title);
+        const editorTitles = (): string[] => terminal.getEditorInstances().map((instance) => instance.title);
+
+        it.each([
+            { defaultLocation: "view", location: undefined, opens: "panel" },
+            { defaultLocation: "view", location: "editor", opens: "editor" },
+            { defaultLocation: "editor", location: undefined, opens: "editor" },
+            { defaultLocation: "editor", location: "view", opens: "panel" },
+            // The values of `vscode.TerminalLocation`.
+            { defaultLocation: "view", location: 2, opens: "editor" },
+            { defaultLocation: "editor", location: 1, opens: "panel" },
+            // Upstream leaves the default for anything else.
+            { defaultLocation: "view", location: "window", opens: "panel" },
+        ])(
+            "the default shell by name and an extension's profile: $location with the default $defaultLocation is the $opens",
+            async ({ defaultLocation, location, opens }) => {
+                boot({ "terminal.integrated.defaultLocation": defaultLocation });
+                await run({ profileName: "bash", location });
+                expect(screen()).not.toContain("Select the terminal profile to create");
+                expect({ panel: panelTitles(), editor: editorTitles() }).toStrictEqual(
+                    opens === "panel" ? { panel: ["bash"], editor: [] } : { panel: [], editor: ["bash"] },
+                );
+                await run({ config: DEBUG_CONFIG, location });
+                expect(targets).toStrictEqual([opens]);
+                // The tab is cut off at this width.
+                expect(screen()).toContain("JavaScript Debug");
+                expect(h.testApp.focusedElement).toBeInstanceOf(TerminalViewElement);
+                expect(h.container.get(PanelServiceDIToken).getActiveViewId() === TERMINAL_VIEW_ID).toBe(
+                    opens === "panel",
+                );
+            },
+        );
+
+        // Upstream looks among the available profiles only, and an extension's is not one of them.
+        it.each(["nope", "JavaScript Debug Terminal"])(
+            "an unknown name %j is upstream's error",
+            async (profileName) => {
+                boot();
+                await run({ profileName });
+                expect(h.container.get(NotificationServiceDIToken).passive()).toMatchObject([
+                    { severity: "error", message: `Could not find terminal profile "${profileName}"` },
+                ]);
+                expect(screen()).toContain("Could not find terminal profile");
+                expect(panelTitles()).toStrictEqual([]);
+            },
+        );
+
+        it("an extension's profile without a provider is an error notification", async () => {
+            boot();
+            await run({ config: { extensionIdentifier: "test.other", id: "unanswered" } });
+            expect(h.container.get(NotificationServiceDIToken).passive()).toMatchObject([
+                { severity: "error", message: 'No terminal profile provider registered for id "unanswered"' },
+            ]);
+            expect(h.container.get(PanelServiceDIToken).getActiveViewId()).not.toBe(TERMINAL_VIEW_ID);
+        });
+
+        it.each([{}, { config: { id: DEBUG_TERMINAL } }, { config: { extensionIdentifier: JS_DEBUG } }, null])(
+            "%j names no profile: the picker asks",
+            async (arg) => {
+                boot();
+                const done = run(arg);
+                expect(screen()).toContain("Select the terminal profile to create");
+                h.testApp.sendKey("Escape");
+                await done;
+                expect(panelTitles()).toStrictEqual([]);
+            },
+        );
+    });
 });

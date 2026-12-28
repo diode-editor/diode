@@ -277,8 +277,18 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
   `ExtensionTerminalAdapter` ([../Extensions.md](../Extensions.md)).
 - **Профили** — только шелл по умолчанию и профили расширений (`contributes.terminal.profiles`):
   **Terminal: Create New Terminal (With Profile)** (`newWithProfile`), реестр — `TerminalProfileService`
-  ([../Extensions.md](../Extensions.md)). Не поддержаны `terminal.integrated.profiles.*`/`defaultProfile.*`,
-  профили в выпадашке «+» и в меню пустого места списка вкладок.
+  ([../Extensions.md](../Extensions.md)). Аргументы `newWithProfile` — как у эталона: `{ profileName, location? }`
+  (`view`/`editor`; имя ищется только среди своих профилей — у нас это `basename` шелла; чужое — тост
+  `Could not find terminal profile "…"`, до вопроса о папке) и `{ config: { extensionIdentifier, id }, location? }` —
+  профиль расширения без пикера. Не поддержаны `terminal.integrated.profiles.*`/`defaultProfile.*` и профили в меню
+  пустого места списка вкладок.
+- **Стрелка у «+»** (`terminalNewDropdown.ts`, `getTerminalActionBarArgs` эталона) — через
+  `IViewDescriptor.titleActionDropdown`: New Terminal, профили AI-расширений отдельной группой (как в эталоне), шелл с
+  «(Default)» и остальные профили в порядке расширений, затем пункты `MenuId.TerminalNewDropdownContext` (Configure
+  Terminal Settings, Run Task..., Configure Tasks...). Состав читается при каждом открытии. Пункт профиля зовёт
+  `newWithProfile` с аргументом, место — `terminal.integrated.defaultLocation`. Отступления: Configure Terminal Settings
+  открывает `settings.json` (редактора настроек с фильтром `@feature:terminal` нет); нет New Terminal Window, Split
+  Terminal, Split Terminal with Profile и Select Default Profile — нет самих возможностей.
 - **Папка нового терминала** — `inPickedFolder` (`terminalActions.ts`, `pickTerminalCwd` эталона): в окне с несколькими
   папками Create New Terminal, `+` и `newWithProfile` (до выбора профиля) сперва спрашивают папку, Escape ничего не
   создаёт. Профилю расширения она едет как `cwd` в `terminal.createContributedProfile` и действует, если своего `cwd` у

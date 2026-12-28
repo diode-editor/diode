@@ -26,6 +26,8 @@ import {
     TerminalSessionFactoryDIToken,
 } from "../common/terminalSessionFactory.ts";
 
+import { type TerminalNewDropdown, TerminalNewDropdownDIToken } from "./terminalNewDropdown.ts";
+
 export const TERMINAL_VIEW_ID = "terminal";
 
 /** Upstream `runCommand`: the pause after the Ctrl+C that clears the prompt. */
@@ -163,6 +165,7 @@ export class TerminalService extends Disposable implements IContextKeyContributo
         ViewsServiceDIToken,
         IConfigurationServiceDIToken,
         TerminalSessionFactoryDIToken,
+        TerminalNewDropdownDIToken,
     ] as const;
 
     private instances: TerminalInstanceRecord[] = [];
@@ -197,6 +200,7 @@ export class TerminalService extends Disposable implements IContextKeyContributo
         private readonly viewsService: ViewsService,
         private readonly configuration: IConfigurationService,
         private readonly factory: TerminalSessionFactory,
+        newDropdown?: TerminalNewDropdown,
     ) {
         super();
         // Without a body the view draws a hint; the shell spawns on activation.
@@ -209,6 +213,7 @@ export class TerminalService extends Disposable implements IContextKeyContributo
             order: 10,
             body: null,
             placeholder: "No active terminal.",
+            titleActionDropdown: (commandId) => newDropdown?.forCommand(commandId),
             focus: () => {
                 this.ensureAndFocus();
             },

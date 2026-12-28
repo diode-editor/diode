@@ -363,6 +363,7 @@
     "workbench.action.terminal.toggleTerminal",
     "workbench.action.terminal.new",
     "workbench.action.terminal.newWithProfile",
+    "workbench.action.terminal.openSettings",
     "workbench.action.createTerminalEditor",
     "workbench.action.createTerminalEditorSide",
     "workbench.action.terminal.moveToEditor",

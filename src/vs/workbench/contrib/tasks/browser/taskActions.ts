@@ -60,7 +60,10 @@ export async function runTaskCommand(accessor: ServiceAccessor, arg?: unknown): 
 export const runTaskAction: CommandAction = {
     id: "workbench.action.tasks.runTask",
     title: "Tasks: Run Task",
-    menus: [{ menuId: MenuId.MenubarTerminalMenu, group: TERMINAL_MENU_RUN_GROUP, order: 1, title: "Run Task..." }],
+    menus: [
+        { menuId: MenuId.MenubarTerminalMenu, group: TERMINAL_MENU_RUN_GROUP, order: 1, title: "Run Task..." },
+        { menuId: MenuId.TerminalNewDropdownContext, group: "4_tasks", order: 1, title: "Run Task..." },
+    ],
     run(accessor, arg) {
         return runTaskCommand(accessor, arg);
     },
@@ -177,6 +180,7 @@ export const configureTaskAction: CommandAction = {
             order: 1,
             title: "Configure Tasks...",
         },
+        { menuId: MenuId.TerminalNewDropdownContext, group: "4_tasks", order: 2, title: "Configure Tasks..." },
     ],
     run(accessor) {
         return configureTaskCommand(accessor);

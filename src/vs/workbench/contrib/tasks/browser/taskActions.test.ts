@@ -351,10 +351,12 @@ describe("Rerun / Restart / Terminate / Show Running", () => {
             TASKS_ACTIONS.flatMap((a) => (a.menus ?? []).map((m) => [m.title, m.group, m.order, m.enablement])),
         ).toStrictEqual([
             ["Run Task...", "3_run", 1, undefined],
+            ["Run Task...", "4_tasks", 1, undefined],
             ["Restart Running Task...", "5_manage", 2, "taskRunning"],
             ["Terminate Task...", "5_manage", 3, "taskRunning"],
             ["Show Running Tasks...", "5_manage", 1, "taskRunning"],
             ["Configure Tasks...", "7_configure", 1, undefined],
+            ["Configure Tasks...", "4_tasks", 2, undefined],
         ]);
     });
 });

@@ -446,6 +446,10 @@ import {
     TerminalKeyRoutingDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalKeyRouting.ts";
 import {
+    TerminalNewDropdown,
+    TerminalNewDropdownDIToken,
+} from "../../workbench/contrib/terminal/browser/terminalNewDropdown.ts";
+import {
     TerminalFocusFallbackDIToken,
     TerminalPanelComponent,
     TerminalPanelComponentDIToken,
@@ -867,6 +871,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(ExtensionPtySessionFactoryDIToken, () => (options) => new ExtensionPtySession(options));
     container.bind(TerminalServiceDIToken, TerminalService);
     container.bind(TerminalProfileServiceDIToken, TerminalProfileService);
+    container.bind(TerminalNewDropdownDIToken, TerminalNewDropdown);
     container.bind(AuthenticationServiceDIToken, AuthenticationService);
     container.bind(AuthenticationRequestsServiceDIToken, AuthenticationRequestsService);
     container.bind(AuthenticationAccessServiceDIToken, AuthenticationAccessService);

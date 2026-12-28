@@ -3,6 +3,7 @@ import { basename } from "node:path";
 import { codicon } from "../../../../base/common/codicons.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
+import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
@@ -32,10 +33,16 @@ import type { IExtensionTerminalProfile } from "../common/terminalExtensionPoint
 
 import { TERMINAL_EDITOR_SCHEME, TerminalEditorPane } from "./terminalEditorPane.ts";
 import { TerminalEditorServiceDIToken } from "./terminalEditorService.ts";
+import { NEW_TERMINAL_COMMAND_ID, NEW_WITH_PROFILE_COMMAND_ID } from "./terminalNewDropdown.ts";
 import type { TerminalTabMenuContext } from "./terminalPanelComponent.ts";
 import { SWITCH_TERMINAL_COMMAND_ID, TerminalPanelComponentDIToken } from "./terminalPanelComponent.ts";
 import { TerminalProfileServiceDIToken } from "./terminalProfileService.ts";
-import { type ITerminalInstance, TERMINAL_VIEW_ID, TerminalServiceDIToken } from "./terminalService.ts";
+import {
+    type ITerminalInstance,
+    TERMINAL_VIEW_ID,
+    TerminalServiceDIToken,
+    type TerminalTarget,
+} from "./terminalService.ts";
 import { SWITCH_TERMINAL_SHOW_TABS, terminalIndexedLabel } from "./terminalTabsList.ts";
 
 /** Tiers where Ctrl+symbol is encoded unambiguously (in legacy, Ctrl+` is NUL). */
@@ -92,7 +99,7 @@ export const toggleTerminalAction: CommandAction = {
 // With Shift held, Kitty may send the shifted codepoint (`~`) instead of the base `` ` `` —
 // it depends on the terminal, so register both forms: Ctrl+Shift+` and Ctrl+Shift+~.
 export const newTerminalAction: CommandAction = {
-    id: "workbench.action.terminal.new",
+    id: NEW_TERMINAL_COMMAND_ID,
     title: "Terminal: Create New Terminal",
     shortTitle: "New Terminal",
     keybinding: parseChord("ctrl+k alt+t"),
@@ -110,6 +117,7 @@ export const newTerminalAction: CommandAction = {
             visible: viewMenuVisible(TERMINAL_VIEW_ID),
         },
         { menuId: MenuId.MenubarTerminalMenu, group: "1_create", order: 1 },
+        { menuId: MenuId.TerminalNewDropdownContext, group: "1_create" },
     ],
     run(accessor) {
         return inPickedFolder(accessor, (cwd) => {
@@ -132,19 +140,23 @@ function inPickedFolder(
     );
 }
 
+function defaultTarget(accessor: ServiceAccessor): TerminalTarget {
+    const location = accessor.get(IConfigurationServiceDIToken).get("terminal.integrated.defaultLocation");
+    return location === "editor" ? "editor" : "panel";
+}
+
 /**
- * Upstream `createTerminal()` + reveal: in the default location, active and focused. The focus change refreshes the
- * context keys. Never asks for the folder: without `cwd` it is the first one.
+ * Upstream `createTerminal()` + reveal: active and focused, in the default location without `target`. The focus change
+ * refreshes the context keys. Never asks for the folder: without `cwd` it is the first one.
  */
-export function createTerminal(accessor: ServiceAccessor, cwd?: string): ITerminalInstance {
-    let instance: ITerminalInstance;
-    if (accessor.get(IConfigurationServiceDIToken).get("terminal.integrated.defaultLocation") === "editor") {
-        instance = accessor.get(TerminalEditorServiceDIToken).createTerminal({ cwd });
-    } else {
-        showTerminalView(accessor);
-        instance = accessor.get(TerminalServiceDIToken).newTerminal({ cwd });
-    }
-    return instance;
+export function createTerminal(
+    accessor: ServiceAccessor,
+    cwd?: string,
+    target: TerminalTarget = defaultTarget(accessor),
+): ITerminalInstance {
+    if (target === "editor") return accessor.get(TerminalEditorServiceDIToken).createTerminal({ cwd });
+    showTerminalView(accessor);
+    return accessor.get(TerminalServiceDIToken).newTerminal({ cwd });
 }
 
 const DEFAULT_PROFILE_ICON = "terminal";
@@ -155,63 +167,117 @@ function profileLabel(icons: IProductIconService, icon: string | undefined, titl
     return `${glyph === "" ? icons.codicon(DEFAULT_PROFILE_ICON) : glyph} ${title}`;
 }
 
+/** The default shell, or a profile of an extension. */
+type ProfileChoice = "default" | Pick<IExtensionTerminalProfile, "id">;
+
+interface INewWithProfileArgs {
+    readonly profileName?: string;
+    readonly config?: unknown;
+    readonly location?: unknown;
+}
+
+/** The command's own `view` and `editor`, and the values of `vscode.TerminalLocation`. */
+const TARGET_BY_LOCATION: ReadonlyMap<unknown, TerminalTarget> = new Map<unknown, TerminalTarget>([
+    ["view", "panel"],
+    ["editor", "editor"],
+    [1, "panel"],
+    [2, "editor"],
+]);
+
 /**
- * Upstream `workbench.action.terminal.newWithProfile` without arguments. The only profile of our own is the default
- * shell (there is no `terminal.integrated.profiles.*`); the group label is the hint on the group's first row.
+ * Upstream `workbench.action.terminal.newWithProfile`. The only profile of our own is the default shell (there is no
+ * `terminal.integrated.profiles.*`). The argument is `{ profileName, location? }`, by name among our own profiles, or
+ * `{ config: { extensionIdentifier, id }, location? }`, a profile of an extension; without one a picker asks.
  */
 export const newWithProfileAction: CommandAction = {
-    id: "workbench.action.terminal.newWithProfile",
+    id: NEW_WITH_PROFILE_COMMAND_ID,
     title: "Terminal: Create New Terminal (With Profile)",
-    run(accessor) {
-        return inPickedFolder(accessor, (cwd) => createWithProfile(accessor, cwd));
+    async run(accessor, arg) {
+        const { profileName, config, location } = (arg ?? {}) as INewWithProfileArgs;
+        let profile: ProfileChoice | undefined;
+        if (profileName !== undefined) {
+            if (profileName !== basename(accessor.get(DefaultShellResolverDIToken)())) {
+                showError(accessor, `Could not find terminal profile "${profileName}"`);
+                return;
+            }
+            profile = "default";
+        } else if (isContributedProfile(config)) {
+            profile = config;
+        }
+        await inPickedFolder(accessor, async (cwd) => {
+            const chosen = profile ?? (await pickProfile(accessor));
+            if (chosen === undefined) return;
+            await createWithProfile(accessor, chosen, cwd, TARGET_BY_LOCATION.get(location) ?? defaultTarget(accessor));
+        });
     },
 };
 
-async function createWithProfile(accessor: ServiceAccessor, cwd: string | undefined): Promise<void> {
+function isContributedProfile(
+    config: unknown,
+): config is Pick<IExtensionTerminalProfile, "extensionIdentifier" | "id"> {
+    const { extensionIdentifier, id } = (config ?? {}) as Readonly<Record<string, unknown>>;
+    return typeof extensionIdentifier === "string" && typeof id === "string";
+}
+
+function showError(accessor: ServiceAccessor, message: string): void {
+    accessor.get(NotificationServiceDIToken).show({ severity: "error", message, modal: false, items: [] });
+}
+
+/** Upstream `showProfileQuickPick`; the group label is the hint on the group's first row. */
+async function pickProfile(accessor: ServiceAccessor): Promise<ProfileChoice | undefined> {
     const icons = accessor.get(ProductIconServiceDIToken);
-    const profiles = accessor.get(TerminalProfileServiceDIToken);
     const shell = accessor.get(DefaultShellResolverDIToken)();
-    const contributed = [...profiles.contributedProfiles].sort((a, b) => a.title.localeCompare(b.title));
-    const shellItem: QuickPickItem = {
-        label: profileLabel(icons, undefined, basename(shell)),
-        description: shell,
-        hint: "profiles",
-    };
-    const contributedItems = new Map<QuickPickItem, IExtensionTerminalProfile>(
-        contributed.map((profile, index) => [
+    const contributed = [...accessor.get(TerminalProfileServiceDIToken).contributedProfiles].sort((a, b) =>
+        a.title.localeCompare(b.title),
+    );
+    const choices = new Map<QuickPickItem, ProfileChoice>([
+        [{ label: profileLabel(icons, undefined, basename(shell)), description: shell, hint: "profiles" }, "default"],
+        ...contributed.map((profile, index): [QuickPickItem, ProfileChoice] => [
             {
                 label: profileLabel(icons, profile.icon, profile.title),
                 ...(index === 0 ? { hint: "contributed" } : {}),
             },
             profile,
         ]),
-    );
+    ]);
     const picked = await accessor.get(QuickInputServiceDIToken).quickPick({
         placeholder: "Select the terminal profile to create",
-        items: [shellItem, ...contributedItems.keys()],
+        items: [...choices.keys()],
     });
-    if (picked === undefined) return;
-    const profile = contributedItems.get(picked);
-    if (profile === undefined) {
-        createTerminal(accessor, cwd);
+    return picked === undefined ? undefined : choices.get(picked);
+}
+
+async function createWithProfile(
+    accessor: ServiceAccessor,
+    profile: ProfileChoice,
+    cwd: string | undefined,
+    target: TerminalTarget,
+): Promise<void> {
+    if (profile === "default") {
+        createTerminal(accessor, cwd, target);
         return;
     }
-    const editor = accessor.get(IConfigurationServiceDIToken).get("terminal.integrated.defaultLocation") === "editor";
     try {
-        await profiles.createContributedTerminalProfile(profile, editor ? "editor" : "panel", cwd);
+        await accessor.get(TerminalProfileServiceDIToken).createContributedTerminalProfile(profile, target, cwd);
     } catch (error) {
         // Both the service and the RPC reject with an `Error`.
-        accessor.get(NotificationServiceDIToken).show({
-            severity: "error",
-            message: (error as Error).message,
-            modal: false,
-            items: [],
-        });
+        showError(accessor, (error as Error).message);
         return;
     }
     // The focus change (the panel's terminal, or the new editor tab) refreshes the keys.
-    if (!editor) showPanel(accessor);
+    if (target === "panel") showPanel(accessor);
 }
+
+/** Upstream opens the Settings editor at `@feature:terminal`; there is none here, so settings.json opens. */
+export const configureTerminalSettingsAction: CommandAction = {
+    id: "workbench.action.terminal.openSettings",
+    title: "Terminal: Configure Terminal Settings",
+    shortTitle: "Configure Terminal Settings",
+    menus: [{ menuId: MenuId.TerminalNewDropdownContext, group: "3_configure" }],
+    run(accessor) {
+        return accessor.get(CommandRegistryDIToken).execute("workbench.action.openSettings") as Promise<void>;
+    },
+};
 
 export const createTerminalEditorAction: CommandAction = {
     id: "workbench.action.createTerminalEditor",
@@ -458,6 +524,7 @@ export const TERMINAL_ACTIONS: readonly CommandAction[] = [
     toggleTerminalAction,
     newTerminalAction,
     newWithProfileAction,
+    configureTerminalSettingsAction,
     createTerminalEditorAction,
     createTerminalEditorSideAction,
     moveToEditorAction,

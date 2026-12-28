@@ -174,5 +174,22 @@ describe("Workbench — the folder of a new terminal", () => {
             await done;
             expect(created).toEqual([["panel", ws.path("api")]]);
         });
+
+        it("a profile named by the argument: only the folder is asked", async () => {
+            boot(["web", "api"]);
+            const done = h.commands.execute(NEW_WITH_PROFILE, { profileName: "bash" }) as Promise<void>;
+            expect(screen()).toContain(FOLDER_QUESTION);
+            pick("api");
+            await done;
+            expect(screen()).not.toContain(PROFILE_QUESTION);
+            expect(cwds(terminal.getInstances())).toEqual([ws.path("api")]);
+        });
+
+        it("an unknown name fails before the folder is asked", async () => {
+            boot(["web", "api"]);
+            await h.commands.execute(NEW_WITH_PROFILE, { profileName: "nope" });
+            expect(screen()).not.toContain(FOLDER_QUESTION);
+            expect(screen()).toContain("Could not find terminal profile");
+        });
     });
 });
