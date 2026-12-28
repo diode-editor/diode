@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { USUAL_WORD_CLASSIFIER } from "../core/wordClassification.ts";
 import { StandardTokenType } from "../encodedTokenAttributes.ts";
 
 import { findSurroundingPair, type IAutoCloseTokens, planAutoClose } from "./autoClosing.ts";
@@ -32,6 +33,7 @@ function plan(
         column,
         autoClosingPairs: pairs,
         autoCloseBefore: before,
+        wordClassifier: USUAL_WORD_CLASSIFIER,
         getTokens,
     });
 }

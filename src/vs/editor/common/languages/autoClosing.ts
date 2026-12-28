@@ -1,5 +1,6 @@
 import type { CharacterPair } from "../../../platform/extensions/common/iLanguageConfiguration.ts";
-import { isWordChar } from "../core/wordClassification.ts";
+import type { WordCharacterClassifier } from "../core/wordCharacterClassifier.ts";
+import { isWordCharAt } from "../core/wordClassification.ts";
 import { StandardTokenType } from "../encodedTokenAttributes.ts";
 
 import type { IResolvedAutoClosingPair } from "./languageConfiguration.ts";
@@ -29,6 +30,8 @@ export interface IAutoClosePlanParams {
     readonly column: number;
     readonly autoClosingPairs: readonly IResolvedAutoClosingPair[];
     readonly autoCloseBefore: string;
+    /** Of `editor.wordSeparators`. */
+    readonly wordClassifier: WordCharacterClassifier;
     /** Asked only once a pair matches; `undefined`: exact tokens are not cheap to get, nothing is closed then. */
     readonly getTokens: () => IAutoCloseTokens | undefined;
 }
@@ -62,7 +65,7 @@ function isAllowedAtCaret(pair: IResolvedAutoClosingPair, tokens: IAutoCloseToke
 
 /** For ONE collapsed cursor. */
 export function planAutoClose(params: IAutoClosePlanParams): AutoCloseDecision {
-    const { typedChar, lineContent, column, autoClosingPairs, autoCloseBefore, getTokens } = params;
+    const { typedChar, lineContent, column, autoClosingPairs, autoCloseBefore, wordClassifier, getTokens } = params;
     const next = lineContent.at(column);
 
     if (next === typedChar && autoClosingPairs.some((pair) => pair.close === typedChar)) {
@@ -83,7 +86,7 @@ export function planAutoClose(params: IAutoClosePlanParams): AutoCloseDecision {
 
     // An apostrophe: `don't` does not become `don't'`. As upstream, a backtick is not one.
     const isQuote = matched.open === "'" || matched.open === '"';
-    if (isQuote && isWordChar(lineContent.charAt(column - 1))) return { kind: "plain" };
+    if (isQuote && isWordCharAt(wordClassifier, lineContent, column - 1)) return { kind: "plain" };
 
     const tokens = getTokens();
     if (tokens === undefined || !isAllowedAtCaret(matched, tokens)) return { kind: "plain" };

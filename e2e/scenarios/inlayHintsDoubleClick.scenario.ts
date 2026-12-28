@@ -2,9 +2,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { findTextCell, frameToText } from "../helpers/frame.ts";
+import { frameToText } from "../helpers/frame.ts";
 
-import { defineScenario, repoRoot } from "./framework.ts";
+import { defineScenario, doubleClick, repoRoot } from "./framework.ts";
 
 // `demo-inlay-hints` gives its type hint `textEdits`: a double click writes the type into the file, and the provider,
 // asked again, has no hint for a typed variable. The parameter hint has none: a double click on it does nothing.
@@ -25,25 +25,15 @@ export default defineScenario({
         writeFileSync(tsFile, "const total = add(1, 2);\n");
     },
     async run(editor) {
-        /** Four events in a row without settling — within the double-click window. */
-        const doubleClick = async (text: string): Promise<void> => {
-            const at = findTextCell(await editor.captureFrame(), text);
-            if (at === null) throw new Error(`${text} is not on the frame`);
-            for (let i = 0; i < 2; i++) {
-                await editor.sendMouse({ action: "press", button: "left", ...at });
-                await editor.sendMouse({ action: "release", button: "left", ...at });
-            }
-        };
-
         await editor.waitForText((t) => t.includes("const total : number = add(left: 1, 2);"), { timeoutMs: 20_000 });
         await editor.waitForReady();
         await editor.capture("before");
 
-        await doubleClick(": number");
+        await doubleClick(editor, ": number");
         await editor.waitForText((t) => t.includes("const total: number = add(left: 1, 2);"));
         await editor.capture("the type is text");
 
-        await doubleClick("left:");
+        await doubleClick(editor, "left:");
         const frame = await editor.waitForText((t) => t.includes("Ln 1, Col 27"));
         if (frameToText(frame).includes("selected")) throw new Error("the word under the hint is selected");
         await editor.capture("a hint without edits does nothing");

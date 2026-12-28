@@ -6,7 +6,6 @@ import { MutableDisposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { comparePositions } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
-import { findWordRangeAt } from "../../../../editor/common/core/wordClassification.ts";
 import type { GlobalFeatureRegistry } from "../../../../editor/common/globalFeatureRegistry.ts";
 import type {
     ICoreWorkspaceSymbol,
@@ -176,9 +175,9 @@ export class WorkspaceSymbolsQuickAccessProvider implements IQuickAccessProvider
         const selected = viewState.getSelectedText();
         if (selected.includes("\n")) return undefined;
         if (selected !== "") return selected;
-        const line = editor.model.document.getLineContent(viewState.primaryCursorLine);
-        const word = findWordRangeAt(line, viewState.primaryCursorColumn);
-        return word === null ? undefined : line.slice(word.start, word.end);
+        const { active } = viewState.selections[0];
+        const word = viewState.getConfiguredWordAtPosition(active);
+        return word === null ? undefined : viewState.document.getLineContent(active.line).slice(word.start, word.end);
     }
 
     public onShow(refresh: (preserveSelection: boolean) => void): void {

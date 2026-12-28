@@ -10,7 +10,8 @@ import { StopWatch } from "../../../../base/common/stopwatch.ts";
 import { isHighSurrogate, isLowSurrogate } from "../../../../base/common/strings.ts";
 import type { IRange } from "../../../common/core/iRange.ts";
 import type { ITextEdit } from "../../../common/core/iTextEdit.ts";
-import { charClass, isWordChar } from "../../../common/core/wordClassification.ts";
+import { WordCharacterClass } from "../../../common/core/wordCharacterClassifier.ts";
+import { isWordCharAt, USUAL_WORD_CLASSIFIER } from "../../../common/core/wordClassification.ts";
 import type { LanguageFeatureRegistry } from "../../../common/languageFeatureRegistry.ts";
 import {
     type IInlayHintsTarget,
@@ -160,8 +161,9 @@ function colorTokensOf(kind: InlayHintKind | undefined): { readonly fg: string; 
  * the caret stays next to what is being typed.
  */
 export function hintLeadsText(lineContent: string, offset: number): boolean {
-    if (offset >= lineContent.length || charClass(lineContent[offset]) === 0) return false;
-    return offset === 0 || !isWordChar(lineContent[offset - 1]);
+    if (offset >= lineContent.length) return false;
+    if (USUAL_WORD_CLASSIFIER.get(lineContent.charCodeAt(offset)) === WordCharacterClass.Whitespace) return false;
+    return !isWordCharAt(USUAL_WORD_CLASSIFIER, lineContent, offset - 1);
 }
 
 export class InlayHintsController extends Disposable {
