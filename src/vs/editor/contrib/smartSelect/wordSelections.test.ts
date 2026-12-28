@@ -6,9 +6,10 @@ import { TextDocument } from "../../common/model/textDocument.ts";
 
 import { provideWordSelectionRanges } from "./wordSelections.ts";
 
-function steps(text: string, line: number, character: number, selectSubwords = true): string[] {
+function steps(text: string, line: number, character: number, selectSubwords = true, wordPattern?: RegExp): string[] {
     const document = new TextDocument(text);
-    const [ranges] = provideWordSelectionRanges(document, [createPosition(line, character)], selectSubwords);
+    const positions = [createPosition(line, character)];
+    const [ranges] = provideWordSelectionRanges(document, positions, selectSubwords, wordPattern);
     return ranges.map((range) => document.getTextInRange(range));
 }
 
@@ -40,6 +41,11 @@ describe("provideWordSelectionRanges: upstream wordSelections", () => {
         expect(steps("foo1bar\n", 0, 5)).toEqual(["foo1bar", "foo1bar", "foo1bar\n"]);
     });
 
+    it("the word is the language's; subword boundaries inside it are hyphens too", () => {
+        expect(steps("a-font-size:\n", 0, 4, true, /[\w-]+/)).toEqual(["font", "a-font-size", "a-font-size:\n"]);
+        expect(steps("a-font-size:\n", 0, 4)).toEqual(["font", "font", "a-font-size:\n"]);
+    });
+
     it("cursor after a trailing `_`: no subword, only the word", () => {
         expect(steps("foo_ x\n", 0, 4)).toEqual(["foo_", "foo_ x\n"]);
     });
@@ -58,7 +64,8 @@ describe("provideWordSelectionRanges: upstream wordSelections", () => {
 
     it("whitespace-only line yields the whole line; an empty one does not", () => {
         const document = new TextDocument("a\n   \n\nb");
-        const ranges = provideWordSelectionRanges(document, [createPosition(1, 1), createPosition(2, 0)], true);
+        const positions = [createPosition(1, 1), createPosition(2, 0)];
+        const ranges = provideWordSelectionRanges(document, positions, true, undefined);
         expect(ranges).toEqual([[createRange(1, 0, 1, 3), createRange(0, 0, 3, 1)], [createRange(0, 0, 3, 1)]]);
     });
 });

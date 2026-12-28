@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 327 |
+| test | 329 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1239,7 +1239,7 @@ Proposed API or a false hit: class X when real.
 | `LanguageConfiguration.comments` | ok |  | 0 | 0 |  |
 | `LanguageConfiguration.indentationRules` | ok | yes | 0 | 0 |  |
 | `LanguageConfiguration.onEnterRules` | ok |  | 0 | 0 |  |
-| `LanguageConfiguration.wordPattern` | ok |  | 0 | 0 |  |
+| `LanguageConfiguration.wordPattern` | ok | yes | 0 | 0 |  |
 | `LanguageModelAccessInformation.canSendRequest` | C |  | 0 | 0 |  |
 | `LanguageModelAccessInformation.onDidChange` | C |  | 0 | 0 |  |
 | `LanguageModelChat.countTokens` | C |  | 0 | 0 |  |
@@ -2191,7 +2191,7 @@ Proposed API or a false hit: class X when real.
 | `TextDocument.eol` | ok | yes | 0 | 0 |  |
 | `TextDocument.fileName` | ok |  | 0 | 0 |  |
 | `TextDocument.getText` | ok | yes | 0 | 0 |  |
-| `TextDocument.getWordRangeAtPosition` | ok |  | 0 | 0 |  |
+| `TextDocument.getWordRangeAtPosition` | ok | yes | 0 | 0 |  |
 | `TextDocument.isClosed` | ok |  | 0 | 0 |  |
 | `TextDocument.isDirty` | ok | yes | 0 | 0 |  |
 | `TextDocument.isUntitled` | ok |  | 0 | 0 |  |

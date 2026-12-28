@@ -1,6 +1,7 @@
 import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc-parser";
 
 import type { IAssetAccess } from "../../../../base/common/assets/iAssetAccess.ts";
+import { Emitter } from "../../../../base/common/event.ts";
 import { type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import type { ILanguageConfigurationService } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import {
@@ -31,11 +32,18 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
     /** Expanded configuration, cached until the language's layers change. */
     private readonly resolved = new Map<string, IResolvedLanguageConfiguration>();
 
+    private readonly onDidChangeEmitter = new Emitter<string>();
+    public readonly onDidChange = this.onDidChangeEmitter.event;
+
     public constructor(
         private readonly assets: IAssetAccess,
         private readonly languages: ILanguageConfigurationPathSource,
         private readonly logger: ILogger,
     ) {}
+
+    public get loadedLanguageIds(): Iterable<string> {
+        return this.files.keys();
+    }
 
     public get(languageId: string): IResolvedLanguageConfiguration | undefined {
         const file = this.files.get(languageId);
@@ -68,12 +76,18 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
             this.layers.set(languageId, layers);
         }
         layers.push(layer);
-        this.resolved.delete(languageId);
+        this.handleLayersChanged(languageId);
         // toDisposable fires once, so the layer is still in the array.
         return toDisposable(() => {
             layers.splice(layers.indexOf(layer), 1);
-            this.resolved.delete(languageId);
+            this.handleLayersChanged(languageId);
         });
+    }
+
+    private handleLayersChanged(languageId: string): void {
+        this.resolved.delete(languageId);
+        // Before the file has loaded `get` answers nothing, and the load itself will be the change.
+        if (this.files.has(languageId)) this.onDidChangeEmitter.fire(languageId);
     }
 
     public ensureLoaded(languageId: string): Promise<IResolvedLanguageConfiguration> {
@@ -82,6 +96,7 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
         if (flight === undefined) {
             flight = this.load(languageId).then((file) => {
                 this.files.set(languageId, file);
+                this.onDidChangeEmitter.fire(languageId);
                 return file;
             });
             this.flights.set(languageId, flight);

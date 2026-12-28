@@ -906,7 +906,7 @@ export class EditorComponent extends Component {
 
     /** The source is a closure over the model's CURRENT language: a language change needs no re-wiring. */
     private attachLanguageConfiguration(): void {
-        this.editor.languageConfigurationSource = () => this.languageConfiguration.get(this.model.languageId);
+        this.editorViewState.languageConfigurationSource = () => this.languageConfiguration.get(this.model.languageId);
         void this.languageConfiguration.ensureLoaded(this.model.languageId);
     }
 

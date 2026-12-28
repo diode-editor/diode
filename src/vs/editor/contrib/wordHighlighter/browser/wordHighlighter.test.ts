@@ -12,6 +12,7 @@ import {
     type IDocumentHighlightRequest,
     textWordHighlightSet,
 } from "../../../common/languages/iDocumentHighlightSource.ts";
+import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../common/languages/languageConfiguration.ts";
 import { TextDocument } from "../../../common/model/textDocument.ts";
 import { EditorViewState } from "../../../common/viewModel/editorViewState.ts";
 
@@ -62,6 +63,36 @@ describe("WordHighlighter", () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    describe("a language with a wordPattern", () => {
+        const css = "font-size font size font-size";
+        const cssSetup = (): IFixture => {
+            const fixture = setup(css);
+            fixture.viewState.languageConfigurationSource = () => ({
+                ...EMPTY_LANGUAGE_CONFIGURATION,
+                wordPattern: /[\w-]+/,
+            });
+            return fixture;
+        };
+        const FONT_SIZES = [createRange(0, 0, 0, 9), createRange(0, 20, 0, 29)];
+
+        it("the textual search looks for the language's word", async () => {
+            const { viewState, highlighter } = cssSetup();
+            await settle(highlighter);
+            expect(ranges(viewState)).toEqual(FONT_SIZES);
+        });
+
+        it("a selection inside the language's word keeps the highlight, one reaching out drops it", async () => {
+            const { viewState, highlighter } = cssSetup();
+            viewState.selections = [createSelection(0, 2, 0, 7)];
+            await settle(highlighter);
+            expect(ranges(viewState)).toEqual(FONT_SIZES);
+
+            viewState.selections = [createSelection(0, 2, 0, 11)];
+            await settle(highlighter);
+            expect(ranges(viewState)).toEqual([]);
+        });
     });
 
     describe("providers", () => {

@@ -1,4 +1,3 @@
-import { findWordRangeAt } from "../../../../editor/common/core/wordClassification.ts";
 import type { IRenameRequest } from "../../../../editor/common/languages/iRenameSource.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
@@ -41,7 +40,7 @@ export class RenameService {
         if (!registry.has(editor)) return;
 
         const caret = editor.viewState.selections[0].active;
-        const text = editor.getText();
+        const word = editor.viewState.getWordAtPosition(caret)?.word;
         const request: IRenameRequest = {
             uri: editor.uri.toString(),
             languageId: editor.languageId,
@@ -56,8 +55,8 @@ export class RenameService {
             this.notice(`Rename failed: ${prepared.rejectReason}`);
             return;
         }
-        const oldName = prepared.name ?? wordUnderCaret(text, caret.line, caret.character);
-        if (oldName === null) return;
+        const oldName = prepared.name ?? word;
+        if (oldName === undefined) return;
 
         const newName = await this.quickInput.input({
             title: "Rename Symbol",
@@ -88,13 +87,4 @@ export class RenameService {
     private notice(text: string): void {
         showTransientNotice(this.statusBar, "rename.notice", text);
     }
-}
-
-/** `null` means the cursor is not on a word. */
-function wordUnderCaret(text: string, line: number, character: number): string | null {
-    const lineText = text.split("\n").at(line);
-    if (lineText === undefined) return null;
-    const word = findWordRangeAt(lineText, character);
-    if (word === null) return null;
-    return lineText.slice(word.start, word.end);
 }

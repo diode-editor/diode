@@ -199,7 +199,7 @@ function variableResolvers(
     variables: ISnippetVariableSources | undefined,
     count: number,
 ): (snippet: TextmateSnippet, selection: IRange, index: number) => CompositeSnippetVariableResolver {
-    const { resource, clipboardText, comments, workspace } = variables ?? {};
+    const { resource, clipboardText, comments, wordPattern, workspace } = variables ?? {};
     const modelBased = resource === undefined ? [] : [new ModelBasedVariableResolver(resource, workspace)];
     const commentBased = new CommentBasedVariableResolver(comments);
     const timeBased = new TimeBasedVariableResolver();
@@ -210,7 +210,7 @@ function variableResolvers(
         new CompositeSnippetVariableResolver([
             ...modelBased,
             new ClipboardBasedVariableResolver(clipboardText, index, count),
-            new SelectionBasedVariableResolver(document, snippet, selection, index),
+            new SelectionBasedVariableResolver(document, snippet, selection, index, wordPattern),
             commentBased,
             timeBased,
             workspaceBased,

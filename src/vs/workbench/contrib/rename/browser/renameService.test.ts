@@ -4,14 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAppTestHarness, type IAppHarness } from "../../../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { Uri } from "../../../../base/common/uri.ts";
+import { createCursorSelection } from "../../../../editor/common/core/iSelection.ts";
 import type {
     ICoreRenameLocation,
     ICoreRenameResult,
     IRenameRequest,
     RenameProvider,
 } from "../../../../editor/common/languages/iRenameSource.ts";
+import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
+import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesService } from "../../../../editor/common/services/languageFeaturesService.ts";
+import { EditorViewState } from "../../../../editor/common/viewModel/editorViewState.ts";
 import type { InputBoxOptions, QuickInputService } from "../../../browser/parts/quickinput/quickInputService.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
@@ -126,6 +130,21 @@ describe("RenameService — Rename Symbol", () => {
         expect(opened[0]).toMatchObject({ value: "value" });
     });
 
+    it("the word at the cursor is the one of the document's language", async () => {
+        provider({ provideRenameEdits: () => Promise.resolve({ applied: true }) });
+        const editor = group().getActiveEditor();
+        if (editor === null) throw new Error("no editor");
+        editor.viewState.languageConfigurationSource = () => ({
+            ...EMPTY_LANGUAGE_CONFIGURATION,
+            wordPattern: /[\w.]+/,
+        });
+        editor.goToPosition(1, 9);
+
+        await service().rename();
+
+        expect(opened[0]).toMatchObject({ value: "console.log" });
+    });
+
     it("prepare refused — the reason goes to the user, no input box", async () => {
         const provideRenameEdits = vi.fn((): Promise<ICoreRenameResult> => Promise.resolve({ applied: true }));
         provider({
@@ -168,7 +187,7 @@ describe("RenameService — Rename Symbol", () => {
                 languageId: "typescript",
                 getText: () => "const value = 1;\n",
                 model: { document: { versionId: 1 } },
-                viewState: { selections: [{ active: { line: 99, character: 0 } }] },
+                viewState: new EditorViewState(new TextDocument("const value = 1;\n"), [createCursorSelection(99, 0)]),
             }),
         } as unknown as IEditorService;
 

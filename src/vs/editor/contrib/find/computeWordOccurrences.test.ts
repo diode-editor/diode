@@ -73,4 +73,12 @@ describe("computeWordOccurrences", () => {
     it("negative column does not crash highlight", () => {
         expect(occurrences("bar\nbar", 0, -3)).toEqual([createRange(0, 0, 0, 3), createRange(1, 0, 1, 3)]);
     });
+
+    it("the word is the language's, its occurrences are bounded by the separators", () => {
+        const document = new TextDocument("font-size font size x-font-size font-sizes");
+        expect(computeWordOccurrences(document, { line: 0, character: 1 }, /[\w-]+/)).toEqual([
+            createRange(0, 0, 0, 9),
+            createRange(0, 22, 0, 31),
+        ]);
+    });
 });

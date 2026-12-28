@@ -1858,6 +1858,7 @@ describe("ExtensionHost — handshake seeds", () => {
             "window.focusChanged",
             "window.activeChanged",
             "extensions.catalog",
+            "languages.setWordDefinitions",
             "editor.didOpen",
         ]);
         host.dispose();

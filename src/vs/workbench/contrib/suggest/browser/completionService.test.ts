@@ -2151,6 +2151,24 @@ describe("CompletionService — quick suggest (upstream suggestModel)", () => {
         void service;
     });
 
+    it("the word is the language's: with a hyphen in `wordPattern`, `-` continues it and requests", async () => {
+        const hyphenated = { ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern: /[\w-]+/g };
+        for (const [languageConfigurations, requests] of [
+            [{ ...NULL_LANGUAGE_CONFIGURATION_SERVICE, get: () => hyphenated }, 1],
+            [NULL_LANGUAGE_CONFIGURATION_SERVICE, 0],
+        ] as const) {
+            const fake = makeEditor("font", 4, "font");
+            const source = vi.fn(() => Promise.resolve(completionResult(ITEMS)));
+            const group = makeGroup(fake.editor, source);
+            createService(group, makeStateService(), {}, languageFeaturesOf(group), languageConfigurations);
+
+            fake.type("font-", 5);
+            await flushTimers();
+
+            expect(source).toHaveBeenCalledTimes(requests);
+        }
+    });
+
     it("a non-ASCII letter also requests: a word per the upstream definition, not \\w", async () => {
         const { service, fake, source } = quickSetup({ line: "", character: 0 });
         fake.type("\u043f", 1); // "p"

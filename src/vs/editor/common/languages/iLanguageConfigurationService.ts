@@ -1,3 +1,4 @@
+import { Event } from "../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { ILanguageConfiguration } from "../../../platform/extensions/common/iLanguageConfiguration.ts";
 import { token } from "../../../platform/instantiation/common/diContainer.ts";
@@ -17,6 +18,12 @@ export interface ILanguageConfigurationService {
      */
     get(languageId: string): IResolvedLanguageConfiguration | undefined;
 
+    /** The languages {@link get} answers for. */
+    readonly loadedLanguageIds: Iterable<string>;
+
+    /** {@link get} answers anew for this language: its file has loaded, or an extension's layer came or went. */
+    readonly onDidChange: Event<string>;
+
     /** Errors are cached too. Never rejects. */
     ensureLoaded(languageId: string): Promise<IResolvedLanguageConfiguration>;
 
@@ -31,6 +38,8 @@ export const LanguageConfigurationServiceDIToken = token<ILanguageConfigurationS
 
 export const NULL_LANGUAGE_CONFIGURATION_SERVICE: ILanguageConfigurationService = {
     get: () => EMPTY_LANGUAGE_CONFIGURATION,
+    loadedLanguageIds: [],
+    onDidChange: Event.None,
     ensureLoaded: () => Promise.resolve(EMPTY_LANGUAGE_CONFIGURATION),
     register: () => Disposable.None,
 };

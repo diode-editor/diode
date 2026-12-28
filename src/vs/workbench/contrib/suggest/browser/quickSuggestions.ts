@@ -1,4 +1,4 @@
-import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../../editor/common/core/wordHelper.ts";
+import { getWordAtText } from "../../../../editor/common/core/wordHelper.ts";
 import type { StandardTokenType } from "../../../../editor/common/languages/standardTokenType.ts";
 
 // Mirrors upstream `EditorQuickSuggestions`, `QuickSuggestionsOptions` and `LineContext.shouldAutoTrigger`.
@@ -56,10 +56,11 @@ export function valueFor(config: IQuickSuggestionsOptions, tokenType: StandardTo
 
 /**
  * upstream `LineContext.shouldAutoTrigger`: the cursor is at the end of a word (or past its first character —
- * a letter before a word), and the word is not a number. `.` and `-` break a word: `foo.` and `a -` don't open the popup.
+ * a letter before a word), and the word is not a number. The word is the
+ * language's: by the default pattern `.` and `-` break one, so `foo.` and `a -` don't open the popup.
  */
-export function shouldAutoTrigger(line: string, character: number): boolean {
-    const word = getWordAtText(character, DEFAULT_WORD_REGEXP, line);
+export function shouldAutoTrigger(line: string, character: number, wordPattern: RegExp): boolean {
+    const word = getWordAtText(character, wordPattern, line);
     if (word === null) return false;
     if (word.end !== character && word.start + 1 !== character) return false;
     return Number.isNaN(Number(line.slice(word.start, word.end)));

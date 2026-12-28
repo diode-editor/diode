@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { flushMicrotasks } from "../../../../../../TestUtils/timing.ts";
+import { DEFAULT_WORD_REGEXP } from "../../../../../editor/common/core/wordHelper.ts";
+import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ILanguageConfiguration } from "../../../../../platform/extensions/common/iLanguageConfiguration.ts";
+import { NULL_LOGGER } from "../../../../../platform/log/common/nullLogService.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
 import { RpcEndpoint } from "../../../../api/common/rpcEndpoint.ts";
+import type { IWireWordDefinition } from "../../../../api/common/wireTypes.ts";
+import { LanguageConfigurationService } from "../../../language/common/languageConfigurationService.ts";
 import { parseWireLanguageConfiguration } from "../hostWireParsers.ts";
 
 import { LanguageConfigurationCustomer } from "./languageConfigurationCustomer.ts";
@@ -13,6 +18,7 @@ function recordingService() {
     /** Disposing the same layer twice counts too. */
     const disposals = { count: 0 };
     return {
+        ...NULL_LANGUAGE_CONFIGURATION_SERVICE,
         live,
         disposals,
         register: (languageId: string, configuration: ILanguageConfiguration) => {
@@ -83,6 +89,77 @@ describe("LanguageConfigurationCustomer", () => {
         spawn.dispose();
         expect(service.live).toEqual([]);
         expect(service.disposals.count).toBe(2);
+    });
+});
+
+describe("LanguageConfigurationCustomer — word definitions for the subprocess", () => {
+    const CSS = { languageId: "css", pattern: "[\\w-]+", flags: "" };
+    const DEFAULT = { pattern: DEFAULT_WORD_REGEXP.source, flags: DEFAULT_WORD_REGEXP.flags };
+
+    function wordSetup() {
+        const configurations = new LanguageConfigurationService(
+            { readText: () => Promise.resolve(JSON.stringify({ wordPattern: CSS.pattern })) } as never,
+            { getLanguage: (id) => ({ configurationPath: id === "css" ? "css.json" : undefined }) },
+            NULL_LOGGER,
+        );
+        const customer = new LanguageConfigurationCustomer(configurations);
+        const pushed: (readonly IWireWordDefinition[])[] = [];
+        const attach = () => {
+            const [a, b] = createInProcessChannelPair();
+            const peer = new RpcEndpoint(b);
+            peer.handleNotification("languages.setWordDefinitions", (params) => {
+                pushed.push((params as { definitions: readonly IWireWordDefinition[] }).definitions);
+            });
+            return { peer, spawn: customer.attach({ rpc: new RpcEndpoint(a), logger: undefined }) };
+        };
+        /** What has come since the last call. */
+        const received = async () => {
+            await flushMicrotasks();
+            return pushed.splice(0);
+        };
+        return { configurations, customer, attach, received };
+    }
+
+    it("on start: every loaded language, one without a wordPattern gets the default", async () => {
+        const { configurations, customer, attach, received } = wordSetup();
+        await configurations.ensureLoaded("css");
+        await configurations.ensureLoaded("plaintext");
+        attach();
+        customer.pushInitialState();
+        expect(await received()).toEqual([[CSS, { languageId: "plaintext", ...DEFAULT }]]);
+    });
+
+    it("a document's language is loaded, and its definition goes out by itself", async () => {
+        const { customer, attach, received } = wordSetup();
+        attach();
+        customer.didOpenTextDocument("css");
+        expect(await received()).toEqual([[CSS]]);
+    });
+
+    it("the extension's setLanguageConfiguration wins over the file, dispose brings the file's back", async () => {
+        const { configurations, attach, received } = wordSetup();
+        const { peer } = attach();
+        await configurations.ensureLoaded("css");
+        await received();
+
+        const configuration = { wordPattern: { pattern: "[a-z]+", flags: "i" } };
+        peer.notify("languages.setLanguageConfiguration", { handle: 0, languageId: "css", configuration });
+        expect(await received()).toEqual([[{ languageId: "css", pattern: "[a-z]+", flags: "i" }]]);
+
+        peer.notify("languages.unsetLanguageConfiguration", { handle: 0 });
+        expect(await received()).toEqual([[CSS]]);
+    });
+
+    it("a dead subprocess gets nothing, the next one starts anew", async () => {
+        const { configurations, customer, attach, received } = wordSetup();
+        attach().spawn.dispose();
+        await configurations.ensureLoaded("css");
+        customer.pushInitialState();
+        expect(await received()).toEqual([]);
+
+        attach();
+        customer.pushInitialState();
+        expect(await received()).toEqual([[CSS]]);
     });
 });
 

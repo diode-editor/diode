@@ -2,7 +2,6 @@ import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import { rangeContainsPosition } from "../../../../editor/common/core/iRange.ts";
-import { findWordRangeAt } from "../../../../editor/common/core/wordClassification.ts";
 import type { ICoreReference } from "../../../../editor/common/languages/iReferenceSource.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
@@ -80,8 +79,7 @@ export class ReferencesService {
         if (!registry.has(editor)) return;
 
         const caret = editor.viewState.selections[0].active;
-        const text = editor.getText();
-        if (!isOnWord(text, caret.line, caret.character)) return;
+        if (editor.viewState.getWordAtPosition(caret) === null) return;
 
         const ticket = this.latest.start();
         const references = await getReferences(
@@ -152,10 +150,4 @@ export class ReferencesService {
         this.latest.cancel();
         this.component.clear();
     }
-}
-
-function isOnWord(text: string, line: number, character: number): boolean {
-    const lineText = text.split("\n").at(line);
-    if (lineText === undefined) return false;
-    return findWordRangeAt(lineText, character) !== null;
 }

@@ -763,6 +763,13 @@ export interface IWireLanguageConfiguration {
     readonly configuration: ILanguageConfiguration;
 }
 
+/** Upstream `ILanguageWordDefinitionDto`: `RegExp.source` and `RegExp.flags`. */
+export interface IWireWordDefinition {
+    readonly languageId: string;
+    readonly pattern: string;
+    readonly flags: string;
+}
+
 export interface IWireLanguageProviderUnregistration {
     readonly handle: number;
 }

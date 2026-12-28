@@ -238,12 +238,6 @@ export class EditorElement extends TUIElement implements IScrollable {
 
     public semanticTokenStyleResolver: ISemanticTokenStyleResolver = NULL_SEMANTIC_TOKEN_STYLE_RESOLVER;
 
-    /**
-     * A function, not a snapshot: the buffer language can change (Save As), and the
-     * configuration can arrive later (lazy loading).
-     */
-    public languageConfigurationSource: (() => IResolvedLanguageConfiguration | undefined) | null = null;
-
     private readonly onWillTypeEmitter = new Emitter<string>();
     private readonly onDidTypeEmitter = new Emitter<string>();
     private readonly onDidChangeViewportSizeEmitter = new Emitter<void>();
@@ -2140,7 +2134,7 @@ export class EditorElement extends TUIElement implements IScrollable {
     }
 
     private pushNewLine(): void {
-        this.pushUndo(this.viewState.insertNewLine(this.languageConfigurationSource?.()), true);
+        this.pushUndo(this.viewState.insertNewLine(this.viewState.languageConfigurationSource?.()), true);
     }
 
     private typeChar(char: string): void {
@@ -2160,7 +2154,7 @@ export class EditorElement extends TUIElement implements IScrollable {
      * more predictable than a partial trigger (a simplification vs VS Code's per-cursor commands).
      */
     private tryTypePaired(char: string): boolean {
-        const config = this.languageConfigurationSource?.();
+        const config = this.viewState.languageConfigurationSource?.();
         if (config === undefined) return false;
         const closing = this.autoCloseDecision(char, config);
 

@@ -13,6 +13,7 @@ import type {
     ICoreDefinitionLocation,
     IDefinitionRequest,
 } from "../../../../editor/common/languages/iDefinitionSource.ts";
+import { EMPTY_LANGUAGE_CONFIGURATION } from "../../../../editor/common/languages/languageConfiguration.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
@@ -342,6 +343,20 @@ describe("DefinitionService — Go to Definition", () => {
             expect(caret()).toMatchObject({ line: 1, character: 6 });
             expect(contextKeys().get("hasReferenceResult")).toBe(false);
             expect(contextKeys().get("referencesViewletVisible")).not.toBe(true);
+        });
+
+        it("zero targets: the word in the toast is the one of the document's language", async () => {
+            const editor = group().getActiveEditor();
+            if (editor === null) throw new Error("no editor");
+            editor.viewState.languageConfigurationSource = () => ({
+                ...EMPTY_LANGUAGE_CONFIGURATION,
+                wordPattern: /const \w+/,
+            });
+            useDefinitions(() => Promise.resolve([]));
+
+            await service().revealDefinition();
+
+            expect(notifications().map((n) => n.message)).toEqual(["No definition found for 'const answer'"]);
         });
 
         it("zero targets: an info toast names the word under the cursor", async () => {

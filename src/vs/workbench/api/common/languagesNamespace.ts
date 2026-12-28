@@ -32,7 +32,7 @@ import { implementsApi } from "./apiSurface.ts";
 import { scoreDocumentSelector, toWireLanguageFilters } from "./documentSelector.ts";
 import { CallHierarchySessions } from "./extHostCallHierarchy.ts";
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
-import { createSetLanguageConfiguration } from "./extHostLanguageConfiguration.ts";
+import { acceptWordDefinitions, createSetLanguageConfiguration } from "./extHostLanguageConfiguration.ts";
 import { createLanguageStatusItemFactory } from "./extHostLanguageStatus.ts";
 import { ProviderSessions } from "./extHostProviderSessions.ts";
 import { DocumentRangeSemanticTokensAdapter, DocumentSemanticTokensAdapter } from "./extHostSemanticTokens.ts";
@@ -651,6 +651,8 @@ export function createLanguagesNamespace(
             diagnosticsChanged.fire({ uris: Object.freeze(uris) });
         }, DIAGNOSTICS_CHANGE_DELAY_MS);
     }
+
+    acceptWordDefinitions(ctx);
 
     rpc.handleNotification("diagnostics.markersChanged", (params) => {
         const entries = parseWireMarkersChanged(params);

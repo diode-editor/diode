@@ -17,7 +17,7 @@ import type { ITextEdit } from "../core/iTextEdit.ts";
 import { compareTextEditsInDocumentOrder, createTextEdit } from "../core/iTextEdit.ts";
 import { sortAndMergeSelections } from "../core/sortAndMergeSelections.ts";
 import { charClass } from "../core/wordClassification.ts";
-import { DEFAULT_WORD_REGEXP, getWordAtText } from "../core/wordHelper.ts";
+import { getWordAtPosition, type IWordAtPosition } from "../core/wordAtPosition.ts";
 import {
     type ICursorEdit,
     type ITypeConfiguration,
@@ -222,6 +222,12 @@ export class EditorViewState {
      */
     public isTooLargeForTokenization = false;
     private selectionsValue!: ISelection[];
+    /**
+     * A function, not a snapshot: the buffer language can change (Save As), and the
+     * configuration can arrive later (lazy loading).
+     */
+    public languageConfigurationSource: (() => IResolvedLanguageConfiguration | undefined) | null = null;
+
     private readonly onDidChangeCursorPositionEmitter = new Emitter<void>();
     public readonly onDidChangeCursorPosition = this.onDidChangeCursorPositionEmitter.event;
     private readonly onDidChangeViewEmitter = new Emitter<void>();
@@ -402,6 +408,15 @@ export class EditorViewState {
         this.onDidChangeFollowTailEmitter.dispose();
     }
 
+    public get wordPattern(): RegExp | undefined {
+        return this.languageConfigurationSource?.()?.wordPattern;
+    }
+
+    /** The word of the document's language; a double click and word navigation go by the separators instead. */
+    public getWordAtPosition(position: IPosition): IWordAtPosition | null {
+        return getWordAtPosition(this.document, position, this.wordPattern);
+    }
+
     /** Ranges become document decorations and move with the text (upstream `MarkerDecorations.update`). */
     public setMarkerDecorations(decorations: readonly IMarkerDecoration[]): void {
         const ids = this.document.deltaDecorations(
@@ -437,7 +452,7 @@ export class EditorViewState {
         const maxCharacter = text.trimEnd().length || text.length;
         // An empty line has `maxCharacter` 0, so it stays empty too.
         if (end.character >= maxCharacter) return { start, end };
-        const word = getWordAtText(start.character, DEFAULT_WORD_REGEXP, text);
+        const word = this.getWordAtPosition(start);
         if (word === null) return { start, end };
         return createRange(start.line, word.start, start.line, word.end);
     }

@@ -32,7 +32,7 @@ function makeEditor(text: string, selections = [createCursorSelection(0, 0)]) {
     viewState.viewportWidth = 80;
     viewState.viewportHeight = 20;
     const editor = new EditorElement(viewState);
-    editor.languageConfigurationSource = () => TS_LIKE;
+    editor.viewState.languageConfigurationSource = () => TS_LIKE;
     return { editor, viewState };
 }
 
@@ -78,14 +78,14 @@ describe("EditorElement — auto-close on type", () => {
 
     it("no configuration source — plain typing", () => {
         const { editor, viewState } = makeEditor("");
-        editor.languageConfigurationSource = null;
+        editor.viewState.languageConfigurationSource = null;
         press(editor, "{");
         expect(viewState.document.getText()).toBe("{");
     });
 
     it("source has not loaded the language yet (undefined) — plain typing", () => {
         const { editor, viewState } = makeEditor("");
-        editor.languageConfigurationSource = () => undefined;
+        editor.viewState.languageConfigurationSource = () => undefined;
         press(editor, "{");
         expect(viewState.document.getText()).toBe("{");
     });
@@ -111,7 +111,7 @@ describe("EditorElement — auto-close on type", () => {
             // End of line: the pair fires here too, but a different one.
             createCursorSelection(1, 2),
         ]);
-        editor.languageConfigurationSource = () => ({
+        editor.viewState.languageConfigurationSource = () => ({
             ...EMPTY_LANGUAGE_CONFIGURATION,
             autoClosingPairs: [
                 { open: "*", close: "X", notIn: [] },
@@ -165,7 +165,7 @@ describe("EditorElement — notIn of auto-closing pairs", () => {
         const store = new DocumentTokenStore(viewState.document, tokenizer);
         viewState.tokenStore = store;
         for (let reached = 0; reached < tokenizedLines; reached++) store.forceTokenization(reached);
-        editor.languageConfigurationSource = () => NOT_IN;
+        editor.viewState.languageConfigurationSource = () => NOT_IN;
         press(editor, char);
         store.dispose();
         return viewState.document.getText();
@@ -191,7 +191,7 @@ describe("EditorElement — notIn of auto-closing pairs", () => {
 
     it("a document without a tokenizer is all code", () => {
         const { editor, viewState } = makeEditor("");
-        editor.languageConfigurationSource = () => NOT_IN;
+        editor.viewState.languageConfigurationSource = () => NOT_IN;
         press(editor, "'");
         expect(viewState.document.getText()).toBe("''");
     });

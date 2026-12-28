@@ -61,7 +61,7 @@ export class SmartSelectService {
         positions: readonly IPosition[],
     ): Promise<IRange[][]> {
         const document = viewState.document;
-        const { brackets } = await this.languageConfiguration.ensureLoaded(document.languageId);
+        const { brackets, wordPattern } = await this.languageConfiguration.ensureLoaded(document.languageId);
         return provideSelectionRanges(
             {
                 document,
@@ -69,6 +69,7 @@ export class SmartSelectService {
                 positions,
                 providers: this.languageFeatures.selectionRangeProvider.ordered(editor),
                 brackets: brackets ?? [],
+                wordPattern,
                 isCodeAt: tokenCodeAt(viewState.tokenStore, positions),
                 options: this.options(editor),
             },

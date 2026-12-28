@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { DEFAULT_WORD_REGEXP } from "../../../../editor/common/core/wordHelper.ts";
+
 import { QUICK_SUGGESTIONS_DEFAULT, readQuickSuggestions, shouldAutoTrigger, valueFor } from "./quickSuggestions.ts";
 
 describe("readQuickSuggestions — upstream validate", () => {
@@ -54,30 +56,36 @@ describe("readQuickSuggestions — upstream validate", () => {
 
 describe("shouldAutoTrigger — upstream LineContext.shouldAutoTrigger", () => {
     it("cursor at the end of a word — yes", () => {
-        expect(shouldAutoTrigger("const fo", 8)).toBe(true);
-        expect(shouldAutoTrigger("x", 1)).toBe(true);
-        expect(shouldAutoTrigger("\u043f\u0440\u0438\u0432\u0435\u0442", 6)).toBe(true); // "privet": a non-ASCII word
+        expect(shouldAutoTrigger("const fo", 8, DEFAULT_WORD_REGEXP)).toBe(true);
+        expect(shouldAutoTrigger("x", 1, DEFAULT_WORD_REGEXP)).toBe(true);
+        expect(shouldAutoTrigger("\u043f\u0440\u0438\u0432\u0435\u0442", 6, DEFAULT_WORD_REGEXP)).toBe(true); // "privet": a non-ASCII word
     });
 
     it("not on a word: space, paren, dot, hyphen — no", () => {
-        expect(shouldAutoTrigger("foo ", 4)).toBe(false);
-        expect(shouldAutoTrigger("foo(", 4)).toBe(false);
-        expect(shouldAutoTrigger("foo.", 4)).toBe(false);
-        expect(shouldAutoTrigger("a -", 3)).toBe(false);
-        expect(shouldAutoTrigger("", 0)).toBe(false);
+        expect(shouldAutoTrigger("foo ", 4, DEFAULT_WORD_REGEXP)).toBe(false);
+        expect(shouldAutoTrigger("foo(", 4, DEFAULT_WORD_REGEXP)).toBe(false);
+        expect(shouldAutoTrigger("foo.", 4, DEFAULT_WORD_REGEXP)).toBe(false);
+        expect(shouldAutoTrigger("a -", 3, DEFAULT_WORD_REGEXP)).toBe(false);
+        expect(shouldAutoTrigger("", 0, DEFAULT_WORD_REGEXP)).toBe(false);
     });
 
     it("numbers — no", () => {
-        expect(shouldAutoTrigger("x = 42", 6)).toBe(false);
-        expect(shouldAutoTrigger("x = 1.5", 7)).toBe(false);
-        expect(shouldAutoTrigger("x = 4a", 6)).toBe(true);
+        expect(shouldAutoTrigger("x = 42", 6, DEFAULT_WORD_REGEXP)).toBe(false);
+        expect(shouldAutoTrigger("x = 1.5", 7, DEFAULT_WORD_REGEXP)).toBe(false);
+        expect(shouldAutoTrigger("x = 4a", 6, DEFAULT_WORD_REGEXP)).toBe(true);
     });
 
     it("cursor inside a word — no, but right after its first character — yes", () => {
         // Typed `x` before the word `foo`: the word is `xfoo`, the cursor past its first character.
-        expect(shouldAutoTrigger("xfoo", 1)).toBe(true);
-        expect(shouldAutoTrigger("xfoo", 2)).toBe(false);
-        expect(shouldAutoTrigger("a xfoo", 3)).toBe(true);
-        expect(shouldAutoTrigger("a xfoo", 4)).toBe(false);
+        expect(shouldAutoTrigger("xfoo", 1, DEFAULT_WORD_REGEXP)).toBe(true);
+        expect(shouldAutoTrigger("xfoo", 2, DEFAULT_WORD_REGEXP)).toBe(false);
+        expect(shouldAutoTrigger("a xfoo", 3, DEFAULT_WORD_REGEXP)).toBe(true);
+        expect(shouldAutoTrigger("a xfoo", 4, DEFAULT_WORD_REGEXP)).toBe(false);
+    });
+
+    it("the word is the language's: a hyphen of its `wordPattern` ends one", () => {
+        expect(shouldAutoTrigger("font-", 5, /[\w-]+/)).toBe(true);
+        expect(shouldAutoTrigger("font-size", 5, /[\w-]+/)).toBe(false);
+        expect(shouldAutoTrigger("font-size", 5, DEFAULT_WORD_REGEXP)).toBe(false);
     });
 });

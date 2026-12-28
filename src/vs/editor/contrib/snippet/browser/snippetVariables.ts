@@ -8,9 +8,12 @@ import type { IWorkspaceContextService } from "../../../../platform/workspace/co
 import { workspaceFileLabel } from "../../../../platform/workspace/common/workspaceFile.ts";
 import type { IPosition } from "../../../common/core/iPosition.ts";
 import type { IRange } from "../../../common/core/iRange.ts";
-import { DEFAULT_WORD_REGEXP, getWordAtText } from "../../../common/core/wordHelper.ts";
+import { getWordAtPosition } from "../../../common/core/wordAtPosition.ts";
 import type { ILanguageConfigurationService } from "../../../common/languages/iLanguageConfigurationService.ts";
-import type { IResolvedCommentRule } from "../../../common/languages/languageConfiguration.ts";
+import type {
+    IResolvedCommentRule,
+    IResolvedLanguageConfiguration,
+} from "../../../common/languages/languageConfiguration.ts";
 import type { ITextDocument } from "../../../common/model/iTextDocument.ts";
 
 import { SnippetParser, Text, type TextmateSnippet, type Variable, type VariableResolver } from "./snippetParser.ts";
@@ -29,6 +32,8 @@ export interface ISnippetVariableSources {
     readonly clipboardText?: string;
     /** Of the document's language. */
     readonly comments?: IResolvedCommentRule;
+    /** Of the document's language. */
+    readonly wordPattern?: RegExp;
     readonly workspace?: Pick<IWorkspaceContextService, "getWorkspace" | "getWorkspaceFolder">;
 }
 
@@ -50,9 +55,15 @@ export function snippetVariablesNow(
 ): ISnippetVariableSources {
     return {
         resource,
-        comments: services.languageConfigurations.get(languageId)?.comments,
+        ...languageSources(services.languageConfigurations.get(languageId)),
         workspace: services.workspace,
     };
+}
+
+function languageSources(
+    configuration: IResolvedLanguageConfiguration | undefined,
+): Pick<ISnippetVariableSources, "comments" | "wordPattern"> {
+    return { comments: configuration?.comments, wordPattern: configuration?.wordPattern };
 }
 
 /**
@@ -69,12 +80,12 @@ export function readSnippetVariables(
     const needsClipboard = clipboard !== undefined && SnippetParser.guessNeedsClipboard(template);
     const configuration = languageConfigurations.get(languageId);
     if (!needsClipboard && configuration !== undefined) {
-        return { resource, comments: configuration.comments, workspace };
+        return { resource, ...languageSources(configuration), workspace };
     }
     return Promise.all([
         needsClipboard ? clipboard.readText() : undefined,
         configuration ?? languageConfigurations.ensureLoaded(languageId),
-    ]).then(([clipboardText, loaded]) => ({ resource, clipboardText, comments: loaded.comments, workspace }));
+    ]).then(([clipboardText, loaded]) => ({ resource, clipboardText, ...languageSources(loaded), workspace }));
 }
 
 /** {@link readSnippetVariables}, then `insert` — at once when nothing has to be waited for. */
@@ -91,7 +102,7 @@ export function withSnippetVariables(
 }
 
 /** What the insert reads of the document; lines are LF-canonical, as `ITextDocument` stores them. */
-export type ISnippetDocument = Pick<ITextDocument, "getLineContent" | "getTextInRange">;
+export type ISnippetDocument = Pick<ITextDocument, "lineCount" | "getLineContent" | "getTextInRange">;
 
 /** The leading whitespace of `position`'s line up to it. */
 export function leadingWhitespaceBefore(document: ISnippetDocument, position: IPosition): string {
@@ -121,21 +132,19 @@ export class SelectionBasedVariableResolver implements VariableResolver {
         private readonly snippet: TextmateSnippet,
         private readonly range: IRange,
         private readonly index: number,
+        private readonly wordPattern: RegExp | undefined,
     ) {}
 
     public resolve(variable: Variable): string | undefined {
-        const { line, character } = this.range.end;
+        const { line } = this.range.end;
         switch (variable.name) {
             case "SELECTION":
             case "TM_SELECTED_TEXT":
                 return this.selectedText(variable);
             case "TM_CURRENT_LINE":
                 return this.document.getLineContent(line);
-            case "TM_CURRENT_WORD": {
-                const text = this.document.getLineContent(line);
-                const word = getWordAtText(character, DEFAULT_WORD_REGEXP, text);
-                return word === null ? undefined : text.slice(word.start, word.end);
-            }
+            case "TM_CURRENT_WORD":
+                return getWordAtPosition(this.document, this.range.end, this.wordPattern)?.word;
             case "TM_LINE_INDEX":
                 return String(line);
             case "TM_LINE_NUMBER":

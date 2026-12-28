@@ -65,7 +65,7 @@ function makeEditor(text: readonly string[], options: IOptions = {}) {
         if (options.tokenized !== false) store.forceTokenization(last);
     }
     const editor = new EditorElement(viewState);
-    editor.languageConfigurationSource = () => ({ ...LANGUAGE, ...options.language });
+    editor.viewState.languageConfigurationSource = () => ({ ...LANGUAGE, ...options.language });
     return {
         editor,
         viewState,

@@ -514,6 +514,10 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         return this.snippetVariables.languageConfigurations.get(editor.languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
     }
 
+    private isAutoTriggerPosition(editor: TextEditorPane, { line, character }: IPosition): boolean {
+        return shouldAutoTrigger(editor.viewState.document.getLineContent(line), character, this.wordPattern(editor));
+    }
+
     public close(): void {
         this.closePopup(undefined);
     }
@@ -726,7 +730,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         if (!triggers.includes(text)) return false;
         if (!this.configuration.get("editor.suggestOnTriggerCharacters", textResourceOverrides(editor))) return false;
         const caret = editor.viewState.selections[0].active;
-        return !shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character);
+        return !this.isAutoTriggerPosition(editor, caret);
     }
 
     private refilterOpen(editor: TextEditorPane, active: IPosition, line: string): void {
@@ -763,7 +767,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         const view = this.component.view;
         const keepLastNonEmpty =
             (!this.autoSession || this.isIncomplete) &&
-            getWordAtText(active.character, DEFAULT_WORD_REGEXP, line) !== null;
+            getWordAtText(active.character, this.wordPattern(editor), line) !== null;
         if (keepLastNonEmpty) {
             view.refineFilter(prefix);
         } else {
@@ -825,7 +829,7 @@ export class CompletionService extends Disposable implements IContextKeyContribu
         }
         // A selection and multi-cursor are cut off by trigger() and by the wait's finish.
         const caret = editor.viewState.selections[0].active;
-        if (!shouldAutoTrigger(editor.viewState.document.getLineContent(caret.line), caret.character)) return;
+        if (!this.isAutoTriggerPosition(editor, caret)) return;
 
         // Upstream skips tokenization when everything is `on`/`off`; here the mode is always
         // looked up — the cursor is in the viewport, so rendering has already tokenized the line.
