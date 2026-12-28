@@ -219,13 +219,14 @@ describe("TerminalTaskSystem — background tasks", () => {
             expect(problemsShown()).toBe(false);
         });
 
-        it("reveal silent: the terminal shows at the end of a cycle with errors", async () => {
+        it("reveal silent: the terminal shows at the end of a cycle with errors, the focus stays", async () => {
             h.system.run(watch({ presentation: { reveal: "silent" } }), h.context());
             await feed("begin", "end");
             expect(terminalShown()).toBe(false);
             await feed("begin", "/ws/a.ts:1 error one", "end");
             expect(terminalShown()).toBe(true);
             expect(problemsShown()).toBe(false);
+            expect(h.focus).not.toHaveBeenCalled();
         });
 
         it("reveal never: a cycle with errors shows nothing", async () => {
