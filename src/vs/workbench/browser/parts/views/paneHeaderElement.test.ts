@@ -188,6 +188,18 @@ describe("PaneHeaderElement — inline buttons and widget", () => {
         expect(onToggle).not.toHaveBeenCalled();
     });
 
+    it("a button click without an action handler does not throw or collapse the section", () => {
+        const { header, onToggle } = makeHeader();
+        header.setActions([{ id: "explorer.newFile", icon: "N" }]);
+        header.layout(BoxConstraints.tight(new Size(30, 1)));
+
+        mouse(header, "mousedown", { localX: 25 });
+        expect(() => {
+            mouse(header, "mouseup", { localX: 25 });
+        }).not.toThrow();
+        expect(onToggle).not.toHaveBeenCalled();
+    });
+
     it("setTitle changes the section label", () => {
         const { header } = makeHeader();
         header.setTitle("SOURCE CONTROL");
