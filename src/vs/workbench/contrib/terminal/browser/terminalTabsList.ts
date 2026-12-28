@@ -77,6 +77,7 @@ export class TerminalTabsList {
         this.list.clear();
         this.idealWidth = 0;
         for (const instance of instances) {
+            // Stryker disable next-line StringLiteral: setTerminalTabLabel sets the text on the next line
             const row = new TextLabelElement("");
             setTerminalTabLabel(row, instance, this.nerdFont);
             this.idealWidth = Math.max(this.idealWidth, measureTextWidth(row.getText()));

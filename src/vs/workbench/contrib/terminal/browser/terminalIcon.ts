@@ -32,5 +32,5 @@ export function terminalIcon({ icon }: ITerminalAppearance): IProductIcon {
  * when it is not one of the standard colors and so draws nothing.
  */
 export function terminalIconColor({ icon, color = icon?.color }: ITerminalAppearance): string | undefined {
-    return color !== undefined && STANDARD_COLORS.includes(color) ? color : undefined;
+    return STANDARD_COLORS.find((standard) => standard === color);
 }
