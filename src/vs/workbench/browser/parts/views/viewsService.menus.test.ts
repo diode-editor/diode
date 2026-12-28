@@ -123,13 +123,15 @@ describe("ViewsService — inline title buttons", () => {
         const run = vi.fn();
         h.commands.register("scm.refreshChanges", run, "Refresh");
 
-        h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.refreshChanges");
+        h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.refreshChanges", { screenX: 0, screenY: 0 });
         expect(run).toHaveBeenCalledOnce();
     });
 
     it("an unknown button is a silent no-op", () => {
         const h = scmHarness();
-        expect(() => h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.ghost")).not.toThrow();
+        expect(() =>
+            h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.ghost", { screenX: 0, screenY: 0 }),
+        ).not.toThrow();
     });
 
     it("disabled command: the button dims on refreshTitleActions and does not run", () => {
@@ -159,13 +161,13 @@ describe("ViewsService — inline title buttons", () => {
         h.service.refreshTitleActions();
         expect(buttonForegrounds(h, CHANGES)).toEqual(["disabledForeground"]);
 
-        h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.refreshChanges");
+        h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.refreshChanges", { screenX: 0, screenY: 0 });
         expect(run).not.toHaveBeenCalled();
 
         h.contextKeys.set("gitOperationInProgress", false);
         h.service.refreshTitleActions();
         expect(buttonForegrounds(h, CHANGES)).toEqual(["descriptionForeground"]);
-        h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.refreshChanges");
+        h.paneView("scm").onDidRequestPaneAction?.(CHANGES, "scm.refreshChanges", { screenX: 0, screenY: 0 });
         expect(run).toHaveBeenCalledOnce();
     });
 

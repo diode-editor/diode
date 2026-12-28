@@ -519,6 +519,12 @@
                 "linux"
             ],
             "note": "waitUntil(`left` underlined, `:` not) timed out after 10000ms (run 52172998892, PR #1569, whose diff is auto-indent on typing); green when the file ran again"
+        },
+        {
+            "file": "src/vs/diode/modules/extensionHostModule.workspaceFolders.test.ts",
+            "test": "extensionHostModule — folders of an open .code-workspace reach the extension host > a workspace opened while the settings are being reread wins over the old file's folders",
+            "action": "retry",
+            "note": "rmSync of the user data directory in AppTestHarness.dispose failed with ENOTEMPTY under coverage (run 52284551509, PR #1577, whose diff is the profiles' menu of the Test Explorer); green in the two previous runs of the PR"
         }
     ]
 }

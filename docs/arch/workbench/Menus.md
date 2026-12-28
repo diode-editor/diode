@@ -174,6 +174,9 @@ Add ...-пункта с quick input брейкпоинта, на одном — 
 PNG) — иконка самого подменю (`play`, эталонный `Codicon.run`); отступление: эталон
 нарисовал бы картинку или подпись пункта. Без глифа вообще подменю уходит в «⋯».
 Нет ни одного видимого пункта — нет и кнопки.
+Другой случай — у обычной кнопки заголовка секции меню, которого нет в реестре (профили тестов у Run Tests):
+`IViewDescriptor.titleActionDropdown` отдаёт пункты по id команды, непустой ответ приклеивает ту же стрелку
+(`withActionDropdowns`), сама кнопка остаётся своей командой.
 
 **`EditorTitleContext` — меню вкладки** (VS Code `editor/title/context`).
 Открывает `EditorGroupComponent` по `EditorTabStripElement.onTabContextMenu`;
