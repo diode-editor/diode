@@ -152,6 +152,8 @@ export interface ContextKeyTypes {
     "testing.hasCoverableTests": boolean;
     /** Some controller has several Run or several Debug profiles; in a test's menus — several that can run it. */
     "testing.hasNonDefaultProfile": boolean;
+    /** Ours: there are several Run or several Debug profiles over all controllers, Select Default Profile has a choice. */
+    "testing.canSelectDefaultProfile": boolean;
     /** Some profile has a `configureHandler`. */
     "testing.hasConfigurableProfile": boolean;
     /** Some test run is going on. */

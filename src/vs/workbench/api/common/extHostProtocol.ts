@@ -87,6 +87,7 @@ import type {
 import type {
     IWireAddTestsToRun,
     IWireCancelTestRun,
+    IWireDefaultTestRunProfiles,
     IWireExpandTest,
     IWireExtensionTestRun,
     IWireRetiredTests,
@@ -587,6 +588,8 @@ export interface IHostToSubprocess {
         readonly "testing.cancelExtensionTestRun": IWireCancelTestRun;
         /** Upstream `$configureRunProfile`: calls the profile's `configureHandler`; an unknown profile is nothing. */
         readonly "testing.configureRunProfile": IWireTestRunProfileId;
+        /** After any change of the profiles: the profiles whose state differs fire `onDidChangeDefault`. */
+        readonly "testing.setDefaultRunProfiles": IWireDefaultTestRunProfiles;
     };
 }
 

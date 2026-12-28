@@ -12,6 +12,7 @@ import { testTree } from "../../../../../TestUtils/testTree.ts";
 import { settle, waitUntil } from "../../../../../TestUtils/timing.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
+import { TestRunProfileBitset } from "../../../api/common/testingWireTypes.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { runUsingProfileAction } from "../../../contrib/testing/browser/testingActions.ts";
 import {
@@ -146,14 +147,24 @@ describe("ExtensionHost — test controllers reach the TestService", () => {
 
     it("[api:tests.createTestController] a profile's edits reach the core", async () => {
         await harness.commandRegistry.execute("test.testing.editRunProfile");
-        await waitUntil("the profile edit", () =>
-            profiles.getControllerProfiles(ROOT).some((p) => p.label === "Debug Everything"),
-        );
+        await waitUntil("the profile edit", () => profiles.getControllerProfiles(ROOT).every((p) => !p.isDefault));
         expect(profiles.getControllerProfiles(ROOT).map((p) => [p.label, p.isDefault])).toEqual([
-            ["Debug Everything", true],
-            ["Run Tests", true],
+            ["Debug Everything", false],
+            ["Run Tests", false],
             ["Run Tests with Coverage", false],
         ]);
+    });
+
+    it("[api:TestRunProfile.onDidChangeDefault] the user's choice of the default reaches the extension", async () => {
+        await harness.commandRegistry.execute("test.testing.watchRunDefault");
+        await harness.commandRegistry.execute("test.testing.addSlowRunProfile");
+        const ofLabel = (label: string) => profiles.getControllerProfiles(ROOT).filter((p) => p.label === label);
+        await waitUntil("the second Run profile", () => ofLabel("Run (slow)").length === 1);
+        profiles.setGroupDefaultProfiles(TestRunProfileBitset.Run, ofLabel("Run (slow)"));
+        await waitForEvent("default: false/false");
+        profiles.setGroupDefaultProfiles(TestRunProfileBitset.Run, ofLabel("Run Tests"));
+        await waitForEvent("default: true/true");
+        expect(await state()).toEqual(["default: false/false", "default: true/true"]);
     });
 
     it("[api:TestRunRequest.profile] Execute Using Profile... calls the picked profile's runHandler, not the default's", async () => {

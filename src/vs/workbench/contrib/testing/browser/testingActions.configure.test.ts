@@ -1,74 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { createQuickPickApp } from "../../../../../TestUtils/quickPickApp.ts";
 import { testProfile } from "../../../../../TestUtils/testingExplorerHarness.ts";
-import { makeTestingServices } from "../../../../../TestUtils/testingServices.ts";
-import { registerAction } from "../../../../platform/actions/common/commandAction.ts";
-import { MenuRegistry } from "../../../../platform/actions/common/menuRegistry.ts";
-import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
-import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
-import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
-import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
-import { NULL_LOGGER } from "../../../../platform/log/common/nullLogService.ts";
+import { createTestingPaletteApp } from "../../../../../TestUtils/testingPaletteApp.ts";
 import { TestRunProfileBitset } from "../../../api/common/testingWireTypes.ts";
-import { menuItemsOfAction } from "../../../browser/actions/menuContributions.ts";
-import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
-import { CommandsQuickAccessProvider } from "../../quickaccess/browser/commandsQuickAccessProvider.ts";
-import { TestProfileServiceDIToken } from "../common/testProfileService.ts";
-import { TestServiceDIToken } from "../common/testService.ts";
 
 import { configureTestProfilesAction } from "./testingActions.ts";
 
 const { Run, Debug, Coverage } = TestRunProfileBitset;
 const TITLE = "Test: Configure Test Profiles";
 
-/** The controllers as the subprocess registers them, the palette and the picker of the app. */
-function setup() {
-    const { adapter, tests, profiles, contextKeys } = makeTestingServices();
-    const { quickInput, rows, press } = createQuickPickApp();
-    const services = new Map<unknown, unknown>([
-        [TestServiceDIToken, tests],
-        [TestProfileServiceDIToken, profiles],
-        [ContextKeyServiceDIToken, contextKeys],
-        [QuickInputServiceDIToken, quickInput],
-    ]);
-    const failures: string[] = [];
-    const commands = new CommandRegistry({ ...NULL_LOGGER, error: (message) => failures.push(message) });
-    const keybindings = new KeybindingRegistry();
-    const accessor = { get: (token: unknown) => services.get(token) } as unknown as ServiceAccessor;
-    registerAction(commands, keybindings, accessor, configureTestProfilesAction);
-    const menus = new MenuRegistry(commands, keybindings, contextKeys, menuItemsOfAction(configureTestProfilesAction));
-    const palette = new CommandsQuickAccessProvider(commands, keybindings, contextKeys, menus, {
-        getActiveEditor: () => null,
-    });
-    const configured: string[] = [];
-    const register = (controllerId: string, label: string): void => {
-        adapter.registerController(
-            { controllerId, label, canRefresh: false },
-            {
-                expandTest: () => Promise.resolve(),
-                refreshTests: () => Promise.resolve(),
-                runTests: () => Promise.resolve([]),
-                cancelTestRun: () => undefined,
-                configureRunProfile: (profileId) => configured.push(`${controllerId}/${profileId}`),
-            },
-        );
-    };
-    return {
-        adapter,
-        configured,
-        /** The commands that failed: the registry logs them. */
-        failures,
-        register,
-        rows,
-        paletteLabels: () => palette.getItems(">Configure Test").map((item) => item.label),
-        /** Picks the command in the palette. */
-        open: (): void => {
-            palette.getItems(">Configure Test")[0].accept?.();
-        },
-        press,
-    };
-}
+const setup = () => createTestingPaletteApp(configureTestProfilesAction);
 
 describe("Test: Configure Test Profiles", () => {
     it("[api:TestRunProfile.configureHandler] is in the palette while some profile has a handler", () => {

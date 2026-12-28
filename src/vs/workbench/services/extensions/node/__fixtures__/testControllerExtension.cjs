@@ -80,7 +80,7 @@ exports.activate = function activate(context) {
         }),
         vscode.commands.registerCommand("test.testing.editRunProfile", function () {
             profiles[1].label = "Debug Everything";
-            profiles[1].isDefault = true;
+            profiles[0].isDefault = false;
         }),
         vscode.commands.registerCommand("test.testing.addSlowRunProfile", function () {
             controller.createRunProfile("Run (slow)", vscode.TestRunProfileKind.Run, function (request) {
@@ -88,6 +88,11 @@ exports.activate = function activate(context) {
                     return test.id;
                 });
                 events.push("run with " + request.profile.label + ": " + ids.join(","));
+            });
+        }),
+        vscode.commands.registerCommand("test.testing.watchRunDefault", function () {
+            profiles[0].onDidChangeDefault(function (isDefault) {
+                events.push("default: " + isDefault + "/" + profiles[0].isDefault);
             });
         }),
         vscode.commands.registerCommand("test.testing.setConfigureHandler", function () {

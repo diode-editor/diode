@@ -411,6 +411,7 @@
     "testing.runSelected",
     "testing.runUsing",
     "testing.searchForTestExtension",
+    "testing.selectDefaultTestProfiles",
     "testing.showMostRecentOutput",
     "testing.sortByDuration",
     "testing.sortByLocation",

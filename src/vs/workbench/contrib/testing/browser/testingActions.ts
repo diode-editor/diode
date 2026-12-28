@@ -184,20 +184,28 @@ interface IProfilePick extends QuickPickSessionItem {
     readonly profileId: number;
 }
 
+/** The rows of one group's profiles, a separator over them. */
+function groupPicks(
+    profiles: readonly ITestRunProfile[],
+    group: TestRunProfileGroup,
+    separator: string,
+    description?: string,
+): IProfilePick[] {
+    return profiles
+        .filter((profile) => profile.group === group)
+        .map(({ controllerId, profileId, label }, index) => ({
+            label,
+            description,
+            separatorLabel: index === 0 ? separator : undefined,
+            alwaysShow: true,
+            controllerId,
+            profileId,
+        }));
+}
+
 /** Upstream `buildPicker`'s `pushItems`: one controller's profiles, a separator over each group. */
 function profilePicks(profiles: readonly ITestRunProfile[], description?: string): IProfilePick[] {
-    return GROUP_NAMES.flatMap(([group, name]) =>
-        profiles
-            .filter((profile) => profile.group === group)
-            .map(({ controllerId, profileId, label }, index) => ({
-                label,
-                description,
-                separatorLabel: index === 0 ? name : undefined,
-                alwaysShow: true,
-                controllerId,
-                profileId,
-            })),
-    );
+    return GROUP_NAMES.flatMap(([group, name]) => groupPicks(profiles, group, name, description));
 }
 
 /** Upstream `buildPicker` with `onlyConfigurable`. */
@@ -224,6 +232,53 @@ export const configureTestProfilesAction: CommandAction = {
             items: configurableProfilePicks(accessor),
         })) as IProfilePick | undefined;
         if (picked !== undefined) tests.getTestController(picked.controllerId)?.configureRunProfile(picked.profileId);
+    },
+};
+
+/** The group to choose the defaults of: the argument's, the only one with a choice, or the asked one. */
+async function groupToChooseDefaultsOf(
+    accessor: ServiceAccessor,
+    arg: unknown,
+): Promise<OfferedTestRunGroup | undefined> {
+    if (isOfferedGroup(arg)) return arg;
+    const groups = accessor.get(TestProfileServiceDIToken).getGroupsWithChoice();
+    if (groups.length < 2) return groups.at(0);
+    const items = GROUP_NAMES.flatMap(([group, label]) => (isOfferedGroup(group) ? { label, group } : []));
+    const picked = await accessor
+        .get(QuickInputServiceDIToken)
+        .quickPick({ placeholder: "Select the kind of profiles to set the default of", items });
+    return items.find((item) => item === picked)?.group;
+}
+
+/**
+ * Upstream `SelectDefaultTestProfiles`, the group as its argument. Deviations: in the palette, where it finds the group
+ * out itself (upstream's only entry is the dropdown of Run/Debug Tests), and the controllers are separators, not
+ * descriptions.
+ */
+export const selectDefaultTestProfilesAction: CommandAction = {
+    id: "testing.selectDefaultTestProfiles",
+    title: "Test: Select Default Profile",
+    shortTitle: "Select Default Profile",
+    menus: [{ menuId: MenuId.CommandPalette, when: "testing.canSelectDefaultProfile" }],
+    async run(accessor, arg) {
+        const quickInput = accessor.get(QuickInputServiceDIToken);
+        const profiles = accessor.get(TestProfileServiceDIToken);
+        const { testControllers } = accessor.get(TestServiceDIToken);
+        const group = await groupToChooseDefaultsOf(accessor, arg);
+        if (group === undefined) return;
+        const defaults = profiles.getGroupDefaultProfiles(group);
+        const items = testControllers.flatMap(({ id, label }) =>
+            groupPicks(profiles.getControllerProfiles(id), group, label),
+        );
+        const picked = (await quickInput.quickPickMany({
+            placeholder: "Pick a test profile to use",
+            items,
+            picked: items.filter((item) =>
+                defaults.some((p) => p.controllerId === item.controllerId && p.profileId === item.profileId),
+            ),
+        })) as readonly IProfilePick[] | undefined;
+        // As upstream: nothing checked changes nothing.
+        if (picked !== undefined && picked.length > 0) profiles.setGroupDefaultProfiles(group, picked);
     },
 };
 
@@ -711,6 +766,7 @@ export const TESTING_ACTIONS: readonly CommandAction[] = [
     runSelectedTestsAction,
     runUsingProfileAction,
     searchForTestExtensionAction,
+    selectDefaultTestProfilesAction,
     showMostRecentOutputAction,
     sortByDurationAction,
     sortByLocationAction,
