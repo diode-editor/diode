@@ -55,9 +55,10 @@ export function capabilityContextKeys(capabilities: number): Record<string, bool
 }
 
 /**
- * Upstream `TestProfileService`: the run profiles of every controller, `testing.hasRunnableTests` and
- * `testing.hasDebuggableTests`. Deviation: Coverage profiles are kept but offered nowhere, `testing.hasCoverableTests`
- * stays `false` (coverage is a later wave).
+ * Upstream `TestProfileService`: the run profiles of every controller, `testing.hasRunnableTests`,
+ * `testing.hasDebuggableTests` and `testing.hasConfigurableProfile`. Deviations: Coverage profiles are kept but not run
+ * from anywhere, `testing.hasCoverableTests` stays `false` (coverage is a later wave); `testing.hasConfigurableProfile`
+ * follows `hasConfigurationHandler`, while upstream's `refreshContextKeys` never sets its bit, so the key stays off.
  */
 export class TestProfileService extends Disposable {
     public static dependencies = [ContextKeyServiceDIToken] as const;
@@ -128,10 +129,14 @@ export class TestProfileService extends Disposable {
     }
 
     private refreshContextKeys(): void {
-        let capabilities = 0;
-        for (const list of this.profiles.values()) for (const profile of list) capabilities |= profile.group;
+        const profiles = [...this.profiles.values()].flat();
+        const capabilities = profiles.reduce((bits, profile) => bits | profile.group, 0);
         for (const group of OFFERED_GROUPS) {
             this.contextKeys.set(CAPABILITY_CONTEXT_KEY[group], (capabilities & group) !== 0);
         }
+        this.contextKeys.set(
+            "testing.hasConfigurableProfile",
+            profiles.some((profile) => profile.hasConfigurationHandler),
+        );
     }
 }

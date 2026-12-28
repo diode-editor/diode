@@ -5525,8 +5525,7 @@
       "class": "ok"
     },
     "TestRunProfile.configureHandler": {
-      "class": "B",
-      "note": "accepted, not carried over the wire: no Configure Test Profiles action"
+      "class": "ok"
     },
     "TestRunProfile.dispose": {
       "class": "ok"

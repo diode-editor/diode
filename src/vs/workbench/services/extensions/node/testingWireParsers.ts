@@ -182,6 +182,9 @@ export function parseWireTestRunProfileUpdate(raw: unknown): IWireTestRunProfile
     if (typeof update.label === "string") parsed.label = update.label;
     if (typeof update.isDefault === "boolean") parsed.isDefault = update.isDefault;
     if ("tag" in update) parsed.tag = nullableString(update.tag);
+    if (typeof update.hasConfigurationHandler === "boolean") {
+        parsed.hasConfigurationHandler = update.hasConfigurationHandler;
+    }
     if (typeof update.supportsContinuousRun === "boolean") parsed.supportsContinuousRun = update.supportsContinuousRun;
     return { ...id, update: parsed };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type * as vscodeTypes from "vscode";
 
 import { testId } from "../../../../TestUtils/testTree.ts";
+import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { CancellationTokenSource } from "../../../base/common/cancellation.ts";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
@@ -590,5 +591,80 @@ describe("vscode.tests — a Test Explorer row as a command argument", () => {
         expect(gone.message.message).toBe("plain");
         expect(gone.message.location).toBeUndefined();
         expect(stray).toEqual({ $testMessageTestId: 1 });
+    });
+});
+
+describe("vscode.tests — a profile's configureHandler", () => {
+    function setup() {
+        const { stub, vscode } = makeVscode();
+        const controller = vscode.tests.createTestController("go", "Go");
+        const profile = controller.createRunProfile("Run", vscode.TestRunProfileKind.Run, () => undefined);
+        const [{ profileId }] = sent(stub, "testing.publishProfile") as { profileId: number }[];
+        const configure = (id = profileId, controllerId = "go"): void => {
+            stub.fire("testing.configureRunProfile", { controllerId, profileId: id });
+        };
+        return { stub, controller, profile, profileId, configure };
+    }
+
+    it("[api:TestRunProfile.configureHandler] setting and dropping it tells the host, the same value sends nothing", () => {
+        const { stub, profile, profileId } = setup();
+        const handler = vi.fn();
+        profile.configureHandler = undefined;
+        profile.configureHandler = handler;
+        profile.configureHandler = handler;
+        expect(profile.configureHandler).toBe(handler);
+        profile.configureHandler = undefined;
+        expect(sent(stub, "testing.updateProfile")).toEqual([
+            { controllerId: "go", profileId, update: { hasConfigurationHandler: true } },
+            { controllerId: "go", profileId, update: { hasConfigurationHandler: false } },
+        ]);
+        expect(handler).not.toHaveBeenCalled();
+    });
+
+    it("[api:TestRunProfile.configureHandler] the host's message calls the handler of that profile only", () => {
+        const { controller, profile, configure } = setup();
+        const handler = vi.fn();
+        const other = vi.fn();
+        profile.configureHandler = handler;
+        controller.createRunProfile("Other", 1, () => undefined).configureHandler = other;
+        configure();
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(other).not.toHaveBeenCalled();
+    });
+
+    it("[api:TestRunProfile.configureHandler] a handler, profile or controller gone meanwhile is nothing", async () => {
+        const { stub, controller, profile, profileId, configure } = setup();
+        const handler = vi.fn();
+        configure();
+        profile.configureHandler = handler;
+        configure(profileId + 1);
+        configure(profileId, "py");
+        profile.dispose();
+        configure();
+        controller.dispose();
+        configure();
+        await flushMicrotasks();
+        expect(handler).not.toHaveBeenCalled();
+        expect(sent(stub, "output.append")).toEqual([]);
+    });
+
+    it("[api:TestRunProfile.configureHandler] a throwing or rejecting handler is an Output line", async () => {
+        const { stub, profile, configure } = setup();
+        profile.configureHandler = () => {
+            throw new Error("sync");
+        };
+        configure();
+        const rejecting = (): unknown => Promise.reject(new Error("async"));
+        profile.configureHandler = rejecting;
+        configure();
+        await flushMicrotasks();
+        expect(sent(stub, "output.append")).toEqual(
+            ["sync", "async"].map((message) => ({
+                channel: "extensions",
+                label: "Extensions",
+                level: "error",
+                value: `Unhandled error in configureHandler of test controller "go": Error: ${message}`,
+            })),
+        );
     });
 });

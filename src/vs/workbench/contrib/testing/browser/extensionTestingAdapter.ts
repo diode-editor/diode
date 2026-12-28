@@ -53,6 +53,9 @@ export class ExtensionTestingAdapter implements IExtensionTestingSink {
                 refreshTests: (token) => proxy.refreshTests(token),
                 runTests: (requests, token) => proxy.runTests(requests, token),
                 cancelTestRun: proxy.cancelTestRun,
+                configureRunProfile: (profileId) => {
+                    proxy.configureRunProfile(profileId);
+                },
             }),
         );
     }

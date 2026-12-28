@@ -17,6 +17,7 @@ import {
     type IWireTestItemArg,
     type IWireTestMessage,
     type IWireTestMessageArg,
+    type IWireTestRunProfileId,
     type IWireTestRunProfileUpdate,
     namespaceTestTag,
     TEST_ID_DELIMITER,
@@ -29,8 +30,8 @@ import { EventEmitter, Location, MarkdownString } from "./vscodeTypes.ts";
 
 // Upstream `ExtHostTesting` (`api/common/extHostTesting.ts`): the controllers live here, the host mirrors their
 // trees (`testing.publishDiff`) and profiles, and asks back to expand (`testing.expandTest`), to refresh
-// (`testing.refreshTests`) and to run (`testing.runControllerTests`, the profile's `runHandler`); a run's reports go
-// through `TestRunCoordinator`.
+// (`testing.refreshTests`), to run (`testing.runControllerTests`, the profile's `runHandler`) and to configure a profile
+// (`testing.configureRunProfile`, its `configureHandler`); a run's reports go through `TestRunCoordinator`.
 
 const OUTPUT_CHANNEL = "extensions";
 const OUTPUT_LABEL = "Extensions";
@@ -58,6 +59,7 @@ function labelHash(label: string): number {
 class TestRunProfileImpl implements vscode.TestRunProfile {
     public readonly onDidChangeDefault = new EventEmitter<boolean>().event;
     private disposed = false;
+    private configureHandlerValue: (() => void) | undefined;
 
     public constructor(
         private readonly publish: (update: IWireTestRunProfileUpdate["update"]) => void,
@@ -72,7 +74,15 @@ class TestRunProfileImpl implements vscode.TestRunProfile {
         private supportsContinuousRunValue: boolean,
     ) {}
 
-    public configureHandler: (() => void) | undefined = undefined;
+    public get configureHandler(): (() => void) | undefined {
+        return this.configureHandlerValue;
+    }
+
+    public set configureHandler(handler: (() => void) | undefined) {
+        if (handler === this.configureHandlerValue) return;
+        this.configureHandlerValue = handler;
+        this.update({ hasConfigurationHandler: handler !== undefined });
+    }
 
     public get label(): string {
         return this.labelValue;
@@ -138,6 +148,9 @@ export interface IExtHostTesting {
 export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
     const controllers = new Map<string, IControllerInfo>();
     const runTracker = new TestRunCoordinator(rpc);
+    const logError = (message: string): void => {
+        rpc.notify("output.append", { channel: OUTPUT_CHANNEL, label: OUTPUT_LABEL, level: "error", value: message });
+    };
 
     /** Upstream `runControllerTestRequest`. */
     async function runControllerTestRequest(
@@ -198,6 +211,20 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
         else runTracker.cancelRunById(runId, taskId);
     });
 
+    /** Upstream `$configureRunProfile`; a profile or a handler gone meanwhile is nothing. */
+    async function configureRunProfile({ controllerId, profileId }: IWireTestRunProfileId): Promise<void> {
+        try {
+            const profile = controllers.get(controllerId)?.profiles.get(profileId);
+            // Typed `() => void`, yet extensions pass async functions: their rejection is awaited too.
+            await (profile?.configureHandler as (() => unknown) | undefined)?.();
+        } catch (error) {
+            logError(`Unhandled error in configureHandler of test controller "${controllerId}": ${String(error)}`);
+        }
+    }
+    rpc.handleNotification("testing.configureRunProfile", (params) => {
+        void configureRunProfile(params);
+    });
+
     rpc.handleRequest("testing.expandTest", async (params) => {
         const { testId, levels } = params as { testId: string; levels: number };
         const collection = controllers.get(TestId.root(testId))?.collection;
@@ -227,14 +254,7 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
             publishDiff: (diff) => {
                 rpc.notify("testing.publishDiff", { controllerId, diff });
             },
-            logError: (message) => {
-                rpc.notify("output.append", {
-                    channel: OUTPUT_CHANNEL,
-                    label: OUTPUT_LABEL,
-                    level: "error",
-                    value: message,
-                });
-            },
+            logError,
         });
 
         const controller: vscode.TestController = {

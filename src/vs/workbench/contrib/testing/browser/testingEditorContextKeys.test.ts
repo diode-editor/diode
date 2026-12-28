@@ -23,6 +23,7 @@ function setup() {
         refreshTests: () => Promise.resolve(),
         runTests: () => Promise.resolve([]),
         cancelTestRun: () => undefined,
+        configureRunProfile: () => undefined,
     });
     const activeChanged = new Emitter<void>();
     const selectionChanged = new Emitter<void>();

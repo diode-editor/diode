@@ -11,6 +11,8 @@ import {
     type TestRunProfileGroup,
 } from "../../../api/common/testingWireTypes.ts";
 import { viewMenuVisible } from "../../../browser/actions/menuContexts.ts";
+import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import type { QuickPickSessionItem } from "../../../browser/parts/quickinput/quickPickSession.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
 import { openExtensionsSearch } from "../../extensions/browser/extensionsSearch.ts";
@@ -158,6 +160,54 @@ export const cancelTestRefreshAction: CommandAction = {
     ],
     run(accessor) {
         accessor.get(TestServiceDIToken).cancelRefreshTests();
+    },
+};
+
+/** Upstream `testConfigurationGroupNames`, in the order `groupBy` sorts the groups. */
+const GROUP_NAMES = [
+    [TestRunProfileBitset.Run, "Run"],
+    [TestRunProfileBitset.Debug, "Debug"],
+    [TestRunProfileBitset.Coverage, "Coverage"],
+] as const;
+
+interface IProfilePick extends QuickPickSessionItem {
+    readonly controllerId: string;
+    readonly profileId: number;
+}
+
+/** Upstream `buildPicker` with `onlyConfigurable`: per controller, a separator over each of its groups. */
+function configurableProfilePicks(accessor: ServiceAccessor): IProfilePick[] {
+    const profiles = accessor.get(TestProfileServiceDIToken);
+    return accessor.get(TestServiceDIToken).testControllers.flatMap(({ id: controllerId, label: description }) =>
+        GROUP_NAMES.flatMap(([group, name]) =>
+            profiles
+                .getControllerProfiles(controllerId)
+                .filter((profile) => profile.group === group && profile.hasConfigurationHandler)
+                .map(({ profileId, label }, index) => ({
+                    label,
+                    description,
+                    separatorLabel: index === 0 ? name : undefined,
+                    alwaysShow: true,
+                    controllerId,
+                    profileId,
+                })),
+        ),
+    );
+}
+
+/** Upstream `ConfigureTestProfilesAction`: the picked profile's `configureHandler`. */
+export const configureTestProfilesAction: CommandAction = {
+    id: "testing.configureProfile",
+    title: "Test: Configure Test Profiles",
+    shortTitle: "Configure Test Profiles",
+    menus: [{ menuId: MenuId.CommandPalette, when: "testing.hasConfigurableProfile" }],
+    async run(accessor) {
+        const tests = accessor.get(TestServiceDIToken);
+        const picked = (await accessor.get(QuickInputServiceDIToken).quickPick({
+            placeholder: "Select a profile to update",
+            items: configurableProfilePicks(accessor),
+        })) as IProfilePick | undefined;
+        if (picked !== undefined) tests.getTestController(picked.controllerId)?.configureRunProfile(picked.profileId);
     },
 };
 
@@ -598,6 +648,7 @@ export const TESTING_ACTIONS: readonly CommandAction[] = [
     cancelTestRunAction,
     clearTestResultsAction,
     collapseAllTestsAction,
+    configureTestProfilesAction,
     debugTestAction,
     debugAllTestsAction,
     debugFailedTestsAction,

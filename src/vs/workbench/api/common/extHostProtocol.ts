@@ -585,6 +585,8 @@ export interface IHostToSubprocess {
 
         /** Upstream `$cancelExtensionTestRun`: the run's token; a second cancel ends its `TestRun`s at once. */
         readonly "testing.cancelExtensionTestRun": IWireCancelTestRun;
+        /** Upstream `$configureRunProfile`: calls the profile's `configureHandler`; an unknown profile is nothing. */
+        readonly "testing.configureRunProfile": IWireTestRunProfileId;
     };
 }
 
