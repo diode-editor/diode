@@ -12,8 +12,8 @@ import {
 } from "../../../api/common/testingWireTypes.ts";
 import { viewMenuVisible } from "../../../browser/actions/menuContexts.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import type { QuickPickSessionItem } from "../../../browser/parts/quickinput/quickPickSession.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
-import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
 import { openExtensionsSearch } from "../../extensions/browser/extensionsSearch.ts";
 import { isFailedState } from "../common/testingStates.ts";
@@ -170,7 +170,7 @@ const GROUP_NAMES = [
     [TestRunProfileBitset.Coverage, "Coverage"],
 ] as const;
 
-interface IProfilePick extends QuickPickItem {
+interface IProfilePick extends QuickPickSessionItem {
     readonly controllerId: string;
     readonly profileId: number;
 }
@@ -187,6 +187,7 @@ function configurableProfilePicks(accessor: ServiceAccessor): IProfilePick[] {
                     label,
                     description,
                     separatorLabel: index === 0 ? name : undefined,
+                    alwaysShow: true,
                     controllerId,
                     profileId,
                 })),

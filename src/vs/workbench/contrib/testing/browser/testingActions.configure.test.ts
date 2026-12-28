@@ -155,6 +155,18 @@ describe("Test: Configure Test Profiles", () => {
         expect(configured).toEqual([]);
     });
 
+    it("[api:TestRunProfile.configureHandler] typing hides no profile, as upstream's alwaysShow", async () => {
+        const { adapter, configured, register, rows, open, press } = setup();
+        register("vitest", "Vitest");
+        adapter.publishProfile(testProfile(Run, { label: "All", hasConfigurationHandler: true }));
+        open();
+        await press("z");
+        // The picker drops the separators while there is a query.
+        expect(rows()).toEqual(["z", "All Vitest"]);
+        await press("Enter");
+        expect(configured).toEqual([`vitest/${Run}`]);
+    });
+
     it("[api:TestRunProfile.configureHandler] a controller gone while the picker is open: the pick does nothing", async () => {
         const { adapter, configured, register, open, press } = setup();
         register("vitest", "Vitest");
