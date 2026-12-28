@@ -410,6 +410,15 @@
             "note": "the tree at column 63, expected 33 after Alt+w on ubuntu (run 52045941077, PR #1560, whose diff is the inlay hint links); green locally on the same branch"
         },
         {
+            "file": "e2e/scenarios/untitledWorkspace.scenario.ts",
+            "test": "untitled-workspace",
+            "action": "retry",
+            "platforms": [
+                "win32"
+            ],
+            "note": "in Add Folder to Workspace the typed path is appended to the old value: run 52125771156 (PR #1566, diff is checkboxes in extension trees) and run 52185906690 (PR #1570, diff is outdated test results)"
+        },
+        {
             "file": "e2e/scenarios/multiRootTypescript.scenario.ts",
             "test": "multi-root-typescript",
             "action": "retry",

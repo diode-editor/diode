@@ -151,7 +151,8 @@
   перезапуск файла, дерево на «0/0 36ms». Ещё повтор: run 52151733802 (PR #1568, дифф — `TreeView.badge`), тоже только перезапуск.
   Второй вид падения, с другим кадром: статус «Java: Warning», тестов нет («No tests have been found»), и вместе с
   проверкой оба прохода падает сценарий `java-test` (420 с), а остальные Java-наборы той же job зелёные. Run 51978207677
-  (issue/1492) и run 52058230770 (PR #1561, дифф — `workspace.findFiles` через ripgrep). Похоже на Java-кластер ниже:
+  (issue/1492), run 52058230770 (PR #1561, дифф — `workspace.findFiles` через ripgrep) и run 52185906690 (PR #1570,
+  дифф — устаревшие результаты тестов: до них не дошло, тесты не найдены). Похоже на Java-кластер ниже:
   этим двум нужен ещё и JUnit из Maven Central; по логу не подтверждено.
   Причина не разобрана. Не в `test-flakes.json` по той же причине, что buf.
 - [ ] `api-conformance`, «workspace vscode API - workspace encoding: encode»: `REGRESSIONS`, 204 green, 1 red, re-run зелёный. Run
@@ -252,7 +253,8 @@
   дописался к старому значению (`…/web//tmp/…/api/`), диалог остался открыт. Локально на той же ветке зелёный.
   Повтор: run 52163218180 (PR #1568), первый проход.
   То же в `untitled-workspace` на windows (`…\web\C:\…\api\`, run 52125771156, PR #1566, дифф — чекбоксы в деревьях
-  расширений); предыдущий прогон той же ветки зелёный.
+  расширений); предыдущий прогон той же ветки зелёный. Повтор: run 52185906690 (PR #1570, дифф — устаревшие
+  результаты тестов); с него сценарий в `test-flakes.json`.
 - [ ] Сценарий `linked-editing`: `waitUntil(screen text predicate) timed out after 10000ms` на ubuntu (run 41933177040,
   PR #1065, дифф — сопоставление хорд в реестре клавиш); `--failed` зеленит.
 - [ ] `e2e/todoTreeStock.test.ts`, «a click on a tag line moves the keyboard to the editor»: набор не дошёл до строки
