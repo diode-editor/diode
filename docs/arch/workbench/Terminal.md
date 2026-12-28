@@ -272,7 +272,7 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
   `color` в `createTerminal`); у терминала человека — глиф `terminal`. Правила `getColorClass`/`getStandardColors`
   эталона: красится только иконка, `color` терминала важнее цвета `ThemeIcon` — даже если сам не из восьми стандартных
   `terminal.ansi*` и потому ничего не красит. Цвет — токен темы, резолвится при отрисовке. Картинка (`Uri`,
-  `{ light, dark }`) остаётся в подпроцессе; неизвестный кодикон и кодикон без символа в Unicode-наборе — глиф `terminal`.
+  `{ light, dark }`) остаётся в подпроцессе; модификатор (`sync~spin`) отбрасывает `knownCodicon`, неизвестный кодикон и кодикон без символа в Unicode-наборе — глиф `terminal`.
 - Групп (сплитов) нет: группа эталона здесь — один терминал (`singleGroup` = `singleTerminal`).
 - Ширина списка меняется sash'ем — ниже, «Ширина списка вкладок». **Не поддержаны** ключи `tabs.showActions`, `tabs.title`/`description`/`separator` (нет трекинга процесса и
   cwd), `tabs.defaultIcon`/`defaultColor`, `tabs.enableAnimation`, `tabs.allowAgentCliTitle`,

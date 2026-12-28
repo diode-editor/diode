@@ -13,7 +13,7 @@ import {
     parseWireTerminalTitleChanged,
 } from "./terminalWireParsers.ts";
 import { callWithVscodeToken } from "./vscodeCancellation.ts";
-import { DisposableImpl, EventEmitter, TerminalExitReason, ThemeIcon, Uri } from "./vscodeTypes.ts";
+import { DisposableImpl, EventEmitter, TerminalExitReason, Uri } from "./vscodeTypes.ts";
 import {
     type IWireCreateContributedProfileTerminal,
     type IWireTerminalCreate,
@@ -241,15 +241,19 @@ function normalizeOptions(
     };
 }
 
-/** Upstream `asTerminalIcon`, but a `Uri` or `{ light, dark }` stays behind: a terminal draws no images. */
+/**
+ * Upstream `asTerminalIcon`: whatever has an `id` is a `ThemeIcon`. A `Uri` or `{ light, dark }` stays behind: a
+ * terminal draws no images.
+ */
 function toWireAppearance({
     iconPath,
     color,
 }: vscode.TerminalOptions | vscode.ExtensionTerminalOptions): Pick<IWireTerminalCreate, "icon" | "color"> {
     // `null` from plain JS is no color, as upstream's `isThemeColor`.
     const colorId = color?.id;
+    const icon = iconPath as Partial<vscode.ThemeIcon> | null | undefined;
     return {
-        ...(iconPath instanceof ThemeIcon ? { icon: { id: iconPath.id, color: iconPath.color?.id } } : {}),
+        ...(icon?.id !== undefined ? { icon: { id: icon.id, color: icon.color?.id } } : {}),
         ...(colorId !== undefined ? { color: colorId } : {}),
     };
 }

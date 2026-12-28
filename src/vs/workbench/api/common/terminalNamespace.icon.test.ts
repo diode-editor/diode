@@ -38,7 +38,8 @@ describe.each(KINDS)("window.createTerminal — icon and color of $type", ({ typ
         });
     });
 
-    it(`[api:${type}.iconPath] an image is accepted and not sent`, () => {
+    it(`[api:${type}.iconPath] an image is accepted and not sent, null is no icon`, () => {
+        expect(create({ iconPath: null as unknown as undefined })).toStrictEqual(wire);
         const uri = Uri.file("/icon.svg");
         expect(create({ iconPath: uri })).toStrictEqual(wire);
         expect(create({ iconPath: { light: uri, dark: uri } })).toStrictEqual(wire);

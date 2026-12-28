@@ -17,8 +17,9 @@ export function codicon(name: string): IProductIcon {
     return { nerdFont: CODICON_GLYPHS[name] ?? "", unicode: CODICON_UNICODE[name] ?? "" };
 }
 
-/** `undefined` for an unknown name, `codicon` otherwise. */
-export function knownCodicon(name: string): IProductIcon | undefined {
+/** A `ThemeIcon` id: `undefined` for an unknown one; the modifier (`sync~spin`) isn't rendered. */
+export function knownCodicon(id: string): IProductIcon | undefined {
+    const [name] = id.split("~", 1);
     // `hasOwn`: `constructor` is no codicon.
     return Object.hasOwn(CODICON_GLYPHS, name) ? codicon(name) : undefined;
 }
