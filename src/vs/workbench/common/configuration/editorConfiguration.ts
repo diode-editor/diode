@@ -1,3 +1,4 @@
+import { USUAL_WORD_SEPARATORS } from "../../../editor/common/core/wordHelper.ts";
 import {
     LARGE_FILE_LINE_COUNT_THRESHOLD,
     LARGE_FILE_SIZE_THRESHOLD_MB,
@@ -266,6 +267,13 @@ export const editorConfiguration = {
             type: "boolean",
             default: true,
             description: "Controls whether the editor shows the context menu.",
+        },
+        "editor.wordSeparators": {
+            scope: "language-overridable",
+            type: "string",
+            default: USUAL_WORD_SEPARATORS,
+            description:
+                "Characters that will be used as word separators when doing word related navigations or operations.",
         },
         "editor.wordWrap": {
             scope: "language-overridable",

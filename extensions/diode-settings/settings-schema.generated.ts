@@ -737,6 +737,13 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["off", "offWithInlineSuggestions", "currentDocument", "matchingDocuments", "allDocuments"],
     },
     {
+        key: "editor.wordSeparators",
+        type: "string",
+        default: "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?",
+        description:
+            "Characters that will be used as word separators when doing word related navigations or operations.",
+    },
+    {
         key: "editor.wordWrap",
         type: "string",
         default: "off",

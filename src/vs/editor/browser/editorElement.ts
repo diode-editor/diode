@@ -32,7 +32,6 @@ import {
     isSelectionCollapsed,
     selectionToRange,
 } from "../common/core/iSelection.ts";
-import { findWordRangeAt } from "../common/core/wordClassification.ts";
 import { StandardTokenType } from "../common/encodedTokenAttributes.ts";
 import {
     type AutoCloseDecision,
@@ -1966,8 +1965,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         }
 
         const pos = this.docPositionAt(event.localX, event.localY);
-        const lineContent = this.viewState.document.getLineContent(pos.line);
-        const word = findWordRangeAt(lineContent, pos.character);
+        const word = this.viewState.getConfiguredWordAtPosition(pos);
         if (word === null) return;
 
         this.dragAnchor = null;
@@ -2191,6 +2189,7 @@ export class EditorElement extends TUIElement implements IScrollable {
                 column: sel.active.character,
                 autoClosingPairs: config.autoClosingPairs,
                 autoCloseBefore: config.autoCloseBefore,
+                wordClassifier: this.viewState.wordClassifier,
                 getTokens: () => this.autoCloseTokensAt(sel.active),
             }),
         );

@@ -53,6 +53,7 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "editor.inlayHints.maximumLength": "language-overridable",
     "diode.editor.inlayHints.fontStyle": "language-overridable",
     "editor.contextmenu": "language-overridable",
+    "editor.wordSeparators": "language-overridable",
     "editor.wordWrap": "language-overridable",
     "editor.wordWrapColumn": "language-overridable",
     "editor.largeFileOptimizations": "language-overridable",

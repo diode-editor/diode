@@ -39,7 +39,7 @@ function ensureSession(viewState: EditorViewState): IMultiCursorFindSession | nu
         return null;
     }
 
-    const spec = deriveSearchSpec(viewState.document, selections[0]);
+    const spec = deriveSearchSpec(viewState.document, selections[0], viewState.wordClassifier);
     if (spec === null) return null;
 
     const collapsed = isSelectionCollapsed(selections[0]);
@@ -57,7 +57,7 @@ function ensureSession(viewState: EditorViewState): IMultiCursorFindSession | nu
 function expandCollapsedToWords(viewState: EditorViewState): void {
     const expanded = viewState.selections.map((sel) => {
         if (!isSelectionCollapsed(sel)) return sel;
-        const spec = deriveSearchSpec(viewState.document, sel);
+        const spec = deriveSearchSpec(viewState.document, sel, viewState.wordClassifier);
         return spec === null ? sel : selectionFromRange(spec.range);
     });
     if (expanded.some((sel, i) => sel !== viewState.selections[i])) {
@@ -76,7 +76,14 @@ function step(viewState: EditorViewState, direction: 1 | -1, mode: "add" | "move
     // two occurrences the command would get stuck.
     const taken = mode === "add" ? ranges : ranges.filter((range) => !rangesEqual(range, session.lastAdded));
 
-    const match = findNextOccurrence(viewState.document, session, session.lastAdded, direction, taken);
+    const match = findNextOccurrence(
+        viewState.document,
+        session,
+        session.lastAdded,
+        direction,
+        taken,
+        viewState.wordClassifier,
+    );
     if (match === null) return;
 
     const base =
@@ -118,12 +125,12 @@ export function selectHighlights(viewState: EditorViewState): void {
     const spec =
         session !== null && isSessionCurrent(session, viewState.selections, versionId)
             ? session
-            : deriveSearchSpec(viewState.document, viewState.selections[0]);
+            : deriveSearchSpec(viewState.document, viewState.selections[0], viewState.wordClassifier);
     if (spec === null) return;
 
     const matches = findTextMatches(viewState.document, spec.searchText, {
         matchCase: spec.matchCase,
-        wholeWord: spec.wholeWord,
+        wordClassifier: spec.wholeWord ? viewState.wordClassifier : null,
     });
     viewState.selections = matches.map((range) => selectionFromRange(range));
     viewState.multiCursorSession = captureSession(spec, matches[matches.length - 1], viewState.selections, versionId);

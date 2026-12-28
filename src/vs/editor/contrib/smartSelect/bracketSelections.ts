@@ -1,7 +1,7 @@
 import type { CharacterPair } from "../../../platform/extensions/common/iLanguageConfiguration.ts";
 import type { IPosition } from "../../common/core/iPosition.ts";
 import { createRange, type IRange } from "../../common/core/iRange.ts";
-import { isWordChar } from "../../common/core/wordClassification.ts";
+import { isWordCharAt, USUAL_WORD_CLASSIFIER } from "../../common/core/wordClassification.ts";
 import type { ITextDocument } from "../../common/model/iTextDocument.ts";
 
 import { firstNonWhitespaceIndex } from "./lineText.ts";
@@ -187,6 +187,6 @@ class BracketScanner {
  */
 function isWholeBracket(text: string, start: number, bracket: string): boolean {
     const end = start + bracket.length;
-    if (isWordChar(bracket[0]) && start > 0 && isWordChar(text[start - 1])) return false;
-    return !(isWordChar(bracket[bracket.length - 1]) && end < text.length && isWordChar(text[end]));
+    const isWord = (offset: number): boolean => isWordCharAt(USUAL_WORD_CLASSIFIER, text, offset);
+    return !(isWord(start) && isWord(start - 1)) && !(isWord(end - 1) && isWord(end));
 }

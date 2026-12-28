@@ -3,6 +3,7 @@ import type { IRange } from "../../common/core/iRange.ts";
 import { createRange, rangesEqual } from "../../common/core/iRange.ts";
 import type { ISelection } from "../../common/core/iSelection.ts";
 import { isSelectionCollapsed, selectionToRange } from "../../common/core/iSelection.ts";
+import type { WordCharacterClassifier } from "../../common/core/wordCharacterClassifier.ts";
 import { findWordRangeAt } from "../../common/core/wordClassification.ts";
 import type { ITextDocument } from "../../common/model/iTextDocument.ts";
 import { findTextMatches } from "../find/findMatches.ts";
@@ -18,13 +19,17 @@ export interface IDerivedSearch extends IMultiCursorSearchSpec {
 }
 
 /** `null` for a multi-line selection: the line-by-line scanner cannot find it. */
-export function deriveSearchSpec(document: ITextDocument, selection: ISelection): IDerivedSearch | null {
+export function deriveSearchSpec(
+    document: ITextDocument,
+    selection: ISelection,
+    wordClassifier: WordCharacterClassifier,
+): IDerivedSearch | null {
     const range = selectionToRange(selection);
     if (range.start.line !== range.end.line) return null;
 
     const line = document.getLineContent(range.start.line);
     if (isSelectionCollapsed(selection)) {
-        const word = findWordRangeAt(line, range.start.character);
+        const word = findWordRangeAt(wordClassifier, line, range.start.character);
         if (word === null) return null;
         return {
             searchText: line.slice(word.start, word.end),
@@ -81,10 +86,11 @@ export function findNextOccurrence(
     from: IRange,
     direction: 1 | -1,
     taken: readonly IRange[],
+    wordClassifier: WordCharacterClassifier,
 ): IRange | null {
     const matches = findTextMatches(document, spec.searchText, {
         matchCase: spec.matchCase,
-        wholeWord: spec.wholeWord,
+        wordClassifier: spec.wholeWord ? wordClassifier : null,
     });
     // Stryker disable next-line ConditionalExpression: the early exit is only a shortcut: on an empty set both loops below do nothing and the function returns null anyway
     if (matches.length === 0) return null;

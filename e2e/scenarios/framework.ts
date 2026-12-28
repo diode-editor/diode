@@ -6,9 +6,9 @@ import type { GridSnapshot } from "@tuidom/core/rendering/gridSnapshot";
 import type { GetDocumentResult, NodeSnapshot, SendMouseParams } from "@tuidom/inspector/protocol";
 import { startHeadlessApp } from "../helpers/appSession.ts";
 import { dumpSession } from "../helpers/diagnostics.ts";
+import { findTextCell } from "../helpers/frame.ts";
 import type { MouseModifiers, NodeClickOffset, SettleOption } from "../helpers/headlessSession.ts";
 import { saveScreenshot } from "../helpers/renderScreenshot.ts";
-
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const scenariosDir = here;
@@ -101,6 +101,16 @@ export async function palette(editor: ScenarioDriver, title: string): Promise<vo
     await editor.sendKey("Enter");
 }
 
+/** Double clicks the first cell of `text`. Four events in a row without settling: within the double-click window. */
+export async function doubleClick(editor: ScenarioDriver, text: string): Promise<void> {
+    const at = findTextCell(await editor.captureFrame(), text);
+    if (at === null) throw new Error(`${text} is not on the frame`);
+    for (let i = 0; i < 2; i++) {
+        await editor.sendMouse({ action: "press", button: "left", ...at });
+        await editor.sendMouse({ action: "release", button: "left", ...at });
+    }
+}
+
 export function defineScenario(spec: ScenarioSpec): ScenarioSpec {
     return spec;
 }
@@ -153,7 +163,9 @@ export async function runScenario(spec: ScenarioSpec): Promise<CapturedShot[]> {
     } catch (err) {
         // Taken from the still-live session, as in `finishHeadlessApp`: a scenario's timeout alone names only the
         // wait, not what was on the screen or in OUTPUT.
-        console.error(`\n${await dumpSession(session, { root: app.env.root, label: `scenario failure: ${spec.name}` })}`);
+        console.error(
+            `\n${await dumpSession(session, { root: app.env.root, label: `scenario failure: ${spec.name}` })}`,
+        );
         throw err;
     } finally {
         await app.dispose();
@@ -168,7 +180,9 @@ export function scenarioFiles(): string[] {
 }
 
 /** `filter` selects files before import: some scenarios prepare fixtures right at import (`mkdtempSync`). */
-export async function loadScenarios(filter: (file: string, index: number) => boolean = () => true): Promise<ScenarioSpec[]> {
+export async function loadScenarios(
+    filter: (file: string, index: number) => boolean = () => true,
+): Promise<ScenarioSpec[]> {
     return (await loadScenarioFiles(filter)).map(({ spec }) => spec);
 }
 
@@ -179,7 +193,9 @@ export interface LoadedScenario {
 }
 
 /** Same as `loadScenarios`, with the file each scenario came from. */
-export async function loadScenarioFiles(filter: (file: string, index: number) => boolean = () => true): Promise<LoadedScenario[]> {
+export async function loadScenarioFiles(
+    filter: (file: string, index: number) => boolean = () => true,
+): Promise<LoadedScenario[]> {
     const files = scenarioFiles().filter(filter);
     const loaded: LoadedScenario[] = [];
     for (const file of files) {
