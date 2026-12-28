@@ -26,14 +26,14 @@ export function createTestingPaletteApp(action: CommandAction) {
         [ContextKeyServiceDIToken, contextKeys],
         [QuickInputServiceDIToken, quickInput],
     ]);
-    const failures: string[] = [];
-    const commands = new CommandRegistry({ ...NULL_LOGGER, error: (message) => failures.push(message) });
+    const logError = vi.fn();
+    const commands = new CommandRegistry({ ...NULL_LOGGER, error: logError });
     const keybindings = new KeybindingRegistry();
     const accessor = { get: (token: unknown) => services.get(token) } as unknown as ServiceAccessor;
     registerAction(commands, keybindings, accessor, action);
     const menus = new MenuRegistry(commands, keybindings, contextKeys, menuItemsOfAction(action));
     const palette = new CommandsQuickAccessProvider(commands, keybindings, contextKeys, menus, {
-        getActiveEditor: () => null,
+        getActiveEditor: vi.fn(),
     });
     const configured: string[] = [];
     const register = (controllerId: string, label: string): void => {
@@ -56,7 +56,7 @@ export function createTestingPaletteApp(action: CommandAction) {
         execute: (arg?: unknown) => commands.execute(action.id, arg),
         configured,
         /** The commands that failed: the registry logs them. */
-        failures,
+        failures: logError.mock.calls,
         register,
         rows,
         paletteLabels: () => palette.getItems(`>${action.shortTitle}`).map((item) => item.label),
