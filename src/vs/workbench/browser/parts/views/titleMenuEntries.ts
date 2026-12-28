@@ -81,6 +81,32 @@ export function overflowEntries(groups: readonly IMenuEntryGroup[], memory?: ISp
     return joinMenuGroups(rest.filter((group) => group.entries.length > 0));
 }
 
+/**
+ * Upstream's view pane `createActionViewItem` with a `DropdownWithPrimaryActionViewItem`: what the arrow of the
+ * title's button opens, by the button's command. Empty — a plain button.
+ */
+export type TitleActionDropdown = (commandId: string) => MenuEntry[];
+
+/** Not a command id, as {@link SPLIT_DROPDOWN_PREFIX}: the button itself keeps the command's. */
+const ACTION_DROPDOWN_PREFIX = "actionDropdown:";
+
+/** An arrow after each button the view has a dropdown for. */
+export function withActionDropdowns(
+    actions: readonly IViewTitleAction[],
+    dropdown: TitleActionDropdown,
+): IViewTitleAction[] {
+    return actions.flatMap((action) =>
+        dropdown(action.id).length === 0
+            ? [action]
+            : [action, { id: ACTION_DROPDOWN_PREFIX + action.id, icon: DROPDOWN_ICON, attached: true }],
+    );
+}
+
+/** The command of the button whose arrow from {@link withActionDropdowns} `actionId` is; `undefined` — not an arrow. */
+export function dropdownCommand(actionId: string): string | undefined {
+    return actionId.startsWith(ACTION_DROPDOWN_PREFIX) ? actionId.slice(ACTION_DROPDOWN_PREFIX.length) : undefined;
+}
+
 export function runAction(groups: readonly IMenuEntryGroup[], actionId: string, host?: ISplitButtonHost): void {
     for (const group of groups) {
         for (const entry of group.entries) {

@@ -45,10 +45,11 @@ interface IExtendedTestRunProfile extends ITestRunProfile {
 /** What the capabilities need of a test: its controller and its item. */
 export type ITestCapabilitySubject = Pick<ITestNode, "controllerId" | "item">;
 
-/** Upstream `canUseProfileWithTest` among the test's own controller's profiles: its tag is on the test (a root takes any). */
-function canRunTest(profile: ITestRunProfile, test: ITestCapabilitySubject): boolean {
+/** Upstream `canUseProfileWithTest`: the profile is of the test's controller, its tag is on the test (a root takes any). */
+export function canRunTest(profile: ITestRunProfile, test: ITestCapabilitySubject): boolean {
     return (
-        TestId.parentId(test.item.extId) === undefined || profile.tag === null || test.item.tags.includes(profile.tag)
+        profile.controllerId === test.controllerId &&
+        (TestId.parentId(test.item.extId) === undefined || profile.tag === null || test.item.tags.includes(profile.tag))
     );
 }
 

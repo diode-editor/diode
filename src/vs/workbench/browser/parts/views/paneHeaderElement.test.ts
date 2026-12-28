@@ -184,7 +184,7 @@ describe("PaneHeaderElement — inline buttons and widget", () => {
 
         mouse(header, "mousedown", { localX: 25 });
         mouse(header, "mouseup", { localX: 25 });
-        expect(onAction).toHaveBeenCalledWith("explorer.newFile");
+        expect(onAction).toHaveBeenCalledWith("explorer.newFile", { screenX: 25, screenY: 0 });
         expect(onToggle).not.toHaveBeenCalled();
     });
 

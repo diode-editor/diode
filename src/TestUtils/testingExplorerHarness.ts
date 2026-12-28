@@ -295,6 +295,15 @@ export function setupExplorer(options: ISetupOptions = {}) {
         return registration;
     };
 
+    /** The entries of the last menu shown. */
+    const menuEntries = () => views.shown.at(-1)?.getEntries?.() ?? [];
+    const selectMenu = (label: string): void => {
+        const entry = menuEntries().find((candidate) => candidate.type !== "separator" && candidate.label === label);
+        if (entry === undefined || entry.type === "separator" || entry.type === "submenu")
+            throw new Error(`no "${label}" in the menu`);
+        entry.onSelect?.();
+    };
+
     const width = options.width ?? 40;
     const height = options.height ?? 12;
     let app: TestApp | null = null;
@@ -405,6 +414,8 @@ export function setupExplorer(options: ISetupOptions = {}) {
         sendKey,
         mouse,
         click,
+        menuEntries,
+        selectMenu,
         width,
         setSetting,
         configuration,

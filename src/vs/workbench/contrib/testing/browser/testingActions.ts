@@ -35,6 +35,7 @@ import {
     TESTING_VIEWLET_ID,
     TestingExplorerComponentDIToken,
 } from "./testingExplorerView.ts";
+import { DEBUG_SELECTED_COMMAND, RUN_SELECTED_COMMAND } from "./testProfilesDropdown.ts";
 import { TEST_RESULTS_VIEW_ID, TestResultsComponentDIToken } from "./testResultsView.ts";
 
 const CAN_REFRESH = "testing.canRefresh";
@@ -208,28 +209,33 @@ function profilePicks(profiles: readonly ITestRunProfile[], description?: string
     return GROUP_NAMES.flatMap(([group, name]) => groupPicks(profiles, group, name, description));
 }
 
-/** Upstream `buildPicker` with `onlyConfigurable`. */
-function configurableProfilePicks(accessor: ServiceAccessor): IProfilePick[] {
+/** Upstream `buildPicker` with `onlyConfigurable`; `onlyGroup` is not a group from the palette. */
+function configurableProfilePicks(accessor: ServiceAccessor, onlyGroup: unknown): IProfilePick[] {
     const profiles = accessor.get(TestProfileServiceDIToken);
     return accessor.get(TestServiceDIToken).testControllers.flatMap(({ id, label }) =>
         profilePicks(
-            profiles.getControllerProfiles(id).filter((profile) => profile.hasConfigurationHandler),
+            profiles
+                .getControllerProfiles(id)
+                .filter(
+                    (profile) =>
+                        profile.hasConfigurationHandler && (!isOfferedGroup(onlyGroup) || profile.group === onlyGroup),
+                ),
             label,
         ),
     );
 }
 
-/** Upstream `ConfigureTestProfilesAction`: the picked profile's `configureHandler`. */
+/** Upstream `ConfigureTestProfilesAction`: the picked profile's `configureHandler`; the argument is the only group listed. */
 export const configureTestProfilesAction: CommandAction = {
     id: "testing.configureProfile",
     title: "Test: Configure Test Profiles",
     shortTitle: "Configure Test Profiles",
     menus: [{ menuId: MenuId.CommandPalette, when: "testing.hasConfigurableProfile" }],
-    async run(accessor) {
+    async run(accessor, onlyGroup) {
         const tests = accessor.get(TestServiceDIToken);
         const picked = (await accessor.get(QuickInputServiceDIToken).quickPick({
             placeholder: "Select a profile to update",
-            items: configurableProfilePicks(accessor),
+            items: configurableProfilePicks(accessor, onlyGroup),
         })) as IProfilePick | undefined;
         if (picked !== undefined) tests.getTestController(picked.controllerId)?.configureRunProfile(picked.profileId);
     },
@@ -312,14 +318,14 @@ function executeSelectedAction(group: OfferedTestRunGroup, id: string, label: st
 /** Upstream `RunSelectedAction`. */
 export const runSelectedTestsAction = executeSelectedAction(
     TestRunProfileBitset.Run,
-    "testing.runSelected",
+    RUN_SELECTED_COMMAND,
     "Run Tests",
 );
 
 /** Upstream `DebugSelectedAction`. */
 export const debugSelectedTestsAction = executeSelectedAction(
     TestRunProfileBitset.Debug,
-    "testing.debugSelected",
+    DEBUG_SELECTED_COMMAND,
     "Debug Tests",
 );
 

@@ -52,7 +52,16 @@ import { containerSwitcherEntries } from "./containerSwitcher.ts";
 import type { IPaneMenuAnchor } from "./paneHeaderElement.ts";
 import type { IPaneContentBounds } from "./paneViewElement.ts";
 import { PaneViewElement } from "./paneViewElement.ts";
-import { inlineActions, isSelectionSubmenu, NAVIGATION_GROUP, overflowEntries, runAction } from "./titleMenuEntries.ts";
+import {
+    dropdownCommand,
+    inlineActions,
+    isSelectionSubmenu,
+    NAVIGATION_GROUP,
+    overflowEntries,
+    runAction,
+    type TitleActionDropdown,
+    withActionDropdowns,
+} from "./titleMenuEntries.ts";
 import { ViewContainerHeaderElement } from "./viewContainerHeaderElement.ts";
 import { ViewContainerStackElement } from "./viewContainerStackElement.ts";
 import type { IViewTitleAction } from "./viewTitleRowElement.ts";
@@ -120,6 +129,8 @@ export interface IViewDescriptor {
      */
     readonly hideByDefault?: boolean;
     readonly canMoveView?: boolean;
+    /** Asked on every title refresh ({@link ViewsService.refreshTitleActions}) and when the arrow is pressed. */
+    readonly titleActionDropdown?: TitleActionDropdown;
 }
 
 export interface IViewContainerSnapshot {
@@ -202,6 +213,7 @@ interface ViewRecord {
     readonly canToggleVisibility: boolean;
     readonly collapsed: boolean;
     readonly hideByDefault: boolean;
+    readonly titleActionDropdown: TitleActionDropdown;
     body: TUIElement | null;
     titleWidget: TUIElement | null;
     /** Kept in the record so it survives section rebuilds. */
@@ -415,6 +427,7 @@ export class ViewsService implements IContextKeyContributor {
             canToggleVisibility: descriptor.canToggleVisibility ?? true,
             collapsed: descriptor.collapsed ?? false,
             hideByDefault: descriptor.hideByDefault ?? false,
+            titleActionDropdown: descriptor.titleActionDropdown ?? (() => []),
             body: descriptor.body ?? detached?.body ?? null,
             titleWidget: null,
             spinner: null,
@@ -724,8 +737,8 @@ export class ViewsService implements IContextKeyContributor {
         paneView.onDidRequestSwitcher = (anchor) => {
             this.showContainerSwitcher(paneView, anchor);
         };
-        paneView.onDidRequestPaneAction = (paneId, actionId) => {
-            runAction(this.viewTitleGroups(paneId), actionId);
+        paneView.onDidRequestPaneAction = (paneId, actionId, anchor) => {
+            this.runViewAction(paneId, actionId, paneView, anchor);
         };
         entry.paneView = paneView;
         // The panel (and the auxiliary bar) has no header row — the same header serves
@@ -741,8 +754,10 @@ export class ViewsService implements IContextKeyContributor {
                 getEntries: () => this.titleMenuEntries(entry),
             });
         };
-        header.onAction = (actionId) => {
-            runAction(this.titleGroups(entry), actionId);
+        header.onAction = (actionId, anchor) => {
+            const view = this.headerTargetView(entry);
+            if (view === null) runAction(this.containerTitleGroups(containerId), actionId);
+            else this.runViewAction(view.id, actionId, header, anchor);
         };
         header.setSwitcher(!tabbed);
         header.onSwitch = (anchor) => {
@@ -1326,6 +1341,24 @@ export class ViewsService implements IContextKeyContributor {
         return this.menuService.getEntryGroups(MenuId.ViewTitle, context, { view: viewId });
     }
 
+    private viewTitleActions({ id, titleActionDropdown }: ViewRecord): IViewTitleAction[] {
+        return withActionDropdowns(inlineActions(this.viewTitleGroups(id)), titleActionDropdown);
+    }
+
+    private runViewAction(viewId: string, actionId: string, owner: TUIElement, anchor: IPaneMenuAnchor): void {
+        const command = dropdownCommand(actionId);
+        if (command === undefined) {
+            runAction(this.viewTitleGroups(viewId), actionId);
+            return;
+        }
+        const { titleActionDropdown } = this.recordOrThrow(viewId).record;
+        this.contextMenuService.showContextMenu({
+            getOwner: () => owner,
+            getAnchor: () => anchor,
+            getEntries: () => titleActionDropdown(command),
+        });
+    }
+
     private containerTitleGroups(containerId: string): IMenuEntryGroup[] {
         const context: ViewContainerMenuContext = { container: containerId };
         return this.menuService.getEntryGroups(MenuId.ViewContainerTitle, context);
@@ -1401,17 +1434,10 @@ export class ViewsService implements IContextKeyContributor {
      * In the panel a merged container's tab acts as its header, so the tab bar control strip
      * carries the actions of its ONLY section (as in VS Code).
      */
-    private headerTargetView(entry: ContainerEntry): string | null {
+    private headerTargetView(entry: ContainerEntry): ViewRecord | null {
         if (!this.isTabbed(entry) || !this.isMerged(entry)) return null;
         // Merged means exactly one visible section, so index 0 exists.
-        return visibleViews(entry)[0].id;
-    }
-
-    private titleGroups(entry: ContainerEntry): IMenuEntryGroup[] {
-        const viewId = this.headerTargetView(entry);
-        return viewId === null
-            ? this.containerTitleGroups(attached(entry).descriptor.id)
-            : this.viewTitleGroups(viewId);
+        return visibleViews(entry)[0];
     }
 
     /**
@@ -1440,16 +1466,16 @@ export class ViewsService implements IContextKeyContributor {
     }
 
     private titleMenuPossible(entry: ContainerEntry): boolean {
-        const viewId = this.headerTargetView(entry);
-        if (viewId !== null) return this.paneMenuPossible(entry, viewId);
+        const view = this.headerTargetView(entry);
+        if (view !== null) return this.paneMenuPossible(entry, view.id);
         // Only a sidebar viewlet ("⋯" always has "Move To") and a non-merged tab get here;
         // the latter has at least two visible sections, so it has "Views".
         return true;
     }
 
     private titleMenuEntries(entry: ContainerEntry): MenuEntry[] {
-        const viewId = this.headerTargetView(entry);
-        return viewId === null ? this.containerMenuEntries(entry) : this.paneMenuEntries(entry, viewId);
+        const view = this.headerTargetView(entry);
+        return view === null ? this.containerMenuEntries(entry) : this.paneMenuEntries(entry, view.id);
     }
 
     /**
@@ -1471,16 +1497,16 @@ export class ViewsService implements IContextKeyContributor {
         const shown = this.isShown(entry);
         entry.titleActionsStale = !shown;
         const paneView = attached(entry).paneView;
-        const headerViewId = this.headerTargetView(entry);
+        const headerRecord = this.headerTargetView(entry);
         for (const record of visibleViews(entry)) {
             if (shown) {
-                paneView.setPaneActions(record.id, inlineActions(this.viewTitleGroups(record.id)));
+                paneView.setPaneActions(record.id, this.viewTitleActions(record));
                 // A "⋯" that opens nothing looks broken (Explorer had this).
                 paneView.setPaneMenuVisible(record.id, this.paneMenuPossible(entry, record.id));
             }
             // The widget and spinner are set even while hidden: the frame must be in place the moment it shows.
             // The widget of a section moved into the tab bar goes to the container header: it can have only one parent.
-            paneView.setPaneTitleWidget(record.id, record.id === headerViewId ? null : record.titleWidget);
+            paneView.setPaneTitleWidget(record.id, record === headerRecord ? null : record.titleWidget);
             // Headers were just recreated — give them back the spinner frame,
             // otherwise an operation started before the rebuild loses its indicator.
             this.applySpinner(entry, record);
@@ -1488,13 +1514,15 @@ export class ViewsService implements IContextKeyContributor {
         if (!shown) return;
         // The header is created in attachContainer before the first section rebuild.
         const header = attached(entry).header;
-        const actions = inlineActions(this.titleGroups(entry));
+        const actions =
+            headerRecord === null
+                ? inlineActions(this.containerTitleGroups(attached(entry).descriptor.id))
+                : this.viewTitleActions(headerRecord);
         header.setActions(actions);
         if (!this.isTabbed(entry)) {
             header.setTitleWidget(entry.titleWidget);
             return;
         }
-        const headerRecord = headerViewId === null ? null : this.recordOrThrow(headerViewId).record;
         const widget = headerRecord?.titleWidget ?? null;
         header.setTitleWidget(widget);
         const hasMenu = this.titleMenuPossible(entry);
@@ -1525,7 +1553,7 @@ export class ViewsService implements IContextKeyContributor {
 
     /** For a merged panel section, the tab bar control strip acts as its header. */
     private applySpinner(entry: ContainerEntry, record: ViewRecord): void {
-        if (this.headerTargetView(entry) === record.id) attached(entry).header.setSpinnerFrame(record.spinner);
+        if (this.headerTargetView(entry) === record) attached(entry).header.setSpinnerFrame(record.spinner);
         else attached(entry).paneView.setPaneSpinner(record.id, record.spinner);
     }
 

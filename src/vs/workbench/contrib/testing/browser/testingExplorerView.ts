@@ -92,13 +92,19 @@ import {
     isStateWithResult,
     statePriority,
 } from "../common/testingStates.ts";
-import { type TestProfileService, TestProfileServiceDIToken } from "../common/testProfileService.ts";
+import {
+    canRunTest,
+    type ITestRunProfile,
+    type TestProfileService,
+    TestProfileServiceDIToken,
+} from "../common/testProfileService.ts";
 import type { ITestResultItemChange, LiveTestResult } from "../common/testResult.ts";
 import { type TestResultService, TestResultServiceDIToken } from "../common/testResultService.ts";
 import { type ITestNode, type TestService, TestServiceDIToken } from "../common/testService.ts";
 
 import { stateIconColor, testingRerunIcon, testingStatesToIcons } from "./icons.ts";
 import { getTestItemContextOverlay } from "./testItemContextOverlay.ts";
+import { testProfilesDropdown } from "./testProfilesDropdown.ts";
 
 /** Upstream `Testing.ViewletId`. */
 export const TESTING_VIEWLET_ID = "workbench.view.extension.test";
@@ -370,6 +376,8 @@ export class TestingExplorerComponent extends Component {
             // A row's menu sees what its test can do; a controller registers its profiles in a burst.
             profiles.onDidChange(() => {
                 resultsRefresh.schedule();
+                // Upstream `updateActions`: the arrow of Run/Debug Tests comes and goes without a change of a context key.
+                views.refreshTitleActions();
             }),
         );
         this.register(
@@ -462,10 +470,16 @@ export class TestingExplorerComponent extends Component {
     /**
      * Upstream `getTreeIncludeExclude` over the visible tests: `within` (the whole tree by default) minus the
      * descendants the filter hides; for the whole tree under a filter, the tests it matched themselves.
+     * With `profile` — only what it can run ({@link canRunTest}): its controller's root, under a filter the matched
+     * tests with its tag.
      */
-    public getTreeIncludeExclude(within?: readonly ITestNode[]): { include: ITestNode[]; exclude: ITestNode[] } {
+    public getTreeIncludeExclude(
+        within?: readonly ITestNode[],
+        profile?: ITestRunProfile,
+    ): { include: ITestNode[]; exclude: ITestNode[] } {
         const visible = this.visible;
-        if (visible === null) return { include: [...(within ?? this.tests.rootItems)], exclude: [] };
+        const canRun = (node: ITestNode): boolean => profile === undefined || canRunTest(profile, node);
+        if (visible === null) return { include: (within ?? this.tests.rootItems).filter(canRun), exclude: [] };
         // Within the given tests their children start as included; the whole tree starts at its roots.
         // Stryker disable next-line ArrayDeclaration: equivalent — a stray entry has no controller, runTests finds no profile for it
         const include: ITestNode[] = within === undefined ? [] : [...within];
@@ -475,13 +489,25 @@ export class TestingExplorerComponent extends Component {
                 if (alreadyIncluded) exclude.push(node);
                 return;
             }
-            const includeHere = !alreadyIncluded && this.included.has(node.item.extId);
+            const includeHere = !alreadyIncluded && this.included.has(node.item.extId) && canRun(node);
             if (includeHere) include.push(node);
             for (const child of this.childNodes(node)) attempt(child, alreadyIncluded || includeHere);
         };
         if (within === undefined) for (const root of this.tests.rootItems) attempt(root, false);
         else for (const child of within.flatMap((node) => this.childNodes(node))) attempt(child, true);
         return { include, exclude };
+    }
+
+    /** Upstream's run of a profile from the dropdown of Run/Debug Tests; no visible test it can run — no run. */
+    private async runVisibleWith(profile: ITestRunProfile): Promise<void> {
+        const { include, exclude } = this.getTreeIncludeExclude(undefined, profile);
+        if (include.length === 0) return;
+        const { controllerId, profileId, group } = profile;
+        await this.tests.runResolvedTests({
+            targets: [{ controllerId, profileId, testIds: include.map((test) => test.item.extId) }],
+            group,
+            exclude: exclude.map((test) => test.item.extId),
+        });
     }
 
     /**
@@ -543,6 +569,13 @@ export class TestingExplorerComponent extends Component {
             body: this.body(),
             placeholder: WELCOME,
             canMoveView: true,
+            titleActionDropdown: (commandId) =>
+                testProfilesDropdown(commandId, {
+                    tests: this.tests,
+                    profiles: this.profiles,
+                    commands: this.commands,
+                    runWith: (profile) => this.runVisibleWith(profile),
+                }),
             focus: () => {
                 this.filterInput.focus();
             },
