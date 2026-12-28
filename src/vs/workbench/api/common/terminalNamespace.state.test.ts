@@ -136,3 +136,28 @@ describe("[api:Pseudoterminal.onDidChangeName] renaming a pty terminal", () => {
         expect(terminal.name).toBe("build");
     });
 });
+
+describe("[api:Pseudoterminal.onDidOverrideDimensions] a pty asks for its own grid", () => {
+    it("dimensions go to the host by the terminal's address; undefined, and events before start or after close, do not", () => {
+        const { ns, stub, sent } = setup();
+        const dimensions = new EventEmitter<vscode.TerminalDimensions | undefined>();
+        const pty: vscode.Pseudoterminal = {
+            onDidWrite: new EventEmitter<string>().event,
+            onDidOverrideDimensions: dimensions.event,
+            open: () => {
+                dimensions.fire({ columns: 40, rows: 10 });
+            },
+            close: () => undefined,
+        };
+        ns.createTerminal({ name: "game", pty });
+        stub.fire("terminal.opened", { id: 1, extHostId: 1, name: "game", launch: {} });
+        dimensions.fire({ columns: 1, rows: 1 });
+        stub.fire("terminal.pty.start", { id: 1, cols: 80, rows: 24 });
+        dimensions.fire(undefined);
+        stub.fire("terminal.closed", { id: 1, reason: "process" });
+        dimensions.fire({ columns: 2, rows: 2 });
+        expect(sent("terminal.pty.overrideDimensions")).toStrictEqual([
+            { terminal: { extHostId: 1 }, cols: 40, rows: 10 },
+        ]);
+    });
+});

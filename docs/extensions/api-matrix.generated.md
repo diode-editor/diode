@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1577 |
+| ok | 1578 |
 | A | 4 |
-| B | 66 |
+| B | 65 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 337 |
+| test | 338 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1656,7 +1656,7 @@ Proposed API or a false hit: class X when real.
 | `Pseudoterminal.handleInput` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.onDidChangeName` | ok | yes | 0 | 0 |  |
 | `Pseudoterminal.onDidClose` | ok |  | 0 | 0 |  |
-| `Pseudoterminal.onDidOverrideDimensions` | B |  | 0 | 0 |  |
+| `Pseudoterminal.onDidOverrideDimensions` | ok | yes | 0 | 0 |  |
 | `Pseudoterminal.onDidWrite` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.open` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.setDimensions` | ok |  | 0 | 0 |  |

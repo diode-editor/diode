@@ -70,6 +70,40 @@ describe("TerminalLinkSurface", () => {
         expect(updates).toBeGreaterThan(0);
     });
 
+    it("the empty field around a pty's smaller grid has no links, wrapped or scrolled under it", async () => {
+        const link = "/ws/src/a.ts";
+        await setup("");
+        session.overrideDimensions(8, 2);
+        const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 5));
+        const click = async (from: [number, number], to = from): Promise<void> => {
+            surface.sendMouse(mouse(...from, { button: "left", action: "down" }));
+            surface.sendMouse(mouse(...to, { button: "left", action: "up" }));
+            await settle();
+        };
+        // The link takes both rows of the grid.
+        await feed(session, link);
+        surface.sendMouse(mouse(9, 0));
+        await settle();
+        expect(hovered()).toBeUndefined();
+        await click([9, 0]);
+        await click([0, 0], [9, 0]);
+        await click([9, 0], [0, 0]);
+        expect(opened).toHaveLength(0);
+        await click([7, 1]);
+        expect(opened.map((l) => l.text)).toStrictEqual([]);
+        await click([3, 1]);
+        expect(opened.map((l) => l.text)).toStrictEqual([link]);
+
+        // Scrolled up, the link is two rows below the grid's top: outside of it.
+        await feed(session, `\x1b[2J\x1b[3J\x1b[Hx\r\ny\r\n${link}`);
+        surface.scrollLines(-2);
+        surface.sendMouse(mouse(1, 2));
+        await settle();
+        expect(hovered()).toBeUndefined();
+        await click([1, 2]);
+        expect(opened).toHaveLength(1);
+    });
+
     it("moving off the link or releasing Ctrl removes the underline", async () => {
         await setup("see src/a.ts:3:2 here");
         surface.sendMouse(mouse(6, 0));

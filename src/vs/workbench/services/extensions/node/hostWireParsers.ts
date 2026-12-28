@@ -88,6 +88,7 @@ import {
     type IWireTerminalPtyData,
     type IWireTerminalPtyExit,
     type IWireTerminalPtyName,
+    type IWireTerminalPtyOverrideDimensions,
     type IWireTerminalRef,
     type IWireTerminalSendText,
     type IWireTerminalShow,
@@ -666,6 +667,14 @@ export function parseWireTerminalPtyName(raw: unknown): IWireTerminalPtyName | n
     if (target === null) return null;
     const { name } = raw as Record<string, unknown>;
     return typeof name === "string" ? { terminal: target.terminal, name } : null;
+}
+
+/** Anything but an integer means "not overridden": the emulator throws on a fractional size. */
+export function parseWireTerminalPtyOverrideDimensions(raw: unknown): IWireTerminalPtyOverrideDimensions | null {
+    const target = parseWireTerminalTarget(raw);
+    if (target === null) return null;
+    const { cols, rows } = raw as Record<string, unknown>;
+    return { terminal: target.terminal, cols: isWireHandle(cols) ? cols : 0, rows: isWireHandle(rows) ? rows : 0 };
 }
 
 export function parseWireTerminalProfileProvider(raw: unknown): IWireTerminalProfileProvider | null {

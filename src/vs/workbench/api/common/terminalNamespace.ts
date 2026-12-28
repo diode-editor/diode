@@ -81,6 +81,20 @@ class ExtensionPty {
                 }),
             );
         }
+        const onDidOverrideDimensions = this.pty.onDidOverrideDimensions;
+        if (onDidOverrideDimensions !== undefined) {
+            this.subscriptions.push(
+                onDidOverrideDimensions((dimensions) => {
+                    // As upstream: `undefined` does not lift an earlier override.
+                    if (!dimensions) return;
+                    this.rpc.notify("terminal.pty.overrideDimensions", {
+                        terminal: this.ref,
+                        cols: dimensions.columns,
+                        rows: dimensions.rows,
+                    });
+                }),
+            );
+        }
         const onDidClose = this.pty.onDidClose;
         if (onDidClose !== undefined) {
             this.subscriptions.push(

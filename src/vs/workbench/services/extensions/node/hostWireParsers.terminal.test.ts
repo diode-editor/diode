@@ -6,6 +6,7 @@ import {
     parseWireTerminalLinks,
     parseWireTerminalPtyData,
     parseWireTerminalPtyExit,
+    parseWireTerminalPtyOverrideDimensions,
     parseWireTerminalSendText,
     parseWireTerminalShow,
     parseWireTerminalTarget,
@@ -169,6 +170,16 @@ describe("pty: data/exit", () => {
         });
         expect(parseWireTerminalPtyExit({ terminal: { id: 1 }, code: "2" })).toStrictEqual({ terminal: { id: 1 } });
         expect(parseWireTerminalPtyExit({ code: 2 })).toBeNull();
+    });
+
+    it("[api:Pseudoterminal.onDidOverrideDimensions] overrideDimensions: a non-integer axis is not overridden; no address — no message", () => {
+        const parse = (cols: unknown, rows: unknown) =>
+            parseWireTerminalPtyOverrideDimensions({ terminal: { id: 1 }, cols, rows });
+        expect(parse(40, 10)).toStrictEqual({ terminal: { id: 1 }, cols: 40, rows: 10 });
+        expect(parse(40.5, 10)).toStrictEqual({ terminal: { id: 1 }, cols: 0, rows: 10 });
+        // `Infinity` arrives as `null`.
+        expect(parse(40, null)).toStrictEqual({ terminal: { id: 1 }, cols: 40, rows: 0 });
+        expect(parseWireTerminalPtyOverrideDimensions({ cols: 40, rows: 10 })).toBeNull();
     });
 });
 

@@ -69,6 +69,7 @@ export type ITerminalSession = ITerminalSurface &
         /** Like `write`, but reported as {@link onDidSendText}: text sent by a command or an extension. */
         sendText(text: string): void;
         readonly onDidSendText: Event<string>;
+        /** The emulator grid; an extension pty can ask for one smaller than the widget. */
         readonly dimensions: { readonly cols: number; readonly rows: number };
         readonly onDidChangeDimensions: Event<void>;
         /** The emulator buffer for link detection; absent or `undefined` — no links. */
@@ -90,6 +91,11 @@ export const TerminalSessionFactoryDIToken = token<TerminalSessionFactory>("Term
 export interface IExtensionPtySession extends ITerminalSession {
     feed(data: string): void;
     exit(code: number | undefined): void;
+    /**
+     * Upstream `setOverrideDimensions`: the emulator grid is at least 2 and at most the real size, which `onResize`
+     * keeps reporting; 0 leaves the axis at its real size.
+     */
+    overrideDimensions(cols: number, rows: number): void;
 }
 
 export interface IExtensionPtySessionOptions {

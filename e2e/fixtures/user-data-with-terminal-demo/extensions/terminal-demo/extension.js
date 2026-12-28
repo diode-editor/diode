@@ -74,6 +74,26 @@ exports.activate = function activate(context) {
             };
             vscode.window.createTerminal({ name: "Pty Initial", pty }).show();
         }),
+        // A fixed layout, like a game's board (`Pseudoterminal.onDidOverrideDimensions`): the grid stays 40x10 in a
+        // bigger panel, while `setDimensions` reports the panel's own size.
+        vscode.commands.registerCommand("terminalDemo.fixedGrid", () => {
+            const writeEmitter = new vscode.EventEmitter();
+            const dimensionsEmitter = new vscode.EventEmitter();
+            const pty = {
+                onDidWrite: writeEmitter.event,
+                onDidOverrideDimensions: dimensionsEmitter.event,
+                open: () => {
+                    dimensionsEmitter.fire({ columns: 40, rows: 10 });
+                    for (let i = 1; i <= 8; i++) writeEmitter.fire(`row ${i}\r\n`);
+                    writeEmitter.fire(`${"#".repeat(60)}\r\n`);
+                },
+                setDimensions: (dims) => {
+                    writeEmitter.fire(`real ${dims.columns}x${dims.rows}\r\n`);
+                },
+                close: () => undefined,
+            };
+            vscode.window.createTerminal({ name: "Fixed Grid", pty }).show();
+        }),
         // The color of a shell's icon and a colored `ThemeIcon` of a pty.
         vscode.commands.registerCommand("terminalDemo.icons", () => {
             vscode.window.createTerminal({

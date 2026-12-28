@@ -22,6 +22,7 @@ import {
     parseWireTerminalPtyData,
     parseWireTerminalPtyExit,
     parseWireTerminalPtyName,
+    parseWireTerminalPtyOverrideDimensions,
     parseWireTerminalSendText,
     parseWireTerminalShow,
     parseWireTerminalTarget,
@@ -144,6 +145,12 @@ export class TerminalCustomer implements IExtensionHostCustomer {
             rpc.handleNotification("terminal.pty.name", (params) => {
                 const request = parseWireTerminalPtyName(params);
                 if (request !== null) sink.ptyName(request.terminal, request.name);
+            }),
+        );
+        store.add(
+            rpc.handleNotification("terminal.pty.overrideDimensions", (params) => {
+                const request = parseWireTerminalPtyOverrideDimensions(params);
+                if (request !== null) sink.ptyOverrideDimensions(request.terminal, request.cols, request.rows);
             }),
         );
         store.add({

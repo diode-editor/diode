@@ -2157,7 +2157,7 @@ Workbench** (адаптеры над `EditorService`) и **→ Theme**
 эталона): на хосте — инстанс с сессией-эмулятором без процесса (`ExtensionPtySession` поверх общего
 с шеллом `XtermSurface`, фабрика `ExtensionPtySessionFactoryDIToken`, в сервис — готовой сессией в
 опции `session`, как `customPtyImplementation` эталона). Хост сразу после создания шлёт
-`terminal.pty.start` — субпроцесс подключает `onDidWrite`/`onDidClose`/`onDidChangeName` и зовёт
+`terminal.pty.start` — субпроцесс подключает `onDidWrite`/`onDidClose`/`onDidChangeName`/`onDidOverrideDimensions` и зовёт
 `pty.open`; вывод склеивается окном 5 мс и едет `terminal.pty.data`, выход pty — `terminal.pty.exit`,
 новое имя — сразу, без склейки, `terminal.pty.name` (свойство `Title` эталона): хост делает
 `TerminalService.renameInstance` (`instance.rename` эталона — перекрывает и явное `name`), вкладка
@@ -2165,7 +2165,11 @@ Workbench** (адаптеры над `EditorService`) и **→ Theme**
 раньше `terminal.closed`. Набор человека и
 `sendText` расширения идут через хост в эмулятор и обратно `terminal.pty.input` → `handleInput` —
 поэтому `sendText` сразу после `createTerminal` приходит уже после `open` (как в эталоне); размер
-виджета — `terminal.pty.resize` → `setDimensions`. Закрытие инстанса по любой причине зовёт
+виджета — `terminal.pty.resize` → `setDimensions`. `onDidOverrideDimensions` едет
+`terminal.pty.overrideDimensions` (только истинное значение, как у эталона) в `XtermSurface`: сетка эмулятора —
+`min(max(значение, 2), реальное)` по каждой оси и пересчитывается при ресайзе виджета, а `setDimensions` по-прежнему
+получает реальный размер (`maxCols`/`maxRows` эталона). Поэтому сетка бывает меньше виджета: декораторы поверхности
+(выделение, ссылки) меряют по `buffer.cols`/`buffer.rows`, а не по размеру виджета. Закрытие инстанса по любой причине зовёт
 `pty.close()`; на смерти субпроцесса его pty-терминалы закрываются.
 
 **Профили терминала расширений (`contributes.terminal.profiles`, `window.registerTerminalProfileProvider`).**

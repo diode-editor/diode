@@ -284,6 +284,7 @@ import type {
     IWireTerminalPtyExit,
     IWireTerminalPtyInput,
     IWireTerminalPtyName,
+    IWireTerminalPtyOverrideDimensions,
     IWireTerminalSendText,
     IWireTerminalShellExecutionData,
     IWireTerminalShellExecutionEnd,
@@ -768,6 +769,7 @@ export interface ISubprocessToHost {
         readonly "terminal.pty.data": IWireTerminalPtyData;
         readonly "terminal.pty.exit": IWireTerminalPtyExit;
         readonly "terminal.pty.name": IWireTerminalPtyName;
+        readonly "terminal.pty.overrideDimensions": IWireTerminalPtyOverrideDimensions;
         readonly "terminal.shellIntegration.executeCommand": IWireTerminalExecuteCommand;
         readonly "terminal.registerProfileProvider": IWireTerminalProfileProvider;
         readonly "terminal.unregisterProfileProvider": IWireTerminalProfileProvider;

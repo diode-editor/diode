@@ -109,8 +109,14 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
     private linesMuted = false;
     // Reused cell — getCell(x, cell) doesn't allocate a new object per cell.
     private cellBuffer: IBufferCell | undefined;
+    /** The emulator grid. */
     protected cols: number;
     protected rows: number;
+    /** The widget's size (upstream `maxCols`/`maxRows`): the grid without an override. */
+    private maxCols: number;
+    private maxRows: number;
+    /** Upstream `_dimensionsOverride`; 0 — the axis is not overridden. */
+    private sizeOverride = { cols: 0, rows: 0 };
     private exited = false;
     // Viewport offset into scrollback, in lines up from the bottom (0 = live output).
     private viewportScrollOffset = 0;
@@ -133,8 +139,8 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
     protected constructor(options: XtermSurfaceOptions) {
         this.shellIntegrationNonce = options.shellIntegrationNonce ?? generateUuid();
         this.shellIntegration = new ShellIntegrationAddon(this.shellIntegrationNonce);
-        this.cols = options.cols;
-        this.rows = options.rows;
+        this.cols = this.maxCols = options.cols;
+        this.rows = this.maxRows = options.rows;
         const scrollback = options.scrollback ?? 1000;
         this.xtermReady = loadXterm()
             .then((xterm) => {
@@ -395,6 +401,11 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
         if (!enabled) this.kittyKeyboard.reset();
     }
 
+    /** Shift+PageUp/PageDown page by the grid: it can be lower than the widget. */
+    public get viewportRows(): number {
+        return this.rows;
+    }
+
     /** `delta < 0` scrolls up; clamped to `[0, baseY]`. */
     public scrollLines(delta: number): void {
         this.setScrollOffset(this.scrollOffset - delta);
@@ -405,7 +416,8 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
      * (the head was already returned with width=2) or out of range; `out` is then untouched.
      */
     public readCell(x: number, y: number, out: TerminalCell): boolean {
-        if (this.term === undefined) return false;
+        // Scrolled up, the buffer goes on below a grid smaller than the widget.
+        if (this.term === undefined || y >= this.rows) return false;
         const buffer = this.term.buffer.active;
         const line = buffer.getLine(buffer.baseY - this.scrollOffset + y);
         if (!line) return false;
@@ -463,13 +475,30 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
 
     public resize(cols: number, rows: number): void {
         if (cols <= 0 || rows <= 0) return;
-        if (cols === this.cols && rows === this.rows) return;
+        if (cols === this.maxCols && rows === this.maxRows) return;
+        this.maxCols = cols;
+        this.maxRows = rows;
+        this.fitGrid();
+        if (!this.exited) this.onDidResize(cols, rows);
+    }
+
+    /** See `IExtensionPtySession.overrideDimensions`. */
+    protected setOverrideDimensions(cols: number, rows: number): void {
+        this.sizeOverride = { cols, rows };
+        if (this.fitGrid()) this.emitUpdate();
+    }
+
+    /** `false` — the grid already has the size. */
+    private fitGrid(): boolean {
+        const cols = overriddenSize(this.sizeOverride.cols, this.maxCols);
+        const rows = overriddenSize(this.sizeOverride.rows, this.maxRows);
+        if (cols === this.cols && rows === this.rows) return false;
         this.cols = cols;
         this.rows = rows;
         // Reflow changes the scrollback length; the `scrollOffset` getter clamps the offset.
         this.term?.resize(cols, rows);
-        if (!this.exited) this.onDidResize(cols, rows);
         this.onDidChangeDimensionsEmitter.fire();
+        return true;
     }
 
     /** The emulator decides whether and how to encode a report from the program's mouse mode; col/row are 0-based. */
@@ -533,6 +562,11 @@ export abstract class XtermSurface implements ITerminalSurface, IDisposable {
         this.viewportScrollOffset = next;
         this.emitUpdate();
     }
+}
+
+/** Upstream `TerminalInstance.cols`/`rows`: 0 is no override. */
+function overriddenSize(override: number, max: number): number {
+    return override === 0 ? max : Math.min(Math.max(override, 2), max);
 }
 
 /**

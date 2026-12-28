@@ -25,6 +25,10 @@ export class ExtensionPtySession extends XtermSurface implements IExtensionPtySe
         this.markExited(code ?? 0);
     }
 
+    public overrideDimensions(cols: number, rows: number): void {
+        this.setOverrideDimensions(cols, rows);
+    }
+
     protected sendInput(data: string): void {
         this.options.onInput(data);
     }
