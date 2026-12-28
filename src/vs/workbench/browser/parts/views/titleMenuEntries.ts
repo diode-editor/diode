@@ -83,9 +83,10 @@ export function overflowEntries(groups: readonly IMenuEntryGroup[], memory?: ISp
 
 /**
  * Upstream's view pane `createActionViewItem` with a `DropdownWithPrimaryActionViewItem`: what the arrow of the
- * title's button opens, by the button's command. Empty — a plain button.
+ * title's button opens, by the button's command. `undefined` — a plain button; asked on every title refresh, so the
+ * entries are built only when the arrow is pressed.
  */
-export type TitleActionDropdown = (commandId: string) => MenuEntry[];
+export type TitleActionDropdown = (commandId: string) => (() => MenuEntry[]) | undefined;
 
 /** Not a command id, as {@link SPLIT_DROPDOWN_PREFIX}: the button itself keeps the command's. */
 const ACTION_DROPDOWN_PREFIX = "actionDropdown:";
@@ -96,7 +97,7 @@ export function withActionDropdowns(
     dropdown: TitleActionDropdown,
 ): IViewTitleAction[] {
     return actions.flatMap((action) =>
-        dropdown(action.id).length === 0
+        dropdown(action.id) === undefined
             ? [action]
             : [action, { id: ACTION_DROPDOWN_PREFIX + action.id, icon: DROPDOWN_ICON, attached: true }],
     );

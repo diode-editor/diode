@@ -2182,7 +2182,9 @@ Workbench** (адаптеры над `EditorService`) и **→ Theme**
 просит субпроцесс создать терминал из `TerminalProfile` обычным `createTerminal` — место (панель или
 область редактора по `terminal.integrated.defaultLocation`) перекрывает `location` самого профиля, как
 внутренние опции эталона. Отказ (нет провайдера, нет опций) — тост ошибки. Своих профилей
-(`terminal.integrated.profiles.*`) у нас нет: «встроенный» профиль один — шелл по умолчанию.
+(`terminal.integrated.profiles.*`) у нас нет: «встроенный» профиль один — шелл по умолчанию. Те же профили — в меню
+стрелки у «+»; команда с аргументом `{ config: { extensionIdentifier, id } }` создаёт терминал профиля без пикера
+([Terminal.md](workbench/Terminal.md)).
 
 **Ссылки терминала от расширений (`window.registerTerminalLinkProvider`).** Устроено как
 `ExtHostTerminalService.registerLinkProvider` ↔ `MainThreadTerminalService` + `TerminalExternalLinkDetector`

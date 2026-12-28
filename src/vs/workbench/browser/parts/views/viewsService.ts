@@ -427,7 +427,7 @@ export class ViewsService implements IContextKeyContributor {
             canToggleVisibility: descriptor.canToggleVisibility ?? true,
             collapsed: descriptor.collapsed ?? false,
             hideByDefault: descriptor.hideByDefault ?? false,
-            titleActionDropdown: descriptor.titleActionDropdown ?? (() => []),
+            titleActionDropdown: descriptor.titleActionDropdown ?? (() => undefined),
             body: descriptor.body ?? detached?.body ?? null,
             titleWidget: null,
             spinner: null,
@@ -1351,11 +1351,11 @@ export class ViewsService implements IContextKeyContributor {
             runAction(this.viewTitleGroups(viewId), actionId);
             return;
         }
-        const { titleActionDropdown } = this.recordOrThrow(viewId).record;
+        const getEntries = this.recordOrThrow(viewId).record.titleActionDropdown(command);
         this.contextMenuService.showContextMenu({
             getOwner: () => owner,
             getAnchor: () => anchor,
-            getEntries: () => titleActionDropdown(command),
+            getEntries,
         });
     }
 

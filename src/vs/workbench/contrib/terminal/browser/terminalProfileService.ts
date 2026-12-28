@@ -52,7 +52,7 @@ export class TerminalProfileService implements IExtensionTerminalProfileSink {
 
     /** Upstream `TerminalService.createContributedTerminalProfile`; rejects when no provider answers for the id. */
     public async createContributedTerminalProfile(
-        profile: IExtensionTerminalProfile,
+        profile: Pick<IExtensionTerminalProfile, "id">,
         target: TerminalTarget,
         cwd?: string,
     ): Promise<void> {

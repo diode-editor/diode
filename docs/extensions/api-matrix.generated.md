@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 335 |
+| test | 337 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2080,7 +2080,7 @@ Proposed API or a false hit: class X when real.
 | `TerminalOptions.shellIntegrationNonce` | ok |  | 0 | 0 |  |
 | `TerminalOptions.shellPath` | ok |  | 0 | 0 |  |
 | `TerminalOptions.strictEnv` | ok |  | 0 | 0 |  |
-| `TerminalProfile` | ok |  | 2 | 5,532,512 |  |
+| `TerminalProfile` | ok | yes | 2 | 5,532,512 |  |
 | `TerminalProfile.options` | ok |  | 0 | 0 |  |
 | `TerminalProfileProvider.provideTerminalProfile` | ok |  | 0 | 0 |  |
 | `TerminalShellExecution.commandLine` | ok |  | 0 | 0 |  |
@@ -2509,7 +2509,7 @@ Proposed API or a false hit: class X when real.
 | `window.registerCustomEditorProvider` | X |  | 19 | 175,879,257 |  |
 | `window.registerFileDecorationProvider` | A | yes | 11 | 116,361,382 |  |
 | `window.registerTerminalLinkProvider` | A |  | 9 | 131,566,423 |  |
-| `window.registerTerminalProfileProvider` | ok |  | 3 | 7,885,375 |  |
+| `window.registerTerminalProfileProvider` | ok | yes | 3 | 7,885,375 |  |
 | `window.registerTreeDataProvider` | ok |  | 21 | 118,950,897 |  |
 | `window.registerUriHandler` | ok |  | 29 | 162,440,582 |  |
 | `window.registerWebviewPanelSerializer` | X |  | 21 | 192,869,105 |  |
