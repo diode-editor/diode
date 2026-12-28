@@ -108,11 +108,13 @@ describe("EditorViewState — marker decorations", () => {
     it("an empty range covers the word of the document's language", () => {
         const viewState = new EditorViewState(new TextDocument("  font-size: 1px"));
         viewState.languageConfigurationSource = () => ({ ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern: /[\w-]+/ });
-        viewState.setMarkerDecorations([{ range: createRange(0, 2, 0, 2), severity: MarkerSeverity.Error }]);
+        const markers = [{ range: createRange(0, 2, 0, 2), severity: MarkerSeverity.Error }];
+        viewState.setMarkerDecorations(markers);
         expect(viewState.getMarkerDecorations()[0].range).toEqual(createRange(0, 2, 0, 11));
 
         // The configuration has not loaded yet: the default word.
         viewState.languageConfigurationSource = () => undefined;
+        viewState.setMarkerDecorations(markers);
         expect(viewState.getMarkerDecorations()[0].range).toEqual(createRange(0, 2, 0, 6));
     });
 });
