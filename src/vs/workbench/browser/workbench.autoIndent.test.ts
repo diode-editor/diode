@@ -103,3 +103,17 @@ describe("auto-indent while typing in the builtin languages", () => {
         expect(typed("a.lua", text, "end", { "editor.autoIndent": "advanced" })).toBe("    end");
     });
 });
+
+describe("electric brackets in the builtin languages", () => {
+    const editor = useBuiltinLanguageEditor(["typescript", "java", "json"]);
+
+    it.each([
+        ["TypeScript: under its `function`", "a.ts", "function f() {\n    return 1;\n            |", "none", "}"],
+        ["TypeScript: a brace in a string", "a.ts", "{\n  const a = '{';\n    |", "none", "}"],
+        ["JSON: the inner object", "a.json", '{\n    "a": {\n        "b": 1\n        |\n}', "none", "    }"],
+        ["Java: no indentation rules", "A.java", "class A {\n    void f() {\n        |\n}", "full", "    }"],
+    ])("[api:LanguageConfiguration.brackets] %s", (_name, file, text, autoIndent, expected) => {
+        const h = editor.open(file, text, { "editor.autoIndent": autoIndent });
+        expect(typedRow(h, "}")).toBe(expected);
+    });
+});

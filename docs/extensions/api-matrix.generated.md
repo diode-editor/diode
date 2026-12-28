@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 323 |
+| test | 324 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1235,7 +1235,7 @@ Proposed API or a false hit: class X when real.
 | `LanguageConfiguration.__characterPairSupport` | ok |  | 0 | 0 |  |
 | `LanguageConfiguration.__electricCharacterSupport` | ok |  | 0 | 0 |  |
 | `LanguageConfiguration.autoClosingPairs` | ok |  | 0 | 0 |  |
-| `LanguageConfiguration.brackets` | ok |  | 0 | 0 |  |
+| `LanguageConfiguration.brackets` | ok | yes | 0 | 0 |  |
 | `LanguageConfiguration.comments` | ok |  | 0 | 0 |  |
 | `LanguageConfiguration.indentationRules` | ok | yes | 0 | 0 |  |
 | `LanguageConfiguration.onEnterRules` | ok |  | 0 | 0 |  |

@@ -95,7 +95,7 @@ const EXCLUDED = [
     /^extensions\/debug-auto-launch\/src\//,
     /^extensions\/github-authentication\/src\//,
     // Test shims at upstream paths: the same kind of test helpers as src/TestUtils/.
-    /^src\/vs\/editor\/test\/common\/testTextModel\.ts$/,
+    /^src\/vs\/editor\/test\/common\/(testTextModel|modesTestUtils)\.ts$/,
     /^src\/vs\/base\/test\//,
     // Process barrier: runs in the extension host child process, which
     // `globalThis.__stryker__` does not reach, so every mutant is "not covered"

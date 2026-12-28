@@ -2572,7 +2572,8 @@
       "class": "ok"
     },
     "LanguageConfiguration.brackets": {
-      "class": "ok"
+      "class": "ok",
+      "note": "Enter between and after brackets, electric closing brackets while typing, Expand Selection"
     },
     "LanguageConfiguration.comments": {
       "class": "ok"
