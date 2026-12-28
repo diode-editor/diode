@@ -1,20 +1,12 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
-import type { IExtensionManifest } from "../../../../platform/extensions/common/iExtensionManifest.ts";
+import { builtinExtension } from "../../../../../TestUtils/extensionManifests.ts";
 
 import { getBuiltinProblemMatcher, type IProblemMatcher, type IProblemPattern } from "./problemMatcher.ts";
 import { type IContributingExtension, ProblemMatcherRegistry } from "./problemMatcherRegistry.ts";
 
 // Upstream's `problemPatternExtPoint`/`problemMatchersExtPoint` handlers: manifests' contributions in the
 // registry, with upstream's messages for broken ones.
-
-function builtin(name: string): IContributingExtension {
-    const path = resolve(import.meta.dirname, "../../../../../../extensions", name, "package.json");
-    return { id: `vscode.${name}`, manifest: JSON.parse(readFileSync(path, "utf8")) as IExtensionManifest };
-}
 
 function synthetic(id: string, contributes: Readonly<Record<string, unknown>>): IContributingExtension {
     return { id, manifest: { name: id, publisher: "test", version: "1.0.0", engines: { vscode: "*" }, contributes } };
@@ -42,7 +34,7 @@ const NAMED_PATTERN = { name: "p", regexp: "^(.*):(\\d+): (.*)$", file: 1, line:
 
 describe("ProblemMatcherRegistry", () => {
     it("builtin cpp: `$nvcc` resolves with the extension's own `$nvcc-location` pattern", () => {
-        const { registry, reported } = registryOf(builtin("cpp"));
+        const { registry, reported } = registryOf(builtinExtension("cpp"));
         const matcher = matcherOf(registry, "$nvcc");
         expect(matcher).toMatchObject({
             owner: "cuda-cpp",
@@ -61,7 +53,7 @@ describe("ProblemMatcherRegistry", () => {
     });
 
     it("builtin less and scss: matchers with inline single and multi-line patterns", () => {
-        const { registry, reported } = registryOf(builtin("less"), builtin("scss"));
+        const { registry, reported } = registryOf(builtinExtension("less"), builtinExtension("scss"));
         expect(matcherOf(registry, "lessc")).toMatchObject({
             owner: "lessc",
             source: "less",
@@ -74,7 +66,7 @@ describe("ProblemMatcherRegistry", () => {
     });
 
     it("diode-lsp-typescript: `$tsc` as upstream's typescript-language-features declares it", () => {
-        const { registry, reported } = registryOf(builtin("diode-lsp-typescript"));
+        const { registry, reported } = registryOf(builtinExtension("diode-lsp-typescript"));
         const matcher = matcherOf(registry, "tsc");
         expect(matcher).toMatchObject({
             owner: "typescript",
@@ -96,6 +88,37 @@ describe("ProblemMatcherRegistry", () => {
             ["src/a.ts", "3", "5"],
         );
         expect(reported).toStrictEqual([]);
+    });
+
+    it("diode-lsp-typescript: `$tsc-watch` begins and ends a cycle on the lines `tsc --watch` prints", () => {
+        const { registry } = registryOf(builtinExtension("diode-lsp-typescript"));
+        const { watching, ...matcher } = matcherOf(registry, "$tsc-watch");
+        expect(matcher).toStrictEqual(matcherOf(registry, "$tsc"));
+        expect(watching?.activeOnStart).toBe(true);
+        const begins = (line: string) => watching?.beginsPattern.regexp.test(line);
+        const ends = (line: string) => watching?.endsPattern.regexp.test(line);
+        expect(begins("[10:00:00 AM] Starting compilation in watch mode...")).toBe(true);
+        expect(begins("10:00:05 - File change detected. Starting incremental compilation...")).toBe(true);
+        expect(begins("message TS6032: File change detected. Starting incremental compilation...")).toBe(true);
+        expect(begins("[10:00:00 AM] Found 1 error. Watching for file changes.")).toBe(false);
+        expect(ends("[10:00:00 AM] Found 1 error. Watching for file changes.")).toBe(true);
+        expect(ends("10:00:05 - Found 0 errors. Watching for file changes.")).toBe(true);
+        expect(ends("message TS6042: Compilation complete. Watching for file changes.")).toBe(true);
+    });
+
+    it("`base` of a contributed matcher brings its background part; the matcher's own one replaces it", () => {
+        const { registry } = registryOf(
+            synthetic("a.a", {
+                problemMatchers: [
+                    { name: "w", base: "$go", background: { beginsPattern: "^b$", endsPattern: "^e$" } },
+                    { name: "kept", base: "$w", owner: "o" },
+                    { name: "replaced", base: "$w", background: { beginsPattern: "^B$", endsPattern: "^E$" } },
+                ],
+            }),
+        );
+        expect(matcherOf(registry, "kept").watching).toStrictEqual(matcherOf(registry, "w").watching);
+        expect(matcherOf(registry, "kept").watching?.beginsPattern.regexp).toStrictEqual(/^b$/);
+        expect(matcherOf(registry, "replaced").watching?.beginsPattern.regexp).toStrictEqual(/^B$/);
     });
 
     it("built-ins are there without any extension, and the registry is not ready until registration", async () => {

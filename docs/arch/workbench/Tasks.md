@@ -86,9 +86,22 @@
   терминала на старте, `onProblem` — Problems на выходе, если было совпадение; `reveal: silent`
   показывает терминал и при ошибках (severity ≥ Error) в выводе с кодом 0. **Отступления:** у
   `isBackground`-задачи матчер игнорируется с предупреждением «Problem matchers are not supported for
-  background tasks yet; the matcher is ignored» (у эталона — `WatchingProblemCollector`); в tasks.json
+  background tasks yet; the matcher is ignored» (`WatchingProblemCollector` есть, система задач его ещё не
+  подключает); в tasks.json
   неизвестное имя матчера не ошибка разбора («Invalid problemMatcher reference» эталона), а сообщение
   при запуске; `Severity` эвристика Windows (`#77475`, длиннее сообщение — заменяет) не перенесена.
+- **Фоновая часть матчера** (#1520): `background` (`activeOnStart`, `beginsPattern`, `endsPattern`),
+  устаревшие `watching` и пара `watchedTaskBeginsRegExp`/`watchedTaskEndsRegExp` становятся
+  `IProblemMatcher.watching`; паттерн без `file` получает `file: 1`, как у эталона, даже если группа 1 —
+  не файл. `WatchingProblemCollector` (`common/problemCollectors.ts`) режет вывод на циклы: `aboutToStart()`
+  начинает цикл матчерам с `activeOnStart`; строка начала внутри цикла и строка конца вне его — обычные
+  строки. Начало цикла **только запоминает**, что чистить (ресурс из группы `file` или все ресурсы owner'а),
+  и забывает найденное раньше; маркеры не упомянутых снова ресурсов уходят на конце цикла. `onDidStateChange`
+  отдаёт начало и конец (с именованными группами строки конца), `done()` убирает маркеры вотчера.
+  **Отступления:** предупреждение об устаревшем `watching` пишется в лог `Tasks` (у эталона —
+  `deprecationMessage` схемы tasks.json, схемы у нас нет); обход `onModelRemoved` (повтор строк цикла при
+  закрытии файла) и события `onDidFindFirstMatch`/`onDidFindErrors`/`onDidRequestInvalidateLastMarker` не
+  перенесены.
 - **Матчеры из расширений** (#809; `common/problemMatcherRegistry.ts` — `ProblemPatternRegistry` и
   `ProblemMatcherRegistry` эталона в одном классе, экземпляр держит `TaskService`):
   `contributes.problemPatterns` и `contributes.problemMatchers` всех расширений окна. Регистрирует их
@@ -108,8 +121,8 @@
   перезагрузки окна (у эталона `delta.removed` удаляет имя и у встроенного матчера с тем же именем).
   `$tsc` объявлен в манифесте `extensions/diode-lsp-typescript` дословно по
   typescript-language-features эталона (паттерн `tsc`, матчер `tsc`: owner `typescript`, source `ts`,
-  `applyTo: closedDocuments`, `fileLocation: ["relative", "${cwd}"]`); фоновые `tsc-watch`/`tsgo-watch`
-  не перенесены. Код маркера — как у эталона, число без `TS` (`2322`).
+  `applyTo: closedDocuments`, `fileLocation: ["relative", "${cwd}"]`); `$tsc-watch` — тоже дословно,
+  `$tsgo-watch` не перенесён. Код маркера — как у эталона, число без `TS` (`2322`).
 - **Сервис** (`browser/taskService.ts`): списки (tasks.json + провайдеры с таймаутом 5 с,
   `task.autoDetect`, `when` типа из `contributes.taskDefinitions`), запуск с `task.saveBeforeRun`
   (`prompt` — модальный `DialogService.confirm`, как `dialogService.confirm` эталона; безымянные

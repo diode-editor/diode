@@ -1,6 +1,5 @@
 // Upstream's `problemMatcher.ts`: the matcher model, the tasks.json parser and the built-in patterns and
-// matchers, ported as is. Contributed ones live in `problemMatcherRegistry.ts`. Background (`watching`)
-// patterns are not supported yet (docs/TODO/Tasks.md).
+// matchers, ported as is. Contributed ones live in `problemMatcherRegistry.ts`.
 
 import * as paths from "node:path";
 
@@ -36,6 +35,20 @@ export interface ISearchFileLocationArgs {
     readonly exclude?: string | readonly string[];
 }
 
+export interface IWatchingPattern {
+    readonly regexp: RegExp;
+    /** The group with the file a cycle is about. */
+    readonly file?: number;
+}
+
+/** The lines a background task's cycle begins and ends with. */
+export interface IWatchingMatcher {
+    /** The task starts inside a cycle, as if it printed a line matching `beginsPattern`. */
+    readonly activeOnStart: boolean;
+    readonly beginsPattern: IWatchingPattern;
+    readonly endsPattern: IWatchingPattern;
+}
+
 /** `filePrefix` may hold task variables; the task system resolves them before a run. */
 export interface IProblemMatcher {
     readonly owner: string;
@@ -45,6 +58,7 @@ export interface IProblemMatcher {
     readonly filePrefix?: string | ISearchFileLocationArgs;
     readonly pattern: IProblemPattern | readonly IProblemPattern[];
     readonly severity?: MarkerSeverity;
+    readonly watching?: IWatchingMatcher;
 }
 
 /** What resolving a file name needs: `autoDetect` checks existence, `search` walks directories. */
@@ -509,12 +523,12 @@ export function endOfLine(platform: string): string {
 }
 
 /** A group the pattern doesn't have, or one that didn't participate, captures nothing. */
-function captureOf(matches: RegExpExecArray, group: number | undefined): string | undefined {
+export function captureOf(matches: RegExpExecArray, group: number | undefined): string | undefined {
     return matches[group ?? -1] as string | undefined;
 }
 
 /** Upstream tests captures for truthiness: an empty capture is no capture. */
-function isSet(value: string | undefined): value is string {
+export function isSet(value: string | undefined): value is string {
     return value !== undefined && value !== "";
 }
 
@@ -853,7 +867,43 @@ export function parseProblemMatcher(
         report(`Error: the description doesn't define an owner:\n${text}\n`);
         return undefined;
     }
-    return result;
+    const watching = watchingOf(json, report);
+    return watching === undefined ? result : { ...result, watching };
+}
+
+/** Upstream's `addWatchingMatcher`: the deprecated `watchedTask*RegExp` pair wins over `background`. */
+function watchingOf(description: Json, report: ProblemReporter): IWatchingMatcher | undefined {
+    const oldBegins = createOptionalRegularExpression(description.watchedTaskBeginsRegExp, report);
+    const oldEnds = createOptionalRegularExpression(description.watchedTaskEndsRegExp, report);
+    if (oldBegins !== undefined && oldEnds !== undefined) {
+        return { activeOnStart: false, beginsPattern: { regexp: oldBegins }, endsPattern: { regexp: oldEnds } };
+    }
+    const monitor = description.background ?? description.watching;
+    if (!isObject(monitor)) return undefined;
+    // Upstream says it in the tasks.json schema (`deprecationMessage`), which we don't have.
+    if (monitor === description.watching) report("The watching property is deprecated. Use background instead.");
+    const beginsPattern = createWatchingPattern(monitor.beginsPattern, report);
+    const endsPattern = createWatchingPattern(monitor.endsPattern, report);
+    if (beginsPattern !== undefined && endsPattern !== undefined) {
+        return { activeOnStart: monitor.activeOnStart === true, beginsPattern, endsPattern };
+    }
+    if (beginsPattern !== undefined || endsPattern !== undefined) {
+        report("A problem matcher must define both a begin pattern and an end pattern for watching.");
+    }
+    return undefined;
+}
+
+/** Without a `file` group it is group 1, as upstream, even when that group is not a file. */
+function createWatchingPattern(value: unknown, report: ProblemReporter): IWatchingPattern | undefined {
+    const pattern = isObject(value) ? value : { regexp: value };
+    const regexp = createOptionalRegularExpression(pattern.regexp, report);
+    if (regexp === undefined) return undefined;
+    return { regexp, file: typeof pattern.file === "number" && pattern.file !== 0 ? pattern.file : 1 };
+}
+
+/** No text is no expression, not an invalid one. */
+function createOptionalRegularExpression(value: unknown, report: ProblemReporter): RegExp | undefined {
+    return typeof value === "string" && value !== "" ? createRegularExpression(value, report) : undefined;
 }
 
 function createProblemMatcher(
