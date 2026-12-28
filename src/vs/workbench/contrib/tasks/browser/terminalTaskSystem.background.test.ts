@@ -73,12 +73,7 @@ describe("TerminalTaskSystem — background tasks", () => {
 
     it("activeOnStart: the first cycle begins before the task's start, its begin line is not needed", async () => {
         h.system.run(watch({ problemMatchers: [matcher("watch", true)] }), h.context());
-        expect(h.events).toStrictEqual([
-            "active:watch:1",
-            "start:watch:1",
-            "processStarted:watch:100",
-            "changed",
-        ]);
+        expect(h.events).toStrictEqual(["active:watch:1", "start:watch:1", "processStarted:watch:100", "changed"]);
         expect(busy()).toStrictEqual(["watch"]);
         await feed("/ws/a.ts:1 error one", "end");
         expect(h.events.at(-1)).toBe("inactive:watch:1");

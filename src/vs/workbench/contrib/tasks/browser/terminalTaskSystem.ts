@@ -7,7 +7,7 @@ import * as paths from "node:path";
 
 import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { Emitter } from "../../../../base/common/event.ts";
-import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
+import { combinedDisposable, Disposable, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import { MarkerSeverity } from "../../../../platform/markers/common/iMarker.ts";
 import { formatMessageForTerminal } from "../../../../platform/terminal/common/terminalStrings.ts";
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
@@ -246,11 +246,11 @@ export class TerminalTaskSystem extends Disposable {
                 this.forgetTerminal(instance.id);
             }),
         );
-        this.register({
-            dispose: () => {
+        this.register(
+            toDisposable(() => {
                 for (const { problems } of this.active.values()) problems?.lines.dispose();
-            },
-        });
+            }),
+        );
     }
 
     /** Without the bridge there is nothing to run a `CustomExecution` task with. */
@@ -400,15 +400,7 @@ export class TerminalTaskSystem extends Disposable {
             collector.processLine(line);
             delivery.schedule();
         });
-        return {
-            collector,
-            lines: {
-                dispose: () => {
-                    listener.dispose();
-                    delivery.dispose();
-                },
-            },
-        };
+        return { collector, lines: combinedDisposable(listener, delivery) };
     }
 
     private revealCycleErrors({ task, terminalId }: IActiveTask): void {

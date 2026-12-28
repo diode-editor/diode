@@ -2,8 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { ScenarioDriver } from "./framework.ts";
-import { defineScenario } from "./framework.ts";
+import { defineScenario, palette } from "./framework.ts";
 
 // A background task with a background problem matcher: a watcher script checks main.txt on every change and prints a
 // cycle — begin, errors, end. Problems follow the cycles while the task keeps running.
@@ -47,14 +46,6 @@ const TASKS_JSON = {
     ],
 };
 
-async function runCommand(editor: ScenarioDriver, title: string): Promise<void> {
-    await editor.sendKey("F1");
-    await editor.waitForNode("#quickInput");
-    await editor.sendText(title);
-    await editor.waitForText((t) => t.includes(title));
-    await editor.sendKey("Enter");
-}
-
 export default defineScenario({
     name: "background-task",
     title: "A background task's problem matcher: Problems follow the watcher's cycles while the task keeps running",
@@ -72,7 +63,7 @@ export default defineScenario({
     async run(editor) {
         await editor.waitForText((t) => t.includes("watcher.cjs"));
 
-        await runCommand(editor, "Tasks: Run Task");
+        await palette(editor, "Tasks: Run Task");
         await editor.waitForText((t) => t.includes("Select the task to run"));
         await editor.sendText("watch");
         await editor.sendKey("Enter");
