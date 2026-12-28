@@ -212,14 +212,15 @@ unless a selection touches it; the test items of the line come first, as in VS C
 `ProcessExecution`, `CustomExecution`, `TaskDefinition`, `TaskProvider`, `TaskExecution`, events)
 are declared. Tasks are run by the editor: Run Task, the task terminal, Rerun / Restart / Terminate
 / Show Running Tasks, the same as for tasks from `.diode/tasks.json` (VS Code: `.vscode/tasks.json`).
-Problem matchers run for tasks that are not background ones: the built-in ones (`$msCompile`,
+Problem matchers run for all tasks: the built-in ones (`$msCompile`,
 `$eslint-stylish`, `$eslint-compact`, `$go`, `$tsc`, …), those contributed by extensions
 (`contributes.problemMatchers`, `contributes.problemPatterns`) and inline ones from `tasks.json` turn
-the task output into Problems. The `background` part of a matcher (`activeOnStart`, `beginsPattern`,
-`endsPattern`, also under the deprecated `watching`) is read and `$tsc-watch` is there, but nothing uses
-them yet: a background task (a watcher) ignores its matcher with a warning and
-runs until the process exits, so a debug session whose `preLaunchTask` starts a watcher waits for
-the watcher's process to end (an already running one is taken as ready).
+the task output into Problems. For a background task (a watcher) the `background` part of its matcher
+(`activeOnStart`, `beginsPattern`, `endsPattern`, also under the deprecated `watching`; `$tsc-watch`
+has one) cuts the output into cycles: Problems follow the last cycle. A background task whose matchers
+have no `background` part gets no problems, only a message in the `Tasks` log. A debug session whose
+`preLaunchTask` starts a watcher still waits for the watcher's process to end, not for the end of its
+cycle (an already running one is taken as ready).
 
 | member | status | comment |
 | --- | :-: | --- |
@@ -236,7 +237,7 @@ The task types follow the contract, with differences:
 | symbol | difference |
 | --- | --- |
 | `Task.group`, `TaskGroup` | stored, but there are no build/test groups yet (Run Build Task); does not affect running |
-| `Task.problemMatchers` | built-in and contributed matchers run for tasks that are not background ones; a background task ignores its matchers |
+| `Task.problemMatchers` | built-in and contributed matchers run; in a background task only a matcher with a `background` part does |
 | `TaskScope.Global` | a task without a folder; runs in the first one |
 | `TaskScope.Workspace` | in a `.code-workspace` window the task belongs to the workspace and its `scope` stays `Workspace`, where VS Code gives it the first folder: it runs there without a `cwd`, but `${workspaceFolder}` without a folder name is an error when there are several folders. In a window of a folder it is that folder, as in VS Code |
 | `RunOptions` | `reevaluateOnRerun` works; `instancePolicy` for `tasks.json` tasks as well; an `instanceLimit` above 1 behaves as 1; `runOn: folderOpen` does not start on its own |
