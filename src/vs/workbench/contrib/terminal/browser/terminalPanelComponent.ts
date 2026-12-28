@@ -37,10 +37,10 @@ import type { ITerminalInstance, TerminalService } from "./terminalService.ts";
 import { TERMINAL_VIEW_ID, TerminalServiceDIToken } from "./terminalService.ts";
 import { TerminalTabbedViewElement, terminalTabsColumns } from "./terminalTabbedViewElement.ts";
 import {
+    setTerminalTabLabel,
     SWITCH_TERMINAL_SHOW_TABS,
     TERMINAL_TABS_WIDTH,
     terminalIndexedLabel,
-    terminalTabLabel,
     TerminalTabsList,
 } from "./terminalTabsList.ts";
 import { type TerminalWidgetFactory, TerminalWidgetFactoryDIToken } from "./terminalWidgetFactory.ts";
@@ -361,7 +361,7 @@ export class TerminalPanelComponent extends Disposable implements IContextKeyCon
         }
         if (!this.shouldShowActiveTerminal(instances.length)) return null;
         this.activeTabInstanceId = active.id;
-        this.activeTabLabel.setText(` ${terminalTabLabel(active, this.icons.nerdFont)} `);
+        setTerminalTabLabel(this.activeTabLabel, active, this.icons.nerdFont);
         return this.activeTabLabel;
     }
 

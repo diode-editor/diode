@@ -3,9 +3,10 @@ import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { ListViewElement } from "@tuidom/elements/list/listViewElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
-import { codicon, iconGlyph } from "../../../../base/common/codicons.ts";
+import { iconGlyph } from "../../../../base/common/codicons.ts";
 import { listRowId } from "../../../../base/common/listRowId.ts";
 
+import { terminalIcon, terminalIconColor } from "./terminalIcon.ts";
 import type { ITerminalInstance } from "./terminalService.ts";
 
 export const TERMINAL_TABS_LIST_ID = "terminalTabsList";
@@ -19,18 +20,16 @@ export const TERMINAL_TABS_WIDTH = 20;
 
 export const SWITCH_TERMINAL_SHOW_TABS = "Show Tabs";
 
-/** Upstream `tabs.defaultIcon`. */
-const TERMINAL_ICON = codicon("terminal");
-
 const ROW_ID_PREFIX = "terminalTab-";
 
 export function terminalTabRowId(instanceId: number): string {
     return `${ROW_ID_PREFIX}${instanceId}`;
 }
 
-/** Like upstream `getSingleTabLabel`. */
-export function terminalTabLabel(instance: ITerminalInstance, nerdFont: boolean): string {
-    return `${iconGlyph(TERMINAL_ICON, nerdFont)} ${instance.title}`;
+/** Like upstream `getSingleTabLabel`, a column of padding on each side; the terminal's color is on the icon only. */
+export function setTerminalTabLabel(label: TextLabelElement, instance: ITerminalInstance, nerdFont: boolean): void {
+    label.setText(` ${iconGlyph(terminalIcon(instance), nerdFont)} ${instance.title} `);
+    label.setCharStyle(1, { fg: terminalIconColor(instance) });
 }
 
 export function terminalIndexedLabel(index: number, instance: ITerminalInstance): string {
@@ -53,10 +52,7 @@ export class TerminalTabsList {
     // No rows before the first setInstances, so onSelect never fires — the initial value has no effect.
     // Stryker disable next-line BooleanLiteral: the initial value is unobservable — see above
     private syncing = false;
-    /**
-     * Upstream `_handleOnDidSashReset`: the widest row plus padding — a column on the right
-     * to match the leading one.
-     */
+    /** Upstream `_handleOnDidSashReset`: the widest row with its padding. */
     public idealWidth = 0;
     public constructor(
         handlers: ITerminalTabsListHandlers,
@@ -81,9 +77,9 @@ export class TerminalTabsList {
         this.list.clear();
         this.idealWidth = 0;
         for (const instance of instances) {
-            const label = ` ${terminalTabLabel(instance, this.nerdFont)}`;
-            this.idealWidth = Math.max(this.idealWidth, measureTextWidth(label) + 1);
-            const row = new TextLabelElement(label);
+            const row = new TextLabelElement("");
+            setTerminalTabLabel(row, instance, this.nerdFont);
+            this.idealWidth = Math.max(this.idealWidth, measureTextWidth(row.getText()));
             row.id = terminalTabRowId(instance.id);
             // No `label`: only typeahead needs it, and typeahead is off.
             this.list.appendRow(row);

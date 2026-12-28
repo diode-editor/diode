@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
+import { codicon } from "../../../../base/common/codicons.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -19,7 +20,7 @@ import { ContextKeyService } from "../../../../platform/contextkey/common/contex
 import { NULL_LOG_SERVICE } from "../../../../platform/log/common/nullLogService.ts";
 import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
 import { WorkbenchTheme } from "../../../../platform/theme/common/workbenchTheme.ts";
-import type { IEditorPane } from "../../../browser/parts/editor/iEditorPane.ts";
+import type { IEditorPane, IEditorPaneIcon } from "../../../browser/parts/editor/iEditorPane.ts";
 import type { IViewsHarness } from "../../../browser/parts/views/viewsService.testUtils.ts";
 import { makeViewsHarness, testView } from "../../../browser/parts/views/viewsService.testUtils.ts";
 import type { IDecorationData } from "../../../services/decorations/common/decorations.ts";
@@ -42,6 +43,7 @@ class FakePane implements IEditorPane {
     public readonly label: string;
     public readonly uri: Uri;
     public modifiedValue = false;
+    public icon: IEditorPaneIcon | undefined;
     private readonly stateEmitter = new Emitter<void>();
 
     public constructor(file: string, scheme = "file") {
@@ -496,6 +498,18 @@ describe("OpenEditorsView", () => {
         show();
 
         expect(await texts()).toEqual(["a.ts"]);
+    });
+
+    it("an editor with its own icon shows it in its color, not one by its name", async () => {
+        const [pane] = open(groups.activeGroup, "a.ts");
+        const glyph = codicon("tools");
+        pane.icon = { glyph, color: "terminal.ansiGreen" };
+        show();
+
+        const lines = await screen();
+        const y = lines.findIndex((line) => line.includes(`${glyph.nerdFont} a.ts`));
+        const x = lines[y].indexOf(glyph.nerdFont);
+        expect(app.backend.getFgAt(new Point(x, y))).toBe(list().styleVar("terminal.ansiGreen"));
     });
 
     it("tabs open before the section was created are listed at once", async () => {

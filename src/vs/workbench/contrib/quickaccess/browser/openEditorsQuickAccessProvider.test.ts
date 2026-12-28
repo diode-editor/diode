@@ -1,6 +1,7 @@
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { describe, expect, it } from "vitest";
 
+import { codicon } from "../../../../base/common/codicons.ts";
 import { getFileIcon } from "../../../../base/common/fileIcons.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -139,6 +140,13 @@ describe("OpenEditorsQuickAccessProvider — list and order", () => {
             getFileIcon("index.ts").icon,
             getFileIcon("readme.md").icon,
         ]);
+    });
+
+    it("an editor with its own icon shows it, not one by its name", () => {
+        const glyph = codicon("tools");
+        const { provider } = createProvider([{ ...makePane(`${ROOT}/src/index.ts`), icon: { glyph } }]);
+
+        expect(provider.getItems(query("")).map((item) => item.icon)).toEqual([glyph.nerdFont]);
     });
 
     it("diode.icons.nerdFont off: rows carry no icon at all", () => {

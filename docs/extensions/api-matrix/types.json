@@ -1996,12 +1996,11 @@
       "class": "ok"
     },
     "ExtensionTerminalOptions.color": {
-      "class": "B",
-      "note": "accepted, not carried over the wire: terminal tabs have no colors"
+      "class": "ok"
     },
     "ExtensionTerminalOptions.iconPath": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok",
+      "note": "a ThemeIcon; an image is accepted and shown as the default terminal icon"
     },
     "ExtensionTerminalOptions.isTransient": {
       "class": "ok"
@@ -5231,8 +5230,7 @@
       "class": "ok"
     },
     "TerminalOptions.color": {
-      "class": "B",
-      "note": "accepted, not carried over the wire: terminal tabs have no colors"
+      "class": "ok"
     },
     "TerminalOptions.cwd": {
       "class": "ok"
@@ -5244,8 +5242,8 @@
       "class": "ok"
     },
     "TerminalOptions.iconPath": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok",
+      "note": "a ThemeIcon; an image is accepted and shown as the default terminal icon"
     },
     "TerminalOptions.isTransient": {
       "class": "ok"
