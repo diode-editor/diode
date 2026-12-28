@@ -3,7 +3,10 @@ import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc
 import type { IAssetAccess } from "../../../../base/common/assets/iAssetAccess.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
-import type { ILanguageConfigurationService } from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import type {
+    IConfiguredLanguage,
+    ILanguageConfigurationService,
+} from "../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import {
     EMPTY_LANGUAGE_CONFIGURATION,
     type IResolvedLanguageConfiguration,
@@ -32,7 +35,7 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
     /** Expanded configuration, cached until the language's layers change. */
     private readonly resolved = new Map<string, IResolvedLanguageConfiguration>();
 
-    private readonly onDidChangeEmitter = new Emitter<string>();
+    private readonly onDidChangeEmitter = new Emitter<IConfiguredLanguage>();
     public readonly onDidChange = this.onDidChangeEmitter.event;
 
     public constructor(
@@ -41,8 +44,8 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
         private readonly logger: ILogger,
     ) {}
 
-    public get loadedLanguageIds(): Iterable<string> {
-        return this.files.keys();
+    public get loaded(): Iterable<IConfiguredLanguage> {
+        return Array.from(this.files, ([languageId, file]) => this.configured(languageId, file));
     }
 
     public get(languageId: string): IResolvedLanguageConfiguration | undefined {
@@ -86,8 +89,13 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
 
     private handleLayersChanged(languageId: string): void {
         this.resolved.delete(languageId);
+        const file = this.files.get(languageId);
         // Before the file has loaded `get` answers nothing, and the load itself will be the change.
-        if (this.files.has(languageId)) this.onDidChangeEmitter.fire(languageId);
+        if (file !== undefined) this.onDidChangeEmitter.fire(this.configured(languageId, file));
+    }
+
+    private configured(languageId: string, file: ILanguageConfiguration | null): IConfiguredLanguage {
+        return { languageId, configuration: this.resolve(languageId, file) };
     }
 
     public ensureLoaded(languageId: string): Promise<IResolvedLanguageConfiguration> {
@@ -96,7 +104,7 @@ export class LanguageConfigurationService implements ILanguageConfigurationServi
         if (flight === undefined) {
             flight = this.load(languageId).then((file) => {
                 this.files.set(languageId, file);
-                this.onDidChangeEmitter.fire(languageId);
+                this.onDidChangeEmitter.fire(this.configured(languageId, file));
                 return file;
             });
             this.flights.set(languageId, flight);

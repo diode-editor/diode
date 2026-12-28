@@ -1223,7 +1223,7 @@
   `resolveLanguageConfiguration`. Снятие — `languages.unsetLanguageConfiguration` по handle; смерть
   субпроцесса снимает все его слои (кастомер живёт один спавн). Регулярки `onEnterRules` и
   `indentationRules` идут как `{ pattern, flags }`, действие правила — в формате файла.
-- **Слово языка в субпроцессе (`languages.setWordDefinitions`, `$setWordDefinitions` эталона):** ядро шлёт
+- **Слово языка в субпроцессе (`languages.setWordDefinition`, `$setWordDefinitions` эталона):** ядро шлёт
   `wordPattern` (без него — `DEFAULT_WORD_REGEXP`) всех загруженных языков на `host.ready`, до первой активации, и
   каждого языка на `ILanguageConfigurationService.onDidChange` — файл загрузился, слой расширения встал или снялся.
   Приоритет расширения решает слияние слоёв, в субпроцессе последний пуш просто побеждает. Конфигурация грузится

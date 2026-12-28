@@ -37,6 +37,12 @@ function press(editor: EditorElement, key: string, modifiers: { ctrlKey?: boolea
 }
 
 describe("EditorElement.onDidType", () => {
+    it("Enter leaves its undo step open, as any typing: an edit without a stop before it joins", () => {
+        const { editor } = makeEditor("foo");
+        press(editor, "Enter");
+        expect(editor.undoManager.canJoinStep()).toBe(true);
+    });
+
     it("printable character: the event fires after the edit, text already in place", () => {
         const { editor, typed } = makeEditor("fo");
         press(editor, "o");

@@ -126,8 +126,9 @@ describe("LanguageConfigurationService: extension layers", () => {
     it("onDidChange: the file has loaded, a layer came, a layer went — `get` already answers anew", async () => {
         const service = createService();
         const seen: [string, string | undefined][] = [];
-        service.onDidChange((languageId) => {
-            seen.push([languageId, service.get(languageId)?.comments?.lineComment]);
+        service.onDidChange(({ languageId, configuration }) => {
+            expect(service.get(languageId)).toBe(configuration);
+            seen.push([languageId, configuration.comments?.lineComment]);
         });
         await service.ensureLoaded("go");
         await service.ensureLoaded("go");
@@ -143,12 +144,12 @@ describe("LanguageConfigurationService: extension layers", () => {
     it("onDidChange: a layer of a language not loaded yet changes nothing until the load", async () => {
         const service = createService();
         const seen: string[] = [];
-        service.onDidChange((languageId) => seen.push(languageId));
+        service.onDidChange(({ languageId }) => seen.push(languageId));
         service.register("go", { comments: { lineComment: "#" } });
         expect(seen).toEqual([]);
-        expect([...service.loadedLanguageIds]).toEqual([]);
+        expect([...service.loaded]).toEqual([]);
         await service.ensureLoaded("go");
         expect(seen).toEqual(["go"]);
-        expect([...service.loadedLanguageIds]).toEqual(["go"]);
+        expect([...service.loaded]).toEqual([{ languageId: "go", configuration: service.get("go") }]);
     });
 });

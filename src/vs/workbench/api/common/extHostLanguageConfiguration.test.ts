@@ -214,7 +214,7 @@ describe("languages.setLanguageConfiguration", () => {
     });
 });
 
-describe("languages.setWordDefinitions", () => {
+describe("languages.setWordDefinition", () => {
     const at = new Position(0, 6);
     const open = (registry: DocumentRegistry, languageId: string) =>
         registry.upsertFull({ uri: Uri.file(`/a.${languageId}`).toString(), languageId, text: "font-size: 1px" });
@@ -226,12 +226,7 @@ describe("languages.setWordDefinitions", () => {
         const other = open(registry, "plaintext");
         expect(css.getWordRangeAtPosition(at)).toEqual(new Range(0, 5, 0, 9));
 
-        stub.fire("languages.setWordDefinitions", {
-            definitions: [
-                { languageId: "css", pattern: "[A-Z-]+", flags: "gi" },
-                { languageId: "go", pattern: "x", flags: "" },
-            ],
-        });
+        stub.fire("languages.setWordDefinition", { languageId: "css", pattern: "[A-Z-]+", flags: "gi" });
         expect(css.getWordRangeAtPosition(at)).toEqual(new Range(0, 0, 0, 9));
         expect(other.getWordRangeAtPosition(at)).toEqual(new Range(0, 5, 0, 9));
     });
@@ -240,7 +235,7 @@ describe("languages.setWordDefinitions", () => {
         const stub = makeStubRpc();
         buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
         expect(() => {
-            stub.fire("languages.setWordDefinitions", { definitions: [] });
+            stub.fire("languages.setWordDefinition", { languageId: "css", pattern: "x", flags: "" });
         }).not.toThrow();
     });
 });

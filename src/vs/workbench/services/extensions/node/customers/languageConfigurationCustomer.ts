@@ -1,8 +1,10 @@
 import { DisposableStore, type IDisposable } from "../../../../../base/common/lifecycle.ts";
 import { DEFAULT_WORD_REGEXP } from "../../../../../editor/common/core/wordHelper.ts";
-import type { ILanguageConfigurationService } from "../../../../../editor/common/languages/iLanguageConfigurationService.ts";
+import type {
+    IConfiguredLanguage,
+    ILanguageConfigurationService,
+} from "../../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
-import type { IWireWordDefinition } from "../../../../api/common/wireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import { parseWireLanguageConfiguration, parseWireLanguageProviderUnregistration } from "../hostWireParsers.ts";
 
@@ -12,13 +14,11 @@ import { parseWireLanguageConfiguration, parseWireLanguageProviderUnregistration
  * registers them again in `activate()`. The other way go the word definitions of the loaded languages.
  */
 export class LanguageConfigurationCustomer implements IExtensionHostCustomer {
-    private rpc: HostRpc | null = null;
-
     public constructor(private readonly languageConfigurations: ILanguageConfigurationService) {}
 
     /** BEFORE the first activation: `activate()` may already ask for a word. */
-    public pushInitialState(): void {
-        this.pushWordDefinitions(this.languageConfigurations.loadedLanguageIds);
+    public pushInitialState(rpc: HostRpc): void {
+        for (const language of this.languageConfigurations.loaded) pushWordDefinition(rpc, language);
     }
 
     /**
@@ -29,19 +29,9 @@ export class LanguageConfigurationCustomer implements IExtensionHostCustomer {
         void this.languageConfigurations.ensureLoaded(languageId);
     }
 
-    /** Upstream `updateAllWordDefinitions`: a language without a `wordPattern` gets the default one. */
-    private pushWordDefinitions(languageIds: Iterable<string>): void {
-        const definitions = Array.from(languageIds, (languageId): IWireWordDefinition => {
-            const { source, flags } = this.languageConfigurations.get(languageId)?.wordPattern ?? DEFAULT_WORD_REGEXP;
-            return { languageId, pattern: source, flags };
-        });
-        this.rpc?.notify("languages.setWordDefinitions", { definitions });
-    }
-
     public attach({ rpc }: IExtensionHostContext): IDisposable {
         const layers = new Map<number, IDisposable>();
         const store = new DisposableStore();
-        this.rpc = rpc;
         store.add(
             rpc.handleNotification("languages.setLanguageConfiguration", (params) => {
                 const parsed = parseWireLanguageConfiguration(params);
@@ -67,16 +57,21 @@ export class LanguageConfigurationCustomer implements IExtensionHostCustomer {
         );
         store.add({
             dispose: () => {
-                this.rpc = null;
                 for (const layer of layers.values()) layer.dispose();
             },
         });
         // Last, so disposed first: the layers going with the subprocess are not news for it.
         store.add(
-            this.languageConfigurations.onDidChange((languageId) => {
-                this.pushWordDefinitions([languageId]);
+            this.languageConfigurations.onDidChange((language) => {
+                pushWordDefinition(rpc, language);
             }),
         );
         return store;
     }
+}
+
+/** Upstream `updateAllWordDefinitions`: a language without a `wordPattern` gets the default one. */
+function pushWordDefinition(rpc: HostRpc, { languageId, configuration }: IConfiguredLanguage): void {
+    const { source, flags } = configuration.wordPattern ?? DEFAULT_WORD_REGEXP;
+    rpc.notify("languages.setWordDefinition", { languageId, pattern: source, flags });
 }

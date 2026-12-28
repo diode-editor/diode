@@ -5,6 +5,7 @@ import { DEFAULT_WORD_REGEXP } from "../../../../../editor/common/core/wordHelpe
 import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { ILanguageConfiguration } from "../../../../../platform/extensions/common/iLanguageConfiguration.ts";
 import { NULL_LOGGER } from "../../../../../platform/log/common/nullLogService.ts";
+import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
 import { RpcEndpoint } from "../../../../api/common/rpcEndpoint.ts";
 import type { IWireWordDefinition } from "../../../../api/common/wireTypes.ts";
@@ -103,14 +104,15 @@ describe("LanguageConfigurationCustomer — word definitions for the subprocess"
             NULL_LOGGER,
         );
         const customer = new LanguageConfigurationCustomer(configurations);
-        const pushed: (readonly IWireWordDefinition[])[] = [];
+        const pushed: IWireWordDefinition[] = [];
         const attach = () => {
             const [a, b] = createInProcessChannelPair();
             const peer = new RpcEndpoint(b);
-            peer.handleNotification("languages.setWordDefinitions", (params) => {
-                pushed.push((params as { definitions: readonly IWireWordDefinition[] }).definitions);
+            peer.handleNotification("languages.setWordDefinition", (params) => {
+                pushed.push(params as IWireWordDefinition);
             });
-            return { peer, spawn: customer.attach({ rpc: new RpcEndpoint(a), logger: undefined }) };
+            const rpc: HostRpc = new RpcEndpoint(a);
+            return { peer, rpc, spawn: customer.attach({ rpc, logger: undefined }) };
         };
         /** What has come since the last call. */
         const received = async () => {
@@ -124,16 +126,15 @@ describe("LanguageConfigurationCustomer — word definitions for the subprocess"
         const { configurations, customer, attach, received } = wordSetup();
         await configurations.ensureLoaded("css");
         await configurations.ensureLoaded("plaintext");
-        attach();
-        customer.pushInitialState();
-        expect(await received()).toEqual([[CSS, { languageId: "plaintext", ...DEFAULT }]]);
+        customer.pushInitialState(attach().rpc);
+        expect(await received()).toEqual([CSS, { languageId: "plaintext", ...DEFAULT }]);
     });
 
     it("a document's language is loaded, and its definition goes out by itself", async () => {
         const { customer, attach, received } = wordSetup();
         attach();
         customer.didOpenTextDocument("css");
-        expect(await received()).toEqual([[CSS]]);
+        expect(await received()).toEqual([CSS]);
     });
 
     it("the extension's setLanguageConfiguration wins over the file, dispose brings the file's back", async () => {
@@ -144,22 +145,32 @@ describe("LanguageConfigurationCustomer — word definitions for the subprocess"
 
         const configuration = { wordPattern: { pattern: "[a-z]+", flags: "i" } };
         peer.notify("languages.setLanguageConfiguration", { handle: 0, languageId: "css", configuration });
-        expect(await received()).toEqual([[{ languageId: "css", pattern: "[a-z]+", flags: "i" }]]);
+        expect(await received()).toEqual([{ languageId: "css", pattern: "[a-z]+", flags: "i" }]);
 
         peer.notify("languages.unsetLanguageConfiguration", { handle: 0 });
-        expect(await received()).toEqual([[CSS]]);
+        expect(await received()).toEqual([CSS]);
+    });
+
+    it("the layers going with the subprocess are not news for it", async () => {
+        const { configurations, attach, received } = wordSetup();
+        const { peer, spawn } = attach();
+        await configurations.ensureLoaded("css");
+        const configuration = { wordPattern: "[a-z]+" };
+        peer.notify("languages.setLanguageConfiguration", { handle: 0, languageId: "css", configuration });
+        await received();
+
+        spawn.dispose();
+        expect(await received()).toEqual([]);
     });
 
     it("a dead subprocess gets nothing, the next one starts anew", async () => {
         const { configurations, customer, attach, received } = wordSetup();
         attach().spawn.dispose();
         await configurations.ensureLoaded("css");
-        customer.pushInitialState();
         expect(await received()).toEqual([]);
 
-        attach();
-        customer.pushInitialState();
-        expect(await received()).toEqual([[CSS]]);
+        customer.pushInitialState(attach().rpc);
+        expect(await received()).toEqual([CSS]);
     });
 });
 

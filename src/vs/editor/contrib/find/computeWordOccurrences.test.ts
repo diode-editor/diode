@@ -53,8 +53,8 @@ describe("computeWordOccurrences", () => {
         expect(occurrences("foo Foo FOO foo", 0, 0)).toEqual([createRange(0, 0, 0, 3), createRange(0, 12, 0, 15)]);
     });
 
-    it("returns nothing for an out-of-range line", () => {
-        expect(occurrences("foo", 5, 0)).toEqual([]);
+    it("a stale out-of-range line is clamped to the end of the text", () => {
+        expect(occurrences("foo", 5, 0)).toEqual([createRange(0, 0, 0, 3)]);
     });
 
     it("handles a word at the very end of a line (no trailing char)", () => {

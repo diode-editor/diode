@@ -102,7 +102,7 @@ export function withSnippetVariables(
 }
 
 /** What the insert reads of the document; lines are LF-canonical, as `ITextDocument` stores them. */
-export type ISnippetDocument = Pick<ITextDocument, "lineCount" | "getLineContent" | "getTextInRange">;
+export type ISnippetDocument = Pick<ITextDocument, "lineCount" | "getLineLength" | "getLineContent" | "getTextInRange">;
 
 /** The leading whitespace of `position`'s line up to it. */
 export function leadingWhitespaceBefore(document: ISnippetDocument, position: IPosition): string {

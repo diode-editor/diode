@@ -17,14 +17,10 @@ describe("getWordAtPosition", () => {
         expect(getWordAtPosition(document, { line: 1, character: 10 }, /[\w-]+/)).toBeNull();
     });
 
-    it("a line off the text has no word", () => {
-        expect(getWordAtPosition(document, { line: 2, character: 0 }, undefined)).toBeNull();
-        expect(getWordAtPosition(document, { line: -1, character: 0 }, undefined)).toBeNull();
-    });
-
-    it("a column off the line is clamped to it", () => {
+    it("a position off the text is clamped to it", () => {
         expect(getWordAtPosition(document, { line: 1, character: 99 }, undefined)?.word).toBe("1px");
-        expect(getWordAtPosition(document, { line: 1, character: -3 }, undefined)?.word).toBe("font");
+        expect(getWordAtPosition(document, { line: 2, character: 0 }, undefined)?.word).toBe("1px");
+        expect(getWordAtPosition(document, { line: -1, character: 5 }, undefined)?.word).toBe("a");
     });
 });
 

@@ -488,8 +488,8 @@ export interface IHostToSubprocess {
         readonly "host.shutdown": readonly [undefined, null];
     };
     readonly notifications: {
-        /** Upstream `$setWordDefinitions`: on start and whenever the configuration of a language changes. */
-        readonly "languages.setWordDefinitions": { readonly definitions: readonly IWireWordDefinition[] };
+        /** Upstream `$setWordDefinitions`, one language each: on start and whenever its configuration changes. */
+        readonly "languages.setWordDefinition": IWireWordDefinition;
         readonly "languages.releaseDocumentSemanticTokens": IWireReleaseSemanticTokens;
         readonly "languages.releaseCallHierarchy": IWireReleaseCallHierarchy;
         readonly "languages.releaseTypeHierarchy": IWireReleaseTypeHierarchy;

@@ -110,5 +110,9 @@ describe("EditorViewState — marker decorations", () => {
         viewState.languageConfigurationSource = () => ({ ...EMPTY_LANGUAGE_CONFIGURATION, wordPattern: /[\w-]+/ });
         viewState.setMarkerDecorations([{ range: createRange(0, 2, 0, 2), severity: MarkerSeverity.Error }]);
         expect(viewState.getMarkerDecorations()[0].range).toEqual(createRange(0, 2, 0, 11));
+
+        // The configuration has not loaded yet: the default word.
+        viewState.languageConfigurationSource = () => undefined;
+        expect(viewState.getMarkerDecorations()[0].range).toEqual(createRange(0, 2, 0, 6));
     });
 });

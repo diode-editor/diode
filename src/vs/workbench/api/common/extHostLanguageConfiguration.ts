@@ -15,7 +15,7 @@ import { DisposableImpl, IndentAction, SyntaxTokenType } from "./vscodeTypes.ts"
 /**
  * As upstream: `wordPattern` is set in the subprocess at once for documents and, with `comments`/`brackets`/
  * `autoClosingPairs`/`onEnterRules`/`indentationRules`, goes to the host as a layer over `language-configuration.json`
- * (dispose removes the layer; the word definition follows with the host's `languages.setWordDefinitions`); other
+ * (dispose removes the layer; the word definition follows with the host's `languages.setWordDefinition`); other
  * sections are accepted and ignored since the core does not support them.
  */
 export function createSetLanguageConfiguration(
@@ -46,10 +46,8 @@ export function createSetLanguageConfiguration(
 
 /** The host pushes the word of every loaded language, an extension's layer included: the last push wins, as upstream. */
 export function acceptWordDefinitions({ rpc, registry }: Pick<IVscodeHostContext, "rpc" | "registry">): void {
-    rpc.handleNotification("languages.setWordDefinitions", ({ definitions }) => {
-        for (const { languageId, pattern, flags } of definitions) {
-            registry.setWordDefinitionFor(languageId, new RegExp(pattern, flags));
-        }
+    rpc.handleNotification("languages.setWordDefinition", ({ languageId, pattern, flags }) => {
+        registry.setWordDefinitionFor(languageId, new RegExp(pattern, flags));
     });
 }
 

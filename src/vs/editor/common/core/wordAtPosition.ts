@@ -1,14 +1,11 @@
 import type { ITextDocument } from "../model/iTextDocument.ts";
 
-import type { IPosition } from "./iPosition.ts";
+import { clampPositionToDocument, type IPosition } from "./iPosition.ts";
 import type { IWordRange } from "./wordClassification.ts";
 import { DEFAULT_WORD_REGEXP, getWordAtText } from "./wordHelper.ts";
 
-/**
- * Upstream `maxLen`, half on either side of the position: the regex is not run over a whole minified file on every
- * cursor move. A word reaching further is cut there.
- */
-const SEARCH_REACH = 500;
+/** Upstream `maxLen`: the regex is not run over a whole minified file on every cursor move. */
+const MAX_LENGTH = 1000;
 
 export interface IWordAtPosition extends IWordRange {
     readonly word: string;
@@ -16,21 +13,24 @@ export interface IWordAtPosition extends IWordRange {
 
 /**
  * Upstream `TextModel.getWordAtPosition`: the word by the language's `wordPattern`. Deviation: always the document's
- * language, our tokens do not tell an embedded one. A stale position does not throw: off the lines there is no
- * word, off the line it is clamped.
+ * language, our tokens do not tell an embedded one. A stale position is clamped, as upstream.
  */
 export function getWordAtPosition(
-    document: Pick<ITextDocument, "lineCount" | "getLineContent">,
-    { line, character }: IPosition,
+    document: Pick<ITextDocument, "lineCount" | "getLineLength" | "getLineContent">,
+    position: IPosition,
     wordPattern: RegExp | undefined,
 ): IWordAtPosition | null {
-    if (line < 0 || line >= document.lineCount) return null;
+    const { line, character } = clampPositionToDocument(document, position);
     const text = document.getLineContent(line);
-    const column = Math.max(0, Math.min(character, text.length));
-    const isLong = text.length > 2 * SEARCH_REACH;
-    const offset = isLong ? Math.max(0, column - SEARCH_REACH) : 0;
-    const around = isLong ? text.slice(offset, column + SEARCH_REACH) : text;
-    const range = getWordAtText(column - offset, wordPattern ?? DEFAULT_WORD_REGEXP, around);
-    if (range === null) return null;
-    return { start: offset + range.start, end: offset + range.end, word: around.slice(range.start, range.end) };
+    const search = text.length > MAX_LENGTH ? getWordNearby : getWordAtText;
+    const range = search(character, wordPattern ?? DEFAULT_WORD_REGEXP, text);
+    return range === null ? null : { ...range, word: text.slice(range.start, range.end) };
+}
+
+/** {@link getWordAtText} in half of {@link MAX_LENGTH} on either side: a word reaching further is cut there. */
+function getWordNearby(character: number, wordPattern: RegExp, text: string): IWordRange | null {
+    const offset = Math.max(0, character - MAX_LENGTH / 2);
+    const nearby = text.slice(offset, character + MAX_LENGTH / 2);
+    const range = getWordAtText(character - offset, wordPattern, nearby);
+    return range === null ? null : { start: offset + range.start, end: offset + range.end };
 }

@@ -1409,7 +1409,7 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
             this.decorations.pushActiveColorTheme();
             this.windowState.pushInitialState();
             rpc.notify("extensions.catalog", this.extensionCatalog());
-            this.languageConfiguration.pushInitialState();
+            this.languageConfiguration.pushInitialState(rpc);
             this.documents.pushInitialState();
             this.diagnostics.pushInitialState();
             this.terminals.pushInitialState();
