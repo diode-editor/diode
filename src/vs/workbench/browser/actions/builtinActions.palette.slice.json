@@ -409,6 +409,7 @@
     "testing.run",
     "testing.runAll",
     "testing.runSelected",
+    "testing.runUsing",
     "testing.searchForTestExtension",
     "testing.showMostRecentOutput",
     "testing.sortByDuration",

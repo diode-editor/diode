@@ -37,6 +37,7 @@
             "testing.configureProfile",
             "testing.debugAll",
             "testing.runAll",
+            "testing.runUsing",
             "testing.showMostRecentOutput",
             "testing.collapsePeekStack",
             "testing.debugAtCursor",
@@ -661,6 +662,9 @@
             "testing.run",
             "testing.debug",
             "testing.editFocusedTest"
+        ],
+        "builtin@2": [
+            "testing.runUsing"
         ],
         "inline": [
             "testing.run",

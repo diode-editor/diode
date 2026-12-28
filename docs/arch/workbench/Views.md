@@ -589,7 +589,8 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
 - **Меню строки** — `MenuId.TestItem` (`testing/item/context`) с ключами строки `view`, `testId`
   (последний сегмент), `controllerId`, `testing.testItemHasUri` и возможностями теста
   (`capabilityContextKeys` эталона: `testing.hasRunnableTests`/`testing.hasDebuggableTests` — есть ли у его
-  контроллера профиль группы, чей тег на тесте; `TestProfileService.capabilitiesForTest`); группа `inline` — глифы справа с отступом в
+  контроллера профиль группы, чей тег на тесте, `testing.hasNonDefaultProfile` — есть ли из чего выбрать;
+  `TestProfileService.capabilitiesForTest`); группа `inline` — глифы справа с отступом в
   колонку (`inlineActionsRightPadding: 1`), прочее — контекстное меню. Общие помощники с деревьями
   расширений — `browser/parts/views/treeItemMenu.ts`. Команде уходит `{ $testId }`.
 - **Go to Test** — Enter/клик по листу с `uri` открывает файл на `range.start`, фокус остаётся в дереве;
@@ -616,10 +617,17 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   описание — подпись контроллера (`buildPicker` эталона с `onlyConfigurable`); выбор зовёт обработчик в
   субпроцессе. Отступление: ключ считается по `hasConfigurationHandler`, у эталона `refreshContextKeys` его бит не
   выставляет, и из палитры команда недоступна.
+- **Execute Using Profile...** (`testing.runUsing`, `builtin@2` в меню строки, пункт в меню глифа; в палитре нет) —
+  quick pick профилей контроллера, которым тест подходит по тегу (`TestProfileService.getProfilesForTest`): группы Run /
+  Debug с разделителем, дефолтный первым; выбор — `runResolvedTests` с этим профилем и тестом целиком (фильтр вида не
+  исключает, как у эталона). Виден при `testing.hasNonDefaultProfile`: в группе Run или Debug больше одного профиля —
+  у строки по `capabilitiesForTest`. Отступления: Coverage-профили не предлагаются и ключ не включают; глобальный ключ
+  считается по каждому контроллеру отдельно (эталон включает его и для двух контроллеров с одним Run-профилем);
+  шестерёнки `configureHandler` в строке пикера нет — у нашего quick pick нет кнопок строк.
 - Не сделано: count badge (`testing.countBadge`; механизм есть — `setViewBadge`), View as List/Tree, Hide/Unhide Test,
   Show in Active File Only, Coverage-пункты, Debug Tests by URI в контекстном меню Explorer (нет и Run-пары),
-  выпадающий список профилей у Run/Debug Tests в заголовке, выбор профиля («Execute Using
-  Profile...», «Select Default Profile»), Fuzzy Match, печать символа из дерева
+  выпадающий список профилей у Run/Debug Tests в заголовке, выбор профиля по умолчанию
+  («Select Default Profile»), Fuzzy Match, печать символа из дерева
   в фильтр. В заголовке ещё Show Output (`testing.showMostRecentOutput`, `navigation` 16) — панель
   TEST RESULTS ниже.
 
@@ -706,7 +714,7 @@ false`, настройки редактора — `editorConfiguration.apply`); 
 (coverage нет), `contextMenu` — меню строки (выделение не трогает); Alt+клик — другое из Run/Debug
 (`RunTestDecoration.click` эталона). Отдельного меню глифа нет, как в эталоне: правый клик по глифу или по номеру его
 строки открывает меню строки (`editor/lineNumber/context`, [Menus.md](Menus.md)), а тесты кладут туда генератором
-группу `1_testing` — Run Test, Debug Test (по возможностям теста), Peek Error, Cancel Test Run, Reveal in Test
+группу `1_testing` — Run Test, Debug Test (по возможностям теста), Execute Using Profile..., Peek Error, Cancel Test Run, Reveal in Test
 Explorer и `testing/item/gutter`; строки с несколькими тестами — Run All Tests, Debug All Tests и подменю по тесту. Отступление: при зажатом Alt
 глиф не меняется на альтернативный — терминал сообщает Alt только вместе с другой клавишей. Сообщения после
 строк — `testingMessageDecorations.ts` (`TestingMessageDecorations`, `applyResults` эталона) над вкладками-

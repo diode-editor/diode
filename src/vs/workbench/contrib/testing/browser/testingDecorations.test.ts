@@ -105,7 +105,17 @@ interface ISetupOptions {
 }
 
 function setup(options: ISetupOptions = {}) {
+    const picked: string[][] = [];
+    const placeholders: string[] = [];
+    const quickInput = {
+        quickPick: (opts: { placeholder: string; items: readonly QuickPickItem[] }) => {
+            picked.push(opts.items.map((entry) => entry.label));
+            placeholders.push(opts.placeholder);
+            return Promise.resolve(opts.items[options.picks?.(opts.items) ?? 0]);
+        },
+    } as unknown as QuickInputService;
     const explorer = setupExplorer({
+        quickInput,
         progress: { delayMs: options.progressDelayMs ?? 0, intervalMs: 5, minVisibleMs: 0 },
     });
     explorer.registerController("vitest", "Vitest");
@@ -135,15 +145,6 @@ function setup(options: ISetupOptions = {}) {
     };
     const editorsChanged = new Emitter<void>();
     const open: ITestingDecorationsEditor[] = [];
-    const picked: string[][] = [];
-    const placeholders: string[] = [];
-    const quickInput = {
-        quickPick: (opts: { placeholder: string; items: readonly QuickPickItem[] }) => {
-            picked.push(opts.items.map((entry) => entry.label));
-            placeholders.push(opts.placeholder);
-            return Promise.resolve(opts.items[options.picks?.(opts.items) ?? 0]);
-        },
-    } as unknown as QuickInputService;
     const toasts: string[] = [];
     const ui = {
         saveAllBeforeTest: () => Promise.resolve(),
@@ -590,6 +591,26 @@ describe("TestingDecorations", () => {
         expect(s.labels()).toEqual(["Debug Test", "Reveal in Test Explorer"]);
         open.click(1, 2, "right");
         expect(s.labels()).toEqual(["Debug All Tests", "-", "adds", "twin"]);
+    });
+
+    it("[api:TestRunProfile.label] with several Run profiles the test's menu has Execute Using Profile..., which runs the picked one", async () => {
+        const s = setup({ picks: () => 1 });
+        s.addDebugProfile();
+        s.explorer.profiles.addProfile(
+            testProfile(TestRunProfileBitset.Run, { profileId: 3, label: "Run (slow)", isDefault: false }),
+        );
+        const open = s.show(s.openEditor());
+        s.publishTests();
+        await flush();
+
+        open.click(1, 4, "right");
+        expect(s.labels()).toEqual(["Run Test", "Debug Test", "Execute Using Profile...", "Reveal in Test Explorer"]);
+        s.select("Execute Using Profile...");
+        await vi.waitFor(() => {
+            expect(s.explorer.runs).toHaveLength(1);
+        });
+        expect(s.picked).toEqual([["Run", "Run (slow)", "4"]]);
+        expect(s.explorer.runs[0].requests).toMatchObject([{ profileId: 3, testIds: [testId(...FAILS)] }]);
     });
 
     it("testing.defaultGutterClickAction contextMenu: a left click opens the menu at the pointer instead of running", async () => {
