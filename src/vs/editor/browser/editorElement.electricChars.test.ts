@@ -130,6 +130,10 @@ describe("EditorElement — electric brackets", () => {
         expect(lastLine(["  beginner", "      "], "end")).toBe("      end");
     });
 
+    it("the letters typed before the last one are tokenized first", () => {
+        expect(lastLine(["  begin", "      "], "end", { tokenizer })).toBe("  end");
+    });
+
     it("a longer bracket that contains this one is not taken for it", () => {
         expect(lastLine(["  begin", "    if", "    end if", "        "], "end")).toBe("  end");
     });
