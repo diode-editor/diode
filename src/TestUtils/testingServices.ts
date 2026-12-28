@@ -1,4 +1,5 @@
 import { ContextKeyService } from "../vs/platform/contextkey/common/contextKeyService.ts";
+import { NULL_STATE_SERVICE } from "../vs/platform/state/common/nullStateService.ts";
 import { ExtensionTestingAdapter } from "../vs/workbench/contrib/testing/browser/extensionTestingAdapter.ts";
 import { TestProfileService } from "../vs/workbench/contrib/testing/common/testProfileService.ts";
 import { TestResultService } from "../vs/workbench/contrib/testing/common/testResultService.ts";
@@ -15,7 +16,7 @@ export interface ITestingServicesOptions {
 export function makeTestingServices(options: ITestingServicesOptions = {}) {
     const contextKeys = options.contextKeys ?? new ContextKeyService();
     const results = new TestResultService(contextKeys, options.now);
-    const profiles = new TestProfileService(contextKeys);
+    const profiles = new TestProfileService(contextKeys, NULL_STATE_SERVICE);
     const saves: number[] = [];
     const errors: string[] = [];
     const ui: ITestRunUi = {

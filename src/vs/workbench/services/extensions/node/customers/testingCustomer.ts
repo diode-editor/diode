@@ -64,6 +64,9 @@ export class TestingCustomer implements IExtensionHostCustomer {
                 configureRunProfile: (profileId) => {
                     rpc.notify("testing.configureRunProfile", { controllerId, profileId });
                 },
+                setDefaultRunProfiles: (profileIds) => {
+                    rpc.notify("testing.setDefaultRunProfiles", { controllerId, profileIds });
+                },
             });
         });
         on("testing.updateController", parseWireTestControllerPatch, (patch) => {

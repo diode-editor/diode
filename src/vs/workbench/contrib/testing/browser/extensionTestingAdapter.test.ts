@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeTestingServices } from "../../../../../TestUtils/testingServices.ts";
 import { CancellationTokenNone } from "../../../../base/common/cancellation.ts";
@@ -12,6 +12,7 @@ function setup() {
         runTests: vi.fn(() => Promise.resolve([])),
         cancelTestRun: vi.fn(),
         configureRunProfile: vi.fn(),
+        setDefaultRunProfiles: vi.fn(),
     };
     return { ...services, proxy };
 }
@@ -232,3 +233,54 @@ describe("ExtensionTestingAdapter", () => {
 function wireItem(extId: string): IWireTestItem {
     return { extId, label: extId, tags: [], busy: false, range: null, description: null, error: null, sortText: null };
 }
+
+describe("ExtensionTestingAdapter — the default profiles go to the subprocess", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    function setupTwo() {
+        const { adapter, profiles, proxy } = setup();
+        const other = { ...proxy, setDefaultRunProfiles: vi.fn() };
+        adapter.registerController({ controllerId: "a", label: "A", canRefresh: false }, proxy);
+        adapter.registerController({ controllerId: "b", label: "B", canRefresh: false }, other);
+        return { adapter, profiles, proxy, other };
+    }
+
+    it("[api:TestRunProfile.isDefault] once, 100 ms after the last change, every group's", () => {
+        const { adapter, proxy, other } = setupTwo();
+        adapter.publishProfile(runProfile("a", 1));
+        vi.advanceTimersByTime(99);
+        adapter.publishProfile({ ...runProfile("a", 2), isDefault: false });
+        adapter.publishProfile({ ...runProfile("a", 3), group: 4 });
+        adapter.publishProfile({ ...runProfile("a", 4), group: 8 });
+        adapter.publishProfile(runProfile("b", 1));
+        vi.advanceTimersByTime(99);
+        expect(proxy.setDefaultRunProfiles).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(vi.mocked(proxy.setDefaultRunProfiles).mock.calls).toEqual([[[1, 3, 4]]]);
+        expect(vi.mocked(other.setDefaultRunProfiles).mock.calls).toEqual([[[1]]]);
+    });
+
+    it("[api:TestRunProfile.onDidChangeDefault] a choice that leaves a controller without defaults tells it so", () => {
+        const { adapter, profiles, proxy, other } = setupTwo();
+        adapter.publishProfile(runProfile("a", 1));
+        adapter.publishProfile(runProfile("b", 1));
+        profiles.setGroupDefaultProfiles(2, [{ controllerId: "a", profileId: 1 }]);
+        vi.advanceTimersByTime(100);
+        expect(proxy.setDefaultRunProfiles).toHaveBeenLastCalledWith([1]);
+        expect(other.setDefaultRunProfiles).toHaveBeenLastCalledWith([]);
+    });
+
+    it("nothing is sent to a subprocess that is gone", () => {
+        const { adapter, proxy, other } = setupTwo();
+        adapter.publishProfile(runProfile("a", 1));
+        adapter.reset();
+        vi.advanceTimersByTime(100);
+        expect(proxy.setDefaultRunProfiles).not.toHaveBeenCalled();
+        expect(other.setDefaultRunProfiles).not.toHaveBeenCalled();
+    });
+});

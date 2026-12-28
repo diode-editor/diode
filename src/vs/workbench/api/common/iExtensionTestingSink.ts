@@ -38,6 +38,8 @@ export interface IExtensionTestControllerProxy {
     readonly cancelTestRun: (runId: string, taskId?: string) => void;
     /** Upstream `configureRunProfile`: the extension's `configureHandler` of the profile. */
     configureRunProfile(profileId: number): void;
+    /** Upstream `$setDefaultRunProfiles`: the controller's profiles that are the defaults of their groups now. */
+    setDefaultRunProfiles(profileIds: readonly number[]): void;
 }
 
 /** Upstream `MainThreadTesting`; the messages are already parsed by the host. */

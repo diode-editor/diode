@@ -17,6 +17,7 @@ import {
     type IWireTestItemArg,
     type IWireTestMessage,
     type IWireTestMessageArg,
+    type IWireTestRunProfile,
     type IWireTestRunProfileId,
     type IWireTestRunProfileUpdate,
     namespaceTestTag,
@@ -55,9 +56,10 @@ function labelHash(label: string): number {
     return hash;
 }
 
-/** Upstream `TestRunProfileImpl`; `isDefault` is the extension's own, the host has no default picker yet. */
+/** Upstream `TestRunProfileImpl`; `isDefault` is the host's: the extension's own change holds until its next sync. */
 class TestRunProfileImpl implements vscode.TestRunProfile {
-    public readonly onDidChangeDefault = new EventEmitter<boolean>().event;
+    private readonly onDidChangeDefaultEmitter = new EventEmitter<boolean>();
+    public readonly onDidChangeDefault = this.onDidChangeDefaultEmitter.event;
     private disposed = false;
     private configureHandlerValue: (() => void) | undefined;
 
@@ -102,6 +104,17 @@ class TestRunProfileImpl implements vscode.TestRunProfile {
         if (isDefault === this.isDefaultValue) return;
         this.isDefaultValue = isDefault;
         this.update({ isDefault });
+    }
+
+    /** The host's value; whether it is news. The event is apart: its listener sees every profile synced. */
+    public syncDefault(isDefault: boolean): boolean {
+        const changed = isDefault !== this.isDefaultValue;
+        this.isDefaultValue = isDefault;
+        return changed;
+    }
+
+    public fireDidChangeDefault(): void {
+        this.onDidChangeDefaultEmitter.fire(this.isDefaultValue);
     }
 
     public get tag(): vscode.TestTag | undefined {
@@ -225,6 +238,12 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
         void configureRunProfile(params);
     });
 
+    rpc.handleNotification("testing.setDefaultRunProfiles", ({ controllerId, profileIds }) => {
+        const profiles = [...(controllers.get(controllerId)?.profiles.values() ?? [])];
+        const changed = profiles.filter((profile) => profile.syncDefault(profileIds.includes(profile.profileId)));
+        for (const profile of changed) profile.fireDidChangeDefault();
+    });
+
     rpc.handleRequest("testing.expandTest", async (params) => {
         const { testId, levels } = params as { testId: string; levels: number };
         const collection = controllers.get(TestId.root(testId))?.collection;
@@ -296,7 +315,7 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
             ) => {
                 let profileId = labelHash(profileLabel);
                 while (profiles.has(profileId)) profileId++;
-                rpc.notify("testing.publishProfile", {
+                let unpublished: IWireTestRunProfile | undefined = {
                     controllerId,
                     profileId,
                     label: profileLabel,
@@ -305,14 +324,24 @@ export function createExtHostTesting(rpc: SubprocessRpc): IExtHostTesting {
                     tag: tag === undefined ? null : namespaceTestTag(controllerId, tag.id),
                     hasConfigurationHandler: false,
                     supportsContinuousRun,
+                };
+                // As upstream: what the extension sets right after the creation is the profile's initial state, an
+                // `isDefault` among it doesn't overwrite the user's choice.
+                queueMicrotask(() => {
+                    if (unpublished !== undefined && controllers.get(controllerId)?.profiles === profiles) {
+                        rpc.notify("testing.publishProfile", unpublished);
+                    }
+                    unpublished = undefined;
                 });
                 const profile = new TestRunProfileImpl(
                     (update) => {
-                        rpc.notify("testing.updateProfile", { controllerId, profileId, update });
+                        if (unpublished !== undefined) unpublished = { ...unpublished, ...update };
+                        else rpc.notify("testing.updateProfile", { controllerId, profileId, update });
                     },
                     () => {
                         profiles.delete(profileId);
-                        rpc.notify("testing.removeProfile", { controllerId, profileId });
+                        if (unpublished !== undefined) unpublished = undefined;
+                        else rpc.notify("testing.removeProfile", { controllerId, profileId });
                     },
                     controllerId,
                     profileId,

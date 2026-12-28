@@ -38,6 +38,7 @@
             "testing.debugAll",
             "testing.runAll",
             "testing.runUsing",
+            "testing.selectDefaultTestProfiles",
             "testing.showMostRecentOutput",
             "testing.collapsePeekStack",
             "testing.debugAtCursor",

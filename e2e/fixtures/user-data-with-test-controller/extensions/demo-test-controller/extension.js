@@ -2,7 +2,7 @@
 // `describe`/`it` blocks only when the file is expanded (resolveHandler, a second late, so the spinner shows).
 // Its "Run" (default) and "Run (slow)" profiles write "run with <profile>" to the "Demo Tests" Output channel and
 // step through the tests: a name with "fails" fails, "throws" errors, "skip" is skipped, the rest pass; each takes a
-// while so the run can be seen, cancellation stops it. A failure's message is a markdown one for "markdown", one with
+// while so the run can be seen, cancellation stops it. A change of their defaults is a line there: "Run: false". A failure's message is a markdown one for "markdown", one with
 // a stack for "stack", else expected/actual; "Copy Error" (`testing/message/*`) copies it.
 // "Invalidate Results" (`testing/item/context` until the result is outdated) marks the results outdated.
 // Its Debug profile debugs the tests as vitest.explorer does: it starts a `demo-tests` session (an inline adapter that
@@ -113,8 +113,15 @@ exports.activate = (context) => {
             run.end();
         };
     const runProfile = controller.createRunProfile("Run", vscode.TestRunProfileKind.Run, runTests(STEP_MS), true);
-    // "Execute Using Profile..." offers it next to the default one.
-    controller.createRunProfile("Run (slow)", vscode.TestRunProfileKind.Run, runTests(2 * STEP_MS));
+    // "Execute Using Profile..." offers it next to the default one, "Test: Select Default Profile" makes it the default.
+    const slowProfile = controller.createRunProfile(
+        "Run (slow)",
+        vscode.TestRunProfileKind.Run,
+        runTests(2 * STEP_MS),
+    );
+    for (const profile of [runProfile, slowProfile]) {
+        profile.onDidChangeDefault((isDefault) => output.appendLine(`${profile.label}: ${isDefault}`));
+    }
 
     // "Test: Configure Test Profiles" offers it (the others have no handler).
     runProfile.configureHandler = () => {

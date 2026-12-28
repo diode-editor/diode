@@ -5549,8 +5549,7 @@
       "note": "coverage is not shown: no coverage view or gutter"
     },
     "TestRunProfile.onDidChangeDefault": {
-      "class": "B",
-      "note": "never fires: no default-profile picker"
+      "class": "ok"
     },
     "TestRunProfile.runHandler": {
       "class": "ok"

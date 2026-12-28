@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
+import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 
 import { capabilityContextKeys, type ITestRunProfile, TestProfileService } from "./testProfileService.ts";
 import type { ITestNode } from "./testService.ts";
@@ -21,7 +22,7 @@ function profile(overrides: Partial<ITestRunProfile> = {}): ITestRunProfile {
 
 function setup() {
     const contextKeys = new ContextKeyService();
-    const service = new TestProfileService(contextKeys);
+    const service = new TestProfileService(contextKeys, NULL_STATE_SERVICE);
     let changes = 0;
     service.onDidChange(() => {
         changes++;

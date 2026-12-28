@@ -157,6 +157,12 @@ export interface IWireTestRunProfileId {
     readonly profileId: number;
 }
 
+/** Upstream `$setDefaultRunProfiles`, one controller's: the profiles that are the defaults of their groups now. */
+export interface IWireDefaultTestRunProfiles {
+    readonly controllerId: string;
+    readonly profileIds: readonly number[];
+}
+
 /** Upstream `$expandTest`: `levels` below the test; a negative number is "all". */
 export interface IWireExpandTest {
     readonly testId: string;

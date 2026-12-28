@@ -624,10 +624,16 @@ EXPLORER) — `contrib/testing/browser/testingExplorerView.ts` (`TestingExplorer
   у строки по `capabilitiesForTest`. Отступления: Coverage-профили не предлагаются и ключ не включают; глобальный ключ
   считается по каждому контроллеру отдельно (эталон включает его и для двух контроллеров с одним Run-профилем);
   шестерёнки `configureHandler` в строке пикера нет — у нашего quick pick нет кнопок строк.
+- **Select Default Profile** (`testing.selectDefaultTestProfiles`) — quick pick с отметками: профили группы по
+  контроллерам (разделитель — подпись контроллера), отмечены действующие дефолты (`getGroupDefaultProfiles`); Enter —
+  `TestProfileService.setGroupDefaultProfiles`, Escape и пустой выбор ничего не меняют. Аргумент — группа; без него при
+  выборе в обеих группах сначала спрашивается группа, при одной — берётся она. Отступление: у эталона команда только в
+  дропдауне Run/Debug Tests заголовка, у нас она в палитре при своём ключе `testing.canSelectDefaultProfile` — в группе
+  Run или Debug больше одного профиля по всем контроллерам. Rerun/Debug Last Run повторяет профили прошлого запуска, как
+  эталон, остальные запуски берут выбранный.
 - Не сделано: count badge (`testing.countBadge`; механизм есть — `setViewBadge`), View as List/Tree, Hide/Unhide Test,
   Show in Active File Only, Coverage-пункты, Debug Tests by URI в контекстном меню Explorer (нет и Run-пары),
-  выпадающий список профилей у Run/Debug Tests в заголовке, выбор профиля по умолчанию
-  («Select Default Profile»), Fuzzy Match, печать символа из дерева
+  выпадающий список профилей у Run/Debug Tests в заголовке, Fuzzy Match, печать символа из дерева
   в фильтр. В заголовке ещё Show Output (`testing.showMostRecentOutput`, `navigation` 16) — панель
   TEST RESULTS ниже.
 
