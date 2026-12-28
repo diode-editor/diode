@@ -129,6 +129,20 @@ describe("TestingCustomer", () => {
         expect(seen).toEqual([{ controllerId: "c", profileId: 7 }]);
     });
 
+    it("[api:TestRunProfile.isDefault] a controller's proxy sends its default profiles", async () => {
+        const { sink, proxies } = recordingSink();
+        const { peer } = setup(sink);
+        const seen: unknown[] = [];
+        peer.handleNotification("testing.setDefaultRunProfiles", (params) => {
+            seen.push(params);
+        });
+        peer.notify("testing.registerController", { controllerId: "c", label: "C", canRefresh: false });
+        await flushMicrotasks();
+        proxies[0].setDefaultRunProfiles([7, 8]);
+        await flushMicrotasks();
+        expect(seen).toEqual([{ controllerId: "c", profileIds: [7, 8] }]);
+    });
+
     it("well-formed messages reach the sink", async () => {
         const { sink, calls } = recordingSink();
         const { peer } = setup(sink);

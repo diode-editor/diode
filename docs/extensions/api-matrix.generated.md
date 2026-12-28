@@ -14,9 +14,9 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1572 |
+| ok | 1573 |
 | A | 4 |
-| B | 71 |
+| B | 70 |
 | C | 334 |
 | X | 234 |
 
@@ -2165,12 +2165,12 @@ Proposed API or a false hit: class X when real.
 | `TestRun.token` | ok |  | 0 | 0 |  |
 | `TestRunProfile.configureHandler` | ok | yes | 0 | 0 |  |
 | `TestRunProfile.dispose` | ok |  | 0 | 0 |  |
-| `TestRunProfile.isDefault` | ok |  | 0 | 0 |  |
+| `TestRunProfile.isDefault` | ok | yes | 0 | 0 |  |
 | `TestRunProfile.kind` | ok |  | 0 | 0 |  |
 | `TestRunProfile.label` | ok | yes | 0 | 0 |  |
 | `TestRunProfile.loadDetailedCoverage` | C |  | 0 | 0 |  |
 | `TestRunProfile.loadDetailedCoverageForTest` | C |  | 0 | 0 |  |
-| `TestRunProfile.onDidChangeDefault` | B |  | 0 | 0 |  |
+| `TestRunProfile.onDidChangeDefault` | ok | yes | 0 | 0 |  |
 | `TestRunProfile.runHandler` | ok |  | 0 | 0 |  |
 | `TestRunProfile.supportsContinuousRun` | B |  | 0 | 0 |  |
 | `TestRunProfile.tag` | ok |  | 0 | 0 |  |

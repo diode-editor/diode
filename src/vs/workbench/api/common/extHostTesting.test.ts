@@ -329,7 +329,7 @@ describe("vscode.tests — refreshHandler on the host's refresh", () => {
 });
 
 describe("vscode.tests — run profiles reach the host", () => {
-    it("[api:tests.createTestController] each kind goes with its group bit, upstream defaults and a namespaced tag", () => {
+    it("[api:tests.createTestController] each kind goes with its group bit, upstream defaults and a namespaced tag", async () => {
         const { stub, vscode } = makeVscode();
         const controller = vscode.tests.createTestController("go", "Go");
         const run = vi.fn();
@@ -346,6 +346,7 @@ describe("vscode.tests — run profiles reach the host", () => {
         const tag = new vscode.TestTag("unit");
         controller.createRunProfile("Debug", vscode.TestRunProfileKind.Debug, run, true, tag, true);
         controller.createRunProfile("Coverage", vscode.TestRunProfileKind.Coverage, run);
+        await flushMicrotasks();
         const published = sent(stub, "testing.publishProfile") as Record<string, unknown>[];
         expect(published.map(({ profileId: _id, ...rest }) => rest)).toEqual([
             {
@@ -380,25 +381,27 @@ describe("vscode.tests — run profiles reach the host", () => {
         expect(run).not.toHaveBeenCalled();
     });
 
-    it("[api:tests.createTestController] two profiles of one label get distinct ids, stable for the label", () => {
+    it("[api:tests.createTestController] two profiles of one label get distinct ids, stable for the label", async () => {
         const first = makeVscode();
         const second = makeVscode();
-        const ids = (env: ReturnType<typeof makeVscode>): unknown[] => {
+        const ids = async (env: ReturnType<typeof makeVscode>): Promise<unknown[]> => {
             const controller = env.vscode.tests.createTestController("go", "Go");
             controller.createRunProfile("Run", env.vscode.TestRunProfileKind.Run, () => undefined);
             controller.createRunProfile("Run", env.vscode.TestRunProfileKind.Debug, () => undefined);
+            await flushMicrotasks();
             return (sent(env.stub, "testing.publishProfile") as { profileId: number }[]).map((p) => p.profileId);
         };
-        const a = ids(first);
+        const a = await ids(first);
         // The hash of "Run" (31-based over UTF-16 units); the second one is the next free id.
         expect(a).toEqual([82539, 82540]);
-        expect(ids(second)).toEqual(a);
+        expect(await ids(second)).toEqual(a);
     });
 
-    it("[api:tests.createTestController] edits go as updates, a same value sends nothing, dispose removes once", () => {
+    it("[api:tests.createTestController] edits go as updates, a same value sends nothing, dispose removes once", async () => {
         const { stub, vscode } = makeVscode();
         const controller = vscode.tests.createTestController("go", "Go");
         const profile = controller.createRunProfile("Run", vscode.TestRunProfileKind.Run, () => undefined);
+        await flushMicrotasks();
         const { profileId } = (sent(stub, "testing.publishProfile") as { profileId: number }[])[0];
         profile.label = "Run all";
         profile.label = "Run all";
@@ -423,16 +426,14 @@ describe("vscode.tests — run profiles reach the host", () => {
             { controllerId: "go", profileId, update: { tag: null } },
             { controllerId: "go", profileId, update: { supportsContinuousRun: true } },
         ]);
-        const listener = vi.fn();
-        profile.onDidChangeDefault(listener);
         profile.dispose();
         profile.dispose();
         profile.label = "after";
         expect(sent(stub, "testing.removeProfile")).toEqual([{ controllerId: "go", profileId }]);
         expect(sent(stub, "testing.updateProfile")).toHaveLength(5);
-        expect(listener).not.toHaveBeenCalled();
         // The disposed profile's id is free again.
         controller.createRunProfile("Run", vscode.TestRunProfileKind.Run, () => undefined);
+        await flushMicrotasks();
         expect((sent(stub, "testing.publishProfile") as { profileId: number }[])[1].profileId).toBe(profileId);
     });
 });
@@ -595,10 +596,11 @@ describe("vscode.tests — a Test Explorer row as a command argument", () => {
 });
 
 describe("vscode.tests — a profile's configureHandler", () => {
-    function setup() {
+    async function setup() {
         const { stub, vscode } = makeVscode();
         const controller = vscode.tests.createTestController("go", "Go");
         const profile = controller.createRunProfile("Run", vscode.TestRunProfileKind.Run, () => undefined);
+        await flushMicrotasks();
         const [{ profileId }] = sent(stub, "testing.publishProfile") as { profileId: number }[];
         const configure = (id = profileId, controllerId = "go"): void => {
             stub.fire("testing.configureRunProfile", { controllerId, profileId: id });
@@ -606,8 +608,8 @@ describe("vscode.tests — a profile's configureHandler", () => {
         return { stub, controller, profile, profileId, configure };
     }
 
-    it("[api:TestRunProfile.configureHandler] setting and dropping it tells the host, the same value sends nothing", () => {
-        const { stub, profile, profileId } = setup();
+    it("[api:TestRunProfile.configureHandler] setting and dropping it tells the host, the same value sends nothing", async () => {
+        const { stub, profile, profileId } = await setup();
         const handler = vi.fn();
         profile.configureHandler = undefined;
         profile.configureHandler = handler;
@@ -621,8 +623,8 @@ describe("vscode.tests — a profile's configureHandler", () => {
         expect(handler).not.toHaveBeenCalled();
     });
 
-    it("[api:TestRunProfile.configureHandler] the host's message calls the handler of that profile only", () => {
-        const { controller, profile, configure } = setup();
+    it("[api:TestRunProfile.configureHandler] the host's message calls the handler of that profile only", async () => {
+        const { controller, profile, configure } = await setup();
         const handler = vi.fn();
         const other = vi.fn();
         profile.configureHandler = handler;
@@ -633,7 +635,7 @@ describe("vscode.tests — a profile's configureHandler", () => {
     });
 
     it("[api:TestRunProfile.configureHandler] a handler, profile or controller gone meanwhile is nothing", async () => {
-        const { stub, controller, profile, profileId, configure } = setup();
+        const { stub, controller, profile, profileId, configure } = await setup();
         const handler = vi.fn();
         configure();
         profile.configureHandler = handler;
@@ -649,7 +651,7 @@ describe("vscode.tests — a profile's configureHandler", () => {
     });
 
     it("[api:TestRunProfile.configureHandler] a throwing or rejecting handler is an Output line", async () => {
-        const { stub, profile, configure } = setup();
+        const { stub, profile, configure } = await setup();
         profile.configureHandler = () => {
             throw new Error("sync");
         };

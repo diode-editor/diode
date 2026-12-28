@@ -1180,11 +1180,19 @@
   `testing.hasRunnableTests`, `testing.hasDebuggableTests`, `testing.hasNonDefaultProfile`, `testing.hasConfigurableProfile`, `capabilitiesForTest`). Команды `testing.refreshTests` (`Ctrl+; Ctrl+R`, доступна при
   `testing.canRefresh`) и `testing.cancelTestRefresh` — `contrib/testing/browser/testingActions.ts`.
   Смерть субпроцесса — `reset()`: контроллеры уходят с деревьями и профилями.
+  **Профили по умолчанию** — `TestProfileService` хранит выбор в состоянии воркспейса (`testingPreferredProfiles2`:
+  контроллер → профиль → `isDefault`, только отличия от значения расширения) и возвращает его при регистрации профиля;
+  `isDefault`, поменянный расширением, хранится так же. Через 100 мс после любой правки профилей адаптер шлёт каждому
+  контроллеру notify `testing.setDefaultRunProfiles {controllerId, profileIds}` (действующие дефолты групп; без них —
+  первый профиль группы по всем контроллерам, как у эталона): субпроцесс обновляет `isDefault` всех профилей и стреляет
+  `onDidChangeDefault` у изменившихся. Профиль публикуется микрозадачей позже создания: `isDefault`, выставленный сразу,
+  — исходное значение, а не затирание выбора человека. Отступления от эталона: сообщение на контроллер, и без дефолтов
+  оно пустое (эталон такой контроллер пропускает, и расширение не узнаёт о снятии); выбор в одной группе не теряет
+  сохранённое для других групп и незарегистрированных контроллеров; одноимённые профили двух контроллеров различаются.
   Debug-профиль запускается так же, как Run (`testing.runControllerTests` с его `profileId`): отладочную сессию
   стартует сам `runHandler` расширения через `vscode.debug.startDebugging` (vitest, jest), ядро о связи сессии и
   запуска не знает — эталон тоже. Отступления: Coverage-профили хранятся, но `testing.hasCoverableTests` всегда
-  `false` (coverage — позже); `isDefault` профиля —
-  только расширения (`onDidChangeDefault` не стреляет, выбора профилей по умолчанию у ядра нет);
+  `false` (coverage — позже);
   `DocumentSynced`, `AddTag`/`RemoveTag` эталона не переносятся (их потребители — декорации и фильтр
   вьюхи). Пункт меню строки Test Explorer (`testing/item/context` → `MenuId.TestItem`) получает аргументом
   `IWireTestItemArg {$testId}`: `processArgument` субпроцесса (`extHostTesting`, после деревьев) превращает его
