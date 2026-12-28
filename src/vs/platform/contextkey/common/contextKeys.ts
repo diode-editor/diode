@@ -150,6 +150,8 @@ export interface ContextKeyTypes {
     "testing.hasDebuggableTests": boolean;
     /** Always `false`: coverage is a later wave, Coverage profiles are kept but not offered. */
     "testing.hasCoverableTests": boolean;
+    /** Some controller has several Run or several Debug profiles; in a test's menus — several that can run it. */
+    "testing.hasNonDefaultProfile": boolean;
     /** Some profile has a `configureHandler`. */
     "testing.hasConfigurableProfile": boolean;
     /** Some test run is going on. */

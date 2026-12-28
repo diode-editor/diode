@@ -1,5 +1,5 @@
 import { codicon } from "../../../../base/common/codicons.ts";
-import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
+import { type CommandAction, HIDDEN_FROM_PALETTE } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
@@ -19,6 +19,8 @@ import { openExtensionsSearch } from "../../extensions/browser/extensionsSearch.
 import { isFailedState } from "../common/testingStates.ts";
 import {
     CAPABILITY_CONTEXT_KEY,
+    isOfferedGroup,
+    type ITestRunProfile,
     type OfferedTestRunGroup,
     TestProfileServiceDIToken,
 } from "../common/testProfileService.ts";
@@ -45,6 +47,7 @@ const ActionOrder = {
     Refresh: 10,
     Run: 11,
     Debug: 12,
+    RunUsing: 15,
     Collapse: 16,
     ClearResults: 17,
     DisplayMode: 18,
@@ -80,6 +83,12 @@ function testItemInlineAndInContext(order: number, icon: ReturnType<typeof codic
 function argTestId(accessor: ServiceAccessor, arg: unknown): string | undefined {
     const testId = (arg as Partial<IWireTestItemArg> | undefined)?.$testId;
     return typeof testId === "string" ? testId : accessor.get(TestingExplorerComponentDIToken).focusedTestId;
+}
+
+function argTest(accessor: ServiceAccessor, arg: unknown): ITestNode | undefined {
+    const testId = argTestId(accessor, arg);
+    // Stryker disable next-line ConditionalExpression: equivalent — the mirror has no test under an undefined id either
+    return testId === undefined ? undefined : accessor.get(TestServiceDIToken).getNodeById(testId);
 }
 
 /** Upstream `discoverAndRunTests` without the discovery: the ids the mirror knows run with the group's defaults. */
@@ -175,22 +184,29 @@ interface IProfilePick extends QuickPickSessionItem {
     readonly profileId: number;
 }
 
-/** Upstream `buildPicker` with `onlyConfigurable`: per controller, a separator over each of its groups. */
+/** Upstream `buildPicker`'s `pushItems`: one controller's profiles, a separator over each group. */
+function profilePicks(profiles: readonly ITestRunProfile[], description?: string): IProfilePick[] {
+    return GROUP_NAMES.flatMap(([group, name]) =>
+        profiles
+            .filter((profile) => profile.group === group)
+            .map(({ controllerId, profileId, label }, index) => ({
+                label,
+                description,
+                separatorLabel: index === 0 ? name : undefined,
+                alwaysShow: true,
+                controllerId,
+                profileId,
+            })),
+    );
+}
+
+/** Upstream `buildPicker` with `onlyConfigurable`. */
 function configurableProfilePicks(accessor: ServiceAccessor): IProfilePick[] {
     const profiles = accessor.get(TestProfileServiceDIToken);
-    return accessor.get(TestServiceDIToken).testControllers.flatMap(({ id: controllerId, label: description }) =>
-        GROUP_NAMES.flatMap(([group, name]) =>
-            profiles
-                .getControllerProfiles(controllerId)
-                .filter((profile) => profile.group === group && profile.hasConfigurationHandler)
-                .map(({ profileId, label }, index) => ({
-                    label,
-                    description,
-                    separatorLabel: index === 0 ? name : undefined,
-                    alwaysShow: true,
-                    controllerId,
-                    profileId,
-                })),
+    return accessor.get(TestServiceDIToken).testControllers.flatMap(({ id, label }) =>
+        profilePicks(
+            profiles.getControllerProfiles(id).filter((profile) => profile.hasConfigurationHandler),
+            label,
         ),
     );
 }
@@ -289,9 +305,7 @@ function runVisibleAction(group: OfferedTestRunGroup, id: string, label: string)
         enablement: capability,
         menus: testItemInlineAndInContext(order, icon, capability),
         async run(accessor, arg) {
-            const testId = argTestId(accessor, arg);
-            // Stryker disable next-line ConditionalExpression: equivalent — the mirror has no test under an undefined id either
-            const node = testId === undefined ? undefined : accessor.get(TestServiceDIToken).getNodeById(testId);
+            const node = argTest(accessor, arg);
             if (node !== undefined) await runVisible(accessor, group, [node]);
         },
     };
@@ -302,6 +316,41 @@ export const runTestAction = runVisibleAction(TestRunProfileBitset.Run, "testing
 
 /** Upstream `DebugAction`. */
 export const debugTestAction = runVisibleAction(TestRunProfileBitset.Debug, "testing.debug", "Debug Test");
+
+/**
+ * Upstream `RunUsingProfileAction`: the row's test with the picked one of the profiles that can run it. Deviations:
+ * Coverage profiles are not offered (no coverage yet), and the rows have no gear for `configureHandler`: our picker
+ * has no item buttons.
+ */
+export const runUsingProfileAction: CommandAction = {
+    id: "testing.runUsing",
+    title: "Execute Using Profile...",
+    menus: [
+        ...HIDDEN_FROM_PALETTE,
+        {
+            menuId: MenuId.TestItem,
+            group: "builtin@2",
+            order: ActionOrder.RunUsing,
+            when: "testing.hasNonDefaultProfile",
+        },
+    ],
+    async run(accessor, arg) {
+        const tests = accessor.get(TestServiceDIToken);
+        const profiles = accessor.get(TestProfileServiceDIToken);
+        const test = argTest(accessor, arg);
+        if (test === undefined) return;
+        const offered = profiles.getProfilesForTest(test).filter((profile) => isOfferedGroup(profile.group));
+        const picked = (await accessor.get(QuickInputServiceDIToken).quickPick({
+            placeholder: "Pick a test profile to use",
+            items: profilePicks(offered),
+        })) as IProfilePick | undefined;
+        // The profile may be gone by the time it is picked.
+        const profile = profiles.getProfilesForTest(test).find(({ profileId }) => profileId === picked?.profileId);
+        if (profile === undefined) return;
+        const { controllerId, profileId, group } = profile;
+        await tests.runResolvedTests({ targets: [{ controllerId, profileId, testIds: [test.item.extId] }], group });
+    },
+};
 
 /** Upstream `RunOrDebugAllTestsAction`: every controller that has or may have tests. */
 function allTestsAction(
@@ -660,6 +709,7 @@ export const TESTING_ACTIONS: readonly CommandAction[] = [
     runTestAction,
     runAllTestsAction,
     runSelectedTestsAction,
+    runUsingProfileAction,
     searchForTestExtensionAction,
     showMostRecentOutputAction,
     sortByDurationAction,

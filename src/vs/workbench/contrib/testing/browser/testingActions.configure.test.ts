@@ -1,11 +1,8 @@
-import { Size } from "@tuidom/core/common/geometryPromitives";
-import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { describe, expect, it } from "vitest";
 
-import { TestApp } from "../../../../../TestUtils/TestApp.ts";
+import { createQuickPickApp } from "../../../../../TestUtils/quickPickApp.ts";
 import { testProfile } from "../../../../../TestUtils/testingExplorerHarness.ts";
 import { makeTestingServices } from "../../../../../TestUtils/testingServices.ts";
-import { flushMicrotasks } from "../../../../../TestUtils/timing.ts";
 import { registerAction } from "../../../../platform/actions/common/commandAction.ts";
 import { MenuRegistry } from "../../../../platform/actions/common/menuRegistry.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -15,8 +12,7 @@ import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybi
 import { NULL_LOGGER } from "../../../../platform/log/common/nullLogService.ts";
 import { TestRunProfileBitset } from "../../../api/common/testingWireTypes.ts";
 import { menuItemsOfAction } from "../../../browser/actions/menuContributions.ts";
-import { QuickInputComponent } from "../../../browser/parts/quickinput/quickInputComponent.ts";
-import { QuickInputService, QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { CommandsQuickAccessProvider } from "../../quickaccess/browser/commandsQuickAccessProvider.ts";
 import { TestProfileServiceDIToken } from "../common/testProfileService.ts";
 import { TestServiceDIToken } from "../common/testService.ts";
@@ -29,15 +25,12 @@ const TITLE = "Test: Configure Test Profiles";
 /** The controllers as the subprocess registers them, the palette and the picker of the app. */
 function setup() {
     const { adapter, tests, profiles, contextKeys } = makeTestingServices();
-    const component = new QuickInputComponent();
-    const body = new BodyElement();
-    const app = TestApp.create(body, new Size(80, 16));
-    component.attachHost(body);
+    const { quickInput, rows, press } = createQuickPickApp();
     const services = new Map<unknown, unknown>([
         [TestServiceDIToken, tests],
         [TestProfileServiceDIToken, profiles],
         [ContextKeyServiceDIToken, contextKeys],
-        [QuickInputServiceDIToken, new QuickInputService(component)],
+        [QuickInputServiceDIToken, quickInput],
     ]);
     const failures: string[] = [];
     const commands = new CommandRegistry({ ...NULL_LOGGER, error: (message) => failures.push(message) });
@@ -61,20 +54,6 @@ function setup() {
             },
         );
     };
-    /** The rows of the frame between the borders, blanks collapsed. */
-    const rows = (): string[] => {
-        app.render();
-        return app.backend
-            .screenToString()
-            .split("\n")
-            .map((line) =>
-                line
-                    .replace(/[│─┌┐└┘├┤╭╮╰╯]/g, " ")
-                    .replace(/\s+/g, " ")
-                    .trim(),
-            )
-            .filter((line) => line !== "");
-    };
     return {
         adapter,
         configured,
@@ -87,10 +66,7 @@ function setup() {
         open: (): void => {
             palette.getItems(">Configure Test")[0].accept?.();
         },
-        press: async (key: string): Promise<void> => {
-            app.sendKey(key);
-            await flushMicrotasks();
-        },
+        press,
     };
 }
 

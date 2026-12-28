@@ -1,8 +1,9 @@
 // A test controller in the shape of vitest.explorer: folders and test files come on "Discover Tests", a file's
 // `describe`/`it` blocks only when the file is expanded (resolveHandler, a second late, so the spinner shows).
-// Its Run profile steps through the tests: a name with "fails" fails, "throws" errors, "skip" is skipped, the rest
-// pass; each takes a while so the run can be seen, cancellation stops it. A failure's message is a markdown one for
-// "markdown", one with a stack for "stack", else expected/actual; "Copy Error" (`testing/message/*`) copies it.
+// Its "Run" (default) and "Run (slow)" profiles write "run with <profile>" to the "Demo Tests" Output channel and
+// step through the tests: a name with "fails" fails, "throws" errors, "skip" is skipped, the rest pass; each takes a
+// while so the run can be seen, cancellation stops it. A failure's message is a markdown one for "markdown", one with
+// a stack for "stack", else expected/actual; "Copy Error" (`testing/message/*`) copies it.
 // "Invalidate Results" (`testing/item/context` until the result is outdated) marks the results outdated.
 // Its Debug profile debugs the tests as vitest.explorer does: it starts a `demo-tests` session (an inline adapter that
 // stops on the first test's line) and reports the tests passed when the session ends.
@@ -75,10 +76,13 @@ exports.activate = (context) => {
         return out;
     };
 
-    const runProfile = controller.createRunProfile(
-        "Run",
-        vscode.TestRunProfileKind.Run,
+    const output = vscode.window.createOutputChannel("Demo Tests");
+    context.subscriptions.push(output);
+
+    const runTests =
+        (stepMs) =>
         async (request, token) => {
+            output.appendLine(`run with ${request.profile.label}`);
             const roots = [];
             if (request.include === undefined) controller.items.forEach((item) => roots.push(item));
             else roots.push(...request.include);
@@ -91,7 +95,7 @@ exports.activate = (context) => {
                 if (token.isCancellationRequested) break;
                 run.started(test);
                 run.appendOutput(`\x1b[33mrunning\x1b[0m ${test.label}\r\n`, undefined, test);
-                await sleep(STEP_MS);
+                await sleep(stepMs);
                 if (token.isCancellationRequested) break;
                 const duration = 10 * (index + 1);
                 if (test.label.includes("fails")) {
@@ -107,13 +111,12 @@ exports.activate = (context) => {
             }
             run.appendOutput(`\x1b[2m done \x1b[0m\r\n`);
             run.end();
-        },
-        true,
-    );
+        };
+    const runProfile = controller.createRunProfile("Run", vscode.TestRunProfileKind.Run, runTests(STEP_MS), true);
+    // "Execute Using Profile..." offers it next to the default one.
+    controller.createRunProfile("Run (slow)", vscode.TestRunProfileKind.Run, runTests(2 * STEP_MS));
 
-    // "Test: Configure Test Profiles" offers it (the Debug profile has no handler).
-    const output = vscode.window.createOutputChannel("Demo Tests");
-    context.subscriptions.push(output);
+    // "Test: Configure Test Profiles" offers it (the others have no handler).
     runProfile.configureHandler = () => {
         output.appendLine("configure run");
         output.show(true);

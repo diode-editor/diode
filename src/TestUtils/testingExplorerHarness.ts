@@ -25,6 +25,10 @@ import {
     type WireTestsDiffOp,
 } from "../vs/workbench/api/common/testingWireTypes.ts";
 import { menuItemsOfAction } from "../vs/workbench/browser/actions/menuContributions.ts";
+import {
+    type QuickInputService,
+    QuickInputServiceDIToken,
+} from "../vs/workbench/browser/parts/quickinput/quickInputService.ts";
 import { makeViewsHarness } from "../vs/workbench/browser/parts/views/viewsService.testUtils.ts";
 import { ViewsServiceDIToken } from "../vs/workbench/browser/parts/views/viewsService.ts";
 import { TESTING_ACTIONS } from "../vs/workbench/contrib/testing/browser/testingActions.ts";
@@ -129,6 +133,8 @@ export interface ISetupOptions {
     readonly now?: () => number;
     /** Runs before the view is built: a controller that is there already. */
     readonly before?: (tests: TestService) => void;
+    /** What the commands ask with. */
+    readonly quickInput?: QuickInputService;
     /** The TEST RESULTS panel's size. */
     readonly panelWidth?: number;
     readonly panelHeight?: number;
@@ -239,6 +245,7 @@ export function setupExplorer(options: ISetupOptions = {}) {
         [TestingExplorerComponentDIToken, component],
         [ContextKeyServiceDIToken, views.contextKeys],
         [NotificationServiceDIToken, notifications],
+        [QuickInputServiceDIToken, options.quickInput],
     ]);
     const accessor = { get: (token: unknown) => serviceMap.get(token) } as unknown as ServiceAccessor;
     const keybindings = new KeybindingRegistry();

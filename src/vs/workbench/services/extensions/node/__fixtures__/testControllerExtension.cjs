@@ -82,6 +82,14 @@ exports.activate = function activate(context) {
             profiles[1].label = "Debug Everything";
             profiles[1].isDefault = true;
         }),
+        vscode.commands.registerCommand("test.testing.addSlowRunProfile", function () {
+            controller.createRunProfile("Run (slow)", vscode.TestRunProfileKind.Run, function (request) {
+                const ids = request.include.map(function (test) {
+                    return test.id;
+                });
+                events.push("run with " + request.profile.label + ": " + ids.join(","));
+            });
+        }),
         vscode.commands.registerCommand("test.testing.setConfigureHandler", function () {
             profiles[1].configureHandler = function () {
                 events.push("configure");
