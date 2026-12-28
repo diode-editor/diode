@@ -249,6 +249,7 @@ describe("Workbench — Create New Terminal (With Profile)", () => {
                 h.testApp.sendKey("Escape");
                 await done;
                 expect(panelTitles()).toStrictEqual([]);
+                expect(h.container.get(NotificationServiceDIToken).passive()).toStrictEqual([]);
             },
         );
     });

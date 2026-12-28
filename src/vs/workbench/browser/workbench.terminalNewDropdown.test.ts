@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { simulateClick } from "../../../TestUtils/simulateClick.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
+import { ProductIconServiceDIToken } from "../../platform/theme/common/productIconService.ts";
 import {
     type TerminalProfileService,
     TerminalProfileServiceDIToken,
@@ -74,6 +75,16 @@ describe("Workbench — the arrow at the + of the TERMINAL title", () => {
         const top = frame.findIndex((line) => line.includes("│ New Terminal "));
         expect(frame[top + 2]).toContain("│ bash (Default) ");
         expect(frame[top + 3]).toContain("│ Demo REPL ");
+    });
+
+    it("only the + has an arrow, not Kill Terminal next to it", async () => {
+        boot();
+        const trash = h.container.get(ProductIconServiceDIToken).codicon("trash");
+        // The button comes with the context keys, after the terminal has opened.
+        await vi.waitFor(() => {
+            expect(lines().join("")).toContain(trash);
+        });
+        expect(lines().join("").split(ARROW)).toHaveLength(2);
     });
 
     it("the + itself still makes a terminal, and so does New Terminal of the menu", () => {

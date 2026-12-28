@@ -214,7 +214,7 @@ export class TerminalService extends Disposable implements IContextKeyContributo
             order: 10,
             body: null,
             placeholder: "No active terminal.",
-            titleActionDropdown: (commandId) => newDropdown?.forCommand(commandId),
+            titleActionDropdown: newDropdown?.forCommand,
             focus: () => {
                 this.ensureAndFocus();
             },

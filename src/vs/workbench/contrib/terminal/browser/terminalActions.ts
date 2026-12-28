@@ -230,7 +230,7 @@ async function pickProfile(accessor: ServiceAccessor): Promise<ProfileChoice | u
     const contributed = [...accessor.get(TerminalProfileServiceDIToken).contributedProfiles].sort((a, b) =>
         a.title.localeCompare(b.title),
     );
-    const choices = new Map<QuickPickItem, ProfileChoice>([
+    const choices: readonly (readonly [QuickPickItem, ProfileChoice])[] = [
         [{ label: profileLabel(icons, undefined, basename(shell)), description: shell, hint: "profiles" }, "default"],
         ...contributed.map((profile, index): [QuickPickItem, ProfileChoice] => [
             {
@@ -239,12 +239,12 @@ async function pickProfile(accessor: ServiceAccessor): Promise<ProfileChoice | u
             },
             profile,
         ]),
-    ]);
+    ];
     const picked = await accessor.get(QuickInputServiceDIToken).quickPick({
         placeholder: "Select the terminal profile to create",
-        items: [...choices.keys()],
+        items: choices.map(([item]) => item),
     });
-    return picked === undefined ? undefined : choices.get(picked);
+    return choices.find(([item]) => item === picked)?.[1];
 }
 
 async function createWithProfile(

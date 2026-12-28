@@ -7,6 +7,7 @@ import { joinMenuGroups } from "../../../../platform/actions/common/menuRegistry
 import { type MenuService, MenuServiceDIToken } from "../../../../platform/actions/common/menuService.ts";
 import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import type { TitleActionDropdown } from "../../../browser/parts/views/titleMenuEntries.ts";
 import { type DefaultShellResolver, DefaultShellResolverDIToken } from "../common/defaultShell.ts";
 import type { IExtensionTerminalProfile } from "../common/terminalExtensionPoints.ts";
 
@@ -38,9 +39,8 @@ export class TerminalNewDropdown {
     ) {}
 
     /** A `TitleActionDropdown`: only New Terminal has one. */
-    public forCommand(commandId: string): (() => MenuEntry[]) | undefined {
-        return commandId === NEW_TERMINAL_COMMAND_ID ? () => this.entries() : undefined;
-    }
+    public readonly forCommand: TitleActionDropdown = (commandId) =>
+        commandId === NEW_TERMINAL_COMMAND_ID ? () => this.entries() : undefined;
 
     private entries(): MenuEntry[] {
         // The profiles go between New Terminal (the first group) and the configure and task items.
