@@ -66,9 +66,11 @@
   `presentation.revealProblems`.
 - [x] Матчеры и паттерны расширений (`contributes.problemMatchers`/`problemPatterns`) и `$tsc` (#809):
   `$tsc` — в манифесте `diode-lsp-typescript`, оживают `$nvcc` (cpp), `$lessc` (less), `$node-sass` (scss).
-- [ ] Фоновые задачи с матчером (`background.beginsPattern`/`endsPattern`, `activeOnStart`,
-  `WatchingProblemCollector`): сейчас у `isBackground`-задачи матчер игнорируется с предупреждением в
-  лог `Tasks`, задача «бежит» до выхода процесса.
+- [x] Фоновая часть матчера (#1520): разбор `background`/`watching`/`watchedTask*RegExp`, сборщик
+  `WatchingProblemCollector`, `$tsc-watch` в манифесте `diode-lsp-typescript`.
+- [ ] Фоновые задачи с матчером: `TerminalTaskSystem` ещё не подключает `WatchingProblemCollector` — у
+  `isBackground`-задачи матчер игнорируется с предупреждением в лог `Tasks`, задача «бежит» до выхода
+  процесса.
 - [ ] Пикер матчера при запуске («Continue without scanning the task output») и
   `task.problemMatchers.neverPrompt` (решение человека 2026-10-24 — не сейчас).
 - [ ] Show Task Log; события `ProblemMatcherStarted`/`FoundErrors`/`Ended` (для `dependsOn`).

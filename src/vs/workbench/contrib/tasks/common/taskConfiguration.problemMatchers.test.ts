@@ -56,6 +56,21 @@ describe("parseTasksJson — problemMatcher forms", () => {
         ]);
     });
 
+    it("the background part of an inline matcher; the deprecated `watching` is a problem for the log", () => {
+        const background = { activeOnStart: true, beginsPattern: "^b$", endsPattern: "^e$" };
+        const { tasks, problems } = parse([
+            { label: "a", command: "x", isBackground: true, problemMatcher: { ...inline, background } },
+            { label: "b", command: "x", isBackground: true, problemMatcher: { ...inline, watching: background } },
+        ]);
+        const watching = {
+            activeOnStart: true,
+            beginsPattern: { regexp: /^b$/, file: 1 },
+            endsPattern: { regexp: /^e$/, file: 1 },
+        };
+        expect(tasks.map((t) => t.problemMatchers)).toMatchObject([[{ watching }], [{ watching }]]);
+        expect(problems).toStrictEqual(["The watching property is deprecated. Use background instead."]);
+    });
+
     it("a broken inline matcher is reported and skipped; the task stays with the rest", () => {
         const { tasks, problems } = parse([
             { label: "a", command: "x", problemMatcher: ["$go", { owner: "o", pattern: { regexp: "(" } }, 7, null] },

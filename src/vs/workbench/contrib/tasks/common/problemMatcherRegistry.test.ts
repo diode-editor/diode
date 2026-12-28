@@ -98,6 +98,37 @@ describe("ProblemMatcherRegistry", () => {
         expect(reported).toStrictEqual([]);
     });
 
+    it("diode-lsp-typescript: `$tsc-watch` begins and ends a cycle on the lines `tsc --watch` prints", () => {
+        const { registry } = registryOf(builtin("diode-lsp-typescript"));
+        const { watching, ...matcher } = matcherOf(registry, "$tsc-watch");
+        expect(matcher).toStrictEqual(matcherOf(registry, "$tsc"));
+        expect(watching?.activeOnStart).toBe(true);
+        const begins = (line: string) => watching?.beginsPattern.regexp.test(line);
+        const ends = (line: string) => watching?.endsPattern.regexp.test(line);
+        expect(begins("[10:00:00 AM] Starting compilation in watch mode...")).toBe(true);
+        expect(begins("10:00:05 - File change detected. Starting incremental compilation...")).toBe(true);
+        expect(begins("message TS6032: File change detected. Starting incremental compilation...")).toBe(true);
+        expect(begins("[10:00:00 AM] Found 1 error. Watching for file changes.")).toBe(false);
+        expect(ends("[10:00:00 AM] Found 1 error. Watching for file changes.")).toBe(true);
+        expect(ends("10:00:05 - Found 0 errors. Watching for file changes.")).toBe(true);
+        expect(ends("message TS6042: Compilation complete. Watching for file changes.")).toBe(true);
+    });
+
+    it("`base` of a contributed matcher brings its background part; the matcher's own one replaces it", () => {
+        const { registry } = registryOf(
+            synthetic("a.a", {
+                problemMatchers: [
+                    { name: "w", base: "$go", background: { beginsPattern: "^b$", endsPattern: "^e$" } },
+                    { name: "kept", base: "$w", owner: "o" },
+                    { name: "replaced", base: "$w", background: { beginsPattern: "^B$", endsPattern: "^E$" } },
+                ],
+            }),
+        );
+        expect(matcherOf(registry, "kept").watching).toStrictEqual(matcherOf(registry, "w").watching);
+        expect(matcherOf(registry, "kept").watching?.beginsPattern.regexp).toStrictEqual(/^b$/);
+        expect(matcherOf(registry, "replaced").watching?.beginsPattern.regexp).toStrictEqual(/^B$/);
+    });
+
     it("built-ins are there without any extension, and the registry is not ready until registration", async () => {
         const registry = new ProblemMatcherRegistry();
         expect(registry.resolve("$msCompile")).toBe(getBuiltinProblemMatcher("msCompile"));

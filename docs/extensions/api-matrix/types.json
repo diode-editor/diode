@@ -4951,7 +4951,7 @@
     },
     "Task.isBackground": {
       "class": "B",
-      "note": "problem matchers of a background task are ignored: no begin/end patterns, the task is active until its process exits"
+      "note": "problem matchers of a background task are ignored: begin/end patterns are parsed but not used, the task is active until its process exits"
     },
     "Task.name": {
       "class": "ok"
@@ -4961,7 +4961,7 @@
     },
     "Task.problemMatchers": {
       "class": "B",
-      "note": "problem matchers of a background task are ignored: no begin/end patterns, the task is active until its process exits"
+      "note": "problem matchers of a background task are ignored: begin/end patterns are parsed but not used, the task is active until its process exits"
     },
     "Task.runOptions": {
       "class": "ok"

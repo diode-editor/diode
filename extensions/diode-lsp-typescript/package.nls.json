@@ -1,5 +1,6 @@
 {
   "typescript.problemMatchers.tsc.label": "TypeScript problems",
+  "typescript.problemMatchers.tscWatch.label": "TypeScript problems (watch mode)",
   "javascript.goToProjectConfig.title": "Go to Project Configuration (jsconfig / tsconfig)",
   "typescript.goToProjectConfig.title": "Go to Project Configuration (tsconfig)",
   "configuration.referencesCodeLens.enabled": "Enable/disable references CodeLens in JavaScript and TypeScript files. This CodeLens shows the number of references for classes and exported functions and allows you to peek or navigate to them.",

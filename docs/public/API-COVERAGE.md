@@ -215,7 +215,9 @@ are declared. Tasks are run by the editor: Run Task, the task terminal, Rerun / 
 Problem matchers run for tasks that are not background ones: the built-in ones (`$msCompile`,
 `$eslint-stylish`, `$eslint-compact`, `$go`, `$tsc`, …), those contributed by extensions
 (`contributes.problemMatchers`, `contributes.problemPatterns`) and inline ones from `tasks.json` turn
-the task output into Problems. A background task (a watcher) ignores its matcher with a warning and
+the task output into Problems. The `background` part of a matcher (`activeOnStart`, `beginsPattern`,
+`endsPattern`, also under the deprecated `watching`) is read and `$tsc-watch` is there, but nothing uses
+them yet: a background task (a watcher) ignores its matcher with a warning and
 runs until the process exits, so a debug session whose `preLaunchTask` starts a watcher waits for
 the watcher's process to end (an already running one is taken as ready).
 

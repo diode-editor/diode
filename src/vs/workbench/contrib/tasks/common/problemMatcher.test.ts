@@ -1012,3 +1012,90 @@ describe("problem matchers — captures, severities, locations", () => {
         expect(parse({ owner: "o", pattern: null }).problems).toHaveLength(1);
     });
 });
+
+describe("parseProblemMatcher — the background part", () => {
+    const DEPRECATED = "The watching property is deprecated. Use background instead.";
+    const BOTH = "A problem matcher must define both a begin pattern and an end pattern for watching.";
+
+    function watchingOf(description: Record<string, unknown>) {
+        const { matcher, problems } = parse({ base: "$go", ...description });
+        return { matcher, watching: matcher?.watching, problems };
+    }
+
+    it("background: strings and objects; without `file` it is group 1, `activeOnStart` is false", () => {
+        expect(watchingOf({ background: { beginsPattern: "^b$", endsPattern: { regexp: "^e$" } } })).toMatchObject({
+            watching: {
+                activeOnStart: false,
+                beginsPattern: { regexp: /^b$/, file: 1 },
+                endsPattern: { regexp: /^e$/, file: 1 },
+            },
+            problems: [],
+        });
+        const full = watchingOf({
+            background: {
+                activeOnStart: true,
+                beginsPattern: { regexp: "^b (.)(.)$", file: 2 },
+                endsPattern: { regexp: "^e$", file: 0 },
+            },
+        });
+        expect(full.watching).toStrictEqual({
+            activeOnStart: true,
+            beginsPattern: { regexp: /^b (.)(.)$/, file: 2 },
+            endsPattern: { regexp: /^e$/, file: 1 },
+        });
+    });
+
+    it("`activeOnStart` and `file` of another type are ignored", () => {
+        const { watching } = watchingOf({
+            background: { activeOnStart: "yes", beginsPattern: { regexp: "^b$", file: "2" }, endsPattern: "^e$" },
+        });
+        expect([watching?.activeOnStart, watching?.beginsPattern.file]).toStrictEqual([false, 1]);
+    });
+
+    it("watching: works and is reported as deprecated; next to background it is neither", () => {
+        const old = { beginsPattern: "^old$", endsPattern: "^e$" };
+        const alone = watchingOf({ watching: old });
+        expect(alone.watching?.beginsPattern.regexp).toStrictEqual(/^old$/);
+        expect(alone.problems).toStrictEqual([DEPRECATED]);
+        const both = watchingOf({ watching: old, background: { beginsPattern: "^new$", endsPattern: "^e$" } });
+        expect(both.watching?.beginsPattern.regexp).toStrictEqual(/^new$/);
+        expect(both.problems).toStrictEqual([]);
+    });
+
+    it("the old watchedTask*RegExp pair wins, inactive on start and without a file group; one of them is none", () => {
+        const background = { activeOnStart: true, beginsPattern: "^b$", endsPattern: "^e$" };
+        const pair = { watchedTaskBeginsRegExp: "^B$", watchedTaskEndsRegExp: "^E$" };
+        expect(watchingOf({ ...pair, background }).watching).toStrictEqual({
+            activeOnStart: false,
+            beginsPattern: { regexp: /^B$/ },
+            endsPattern: { regexp: /^E$/ },
+        });
+        for (const name of ["watchedTaskBeginsRegExp", "watchedTaskEndsRegExp"]) {
+            expect(watchingOf({ [name]: "^x$" })).toMatchObject({ watching: undefined, problems: [] });
+            expect(watchingOf({ [name]: "^x$", background }).watching?.beginsPattern.regexp).toStrictEqual(/^b$/);
+        }
+    });
+
+    it("only one of the two patterns is an error; the matcher stays, without a background part", () => {
+        for (const background of [
+            { beginsPattern: "^b$" },
+            { endsPattern: "^e$" },
+            { beginsPattern: "", endsPattern: "^e$" },
+            { beginsPattern: { file: 1 }, endsPattern: "^e$" },
+        ]) {
+            const { matcher, problems } = watchingOf({ background });
+            expect(matcher).toStrictEqual(builtin("go"));
+            expect(problems).toStrictEqual([BOTH]);
+        }
+    });
+
+    it("an invalid expression is reported; no patterns or no object at all is just no background", () => {
+        expect(watchingOf({ background: { beginsPattern: "(", endsPattern: "^e$" } }).problems).toStrictEqual([
+            "Error: The string ( is not a valid regular expression.\n",
+            BOTH,
+        ]);
+        for (const background of [{}, { activeOnStart: true }, null, "x"]) {
+            expect(watchingOf({ background })).toMatchObject({ matcher: builtin("go"), problems: [] });
+        }
+    });
+});
