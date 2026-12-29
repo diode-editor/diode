@@ -140,7 +140,6 @@ export class CopyPasteController extends Disposable {
         // The next copy may be made where no controller hears of it, as in a diff.
         Event.once(inMemoryClipboardMetadata.onDidSet)(() => {
             cancellation.cancel();
-            CopyPasteController.currentCopy = undefined;
         });
         const prepared = options.providers.ordered(editor).flatMap((provider) => {
             if (provider.prepareDocumentPaste === undefined) return [];
