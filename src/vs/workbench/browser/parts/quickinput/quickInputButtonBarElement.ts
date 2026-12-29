@@ -17,57 +17,58 @@ export interface QuickInputButton {
 
 /** A row of buttons. One that does not fit is left out whole: a cut label would be a button of unknown meaning. */
 export class QuickInputButtonBarElement extends TUIElement {
-    public onTrigger: ((button: QuickInputButton) => void) | null = null;
-
-    private buttons: readonly QuickInputButton[] = [];
-    private readonly labels: TextLabelElement[] = [];
+    private readonly buttons = new Map<TUIElement | null, QuickInputButton>();
 
     /** Labels are reused by position: an update between a press and its release must not lose the click. */
     public setButtons(buttons: readonly QuickInputButton[]): void {
-        this.buttons = buttons;
-        for (const label of this.labels.splice(buttons.length)) this.removeChild(label);
+        const labels = [...this.buttons.keys()] as TextLabelElement[];
+        for (const label of labels.splice(buttons.length)) {
+            this.buttons.delete(label);
+            this.removeChild(label);
+        }
         for (const [index, button] of buttons.entries()) {
-            const label = this.labels.at(index) ?? this.addLabel(index);
+            const label = labels.at(index) ?? this.addLabel();
+            this.buttons.set(label, button);
             label.setText(` ${button.label} `);
             label.setStyleState("checked", button.checked === true);
         }
     }
 
+    /** The button an event landed on. */
+    public buttonOf(target: TUIElement | null): QuickInputButton | undefined {
+        return this.buttons.get(target);
+    }
+
     /** Columns taken by the buttons that fit into `available`. */
     public fittingWidth(available: number): number {
-        return this.fittingWidths(available).reduce((sum, width) => sum + width, 0);
+        return this.fittingWidths(available).reduce((sum, [, width]) => sum + width, 0);
     }
 
     protected override performLayout(constraints: BoxConstraints): Size {
         const size = super.performLayout(constraints);
         let x = 0;
-        for (const [index, width] of this.fittingWidths(size.width).entries()) {
-            this.layoutChild(this.labels[index], x, 0, BoxConstraints.tight(new Size(width, 1)));
+        for (const [label, width] of this.fittingWidths(size.width)) {
+            this.layoutChild(label, x, 0, BoxConstraints.tight(new Size(width, 1)));
             x += width;
         }
         return size;
     }
 
     /** Zero for a button that does not fit. */
-    private fittingWidths(available: number): number[] {
+    private fittingWidths(available: number): [TUIElement, number][] {
         let left = available;
-        return this.labels.map((label) => {
+        return ([...this.buttons.keys()] as TextLabelElement[]).map((label) => {
             const width = label.getMaxIntrinsicWidth(1);
-            if (width > left) return 0;
+            if (width > left) return [label, 0];
             left -= width;
-            return width;
+            return [label, width];
         });
     }
 
-    private addLabel(index: number): TextLabelElement {
+    private addLabel(): TextLabelElement {
+        // Stryker disable next-line StringLiteral: the only caller sets the text right away
         const label = new TextLabelElement("");
         label.style = TOGGLE_STYLE;
-        label.addEventListener("click", (event) => {
-            if (event.button !== "left") return;
-            event.preventDefault();
-            this.onTrigger?.(this.buttons[index]);
-        });
-        this.labels.push(label);
         this.appendChild(label);
         return label;
     }

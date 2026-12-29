@@ -165,9 +165,6 @@ export class QuickPickElement extends TUIElement {
         ]);
         for (const [location, bar] of this.buttonBars) {
             bar.id = `quickInput-${location}-buttons`;
-            bar.onTrigger = (button) => {
-                this.onTriggerButton?.(button);
-            };
         }
 
         this.syncStructure();
@@ -586,6 +583,12 @@ export class QuickPickElement extends TUIElement {
             event.preventDefault();
             this.goBack();
             return;
+        }
+        for (const bar of this.buttonBars.values()) {
+            const button = bar.buttonOf(event.target);
+            if (button === undefined) continue;
+            event.preventDefault();
+            this.onTriggerButton?.(button);
         }
         const index = this.itemIndexFromEvent(event);
         if (index === null) return;

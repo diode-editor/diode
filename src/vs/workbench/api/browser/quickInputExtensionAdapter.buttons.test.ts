@@ -3,7 +3,7 @@ import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { describe, expect, it } from "vitest";
 
 import { simulateClick, simulateMouse } from "../../../../TestUtils/simulateClick.ts";
-import { TestApp } from "../../../../TestUtils/TestApp.ts";
+import { liveThemeVars, TestApp } from "../../../../TestUtils/TestApp.ts";
 import { StaticProductIconService } from "../../../platform/theme/common/productIconService.ts";
 import { QuickInputComponent } from "../../browser/parts/quickinput/quickInputComponent.ts";
 import { QuickInputService } from "../../browser/parts/quickinput/quickInputService.ts";
@@ -106,6 +106,14 @@ describe("quick input buttons: layout", () => {
         expect(lines()[0]).toContain(`┤ ${glyph}  Show all  Unknown ├╮`);
     });
 
+    it("the title keeps its own color", () => {
+        const { update, find, testApp } = setup();
+        update({ visible: true, title: "Pick", buttons: [text(0, "One")] });
+        const color = liveThemeVars()["quickPick.titleForeground"];
+        expect(testApp.backend.getFgAt(find("Pick"))).toBe(color);
+        expect(testApp.backend.getFgAt(find("One"))).not.toBe(color);
+    });
+
     it("the glyph follows the icon set", () => {
         const { update, lines } = setup(60, true);
         update({ visible: true, buttons: [{ handle: 0, icon: "refresh" }] });
@@ -117,7 +125,11 @@ describe("quick input buttons: layout", () => {
         update({ visible: true, title: "x".repeat(16), buttons: [BACK, text(1, "Too wide a button"), text(2, "ok")] });
         expect(lines()[0]).toMatch(/┤ ← x{16} ├─+┤ ok ├╮$/u);
 
-        update({ title: "x".repeat(60) });
+        // Each fits alone, not both.
+        update({ title: "x".repeat(8), buttons: [text(1, "first"), text(2, "second")] });
+        expect(lines()[0]).toMatch(/┤ x{8} ├─+┤ first ├╮$/u);
+
+        update({ title: "x".repeat(60), buttons: [BACK, text(2, "ok")] });
         expect(lines()[0]).toMatch(/┤ ← x+… ├─?╮$/u);
     });
 
@@ -168,7 +180,7 @@ describe("quick input buttons: layout", () => {
 describe("quick input buttons: clicks", () => {
     it("[api:QuickPick.onDidTriggerButton] [api:InputBox.onDidTriggerButton] each location reports its own button; the picker stays open and nothing is accepted", () => {
         for (const inputBox of [false, true]) {
-            const { update, click, events, component } = setup();
+            const { update, click, events, component, testApp } = setup();
             update({
                 inputBox,
                 visible: true,
@@ -178,6 +190,9 @@ describe("quick input buttons: clicks", () => {
             });
             events.length = 0;
             for (const label of ["Title", "Line", "End", "←"]) click(label);
+            for (const location of ["title", "inline", "input"]) {
+                expect(testApp.querySelector(`#quickInput-${location}-buttons`)).not.toBeNull();
+            }
             expect(events.map((event) => ("button" in event ? event.button : event.kind))).toEqual([1, 2, 3, -1]);
             expect(component.isOpen()).toBe(true);
         }
@@ -225,9 +240,10 @@ describe("quick input buttons: toggles", () => {
                 text(2, "Plain", { location: 3 }),
             ],
         });
-        const off = backgroundOf("Plain");
+        const off = backgroundOf("Pick");
         const on = backgroundOf("Word");
         expect(on).not.toBe(off);
+        expect(backgroundOf("Plain")).toBe(off);
         expect(backgroundOf("Case")).toBe(off);
 
         click("Case");

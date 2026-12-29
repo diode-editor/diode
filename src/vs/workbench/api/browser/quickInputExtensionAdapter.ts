@@ -251,7 +251,10 @@ function toSessionChanges(
     }
     if (update.buttons !== undefined) {
         changes.back = update.buttons.some((button) => button.handle === QUICK_INPUT_BACK_HANDLE);
-        changes.buttons = update.buttons.flatMap((button) => toButton(button, icons));
+        changes.buttons = update.buttons
+            .filter((button) => button.handle !== QUICK_INPUT_BACK_HANDLE)
+            .map((button) => toButton(button, icons))
+            .filter((button) => button.label !== "");
     }
     if (update.items !== undefined) {
         const items = update.items.map((item) => ({ handle: item.handle, ...toSessionItem(item, icons) }));
@@ -270,14 +273,13 @@ function toSessionChanges(
 
 /**
  * A terminal draws no image, so a button with an image or an unknown icon is its tooltip, as an icon-less menu action
- * is its title. With neither there is nothing to draw.
+ * is its title. With neither the label is empty.
  */
-function toButton(button: IWireQuickInputButton, icons: IProductIconService): QuickInputButton[] {
-    if (button.handle === QUICK_INPUT_BACK_HANDLE) return [];
-    const glyph = icons.glyph(knownCodicon(button.icon ?? "") ?? "");
+function toButton(button: IWireQuickInputButton, icons: IProductIconService): QuickInputButton {
+    const icon = button.icon === undefined ? undefined : knownCodicon(button.icon);
+    const glyph = icons.glyph(icon ?? "");
     const label = glyph === "" ? (button.tooltip ?? "").replace(/\s+/gu, " ").trim() : glyph;
-    if (label === "") return [];
-    return [{ id: button.handle, label, location: toButtonLocation(button.location), checked: button.checked }];
+    return { id: button.handle, label, location: toButtonLocation(button.location), checked: button.checked };
 }
 
 /** Upstream `QuickInputButtonLocation`: anything but `Inline` and `Input` is the title. */

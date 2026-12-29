@@ -2,6 +2,7 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { describe, expect, it } from "vitest";
 
+import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 
 import { QuickInputComponent } from "./quickInputComponent.ts";
@@ -37,6 +38,29 @@ const FRUITS: QuickPickSessionItem[] = [
     { label: "banana", detail: "long yellow" },
     { label: "cherry" },
 ];
+
+describe("QuickPickSession — buttons", () => {
+    it("without a listener a click still switches a toggle, and a widget without an owner survives it", () => {
+        const { pick, component, testApp } = setup();
+        const toggle = { id: 0, label: "Case", location: "title", checked: false } as const;
+        const click = (): void => {
+            testApp.render();
+            const { x, y } = testApp.querySelector("#quickInput-title-buttons")!.globalPosition;
+            simulateClick(testApp, x + 1, y);
+        };
+        pick.update({ buttons: [toggle] });
+        pick.show();
+        click();
+        expect(pick.getState().buttons).toEqual([{ ...toggle, checked: true }]);
+
+        pick.hide();
+        component.view.resetFlavorState();
+        component.view.setButtons([toggle]);
+        component.show();
+        click();
+        expect(component.isOpen()).toBe(true);
+    });
+});
 
 describe("QuickPickSession — Back", () => {
     it("an owner that does not listen for Back loses nothing when it is pressed", () => {

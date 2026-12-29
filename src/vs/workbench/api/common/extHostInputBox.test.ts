@@ -245,13 +245,14 @@ describe("QuickInput buttons", () => {
 
         press(1);
         press(2, true);
+        press(2);
         press(2, false);
         press(1, true);
         press(0);
         press(9);
 
-        expect(pressed.map(([, checked]) => checked)).toEqual([undefined, true, false, undefined]);
-        expect(pressed.map(([button]) => [plain, toggle].indexOf(button))).toEqual([0, 1, 1, 0]);
+        expect(pressed.map(([, checked]) => checked)).toEqual([undefined, true, true, false, undefined]);
+        expect(pressed.map(([button]) => [plain, toggle].indexOf(button))).toEqual([0, 1, 1, 1, 0]);
         expect(plain).not.toHaveProperty("toggle");
     });
 
