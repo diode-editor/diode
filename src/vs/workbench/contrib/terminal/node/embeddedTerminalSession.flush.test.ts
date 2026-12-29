@@ -9,6 +9,8 @@ import { DATA_FLUSH_TIMEOUT_MS, EmbeddedTerminalSession } from "./embeddedTermin
 
 const fake = vi.hoisted(() => ({
     ptys: [] as { data: (d: string) => void; exit: (code: number) => void; calls: string[]; args: unknown }[],
+    /** The process is dead and node-pty closed the fd, but has not reported the exit yet. */
+    fdClosed: false,
 }));
 
 vi.mock("./loadNodePty.ts", () => ({
@@ -32,7 +34,10 @@ vi.mock("./loadNodePty.ts", () => ({
                 onData: data.event,
                 onExit: exit.event,
                 write: (d: string) => calls.push(`write ${d}`),
-                resize: (cols: number, rows: number) => calls.push(`resize ${String(cols)}x${String(rows)}`),
+                resize: (cols: number, rows: number) => {
+                    if (fake.fdClosed) throw new Error("ioctl(2) failed, EBADF");
+                    calls.push(`resize ${String(cols)}x${String(rows)}`);
+                },
                 kill: () => undefined,
             };
         },
@@ -41,6 +46,7 @@ vi.mock("./loadNodePty.ts", () => ({
 
 afterEach(() => {
     fake.ptys.length = 0;
+    fake.fdClosed = false;
     vi.useRealTimers();
 });
 
@@ -94,6 +100,23 @@ describe("EmbeddedTerminalSession — output after the process exit", () => {
         session.resize(60, 6);
         session.write("b");
         expect(pty.calls).toStrictEqual(["resize 50x5", "write a"]);
+        session.dispose();
+    });
+
+    // The layout of a frame calls resize: a throw there took the whole editor down after a run of quick tasks.
+    it("a resize between the closing of the fd and the pty's exit event does not throw; the exit still comes", async () => {
+        const session = new EmbeddedTerminalSession({ cols: 40, rows: 4 });
+        await session.xtermReady;
+        vi.useFakeTimers();
+        const exits: number[] = [];
+        session.onExit((code) => exits.push(code));
+        fake.fdClosed = true;
+        expect(() => {
+            session.resize(60, 6);
+        }).not.toThrow();
+        fake.ptys[0].exit(0);
+        await vi.runAllTimersAsync();
+        expect(exits).toStrictEqual([0]);
         session.dispose();
     });
 
