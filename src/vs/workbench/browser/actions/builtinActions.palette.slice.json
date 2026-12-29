@@ -387,6 +387,8 @@
     "workbench.action.terminal.selectAll",
     "workbench.action.terminal.clearSelection",
     "workbench.action.tasks.runTask",
+    "workbench.action.tasks.build",
+    "workbench.action.tasks.test",
     "workbench.action.tasks.reRunTask",
     "workbench.action.tasks.restartTask",
     "workbench.action.tasks.terminate",

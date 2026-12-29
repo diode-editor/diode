@@ -22,6 +22,7 @@ import {
     type ICommandConfiguration,
     type IPresentationOptions,
     type ITask,
+    type ITaskGroup,
     type PanelKind,
     type RevealKind,
     type ShellQuoting,
@@ -224,6 +225,11 @@ function executionToWire(command: ICommandConfiguration): WireTaskExecutionKind 
     return { ...wire, ...(options !== undefined ? { options: shellOptions } : {}) };
 }
 
+/** `TaskGroup.isDefault` of the API is a boolean: a glob does not get there, as upstream. */
+function groupToWire({ id, isDefault }: ITaskGroup): IWireTask["group"] {
+    return { id, ...(typeof isDefault === "boolean" ? { isDefault } : {}) };
+}
+
 export function taskToWire(task: ITask): IWireTask {
     const { _key: _ignored, ...definition } = task.definition;
     return {
@@ -237,7 +243,7 @@ export function taskToWire(task: ITask): IWireTask {
             extensionId: task.source.kind === "extension" ? task.source.extensionId : CORE_TASK_EXTENSION_ID,
             scope: scopeToWire(task),
         },
-        ...(task.group !== undefined ? { group: task.group } : {}),
+        ...(task.group !== undefined ? { group: groupToWire(task.group) } : {}),
         ...(task.detail !== undefined ? { detail: task.detail } : {}),
         presentationOptions: presentationToWire(task.command.presentation),
         // Upstream's `TaskDTO.from`: names only, an inline matcher has no wire form.

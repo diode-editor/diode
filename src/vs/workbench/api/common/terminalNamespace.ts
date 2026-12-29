@@ -265,7 +265,6 @@ function toWireCreate(
     defaultCwd: string | undefined,
 ): IWireTerminalCreate {
     const { shellArgs, cwd = defaultCwd, env } = options;
-    const args = typeof shellArgs === "string" ? shellArgs.split(/\s/u).filter((a) => a !== "") : shellArgs;
     const wireEnv: Record<string, string | null> = {};
     for (const [key, value] of Object.entries(env ?? {})) {
         if (value !== undefined) wireEnv[key] = value;
@@ -274,7 +273,7 @@ function toWireCreate(
         extHostId,
         ...(options.name !== undefined ? { name: options.name } : {}),
         ...(options.shellPath !== undefined ? { shellPath: options.shellPath } : {}),
-        ...(args !== undefined ? { shellArgs: args } : {}),
+        ...(shellArgs !== undefined ? { shellArgs } : {}),
         ...(cwd !== undefined ? { cwd: typeof cwd === "string" ? cwd : cwd.fsPath } : {}),
         ...(env !== undefined ? { env: wireEnv } : {}),
         ...(options.strictEnv === true ? { strictEnv: true } : {}),
@@ -313,7 +312,7 @@ function fromWireLaunch(launch: IWireTerminalLaunch): vscode.TerminalOptions {
     return {
         ...(launch.name !== undefined ? { name: launch.name } : {}),
         ...(launch.shellPath !== undefined ? { shellPath: launch.shellPath } : {}),
-        ...(launch.shellArgs !== undefined ? { shellArgs: [...launch.shellArgs] } : {}),
+        ...(launch.shellArgs !== undefined ? { shellArgs: launch.shellArgs as string[] | string } : {}),
         ...(launch.cwd !== undefined ? { cwd: Uri.file(launch.cwd) } : {}),
         ...(launch.env !== undefined ? { env: { ...launch.env } } : {}),
         ...(launch.hideFromUser !== undefined ? { hideFromUser: launch.hideFromUser } : {}),

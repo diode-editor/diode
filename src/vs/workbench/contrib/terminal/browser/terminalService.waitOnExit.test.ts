@@ -34,6 +34,7 @@ function buildHarness() {
 describe("TerminalService — waitOnExit", () => {
     it("without waitOnExit exit removes the instance; onDidExitInstance fires before removal, with the code", () => {
         const h = buildHarness();
+        h.service.onDidFailLaunch((message) => h.events.push(message));
         const instance = h.service.createInstance({ name: "t" });
         h.sessions[0].emitExit(3);
         expect(h.events).toStrictEqual(["exit:1:3", "dispose:1:process"]);
@@ -64,6 +65,47 @@ describe("TerminalService — waitOnExit", () => {
             `\r\n${INVERSE} The terminal process "/bin/bash '-c', 'exit 3'" terminated with exit code: 3. \x1b[0m\n\r`,
             `${INVERSE} Terminal will be reused by tasks, press any key to close it. \x1b[0m\n\r`,
         ]);
+        h.service.dispose();
+    });
+
+    it("string arguments reach the session and the exit message as they are", () => {
+        const h = buildHarness();
+        h.service.createInstance({ shellPath: "cmd.exe", shellArgs: "/c  exit 3", waitOnExit: true });
+        expect(h.factoryCalls[0].args).toBe("/c  exit 3");
+        h.sessions[0].emitExit(3);
+        expect(h.sessions[0].printed).toStrictEqual([
+            `\r\n${INVERSE} The terminal process "cmd.exe /c  exit 3" terminated with exit code: 3. \x1b[0m\n\r`,
+        ]);
+        h.service.dispose();
+    });
+
+    it("a failed launch: no exit code, reported before the instance is removed", () => {
+        const h = buildHarness();
+        h.service.onDidFailLaunch((message) => h.events.push(message));
+        h.service.createInstance({ name: "t" });
+        h.sessions[0].launchError = "no such pty";
+        h.sessions[0].emitExit(1);
+        expect(h.events).toStrictEqual([
+            "exit:1:undefined",
+            "The terminal process failed to launch: no such pty.",
+            "dispose:1:process",
+        ]);
+        h.service.dispose();
+    });
+
+    it("a failed launch with waitOnExit: the reason is printed, a text too, a function of the code is not asked", () => {
+        const h = buildHarness();
+        h.service.onDidFailLaunch((message) => h.events.push(message));
+        const failure = `\r\n${INVERSE} The terminal process failed to launch: no such pty. \x1b[0m\n\r`;
+        h.service.createInstance({ waitOnExit: "press any key" });
+        h.service.createInstance({ waitOnExit: (code) => `exited ${String(code)}` });
+        for (const session of h.sessions) {
+            session.launchError = "no such pty";
+            session.emitExit(1);
+        }
+        expect(h.sessions[0].printed).toStrictEqual([failure, `${INVERSE} press any key \x1b[0m\n\r`]);
+        expect(h.sessions[1].printed).toStrictEqual([failure]);
+        expect(h.events).toStrictEqual(["exit:1:undefined", "exit:2:undefined"]);
         h.service.dispose();
     });
 

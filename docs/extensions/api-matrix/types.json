@@ -4925,8 +4925,7 @@
       "class": "ok"
     },
     "Task.group": {
-      "class": "B",
-      "note": "stored, has no effect: no Run Build Task or Run Test Task"
+      "class": "ok"
     },
     "Task.isBackground": {
       "class": "ok"
@@ -4981,8 +4980,7 @@
       "class": "ok"
     },
     "TaskGroup.isDefault": {
-      "class": "B",
-      "note": "stored, has no effect: no Run Build Task or Run Test Task"
+      "class": "ok"
     },
     "TaskGroup.Rebuild": {
       "class": "ok"
@@ -5237,7 +5235,8 @@
       "class": "ok"
     },
     "TerminalOptions.shellArgs": {
-      "class": "ok"
+      "class": "ok",
+      "note": "a string is a Windows command line, passed on as is; on Linux and macOS the terminal fails to launch, as in VS Code"
     },
     "TerminalOptions.shellIntegrationNonce": {
       "class": "ok"

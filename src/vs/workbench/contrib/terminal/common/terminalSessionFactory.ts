@@ -11,7 +11,8 @@ export interface ITerminalSessionOptions {
     cols: number;
     rows: number;
     shell?: string;
-    args?: string[];
+    /** A string is a Windows command line, taken as is; elsewhere the launch fails (see `launchError`). */
+    args?: readonly string[] | string;
     cwd?: string;
     /** Applied over the inherited environment; `null` unsets a variable (`TerminalOptions.env`). */
     env?: Record<string, string | null>;
@@ -37,8 +38,13 @@ export type ITerminalRelaunchOptions = Omit<ITerminalSessionOptions, "cols" | "r
 export type ITerminalSession = ITerminalSurface &
     IDisposable & {
         readonly shell: string;
-        /** `undefined` when there is no process on our side (extension pty). */
+        /** `undefined` when there is no process on our side (extension pty) or it failed to launch. */
         readonly pid: number | undefined;
+        /**
+         * Upstream `ITerminalLaunchError.message`: why the last (re)launch failed. Such a session reports an exit too
+         * (`onExit`), and the code of it means nothing.
+         */
+        readonly launchError?: string | undefined;
         /**
          * The process has exited — start a new one in the same emulator (upstream `reuseTerminal`). An extension
          * pty ignores the shell fields: the extension attaches the new process.

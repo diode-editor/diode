@@ -564,7 +564,8 @@
             "workbench.action.terminal.new"
         ],
         "3_run": [
-            "workbench.action.tasks.runTask"
+            "workbench.action.tasks.runTask",
+            "workbench.action.tasks.build"
         ],
         "5_manage": [
             "workbench.action.tasks.showTasks",

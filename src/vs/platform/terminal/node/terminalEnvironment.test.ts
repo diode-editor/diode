@@ -33,7 +33,7 @@ afterEach(() => {
 
 function inject(
     executable: string | undefined,
-    args?: readonly string[],
+    args?: readonly string[] | string,
     env: Record<string, string> = {},
     overrides: {
         enabled?: boolean;
@@ -59,6 +59,21 @@ function inject(
     );
     return { result, log, scriptsDir };
 }
+
+describe("getShellIntegrationInjection — string arguments", () => {
+    it("a lone login flag is a login shell, as upstream", () => {
+        for (const shell of ["/bin/bash", "/usr/bin/fish", "/usr/bin/pwsh"]) {
+            expect(inject(shell, "-L").result, shell).toStrictEqual(inject(shell, ["-l"]).result);
+            expect(inject(shell, "-l").result.type, shell).toBe("injection");
+        }
+    });
+
+    it("a command line is not split: unsupportedArgs", () => {
+        for (const args of ["-i -l", "-c 'echo a b'"]) {
+            expect(inject("/bin/bash", args).result, args).toEqual({ type: "failure", reason: "unsupportedArgs" });
+        }
+    });
+});
 
 describe("getShellIntegrationInjection — refusals", () => {
     it("the setting is off — before anything else; a refusal never asks for the scripts", () => {

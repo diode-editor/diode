@@ -270,6 +270,7 @@ import { TaskStatusBarContributionDIToken } from "./contrib/tasks/browser/taskSt
 import { TERMINAL_ACTIONS } from "./contrib/terminal/browser/terminalActions.ts";
 import { TerminalEditorServiceDIToken } from "./contrib/terminal/browser/terminalEditorService.ts";
 import { TerminalKeyRoutingDIToken } from "./contrib/terminal/browser/terminalKeyRouting.ts";
+import { TerminalLaunchFailureContributionDIToken } from "./contrib/terminal/browser/terminalLaunchFailureContribution.ts";
 import { TerminalPanelComponentDIToken } from "./contrib/terminal/browser/terminalPanelComponent.ts";
 import { TerminalServiceDIToken } from "./contrib/terminal/browser/terminalService.ts";
 import { TERMINAL_DEVELOPER_ACTIONS } from "./contrib/terminalContrib/developer/browser/terminalDeveloperActions.ts";
@@ -389,6 +390,7 @@ export const WORKBENCH_CONTRIBUTIONS: readonly IWorkbenchContributionRegistratio
     // Stryker disable next-line ObjectLiteral,StringLiteral: removing the entry is unobservable in a unit test; without it the toast doesn't appear, which the virtualDocument e2e scenario catches
     { token: OpenFailureNotificationContributionDIToken, phase: "ready" },
     { token: TerminalRestartNotificationContributionDIToken, phase: "ready" },
+    { token: TerminalLaunchFailureContributionDIToken, phase: "ready" },
     { token: LargeFileOptimizationsWarnerDIToken, phase: "ready" },
     // Stryker disable next-line ObjectLiteral,StringLiteral: removing the entry is unobservable in a unit test; without it there is no progress, which the large-file-on-disk e2e scenario catches
     { token: LargeFileIndexingStatusDIToken, phase: "ready" },

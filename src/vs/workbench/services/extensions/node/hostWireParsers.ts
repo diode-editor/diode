@@ -105,6 +105,7 @@ import {
     parseWireEnvironmentVariableEntries,
     parseWireSecretRef,
     parseWireSelections,
+    parseWireShellArgs,
     parseWireStringArray,
     parseWireStringRecord,
     type SerializedColor,
@@ -591,7 +592,7 @@ export function parseWireTerminalCreate(raw: unknown): IWireTerminalCreate | nul
             ...nonceOf(p),
         };
     }
-    const shellArgs = parseWireStringArray(p.shellArgs);
+    const shellArgs = parseWireShellArgs(p.shellArgs);
     const env = parseWireStringRecord(p.env);
     return {
         extHostId: p.extHostId,

@@ -256,6 +256,19 @@ describe("taskFromWire", () => {
 });
 
 describe("taskToWire", () => {
+    it("group: isDefault as a boolean, a glob of tasks.json is left out", () => {
+        const groupOf = (isDefault?: boolean | string) =>
+            taskToWire({ ...makeTask(), group: { id: "build", ...(isDefault === undefined ? {} : { isDefault }) } })
+                .group;
+        expect([groupOf(true), groupOf(false), groupOf("**/*.ts"), groupOf()]).toStrictEqual([
+            { id: "build", isDefault: true },
+            { id: "build", isDefault: false },
+            { id: "build" },
+            { id: "build" },
+        ]);
+        expect(taskToWire(makeTask())).not.toHaveProperty("group");
+    });
+
     it("matchers: names only, as upstream's TaskDTO.from; an inline matcher is left out", () => {
         const inline = getBuiltinProblemMatcher("$go")!;
         const wire = taskToWire(makeTask({ problemMatchers: ["$go", inline, "eslint-stylish"] }));

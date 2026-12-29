@@ -73,9 +73,14 @@ describe("parseWireTerminalOpened", () => {
                 extHostId: "2",
                 name: "a",
                 pid: "3",
-                launch: { name: 1, shellPath: 2, shellArgs: "x", cwd: 3, env: null, hideFromUser: "no" },
+                launch: { name: 1, shellPath: 2, shellArgs: 5, cwd: 3, env: null, hideFromUser: "no" },
             }),
         ).toStrictEqual({ id: 1, name: "a", launch: {} });
+        expect(parseWireTerminalOpened({ id: 1, name: "a", launch: { shellArgs: "/k a  b" } })).toStrictEqual({
+            id: 1,
+            name: "a",
+            launch: { shellArgs: "/k a  b" },
+        });
         expect(parseWireTerminalOpened({ id: 1, name: "a", launch: "x" })).toStrictEqual({
             id: 1,
             name: "a",
