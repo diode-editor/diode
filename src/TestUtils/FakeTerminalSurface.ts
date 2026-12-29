@@ -30,6 +30,8 @@ export class FakeTerminalSurface extends EngineFakeTerminalSurface {
     public readonly onDidWriteData = this.writeData.event;
     private readonly sentText = new Emitter<string>();
     public readonly onDidSendText = this.sentText.event;
+    private readonly processTitle = new Emitter<string>();
+    public readonly onDidChangeProcessTitle = this.processTitle.event;
     private readonly dimensionsChange = new Emitter<void>();
     public readonly onDidChangeDimensions = this.dimensionsChange.event;
     public dimensions = { cols: 80, rows: 24 };
@@ -56,6 +58,11 @@ export class FakeTerminalSurface extends EngineFakeTerminalSurface {
         super.resize(cols, rows);
         this.dimensions = { cols, rows };
         this.dimensionsChange.fire();
+    }
+
+    /** The foreground process changed, as the session's poll reports it. */
+    public emitProcessTitle(title: string): void {
+        this.processTitle.fire(title);
     }
 
     /** Raw process output, as the session reports it before parsing. */

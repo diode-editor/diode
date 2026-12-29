@@ -264,6 +264,12 @@ node-pty на Unix — `pty.node` + бинарь `spawn-helper` (нужен то
   (пока терминал один). Заголовок вкладки — имя активного терминала (`tabs.showActiveTerminal`), клик —
   меню `MenuId.TerminalTabContext`; при `tabs.enabled: false` — дропдаун `N: имя`. Кнопки New/Kill —
   пункты `ViewTitle`.
+- Имя терминала — как у эталона при `tabs.title: "${process}"`: процесс на переднем плане. `EmbeddedTerminalSession`
+  раз в 200 мс читает `IPty.process` (`_setupTitlePolling`), о смене говорит `onDidChangeProcessTitle`,
+  `TerminalService` обрезает (`common/terminalProcessTitle.ts`: у пути — basename, иначе первое слово) и меняет
+  заголовок; опрос живёт столько же, сколько процесс. Имя от API (`name`, `renameInstance`) и таск-терминал —
+  статичны (`TitleEventSource.Api`). OSC 0/2 вкладку не меняет, у pty расширения процесса нет. На Windows
+  опроса нет (`IPty.process` там — имя эмулятора из `spawn`): остаётся имя шелла (в эталоне — `WindowsShellHelper`).
 - Список: клик и стрелки делают терминал активным без кражи фокуса, Enter и двойной клик фокусируют
   (`tabs.focusMode`), Delete — `killActiveTab`.
 - Правый клик ниже последней вкладки — `MenuId.TerminalTabEmptyAreaContext` (New Terminal, New Terminal With Profile...)

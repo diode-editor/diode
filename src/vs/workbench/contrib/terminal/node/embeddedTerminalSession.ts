@@ -5,6 +5,8 @@ import { readlink } from "node:fs/promises";
 
 import type { IPty } from "node-pty";
 
+import { Emitter } from "../../../../base/common/event.ts";
+import { currentOperatingSystem, OperatingSystem } from "../../../../base/common/platform.ts";
 import { sanitizeProcessEnvironment } from "../../../../base/common/processes.ts";
 import { getSystemShell } from "../../../../base/node/shell.ts";
 import type { ILogger } from "../../../../platform/log/common/iLogger.ts";
@@ -25,6 +27,9 @@ export type { CoreMouseEvent } from "./xtermSurface.ts";
  * the exit waits until the output has been quiet this long.
  */
 export const DATA_FLUSH_TIMEOUT_MS = 250;
+
+/** Upstream `TerminalProcess._setupTitlePolling`. */
+export const TITLE_POLL_INTERVAL_MS = 200;
 
 export interface EmbeddedTerminalOptions {
     cols: number;
@@ -90,6 +95,10 @@ export class EmbeddedTerminalSession extends XtermSurface {
     private pty: IPty;
     /** Upstream `_closeTimeout`: the process exited, its output may still be arriving. */
     private closeTimeout: ReturnType<typeof setTimeout> | undefined;
+    /** Upstream `_titleInterval`: runs while the process does. */
+    private titleInterval: ReturnType<typeof setInterval> | undefined;
+    private readonly onDidChangeProcessTitleEmitter = new Emitter<string>();
+    public readonly onDidChangeProcessTitle = this.onDidChangeProcessTitleEmitter.event;
     /** The pty reported the exit: its fd is closed (a resize would throw EBADF), though the session waits for output. */
     // Stryker disable next-line BooleanLiteral: spawn() in the constructor resets it before any read.
     private ptyExited = false;
@@ -142,6 +151,7 @@ export class EmbeddedTerminalSession extends XtermSurface {
     }
 
     protected disposeProcess(): void {
+        clearInterval(this.titleInterval);
         clearTimeout(this.closeTimeout);
         // kill can't find an already exited process — its failure is swallowed here.
         try {
@@ -198,10 +208,28 @@ export class EmbeddedTerminalSession extends XtermSurface {
         this.ptyExited = false;
         pty.onExit((event) => {
             this.ptyExited = true;
+            clearInterval(this.titleInterval);
             exitCode = event.exitCode;
             this.queueProcessExit(exitCode);
         });
+        this.pollTitle(pty);
         return pty;
+    }
+
+    /**
+     * Upstream also reports right after the start; here the owner already took the title from {@link shell}. Not on
+     * Windows, as upstream: `process` there is the emulator name given to `spawn`.
+     */
+    private pollTitle(pty: IPty): void {
+        if (currentOperatingSystem() === OperatingSystem.Windows) return;
+        let current: string | undefined;
+        this.titleInterval = setInterval(() => {
+            // Typed as a string, but on macOS node-pty gives `undefined` when the lookup fails (microsoft/vscode#222323).
+            const title = pty.process as string | undefined;
+            if (title === undefined || title === current) return;
+            current = title;
+            this.onDidChangeProcessTitleEmitter.fire(title);
+        }, TITLE_POLL_INTERVAL_MS);
     }
 
     /**

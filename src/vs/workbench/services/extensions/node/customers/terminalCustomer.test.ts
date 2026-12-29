@@ -664,6 +664,18 @@ describe("extension pty — over the wire", () => {
         h.service.dispose();
     });
 
+    it("[api:Terminal.name] follows the foreground process of a terminal created without a name, not of a named one", async () => {
+        const h = setup();
+        const unnamed = h.ns.createTerminal();
+        const named = h.ns.createTerminal({ name: "Build" });
+        await flush();
+        expect(unnamed.name).toBe("bash");
+        for (const session of h.sessions) session.emitProcessTitle("/usr/bin/top");
+        await flush();
+        expect([unnamed.name, named.name]).toStrictEqual(["top", "Build"]);
+        h.service.dispose();
+    });
+
     it("subprocess death closes its pty terminals, shells survive", async () => {
         const h = setup();
         h.ns.createTerminal({ name: "log", pty: makePty().pty });
