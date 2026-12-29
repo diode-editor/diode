@@ -216,6 +216,32 @@ describe("Workbench: paste edit providers", () => {
             expect(frame()).toContain("<>");
         });
 
+        // Upstream's CopyPasteController.pasteAs starts with editor.focus(): the user goes on typing after the pasted text.
+        it.each([
+            ["Paste as Text", () => commands().execute("editor.action.pasteAsText")],
+            ["Paste As with a kind", () => commands().execute("editor.action.pasteAs", { kind: "text" })],
+            [
+                "Paste As with a pick",
+                async () => {
+                    void commands().execute("editor.action.pasteAs");
+                    await settle();
+                    h.testApp.sendKey("ArrowDown");
+                    h.testApp.sendKey("Enter");
+                },
+            ],
+        ])("%s run while the file tree has the focus: typing goes on in the editor", async (_name, run) => {
+            await h.container.get(ClipboardDIToken).writeText("abc");
+            await commands().execute("workbench.view.explorer");
+            await settle();
+            expect(h.workbench.view.focusManager?.activeElement).not.toBe(editor());
+            await run();
+            await settle();
+            expect(frame()).toContain("<abc>");
+            h.testApp.sendKey("x");
+            await settle();
+            expect(frame()).toContain("<abcx>");
+        });
+
         it("without an open editor there is nothing to paste into", async () => {
             await commands().execute("workbench.action.closeActiveEditor");
             await pasteAs("abc");
