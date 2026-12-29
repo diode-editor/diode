@@ -119,8 +119,9 @@ export function appendTaskEntry(
  */
 export function setTaskEntryGroup(text: string, config: ITaskConfigEntry, group: ITaskGroup): string {
     const entry = findTasksNode(text, entryPath(config));
-    const last = entry?.children?.at(-1);
-    if (entry === undefined || last === undefined) return text;
+    if (entry?.children === undefined) return text;
+    // Never empty: a task has at least a label or a type.
+    const last = entry.children[entry.children.length - 1];
     const value = JSON.stringify(groupToJson(group), undefined, 1).replace(/\n */gu, " ");
     const old = findNodeAtLocation(entry, ["group"]);
     if (old !== undefined) return text.slice(0, old.offset) + value + text.slice(old.offset + old.length);
