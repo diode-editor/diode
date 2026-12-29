@@ -8,7 +8,6 @@ import { ProductIconServiceDIToken } from "../../../../platform/theme/common/pro
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
-import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
 import type { ITask } from "../common/tasks.ts";
 
 import { configureTaskCommand } from "./configureTask.ts";
@@ -30,7 +29,7 @@ function ignore(): undefined {
 }
 
 /** The command ends at launch, not with the task (a long task would hold the command promise). */
-function runInBackground(service: TaskService, task: ITask): void {
+function runInBackground(service: TaskService, task: ITask | undefined): void {
     void service.run(task).catch(ignore);
 }
 
@@ -84,14 +83,7 @@ async function runTaskGroupCommand(accessor: ServiceAccessor, command: ITaskGrou
             ),
         );
     if ("run" in choice) {
-        if (choice.run !== undefined) {
-            runInBackground(service, choice.run);
-            return;
-        }
-        // The log says which entry of tasks.json has no task.
-        accessor
-            .get(NotificationServiceDIToken)
-            .show({ severity: "info", message: "Task to execute is undefined", modal: false, items: [] });
+        runInBackground(service, choice.run);
         return;
     }
     const entry = await service.pickTask(choice.pickFrom, command.select, { label: command.notFoundConfigure });

@@ -30,14 +30,12 @@ export async function chooseGroupTask(
     const { tasks, configuring } = await service.getWorkspaceConfiguration();
     const configured = [...tasks, ...configuring].filter(isInGroup);
 
-    const matching = configured.filter(matchesFile);
-    if (matching.length === 1) return { run: await resolve(matching[0]) };
-    const configuredDefaults = matching.length === 0 ? configured.filter(isDefault) : [];
-    if (configuredDefaults.length === 1) return { run: await resolve(configuredDefaults[0]) };
+    const isPreferred = configured.some(matchesFile) ? matchesFile : isDefault;
+    const preferred = configured.filter(isPreferred);
+    if (preferred.length === 1) return { run: await resolve(preferred[0]) };
 
     const all = (await service.groupedTasks()).filter(isInGroup);
-    if (matching.length > 0) return { pickFrom: all.filter(matchesFile) };
-    const defaults = all.filter(isDefault);
+    const defaults = all.filter(isPreferred);
     if (defaults.length === 1) return { run: defaults[0] };
     return { pickFrom: defaults.length > 0 ? defaults : all };
 }

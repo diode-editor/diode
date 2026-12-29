@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { TASK_FOLDER } from "../../../../../TestUtils/taskFixtures.ts";
 import { buildTaskServiceHarness, tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
+import { settle } from "../../../../../TestUtils/timing.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { taskToWire } from "../../../api/common/tasksNamespace.ts";
 import { ShellExecution, Task, TaskGroup, TaskScope } from "../../../api/common/vscodeTypes.ts";
@@ -50,7 +51,7 @@ function build(options: Parameters<typeof buildTaskServiceHarness>[0], provided:
     const outcome = async (action = runBuildTaskAction): Promise<{ launched: string[]; rows: string[][] }> => {
         await action.run(h.accessor);
         // The run happens in the background after saving editors.
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await settle(0);
         return {
             launched: h.terminals.getInstances().map((i) => i.title),
             rows: h.picks.map((pick) => pick.items.map((item) => item.label)),
@@ -193,6 +194,14 @@ describe("Run Build Task — tasks of extensions", () => {
         expect((await h.outcome()).launched).toStrictEqual(["compile"]);
         h.setActiveEditor("/ws/a.md");
         expect((await h.outcome()).launched).toStrictEqual(["compile", "docs"]);
+        h.dispose();
+    });
+
+    it("several globs match, the provider gave one of the tasks: it runs", async () => {
+        const entry = (script: string) => ({ type: "npm", script, group: { kind: "build", isDefault: "*.md" } });
+        const h = build({ tasksJson: tasksJsonOf([entry("docs"), entry("gone")]) }, [npm("docs")]);
+        h.setActiveEditor("/ws/a.md");
+        expect(await h.outcome()).toStrictEqual({ launched: ["docs"], rows: [] });
         h.dispose();
     });
 
