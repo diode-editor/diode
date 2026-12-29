@@ -12,6 +12,7 @@ import {
     type IPresentationOptions,
     type IRunOptions,
     type ITask,
+    type ITaskGroup,
     type TaskProblemMatcher,
 } from "../vs/workbench/contrib/tasks/common/tasks.ts";
 import {
@@ -33,6 +34,7 @@ export interface ITaskFixtureOptions {
     readonly hide?: boolean;
     readonly definition?: Readonly<Record<string, unknown>>;
     readonly problemMatchers?: readonly TaskProblemMatcher[];
+    readonly group?: ITaskGroup;
 }
 
 export function makeTask(options: ITaskFixtureOptions = {}): ITask {
@@ -76,6 +78,7 @@ export function makeTask(options: ITaskFixtureOptions = {}): ITask {
         isBackground: options.isBackground ?? false,
         ...(options.detail !== undefined ? { detail: options.detail } : {}),
         ...(options.hide !== undefined ? { hide: options.hide } : {}),
+        ...(options.group !== undefined ? { group: options.group } : {}),
         problemMatchers: options.problemMatchers ?? [],
         hasDefinedMatchers: options.problemMatchers !== undefined,
         runOptions: { ...DEFAULT_RUN_OPTIONS, ...options.runOptions },
