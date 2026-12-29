@@ -235,6 +235,7 @@ export class DebugTaskRunner implements IDisposable {
                     } else if (e.kind === "processEnded" && e.exitCode === undefined) {
                         // Terminated by the user: this comes before the `inactive` of the open cycle, which would
                         // start the session.
+                        // Stryker disable next-line ObjectLiteral: equivalent, `{}` has no exit code either
                         resolve({ exitCode: undefined });
                     }
                 }),
