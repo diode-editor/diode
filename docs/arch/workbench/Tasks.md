@@ -117,7 +117,9 @@
   без кода выхода (терминал закрыл пользователь) приходит раньше Inactive и отменяет старт. Процесс, вышедший сам
   посреди цикла, — тоже Inactive: код выхода не учитывается, решают маркеры. Задача, не ставшая Active за 5 с
   (нефоновая — за 10 с) после старта терминала, — ошибка «The task '…' has not exited and doesn't have a
-  'problemMatcher' defined…», сама задача продолжает работать.
+  'problemMatcher' defined…», сама задача продолжает работать. **Отступление:** конфигурации compound'а с общей
+  задачей ждут один её запуск (`pendingRuns`); эталон запускает её повторно, потому что до появления терминала
+  задача у него ещё не активна.
 - **Матчеры из расширений** (#809; `common/problemMatcherRegistry.ts` — `ProblemPatternRegistry` и
   `ProblemMatcherRegistry` эталона в одном классе, экземпляр держит `TaskService`):
   `contributes.problemPatterns` и `contributes.problemMatchers` всех расширений окна. Регистрирует их

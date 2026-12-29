@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 //@diode:shim microsoft/vscode@1.127.0 src/vs/workbench/contrib/debug/browser/debugTaskRunner.ts
 // Runs the `preLaunchTask`/`postDebugTask` of a debug configuration and decides by `debug.onTaskErrors` whether
-// debugging goes on. Deviations: a task counts as started by its cycle only (upstream also by its `dependsOn`, which tasks
-// do not have yet); the slow-task warning is a notification with the same buttons, not a progress one; "Configure Task"
-// runs Tasks: Configure Task.
+// debugging goes on. Deviations: a task counts as started by its cycle only (upstream also by its `dependsOn`, which
+// tasks do not have yet); configurations started together share one run of their task (`pendingRuns`); the slow-task
+// warning is a notification with the same buttons, not a progress one; "Configure Task" runs Tasks: Configure Task.
 
 import { disposableTimeout } from "../../../../base/common/async.ts";
 import { CancellationTokenSource, type ICancellationToken } from "../../../../base/common/cancellation.ts";
@@ -70,6 +70,12 @@ const CHOICE_CANCEL = 2;
 
 export class DebugTaskRunner implements IDisposable {
     private globalCancellation = new CancellationTokenSource();
+    /**
+     * The tasks run here and still waited for, by key: the configurations of a compound share one run. Upstream runs
+     * the task again instead: its task is not active until it has a terminal, and a watcher before its first cycle
+     * would be taken here as ready.
+     */
+    private readonly pendingRuns = new Map<string, Promise<ITaskSummary | undefined>>();
 
     public constructor(private readonly ports: IDebugTaskRunnerPorts) {}
 
@@ -247,15 +253,21 @@ export class DebugTaskRunner implements IDisposable {
         // As upstream, the task starts a tick later: the listeners of the warning below are in place by then.
         // A run with a cancelled input has no summary (upstream: `null`).
         const taskDonePromise = Promise.resolve().then((): Promise<ITaskSummary | null | undefined> => {
+            let taskPromise = this.pendingRuns.get(taskKey);
             if (isRunning(tasks.getActiveTasks())) {
                 didAcquireInput.fire();
-                // A task at work is waited for; a watcher between its cycles is ready.
-                if (!isRunning(tasks.getBusyTasks())) return Promise.resolve(null);
-                taskStarted = true;
-                return inactivePromise;
+                taskStarted = isRunning(tasks.getBusyTasks());
+                if (taskPromise === undefined) {
+                    // A task at work is waited for; a watcher between its cycles is ready.
+                    return taskStarted ? inactivePromise : Promise.resolve(null);
+                }
             }
 
-            const taskPromise = tasks.run(task);
+            if (taskPromise === undefined) {
+                taskPromise = tasks.run(task);
+                this.pendingRuns.set(taskKey, taskPromise);
+                store.add(toDisposable(() => this.pendingRuns.delete(taskKey)));
+            }
             return task.isBackground ? inactivePromise : taskPromise;
         });
 

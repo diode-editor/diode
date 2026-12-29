@@ -524,6 +524,45 @@ describe("DebugTaskRunner", () => {
         });
     });
 
+    describe("a task shared by configurations started together", () => {
+        beforeEach(() => {
+            autoEnd = "pending";
+        });
+
+        it("a watcher before its first cycle is run once and waited for by both", async () => {
+            tasks = [makeTask({ label: "watch", isBackground: true })];
+            const first = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            const early = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await settle(0);
+            active = [...tasks];
+            const late = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            expect([await settled(first), await settled(early), await settled(late)]).toEqual([false, false, false]);
+
+            events.fire({ kind: "active", task: tasks[0], terminalId: 1 });
+            events.fire({ kind: "inactive", task: tasks[0], terminalId: 1 });
+
+            const success = TaskRunResult.Success;
+            expect(await Promise.all([first, early, late])).toEqual([success, success, success]);
+            expect(ran).toEqual(["watch"]);
+            // The run is over: between cycles the watcher is ready.
+            expect(await runner.runTaskAndCheckErrors(TASK_FOLDER, "watch")).toBe(TaskRunResult.Success);
+        });
+
+        it("a build that fails fails for both, by its exit code", async () => {
+            const first = runner.runTask(TASK_FOLDER, "build");
+            await settle(0);
+            active = [...tasks];
+            busy = [...tasks];
+            const second = runner.runTask(TASK_FOLDER, "build");
+            await settle(0);
+
+            end(tasks[0], 2);
+
+            expect(await Promise.all([first, second])).toEqual([{ exitCode: 2 }, { exitCode: 2 }]);
+            expect(ran).toEqual(["build"]);
+        });
+    });
+
     describe("a task that never gets to work", () => {
         const notTracked = (id: string): string =>
             `The task '${id}' has not exited and doesn't have a 'problemMatcher' defined. Make sure to define a problem matcher for watch tasks.`;
