@@ -21,7 +21,7 @@ import type {
 } from "../../../browser/parts/quickinput/quickInputService.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 import type { IEditorService } from "../../editor/common/editorService.ts";
-import { VariableError } from "../common/configurationResolver.ts";
+import { type VariableAnswers, VariableError } from "../common/configurationResolver.ts";
 
 import { ConfigurationResolverService } from "./configurationResolverService.ts";
 
@@ -243,6 +243,48 @@ describe("ConfigurationResolverService — commands", () => {
             "command 'nope' not found",
         );
         await expect(h.service.resolveWithInteraction(undefined, "${command}")).rejects.toThrow("command '' not found");
+    });
+});
+
+describe("ConfigurationResolverService — answers shared by several resolutions", () => {
+    const resolve = (h: ReturnType<typeof harness>, config: string, answers: VariableAnswers) =>
+        h.service.resolveWithInteraction(FOLDER, config, "tasks", undefined, undefined, answers);
+
+    it("a variable is resolved once, also by resolutions running side by side", async () => {
+        const h = harness();
+        const running = Promise.withResolvers<string>();
+        const pick = vi.fn(() => running.promise);
+        h.commands.register("pick", pick);
+        const answers: VariableAnswers = new Map();
+        const both = Promise.all([
+            resolve(h, "${command:pick}", answers),
+            resolve(h, "x ${command:pick} ${lineNumber}", answers),
+        ]);
+        running.resolve("42");
+        const [first, second] = await both;
+        expect(first).toStrictEqual(new Map([["command:pick", "42"]]));
+        expect(second?.get("command:pick")).toBe("42");
+        await resolve(h, "${command:pick}", answers);
+        expect(pick).toHaveBeenCalledTimes(1);
+        expect([...answers.keys()]).toStrictEqual(["command:pick", "lineNumber"]);
+        await resolve(h, "${command:pick}", new Map());
+        expect(pick).toHaveBeenCalledTimes(2);
+    });
+
+    it("a cancelled or failed one is asked again", async () => {
+        const h = harness();
+        const results: (() => unknown)[] = [
+            () => undefined,
+            () => {
+                throw new Error("no luck");
+            },
+            () => "7",
+        ];
+        h.commands.register("pick", () => results.shift()?.());
+        const answers: VariableAnswers = new Map();
+        expect(await resolve(h, "${command:pick}", answers)).toBeUndefined();
+        await expect(resolve(h, "${command:pick}", answers)).rejects.toThrow("no luck");
+        expect(await resolve(h, "${command:pick}", answers)).toStrictEqual(new Map([["command:pick", "7"]]));
     });
 });
 

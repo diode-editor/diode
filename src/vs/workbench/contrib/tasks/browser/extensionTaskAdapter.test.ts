@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
-import { buildTaskServiceHarness } from "../../../../../TestUtils/taskServiceHarness.ts";
+import { buildTaskServiceHarness, tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
 import type { IExtension } from "../../../../platform/extensions/common/iExtension.ts";
 import type { IWorkspaceContextService } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import type { IExtensionTaskEvents } from "../../../api/common/iExtensionTaskSink.ts";
@@ -110,6 +110,28 @@ describe("ExtensionTaskAdapter", () => {
         });
         await vi.waitFor(() => {
             expect(second.ended).toHaveBeenCalledTimes(1);
+        });
+        h.dispose();
+    });
+
+    it("executing a composite task (dependsOn alone): one end, after its dependencies", async () => {
+        const { h, adapter, events } = setup();
+        h.setTasksJson(
+            tasksJsonOf([
+                { label: "a", type: "shell", command: "x" },
+                { label: "all", dependsOn: "a" },
+            ]),
+        );
+        adapter.subscribe(events);
+        const execution = await adapter.execute({ id: "$core.all" });
+        expect(execution.task.execution).toBeUndefined();
+        await vi.waitFor(() => {
+            expect(h.sessions).toHaveLength(1);
+        });
+        expect(events.ended).not.toHaveBeenCalled();
+        h.sessions[0].emitExit(0);
+        await vi.waitFor(() => {
+            expect(events.ended.mock.calls.map(([{ id }]) => id)).toStrictEqual(["$core.a", "$core.all"]);
         });
         h.dispose();
     });

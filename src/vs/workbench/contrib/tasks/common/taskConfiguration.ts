@@ -3,7 +3,11 @@
 
 import { parse, type ParseError, printParseErrorCode } from "jsonc-parser";
 
-import { createTaskIdentifier, type ITaskDefinitionSchema } from "../../../api/common/taskIdentity.ts";
+import {
+    createTaskIdentifier,
+    type ITaskDefinitionSchema,
+    type ITaskIdentifier,
+} from "../../../api/common/taskIdentity.ts";
 
 import { BUILTIN_PROBLEM_MATCHERS, type IProblemMatcherLookup, parseProblemMatcher } from "./problemMatcher.ts";
 import {
@@ -22,6 +26,8 @@ import {
     type ITask,
     type ITaskConfigEntry,
     type ITaskCustomization,
+    type ITaskDependencies,
+    type ITaskDependency,
     type ITaskGroup,
     type PanelKind,
     type RevealKind,
@@ -382,7 +388,7 @@ function configuringTaskFrom(
         type,
         configures,
         config,
-        customization: customizationFrom(external, label, platform, matchers, problems),
+        customization: customizationFrom(external, label, config.source, platform, matchers, problems),
         element: external,
     };
 }
@@ -397,6 +403,7 @@ function fallbackLabel(configures: Json, schema: ITaskDefinitionSchema): string 
 function customizationFrom(
     external: Json,
     label: string | undefined,
+    source: ConfiguredTaskSource,
     platform: TaskPlatform,
     matchers: IProblemMatcherLookup,
     problems: string[],
@@ -410,14 +417,12 @@ function customizationFrom(
     );
     const presentation = { ...presentationFrom(external.presentation), ...presentationFrom(os.presentation) };
     const name = label ?? String(external.type);
-    if (external.dependsOn !== undefined) {
-        problems.push(`Warning: task '${name}': dependsOn is not supported; the task runs without its dependencies.`);
-    }
     return {
         ...(label !== undefined ? { label } : {}),
         ...(typeof external.detail === "string" ? { detail: external.detail } : {}),
         ...(typeof external.hide === "boolean" ? { hide: external.hide } : {}),
         ...groupFrom(external.group),
+        ...dependenciesFrom(external, source),
         ...(typeof external.isBackground === "boolean" ? { isBackground: external.isBackground } : {}),
         ...matchersWithOs(external, os, matchers, problems),
         presentation,
@@ -445,6 +450,8 @@ export function createCustomizedTask(contributed: ITask, configuring: IConfiguri
         ...(detail !== undefined ? { detail } : {}),
         ...(custom.hide !== undefined ? { hide: custom.hide } : {}),
         ...(group !== undefined ? { group } : {}),
+        ...(custom.dependsOn !== undefined ? { dependsOn: custom.dependsOn } : {}),
+        ...(custom.dependsOrder !== undefined ? { dependsOrder: custom.dependsOrder } : {}),
         problemMatchers: custom.problemMatchers ?? contributed.problemMatchers,
         runOptions: custom.runOptions,
         config: configuring.config,
@@ -468,14 +475,12 @@ function taskFrom(
         return undefined;
     }
     const parts = withPlatform(commandPartsFrom(external, problems), external, platform, problems);
-    if (parts.command === undefined) {
+    const dependencies = dependenciesFrom(external, config.source);
+    if (parts.command === undefined && dependencies.dependsOn === undefined) {
         problems.push(
             `Error: the task '${label}' neither specifies a command nor a dependsOn property. The task will be ignored. Its definition is:\n${json}`,
         );
         return undefined;
-    }
-    if (external.dependsOn !== undefined) {
-        problems.push(`Warning: task '${label}': dependsOn is not supported; the task runs without its dependencies.`);
     }
     // Default options are `cwd: ${workspaceFolder}` (`CommandOptions.defaults`). A task of no folder gets none: the
     // variable would fail in a multi-folder window, the task system runs it in the first folder.
@@ -498,7 +503,7 @@ function taskFrom(
         definition: { type: runtime, _key: id, id },
         command: {
             runtime,
-            name: parts.command,
+            ...(parts.command !== undefined ? { name: parts.command } : {}),
             args: parts.args ?? [],
             options,
             presentation,
@@ -507,11 +512,24 @@ function taskFrom(
         ...(typeof external.detail === "string" ? { detail: external.detail } : {}),
         ...(typeof external.hide === "boolean" ? { hide: external.hide } : {}),
         ...groupFrom(external.group),
+        ...dependencies,
         problemMatchers: problemMatchers.problemMatchers ?? [],
         hasDefinedMatchers: problemMatchers.problemMatchers !== undefined,
         runOptions: runOptionsFrom(external.runOptions, label, problems),
         config,
     };
+}
+
+/** Upstream's `TaskDependency.from` and `DependsOrder.from`: what is neither a label nor a definition is skipped. */
+function dependenciesFrom({ dependsOn, dependsOrder }: Json, source: ConfiguredTaskSource): ITaskDependencies {
+    const items: readonly unknown[] = Array.isArray(dependsOn) ? (dependsOn as readonly unknown[]) : [dependsOn];
+    const dependencies = items.filter(isTaskReference).map((task): ITaskDependency => ({ source, task }));
+    if (dependencies.length === 0) return {};
+    return { dependsOn: dependencies, ...(dependsOrder === "sequence" ? { dependsOrder } : {}) };
+}
+
+function isTaskReference(value: unknown): value is string | ITaskIdentifier {
+    return typeof value === "string" || (isObject(value) && typeof value.type === "string");
 }
 
 /** Upstream's `GroupKind.from`: an unknown kind is no group. */

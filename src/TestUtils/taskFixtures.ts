@@ -12,6 +12,7 @@ import {
     type IPresentationOptions,
     type IRunOptions,
     type ITask,
+    type ITaskDependencies,
     type ITaskGroup,
     type TaskProblemMatcher,
 } from "../vs/workbench/contrib/tasks/common/tasks.ts";
@@ -31,6 +32,7 @@ export interface ITaskFixtureOptions {
     readonly extension?: { readonly type: string; readonly extensionId: string; readonly source: string };
     readonly folder?: IWorkspaceFolder | null;
     readonly detail?: string;
+    readonly dependencies?: ITaskDependencies;
     readonly hide?: boolean;
     readonly definition?: Readonly<Record<string, unknown>>;
     readonly problemMatchers?: readonly TaskProblemMatcher[];
@@ -78,6 +80,7 @@ export function makeTask(options: ITaskFixtureOptions = {}): ITask {
         isBackground: options.isBackground ?? false,
         ...(options.detail !== undefined ? { detail: options.detail } : {}),
         ...(options.hide !== undefined ? { hide: options.hide } : {}),
+        ...options.dependencies,
         ...(options.group !== undefined ? { group: options.group } : {}),
         problemMatchers: options.problemMatchers ?? [],
         hasDefinedMatchers: options.problemMatchers !== undefined,
