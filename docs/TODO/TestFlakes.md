@@ -104,7 +104,10 @@
 - [ ] `e2e/sea-extensions.test.ts`, «env.appRoot holds rg at VS Code's path…» (только Windows): `waitFor timed out
   after 20000ms`, на кадре только строка меню — workbench не отрисовался за 20 с. Run 49649925337 (PR #1424, дифф —
   активация `onFileSystem:` при открытии): обе попытки; предыдущий прогон того же кода (разница — комментарий) на
-  Windows зелёный.
+  Windows зелёный. Ещё раз — run 52512630051 (PR #1591, дифф — прогресс «Building...» в статус-баре): все
+  повторы в обоих проходах.
+- [ ] `extensionsSearchFocus.scenario.ts`, «extensions-search-focus» (только Windows): `waitUntil(screen text predicate)
+  timed out after 10000ms`, на кадре открытая страница расширения. Run 52512630051 (PR #1591), второй проход зелёный.
 - [ ] `kotlin.scenario.ts`, «kotlin» (только Linux): `waitUntil(screen text predicate) timed out after 180000ms` —
   за 180 с отладчик Kotlin (JVM) не встал на точку останова (`PAUSED ON BREAKPOINT`), hover, completion и F12 до
   этого прошли. Run 49088634562 (PR #1396, дифф — подсветка совпадений в completion): обе попытки e2e; на `main` так же —

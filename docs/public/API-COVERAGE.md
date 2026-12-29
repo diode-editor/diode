@@ -219,7 +219,9 @@ Problem matchers run for all tasks: the built-in ones (`$msCompile`,
 the task output into Problems. For a background task (a watcher) the `background` part of its matcher
 (`activeOnStart`, `beginsPattern`, `endsPattern`, also under the deprecated `watching`; `$tsc-watch`
 has one) cuts the output into cycles: Problems follow the last cycle. A background task whose matchers
-have no `background` part gets no problems, only a message in the `Tasks` log. A debug session whose
+have no `background` part gets no problems, only a message in the `Tasks` log. While a task of the `build`
+group with a problem matcher is at work (a watcher: during a cycle), the status bar shows "Building...";
+a click on it is Show Running Tasks. A debug session whose
 `preLaunchTask` is a watcher starts at the end of the watcher's cycle, at once if it is already running
 between cycles; a watcher whose matchers have no `background` part is an error after 5 seconds, with
 Debug Anyway / Configure Task / Cancel, as in VS Code. `dependsOn` and `dependsOrder` of `tasks.json`

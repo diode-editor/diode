@@ -1,6 +1,7 @@
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import { type ProgressService, ProgressServiceDIToken } from "../../../../platform/progress/common/progressService.ts";
 import {
     type IProductIconService,
     NERD_FONT_ICONS,
@@ -11,6 +12,7 @@ import {
     type StatusBarService,
     StatusBarServiceDIToken,
 } from "../../../services/statusbar/common/statusBarService.ts";
+import type { ITask } from "../common/tasks.ts";
 
 import { type TaskService, TaskServiceDIToken } from "./taskService.ts";
 
@@ -19,21 +21,35 @@ export const TaskStatusBarContributionDIToken = token<TaskStatusBarContribution>
 /** The id under which the status bar menu hides the entry. */
 export const RUNNING_TASKS_STATUS_ID = "status.runningTasks";
 
-/** Upstream's "Building..." progress relies on a build group with matchers; we have none, so no progress either. */
+const SHOW_TASKS_COMMAND_ID = "workbench.action.tasks.showTasks";
+
+/** Upstream shows the progress of these only: without a matcher nothing tells what a build has come to. */
+function isMatchedBuild(task: ITask): boolean {
+    return task.group?.id === "build" && task.problemMatchers.length > 0;
+}
+
+/**
+ * The count of running tasks and the "Building..." progress. Upstream counts Active and Inactive events; the task
+ * system keeps the open cycles itself, so the progress asks it which tasks are busy.
+ */
 export class TaskStatusBarContribution extends Disposable {
     public static dependencies = [
         StatusBarServiceDIToken,
         TaskServiceDIToken,
         CommandRegistryDIToken,
+        ProgressServiceDIToken,
         ProductIconServiceDIToken,
     ] as const;
 
     private handle: IStatusBarEntryHandle | null = null;
+    /** Ends the shown "Building..." progress. */
+    private endBuilding: (() => void) | null = null;
 
     public constructor(
         private readonly statusBar: StatusBarService,
         private readonly tasks: TaskService,
         private readonly commands: CommandRegistry,
+        private readonly progress: ProgressService,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {
         super();
@@ -47,13 +63,33 @@ export class TaskStatusBarContribution extends Disposable {
             tasks.onDidStateChange((event) => {
                 // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent: update is idempotent, "changed" trims extra ones
                 if (event.kind === "changed") this.update();
+                this.updateBuilding();
             }),
         );
         this.register({
             dispose: () => {
                 this.handle?.dispose();
+                this.endBuilding?.();
             },
         });
+    }
+
+    private updateBuilding(): void {
+        const building = this.tasks.getBusyTasks().some(isMatchedBuild);
+        if (!building) {
+            this.endBuilding?.();
+            this.endBuilding = null;
+            return;
+        }
+        if (this.endBuilding !== null) return;
+        void this.progress.withProgress(
+            // Stryker disable next-line StringLiteral: equivalent for the location: the service takes all but "view" for the window; the title and the command are checked by tests
+            { location: "window", title: "Building...", command: SHOW_TASKS_COMMAND_ID },
+            () =>
+                new Promise<void>((resolve) => {
+                    this.endBuilding = resolve;
+                }),
+        );
     }
 
     private update(): void {
@@ -76,7 +112,7 @@ export class TaskStatusBarContribution extends Disposable {
             // Next to Problems, as upstream (`location: status.problems, priority 50`).
             priority: 50,
             onClick: () => {
-                void this.commands.execute("workbench.action.tasks.showTasks");
+                void this.commands.execute(SHOW_TASKS_COMMAND_ID);
             },
         });
     }

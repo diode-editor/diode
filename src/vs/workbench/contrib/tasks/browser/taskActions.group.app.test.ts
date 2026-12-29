@@ -1,8 +1,12 @@
-// Run Build Task over the whole workbench: the keys, the picker and the task's terminal on the frame.
+// Run Build Task over the whole workbench: the keys, the picker, the task's terminal and "Building..." on the frame.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { builtinExtension } from "../../../../../TestUtils/extensionManifests.ts";
+import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { openTasksWorkbench } from "../../../../../TestUtils/tasksWorkbench.ts";
+
+import { TaskServiceDIToken } from "./taskService.ts";
 
 describe.skipIf(process.platform === "win32")("Run Build Task in the workbench", () => {
     let h: Awaited<ReturnType<typeof openTasksWorkbench>>;
@@ -82,5 +86,54 @@ describe.skipIf(process.platform === "win32")("Run Build Task in the workbench",
         await vi.waitFor(() => {
             expect(h.screen()).toMatch(/"label": "task-24"[^]*"isDefault": true/u);
         });
+    });
+
+    it("a build watched by $tsc-watch: Building... during a cycle, a click shows the task's terminal", async () => {
+        await boot({
+            label: "watch",
+            type: "shell",
+            command: "sh watch.sh",
+            isBackground: true,
+            problemMatcher: "$tsc-watch",
+            presentation: { reveal: "never" },
+            group: { kind: "build", isDefault: true },
+        });
+        // The lines of `tsc --watch`; the cycle ends once the file appears.
+        h.workspace.writeFile(
+            "watch.sh",
+            `echo '10:00:00 AM - Starting compilation in watch mode...'
+while [ ! -e compiled ]; do sleep 0.05; done
+echo '10:00:05 AM - Found 0 errors. Watching for file changes.'
+exec sleep 60
+`,
+        );
+        const tasks = h.container.get(TaskServiceDIToken);
+        tasks.registerProblemMatchers([builtinExtension("diode-lsp-typescript")], () => {
+            expect.unreachable();
+        });
+
+        const statusBar = (): string => h.screen().split("\n")[39];
+        h.testApp.sendKey("Ctrl+K");
+        h.testApp.sendKey("Alt+B");
+        await vi.waitFor(
+            () => {
+                expect(statusBar()).toContain("Building...");
+            },
+            { timeout: 5000 },
+        );
+        expect(h.screen()).not.toContain("Executing task");
+        simulateClick(h.testApp, statusBar().indexOf("Building..."), 39);
+        await vi.waitFor(() => {
+            expect(h.screen()).toContain("Executing task: sh watch.sh");
+        });
+
+        h.workspace.writeFile("compiled", "");
+        await vi.waitFor(
+            () => {
+                expect(statusBar()).not.toContain("Building...");
+            },
+            { timeout: 5000 },
+        );
+        expect(tasks.getActiveTasks()).toHaveLength(1);
     });
 });

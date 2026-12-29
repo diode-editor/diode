@@ -222,7 +222,12 @@ terminate,showTasks,configureTaskRunner,configureDefaultBuildTask,configureDefau
   `taskRunning`, Configure Tasks..., Configure Default Build Task...).
   Команда кончается запуском, а не задачей.
 - **Статус-бар** (`browser/taskStatusBarContribution.ts`): `$(tools) N` бегущих, id
-  `status.runningTasks`, клик — Show Running Tasks; подсказок у записей статус-бара нет.
+  `status.runningTasks`, клик — Show Running Tasks; подсказок у записей статус-бара нет. Там же прогресс
+  «Building...» (#1530) — `ProgressService` с местом `window` и `command` (клик — Show Running Tasks): виден, пока
+  среди `getBusyTasks()` есть задача группы `build` хотя бы с одним матчером — фоновая на время цикла, обычная от
+  старта до выхода. **Отступление:** эталон считает события Active/Inactive и на Terminated обнуляет счётчик, то
+  есть закрытие одной из двух сборок гасит прогресс; у нас он живёт до конца последней. Из нескольких прогрессов
+  окна виден последний начатый, как у эталона: долгая сборка не заслоняет то, что началось во время неё.
 - **Настройки** — узел `workbench/common/configuration/tasksConfiguration.ts` (центрально, как
   остальные узлы фич — см. [таблицу долга](../../TODO/VscodeStructureFollowUps.md#где-канон-состав-фичи-ещё-не-выполнен)).
 

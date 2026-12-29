@@ -6,12 +6,12 @@ import { EmbeddedTerminalSession } from "../vs/workbench/contrib/terminal/node/e
 
 import { createAppTestHarness, type IAppHarness } from "./AppTestHarness.ts";
 import { tasksJsonOf } from "./taskServiceHarness.ts";
-import { createTempWorkspace } from "./TempWorkspace.ts";
+import { createTempWorkspace, type ITempWorkspace } from "./TempWorkspace.ts";
 
 /** The whole workbench over a folder with these tasks in tasks.json; they run for real, in `/bin/sh`. */
 export async function openTasksWorkbench(
     tasks: readonly Record<string, unknown>[],
-): Promise<IAppHarness & { screen(): string }> {
+): Promise<IAppHarness & { readonly workspace: ITempWorkspace; screen(): string }> {
     const files = { ".diode/tasks.json": tasksJsonOf(tasks, 4) };
     const ws = createTempWorkspace({ prefix: "diode-tasks-", files });
     const h = createAppTestHarness({
@@ -25,6 +25,7 @@ export async function openTasksWorkbench(
     await h.workbench.activate();
     return {
         ...h,
+        workspace: ws,
         screen: () => {
             h.testApp.render();
             return h.testApp.backend.screenToString();

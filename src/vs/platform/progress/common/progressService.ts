@@ -26,13 +26,16 @@ const MIN_VISIBLE_MS = 500;
  */
 export type IProgressOptions =
     | { readonly location: "view"; readonly viewId: string; readonly title: string; readonly passive?: boolean }
-    | { readonly location: "window"; readonly title: string };
+    /** `command` runs on a click on the status bar entry, as upstream. */
+    | { readonly location: "window"; readonly title: string; readonly command?: string };
 
 export interface IProgressFrame {
     readonly spinner: string;
     readonly title: string;
     /** The last {@link IProgress.report}ed percent; unset: indeterminate. */
     readonly percent?: number;
+    /** What a click on the window entry runs. */
+    readonly command?: string;
 }
 
 /**
@@ -72,6 +75,7 @@ class ProgressEntry {
         public readonly scope: string | null,
         public readonly title: string,
         public readonly passive: boolean,
+        public readonly command?: string,
     ) {}
 }
 
@@ -168,12 +172,10 @@ export class ProgressService extends Disposable {
         return SPINNER_FRAMES[this.frame];
     }
 
-    /** The earliest visible entry. */
+    /** The latest visible entry, as upstream: a long build doesn't hide what started during it. */
     public windowProgress(): IProgressFrame | null {
-        for (const entry of this.entries) {
-            if (entry.visible && entry.scope === null) return this.frameOf(entry);
-        }
-        return null;
+        const entry = [...this.entries].findLast(({ visible, scope }) => visible && scope === null);
+        return entry === undefined ? null : this.frameOf(entry);
     }
 
     public override dispose(): void {
@@ -188,7 +190,7 @@ export class ProgressService extends Disposable {
         const entry =
             options.location === "view"
                 ? new ProgressEntry(options.viewId, options.title, options.passive === true)
-                : new ProgressEntry(null, options.title, false);
+                : new ProgressEntry(null, options.title, false, options.command);
         entry.delayTimer = setTimeout(() => {
             entry.delayTimer = undefined;
             entry.visible = true;
@@ -227,7 +229,7 @@ export class ProgressService extends Disposable {
     }
 
     private frameOf(entry: ProgressEntry): IProgressFrame {
-        return { spinner: this.spinner(), title: entry.title, percent: entry.percent };
+        return { spinner: this.spinner(), title: entry.title, percent: entry.percent, command: entry.command };
     }
 
     private startTicker(): void {

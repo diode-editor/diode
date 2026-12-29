@@ -1,20 +1,30 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { findTextCell } from "../helpers/frame.ts";
 
 import { defineScenario, palette } from "./framework.ts";
 
 // A background task with a background problem matcher: a watcher script checks main.txt on every change and prints a
-// cycle — begin, errors, end. Problems follow the cycles while the task keeps running.
+// cycle — begin, errors, end. Problems follow the cycles while the task keeps running. The task is of the build group:
+// "Building..." is on the status bar during a cycle, a click on it shows the task's terminal.
 
 const sampleDir = mkdtempSync(join(tmpdir(), "diode-background-task-"));
 const mainFile = join(sampleDir, "main.txt");
+const slowFile = join(sampleDir, "slow");
 
-/** Reports each line with "TODO"; polling keeps the script the same on every file system. */
+/** Reports each line with "TODO"; a cycle lasts while `slow` exists; polling keeps the script the same on every file system. */
 const WATCHER = `
-const { readFileSync } = require("node:fs");
+const { existsSync, readFileSync } = require("node:fs");
 let last;
+let checking = false;
 setInterval(() => {
+    if (checking) {
+        if (existsSync("slow")) return;
+        checking = false;
+        console.log("check finished");
+    }
     const text = readFileSync("main.txt", "utf8");
     if (text === last) return;
     last = text;
@@ -22,7 +32,7 @@ setInterval(() => {
     text.split("\\n").forEach((line, i) => {
         if (line.includes("TODO")) console.log("main.txt:" + (i + 1) + ": error: unfinished line");
     });
-    console.log("check finished");
+    checking = true;
 }, 100);
 `;
 
@@ -34,6 +44,7 @@ const TASKS_JSON = {
             type: "shell",
             command: `"${process.execPath}" watcher.cjs`,
             isBackground: true,
+            group: "build",
             presentation: { reveal: "never", revealProblems: "onProblem" },
             problemMatcher: {
                 owner: "watcher",
@@ -48,7 +59,7 @@ const TASKS_JSON = {
 
 export default defineScenario({
     name: "background-task",
-    title: "A background task's problem matcher: Problems follow the watcher's cycles while the task keeps running",
+    title: "A background task's problem matcher: Problems and Building... follow the watcher's cycles while the task runs",
     open: [sampleDir],
     cols: 120,
     rows: 30,
@@ -78,5 +89,18 @@ export default defineScenario({
         writeFileSync(mainFile, "TODO first\nsecond\n");
         await editor.waitForText((t) => t.includes("unfinished line"));
         await editor.capture("error-is-back");
+
+        writeFileSync(slowFile, "");
+        writeFileSync(mainFile, "first\nsecond\n");
+        const frame = await editor.waitForText((t) => t.includes("Building..."));
+        await editor.capture("building");
+        const at = findTextCell(frame, "Building...");
+        if (at === null) throw new Error("Building... is not on the frame");
+        await editor.click(at.x, at.y);
+        await editor.waitForText((t) => t.includes("check started"));
+        await editor.capture("building-clicked");
+        rmSync(slowFile);
+        await editor.waitForText((t) => !t.includes("Building..."));
+        await editor.capture("built");
     },
 });
