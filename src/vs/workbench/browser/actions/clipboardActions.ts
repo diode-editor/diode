@@ -24,7 +24,7 @@ function isEmptySelectionClipboardEnabled(accessor: ServiceAccessor): boolean {
         );
 }
 
-/** `sourceRanges` are of the active editor, which hears about the copy while they still hold. */
+/** `sourceRanges` are of the active editor (a diff has none), which hears about the copy while they still hold. */
 async function writeCopy(
     accessor: ServiceAccessor,
     { text, isFromEmptySelection, sourceRanges }: ITextToCopy,
@@ -47,11 +47,14 @@ export const clipboardCopyAction: CommandAction = {
         { menuId: MenuId.MenubarEditMenu, group: "2_clipboard", order: 20 },
     ],
     async run(accessor) {
-        // Via the pane, not viewState: the diff drops the placeholder lines of collapsed regions.
-        const editorService = accessor.get(EditorServiceDIToken);
+        // The pane, not the editor: works on the read-only side of a diff too.
+        const pane = accessor.get(EditorServiceDIToken).getActivePane();
+        if (!pane?.viewState) return;
+        const { viewState } = pane;
         let text: string;
         try {
-            text = joinSelectedTexts(editorService.getActivePane()?.getSelectedTexts() ?? []);
+            // Not of viewState: the diff drops the placeholder lines of collapsed regions.
+            text = joinSelectedTexts(pane.getSelectedTexts());
         } catch (error) {
             // Select All on a 2 GB document on disk: the text is refused up front (docs/arch/Editor.md).
             if (!(error instanceof RangeError)) throw error;
@@ -60,16 +63,14 @@ export const clipboardCopyAction: CommandAction = {
                 .show({ severity: "warn", message: COPY_TOO_LARGE_MESSAGE, modal: false, items: [] });
             return;
         }
-        // viewState, not the pane: works on the read-only side of a diff too.
-        const viewState = editorService.getActiveViewState();
         if (text !== "") {
-            const sourceRanges = (viewState?.selections ?? [])
+            const sourceRanges = viewState.selections
                 .filter((selection) => !isSelectionCollapsed(selection))
                 .map(selectionToRange);
             await writeCopy(accessor, { text, isFromEmptySelection: false, sourceRanges });
             return;
         }
-        if (!viewState || !isEmptySelectionClipboardEnabled(accessor)) return;
+        if (!isEmptySelectionClipboardEnabled(accessor)) return;
         // Empty cursors always carry their line with \n — the text is non-empty by construction.
         await writeCopy(accessor, viewState.getTextToCopy(true));
     },

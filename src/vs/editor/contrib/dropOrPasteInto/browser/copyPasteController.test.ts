@@ -44,6 +44,7 @@ describe("CopyPasteController", () => {
         extra: Partial<DocumentPasteEditProvider> = {},
     ): void {
         features.documentPasteEditProvider.register("*", {
+            copyMimeTypes: [],
             pasteMimeTypes: ["text/plain"],
             provideDocumentPasteEdits,
             ...extra,
@@ -350,6 +351,7 @@ describe("CopyPasteController", () => {
             const error = new Error("boom");
             registerDemo(() => Promise.reject(error));
             const { provide } = registerDemo(demo("a"));
+            register(() => Promise.resolve(null), { pasteMimeTypes: [] });
             const missing = registerDemo(() => Promise.resolve(null), {
                 copyMimeTypes: ["application/x-none"],
                 pasteMimeTypes: ["application/x-none"],
@@ -358,6 +360,11 @@ describe("CopyPasteController", () => {
             await pasted("one");
             expect(errors.mock.calls).toEqual([[error]]);
             expect(provide).toHaveBeenCalledOnce();
+            expect(provide.mock.calls[0][0].dataTransfer.map(([mimeType]) => mimeType)).toEqual([
+                "text/plain",
+                "vscode-editor-data",
+                DEMO,
+            ]);
             expect(missing.provide).not.toHaveBeenCalled();
             expect(text()).toBe("oneone\ntwo");
         });
@@ -374,7 +381,7 @@ describe("CopyPasteController", () => {
 
         it("a paste waits only for the copies its providers have a use for", async () => {
             registerDemo(() => new Promise(() => undefined), { copyMimeTypes: ["application/x-slow"] });
-            registerDemo(() => new Promise(() => undefined), { copyMimeTypes: undefined });
+            registerDemo(() => new Promise(() => undefined), { copyMimeTypes: [] });
             const { provide } = registerDemo(demo("a"));
             copy("one");
             await pasted("one");

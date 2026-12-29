@@ -296,6 +296,7 @@ describe("LanguagesNamespace — languages.prepareDocumentPaste", () => {
         const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const { languages, prepare } = setup();
         languages.registerDocumentPasteEditProvider("*", { provideDocumentPasteEdits: () => [] }, PLAIN);
+        languages.registerDocumentPasteEditProvider("*", { provideDocumentPasteEdits: () => [] }, PLAIN);
         for (const handle of [99, undefined]) expect(await prepare({ handle })).toBeNull();
         expect(await prepare({ uri: "file:///nowhere" })).toBeNull();
         expect(await prepare()).toEqual([]);
@@ -304,7 +305,7 @@ describe("LanguagesNamespace — languages.prepareDocumentPaste", () => {
         register(languages, () => {
             throw new Error("boom");
         });
-        expect(await prepare({ handle: 1 })).toBeNull();
+        expect(await prepare({ handle: 2 })).toBeNull();
         expect(errors.mock.calls.flat().join(" ")).toContain("prepareDocumentPaste failed");
     });
 });

@@ -47,7 +47,7 @@ export interface IDocumentPasteEditList {
 /** Upstream `languages.DocumentPasteEditProvider`. */
 export interface DocumentPasteEditProvider {
     /** What {@link prepareDocumentPaste} may add. */
-    readonly copyMimeTypes?: readonly string[];
+    readonly copyMimeTypes: readonly string[];
     /** Exact types or `type/*`; without a match the provider is not asked. */
     readonly pasteMimeTypes: readonly string[];
     /** On copy and cut: the items a paste of this text brings along. `null` — none. */

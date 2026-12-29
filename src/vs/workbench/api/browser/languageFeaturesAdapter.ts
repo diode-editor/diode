@@ -282,10 +282,10 @@ export class LanguageFeaturesAdapter extends Disposable {
         // Upstream `MainThreadPasteEditProvider`.
         documentPasteEdit: ({ handle, selector, copyMimeTypes, pasteMimeTypes = [], hasResolve, extensionId = "" }) =>
             this.languageFeatures.documentPasteEditProvider.register(selector, {
+                copyMimeTypes: copyMimeTypes ?? [],
                 ...(copyMimeTypes === undefined
                     ? {}
                     : {
-                          copyMimeTypes,
                           prepareDocumentPaste: (request: IDocumentPasteRequest, token: ICancellationToken) =>
                               this.bridge.prepareDocumentPaste(handle, request, token),
                       }),

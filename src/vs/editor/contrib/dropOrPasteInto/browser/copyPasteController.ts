@@ -143,10 +143,9 @@ export class CopyPasteController extends Disposable {
             CopyPasteController.currentCopy = undefined;
         });
         const prepared = options.providers.ordered(editor).flatMap((provider) => {
-            const answer = provider.prepareDocumentPaste?.(request, token);
-            if (answer === undefined) return [];
-            const data = orNull(answer, () => token.isCancellationRequested);
-            return { mimeTypes: provider.copyMimeTypes ?? [], data };
+            if (provider.prepareDocumentPaste === undefined) return [];
+            const answer = provider.prepareDocumentPaste(request, token);
+            return { mimeTypes: provider.copyMimeTypes, data: orNull(answer, () => token.isCancellationRequested) };
         });
         CopyPasteController.currentCopy = { id, prepared };
     }

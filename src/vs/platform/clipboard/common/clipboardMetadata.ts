@@ -13,20 +13,18 @@ export interface IClipboardTextMetadata {
  * changed clipboard silently invalidates it.
  */
 export class InMemoryClipboardMetadataManager {
-    private lastCopiedText = "";
-    private metadata: IClipboardTextMetadata | null = null;
+    private last: { readonly text: string; readonly metadata: IClipboardTextMetadata } | undefined;
     private readonly onDidSetEmitter = new Emitter<void>();
     /** A copy, wherever it was made: the metadata of the earlier one is gone. */
     public readonly onDidSet = this.onDidSetEmitter.event;
 
     public set(text: string, metadata: IClipboardTextMetadata): void {
-        this.lastCopiedText = toLf(text);
-        this.metadata = metadata;
+        this.last = { text: toLf(text), metadata };
         this.onDidSetEmitter.fire();
     }
 
     public get(text: string): IClipboardTextMetadata | null {
-        return this.lastCopiedText === toLf(text) ? this.metadata : null;
+        return this.last?.text === toLf(text) ? this.last.metadata : null;
     }
 }
 

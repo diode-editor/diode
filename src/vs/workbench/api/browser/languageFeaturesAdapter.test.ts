@@ -1006,7 +1006,9 @@ describe("LanguageFeaturesAdapter", () => {
         });
 
         it("prepares a copy by the handle with the token, only with copyMimeTypes", async () => {
-            expect(pasteProvider().provider).not.toHaveProperty("prepareDocumentPaste");
+            const { provider: bare } = pasteProvider();
+            expect(bare).not.toHaveProperty("prepareDocumentPaste");
+            expect(bare.copyMimeTypes).toEqual([]);
 
             const { bridge, provider } = pasteProvider({ copyMimeTypes: ["application/x-demo"] });
             expect(provider.copyMimeTypes).toEqual(["application/x-demo"]);

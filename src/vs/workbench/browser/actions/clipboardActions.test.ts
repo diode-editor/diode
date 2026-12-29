@@ -317,6 +317,20 @@ describe("the editor hears about a copy (onDidCopy)", () => {
         expect(events.map(({ event }) => event.sourceRanges)).toEqual([[createRange(1, 0, 1, 6)]]);
     });
 
+    it("on a side of a diff there is no editor to hear it: the text is copied", async () => {
+        const clipboard = memoryClipboard();
+        const { editor } = openEditor("alpha beta", clipboard);
+        editor.viewState.selections = [createSelection(0, 0, 0, 5)];
+        const accessor = new Container();
+        accessor.bind(
+            EditorServiceDIToken,
+            () => ({ getActivePane: () => editor, getActiveEditor: () => null }) as never,
+        );
+        accessor.bind(ClipboardDIToken, () => clipboard);
+        await clipboardCopyAction.run(accessor);
+        expect(await clipboard.readText()).toBe("alpha");
+    });
+
     it("cut: before the text is gone", async () => {
         const { editor, exec, events } = listen("alpha beta");
         editor.viewState.selections = [createSelection(0, 0, 0, 6)];

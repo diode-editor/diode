@@ -199,7 +199,7 @@ export interface IDocumentPasteEditRegistration {
     /** Upstream `DocumentPasteEditProvider._editsCache`: resolve gets the original until the core releases the answer. */
     readonly sessions: ProviderSessions<vscode.DocumentPasteEdit>;
     /** Upstream `_cachedPrepare`: the items of the last copy, by the ids the core has. */
-    prepared: ReadonlyMap<string, vscode.DataTransferItem>;
+    prepared: ReadonlyMap<string | undefined, vscode.DataTransferItem>;
 }
 
 export interface IInlayHintsRegistration {
@@ -1190,8 +1190,7 @@ export function createLanguagesNamespace(
             if (doc === null) return null;
             const dataTransfer = new DataTransfer(
                 p.dataTransfer.map(
-                    ([mimeType, text, id = ""]) =>
-                        [mimeType, reg.prepared.get(id) ?? new DataTransferItem(text)] as const,
+                    ([mimeType, text, id]) => [mimeType, reg.prepared.get(id) ?? new DataTransferItem(text)] as const,
                 ),
             );
             const context = { only: undefined, triggerKind: DocumentPasteTriggerKind.Automatic };

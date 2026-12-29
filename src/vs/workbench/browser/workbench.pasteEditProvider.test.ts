@@ -39,6 +39,7 @@ describe("Workbench: paste edit providers", () => {
         ws = createTempWorkspace({ prefix: "diode-paste-edits-", files: { "a.txt": "<>\n" } });
         h = createAppTestHarness({ workspaceFolder: ws.dir, openFile: ws.path("a.txt") });
         h.container.get(LanguageFeaturesServiceDIToken).documentPasteEditProvider.register("*", {
+            copyMimeTypes: [],
             pasteMimeTypes: ["text/plain"],
             provideDocumentPasteEdits: ({ dataTransfer }) =>
                 Promise.resolve({
