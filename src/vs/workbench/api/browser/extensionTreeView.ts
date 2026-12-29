@@ -137,6 +137,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     private hovered: IManagedHoverTarget | null = null;
     private hoveredNode: IExtensionTreeNode | null = null;
     /** The hovered row was redrawn: as upstream's new row element, it hovers anew on the next mouse move. */
+    // Stryker disable next-line BooleanLiteral: equivalent — with no row hovered yet there is nothing to hover anew
     private rehover = false;
     /** The root has to be (re)read the next time the section is visible. */
     private stale = true;
@@ -198,15 +199,11 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
                 node.handle,
             );
         };
-        // Capture: before the tree reports the row under it.
-        this.view.addEventListener(
-            "mousemove",
-            (event) => {
-                this.mouse = new Point(event.screenX, event.screenY);
-                if (this.rehover) this.hoverRow(this.hoveredNode);
-            },
-            { capture: true },
-        );
+        // Runs before `onHover`: the tree looks for the row in the event's default action.
+        this.tree.addEventListener("mousemove", (event) => {
+            this.mouse = new Point(event.screenX, event.screenY);
+            if (this.rehover) this.hoverRow(this.hoveredNode);
+        });
         this.tree.onHover = (node) => {
             this.hoverRow(node);
         };
@@ -255,7 +252,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         if (this.visible === visible) return;
         this.visible = visible;
         this.source.setVisible(visible);
-        if (!visible) this.hideHover();
+        this.hideHover();
         if (visible && this.stale) void this.loadRoot();
     }
 

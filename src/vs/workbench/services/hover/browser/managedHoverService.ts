@@ -162,6 +162,7 @@ export class ManagedHoverService extends Disposable {
     public leave(target: IManagedHoverTarget | null): void {
         if (target !== this.target) return;
         this.overTarget = false;
+        // Stryker disable next-line OptionalChaining: equivalent — an open popup always has its target
         if (this.isOpen() && isSticky(target?.content)) {
             this.hideLater();
             return;
