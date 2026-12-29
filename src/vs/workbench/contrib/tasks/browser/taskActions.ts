@@ -3,7 +3,7 @@ import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
-import { ProgressServiceDIToken } from "../../../../platform/progress/common/progressService.ts";
+import { type IProgressOptions, ProgressServiceDIToken } from "../../../../platform/progress/common/progressService.ts";
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
@@ -72,10 +72,11 @@ interface ITaskGroupCommand {
 
 async function runTaskGroupCommand(accessor: ServiceAccessor, command: ITaskGroupCommand): Promise<void> {
     const service = accessor.get(TaskServiceDIToken);
+    // Stryker disable next-line StringLiteral: equivalent: ProgressService tells only `view` from the rest
+    const progress: IProgressOptions = { location: "window", title: command.fetching };
     const choice = await accessor
         .get(ProgressServiceDIToken)
-        // Stryker disable next-line StringLiteral: equivalent: ProgressService tells only `view` from the rest
-        .withProgress({ location: "window", title: command.fetching }, () =>
+        .withProgress(progress, () =>
             chooseGroupTask(
                 service,
                 accessor.get(IWorkspaceContextServiceDIToken),
