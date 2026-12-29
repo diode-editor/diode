@@ -216,6 +216,17 @@ describe("TaskService — cycles and missing dependencies", () => {
         expect(h.running()).toStrictEqual([]);
     });
 
+    it("a definition without a required property names no task", async () => {
+        const h = build([{ label: "a" }, { label: "all", dependsOn: [{ type: "multi" }, "a"] }]);
+        const properties = { targets: { type: "array" } };
+        h.service.registerTaskDefinitions([{ ...NPM, taskType: "multi", required: ["targets"], properties }]);
+        await h.run("all");
+        expect(h.errors()).toStrictEqual([
+            expect.stringContaining(`Couldn't resolve dependent task '{"type":"multi"}' in workspace folder`),
+        ]);
+        expect(h.started).toStrictEqual(["run a"]);
+    });
+
     it("a task that depends on itself", async () => {
         const h = build([{ label: "a", dependsOn: "a" }]);
         const { outcome } = await h.run("a");

@@ -36,22 +36,23 @@ export class TaskTreeRun {
         // composite one may run in several copies, as upstream.
         const running = isCompositeTask(task) ? undefined : this.system.getRunning(task);
         if (running !== undefined) return running;
-        if (task.dependsOn !== undefined) return this.system.runAfter(task, () => this.prepare(task));
+        const { dependsOn } = task;
+        if (dependsOn !== undefined) return this.system.runAfter(task, () => this.prepare(task, dependsOn));
         const context = await this.host.contextOf(task);
         return context && this.system.run(task, context);
     }
 
-    private async prepare(task: ITask): Promise<ITaskRunContext | ITaskSummary> {
-        const summary = await this.runDependencies(task);
+    private async prepare(task: ITask, dependsOn: readonly ITaskDependency[]): Promise<ITaskRunContext | ITaskSummary> {
+        const summary = await this.runDependencies(task, dependsOn);
         if (summary.exitCode !== 0 || isCompositeTask(task)) return summary;
         // As upstream, a cancelled input is a success without a run.
         return (await this.host.contextOf(task)) ?? SUCCESS;
     }
 
     /** The first failure, or a success. */
-    private async runDependencies(task: ITask): Promise<ITaskSummary> {
+    private async runDependencies(task: ITask, dependsOn: readonly ITaskDependency[]): Promise<ITaskSummary> {
         const runs: Promise<ITaskSummary>[] = [];
-        for (const dependency of task.dependsOn ?? []) {
+        for (const dependency of dependsOn) {
             const resolved = await this.host.resolveDependency(dependency);
             if (resolved === undefined) {
                 this.host.report(unresolvedMessage(dependency));

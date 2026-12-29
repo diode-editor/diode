@@ -234,7 +234,7 @@ or one after another, and a failed one keeps the task from running.
 | `fetchTasks` | ✅ | tasks from the `tasks.json` of every folder and the `tasks` block of a `.code-workspace` file (including tasks an extension wrote through `getConfiguration('tasks')`) and all providers, each with its `scope`: its folder, or `TaskScope.Workspace` for the block; `{ type }` limits to providers of that type |
 | `executeTask` | ✅ | the extension's own task comes back in events as the same object; `task.saveBeforeRun` and `instancePolicy` apply |
 | `taskExecutions` | ✅ | all running tasks, including those started from the palette or by another extension |
-| `onDidStartTask`, `onDidEndTask` | ✅ | for all tasks, including those started from the palette. A `tasks.json` task made of `dependsOn` alone has no `execution` and no start event, only the end one after its dependencies |
+| `onDidStartTask`, `onDidEndTask` | ✅ | for all tasks, including those started from the palette. A `tasks.json` task made of `dependsOn` alone has no `execution` and no start event; the end one, after its dependencies, comes for a run the extension started itself |
 | `onDidStartTaskProcess` | 🟡 | the shell process pid; `-1` for a `CustomExecution` task, as in VS Code |
 | `onDidEndTaskProcess` | ✅ | the exit code; `undefined` when the task terminal was closed |
 

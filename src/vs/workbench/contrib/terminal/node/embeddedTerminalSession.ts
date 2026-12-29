@@ -126,7 +126,11 @@ export class EmbeddedTerminalSession extends XtermSurface {
     }
 
     protected onDidResize(cols: number, rows: number): void {
-        this.pty?.resize(cols, rows);
+        try {
+            this.pty?.resize(cols, rows);
+        } catch {
+            // The process has ended and its fd is closed, but the exit is not reported yet. Ignored, as upstream.
+        }
     }
 
     protected disposeProcess(): void {
