@@ -10,6 +10,7 @@ import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quic
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import type { ITask } from "../common/tasks.ts";
 
+import { configureDefaultTaskCommand, type DefaultTaskGroup } from "./configureDefaultTask.ts";
 import { configureTaskCommand } from "./configureTask.ts";
 import { chooseGroupTask } from "./taskGroups.ts";
 import { pickTaskToRun } from "./taskQuickPick.ts";
@@ -64,7 +65,7 @@ export async function runTaskCommand(accessor: ServiceAccessor, arg?: unknown): 
 }
 
 interface ITaskGroupCommand {
-    readonly groupId: string;
+    readonly groupId: DefaultTaskGroup;
     readonly fetching: string;
     readonly select: string;
     readonly notFoundConfigure: string;
@@ -90,7 +91,7 @@ async function runTaskGroupCommand(accessor: ServiceAccessor, command: ITaskGrou
     }
     const entry = await service.pickTask(choice.pickFrom, command.select, { label: command.notFoundConfigure });
     if (entry === undefined) return;
-    if (entry.task === undefined) await configureTaskCommand(accessor);
+    if (entry.task === undefined) await configureDefaultTaskCommand(accessor, command.groupId);
     else runInBackground(service, entry.task);
 }
 
@@ -256,6 +257,30 @@ export const configureTaskAction: CommandAction = {
     },
 };
 
+export const configureDefaultBuildTaskAction: CommandAction = {
+    id: "workbench.action.tasks.configureDefaultBuildTask",
+    title: "Tasks: Configure Default Build Task",
+    menus: [
+        {
+            menuId: MenuId.MenubarTerminalMenu,
+            group: TERMINAL_MENU_CONFIGURE_GROUP,
+            order: 2,
+            title: "Configure Default Build Task...",
+        },
+    ],
+    run(accessor) {
+        return configureDefaultTaskCommand(accessor, "build");
+    },
+};
+
+export const configureDefaultTestTaskAction: CommandAction = {
+    id: "workbench.action.tasks.configureDefaultTestTask",
+    title: "Tasks: Configure Default Test Task",
+    run(accessor) {
+        return configureDefaultTaskCommand(accessor, "test");
+    },
+};
+
 export const TASKS_ACTIONS: readonly CommandAction[] = [
     runTaskAction,
     runBuildTaskAction,
@@ -265,4 +290,6 @@ export const TASKS_ACTIONS: readonly CommandAction[] = [
     terminateTaskAction,
     showTasksAction,
     configureTaskAction,
+    configureDefaultBuildTaskAction,
+    configureDefaultTestTaskAction,
 ];

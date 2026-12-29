@@ -77,10 +77,10 @@ describe("Configure Task — picker", () => {
         expect(h.lastPickLabels()).toStrictEqual([]);
         expect(h.openUri.mock.calls[0][0].fsPath).toBe("/ws/.diode/tasks.json");
         expect(h.opened()?.goToPosition).toHaveBeenCalledWith(3, 8);
-        expect(h.opened()?.revealRange).toHaveBeenCalledWith({
-            start: { line: 3, character: 8 },
-            end: { line: 3, character: 40 },
-        });
+        expect(h.opened()?.viewState.revealRangeByType).toHaveBeenCalledWith(
+            { start: { line: 3, character: 8 }, end: { line: 3, character: 40 } },
+            "centerIfOutsideViewport",
+        );
         expect(h.writeFile).not.toHaveBeenCalled();
         h.dispose();
     });

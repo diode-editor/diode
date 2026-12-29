@@ -573,7 +573,8 @@
             "workbench.action.tasks.terminate"
         ],
         "7_configure": [
-            "workbench.action.tasks.configureTaskRunner"
+            "workbench.action.tasks.configureTaskRunner",
+            "workbench.action.tasks.configureDefaultBuildTask"
         ]
     },
     "MenubarViewMenu": {

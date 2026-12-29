@@ -35,7 +35,11 @@ function formattingOf(
     text: string,
     indentation: ITasksJsonIndentation,
 ): Required<Pick<FormattingOptions, "insertSpaces" | "tabSize" | "eol">> {
-    return { ...indentation, eol: text.includes("\r\n") ? "\r\n" : "\n" };
+    return { ...indentation, eol: eolOf(text) };
+}
+
+function eolOf(text: string): string {
+    return text.includes("\r\n") ? "\r\n" : "\n";
 }
 
 function parseObject(text: string): Json | undefined {
@@ -109,6 +113,24 @@ export function appendTaskEntry(
     return { text: insertLastElement(next, tasks, children, entry, options.formattingOptions), index: children.length };
 }
 
+/**
+ * Only `group` of the entry changes (upstream rewrites the whole entry). The value is on one line, so it fits an entry
+ * of any layout. No such entry: the text as is.
+ */
+export function setTaskEntryGroup(text: string, config: ITaskConfigEntry, group: ITaskGroup): string {
+    const entry = findTasksNode(text, entryPath(config));
+    const last = entry?.children?.at(-1);
+    if (entry === undefined || last === undefined) return text;
+    const value = JSON.stringify(groupToJson(group), undefined, 1).replace(/\n */gu, " ");
+    const old = findNodeAtLocation(entry, ["group"]);
+    if (old !== undefined) return text.slice(0, old.offset) + value + text.slice(old.offset + old.length);
+    const close = entry.offset + entry.length - 1;
+    const isOneLine = !text.slice(entry.offset, close).includes("\n");
+    const separator = isOneLine ? " " : eolOf(text) + lineIndentAt(text, last.offset);
+    const added = `${separator}"group": ${value}`;
+    return insertAfterLast(text, last, close, added) + text.slice(trimmedEnd(text, close));
+}
+
 /** Empty text gives `undefined`. */
 function findTasksNode(text: string, path: JSONPath): Node | undefined {
     // The parse is tolerant itself: trailing commas are an error in `errors`, the tree is built anyway.
@@ -141,8 +163,7 @@ function insertLastElement(
     const close = array.offset + array.length - 1;
     // Whitespace and newlines before `]` are dropped: the element goes after the last non-whitespace
     // (a comma, a comment or `[`).
-    let insertAt = close;
-    while (/\s/u.test(text.charAt(insertAt - 1))) insertAt--;
+    const insertAt = trimmedEnd(text, close);
     const elementAt = (indent: string): string => {
         const body = JSON.stringify(entry, undefined, unit)
             .split("\n")
@@ -157,9 +178,18 @@ function insertLastElement(
     const lastIndent = lineIndentAt(text, last.offset);
     const ownLine = lineStartOf(text, last.offset) + lastIndent.length === last.offset;
     const element = elementAt(ownLine ? lastIndent : arrayStepIndent);
+    return insertAfterLast(text, last, close, element) + text.slice(close);
+}
+
+/** The text up to `close` with `added` after the last child and its comments, without the whitespace before `close`. */
+function insertAfterLast(text: string, last: Node, close: number, added: string): string {
     const lastEnd = last.offset + last.length;
     const comma = hasComma(text, lastEnd, close) ? "" : ",";
-    return text.slice(0, lastEnd) + comma + text.slice(lastEnd, insertAt) + element + text.slice(close);
+    return text.slice(0, lastEnd) + comma + text.slice(lastEnd, trimmedEnd(text, close)) + added;
+}
+
+function trimmedEnd(text: string, end: number): number {
+    return text.slice(0, end).trimEnd().length;
 }
 
 /** There is never a colon there, so any separator in this range is a comma. */
@@ -185,11 +215,14 @@ export function applyTaskTemplate(text: string, template: string, indentation: I
     return next;
 }
 
+function entryPath({ source, index }: ITaskConfigEntry): JSONPath {
+    return source.kind === "workspaceFile" ? ["tasks", "tasks", index] : ["tasks", index];
+}
+
 export function taskEntryRange(
     text: string,
-    { source, index }: ITaskConfigEntry,
+    config: ITaskConfigEntry,
 ): { readonly start: number; readonly end: number } | undefined {
-    const list = source.kind === "workspaceFile" ? ["tasks", "tasks"] : ["tasks"];
-    const node = findTasksNode(text, [...list, index]);
+    const node = findTasksNode(text, entryPath(config));
     return node === undefined ? undefined : { start: node.offset, end: node.offset + node.length };
 }

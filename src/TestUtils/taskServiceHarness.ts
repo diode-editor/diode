@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
 import { Uri } from "../vs/base/common/uri.ts";
+import type { IRange } from "../vs/editor/common/core/iRange.ts";
 import { CommandRegistry } from "../vs/platform/commands/common/commandRegistry.ts";
 import { IConfigurationServiceDIToken } from "../vs/platform/configuration/common/iConfigurationServiceDIToken.ts";
 import { ContextKeyService } from "../vs/platform/contextkey/common/contextKeyService.ts";
@@ -67,7 +68,7 @@ export interface ITaskServiceHarnessOptions {
 export interface IFakeOpenedEditor {
     readonly uri: Uri;
     readonly goToPosition: ReturnType<typeof vi.fn<(line: number, column?: number) => void>>;
-    readonly revealRange: ReturnType<typeof vi.fn<(range: unknown) => void>>;
+    readonly viewState: { readonly revealRangeByType: ReturnType<typeof vi.fn<(range: IRange, type: string) => void>> };
 }
 
 export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}) {
@@ -137,7 +138,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
     let openFails = false;
     const openUri = vi.fn((uri: Uri) => {
         // Failed to open — the previous editor stays active (as when a resource provider fails).
-        if (!openFails) opened = { uri, goToPosition: vi.fn(), revealRange: vi.fn() };
+        if (!openFails) opened = { uri, goToPosition: vi.fn(), viewState: { revealRangeByType: vi.fn() } };
         return Promise.resolve();
     });
     let openModel: { isModified: boolean; revertToDisk: ReturnType<typeof vi.fn> } | null = null;
@@ -295,6 +296,6 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
     };
 }
 
-export function tasksJsonOf(tasks: readonly Record<string, unknown>[]): string {
-    return JSON.stringify({ version: "2.0.0", tasks });
+export function tasksJsonOf(tasks: readonly Record<string, unknown>[], indent?: number): string {
+    return JSON.stringify({ version: "2.0.0", tasks }, undefined, indent);
 }
