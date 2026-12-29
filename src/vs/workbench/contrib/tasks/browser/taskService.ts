@@ -562,10 +562,10 @@ export class TaskService extends Disposable {
                 task.runOptions.reevaluateOnRerun ? new Map<string, VariableAnswers>() : answers,
             );
             // The end is not awaited; a dependency may still fail to start.
-            result?.promise.catch((error: unknown) => {
+            if (result === undefined) return;
+            this.handleExecuteResult(result).catch((error: unknown) => {
                 this.handleError(error);
             });
-            if (result?.kind === "active") this.handleInstancePolicy(result.task);
         } catch (error) {
             this.handleError(error);
         }
@@ -575,11 +575,7 @@ export class TaskService extends Disposable {
     private async runTree(task: ITask, answers: TaskRunAnswers): Promise<ITaskExecuteResult | undefined> {
         const run = new TaskTreeRun(this.system, {
             resolveDependency: (dependency) => this.resolveDependency(dependency),
-            // A running task asks for no inputs: its instancePolicy decides (upstream checks before acquiring input).
-            contextOf: (candidate) =>
-                this.system.isActive(candidate)
-                    ? Promise.resolve(this.contextWith(candidate, new Map()))
-                    : this.acquireInput(candidate, answers),
+            contextOf: (candidate) => this.acquireInput(candidate, answers),
             report: (message) => {
                 this.logger.error(message);
                 this.showOutput();

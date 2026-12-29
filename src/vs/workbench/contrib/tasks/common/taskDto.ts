@@ -195,14 +195,16 @@ function scopeToWire(task: ITask): WireTaskScope {
     return task.source.scope === "global" ? SCOPE_GLOBAL : SCOPE_WORKSPACE;
 }
 
-function executionToWire(command: ICommandConfiguration): WireTaskExecutionKind {
+function executionToWire(command: ICommandConfiguration): WireTaskExecutionKind | undefined {
     if (command.runtime === "custom") return { customExecution: "customExecution" };
+    const name = command.name;
+    // A composite task. Upstream sends an execution without a command, which the extension host reads as none.
+    if (name === undefined) return undefined;
     const options = command.options;
     const common = {
         ...(options?.cwd !== undefined ? { cwd: options.cwd } : {}),
         ...(options?.env !== undefined ? { env: options.env } : {}),
     };
-    const name = command.name ?? "";
     const args = command.args ?? [];
     if (command.runtime === "process") {
         return {
@@ -236,8 +238,7 @@ export function taskToWire(task: ITask): IWireTask {
     return {
         id: task._id,
         name: task.name,
-        // Upstream sends an execution without a command, which the extension host reads as none.
-        execution: isCompositeTask(task) ? undefined : executionToWire(task.command),
+        execution: executionToWire(task.command),
         definition: definition as IWireTaskDefinition,
         isBackground: task.isBackground,
         source: {

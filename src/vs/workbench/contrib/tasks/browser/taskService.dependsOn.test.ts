@@ -6,6 +6,7 @@ import { makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import {
     buildTaskServiceHarness,
     type ITaskServiceHarnessOptions,
+    tasksJsonOf,
 } from "../../../../../TestUtils/taskServiceHarness.ts";
 import { describeTaskEvent } from "../../../../../TestUtils/terminalTaskSystemHarness.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
@@ -366,15 +367,12 @@ describe("TaskService — where a dependency is looked up", () => {
 
     it("an entry that customizes a provider task, by its label and by the definition: with its options and dependencies", async () => {
         const entry = { label: "Lint", script: "lint", options: { env: { CI: "1" } }, dependsOn: "a" };
-        const tasksJson = JSON.stringify({
-            version: "2.0.0",
-            tasks: [
-                { ...entry, type: "npm" },
-                { label: "a", type: "shell", command: "run a" },
-                { label: "byLabel", dependsOn: "Lint" },
-                { label: "byDefinition", dependsOn: { type: "npm", script: "lint" } },
-            ],
-        });
+        const tasksJson = tasksJsonOf([
+            { ...entry, type: "npm" },
+            { label: "a", type: "shell", command: "run a" },
+            { label: "byLabel", dependsOn: "Lint" },
+            { label: "byDefinition", dependsOn: { type: "npm", script: "lint" } },
+        ]);
         for (const label of ["byLabel", "byDefinition"]) {
             const h = build([], { tasksJson });
             h.service.registerTaskProvider({ provideTasks: () => Promise.resolve([provided("lint")]) }, "npm");
@@ -390,14 +388,11 @@ describe("TaskService — where a dependency is looked up", () => {
         const A = { uri: Uri.file("/w/a"), name: "a", index: 0 };
         const B = { uri: Uri.file("/w/b"), name: "b", index: 1 };
         const file = (name: string): string =>
-            JSON.stringify({
-                version: "2.0.0",
-                tasks: [
-                    { label: "build", type: "shell", command: `build ${name}` },
-                    { label: `all-${name}`, dependsOn: ["build", "npm: test", "npm: global", "only-a"] },
-                    ...(name === "a" ? [{ label: "only-a", type: "shell", command: "x" }] : []),
-                ],
-            });
+            tasksJsonOf([
+                { label: "build", type: "shell", command: `build ${name}` },
+                { label: `all-${name}`, dependsOn: ["build", "npm: test", "npm: global", "only-a"] },
+                ...(name === "a" ? [{ label: "only-a", type: "shell", command: "x" }] : []),
+            ]);
         const h = build([], {
             workspace: {
                 file: "/w/x.code-workspace",
@@ -542,6 +537,8 @@ describe("TaskService — running, rerunning and stopping a task with dependenci
         h.setActiveEditor(null);
         await h.service.rerun(() => Promise.reject(new Error("unreachable")));
         await settle(0);
+        expect(h.running()).toStrictEqual([]);
+        expect(h.contextKeys.get("taskRunning")).toBe(false);
         expect(h.notifications.passive().map(({ message }) => message)).toStrictEqual([
             "Variable ${file} can not be resolved. Please open an editor.",
         ]);

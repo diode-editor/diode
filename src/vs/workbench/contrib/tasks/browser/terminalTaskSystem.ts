@@ -280,11 +280,6 @@ export class TerminalTaskSystem extends Disposable {
         return [...this.active.values()].filter((a) => a.openCycles > 0).map((a) => a.task);
     }
 
-    /** The task has a terminal and is running in it. */
-    public isActive(task: ITask): boolean {
-        return this.active.has(getMapKey(task));
-    }
-
     /** The task has not started yet: its dependencies are running. */
     public isWaiting(task: ITask): boolean {
         return this.waiting.has(getMapKey(task));
@@ -309,32 +304,33 @@ export class TerminalTaskSystem extends Disposable {
 
     /**
      * Runs the task when `prepare` is done with its dependencies; until then it is active without a terminal. A
-     * summary instead of a context ends the task without a run of its own. A composite task may run in several copies,
-     * as upstream. `onDependencyStarted` announces a dependency started for this task.
+     * summary instead of a context ends the task without a run of its own.
      */
-    public runAfter(
-        task: ITask,
-        prepare: (onDependencyStarted: () => void) => Promise<ITaskRunContext | ITaskSummary>,
-    ): ITaskExecuteResult {
-        const running = isCompositeTask(task) ? undefined : this.getRunning(task);
-        if (running !== undefined) return running;
+    public runAfter(task: ITask, prepare: () => Promise<ITaskRunContext | ITaskSummary>): ITaskExecuteResult {
         const key = getMapKey(task);
-        const prepared = prepare(() => {
-            this.fire({ kind: "dependsOnStarted", task });
-        }).finally(() => {
-            if (this.waiting.get(key) === waiting) this.waiting.delete(key);
-        });
-        const promise = prepared.then((outcome) => {
-            if (!("exitCode" in outcome)) return this.run(task, outcome).promise;
-            // Also for the extension host: it keeps the execution until the task ends.
-            this.fire({ kind: "end", task, terminalId: undefined });
-            this.fire({ kind: "changed" });
-            return outcome;
-        });
+        const promise = prepare()
+            .finally(() => {
+                // Another copy of a composite task may have taken the place.
+                if (this.waiting.get(key) === waiting) this.waiting.delete(key);
+            })
+            .then((outcome) => {
+                if (!("exitCode" in outcome)) return this.run(task, outcome).promise;
+                // Also for the extension host: it keeps the execution until the task ends.
+                this.fire({ kind: "end", task, terminalId: undefined });
+                return outcome;
+            })
+            .catch((error: unknown) => {
+                this.fire({ kind: "changed" });
+                throw error;
+            });
         const waiting: IWaitingTask = { task, promise };
         this.waiting.set(key, waiting);
         this.fire({ kind: "changed" });
         return { kind: "started", task, promise };
+    }
+
+    public announceDependencyStart(parent: ITask): void {
+        this.fire({ kind: "dependsOnStarted", task: parent });
     }
 
     /**

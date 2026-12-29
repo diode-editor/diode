@@ -694,11 +694,9 @@ describe("TerminalTaskSystem — stopping", () => {
 });
 
 describe("TerminalTaskSystem — a task that is already running", () => {
-    it("`active` with the promise of the first run, no new terminal; isActive by the task's key", () => {
+    it("`active` with the promise of the first run, no new terminal", () => {
         const h = buildTerminalTaskSystemHarness();
         const run = h.system.run(makeTask(), h.context());
-        expect(h.system.isActive(makeTask())).toBe(true);
-        expect(h.system.isActive(makeTask({ label: "other" }))).toBe(false);
         const again = h.system.run(makeTask(), h.context());
         expect(again.kind).toBe("active");
         expect(again.promise).toBe(run.promise);

@@ -32,22 +32,24 @@ export class TaskTreeRun {
 
     /** `undefined` — the user cancelled an input of the task; one with dependencies has started by then. */
     public async start(task: ITask): Promise<ITaskExecuteResult | undefined> {
-        if (task.dependsOn !== undefined) {
-            return this.system.runAfter(task, (onDependencyStarted) => this.prepare(task, onDependencyStarted));
-        }
+        // A running task asks for no inputs: its instancePolicy decides (upstream checks before acquiring input). A
+        // composite one may run in several copies, as upstream.
+        const running = isCompositeTask(task) ? undefined : this.system.getRunning(task);
+        if (running !== undefined) return running;
+        if (task.dependsOn !== undefined) return this.system.runAfter(task, () => this.prepare(task));
         const context = await this.host.contextOf(task);
         return context && this.system.run(task, context);
     }
 
-    private async prepare(task: ITask, onDependencyStarted: () => void): Promise<ITaskRunContext | ITaskSummary> {
-        const summary = await this.runDependencies(task, onDependencyStarted);
+    private async prepare(task: ITask): Promise<ITaskRunContext | ITaskSummary> {
+        const summary = await this.runDependencies(task);
         if (summary.exitCode !== 0 || isCompositeTask(task)) return summary;
         // As upstream, a cancelled input is a success without a run.
         return (await this.host.contextOf(task)) ?? SUCCESS;
     }
 
     /** The first failure, or a success. */
-    private async runDependencies(task: ITask, onDependencyStarted: () => void): Promise<ITaskSummary> {
+    private async runDependencies(task: ITask): Promise<ITaskSummary> {
         const runs: Promise<ITaskSummary>[] = [];
         for (const dependency of task.dependsOn ?? []) {
             const resolved = await this.host.resolveDependency(dependency);
@@ -55,7 +57,7 @@ export class TaskTreeRun {
                 this.host.report(unresolvedMessage(dependency));
                 continue;
             }
-            const run = this.runDependency(task, resolved, onDependencyStarted);
+            const run = this.runDependency(task, resolved);
             // It may fail while the next dependency is being looked up; the failure is read below.
             run.catch(() => undefined);
             runs.push(run);
@@ -64,7 +66,7 @@ export class TaskTreeRun {
         return (await Promise.all(runs)).find(({ exitCode }) => exitCode !== 0) ?? SUCCESS;
     }
 
-    private runDependency(parent: ITask, task: ITask, onDependencyStarted: () => void): Promise<ITaskSummary> {
+    private runDependency(parent: ITask, task: ITask): Promise<ITaskSummary> {
         const key = getMapKey(task);
         const parentKey = getMapKey(parent);
         if (this.isWaitingFor(key, parentKey)) {
@@ -77,7 +79,7 @@ export class TaskTreeRun {
         let run = this.encountered.get(key);
         if (run === undefined) {
             const running = this.system.getRunning(task);
-            if (running === undefined) onDependencyStarted();
+            if (running === undefined) this.system.announceDependencyStart(parent);
             run = running === undefined ? this.startDependency(task) : this.system.whenReady(running);
             this.encountered.set(key, run);
         }

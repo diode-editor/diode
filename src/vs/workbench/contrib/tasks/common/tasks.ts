@@ -141,14 +141,12 @@ export interface ITaskDependency {
     readonly task: string | ITaskIdentifier;
 }
 
-export type DependsOrder = "parallel" | "sequence";
-
 /** Written in tasks.json only: a task of an extension gets them from its entry there. */
 export interface ITaskDependencies {
     /** Never empty. */
     readonly dependsOn?: readonly ITaskDependency[];
-    /** Absent means `parallel`. */
-    readonly dependsOrder?: DependsOrder;
+    /** Absent: all at once (`parallel`). */
+    readonly dependsOrder?: "sequence";
 }
 
 /** A name (`$eslint-stylish`, resolved when the task runs) or an inline matcher from tasks.json. */
