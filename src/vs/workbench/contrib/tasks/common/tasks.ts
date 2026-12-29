@@ -137,8 +137,15 @@ export type TaskSource =
 export type TaskProblemMatcher = string | IProblemMatcher;
 
 export interface ITaskGroup {
+    /** One of {@link isTaskGroupId} in tasks.json; an extension's task may have any. */
     readonly id: string;
-    readonly isDefault?: boolean;
+    /** A string (tasks.json only) is a glob: the task is the default one for the files it matches. */
+    readonly isDefault?: boolean | string;
+}
+
+/** Upstream's `TaskGroup.is`. */
+export function isTaskGroupId(value: unknown): value is string {
+    return value === "clean" || value === "build" || value === "rebuild" || value === "test";
 }
 
 /**
@@ -161,7 +168,7 @@ export interface ITask {
     readonly isBackground: boolean;
     readonly detail?: string;
     readonly hide?: boolean;
-    /** The group is stored and sent to extensions, but there are no build/test groups yet, so runs ignore it. */
+    /** Run Build Task and Run Test Task choose by it. */
     readonly group?: ITaskGroup;
     readonly problemMatchers: readonly TaskProblemMatcher[];
     readonly hasDefinedMatchers: boolean;

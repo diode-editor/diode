@@ -507,9 +507,19 @@ export class TaskService extends Disposable {
 
     /**
      * An already running task follows its `instancePolicy`. A refusal is shown to the user and logged;
-     * the promise rejects.
+     * the promise rejects. `undefined` is an entry of tasks.json whose provider did not give the task (the log
+     * names it): only a message, as upstream.
      */
-    public async run(task: ITask): Promise<ITaskSummary | undefined> {
+    public async run(task: ITask | undefined): Promise<ITaskSummary | undefined> {
+        if (task === undefined) {
+            this.notifications.show({
+                severity: "info",
+                message: "Task to execute is undefined",
+                modal: false,
+                items: [],
+            });
+            return undefined;
+        }
         try {
             await this.saveBeforeRun();
             // A task run before the extensions' matchers are registered waits for them (upstream's `_executeTask`).

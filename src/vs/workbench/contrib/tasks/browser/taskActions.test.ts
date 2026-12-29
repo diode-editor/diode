@@ -341,6 +341,8 @@ describe("Rerun / Restart / Terminate / Show Running", () => {
     it("command palette and Terminal menu titles match upstream", () => {
         expect(TASKS_ACTIONS.map((a) => [a.id, a.title])).toStrictEqual([
             ["workbench.action.tasks.runTask", "Tasks: Run Task"],
+            ["workbench.action.tasks.build", "Tasks: Run Build Task"],
+            ["workbench.action.tasks.test", "Tasks: Run Test Task"],
             ["workbench.action.tasks.reRunTask", "Tasks: Rerun Last Task"],
             ["workbench.action.tasks.restartTask", "Tasks: Restart Running Task"],
             ["workbench.action.tasks.terminate", "Tasks: Terminate Task"],
@@ -352,6 +354,7 @@ describe("Rerun / Restart / Terminate / Show Running", () => {
         ).toStrictEqual([
             ["Run Task...", "3_run", 1, undefined],
             ["Run Task...", "4_tasks", 1, undefined],
+            ["Run Build Task...", "3_run", 2, undefined],
             ["Restart Running Task...", "5_manage", 2, "taskRunning"],
             ["Terminate Task...", "5_manage", 3, "taskRunning"],
             ["Show Running Tasks...", "5_manage", 1, "taskRunning"],

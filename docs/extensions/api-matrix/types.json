@@ -4944,8 +4944,7 @@
       "class": "ok"
     },
     "Task.group": {
-      "class": "B",
-      "note": "stored, has no effect: no Run Build Task or Run Test Task"
+      "class": "ok"
     },
     "Task.isBackground": {
       "class": "ok"
@@ -5000,8 +4999,7 @@
       "class": "ok"
     },
     "TaskGroup.isDefault": {
-      "class": "B",
-      "note": "stored, has no effect: no Run Build Task or Run Test Task"
+      "class": "ok"
     },
     "TaskGroup.Rebuild": {
       "class": "ok"

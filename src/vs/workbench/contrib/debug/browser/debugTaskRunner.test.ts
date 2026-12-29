@@ -97,7 +97,7 @@ describe("DebugTaskRunner", () => {
                           ? undefined
                           : { ...(arg as { type: string }), _key: (arg as { key: string }).key },
                 findTask: (all, key) => all.find((task) => taskMatches(task, key)),
-                run: (task) => {
+                run: (task: ITask) => {
                     ran.push(task._label);
                     const run = Promise.withResolvers<ITaskSummary | undefined>();
                     runs.set(task._label, run);
