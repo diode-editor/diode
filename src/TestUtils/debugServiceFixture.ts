@@ -267,7 +267,7 @@ export function createDebugServiceFixture(
             // The tests here name their tasks by label; definitions are debugTaskRunner.test's.
             taskIdentifierOf: (arg: unknown) => arg as string,
             findTask: (all, identifier) => all.find((task) => taskMatches(task, identifier)),
-            run: (task) => {
+            run: (task: ITask) => {
                 ran.push(task._label);
                 const run = Promise.withResolvers<ITaskSummary | undefined>();
                 runs.set(task._label, run);

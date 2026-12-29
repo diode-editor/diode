@@ -244,8 +244,8 @@ it.each([
     "the status bar says that tasks are fetched while a provider is slow, not while the picker is open",
     async (action, title) => {
         const h = buildTaskServiceHarness();
-        let provide: (tasks: ITask[]) => void = expect.unreachable;
-        h.service.registerTaskProvider({ provideTasks: () => new Promise((resolve) => (provide = resolve)) }, "npm");
+        const provided = Promise.withResolvers<ITask[]>();
+        h.service.registerTaskProvider({ provideTasks: () => provided.promise }, "npm");
         h.quickPick.mockImplementationOnce(() => {
             expect(h.progress.isBusy()).toBe(false);
             return Promise.resolve(undefined);
@@ -254,7 +254,7 @@ it.each([
         await vi.waitFor(() => {
             expect(h.progress.windowProgress()?.title).toBe(title);
         });
-        provide([]);
+        provided.resolve([]);
         await done;
         expect(h.quickPick).toHaveBeenCalledTimes(1);
         h.dispose();
