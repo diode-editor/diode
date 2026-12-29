@@ -277,6 +277,22 @@ describe("ExtensionTreeView — the hovered row's tooltip", () => {
         expect(h.hover.isOpen()).toBe(false);
     });
 
+    it("without a hover service the mouse comes over a row and leaves it with no popup and no error", async () => {
+        const { app, tree, settle } = mount(fakeSource({ "": [item("a", "alpha", { tooltip: "tip A" })] }));
+        tree.setVisible(true);
+        await settle();
+        app.render();
+
+        expect(() => {
+            simulateMouse(app, "move", 4, 0);
+        }).not.toThrow();
+        expect(() => {
+            simulateMouse(app, "move", 4, 5);
+        }).not.toThrow();
+        app.render();
+        expect(app.backend.screenToString()).not.toContain("tip A");
+    });
+
     it("the keyboard moves the cursor without opening a popup and closes an open one", async () => {
         const h = await setup([item("a", "alpha"), item("b", "beta")]);
         h.tree.focus();
