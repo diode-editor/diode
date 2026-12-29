@@ -33,6 +33,13 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] Сценарий `debug-pre-launch-watch` (Ubuntu): `waitUntil(screen text predicate) timed out after 10000ms` на втором F5 — оба
+  прохода run 52450524138 (PR #1587, дифф — строковый `shellArgs` терминала расширения), на `main` зелёный. Причина видна в
+  канале Keybindings: сценарий ждёт только исчезновения `dap:stopped`, F5 приходит через 19 и 173 мс после Shift+F5, когда
+  сессия ещё считается остановленной, и уходит в `debug.continue`, а не в `debug.start`. Чинить сценарий: перед вторым F5
+  дождаться конца сессии, а не события адаптера.
+- [ ] Сценарий `prettier-format` (Ubuntu): `waitUntil(screen text predicate) timed out after 60000ms`, первый проход
+  run 52450524138 (PR #1587), второй зелёный; причина не разобрана.
 - [ ] `compareActions.test.ts`, «an unmodified file gives a 'The files are identical' tab (US-11)»: уборка временного каталога
   упала с `ENOTEMPTY` в initial test run Stryker'а мутационного гейта (run 52435343821, PR #1587, дифф — строковый
   `shellArgs` терминала расширения); в job `test` того же рана зелёный. Тот же симптом — у `AppTestHarness.dispose` ниже.
