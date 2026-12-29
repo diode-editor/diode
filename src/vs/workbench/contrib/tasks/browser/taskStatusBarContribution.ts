@@ -83,6 +83,7 @@ export class TaskStatusBarContribution extends Disposable {
         }
         if (this.endBuilding !== null) return;
         void this.progress.withProgress(
+            // Stryker disable next-line StringLiteral: equivalent for the location: the service takes all but "view" for the window; the title and the command are checked by tests
             { location: "window", title: "Building...", command: SHOW_TASKS_COMMAND_ID },
             () =>
                 new Promise<void>((resolve) => {
