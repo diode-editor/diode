@@ -1,6 +1,6 @@
 import type { IPosition } from "../core/iPosition.ts";
 import { comparePositions } from "../core/iPosition.ts";
-import { createRange } from "../core/iRange.ts";
+import { createRange, type IRange } from "../core/iRange.ts";
 import type { ISelection } from "../core/iSelection.ts";
 import { createCursorSelection, createSelection, isSelectionCollapsed, selectionToRange } from "../core/iSelection.ts";
 import type { ITextEdit } from "../core/iTextEdit.ts";
@@ -269,9 +269,11 @@ export function computeDeleteLines(
 
 export interface ITextToCopy {
     /** Empty string means nothing to copy. */
-    text: string;
+    readonly text: string;
     /** From a SINGLE empty selection: marks a whole-line paste above the cursor line. */
-    isFromEmptySelection: boolean;
+    readonly isFromEmptySelection: boolean;
+    /** What the text was taken from; a line copied by its cursor is there whole, without the `\n`. */
+    readonly sourceRanges: readonly IRange[];
 }
 
 /**
@@ -283,44 +285,25 @@ export function computeTextToCopy(
     selections: readonly ISelection[],
     emptySelectionClipboard: boolean,
 ): ITextToCopy {
-    const hasNonEmpty = selections.some((sel) => !isSelectionCollapsed(sel));
-
-    if (!hasNonEmpty) {
-        if (!emptySelectionClipboard) return { text: "", isFromEmptySelection: false };
-        let text = "";
-        let prevLine = -1;
-        for (const sel of selections) {
-            if (sel.active.line !== prevLine) {
-                text += doc.getLineContent(sel.active.line) + "\n";
-            }
-            prevLine = sel.active.line;
+    const sourceRanges: IRange[] = [];
+    let prevLine = -1;
+    for (const sel of selections) {
+        const range = selectionToRange(sel);
+        const { line } = range.start;
+        if (!isSelectionCollapsed(sel)) {
+            sourceRanges.push(range);
+        } else if (emptySelectionClipboard && line !== prevLine) {
+            sourceRanges.push(createRange(line, 0, line, doc.getLineLength(line)));
         }
-        return { text, isFromEmptySelection: selections.length === 1 };
+        prevLine = line;
     }
-
-    const hasEmpty = selections.some(isSelectionCollapsed);
-    if (hasEmpty && emptySelectionClipboard) {
-        // Empty cursors contribute the line without its \n; the join supplies the separator.
-        const parts: string[] = [];
-        let prevLine = -1;
-        for (const sel of selections) {
-            const range = selectionToRange(sel);
-            if (isSelectionCollapsed(sel)) {
-                if (range.start.line !== prevLine) {
-                    parts.push(doc.getLineContent(range.start.line));
-                }
-            } else {
-                parts.push(doc.getTextInRange(range));
-            }
-            prevLine = range.start.line;
-        }
-        return { text: parts.join("\n"), isFromEmptySelection: false };
-    }
-
-    const parts = selections
-        .filter((sel) => !isSelectionCollapsed(sel))
-        .map((sel) => doc.getTextInRange(selectionToRange(sel)));
-    return { text: parts.join("\n"), isFromEmptySelection: false };
+    const text = sourceRanges.map((range) => doc.getTextInRange(range)).join("\n");
+    const onlyLines = sourceRanges.length > 0 && selections.every(isSelectionCollapsed);
+    return {
+        text: onlyLines ? `${text}\n` : text,
+        isFromEmptySelection: onlyLines && selections.length === 1,
+        sourceRanges,
+    };
 }
 
 /**

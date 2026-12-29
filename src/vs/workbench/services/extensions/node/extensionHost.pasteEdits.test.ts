@@ -9,7 +9,9 @@ import {
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
+import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createSelection } from "../../../../editor/common/core/iSelection.ts";
+import { inMemoryClipboardMetadata } from "../../../../platform/clipboard/common/clipboardMetadata.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { CopyPasteService } from "../../../contrib/dropOrPasteInto/browser/copyPasteService.ts";
 
@@ -57,6 +59,16 @@ describe("ExtensionHost — DocumentPasteEditProvider (subprocess)", () => {
         await paste("resolve", "<late(arg)>\nimport\nrest");
         editor.undo();
         expect(editor.getText()).toBe("<old>\nrest");
+    });
+
+    it("[api:DocumentPasteEditProvider.prepareDocumentPaste] [api:DocumentPasteProviderMetadata.copyMimeTypes] [api:DataTransfer.set] [api:DataTransferItem.value] a cut reads the text before it is gone, and the paste gets the same object", async () => {
+        const metadata = { id: "cut", isFromEmptySelection: false };
+        inMemoryClipboardMetadata.set("old", metadata);
+        editor.notifyCopy({ id: metadata.id, sourceRanges: [createRange(0, 1, 0, 4)] });
+        editor.pushUndo(editor.viewState.cutSelections(false));
+        expect(editor.getText()).toBe("<>\nrest");
+        await paste("old", "<from old: old>\nrest");
+        await paste("foreign", "<from old: oldFOREIGN>\nrest");
     });
 
     it("an answer can be resolved until it is released", async () => {

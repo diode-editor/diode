@@ -28,7 +28,11 @@ import type {
     IDocumentHighlight,
     IDocumentHighlightRequest,
 } from "../../../editor/common/languages/iDocumentHighlightSource.ts";
-import type { IDocumentPasteEditsRequest } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
+import type {
+    DataTransferEntries,
+    IDocumentPasteEditsRequest,
+    IDocumentPasteRequest,
+} from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreDocumentSymbol,
     IDocumentSymbolRequest,
@@ -290,6 +294,12 @@ export interface IExtensionLanguageFeaturesBridge {
     /** The command of the label part `part`; rejects and waits as {@link executeCodeLensCommand}. */
     executeInlayHintCommand(handle: number, cacheId: WireInlayHintCacheId, part: number): Promise<void>;
     onDidChangeInlayHints(cb: (handle: number) => void): IDisposable;
+    /** On copy; `null` — nothing for the paste. */
+    prepareDocumentPaste(
+        handle: number,
+        request: IDocumentPasteRequest,
+        token?: ICancellationToken,
+    ): Promise<DataTransferEntries | null>;
     provideDocumentPasteEdits(
         handle: number,
         request: IDocumentPasteEditsRequest,

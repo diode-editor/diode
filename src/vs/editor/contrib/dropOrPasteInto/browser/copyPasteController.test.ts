@@ -7,6 +7,7 @@ import { inMemoryClipboardMetadata } from "../../../../platform/clipboard/common
 import { createRange } from "../../../common/core/iRange.ts";
 import { createCursorSelection, createSelection } from "../../../common/core/iSelection.ts";
 import type {
+    DataTransferEntries,
     DocumentPasteEdit,
     DocumentPasteEditProvider,
     IDocumentPasteEditList,
@@ -43,6 +44,7 @@ describe("CopyPasteController", () => {
         extra: Partial<DocumentPasteEditProvider> = {},
     ): void {
         features.documentPasteEditProvider.register("*", {
+            copyMimeTypes: [],
             pasteMimeTypes: ["text/plain"],
             provideDocumentPasteEdits,
             ...extra,
@@ -68,7 +70,7 @@ describe("CopyPasteController", () => {
     afterEach(() => {
         controller.dispose();
         pane.dispose();
-        inMemoryClipboardMetadata.set("", { isFromEmptySelection: false });
+        inMemoryClipboardMetadata.set("", { id: "", isFromEmptySelection: false });
         setUnexpectedErrorHandler((error) => {
             console.error(error);
         });
@@ -76,10 +78,14 @@ describe("CopyPasteController", () => {
 
     describe("the fast path is synchronous and asks nobody", () => {
         it("without providers, keeping pasteOnNewLine", () => {
+            const lookup = vi.spyOn(inMemoryClipboardMetadata, "get");
             pane.paste("X\n", true);
             expect(text()).toBe("X\none\ntwo");
             pane.paste("Y\n", false);
             expect(text()).toBe("X\noneY\n\ntwo");
+            // Not a scan of a large text for nothing.
+            expect(lookup).not.toHaveBeenCalled();
+            lookup.mockRestore();
         });
 
         it("with a provider of other types", () => {
@@ -133,7 +139,7 @@ describe("CopyPasteController", () => {
     });
 
     it("text copied here comes with vscode-editor-data, which a provider may ask for", async () => {
-        inMemoryClipboardMetadata.set("abc", { isFromEmptySelection: true });
+        inMemoryClipboardMetadata.set("abc", { id: "copy", isFromEmptySelection: true });
         const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(null));
         register(provide, { pasteMimeTypes: ["vscode-editor-data"] });
         pane.paste("abc", false);
@@ -141,7 +147,13 @@ describe("CopyPasteController", () => {
         const [plain, [mimeType, data]] = provide.mock.calls[0][0].dataTransfer;
         expect(plain).toEqual(["text/plain", "abc"]);
         expect(mimeType).toBe("vscode-editor-data");
-        expect(JSON.parse(data)).toEqual({ version: 1, isFromEmptySelection: true, multicursorText: null, mode: null });
+        expect(JSON.parse(data)).toEqual({
+            version: 1,
+            id: "copy",
+            isFromEmptySelection: true,
+            multicursorText: null,
+            mode: null,
+        });
 
         pane.paste("foreign", false);
         expect(provide).toHaveBeenCalledOnce();
@@ -226,6 +238,180 @@ describe("CopyPasteController", () => {
 
         pane.paste("next", false);
         expect(text()).toBe("one\ntwo");
+    });
+
+    describe("prepareDocumentPaste", () => {
+        const DEMO = "application/x-demo";
+        const RANGES = [createRange(0, 0, 0, 3)];
+        type Prepare = NonNullable<DocumentPasteEditProvider["prepareDocumentPaste"]>;
+        let copies = 0;
+
+        function copy(copied: string): void {
+            const id = `copy-${String(++copies)}`;
+            inMemoryClipboardMetadata.set(copied, { id, isFromEmptySelection: false });
+            pane.notifyCopy({ id, sourceRanges: RANGES });
+        }
+
+        /** Copies and pastes {@link DEMO}; answers a paste with nothing. */
+        function registerDemo(prepare: Prepare, extra: Partial<DocumentPasteEditProvider> = {}) {
+            const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(null));
+            const prepareDocumentPaste = vi.fn(prepare);
+            register(provide, { copyMimeTypes: [DEMO], pasteMimeTypes: [DEMO], prepareDocumentPaste, ...extra });
+            return { provide, prepare: prepareDocumentPaste };
+        }
+
+        const demo =
+            (value: string): Prepare =>
+            () =>
+                Promise.resolve([[DEMO, value, `id-${value}`]]);
+
+        async function pasted(what: string): Promise<void> {
+            pane.paste(what, false);
+            await settle(0);
+        }
+
+        it("is asked about the copied ranges, and its items come with a paste of that text only", async () => {
+            const { provide, prepare } = registerDemo(demo("a"));
+            copy("one");
+            expect(prepare.mock.calls[0][0]).toEqual({
+                uri: pane.uri.toString(),
+                languageId: pane.languageId,
+                versionId: pane.viewState.document.versionId,
+                ranges: RANGES,
+            });
+
+            await pasted("foreign");
+            expect(provide).not.toHaveBeenCalled();
+            expect(text()).toBe("oneforeign\ntwo");
+
+            await pasted("one");
+            expect(provide.mock.calls[0][0].dataTransfer).toEqual([
+                ["text/plain", "one"],
+                ["vscode-editor-data", expect.any(String)],
+                [DEMO, "a", "id-a"],
+            ]);
+            expect(text()).toBe("oneforeignone\ntwo");
+        });
+
+        it("the copy is one for all editors", async () => {
+            registerDemo(demo("a"));
+            copy("one");
+            controller.dispose();
+            const next = createEditorPane();
+            const second = new CopyPasteController(next, {
+                providers: features.documentPasteEditProvider,
+                isEnabled: () => true,
+                applyEdit,
+            });
+            const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(null));
+            register(provide, { pasteMimeTypes: [DEMO] });
+            next.paste("one", false);
+            await settle(0);
+            expect(provide.mock.calls[0][0].dataTransfer).toContainEqual([DEMO, "a", "id-a"]);
+            second.dispose();
+            next.dispose();
+        });
+
+        it("with the setting off nobody is asked", () => {
+            const { prepare } = registerDemo(demo("a"));
+            enabled = false;
+            copy("one");
+            expect(prepare).not.toHaveBeenCalled();
+        });
+
+        it("a copy that no provider prepared cancels the earlier one and brings nothing of it", async () => {
+            const { provide, prepare } = registerDemo(demo("a"));
+            copy("one");
+            enabled = false;
+            copy("one");
+            expect(prepare.mock.calls[0][1].isCancellationRequested).toBe(true);
+            enabled = true;
+            await pasted("one");
+            expect(text()).toBe("oneone\ntwo");
+            expect(provide).not.toHaveBeenCalled();
+        });
+
+        it("the next copy cancels the earlier one, whose failure is then no error", async () => {
+            let fail!: (error: Error) => void;
+            const { provide, prepare } = registerDemo(demo("b"));
+            prepare.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
+            copy("one");
+            const [, token] = prepare.mock.calls[0];
+            expect(token.isCancellationRequested).toBe(false);
+            copy("two");
+            expect(token.isCancellationRequested).toBe(true);
+            expect(prepare.mock.calls[1][1].isCancellationRequested).toBe(false);
+            fail(new Error("cancelled"));
+            await pasted("two");
+            expect(errors).not.toHaveBeenCalled();
+            expect(provide.mock.calls[0][0].dataTransfer).toContainEqual([DEMO, "b", "id-b"]);
+        });
+
+        it("a failure is reported and costs the others nothing; who has none of its types is not asked", async () => {
+            const error = new Error("boom");
+            registerDemo(() => Promise.reject(error));
+            const { provide } = registerDemo(demo("a"));
+            register(() => Promise.resolve(null), { pasteMimeTypes: [] });
+            const missing = registerDemo(() => Promise.resolve(null), {
+                copyMimeTypes: ["application/x-none"],
+                pasteMimeTypes: ["application/x-none"],
+            });
+            copy("one");
+            await pasted("one");
+            expect(errors.mock.calls).toEqual([[error]]);
+            expect(provide).toHaveBeenCalledOnce();
+            expect(provide.mock.calls[0][0].dataTransfer.map(([mimeType]) => mimeType)).toEqual([
+                "text/plain",
+                "vscode-editor-data",
+                DEMO,
+            ]);
+            expect(missing.provide).not.toHaveBeenCalled();
+            expect(text()).toBe("oneone\ntwo");
+        });
+
+        it("the item of the provider with the higher priority wins", async () => {
+            const last = registerDemo(demo("low"));
+            registerDemo(demo("high"));
+            copy("one");
+            await pasted("one");
+            expect(last.provide.mock.calls[0][0].dataTransfer.filter(([mimeType]) => mimeType === DEMO)).toEqual([
+                [DEMO, "high", "id-high"],
+            ]);
+        });
+
+        it("a paste waits only for the copies its providers have a use for", async () => {
+            registerDemo(() => new Promise(() => undefined), { copyMimeTypes: ["application/x-slow"] });
+            registerDemo(() => new Promise(() => undefined), { copyMimeTypes: [] });
+            const { provide } = registerDemo(demo("a"));
+            copy("one");
+            await pasted("one");
+            expect(provide).toHaveBeenCalledOnce();
+        });
+
+        it("a paste given up on while the copy is not ready asks nobody", async () => {
+            const { promise, resolve } = Promise.withResolvers<DataTransferEntries | null>();
+            const { provide } = registerDemo(() => promise);
+            copy("one");
+            await pasted("one");
+            expect(text()).toBe("one\ntwo");
+            pane.pushUndo(pane.viewState.type("x"));
+            await settle(0);
+            expect(text()).toBe("oneonex\ntwo");
+            resolve([[DEMO, "a"]]);
+            await settle(0);
+            expect(provide).not.toHaveBeenCalled();
+            expect(text()).toBe("oneonex\ntwo");
+        });
+
+        it("a text replaced on copy is the one the plain paste inserts, as upstream", async () => {
+            registerDemo(() => Promise.resolve([["text/plain", "ONE"]]), {
+                copyMimeTypes: ["text/plain"],
+                pasteMimeTypes: ["text/plain"],
+            });
+            copy("one");
+            await pasted("one");
+            expect(text()).toBe("oneONE\ntwo");
+        });
     });
 
     describe("while the providers think", () => {

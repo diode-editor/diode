@@ -917,8 +917,27 @@ describe("LanguageFeaturesCustomer — document paste edits", () => {
         });
     });
 
+    it("the copy goes over the wire without a deadline, and the items come back", async () => {
+        const seen: unknown[] = [];
+        const items = [["application/x-demo", "{}", "id"]] as const;
+        const h = setupAnswering({
+            "languages.prepareDocumentPaste": (params) => {
+                seen.push(params);
+                return items;
+            },
+        });
+        const { dataTransfer: _, ...copy } = REQ;
+        expect(await h.customer.prepareDocumentPaste(1, copy)).toEqual(items);
+        expect(seen).toEqual([{ handle: 1, uri: SYNCED, languageId: "typescript", version: 7, ranges: [CORE_RANGE] }]);
+        await expectWaitsUntilCancelled((token) => {
+            const hung = setupAnswering({ "languages.prepareDocumentPaste": untilCancelled });
+            return hung.customer.prepareDocumentPaste(1, copy, token);
+        });
+    });
+
     it("no spawn or a dead host is a plain paste (null)", async () => {
         const detached = new LanguageFeaturesCustomer(TIMEOUTS, () => true, undefined);
+        expect(await detached.prepareDocumentPaste(1, REQ)).toBeNull();
         expect(await detached.provideDocumentPasteEdits(1, REQ)).toBeNull();
         expect(await detached.resolveDocumentPasteEdit(1, [3, 0])).toBeNull();
         detached.releaseDocumentPasteEdits(1, 3);

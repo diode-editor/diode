@@ -1,5 +1,6 @@
 import { assertReturnsDefined } from "../../../base/common/assert.ts";
 import { UTF8_BOM_CHARACTER } from "../../../base/common/strings.ts";
+import { toLf } from "../../../base/common/toLf.ts";
 import { EndOfLine, eolToSequence } from "../core/endOfLine.ts";
 import type { IRange } from "../core/iRange.ts";
 import { createRange } from "../core/iRange.ts";
@@ -174,8 +175,4 @@ export function toBufferRange(range: IRange): Range {
 
 function fromBufferRange(range: Range): IRange {
     return createRange(range.startLineNumber - 1, range.startColumn - 1, range.endLineNumber - 1, range.endColumn - 1);
-}
-
-export function toLf(text: string): string {
-    return text.replace(/\r\n?/g, "\n");
 }

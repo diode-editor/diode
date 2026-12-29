@@ -1,5 +1,11 @@
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
 
+/** `undefined` — the user cancelled; no `value` — the variable stays as it is. */
+export type VariableAnswer = { readonly value?: string } | undefined;
+
+/** Keyed by `name:arg`; an answer still being asked for is there too. */
+export type VariableAnswers = Map<string, Promise<VariableAnswer>>;
+
 /** Upstream's `IConfigurationResolverService`: `${…}` variables of tasks.json and launch.json. */
 export interface IConfigurationResolverService {
     /**
@@ -17,6 +23,8 @@ export interface IConfigurationResolverService {
      * @param inputs The `inputs` section of the file `config` comes from (upstream reads it from the configuration
      *   section: our tasks.json and launch.json are not part of the configuration). Read only when an
      *   `${input:…}` is met.
+     * @param answers Shared by resolutions of one operation, also ones running side by side: a variable found there is
+     *   not resolved again (upstream's `alreadyResolved`). A cancelled or failed one is not kept.
      */
     resolveWithInteraction(
         folder: IWorkspaceFolder | undefined,
@@ -24,6 +32,7 @@ export interface IConfigurationResolverService {
         section?: string,
         variables?: Readonly<Record<string, string>>,
         inputs?: () => Promise<readonly unknown[] | undefined>,
+        answers?: VariableAnswers,
     ): Promise<Map<string, string> | undefined>;
 
     /** {@link resolveWithInteraction} that returns the resolved copy of `config` itself. */

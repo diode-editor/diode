@@ -12,6 +12,7 @@ import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import type { IDidCopyEvent } from "../../../../editor/common/iDidCopyEvent.ts";
 import type { IWillPasteEvent } from "../../../../editor/common/iWillPasteEvent.ts";
 import type { ILink } from "../../../../editor/common/languages/iLinkSource.ts";
 import { DEFAULT_ENCODING } from "../../../../editor/common/model/encoding.ts";
@@ -63,6 +64,7 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
     implements IEditorPane
 {
     private readonly onDidChangeReadOnlyEmitter = this.register(new Emitter<void>());
+    private readonly onDidCopyEmitter = this.register(new Emitter<IDidCopyEvent>());
     /**
      * An editor outside the tab strip (Output in the bottom panel): it becomes `getActivePane()`
      * through focus, but consumers that work with tabs must skip it.
@@ -374,6 +376,13 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
 
     public onDidTypeNewLine(listener: () => void): IDisposable {
         return this.component.onDidTypeNewLine(listener);
+    }
+
+    public readonly onDidCopy = this.onDidCopyEmitter.event;
+
+    /** The copy commands work on the clipboard themselves; the editor passes the word to its contributions. */
+    public notifyCopy(event: IDidCopyEvent): void {
+        this.onDidCopyEmitter.fire(event);
     }
 
     public onWillPaste(listener: (event: IWillPasteEvent) => void): IDisposable {

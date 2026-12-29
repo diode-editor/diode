@@ -34,7 +34,11 @@ import {
 import { type ViewsService, ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 import { ConfigurationResolverServiceDIToken } from "../../../services/configurationResolver/browser/configurationResolverService.ts";
-import type { IConfigurationResolverService } from "../../../services/configurationResolver/common/configurationResolver.ts";
+import type {
+    IConfigurationResolverService,
+    VariableAnswer,
+    VariableAnswers,
+} from "../../../services/configurationResolver/common/configurationResolver.ts";
 import { type DialogService, DialogServiceDIToken } from "../../../services/dialogs/browser/dialogService.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../../services/editor/common/editorService.ts";
 import {
@@ -67,11 +71,13 @@ import {
     type IConfiguringTask,
     isSameFolder,
     type ITask,
+    type ITaskDependency,
     taskMatches,
     type TaskSource,
     workspaceFileTaskSource,
 } from "../common/tasks.ts";
 
+import { TaskTreeRun } from "./taskTreeRun.ts";
 import {
     type ITaskEditorTerminals,
     type ITaskEvent,
@@ -119,6 +125,12 @@ interface ITaskFileConfiguration extends IWorkspaceTaskConfiguration {
     /** Errors that were not reported yet. */
     readonly hasNewErrors: boolean;
 }
+
+/**
+ * The variables of one run of a task with its dependencies: each is resolved once. By the folder of the variables and
+ * the file of the inputs, which mean different things for the tasks of different folders.
+ */
+type TaskRunAnswers = Map<string, VariableAnswers>;
 
 function messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
@@ -183,6 +195,8 @@ export class TaskService extends Disposable {
     private readonly reportedFiles = new Map<string, string>();
     private readonly reportedUnmatched = new Set<string>();
     private readonly platform: TaskPlatform = currentTaskPlatform();
+    /** What {@link rerun} runs. */
+    private lastRun: { readonly task: ITask; readonly answers: TaskRunAnswers } | undefined;
 
     public readonly onDidStateChange: Event<ITaskEvent>;
     private readonly onDidChangeDefinitionsEmitter = this.register(new Emitter<void>());
@@ -524,13 +538,9 @@ export class TaskService extends Disposable {
             await this.saveBeforeRun();
             // A task run before the extensions' matchers are registered waits for them (upstream's `_executeTask`).
             await this.problemMatchers.onReady();
-            // A running task asks for no inputs: its instancePolicy decides (upstream checks before acquiring input).
-            const context = this.system.isActive(task)
-                ? this.contextWith(task, new Map())
-                : await this.acquireInput(task);
+            const result = await this.runTree(task, new Map());
             // A cancelled input or command cancels the run.
-            if (context === undefined) return undefined;
-            return await this.handleExecuteResult(this.system.run(task, context));
+            return result && (await this.handleExecuteResult(result));
         } catch (error) {
             this.handleError(error);
             throw error;
@@ -540,31 +550,74 @@ export class TaskService extends Disposable {
     /** Editors are always saved, as upstream; with nothing to rerun, open Run Task. */
     public async rerun(openRunTask: () => Promise<void>): Promise<void> {
         await this.editors.saveAll();
-        let result: ITaskExecuteResult | undefined;
+        // A running task always leaves a "last" one; without it nothing is running.
+        if (this.lastRun === undefined) {
+            await openRunTask();
+            return;
+        }
+        const { task, answers } = this.lastRun;
         try {
-            const last = this.system.getLastTask();
-            if (last?.runOptions.reevaluateOnRerun === true) {
-                const context = await this.acquireInput(last);
-                if (context === undefined) return;
-                result = this.system.run(last, context);
-            } else {
-                result = this.system.rerun();
-            }
+            const result = await this.runTree(
+                task,
+                task.runOptions.reevaluateOnRerun ? new Map<string, VariableAnswers>() : answers,
+            );
+            // The end is not awaited; a dependency may still fail to start.
+            if (result === undefined) return;
+            this.handleExecuteResult(result).catch((error: unknown) => {
+                this.handleError(error);
+            });
         } catch (error) {
             this.handleError(error);
-            return;
         }
-        // The task promise only resolves (a closed terminal is a summary without a code), so nothing to catch.
-        if (result !== undefined) {
-            void this.handleExecuteResult(result);
-            return;
-        }
-        // A running task always leaves a "last" one; we get here only when nothing is running.
-        await openRunTask();
+    }
+
+    /** `undefined` — the user cancelled an input of the task itself. */
+    private async runTree(task: ITask, answers: TaskRunAnswers): Promise<ITaskExecuteResult | undefined> {
+        const run = new TaskTreeRun(this.system, {
+            resolveDependency: (dependency) => this.resolveDependency(dependency),
+            contextOf: (candidate) => this.acquireInput(candidate, answers),
+            report: (message) => {
+                this.logger.error(message);
+                this.showOutput();
+            },
+        });
+        const result = await run.start(task);
+        if (result?.kind === "started") this.lastRun = { task, answers };
+        return result;
+    }
+
+    /**
+     * Upstream's resolver: first the entries of the file the dependency is written in, without waking the providers;
+     * then the providers' tasks of its folder. One of no folder may be referenced from anywhere, as by `preLaunchTask`.
+     */
+    private async resolveDependency({ source, task }: ITaskDependency): Promise<ITask | undefined> {
+        const key = this.taskIdentifierOf(task);
+        if (key === undefined) return undefined;
+        const [{ tasks, configuring }] = await this.readTaskFiles([source]);
+        const own = this.findTask(tasks, key);
+        if (own !== undefined) return own;
+        const entry = configuring.find((candidate) =>
+            typeof key === "string" ? candidate._label === key : candidate.configures._key === key._key,
+        );
+        if (entry !== undefined) return this.resolveConfiguringTask(entry);
+        const contributed = await this.contributedTasks(undefined);
+        return this.findTask(
+            contributed.filter(({ source: { folder } }) => folder === undefined || isSameFolder(folder, source.folder)),
+            key,
+        );
     }
 
     /** A tasks.json task is rerun in its current form: the file may have been edited. */
     public async restart(task: ITask): Promise<void> {
+        if (this.system.isWaiting(task)) {
+            this.notifications.show({
+                severity: "warn",
+                message: `Failed to terminate and restart task ${task.name}`,
+                modal: false,
+                items: [],
+            });
+            return;
+        }
         // The terminal always closes: we have no termination refusal like upstream's process-not-found case.
         await this.system.terminate(task);
         const updated = (await this.getWorkspaceTasks()).find(({ _id }) => _id === task._id);
@@ -734,23 +787,28 @@ export class TaskService extends Disposable {
     }
 
     /**
-     * Upstream's `_acquireInput`: the task's commands and inputs are asked for (each once) before it starts, along
-     * with all its other variables; `undefined` — the user cancelled.
+     * Upstream's `_acquireInput`: the task's commands and inputs are asked for (each once per run) before it starts,
+     * along with all its other variables; `undefined` — the user cancelled.
      */
-    private async acquireInput(task: ITask): Promise<ITaskRunContext | undefined> {
+    private async acquireInput(task: ITask, answers: TaskRunAnswers): Promise<ITaskRunContext | undefined> {
+        const folder = this.variablesFolder(task);
+        // Of the file the task is written in; a provider task takes those of its folder.
+        const inputsFolder = task.config === undefined ? folder : task.config.source.folder;
+        const answersKey = JSON.stringify([folder?.uri.toString(), inputsFolder?.uri.toString()]);
+        const known = answers.get(answersKey) ?? new Map<string, Promise<VariableAnswer>>();
+        answers.set(answersKey, known);
         const values = await this.resolver.resolveWithInteraction(
-            this.variablesFolder(task),
+            folder,
             variableSourcesOf(task, this.runFolder(task)),
             "tasks",
             undefined,
-            () => this.inputsOf(task),
+            () => this.inputsOf(inputsFolder),
+            known,
         );
         return values === undefined ? undefined : this.contextWith(task, values);
     }
 
-    /** Of the file the task is written in; a provider task takes those of its folder. */
-    private async inputsOf(task: ITask): Promise<readonly unknown[] | undefined> {
-        const folder = task.config === undefined ? this.variablesFolder(task) : task.config.source.folder;
+    private async inputsOf(folder: IWorkspaceFolder | undefined): Promise<readonly unknown[] | undefined> {
         const own = this.taskSources().filter((candidate) => isSameFolder(candidate.folder, folder));
         return (await this.readTaskFiles(own)).at(0)?.inputs;
     }
@@ -800,8 +858,12 @@ export class TaskService extends Disposable {
             })
             .answered.then((index) => {
                 if (index !== 0) return;
-                this.views.openView(OUTPUT_VIEW_ID, false, false);
-                this.output.showChannel(TASKS_LOG_CHANNEL);
+                this.showOutput();
             });
+    }
+
+    private showOutput(): void {
+        this.views.openView(OUTPUT_VIEW_ID, false, false);
+        this.output.showChannel(TASKS_LOG_CHANNEL);
     }
 }

@@ -354,11 +354,13 @@ describe("taskToWire", () => {
             ).execution,
         ).toStrictEqual({ process: "node", args: ["a", "b"], options: { cwd: "/c" } });
         expect(
-            taskToWire(makeTask({ command: { runtime: "process", name: undefined, args: undefined } })).execution,
+            taskToWire(makeTask({ command: { runtime: "process", name: "x", args: undefined } })).execution,
         ).toStrictEqual({
-            process: "",
+            process: "x",
             args: [],
         });
+        // A composite task (`dependsOn` alone).
+        expect(taskToWire(makeTask({ command: { name: undefined } })).execution).toBeUndefined();
         expect(taskToWire(makeTask({ command: { runtime: "custom" } })).execution).toStrictEqual({
             customExecution: "customExecution",
         });

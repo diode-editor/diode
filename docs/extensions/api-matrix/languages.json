@@ -56,7 +56,7 @@
     },
     "languages.registerDocumentPasteEditProvider": {
       "class": "ok",
-      "note": "no Paste As; prepareDocumentPaste is not called on copy"
+      "note": "no Paste As"
     },
     "languages.registerDocumentRangeFormattingEditProvider": {
       "class": "ok"

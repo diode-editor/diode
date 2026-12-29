@@ -19,6 +19,7 @@ import { codicon, iconGlyph } from "../../base/common/codicons.ts";
 import { Emitter } from "../../base/common/event.ts";
 import type { IDisposable } from "../../base/common/lifecycle.ts";
 import { firstNonWhitespaceIndex } from "../../base/common/strings.ts";
+import { toLf } from "../../base/common/toLf.ts";
 import type { IMarkerDecoration } from "../../platform/markers/common/iMarker.ts";
 import { MarkerSeverity } from "../../platform/markers/common/iMarker.ts";
 import { withCursorChangeSource } from "../common/core/cursorChangeSource.ts";
@@ -2123,7 +2124,7 @@ export class EditorElement extends TUIElement implements IScrollable {
      */
     public typeText(text: string): void {
         withCursorChangeSource("keyboard", () => {
-            for (const char of text.replace(/\r\n?/g, "\n")) {
+            for (const char of toLf(text)) {
                 this.typeChar(char);
             }
         });

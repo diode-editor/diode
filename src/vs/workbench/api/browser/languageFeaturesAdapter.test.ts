@@ -54,6 +54,7 @@ function makeBridge(): IExtensionLanguageFeaturesBridge & {
     fireInlayHints(handle: number): void;
     fireCodeLenses(handle: number): void;
     resolveInlayHint: Mock<IExtensionLanguageFeaturesBridge["resolveInlayHint"]>;
+    prepareDocumentPaste: Mock<IExtensionLanguageFeaturesBridge["prepareDocumentPaste"]>;
     provideDocumentPasteEdits: Mock<IExtensionLanguageFeaturesBridge["provideDocumentPasteEdits"]>;
     resolveDocumentPasteEdit: Mock<IExtensionLanguageFeaturesBridge["resolveDocumentPasteEdit"]>;
     listeners: number;
@@ -206,6 +207,9 @@ function makeBridge(): IExtensionLanguageFeaturesBridge & {
         fireSemanticTokens: (handle: number) => {
             for (const cb of [...semanticListeners]) cb(handle);
         },
+        prepareDocumentPaste: vi.fn<IExtensionLanguageFeaturesBridge["prepareDocumentPaste"]>(() =>
+            Promise.resolve(null),
+        ),
         provideDocumentPasteEdits: vi.fn<IExtensionLanguageFeaturesBridge["provideDocumentPasteEdits"]>(() =>
             Promise.resolve(null),
         ),
@@ -999,6 +1003,20 @@ describe("LanguageFeaturesAdapter", () => {
             expect(bridge.releaseDocumentPasteEdits).not.toHaveBeenCalled();
             list?.dispose();
             expect(bridge.releaseDocumentPasteEdits).toHaveBeenCalledWith(5, 30);
+        });
+
+        it("prepares a copy by the handle with the token, only with copyMimeTypes", async () => {
+            const { provider: bare } = pasteProvider();
+            expect(bare).not.toHaveProperty("prepareDocumentPaste");
+            expect(bare.copyMimeTypes).toEqual([]);
+
+            const { bridge, provider } = pasteProvider({ copyMimeTypes: ["application/x-demo"] });
+            expect(provider.copyMimeTypes).toEqual(["application/x-demo"]);
+            const items = [["application/x-demo", "{}", "id"]] as const;
+            bridge.prepareDocumentPaste.mockResolvedValue(items);
+            const { token } = new CancellationTokenSource();
+            expect(await provider.prepareDocumentPaste?.(PASTE, token)).toBe(items);
+            expect(bridge.prepareDocumentPaste).toHaveBeenCalledWith(5, PASTE, token);
         });
 
         it("no answer is null; a registration without types never matches a paste", async () => {

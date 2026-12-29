@@ -102,12 +102,12 @@ describe("parseTasksJson — provider task customizations", () => {
         expect(withObject._label).toBe('npm: {"a":1}');
     });
 
-    it("unknown type, non-string type, dependsOn, malformed options — upstream messages", () => {
+    it("unknown type, non-string type, malformed options — upstream messages", () => {
         const { configuring, problems } = configure([
             { type: 1, label: "t" },
             { type: "", label: "e" },
             { type: "bazel", label: "b" },
-            { type: "npm", script: "a", dependsOn: ["b"], options: { cwd: 1 } },
+            { type: "npm", script: "a", options: { cwd: 1 } },
         ]);
         expect(configuring.map((c) => c._label)).toStrictEqual(["npm: a"]);
         expect(problems[0]).toMatch(
@@ -119,7 +119,6 @@ describe("parseTasksJson — provider task customizations", () => {
         expect(problems.slice(2)).toStrictEqual([
             "Error: there is no registered task type 'bazel'. Did you miss installing an extension that provides a corresponding task provider?",
             "Warning: options.cwd must be of type string. Ignoring value 1",
-            "Warning: task 'npm': dependsOn is not supported; the task runs without its dependencies.",
         ]);
     });
 

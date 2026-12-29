@@ -1696,8 +1696,7 @@
       "class": "ok"
     },
     "DocumentPasteEditProvider.prepareDocumentPaste": {
-      "class": "B",
-      "note": "never called on copy"
+      "class": "ok"
     },
     "DocumentPasteEditProvider.provideDocumentPasteEdits": {
       "class": "ok"
@@ -1706,8 +1705,7 @@
       "class": "ok"
     },
     "DocumentPasteProviderMetadata.copyMimeTypes": {
-      "class": "B",
-      "note": "a copy asks no provider"
+      "class": "ok"
     },
     "DocumentPasteProviderMetadata.pasteMimeTypes": {
       "class": "ok"

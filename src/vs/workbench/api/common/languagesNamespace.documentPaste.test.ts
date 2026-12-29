@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 
-import { CancellationTokenSource } from "../../../base/common/cancellation.ts";
+import { CancellationTokenSource, type ICancellationToken } from "../../../base/common/cancellation.ts";
 import { createRange } from "../../../editor/common/core/iRange.ts";
+import type { DataTransferEntries } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
 import { DocumentRegistry, DocumentSyncTracker } from "./extHostDocuments.ts";
@@ -10,6 +11,7 @@ import { createLanguagesNamespace } from "./languagesNamespace.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
 import { ExtensionOwner, type IVscodeHostContext } from "./vscodeHostContext.ts";
 import {
+    DataTransferItem,
     DocumentDropOrPasteEditKind,
     DocumentPasteEdit,
     DocumentPasteTriggerKind,
@@ -52,9 +54,17 @@ function setup() {
             ...REQUEST,
             ...overrides,
         }) as Promise<IWireDocumentPasteEditList | null>;
+    const prepare = (overrides: Record<string, unknown> = {}, token?: ICancellationToken) => {
+        const { dataTransfer: _, ...copy } = REQUEST;
+        return stub.callRequest(
+            "languages.prepareDocumentPaste",
+            { ...copy, ...overrides },
+            token,
+        ) as Promise<DataTransferEntries | null>;
+    };
     const resolve = (cacheId: readonly [number, number], handle = 0) =>
         stub.callRequest("languages.resolveDocumentPasteEdit", { handle, cacheId });
-    return { stub, languages, provide, resolve };
+    return { stub, languages, prepare, provide, resolve };
 }
 
 afterEach(() => {
@@ -82,6 +92,19 @@ describe("LanguagesNamespace — registerDocumentPasteEditProvider", () => {
             { method: "languages.register", params: { ...registration, handle: 1, hasResolve: true } },
         ]);
         expect(stub.notifies[0].params).not.toHaveProperty("hasResolve");
+    });
+
+    it("[api:DocumentPasteProviderMetadata.copyMimeTypes] go only with prepareDocumentPaste, an empty list without the metadata", () => {
+        const { stub, languages } = setup();
+        const metadata = { ...PLAIN, copyMimeTypes: ["application/x-demo"] };
+        const prepareDocumentPaste = () => undefined;
+        languages.registerDocumentPasteEditProvider("*", { prepareDocumentPaste }, metadata);
+        languages.registerDocumentPasteEditProvider("*", { prepareDocumentPaste }, PLAIN);
+        languages.registerDocumentPasteEditProvider("*", { provideDocumentPasteEdits: () => [] }, metadata);
+        const [full, bare, none] = stub.notifies.map((n) => n.params);
+        expect(full).toMatchObject({ copyMimeTypes: ["application/x-demo"] });
+        expect(bare).toMatchObject({ copyMimeTypes: [] });
+        expect(none).not.toHaveProperty("copyMimeTypes");
     });
 
     it("a provider of copies only, or without paste types, is never asked", () => {
@@ -187,6 +210,103 @@ describe("LanguagesNamespace — languages.provideDocumentPasteEdits", () => {
             PLAIN,
         );
         expect(await stub.callRequest("languages.provideDocumentPasteEdits", REQUEST, source.token)).toBeNull();
+    });
+});
+
+describe("LanguagesNamespace — languages.prepareDocumentPaste", () => {
+    type Prepare = NonNullable<vscode.DocumentPasteEditProvider["prepareDocumentPaste"]>;
+    const MIME = "application/x-demo";
+
+    /** `pasted` — the items `provideDocumentPasteEdits` was given. */
+    function register(languages: ReturnType<typeof setup>["languages"], prepareDocumentPaste: Prepare) {
+        const pasted: vscode.DataTransfer[] = [];
+        languages.registerDocumentPasteEditProvider(
+            "plaintext",
+            {
+                prepareDocumentPaste,
+                provideDocumentPasteEdits: (_document, _ranges, dataTransfer) => {
+                    pasted.push(dataTransfer);
+                    return [];
+                },
+            },
+            PLAIN,
+        );
+        return pasted;
+    }
+
+    it("[api:DocumentPasteEditProvider.prepareDocumentPaste] [api:DataTransfer.set] [api:DataTransferItem.value] the paste gets the very item back, whatever its value", async () => {
+        const { languages, prepare, provide } = setup();
+        const item = new DataTransferItem({ from: URI });
+        const seen = vi.fn<Prepare>((_document, _ranges, dataTransfer) => {
+            dataTransfer.set("Application/X-Demo", item);
+        });
+        const pasted = register(languages, seen);
+
+        const items = (await prepare()) ?? [];
+        expect(items).toEqual([[MIME, JSON.stringify({ from: URI }), expect.any(String)]]);
+        const [document, ranges, dataTransfer] = seen.mock.calls[0];
+        expect(document.getText(ranges[0])).toBe("hello");
+        expect([...dataTransfer]).toHaveLength(1);
+
+        await provide({ dataTransfer: [["text/plain", "abc"], ...items] });
+        expect(pasted[0].get(MIME)).toBe(item);
+        expect(pasted[0].get("text/plain")?.value).toBe("abc");
+    });
+
+    it("an item of another provider comes as its string; so does one of an earlier copy", async () => {
+        const { languages, prepare, provide } = setup();
+        let value = 0;
+        register(languages, (_document, _ranges, dataTransfer) => {
+            dataTransfer.set(MIME, new DataTransferItem({ n: ++value }));
+        });
+        const other = register(languages, () => undefined);
+        const first = (await prepare()) ?? [];
+        await provide({ handle: 1, dataTransfer: first });
+        expect(other[0].get(MIME)?.value).toBe('{"n":1}');
+
+        const pasted = register(languages, (_document, _ranges, dataTransfer) => {
+            dataTransfer.set(MIME, new DataTransferItem({ n: ++value }));
+        });
+        const earlier = (await prepare({ handle: 2 })) ?? [];
+        const last = (await prepare({ handle: 2 })) ?? [];
+        await provide({ handle: 2, dataTransfer: earlier });
+        await provide({ handle: 2, dataTransfer: last });
+        expect(pasted.map((it) => it.get(MIME)?.value as unknown)).toEqual(['{"n":2}', { n: 3 }]);
+    });
+
+    it("a cancelled copy answers nothing and leaves the items of the next one alone", async () => {
+        const { languages, prepare, provide } = setup();
+        const gate = Promise.withResolvers<undefined>();
+        const pasted = register(languages, async (_document, ranges, dataTransfer) => {
+            const slow = ranges.length === 0;
+            if (slow) await gate.promise;
+            dataTransfer.set(MIME, new DataTransferItem({ slow }));
+        });
+        const source = new CancellationTokenSource();
+        const cancelled = prepare({ ranges: [] }, source.token);
+        source.cancel();
+        const items = await prepare();
+        gate.resolve(undefined);
+        expect(await cancelled).toBeNull();
+        await provide({ dataTransfer: items });
+        expect(pasted[0].get(MIME)?.value).toEqual({ slow: false });
+    });
+
+    it("a stranger's handle, an unknown document or a provider without the method is nothing; a throw is reported", async () => {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const { languages, prepare } = setup();
+        languages.registerDocumentPasteEditProvider("*", { provideDocumentPasteEdits: () => [] }, PLAIN);
+        languages.registerDocumentPasteEditProvider("*", { provideDocumentPasteEdits: () => [] }, PLAIN);
+        for (const handle of [99, undefined]) expect(await prepare({ handle })).toBeNull();
+        expect(await prepare({ uri: "file:///nowhere" })).toBeNull();
+        expect(await prepare()).toEqual([]);
+        expect(errors).not.toHaveBeenCalled();
+
+        register(languages, () => {
+            throw new Error("boom");
+        });
+        expect(await prepare({ handle: 2 })).toBeNull();
+        expect(errors.mock.calls.flat().join(" ")).toContain("prepareDocumentPaste failed");
     });
 });
 

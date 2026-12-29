@@ -225,12 +225,17 @@ describe("Run Task — two-level picker", () => {
 
     it("a run refusal does not reject the command", async () => {
         const h = build({ tasksJson: tasksJsonOf([{ label: "bad", command: "${config:nope}" }]) });
+        // The run is not awaited by the command: its toast comes on its own.
+        const waitForToast = () =>
+            vi.waitFor(() => {
+                expect(h.notifications.passive()).toHaveLength(1);
+            });
         await expect(runTaskAction.run(h.accessor, "bad")).resolves.toBeUndefined();
-        expect(h.notifications.passive()).toHaveLength(1);
+        await waitForToast();
         h.notifications.clearAll();
         h.answerPicks("bad");
         await expect(runTaskAction.run(h.accessor)).resolves.toBeUndefined();
-        expect(h.notifications.passive()).toHaveLength(1);
+        await waitForToast();
         h.dispose();
     });
 });

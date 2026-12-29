@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createFoldingRegion } from "../../contrib/folding/iFoldingRegion.ts";
+import { createRange } from "../core/iRange.ts";
 import { createCursorSelection, createSelection } from "../core/iSelection.ts";
 import { TextDocument } from "../model/textDocument.ts";
 
@@ -13,52 +14,70 @@ function state(text: string, selections: ReturnType<typeof createCursorSelection
 describe("EditorViewState.getTextToCopy", () => {
     it("empty selection yields the whole line with \\n and the full-line marker", () => {
         const s = state("alpha\nbeta", [createCursorSelection(0, 3)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "alpha\n", isFromEmptySelection: true });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "alpha\n", isFromEmptySelection: true });
     });
 
     it("with the setting off an empty selection yields nothing", () => {
         const s = state("alpha\nbeta", [createCursorSelection(0, 3)]);
-        expect(s.getTextToCopy(false)).toEqual({ text: "", isFromEmptySelection: false });
+        expect(s.getTextToCopy(false)).toMatchObject({ text: "", isFromEmptySelection: false });
     });
 
     it("non-empty selection yields its text without the marker", () => {
         const s = state("alpha\nbeta", [createSelection(0, 0, 0, 5)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "alpha", isFromEmptySelection: false });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "alpha", isFromEmptySelection: false });
     });
 
     it("cursor not on the first line yields its line", () => {
         const s = state("alpha\nbeta", [createCursorSelection(1, 2)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "beta\n", isFromEmptySelection: true });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "beta\n", isFromEmptySelection: true });
     });
 
     it("mixed set: first cursor not on the first line carries its line", () => {
         const s = state("alpha\nbeta\ngamma", [createCursorSelection(1, 1), createSelection(2, 0, 2, 2)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "beta\nga", isFromEmptySelection: false });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "beta\nga", isFromEmptySelection: false });
     });
 
     it("with the setting off a mixed set yields only the selected text", () => {
         const s = state("alpha\nbeta", [createCursorSelection(0, 1), createSelection(1, 0, 1, 2)]);
-        expect(s.getTextToCopy(false)).toEqual({ text: "be", isFromEmptySelection: false });
+        expect(s.getTextToCopy(false)).toMatchObject({ text: "be", isFromEmptySelection: false });
     });
 
     it("several empty cursors yield their lines, no full-line marker", () => {
         const s = state("a\nb\nc", [createCursorSelection(0, 0), createCursorSelection(2, 0)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "a\nc\n", isFromEmptySelection: false });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "a\nc\n", isFromEmptySelection: false });
     });
 
     it("two cursors on one line carry it once, the marker only for a single one", () => {
         const s = state("alpha\nbeta", [createCursorSelection(0, 1), createCursorSelection(0, 4)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "alpha\n", isFromEmptySelection: false });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "alpha\n", isFromEmptySelection: false });
     });
 
     it("mixed set: empty cursor on a selection line does not duplicate the line", () => {
         const s = state("hello world", [createSelection(0, 0, 0, 5), createCursorSelection(0, 8)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "hello", isFromEmptySelection: false });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "hello", isFromEmptySelection: false });
     });
 
     it("mixed set: empty cursors carry the line, non-empty ones the selected text", () => {
         const s = state("alpha\nbeta\ngamma", [createCursorSelection(0, 2), createSelection(2, 0, 2, 5)]);
-        expect(s.getTextToCopy(true)).toEqual({ text: "alpha\ngamma", isFromEmptySelection: false });
+        expect(s.getTextToCopy(true)).toMatchObject({ text: "alpha\ngamma", isFromEmptySelection: false });
+    });
+
+    it("sourceRanges: the selections and the whole lines of the cursors, once each, in document order", () => {
+        const s = state("alpha\nbeta\ngamma", [
+            createSelection(2, 3, 2, 1),
+            createCursorSelection(0, 2),
+            createCursorSelection(0, 4),
+            createCursorSelection(1, 0),
+        ]);
+        const selected = createRange(2, 1, 2, 3);
+        expect(s.getTextToCopy(true).sourceRanges).toEqual([
+            createRange(0, 0, 0, 5),
+            createRange(1, 0, 1, 4),
+            selected,
+        ]);
+        expect(s.getTextToCopy(false).sourceRanges).toEqual([selected]);
+        s.selections = [createCursorSelection(0, 2)];
+        expect(s.getTextToCopy(false).sourceRanges).toEqual([]);
     });
 });
 

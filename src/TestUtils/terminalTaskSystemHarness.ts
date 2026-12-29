@@ -57,10 +57,7 @@ export function buildTerminalTaskSystemHarness() {
     });
     const focus = vi.fn();
     terminals.onDidRequestFocus(focus);
-    let context = taskRunContext();
-    const setVariables = (overrides: Parameters<typeof taskRunContext>[0]): void => {
-        context = taskRunContext(overrides);
-    };
+    const context = taskRunContext();
     const dispose = (): void => {
         system.dispose();
         terminals.dispose();
@@ -80,7 +77,6 @@ export function buildTerminalTaskSystemHarness() {
         raw,
         focus,
         context: () => context,
-        setVariables,
         dispose,
     };
 }
@@ -95,6 +91,8 @@ export function describeTaskEvent(event: ITaskEvent): string {
             return `processEnded:${event.task.name}:${String(event.exitCode)}`;
         case "terminated":
             return `terminated:${event.task.name}:${event.exitReason}`;
+        case "dependsOnStarted":
+            return `dependsOnStarted:${event.task.name}`;
         default:
             return `${event.kind}:${event.task.name}:${String(event.terminalId)}`;
     }

@@ -5,6 +5,7 @@ exports.activate = function activate(context) {
     const vscode = require("vscode");
     const kind = vscode.DocumentDropOrPasteEditKind.Empty.append("upper");
     const calls = [];
+    const DEMO = "application/x-demo";
 
     context.subscriptions.push(
         vscode.commands.registerCommand("test.paste.calls", function () {
@@ -34,6 +35,22 @@ exports.activate = function activate(context) {
                 },
             },
             { pasteMimeTypes: ["text/plain"], providedPasteEditKinds: [kind] },
+        ),
+        // #1532: the item of a copy keeps an object no JSON would.
+        vscode.languages.registerDocumentPasteEditProvider(
+            "plaintext",
+            {
+                prepareDocumentPaste(document, ranges, dataTransfer) {
+                    const copied = ranges.map((r) => document.getText(r));
+                    dataTransfer.set(DEMO, new vscode.DataTransferItem({ describe: () => `from ${copied.join()}: ` }));
+                },
+                async provideDocumentPasteEdits(_document, _ranges, dataTransfer) {
+                    const text = await dataTransfer.get("text/plain").asString();
+                    const from = dataTransfer.get(DEMO).value.describe();
+                    return [new vscode.DocumentPasteEdit(from + text, "From", kind)];
+                },
+            },
+            { copyMimeTypes: [DEMO], pasteMimeTypes: [DEMO], providedPasteEditKinds: [kind] },
         ),
     );
 };
