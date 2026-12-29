@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type ITaskFixtureOptions, makeTask } from "../../../../../TestUtils/taskFixtures.ts";
 import { buildTerminalTaskSystemHarness } from "../../../../../TestUtils/terminalTaskSystemHarness.ts";
+import { DisposableTracker, setDisposableTracker } from "../../../../base/common/lifecycle.ts";
 import { PROBLEMS_VIEW_ID } from "../../markers/browser/problemsComponent.ts";
 import { TERMINAL_VIEW_ID } from "../../terminal/browser/terminalService.ts";
 import type { IProblemMatcher } from "../common/problemMatcher.ts";
@@ -47,6 +48,22 @@ describe("TerminalTaskSystem — background tasks", () => {
 
     const messages = (): string[] => h.markers.read().map((m) => m.message);
     const busy = (): string[] => h.system.getBusyTasks().map((task) => task.name);
+
+    it("whoever waited for the first cycle does not listen to the next ones", async () => {
+        const running = h.system.run(watch(), h.context());
+        await feed("begin");
+        const tracker = new DisposableTracker();
+        setDisposableTracker(tracker);
+        try {
+            const ready = h.system.whenReady(running);
+            expect(tracker.computeLeakingDisposables()?.leaks).toHaveLength(1);
+            await feed("end");
+            await expect(ready).resolves.toStrictEqual({ exitCode: 0 });
+            expect(tracker.computeLeakingDisposables()).toBeUndefined();
+        } finally {
+            setDisposableTracker(null);
+        }
+    });
 
     it("active and busy only inside a cycle; the errors of a cycle are gone after a clean one", async () => {
         h.system.run(watch(), h.context());

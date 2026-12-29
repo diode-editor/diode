@@ -125,6 +125,15 @@ describe("TaskService — dependsOn in parallel", () => {
         expect(h.events.at(-1)).toBe("end:all:undefined");
     });
 
+    it("the failure of a later dependency counts as well", async () => {
+        const h = build([{ label: "a" }, { label: "b" }, { label: "all", dependsOn: ["a", "b"] }]);
+        const { outcome } = await h.run("all");
+        await h.exit("a", 0);
+        await h.exit("b", 2);
+        await expect(outcome).resolves.toStrictEqual({ exitCode: 2 });
+        expect(h.started).toHaveLength(2);
+    });
+
     it("a composite task: no terminal of its own; DependsOnStarted per dependency, End after them", async () => {
         const h = build([{ label: "a" }, { label: "b" }, { label: "all", command: null, dependsOn: ["a", "b"] }]);
         const { outcome } = await h.run("all");
@@ -165,6 +174,28 @@ describe("TaskService — dependsOn in parallel", () => {
         await expect(outcome).rejects.toThrow("Variable ${file} can not be resolved. Please open an editor.");
         expect(h.notifications.passive()).toHaveLength(1);
         expect(h.running()).toStrictEqual(["b"]);
+    });
+
+    it("a dependency that cannot start while the next one is looked up: the run fails, no unhandled rejection", async () => {
+        const h = build([
+            { label: "a", command: "echo ${file}" },
+            { label: "all", dependsOn: ["a", "npm: lint"] },
+        ]);
+        const all = await h.taskOf("all");
+        const lookup = Promise.withResolvers<ITask[]>();
+        h.service.registerTaskProvider({ provideTasks: () => lookup.promise }, "npm");
+        const unhandled = vi.fn();
+        process.on("unhandledRejection", unhandled);
+        try {
+            const outcome = h.service.run(all);
+            outcome.catch(() => undefined);
+            await settle(10);
+            expect(unhandled).not.toHaveBeenCalled();
+            lookup.resolve([]);
+            await expect(outcome).rejects.toThrow("Variable ${file} can not be resolved. Please open an editor.");
+        } finally {
+            process.off("unhandledRejection", unhandled);
+        }
     });
 });
 
@@ -284,6 +315,22 @@ describe("TaskService — a dependency that already runs", () => {
         expect(h.started).toStrictEqual(["run a", "run mid"]);
         expect(h.running()).toStrictEqual(["all", "mid"]);
     });
+
+    it("a composite one is waited for, not run beside itself", async () => {
+        const h = build([
+            { label: "a" },
+            { label: "mid", command: null, dependsOn: "a" },
+            { label: "all", dependsOn: "mid" },
+        ]);
+        await h.run("mid");
+        await h.run("all");
+        await h.exit("a", 0);
+        expect(h.events.filter((event) => event.includes(":mid"))).toStrictEqual([
+            "dependsOnStarted:mid",
+            "end:mid:undefined",
+        ]);
+        expect(h.started).toStrictEqual(["run a", "run all"]);
+    });
 });
 
 describe("TaskService — a background dependency", () => {
@@ -327,6 +374,16 @@ describe("TaskService — a background dependency", () => {
         await h.feed("other", "begin");
         await h.feed("other", "end");
         expect(h.started).toStrictEqual(["other", "watch"]);
+    });
+
+    it("that waits for its own dependencies is ready at the end of its first cycle too", async () => {
+        const h = build([{ label: "a" }, { ...WATCH, dependsOn: "a" }, { label: "all", dependsOn: ["watch"] }]);
+        await h.run("all");
+        await h.exit("a", 0);
+        expect(h.started).toStrictEqual(["run a", "watch"]);
+        await h.feed("watch", "begin");
+        await h.feed("watch", "end");
+        expect(h.started).toStrictEqual(["run a", "watch", "run all"]);
     });
 
     it("that ends before a cycle, or has no background matcher, is ready at its end", async () => {
@@ -379,6 +436,7 @@ describe("TaskService — where a dependency is looked up", () => {
     it("an entry that customizes a provider task, by its label and by the definition: with its options and dependencies", async () => {
         const entry = { label: "Lint", script: "lint", options: { env: { CI: "1" } }, dependsOn: "a" };
         const tasksJson = tasksJsonOf([
+            { label: "Test", type: "npm", script: "test" },
             { ...entry, type: "npm" },
             { label: "a", type: "shell", command: "run a" },
             { label: "byLabel", dependsOn: "Lint" },
@@ -386,7 +444,8 @@ describe("TaskService — where a dependency is looked up", () => {
         ]);
         for (const label of ["byLabel", "byDefinition"]) {
             const h = build([], { tasksJson });
-            h.service.registerTaskProvider({ provideTasks: () => Promise.resolve([provided("lint")]) }, "npm");
+            const tasks = [provided("test"), provided("lint")];
+            h.service.registerTaskProvider({ provideTasks: () => Promise.resolve(tasks) }, "npm");
             await h.run(label);
             expect(h.started).toStrictEqual(["run a"]);
             await h.exit("a", 0);
@@ -472,6 +531,35 @@ describe("TaskService — inputs of a task and its dependencies", () => {
         expect(h.started).toStrictEqual(["run b", "a Ann"]);
     });
 
+    it("the same input id in the files of two folders is two inputs", async () => {
+        const folders = ["a", "b"].map((name, index) => ({ uri: Uri.file(`/w/${name}`), name, index }));
+        const file = (name: string): string =>
+            JSON.stringify({
+                version: "2.0.0",
+                tasks: [
+                    { label: `build-${name}`, type: "shell", command: "build ${input:name}" },
+                    { label: `all-${name}`, dependsOn: [`build-${name}`, "npm: global"] },
+                ],
+                inputs: [{ ...NAME, description: `Name of ${name}` }],
+            });
+        const files = { "/w/b/.diode/tasks.json": file("b") };
+        const workspace = { file: "/w/x.code-workspace", folders, files };
+        const h = build([], { tasksJson: file("a"), workspace });
+        // A global task takes the inputs of the first folder.
+        const task = makeTask({
+            label: "global",
+            extension: { type: "npm", extensionId: "pub.ext", source: "npm" },
+            command: { name: "global ${input:name}" },
+            folder: null,
+        });
+        const global: ITask = { ...task, source: { ...task.source, scope: "global" } as ITask["source"] };
+        h.service.registerTaskProvider({ provideTasks: () => Promise.resolve([global]) }, "npm");
+        h.answerInputs("Bob", "Ann");
+        await h.run("all-b");
+        expect(h.inputs).toHaveLength(2);
+        expect(h.started).toStrictEqual(["build Bob", "global Ann"]);
+    });
+
     it("a cancelled input is a success without a run, as upstream; End for the task itself", async () => {
         const h = build(
             [
@@ -496,8 +584,8 @@ describe("TaskService — running, rerunning and stopping a task with dependenci
         const h = build([{ label: "a" }, { label: "all", dependsOn: "a", runOptions: policy }]);
         await h.run("all");
         await h.run("all");
-        expect(h.notifications.passive().map(({ message }) => message)).toStrictEqual([
-            "Failed to terminate and restart task all",
+        expect(h.notifications.passive()).toMatchObject([
+            { severity: "warn", message: "Failed to terminate and restart task all" },
         ]);
         expect(await h.service.terminate(await h.taskOf("all"))).toBe(false);
         expect(h.started).toStrictEqual(["run a"]);
@@ -515,6 +603,32 @@ describe("TaskService — running, rerunning and stopping a task with dependenci
         await expect(first.outcome).resolves.toStrictEqual({ exitCode: 0 });
         await expect(second.outcome).resolves.toStrictEqual({ exitCode: 0 });
         expect(h.running()).toStrictEqual([]);
+    });
+
+    it("the end of one copy of a composite task leaves the other one running", async () => {
+        const h = build([
+            { label: "a" },
+            { label: "b" },
+            { label: "all", command: null, dependsOn: ["a", "b"], dependsOrder: "sequence" },
+        ]);
+        const first = await h.run("all");
+        await h.exit("a", 0);
+        await h.run("all");
+        await h.exit("b", 0);
+        await expect(first.outcome).resolves.toStrictEqual({ exitCode: 0 });
+        expect(h.running()).toStrictEqual(["all", "a"]);
+    });
+
+    it("Rerun Last Task does not repeat a run whose input was cancelled", async () => {
+        const h = build([{ label: "a", command: "a ${input:name}" }], {}, [
+            { id: "name", type: "promptString", description: "Name" },
+        ]);
+        const openRunTask = vi.fn(() => Promise.resolve());
+        h.answerInputs(undefined, "Ann");
+        await h.run("a");
+        await h.service.rerun(openRunTask);
+        expect(openRunTask).toHaveBeenCalledTimes(1);
+        expect(h.started).toStrictEqual([]);
     });
 
     it("Rerun Last Task repeats the whole tree, with the same variables without reevaluateOnRerun", async () => {

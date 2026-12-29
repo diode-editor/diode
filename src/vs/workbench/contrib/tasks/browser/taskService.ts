@@ -600,7 +600,7 @@ export class TaskService extends Disposable {
             typeof key === "string" ? candidate._label === key : candidate.configures._key === key._key,
         );
         if (entry !== undefined) return this.resolveConfiguringTask(entry);
-        const contributed = await this.contributedTasks(typeof key === "string" ? undefined : key.type);
+        const contributed = await this.contributedTasks(undefined);
         return this.findTask(
             contributed.filter(({ source: { folder } }) => folder === undefined || isSameFolder(folder, source.folder)),
             key,
