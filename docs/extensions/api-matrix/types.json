@@ -3941,8 +3941,7 @@
       "class": "ok"
     },
     "Pseudoterminal.onDidOverrideDimensions": {
-      "class": "B",
-      "note": "ignored: the terminal keeps its own size"
+      "class": "ok"
     },
     "Pseudoterminal.onDidWrite": {
       "class": "ok"

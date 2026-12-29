@@ -207,6 +207,8 @@ export interface IExtensionTerminalSink {
     ptyExit(terminal: IWireTerminalRef, code: number | undefined): void;
     /** The pty's `onDidChangeName`: renames the terminal, over the name it was created with (as upstream). */
     ptyName(terminal: IWireTerminalRef, name: string): void;
+    /** The pty's `onDidOverrideDimensions`: a smaller emulator grid; 0 leaves the axis at its real size. */
+    ptyOverrideDimensions(terminal: IWireTerminalRef, cols: number, rows: number): void;
     /** Upstream `$executeCommand`: `runCommand` — waits for the prompt, clears it, sends the line with Enter. */
     executeCommand(id: number, commandLine: string): void;
     reset(): void;

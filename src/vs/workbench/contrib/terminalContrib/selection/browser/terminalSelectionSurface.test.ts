@@ -353,6 +353,36 @@ describe("TerminalSelectionSurface", () => {
         expect(surface.hasSelection).toBe(false);
     });
 
+    it("a pty's smaller grid: laying out the widget again keeps the selection, a new grid clears it", async () => {
+        await setup("hello", 20, 8);
+        session.overrideDimensions(10, 4);
+        drag([0, 0], [3, 0]);
+
+        surface.resize(20, 8);
+        expect(surface.selectionText).toBe("hell");
+
+        session.overrideDimensions(9, 4);
+        expect(surface.hasSelection).toBe(false);
+
+        drag([0, 0], [3, 0]);
+        session.overrideDimensions(9, 3);
+        expect(surface.hasSelection).toBe(false);
+    });
+
+    it("the empty field around a pty's smaller grid: a click selects nothing, a drag from it starts at the grid's end", async () => {
+        await setup("one\r\ntwo", 20, 8);
+        session.overrideDimensions(10, 2);
+
+        drag([5, 6]);
+        drag([15, 0]);
+        // Below the grid is its last cell.
+        drag([5, 6], [9, 1]);
+        expect(surface.hasSelection).toBe(false);
+
+        drag([5, 6], [1, 1]);
+        expect(surface.selectionText).toBe("wo");
+    });
+
     it("the alternate buffer selects too: a Shift+drag over vim", async () => {
         await setup("\x1b[?1049hfull screen\x1b[?1002h");
 

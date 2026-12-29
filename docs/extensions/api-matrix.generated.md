@@ -1656,7 +1656,7 @@ Proposed API or a false hit: class X when real.
 | `Pseudoterminal.handleInput` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.onDidChangeName` | ok | yes | 0 | 0 |  |
 | `Pseudoterminal.onDidClose` | ok |  | 0 | 0 |  |
-| `Pseudoterminal.onDidOverrideDimensions` | B |  | 0 | 0 |  |
+| `Pseudoterminal.onDidOverrideDimensions` | ok | yes | 0 | 0 |  |
 | `Pseudoterminal.onDidWrite` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.open` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.setDimensions` | ok |  | 0 | 0 |  |
