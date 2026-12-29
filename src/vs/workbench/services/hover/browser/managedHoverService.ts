@@ -130,11 +130,6 @@ export class ManagedHoverService extends Disposable {
         backend.onResize(() => {
             this.close();
         });
-        this.register({
-            dispose: () => {
-                this.session?.dispose();
-            },
-        });
     }
 
     public isOpen(): boolean {
