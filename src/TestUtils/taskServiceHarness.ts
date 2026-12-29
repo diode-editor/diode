@@ -8,6 +8,7 @@ import { type IFileContent, type IFileService, IFileServiceDIToken } from "../vs
 import type { ServiceAccessor, Token } from "../vs/platform/instantiation/common/diContainer.ts";
 import type { ILogService } from "../vs/platform/log/common/iLogService.ts";
 import { MarkerService } from "../vs/platform/markers/common/markerService.ts";
+import { ProgressService, ProgressServiceDIToken } from "../vs/platform/progress/common/progressService.ts";
 import { StateFileStore } from "../vs/platform/state/node/stateService.ts";
 import type {
     IWorkspaceContextService,
@@ -194,6 +195,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         new ProblemMatcherRegistry(),
         new ConfigurationResolverService(configuration, workspace, editors, commands, quickInput, state),
     );
+    const progress = new ProgressService({ delayMs: 0 });
     const matcherProblems: string[] = [];
     const registerMatchers = (extensions: readonly IContributingExtension[]): void => {
         service.registerProblemMatchers(extensions, (extension, message) =>
@@ -209,6 +211,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         [EditorServiceDIToken, editors],
         [NotificationServiceDIToken, notifications],
         [IWorkspaceContextServiceDIToken, workspace],
+        [ProgressServiceDIToken, progress],
     ]);
     return {
         /** For the actions of `taskActions.ts`. */
@@ -216,6 +219,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         matcherProblems,
         registerMatchers,
         output,
+        progress,
         markers,
         views,
         terminals,
@@ -285,6 +289,7 @@ export function buildTaskServiceHarness(options: ITaskServiceHarnessOptions = {}
         lastPickLabels: (): string[] => (picks.at(-1)?.items ?? []).map((item) => item.label),
         dispose: (): void => {
             service.dispose();
+            progress.dispose();
             terminals.dispose();
         },
     };

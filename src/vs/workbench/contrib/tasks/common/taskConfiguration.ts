@@ -18,6 +18,7 @@ import {
     type IRunOptions,
     type IShellConfiguration,
     type IShellQuotingOptions,
+    isTaskGroupId,
     type ITask,
     type ITaskConfigEntry,
     type ITaskCustomization,
@@ -513,14 +514,17 @@ function taskFrom(
     };
 }
 
+/** Upstream's `GroupKind.from`: an unknown kind is no group. */
 function groupFrom(value: unknown): { group?: ITaskGroup } {
-    if (typeof value === "string") return { group: { id: value } };
-    if (isObject(value) && typeof value.kind === "string") {
-        return {
-            group: { id: value.kind, ...(typeof value.isDefault === "boolean" ? { isDefault: value.isDefault } : {}) },
-        };
-    }
-    return {};
+    if (isTaskGroupId(value)) return { group: { id: value } };
+    if (!isObject(value) || !isTaskGroupId(value.kind)) return {};
+    const { kind, isDefault } = value;
+    return {
+        group: {
+            id: kind,
+            ...(typeof isDefault === "boolean" || typeof isDefault === "string" ? { isDefault } : {}),
+        },
+    };
 }
 
 function platformSection(external: Json, platform: TaskPlatform): Json {

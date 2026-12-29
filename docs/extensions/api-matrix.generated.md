@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1579 |
+| ok | 1581 |
 | A | 4 |
-| B | 64 |
+| B | 62 |
 | C | 334 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 339 |
+| test | 342 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1966,7 +1966,7 @@ Proposed API or a false hit: class X when real.
 | `Task.definition` | ok |  | 0 | 0 |  |
 | `Task.detail` | ok |  | 0 | 0 |  |
 | `Task.execution` | ok |  | 0 | 0 |  |
-| `Task.group` | B | yes | 0 | 0 |  |
+| `Task.group` | ok | yes | 0 | 0 |  |
 | `Task.isBackground` | ok | yes | 0 | 0 |  |
 | `Task.name` | ok |  | 0 | 0 |  |
 | `Task.presentationOptions` | ok |  | 0 | 0 |  |
@@ -1981,12 +1981,12 @@ Proposed API or a false hit: class X when real.
 | `TaskFilter.type` | ok |  | 0 | 0 |  |
 | `TaskFilter.version` | ok |  | 0 | 0 |  |
 | `TaskGroup` | ok |  | 0 | 0 |  |
-| `TaskGroup.Build` | ok |  | 11 | 109,126,796 |  |
+| `TaskGroup.Build` | ok | yes | 11 | 109,126,796 |  |
 | `TaskGroup.Clean` | ok |  | 2 | 8,792,193 |  |
 | `TaskGroup.id` | ok |  | 0 | 0 |  |
-| `TaskGroup.isDefault` | B |  | 0 | 0 |  |
+| `TaskGroup.isDefault` | ok | yes | 0 | 0 |  |
 | `TaskGroup.Rebuild` | ok |  | 1 | 1,033,901 |  |
-| `TaskGroup.Test` | ok |  | 7 | 62,316,344 |  |
+| `TaskGroup.Test` | ok | yes | 7 | 62,316,344 |  |
 | `TaskPanelKind` | ok |  | 0 | 0 |  |
 | `TaskPanelKind.Dedicated` | ok |  | 8 | 230,371,703 |  |
 | `TaskPanelKind.New` | ok |  | 2 | 30,626,090 |  |

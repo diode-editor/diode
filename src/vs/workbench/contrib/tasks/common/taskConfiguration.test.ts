@@ -186,14 +186,25 @@ describe("parseTasksJson — shell/process task", () => {
         }
     });
 
-    it("group: object with kind and isDefault; without kind or as a number — no group", () => {
+    it("group: a known kind, isDefault — a boolean or a glob; an unknown kind or a number — no group", () => {
         expect(one({ label: "t", command: "x", group: { kind: "test", isDefault: true } }).task?.group).toStrictEqual({
             id: "test",
             isDefault: true,
         });
         expect(
             one({ label: "t", command: "x", group: { kind: "build", isDefault: "*.ts" } }).task?.group,
-        ).toStrictEqual({ id: "build" });
+        ).toStrictEqual({ id: "build", isDefault: "*.ts" });
+        expect(one({ label: "t", command: "x", group: { kind: "build", isDefault: 1 } }).task?.group).toStrictEqual({
+            id: "build",
+        });
+        for (const kind of ["clean", "build", "rebuild", "test"]) {
+            expect(one({ label: "t", command: "x", group: kind }).task?.group).toStrictEqual({ id: kind });
+            expect(one({ label: "t", command: "x", group: { kind } }).task?.group).toStrictEqual({ id: kind });
+        }
+        expect(one({ label: "t", command: "x", group: "lint" }).task).not.toHaveProperty("group");
+        expect(one({ label: "t", command: "x", group: { kind: "lint", isDefault: true } }).task).not.toHaveProperty(
+            "group",
+        );
         expect(one({ label: "t", command: "x", group: { isDefault: true } }).task).not.toHaveProperty("group");
         expect(one({ label: "t", command: "x", group: 1 }).task).not.toHaveProperty("group");
     });

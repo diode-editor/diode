@@ -2,13 +2,19 @@ import type { CommandAction } from "../../../../platform/actions/common/commandA
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
+import { parseChord, parseKeybinding } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
+import { ProgressServiceDIToken } from "../../../../platform/progress/common/progressService.ts";
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
+import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
+import { NotificationServiceDIToken } from "../../../services/notification/browser/notificationService.ts";
 import type { ITask } from "../common/tasks.ts";
 
 import { configureTaskCommand } from "./configureTask.ts";
+import { chooseGroupTask } from "./taskGroups.ts";
 import { pickTaskToRun } from "./taskQuickPick.ts";
-import { TaskServiceDIToken } from "./taskService.ts";
+import { type TaskService, TaskServiceDIToken } from "./taskService.ts";
 
 export const TERMINAL_MENU_RUN_GROUP = "3_run";
 export const TERMINAL_MENU_MANAGE_GROUP = "5_manage";
@@ -23,13 +29,14 @@ function ignore(): undefined {
     return undefined;
 }
 
+/** The command ends at launch, not with the task (a long task would hold the command promise). */
+function runInBackground(service: TaskService, task: ITask): void {
+    void service.run(task).catch(ignore);
+}
+
 /** Not found: show the picker (with a definition argument, directly at its type's level). */
 export async function runTaskCommand(accessor: ServiceAccessor, arg?: unknown): Promise<void> {
     const service = accessor.get(TaskServiceDIToken);
-    // The command ends at launch, not with the task (a long task would hold the command promise).
-    const runInBackground = (task: ITask): void => {
-        void service.run(task).catch(ignore);
-    };
     const pickAndRun = async (type?: string): Promise<void> => {
         const task = await pickTaskToRun(
             service,
@@ -40,7 +47,7 @@ export async function runTaskCommand(accessor: ServiceAccessor, arg?: unknown): 
         );
         // `null` is "Configure a Task" of the empty picker.
         if (task === null) await configureTaskCommand(accessor);
-        else if (task !== undefined) runInBackground(task);
+        else if (task !== undefined) runInBackground(service, task);
     };
     const identifier = service.taskIdentifierOf(arg);
     if (identifier === undefined) {
@@ -54,7 +61,43 @@ export async function runTaskCommand(accessor: ServiceAccessor, arg?: unknown): 
         await pickAndRun(type);
         return;
     }
-    runInBackground(task);
+    runInBackground(service, task);
+}
+
+interface ITaskGroupCommand {
+    readonly groupId: string;
+    readonly fetching: string;
+    readonly select: string;
+    readonly notFoundConfigure: string;
+}
+
+async function runTaskGroupCommand(accessor: ServiceAccessor, command: ITaskGroupCommand): Promise<void> {
+    const service = accessor.get(TaskServiceDIToken);
+    const choice = await accessor
+        .get(ProgressServiceDIToken)
+        .withProgress({ location: "window", title: command.fetching }, () =>
+            chooseGroupTask(
+                service,
+                accessor.get(IWorkspaceContextServiceDIToken),
+                command.groupId,
+                accessor.get(EditorServiceDIToken).getActiveTabEditor()?.uri,
+            ),
+        );
+    if ("run" in choice) {
+        if (choice.run !== undefined) {
+            runInBackground(service, choice.run);
+            return;
+        }
+        // The log says which entry of tasks.json has no task.
+        accessor
+            .get(NotificationServiceDIToken)
+            .show({ severity: "info", message: "Task to execute is undefined", modal: false, items: [] });
+        return;
+    }
+    const entry = await service.pickTask(choice.pickFrom, command.select, { label: command.notFoundConfigure });
+    if (entry === undefined) return;
+    if (entry.task === undefined) await configureTaskCommand(accessor);
+    else runInBackground(service, entry.task);
 }
 
 export const runTaskAction: CommandAction = {
@@ -66,6 +109,38 @@ export const runTaskAction: CommandAction = {
     ],
     run(accessor, arg) {
         return runTaskCommand(accessor, arg);
+    },
+};
+
+export const runBuildTaskAction: CommandAction = {
+    id: "workbench.action.tasks.build",
+    title: "Tasks: Run Build Task",
+    menus: [
+        { menuId: MenuId.MenubarTerminalMenu, group: TERMINAL_MENU_RUN_GROUP, order: 2, title: "Run Build Task..." },
+    ],
+    // `Ctrl+K B` is Run and Debug, and a legacy terminal does not tell Shift+B from B.
+    keybinding: parseChord("ctrl+k alt+b"),
+    keybindings: [{ keys: parseKeybinding("mod+shift+b"), when: "tier != 'legacy'" }],
+    run(accessor) {
+        return runTaskGroupCommand(accessor, {
+            groupId: "build",
+            fetching: "Fetching build tasks...",
+            select: "Select the build task to run",
+            notFoundConfigure: "No build task to run found. Configure Build Task...",
+        });
+    },
+};
+
+export const runTestTaskAction: CommandAction = {
+    id: "workbench.action.tasks.test",
+    title: "Tasks: Run Test Task",
+    run(accessor) {
+        return runTaskGroupCommand(accessor, {
+            groupId: "test",
+            fetching: "Fetching test tasks...",
+            select: "Select the test task to run",
+            notFoundConfigure: "No test task to run found. Configure Tasks...",
+        });
     },
 };
 
@@ -189,6 +264,8 @@ export const configureTaskAction: CommandAction = {
 
 export const TASKS_ACTIONS: readonly CommandAction[] = [
     runTaskAction,
+    runBuildTaskAction,
+    runTestTaskAction,
     reRunTaskAction,
     restartTaskAction,
     terminateTaskAction,

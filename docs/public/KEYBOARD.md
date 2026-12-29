@@ -46,6 +46,7 @@ the chord works at every level:
 | Extensions | `Ctrl+Shift+X` | `Ctrl+K X` |
 | Terminal | ``Ctrl+` `` | `Ctrl+K T` |
 | New terminal | ``Ctrl+Shift+` `` | `Ctrl+K Alt+T` |
+| Run build task | `Ctrl+Shift+B` | `Ctrl+K Alt+B` |
 | Save As | `Ctrl+Shift+S` | `Ctrl+K Alt+S` |
 | Format document | `Shift+Alt+F` | `Ctrl+K Ctrl+E` |
 | Organize imports | `Shift+Alt+O` | `Ctrl+K Alt+O` |
