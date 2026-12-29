@@ -71,6 +71,7 @@
   `WatchingProblemCollector`, `$tsc-watch` в манифесте `diode-lsp-typescript`.
 - [x] Фоновые задачи с матчером (#1522): Problems по циклам вывода, Active/Inactive и `getBusyTasks` по циклам,
   `revealProblems: onProblem` и `reveal: silent` на конце цикла с ошибками.
+- [x] Прогресс «Building...» в статус-баре (#1530), пока работает задача группы `build` с матчером.
 - [x] `preLaunchTask` на фоновой задаче (#1524): отладка ждёт конца цикла, а не выхода процесса; задача без
   фонового матчера — ошибка эталона через 5 с.
 - [ ] Пикер матчера при запуске («Continue without scanning the task output») и

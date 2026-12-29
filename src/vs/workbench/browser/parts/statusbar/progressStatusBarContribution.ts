@@ -1,4 +1,5 @@
 import { Disposable } from "../../../../base/common/lifecycle.ts";
+import { type CommandRegistry, CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { ProgressService } from "../../../../platform/progress/common/progressService.ts";
 import { formatProgressPercent, ProgressServiceDIToken } from "../../../../platform/progress/common/progressService.ts";
@@ -18,13 +19,14 @@ const PROGRESS_PRIORITY = 60;
  * is open). No `name`: a transient entry has no place in the visibility menu.
  */
 export class ProgressStatusBarContribution extends Disposable implements IWorkbenchContribution {
-    public static dependencies = [ProgressServiceDIToken, StatusBarServiceDIToken] as const;
+    public static dependencies = [ProgressServiceDIToken, StatusBarServiceDIToken, CommandRegistryDIToken] as const;
 
     private handle: IStatusBarEntryHandle | null = null;
 
     public constructor(
         private readonly progress: ProgressService,
         private readonly statusBar: StatusBarService,
+        private readonly commands: CommandRegistry,
     ) {
         super();
         this.register(
@@ -46,16 +48,24 @@ export class ProgressStatusBarContribution extends Disposable implements IWorkbe
             return;
         }
         const text = `${frame.spinner} ${frame.title}${formatProgressPercent(frame.percent)}`;
+        const { command } = frame;
+        const onClick =
+            command === undefined
+                ? undefined
+                : () => {
+                      void this.commands.execute(command);
+                  };
         if (this.handle === null) {
             this.handle = this.statusBar.addEntry({
                 id: "status.progress",
                 text,
                 alignment: "left",
                 priority: PROGRESS_PRIORITY,
+                onClick,
             });
             return;
         }
-        this.handle.update({ text });
+        this.handle.update({ text, onClick });
     }
 
     private clear(): void {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { ProgressService } from "../../../../platform/progress/common/progressService.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
@@ -9,13 +10,15 @@ import { ProgressStatusBarContribution } from "./progressStatusBarContribution.t
 describe("ProgressStatusBarContribution", () => {
     let progress: ProgressService;
     let statusBar: StatusBarService;
+    let commands: CommandRegistry;
     let contribution: ProgressStatusBarContribution;
 
     beforeEach(() => {
         vi.useFakeTimers();
         progress = new ProgressService({ delayMs: 300, minVisibleMs: 500, intervalMs: 100 });
         statusBar = new StatusBarService(NULL_STATE_SERVICE);
-        contribution = new ProgressStatusBarContribution(progress, statusBar);
+        commands = new CommandRegistry();
+        contribution = new ProgressStatusBarContribution(progress, statusBar, commands);
     });
 
     afterEach(() => {
@@ -69,6 +72,26 @@ describe("ProgressStatusBarContribution", () => {
         });
         vi.advanceTimersByTime(300);
         expect(texts()).toEqual(["⠋ Installing x"]);
+    });
+
+    it("the latest progress is shown, a click runs its command; without one it is not clickable", async () => {
+        const run = vi.fn();
+        commands.register("test.show", run);
+        const options = { location: "window", title: "Building", command: "test.show" } as const;
+        void progress.withProgress(options, () => new Promise<void>(() => {}));
+        vi.advanceTimersByTime(300);
+        const { promise, resolve } = Promise.withResolvers<undefined>();
+        const fetching = progress.withProgress({ location: "window", title: "Fetching…" }, () => promise);
+        vi.advanceTimersByTime(800);
+        expect(texts()).toEqual([expect.stringContaining("Fetching…")]);
+        expect(statusBar.entries()[0].onClick).toBeUndefined();
+
+        resolve(undefined);
+        await fetching;
+        expect(texts()).toEqual([expect.stringContaining("Building")]);
+        expect(run).not.toHaveBeenCalled();
+        statusBar.entries()[0].onClick?.();
+        expect(run).toHaveBeenCalledTimes(1);
     });
 
     it("section progress leaves the status bar alone", () => {
