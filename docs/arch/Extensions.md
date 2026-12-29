@@ -2124,7 +2124,8 @@ Workbench** (адаптеры над `EditorService`) и **→ Theme**
 терминала, включая шеллы человека: `terminal.opened` (с pid и `launch` — из него `creationOptions`
 чужого терминала), `terminal.closed` (код и причина: выход шелла — `process`, Kill — `user`,
 `dispose()` — `extension`), `terminal.activeChanged`, `terminal.titleChanged` (`$acceptTerminalTitleChange`:
-инстанс переименован — pty или перезапуск задачи; субпроцесс меняет `name`) и `terminal.interaction`
+инстанс переименован — pty, перезапуск задачи или смена процесса на переднем плане у терминала без имени;
+субпроцесс меняет `name`) и `terminal.interaction`
 (`$acceptTerminalInteraction`). `Terminal.state` — объект, который заменяется при каждой смене, как в
 эталоне. Ввод — нажатия клавиш и `sendText` — сессия сообщает событием `onDidInput`; флаг
 `isInteractedWith` держит инстанс `TerminalService`, и сервис сообщает только первый ввод
@@ -2134,8 +2135,8 @@ Workbench** (адаптеры над `EditorService`) и **→ Theme**
 (`state.shell`) — `guessShellTypeFromExecutable` эталона (`platform/terminal/common/terminalShellType.ts`)
 по basename исполняемого файла при создании инстанса и его перезапуске; у pty его нет. Едет полем `shellType` в
 `terminal.opened` (и в снимке), а субпроцесс после `onDidOpenTerminal` выставляет его и стреляет
-`onDidChangeTerminalState` — как `$acceptTerminalShellType` после `$acceptTerminalOpened`. Опроса
-процесса (вложенная оболочка) нет — отступление. Адресация двойная: хостовый `id` минтит хост,
+`onDidChangeTerminalState` — как `$acceptTerminalShellType` после `$acceptTerminalOpened`. За
+вложенной оболочкой `state.shell` не следует — отступление. Адресация двойная: хостовый `id` минтит хост,
 свой терминал субпроцесс до прихода `opened` адресует собственной меткой `extHostId`
 (`extHostTerminalId` эталона) — поэтому `createTerminal` + `sendText` в одном тике доходят до шелла.
 Снимок всех инстансов уходит после `host.ready` и до первой активации (`pushInitialState`); на

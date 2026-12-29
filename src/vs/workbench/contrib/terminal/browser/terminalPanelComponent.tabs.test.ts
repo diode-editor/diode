@@ -43,6 +43,21 @@ describe("TerminalPanelComponent — tabs list in the frame", () => {
         h.dispose();
     });
 
+    it("the foreground process names the tab: in the view title of a single terminal and in the list", () => {
+        const h = buildHarness();
+        h.service.openTerminal();
+        const titleRow = (): string => h.lines().find((line) => line.includes("TERMINAL")) ?? "";
+        h.sessions[0].emitProcessTitle("top");
+        expect(titleRow()).toContain("top");
+        expect(titleRow()).not.toContain("bash");
+
+        h.service.newTerminal();
+        expect(count(h.screen(), tab("top"))).toBe(1);
+        h.sessions[0].emitProcessTitle("/bin/bash");
+        expect(count(h.screen(), tab("bash"))).toBe(2);
+        h.dispose();
+    });
+
     it("shows every terminal as a row of the list on the right once there are two", () => {
         const h = buildHarness({}, ["/bin/bash", "/usr/bin/zsh"]);
         h.service.newTerminal();

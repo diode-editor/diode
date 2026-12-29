@@ -1,5 +1,3 @@
-import { basename } from "node:path";
-
 import type { ITerminalSurface } from "@tuidom/core/common/iTerminalSurface";
 
 import { raceTimeout, timeout } from "../../../../base/common/async.ts";
@@ -19,6 +17,7 @@ import { formatMessageForTerminal } from "../../../../platform/terminal/common/t
 import type { ViewsService } from "../../../browser/parts/views/viewsService.ts";
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import { getShellIntegrationTimeout } from "../common/terminalEnvironment.ts";
+import { processTitle } from "../common/terminalProcessTitle.ts";
 import {
     type ITerminalSession,
     type ITerminalSessionOptions,
@@ -141,6 +140,8 @@ interface TerminalInstanceRecord extends ITerminalInstance {
     readonly subscriptions: IDisposable[];
     target: TerminalTarget;
     title: string;
+    /** Upstream `TitleEventSource.Process`: nobody named the terminal, its title follows the foreground process. */
+    titleFromProcess: boolean;
     processId: number | undefined;
     launch: ITerminalLaunchInfo;
     exitCode: number | undefined;
@@ -333,6 +334,7 @@ export class TerminalService extends Disposable implements IContextKeyContributo
             id,
             target: options.target ?? "panel",
             title: titleOf(options, session),
+            titleFromProcess: isTitleFromProcess(options),
             icon: options.icon,
             color: options.color,
             session,
@@ -362,6 +364,10 @@ export class TerminalService extends Disposable implements IContextKeyContributo
                     instance.isInteractedWith = true;
                     this.onDidInteractWithInstanceEmitter.fire(instance);
                 }),
+                session.onDidChangeProcessTitle?.((title) => {
+                    if (instance.titleFromProcess)
+                        this.setTitle(instance, processTitle(currentOperatingSystem(), title));
+                }) ?? Disposable.None,
             ],
         };
         if (hideFromUser || instance.target === "editor") {
@@ -393,7 +399,8 @@ export class TerminalService extends Disposable implements IContextKeyContributo
         instance.processReadyTimestamp = Date.now();
         instance.launch = launchInfo(options, instance.session, cwd, instance.launch.hideFromUser);
         instance.shellType = shellTypeOf(instance.external, instance.session);
-        this.renameInstance(id, titleOf(options, instance.session));
+        instance.titleFromProcess = isTitleFromProcess(options);
+        this.setTitle(instance, titleOf(options, instance.session));
         return instance;
     }
 
@@ -487,12 +494,12 @@ export class TerminalService extends Disposable implements IContextKeyContributo
         this.sendText(id, commandLine, true);
     }
 
-    /** Upstream `TerminalInstance.rename`: the new title wins over the one given at creation. */
+    /** Upstream `TerminalInstance.rename`: the new title wins over the one given at creation and over the process. */
     public renameInstance(id: number | undefined, title: string): void {
         const instance = this.find(id);
-        if (instance === undefined || instance.title === title) return;
-        instance.title = title;
-        this.onDidChangeInstanceTitleEmitter.fire(instance);
+        if (instance === undefined) return;
+        instance.titleFromProcess = false;
+        this.setTitle(instance, title);
     }
 
     /** Without focus — like arrows and clicks in upstream's tab list. */
@@ -571,6 +578,12 @@ export class TerminalService extends Disposable implements IContextKeyContributo
     private ensureAndFocus(): void {
         if (this.active() === undefined) this.createInstance();
         this.fireFocus();
+    }
+
+    private setTitle(instance: TerminalInstanceRecord, title: string): void {
+        if (instance.title === title) return;
+        instance.title = title;
+        this.onDidChangeInstanceTitleEmitter.fire(instance);
     }
 
     private setActiveByOffset(offset: number): void {
@@ -734,9 +747,20 @@ function shellTypeOf(external: boolean, session: ITerminalSession): TerminalShel
     return external ? undefined : guessShellTypeFromExecutable(currentOperatingSystem(), session.shell);
 }
 
-/** Upstream treats an empty name as "not set": the title comes from the process. */
+/** Upstream treats an empty name as "not set": the title comes from the process — first the shell itself. */
 function titleOf(options: ITerminalRelaunchInstanceOptions, session: ITerminalSession): string {
-    return options.name !== undefined && options.name !== "" ? options.name : basename(session.shell);
+    return hasName(options) ? options.name : processTitle(currentOperatingSystem(), session.shell);
+}
+
+/** Upstream `_setTitle`: neither a given name nor a task's title gives way to the process. */
+function isTitleFromProcess(options: ITerminalRelaunchInstanceOptions): boolean {
+    return !hasName(options) && options.isFeatureTerminal !== true;
+}
+
+function hasName(
+    options: ITerminalRelaunchInstanceOptions,
+): options is ITerminalRelaunchInstanceOptions & { readonly name: string } {
+    return options.name !== undefined && options.name !== "";
 }
 
 function launchInfo(

@@ -45,7 +45,7 @@
 - [ ] **Сплиты терминалов** (`split`/`splitActiveTab`/`unsplit`, группы), с ними — `hideCondition:
   singleGroup` по группам и префиксы `┌ ├ └` в списке.
 - [ ] **Rename терминала** (`rename`, `renameActiveTab` — F2 в списке) и `tabs.title`/`description`/
-  `separator` с `${process}`, `${cwdFolder}` (нужен трекинг процесса и cwd).
+  `separator` с `${process}`, `${cwdFolder}` (нужен трекинг cwd; имя уже следует за процессом, #1525).
 - [ ] Иконки и цвета вкладок для терминалов человека (у терминалов расширений есть, #1518: `tabs.defaultIcon`, `tabs.defaultColor`, Change Icon/Color), статусы
   вкладок (`tabs.enableAnimation`).
 - [x] Ширина списка вкладок — sash: протяжка, двойной клик по ширине вкладок, ширина в состоянии профиля
