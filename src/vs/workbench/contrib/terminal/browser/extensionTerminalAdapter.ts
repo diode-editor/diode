@@ -208,6 +208,10 @@ export class ExtensionTerminalAdapter implements IExtensionTerminalSink, IExtens
         this.terminals.renameInstance(this.resolve(terminal), name);
     }
 
+    public ptyOverrideDimensions(terminal: IWireTerminalRef, cols: number, rows: number): void {
+        this.ptySessions.get(this.resolve(terminal))?.overrideDimensions(cols, rows);
+    }
+
     public executeCommand(id: number, commandLine: string): void {
         void this.terminals.runCommand(id, commandLine);
     }

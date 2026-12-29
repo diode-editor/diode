@@ -192,6 +192,17 @@ describe("ExtensionTerminalAdapter", () => {
         h.service.dispose();
     });
 
+    it("ptyOverrideDimensions reaches the addressed pty; a shell or an unknown address is ignored", () => {
+        const h = setup();
+        h.adapter.create({ extHostId: 1, pty: true, name: "game" });
+        h.adapter.create({ extHostId: 2, name: "shell" });
+        h.adapter.ptyOverrideDimensions({ extHostId: 1 }, 40, 10);
+        h.adapter.ptyOverrideDimensions({ extHostId: 2 }, 41, 11);
+        h.adapter.ptyOverrideDimensions({ extHostId: 9 }, 42, 12);
+        expect(h.ptySessions[0].overrides).toStrictEqual([[40, 10]]);
+        h.service.dispose();
+    });
+
     it("snapshot: all instances in creation order (a background one in its place) and the active one", () => {
         const h = setup();
         h.service.newTerminal();

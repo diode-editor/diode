@@ -1097,6 +1097,13 @@ export interface IWireTerminalPtyName {
     readonly name: string;
 }
 
+/** Upstream `$sendProcessProperty(OverrideDimensions)`: the grid the pty asks for; 0 leaves the axis at its real size. */
+export interface IWireTerminalPtyOverrideDimensions {
+    readonly terminal: IWireTerminalRef;
+    readonly cols: number;
+    readonly rows: number;
+}
+
 /**
  * Upstream `$registerProfileProvider`: `id` is the `contributes.terminal.profiles` id, unique across extensions
  * (the subprocess refuses a second provider), so it alone addresses the provider.

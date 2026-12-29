@@ -41,6 +41,9 @@ interface IStoredSelection {
     /** `marker.line` when the rows were stored. */
     readonly markerLine: number;
     readonly bufferType: ITerminalBuffer["type"];
+    /** The grid the cells were stored in: another one rewraps the text. */
+    readonly cols: number;
+    readonly rows: number;
 }
 
 /** The selection as it is now: its buffer and the cells, the scrollback trim applied. */
@@ -139,6 +142,10 @@ export class TerminalSelectionSurface implements ITerminalDecoratedSurface {
         return this.session.scrollOffset;
     }
 
+    public get viewportRows(): number | undefined {
+        return this.session.viewportRows;
+    }
+
     public readCell(x: number, y: number, out: TerminalCell): boolean {
         if (!this.session.readCell(x, y, out)) return false;
         const cells = this.cells();
@@ -192,9 +199,8 @@ export class TerminalSelectionSurface implements ITerminalDecoratedSurface {
     }
 
     public resize(cols: number, rows: number): void {
-        const buffer = this.session.buffer;
-        if (buffer !== undefined && (buffer.cols !== cols || buffer.rows !== rows)) this.clearSelection();
         this.session.resize(cols, rows);
+        this.onSessionUpdate();
     }
 
     public onUpdate(cb: () => void): IDisposable {
@@ -234,7 +240,7 @@ export class TerminalSelectionSurface implements ITerminalDecoratedSurface {
      * triple click the line. Ctrl+click is a link's: it never selects a word.
      */
     private press(buffer: ITerminalBuffer, event: TerminalMouseEventData, ownsEvents: boolean): void {
-        const point = { x: clamp(event.col, buffer.cols), y: buffer.viewportY + event.row };
+        const point = cellAt(buffer, event);
         const pointer = { col: event.col, row: event.row };
         // Without a selection the drag from the point selects by cells, the same as a plain click's.
         if (event.shift && !ownsEvents) {
@@ -270,19 +276,9 @@ export class TerminalSelectionSurface implements ITerminalDecoratedSurface {
         if (this.selection !== undefined) this.onDidFinishEmitter.fire();
     }
 
-    /** Past the top edge the selection runs to the start of the top row, past the bottom to the end of the bottom one. */
     private extendTo(drag: IDrag): void {
         const { buffer, pointer } = drag;
-        const { col, row } = pointer;
-        let head: ITerminalCellPosition;
-        if (row < 0) {
-            head = { x: 0, y: buffer.viewportY };
-        } else if (row >= buffer.rows) {
-            // Stryker disable next-line ArithmeticOperator: equivalent — past the bottom the head is the selection's end, and cells past the last column add nothing
-            head = { x: buffer.cols - 1, y: buffer.viewportY + buffer.rows - 1 };
-        } else {
-            head = { x: clamp(col, buffer.cols), y: buffer.viewportY + row };
-        }
+        let head = cellAt(buffer, pointer);
         const current = this.selection;
         if (current === undefined) {
             // A press and a release in the same cell is a click, not a selection.
@@ -318,6 +314,8 @@ export class TerminalSelectionSurface implements ITerminalDecoratedSurface {
             marker,
             markerLine: marker?.line ?? 0,
             bufferType: buffer.type,
+            cols: buffer.cols,
+            rows: buffer.rows,
         };
         this.changed();
     }
@@ -344,8 +342,11 @@ export class TerminalSelectionSurface implements ITerminalDecoratedSurface {
         this.cachedCells = null;
         const selection = this.selection;
         if (selection === undefined) return;
-        // The scrollback trimmed all of the selection's text (or the cursor row its marker is on).
+        // The grid was resized, by the widget or by the pty; or the scrollback trimmed all of the selection's text (or
+        // the cursor row its marker is on).
         if (
+            selection.buffer.cols !== selection.cols ||
+            selection.buffer.rows !== selection.rows ||
             selection.buffer.type !== selection.bufferType ||
             selection.marker?.line === -1 ||
             this.cells() === undefined
@@ -387,6 +388,16 @@ export class TerminalSelectionSurface implements ITerminalDecoratedSurface {
 /** How many rows the scrollback trimmed off the top since the selection was stored. */
 function shiftOf(selection: IStoredSelection): number {
     return selection.marker === undefined ? 0 : selection.marker.line - selection.markerLine;
+}
+
+/** The buffer cell under the pointer; past the top edge the start of the top row, past the bottom the end of the bottom one. */
+function cellAt(
+    buffer: ITerminalBuffer,
+    { col, row }: { readonly col: number; readonly row: number },
+): ITerminalCellPosition {
+    if (row < 0) return { x: 0, y: buffer.viewportY };
+    if (row >= buffer.rows) return { x: buffer.cols - 1, y: buffer.viewportY + buffer.rows - 1 };
+    return { x: clamp(col, buffer.cols), y: buffer.viewportY + row };
 }
 
 function clamp(col: number, cols: number): number {

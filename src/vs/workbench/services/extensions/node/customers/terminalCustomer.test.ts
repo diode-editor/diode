@@ -427,6 +427,8 @@ describe("extension terminals — over the wire", () => {
             ptyData: () => calls.push("ptyData"),
             ptyExit: () => calls.push("ptyExit"),
             ptyName: () => calls.push("ptyName"),
+            ptyOverrideDimensions: (_, cols, rows) =>
+                calls.push(`ptyOverrideDimensions ${String(cols)}x${String(rows)}`),
             executeCommand: () => calls.push("executeCommand"),
             reset: () => calls.push("reset"),
         };
@@ -455,6 +457,7 @@ describe("extension terminals — over the wire", () => {
         send("terminal.pty.exit", { terminal: {} });
         send("terminal.pty.name", { terminal: { id: 1 }, name: 5 });
         send("terminal.pty.name", { name: "x" });
+        send("terminal.pty.overrideDimensions", { cols: 40, rows: 10 });
         send("terminal.shellIntegration.executeCommand", { id: 1 });
         await flush();
         expect(calls).toStrictEqual([]);
@@ -467,6 +470,7 @@ describe("extension terminals — over the wire", () => {
         send("terminal.pty.data", { terminal: { id: 1 }, data: "x" });
         send("terminal.pty.exit", { terminal: { id: 1 } });
         send("terminal.pty.name", { terminal: { id: 1 }, name: "x" });
+        send("terminal.pty.overrideDimensions", { terminal: { id: 1 }, cols: 40, rows: 10 });
         send("terminal.shellIntegration.executeCommand", { id: 1, commandLine: "ls" });
         await flush();
         expect(calls).toStrictEqual([
@@ -478,6 +482,7 @@ describe("extension terminals — over the wire", () => {
             "ptyData",
             "ptyExit",
             "ptyName",
+            "ptyOverrideDimensions 40x10",
             "executeCommand",
         ]);
         attached.dispose();
