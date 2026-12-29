@@ -262,6 +262,7 @@ export function parseWireLanguageProviderRegistration(raw: unknown): IWireLangua
         ...(Array.isArray(obj.providedCodeActionKinds)
             ? { providedCodeActionKinds: readWireCharacters(obj.providedCodeActionKinds) }
             : {}),
+        ...(Array.isArray(obj.pasteMimeTypes) ? { pasteMimeTypes: readWireCharacters(obj.pasteMimeTypes) } : {}),
         ...readWireLegend(obj.legend),
         ...(obj.hasOnDidChange === true ? { hasOnDidChange: true } : {}),
         ...(obj.hasResolve === true ? { hasResolve: true } : {}),

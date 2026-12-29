@@ -8,6 +8,7 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUti
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createTextEdit, type ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import type { BulkEditOperation } from "../../../../editor/common/languages/workspaceEdit.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { NULL_CONFIGURATION_SERVICE } from "../../../../platform/configuration/common/nullConfigurationService.ts";
 import { TrashService } from "../../../../platform/files/node/trashService.ts";
@@ -15,7 +16,6 @@ import type { IUndoRedoElement } from "../../../../platform/undoRedo/common/iUnd
 import { UndoRedoService, WORKSPACE_UNDO_CONTEXT } from "../../../../platform/undoRedo/common/undoRedoService.ts";
 import type { BulkEditTarget, IBulkEditBuffers } from "../common/iBulkEditBuffers.ts";
 import { NULL_BULK_EDIT_BUFFERS } from "../common/iBulkEditBuffers.ts";
-import type { BulkEditOperation } from "../common/workspaceEdit.ts";
 
 import { WorkspaceEditService } from "./workspaceEditService.ts";
 

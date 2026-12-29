@@ -34,6 +34,7 @@ import type {
     IDocumentHighlight,
     IDocumentHighlightRequest,
 } from "../../../../editor/common/languages/iDocumentHighlightSource.ts";
+import type { IDocumentPasteEditsRequest } from "../../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreDocumentSymbol,
     IDocumentSymbolRequest,
@@ -137,6 +138,9 @@ import type {
     IWireCodeLens,
     IWireCodeLensList,
     IWireDocumentLinkList,
+    IWireDocumentPasteEditAddress,
+    IWireDocumentPasteEditContent,
+    IWireDocumentPasteEditList,
     IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWireWorkspaceSymbolProviderRegistration,
@@ -1125,6 +1129,26 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
 
     public executeInlayHintCommand(handle: number, cacheId: WireInlayHintCacheId, part: number): Promise<void> {
         return this.languageFeatures.executeInlayHintCommand(handle, cacheId, part);
+    }
+
+    public provideDocumentPasteEdits(
+        handle: number,
+        req: IDocumentPasteEditsRequest,
+        token?: ICancellationToken,
+    ): Promise<IWireDocumentPasteEditList | null> {
+        return this.languageFeatures.provideDocumentPasteEdits(handle, req, token);
+    }
+
+    public resolveDocumentPasteEdit(
+        handle: number,
+        cacheId: IWireDocumentPasteEditAddress["cacheId"],
+        token?: ICancellationToken,
+    ): Promise<IWireDocumentPasteEditContent | null> {
+        return this.languageFeatures.resolveDocumentPasteEdit(handle, cacheId, token);
+    }
+
+    public releaseDocumentPasteEdits(handle: number, cacheId: number): void {
+        this.languageFeatures.releaseDocumentPasteEdits(handle, cacheId);
     }
 
     public provideInlineValues(

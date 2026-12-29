@@ -4,6 +4,7 @@ import type { IPosition } from "../../../editor/common/core/iPosition.ts";
 import { createRange, type IRange } from "../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import type { CompletionTriggerKind } from "../../../editor/common/languages/iCompletionSource.ts";
+import type { DataTransferEntries } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreInlineCompletionItem,
     ISelectedSuggestionInfo,
@@ -691,6 +692,7 @@ export const WIRE_LANGUAGE_FEATURE_KINDS = [
     "codeLens",
     "semanticTokens",
     "rangeSemanticTokens",
+    "documentPasteEdit",
 ] as const;
 export type WireLanguageFeatureKind = (typeof WIRE_LANGUAGE_FEATURE_KINDS)[number];
 
@@ -708,13 +710,15 @@ export interface IWireLanguageProviderMetadata {
     readonly triggerCharacters?: readonly string[];
     /** Characters that re-request the hint while it is shown (signature help). */
     readonly retriggerCharacters?: readonly string[];
-    /** The provider has `resolveDocumentLink` or `resolveInlayHint`. */
+    /** The provider has `resolveDocumentLink`, `resolveInlayHint` or `resolveDocumentPasteEdit`. */
     readonly hasResolve?: boolean;
     /** The core skips a provider whose kinds do not intersect the requested `only`. */
     readonly providedCodeActionKinds?: readonly string[];
     readonly legend?: IWireSemanticTokensLegend;
     /** The event arrives as a `languages.didChangeSemanticTokens` notification. */
     readonly hasOnDidChange?: boolean;
+    /** The core asks about a paste only when it brings one of these. */
+    readonly pasteMimeTypes?: readonly string[];
     /** Upstream `supportRanges`: the range formatter has `provideDocumentRangesFormattingEdits`. */
     readonly supportRanges?: boolean;
 }
@@ -825,6 +829,39 @@ export interface WireCodeAction {
     readonly isPreferred?: boolean;
     /** The action is shown but cannot be applied. */
     readonly disabled?: string;
+}
+
+export interface IWireDocumentPasteEditsParams extends IWireDocumentParams, IWireProviderHandle {
+    readonly ranges: readonly IRange[];
+    readonly dataTransfer: DataTransferEntries;
+}
+
+/** Upstream `IPasteEditDto`: the original stays in the subprocess until `languages.releaseDocumentPasteEdits`. */
+export interface IWireDocumentPasteEdit extends IWireDocumentPasteEditContent {
+    readonly index: number;
+    /** Absent: the core names the extension instead. */
+    readonly title?: string;
+    readonly kind: string;
+    readonly yieldTo: readonly string[];
+}
+
+export interface IWireDocumentPasteEditContent {
+    readonly insertText: string | { readonly snippet: string };
+    readonly additionalEdit?: readonly IWireWorkspaceEditOp[];
+}
+
+export interface IWireDocumentPasteEditList {
+    readonly cacheId: number;
+    readonly edits: readonly IWireDocumentPasteEdit[];
+}
+
+export interface IWireDocumentPasteEditAddress extends IWireProviderHandle {
+    /** `[list, index in it]`. */
+    readonly cacheId: readonly [number, number];
+}
+
+export interface IWireReleaseDocumentPasteEdits extends IWireProviderHandle {
+    readonly cacheId: number;
 }
 
 export type IWirePrepareRenameParams = IWirePositionParams & IWireProviderHandle;

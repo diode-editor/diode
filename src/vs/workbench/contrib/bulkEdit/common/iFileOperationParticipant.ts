@@ -1,4 +1,4 @@
-import type { BulkEdit } from "./workspaceEdit.ts";
+import type { BulkEdit } from "../../../../editor/common/languages/workspaceEdit.ts";
 
 /** Upstream `FileOperation` without `WRITE`. */
 export type FileOperationKind = "create" | "copy" | "move" | "delete";

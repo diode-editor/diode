@@ -165,6 +165,21 @@ interface IProjectionCacheEntry {
 /** Rows left under a line revealed near the bottom of the viewport. */
 const REVEAL_NEAR_BOTTOM_CONTEXT = 2;
 
+function isLinewisePaste(text: string, pasteOnNewLine: boolean): boolean {
+    // Empty text (-1 === -1) passes too, harmlessly: both kinds of paste produce empty edits.
+    return pasteOnNewLine && text.indexOf("\n") === text.length - 1;
+}
+
+/** The edits of {@link EditorViewState.pasteText} for the given selections. */
+export function computePasteEdits(ranges: readonly IRange[], text: string, pasteOnNewLine: boolean): ITextEdit[] {
+    const linewise = isLinewisePaste(text, pasteOnNewLine);
+    return ranges.map((range) =>
+        linewise && positionsEqual(range.start, range.end)
+            ? createTextEdit(createRange(range.start.line, 0, range.start.line, 0), text)
+            : createTextEdit(range, text),
+    );
+}
+
 export class EditorViewState {
     private scrollLeftValue = 0;
     private scrollTopValue = 0;
@@ -2326,18 +2341,12 @@ export class EditorViewState {
      * goes in as a line above the cursor line; applies to each empty cursor separately.
      */
     public pasteText(text: string, pasteOnNewLine: boolean): IUndoElement | undefined {
-        // Empty text (-1 === -1) passes too, harmlessly: both branches produce empty edits.
-        const linewise = pasteOnNewLine && text.indexOf("\n") === text.length - 1;
-        if (!linewise) return this.insertText(text);
+        if (!isLinewisePaste(text, pasteOnNewLine)) return this.insertText(text);
         if (this.readOnly) return undefined;
         const beforeSelections = this.cloneSelections();
         const versionBefore = this.document.versionId;
         const sorted = this.sortedSelections();
-        const edits = sorted.map((sel) =>
-            isSelectionCollapsed(sel)
-                ? createTextEdit(createRange(sel.active.line, 0, sel.active.line, 0), text)
-                : createTextEdit(selectionToRange(sel), text),
-        );
+        const edits = computePasteEdits(sorted.map(selectionToRange), text, pasteOnNewLine);
         const { appliedVersion, inverseEdits } = this.applyDocumentEdits(edits);
         this.adjustFoldingRegionsForEdits(edits);
         // A cursor at the end of the inserted text (start of the shifted line) goes back to its column.

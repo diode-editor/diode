@@ -28,6 +28,7 @@ import type {
     IDocumentHighlight,
     IDocumentHighlightRequest,
 } from "../../../editor/common/languages/iDocumentHighlightSource.ts";
+import type { IDocumentPasteEditsRequest } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreDocumentSymbol,
     IDocumentSymbolRequest,
@@ -83,6 +84,9 @@ import type {
     IWireCodeLens,
     IWireCodeLensList,
     IWireDocumentLinkList,
+    IWireDocumentPasteEditAddress,
+    IWireDocumentPasteEditContent,
+    IWireDocumentPasteEditList,
     IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWireWorkspaceSymbolProviderRegistration,
@@ -286,6 +290,19 @@ export interface IExtensionLanguageFeaturesBridge {
     /** The command of the label part `part`; rejects and waits as {@link executeCodeLensCommand}. */
     executeInlayHintCommand(handle: number, cacheId: WireInlayHintCacheId, part: number): Promise<void>;
     onDidChangeInlayHints(cb: (handle: number) => void): IDisposable;
+    provideDocumentPasteEdits(
+        handle: number,
+        request: IDocumentPasteEditsRequest,
+        token?: ICancellationToken,
+    ): Promise<IWireDocumentPasteEditList | null>;
+    /** `null`: the edit is gone or can't be applied. Rejects with the failure of the provider. */
+    resolveDocumentPasteEdit(
+        handle: number,
+        cacheId: IWireDocumentPasteEditAddress["cacheId"],
+        token?: ICancellationToken,
+    ): Promise<IWireDocumentPasteEditContent | null>;
+    /** The core is done with the answer `cacheId`. */
+    releaseDocumentPasteEdits(handle: number, cacheId: number): void;
     provideInlineValues(
         handle: number,
         request: IInlineValuesRequest,

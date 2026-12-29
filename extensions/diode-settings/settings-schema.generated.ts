@@ -629,6 +629,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         description: "Controls the delay in milliseconds after which occurrences are highlighted.",
     },
     {
+        key: "editor.pasteAs.enabled",
+        type: "boolean",
+        default: true,
+        description: "Controls whether you can paste content in different ways.",
+    },
+    {
         key: "editor.quickSuggestions",
         type: "boolean | string | object",
         default: { other: "offWhenInlineCompletions", comments: "off", strings: "off" },

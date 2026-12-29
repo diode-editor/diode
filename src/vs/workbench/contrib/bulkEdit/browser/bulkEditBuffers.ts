@@ -2,6 +2,7 @@ import * as path from "node:path";
 
 import { Uri } from "../../../../base/common/uri.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import type { IBulkTextEdit } from "../../../../editor/common/languages/workspaceEdit.ts";
 import { SnippetController2 } from "../../../../editor/contrib/snippet/browser/snippetController2.ts";
 import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
 import type { IUndoRedoElement } from "../../../../platform/undoRedo/common/iUndoRedoElement.ts";
@@ -11,7 +12,6 @@ import type { IEditorService } from "../../../services/editor/common/editorServi
 import type { TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
 import type { TextFileModelService } from "../../../services/textfile/common/textFileModelService.ts";
 import type { BulkEditTarget, IBulkEditBuffer, IBulkEditBuffers } from "../common/iBulkEditBuffers.ts";
-import type { IBulkTextEdit } from "../common/workspaceEdit.ts";
 
 /**
  * Upstream `EditorEditTask.apply`: a plain edit is escaped into the snippet. No undo stops: the bulk edit takes the

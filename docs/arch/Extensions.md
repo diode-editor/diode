@@ -493,6 +493,14 @@
   заново. Ответ берётся у первого провайдера с непустыми `ranges`. Класс `vscode.LinkedEditingRanges` нужен в
   рантайме: его конструирует конвертер vscode-languageclient. Потребитель — `LinkedEditingController`
   ([Editor.md](Editor.md#editorcontriblinkedediting-связанная-правка-тегов)).
+- **Document paste seam:** `languages.registerDocumentPasteEditProvider` — по рецепту реестра
+  (`kind: "documentPasteEdit"`, `ILanguageFeaturesService.documentPasteEditProvider`). Метаданные — `pasteMimeTypes`
+  (пустые, если у провайдера нет `provideDocumentPasteEdits`: ядро его не спросит) и `hasResolve`. RPC
+  `languages.provideDocumentPasteEdits` и `languages.resolveDocumentPasteEdit` — без таймаута, как в эталоне: ждать
+  перестают по токену. `DataTransfer` едет парами `[mime, строка]`. Оригиналы правок лежат в субпроцессе
+  (`ProviderSessions`), пока ядро не пришлёт `languages.releaseDocumentPasteEdits`; `additionalEdit` едет теми же
+  операциями, что `workspace.applyEdit`. Отказ provide — `null`, отказ resolve — отказ RPC; оба дают обычную вставку.
+  Потребитель — `CopyPasteController` ([Editor.md](Editor.md#editorcontribdroporpasteinto-вставка-через-провайдеры)).
 - **On type formatting seam (LSP):** `languages.registerOnTypeFormattingEditProvider` — по рецепту реестра
   (`kind: "onTypeFormatting"`, `ILanguageFeaturesService.onTypeFormattingEditProvider`, RPC
   `languages.provideOnTypeFormattingEdits`, 5000 мс). `firstTriggerCharacter` и `moreTriggerCharacter` едут

@@ -1,10 +1,9 @@
 import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import type { IBulkTextEdit } from "../../../../editor/common/languages/workspaceEdit.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { IUndoRedoElement } from "../../../../platform/undoRedo/common/iUndoRedoElement.ts";
 import type { IUndoParticipant } from "../../../../platform/undoRedo/common/undoRedoService.ts";
-
-import type { IBulkTextEdit } from "./workspaceEdit.ts";
 
 /**
  * An open resource is edited through the document and stays dirty instead of being rewritten on disk: otherwise

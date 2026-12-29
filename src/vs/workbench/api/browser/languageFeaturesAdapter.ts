@@ -3,6 +3,10 @@ import { CancellationError } from "../../../base/common/errorSerialization.ts";
 import type { Event } from "../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../base/common/lifecycle.ts";
 import type { CodeLens } from "../../../editor/common/languages/iCodeLensSource.ts";
+import type {
+    DocumentPasteEdit,
+    IDocumentPasteEditContent,
+} from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type { InlayHint } from "../../../editor/common/languages/iInlayHintsSource.ts";
 import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
 import type { ICoreWorkspaceSymbol } from "../../../editor/common/languages/iWorkspaceSymbolSource.ts";
@@ -10,6 +14,8 @@ import type { ILanguageFeaturesService } from "../../../editor/common/services/l
 import type { IExtensionInlayHint, IExtensionLanguageFeaturesBridge } from "../common/iExtensionLanguageFeatures.ts";
 import type {
     IWireCodeLens,
+    IWireDocumentPasteEditAddress,
+    IWireDocumentPasteEditContent,
     IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWireSemanticTokensLegend,
@@ -21,6 +27,8 @@ import type {
     WireLanguageFeatureKind,
 } from "../common/wireTypes.ts";
 
+import { toWorkspaceEdit } from "./editorOptionsServiceAdapter.ts";
+
 const EMPTY_LEGEND: IWireSemanticTokensLegend = { tokenTypes: [], tokenModifiers: [] };
 
 /** The core hands the items back to release their answer, with the address on them. */
@@ -31,6 +39,18 @@ interface IExtensionInlineCompletion extends ICoreInlineCompletionItem {
 /** Upstream `ICodeLensDto`: the core hands the lens back to resolve it, with the address on it. */
 interface IExtensionCodeLens extends CodeLens {
     readonly cacheId: WireCodeLensCacheId;
+}
+
+/** Upstream `IPasteEditDto`: the core hands the edit back to resolve it, with the address on it. */
+interface IExtensionDocumentPasteEdit extends DocumentPasteEdit {
+    readonly cacheId: IWireDocumentPasteEditAddress["cacheId"];
+}
+
+/** `null` — the additional edit asks for a file operation we refuse, see {@link toWorkspaceEdit}. */
+function toCorePasteEditContent(wire: IWireDocumentPasteEditContent): IDocumentPasteEditContent | null {
+    if (wire.additionalEdit === undefined) return { insertText: wire.insertText };
+    const additionalEdit = toWorkspaceEdit(wire.additionalEdit);
+    return additionalEdit === null ? null : { insertText: wire.insertText, additionalEdit };
 }
 
 /** The core hands the symbol back to resolve it, with the address on it. */
@@ -257,6 +277,43 @@ export class LanguageFeaturesAdapter extends Disposable {
                 releaseTypeHierarchy: (sessionId) => {
                     this.bridge.releaseTypeHierarchy(handle, sessionId);
                 },
+            }),
+        // Upstream `MainThreadPasteEditProvider`.
+        documentPasteEdit: ({ handle, selector, pasteMimeTypes = [], hasResolve, extensionId = "" }) =>
+            this.languageFeatures.documentPasteEditProvider.register(selector, {
+                pasteMimeTypes,
+                provideDocumentPasteEdits: async (request, token) => {
+                    const list = await this.bridge.provideDocumentPasteEdits(handle, request, token);
+                    if (list === null) return null;
+                    const extension = this.extensionDisplayName(extensionId) ?? extensionId;
+                    return {
+                        edits: list.edits.flatMap(({ index, title, kind, yieldTo, ...content }) => {
+                            const core = toCorePasteEditContent(content);
+                            if (core === null) return [];
+                            return {
+                                ...core,
+                                title: title ?? `Paste using '${extension}' extension`,
+                                kind,
+                                yieldTo,
+                                cacheId: [list.cacheId, index],
+                            } satisfies IExtensionDocumentPasteEdit;
+                        }),
+                        dispose: () => {
+                            this.bridge.releaseDocumentPasteEdits(handle, list.cacheId);
+                        },
+                    };
+                },
+                ...(hasResolve === true
+                    ? {
+                          resolveDocumentPasteEdit: async (edit: DocumentPasteEdit, token: ICancellationToken) => {
+                              const { cacheId } = edit as IExtensionDocumentPasteEdit;
+                              const wire = await this.bridge.resolveDocumentPasteEdit(handle, cacheId, token);
+                              const content = wire === null ? null : toCorePasteEditContent(wire);
+                              if (content === null) throw new Error(`Cannot resolve the paste edit '${edit.title}'`);
+                              return { ...edit, ...content };
+                          },
+                      }
+                    : {}),
             }),
         inlineValues: ({ handle, selector }) =>
             this.languageFeatures.inlineValuesProvider.register(selector, {

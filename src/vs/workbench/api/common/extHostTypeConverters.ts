@@ -46,13 +46,15 @@ import {
     SnippetString,
     SnippetTextEdit,
     type TextEdit,
-    type WorkspaceEdit,
+    WorkspaceEdit,
 } from "./vscodeTypes.ts";
 import type {
     IWireCodeLensCommand,
     IWireDecorationOptions,
     IWireDocumentHighlight,
     IWireDocumentLink,
+    IWireDocumentPasteEdit,
+    IWireDocumentPasteEditContent,
     IWireEditorEdit,
     IWireEvaluatableExpression,
     IWireInlayHint,
@@ -1081,6 +1083,43 @@ export function serializeCodeLensCommand(raw: unknown): IWireCodeLensCommand | n
         title: command.title,
         ...(typeof command.tooltip === "string" ? { tooltip: command.tooltip } : {}),
     };
+}
+
+/**
+ * Upstream `resolvePasteEdit`'s answer. `null` — no text to insert, or a broken additional edit: half of a paste is
+ * worse than a plain one.
+ */
+export function serializeDocumentPasteEditContent(
+    raw: Partial<vscode.DocumentPasteEdit> | null | undefined,
+): IWireDocumentPasteEditContent | null {
+    const insertText: unknown = raw?.insertText;
+    if (typeof insertText !== "string" && !(insertText instanceof SnippetString)) return null;
+    const additionalEdit: unknown = raw?.additionalEdit;
+    const operations = additionalEdit instanceof WorkspaceEdit ? serializeWorkspaceEdit(additionalEdit) : undefined;
+    if (operations === null) return null;
+    return {
+        insertText: typeof insertText === "string" ? insertText : { snippet: insertText.value },
+        ...(operations === undefined ? {} : { additionalEdit: operations }),
+    };
+}
+
+/** Upstream `DocumentPasteEditProvider.providePasteEdits`; a broken edit is dropped, the indices of the others stay. */
+export function serializeDocumentPasteEdits(
+    raw: readonly (Partial<vscode.DocumentPasteEdit> | null | undefined)[],
+): IWireDocumentPasteEdit[] {
+    return raw.flatMap((edit, index) => {
+        const content = serializeDocumentPasteEditContent(edit);
+        if (content === null) return [];
+        const title: unknown = edit?.title;
+        return {
+            ...content,
+            index,
+            ...(typeof title === "string" ? { title } : {}),
+            // Upstream `edit.kind ? … : new HierarchicalKind('')`.
+            kind: edit?.kind?.value ?? "",
+            yieldTo: edit?.yieldTo?.map((kind) => kind.value) ?? [],
+        };
+    });
 }
 
 /** Edit fields are public and writable, and the host does not re-validate the will-save response. */

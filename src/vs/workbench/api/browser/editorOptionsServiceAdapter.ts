@@ -12,6 +12,7 @@ import { createRange, type IRange } from "../../../editor/common/core/iRange.ts"
 import { createSelection, type ISelection } from "../../../editor/common/core/iSelection.ts";
 import { createTextEdit, hasOverlappingEdits, type ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../editor/common/languages/iLanguageConfigurationService.ts";
+import type { BulkEdit, BulkEditOperation } from "../../../editor/common/languages/workspaceEdit.ts";
 import type { RangeRevealType } from "../../../editor/common/viewModel/editorViewState.ts";
 import { SnippetController2 } from "../../../editor/contrib/snippet/browser/snippetController2.ts";
 import {
@@ -21,7 +22,6 @@ import {
 import { DiffEditorPane2 } from "../../browser/parts/editor/diffEditorPane2.ts";
 import { TextEditorPane } from "../../browser/parts/editor/textEditorPane.ts";
 import type { IBulkEditService } from "../../contrib/bulkEdit/common/iBulkEditService.ts";
-import type { BulkEdit, BulkEditOperation } from "../../contrib/bulkEdit/common/workspaceEdit.ts";
 import type { IEditorGroupsService } from "../../services/editor/common/editorGroupsService.ts";
 import type { IEditorService } from "../../services/editor/common/editorService.ts";
 import type {
