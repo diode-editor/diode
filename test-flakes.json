@@ -525,6 +525,12 @@
             "test": "extensionHostModule — folders of an open .code-workspace reach the extension host > a workspace opened while the settings are being reread wins over the old file's folders",
             "action": "retry",
             "note": "rmSync of the user data directory in AppTestHarness.dispose failed with ENOTEMPTY under coverage (run 52284551509, PR #1577, whose diff is the profiles' menu of the Test Explorer); green in the two previous runs of the PR"
+        },
+        {
+            "file": "src/vs/workbench/contrib/diff/browser/compareActions.test.ts",
+            "test": "File compare commands > Compare with Saved (US-6) > an unmodified file gives a 'The files are identical' tab (US-11)",
+            "action": "retry",
+            "note": "removing the temporary directory failed with ENOTEMPTY in Stryker's initial test run of the mutation gate (run 52435343821, PR #1587, whose diff is string shellArgs of an extension terminal); green in the unit job of the same run"
         }
     ]
 }
