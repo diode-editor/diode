@@ -4,6 +4,8 @@ import { truncateEnd } from "@tuidom/core/common/textTruncation";
 import { BORDER_THICKNESS } from "@tuidom/core/dom/borderStyle";
 import { RenderContext, TUIElement } from "@tuidom/core/dom/tuiElement";
 
+import { QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
+
 /** Shared by the query, the message and list rows: separate literals left the query misaligned with the results. */
 export const CONTENT_PAD = 1;
 
@@ -15,6 +17,9 @@ const BACK_GLYPH = "←";
  * inside provides it.
  */
 export class QuickPickFrameElement extends TUIElement {
+    /** Drawn in the border right of the title, in what the title leaves free. */
+    public readonly titleButtons = new QuickInputButtonBarElement();
+
     private readonly child: TUIElement;
     private titleValue: string | undefined = undefined;
     /** In element coordinates; null means no separator. */
@@ -27,6 +32,7 @@ export class QuickPickFrameElement extends TUIElement {
         super();
         this.child = child;
         this.appendChild(child);
+        this.appendChild(this.titleButtons);
     }
 
     public get title(): string | undefined {
@@ -69,7 +75,27 @@ export class QuickPickFrameElement extends TUIElement {
             Math.max(0, size.height - BORDER_THICKNESS * 2),
         );
         this.layoutChild(this.child, BORDER_THICKNESS, BORDER_THICKNESS, BoxConstraints.tight(inner));
+
+        // The cap right of the buttons stands next to the corner; the one left of them keeps a line from the title.
+        const capRight = size.width - 2;
+        const title = this.placeTitle(size.width);
+        const capLeftMin = title === null ? 1 : title.x + title.width + 2;
+        const width = this.titleButtons.fittingWidth(capRight - capLeftMin - 1);
+        this.layoutChild(this.titleButtons, capRight - width, 0, BoxConstraints.tight(new Size(width, 1)));
         return size;
+    }
+
+    /** `null` when there is no title or no room for it. */
+    private placeTitle(w: number): { readonly label: string; readonly x: number; readonly width: number } | null {
+        const title = [this.backVisibleValue ? BACK_GLYPH : "", this.titleValue ?? ""]
+            .filter((part) => part !== "")
+            .join(" ");
+        // The two caps, the border corners and the label's spaces. Cut, not dropped: the title carries the Back arrow.
+        const room = w - 6;
+        if (title === "" || room <= 0) return null;
+        const label = ` ${truncateEnd(title, room)} `;
+        const width = new DisplayLine(label).displayWidth;
+        return { label, x: Math.max(2, Math.floor((w - width) / 2)), width };
     }
 
     public override render(context: RenderContext): void {
@@ -87,26 +113,24 @@ export class QuickPickFrameElement extends TUIElement {
         context.drawBox(0, 0, w, h, { fg: border, bg: background, fill: true, separators });
 
         this.backColumn = null;
-        const title = [this.backVisibleValue ? BACK_GLYPH : "", this.titleValue ?? ""]
-            .filter((part) => part !== "")
-            .join(" ");
-        if (title !== "") this.renderTitle(context, title, w, background, border);
+        const title = this.placeTitle(w);
+        if (title !== null) {
+            const foreground = this.styleVar("quickPick.titleForeground");
+            this.renderCaps(context, title.x, title.width, border, background);
+            context.drawText(title.x, 0, title.label, { fg: foreground, bg: background });
+            // The leading space of the label comes first.
+            // Stryker disable next-line ConditionalExpression: without the button goBack ignores a click there anyway
+            if (this.backVisibleValue) this.backColumn = title.x + 1;
+        }
+        const buttons = this.titleButtons.layoutSize.width;
+        if (buttons > 0) this.renderCaps(context, w - 2 - buttons, buttons, border, background);
 
         this.renderChildren(context);
     }
 
-    private renderTitle(context: RenderContext, title: string, w: number, background: number, border: number): void {
-        // The two caps, the border corners and the label's spaces. Cut, not dropped: the title carries the Back arrow.
-        const room = w - 6;
-        if (room <= 0) return;
-        const label = ` ${truncateEnd(title, room)} `;
-        const labelWidth = new DisplayLine(label).displayWidth;
-        const startX = Math.max(2, Math.floor((w - labelWidth) / 2));
-        context.setCell(startX - 1, 0, { char: "┤", fg: border, bg: background });
-        context.drawText(startX, 0, label, { fg: this.styleVar("quickPick.titleForeground"), bg: background });
-        context.setCell(startX + labelWidth, 0, { char: "├", fg: border, bg: background });
-        // The leading space of the label comes first.
-        // Stryker disable next-line ConditionalExpression: without the button goBack ignores a click there anyway
-        if (this.backVisibleValue) this.backColumn = startX + 1;
+    /** `┤` and `├` around the `width` columns from `x`. */
+    private renderCaps(context: RenderContext, x: number, width: number, fg: number, bg: number): void {
+        context.setCell(x - 1, 0, { char: "┤", fg, bg });
+        context.setCell(x + width, 0, { char: "├", fg, bg });
     }
 }

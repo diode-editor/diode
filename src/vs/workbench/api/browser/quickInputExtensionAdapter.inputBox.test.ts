@@ -27,6 +27,8 @@ function setup() {
     return { adapter, service, component, body, testApp, events, emit, frame };
 }
 
+const BACK = { handle: -1, icon: "arrow-left" };
+
 function clickAt(testApp: TestApp, x: number, y: number): void {
     for (const action of ["press", "release"] as const) {
         testApp.backend.simulateMouse({
@@ -150,7 +152,7 @@ describe("QuickInputExtensionAdapter: Back button", () => {
     function withBack() {
         const env = setup();
         env.adapter.updateQuickPick(
-            { handle: 5, visible: true, title: "Create", back: true, items: [{ handle: 0, label: "one" }] },
+            { handle: 5, visible: true, title: "Create", buttons: [BACK], items: [{ handle: 0, label: "one" }] },
             env.emit,
         );
         return env;
@@ -164,21 +166,25 @@ describe("QuickInputExtensionAdapter: Back button", () => {
 
         clickAt(testApp, (lines[row] ?? "").indexOf("←"), row);
 
-        expect(events.filter((event) => event.kind === "back")).toEqual([{ handle: 5, kind: "back" }]);
+        expect(events.filter((event) => event.kind === "triggerButton")).toEqual([
+            { handle: 5, kind: "triggerButton", button: -1 },
+        ]);
         expect(component.isOpen()).toBe(true);
     });
 
     it("a title wider than the box is cut, and the arrow stays on screen and clickable", () => {
         const { adapter, testApp, events, emit, frame } = setup();
         const title = "A very long title ".repeat(10);
-        adapter.updateQuickPick({ handle: 5, inputBox: true, visible: true, title, back: true }, emit);
+        adapter.updateQuickPick({ handle: 5, inputBox: true, visible: true, title, buttons: [BACK] }, emit);
 
         const lines = frame().split("\n");
         const row = lines.findIndex((line) => line.includes("← A very long"));
         expect(row).toBeGreaterThanOrEqual(0);
 
         clickAt(testApp, (lines[row] ?? "").indexOf("←"), row);
-        expect(events.filter((event) => event.kind === "back")).toEqual([{ handle: 5, kind: "back" }]);
+        expect(events.filter((event) => event.kind === "triggerButton")).toEqual([
+            { handle: 5, kind: "triggerButton", button: -1 },
+        ]);
     });
 
     it("a click elsewhere on the title is not back", () => {
@@ -188,14 +194,14 @@ describe("QuickInputExtensionAdapter: Back button", () => {
 
         clickAt(testApp, (lines[row] ?? "").indexOf("Create"), row);
 
-        expect(events.filter((event) => event.kind === "back")).toEqual([]);
+        expect(events.filter((event) => event.kind === "triggerButton")).toEqual([]);
     });
 
     it("Alt+Left and workbench.action.quickInputBack report back", () => {
         const { testApp, service, events } = withBack();
         testApp.sendKey("Alt+ArrowLeft");
         service.backOpen();
-        expect(events.filter((event) => event.kind === "back")).toHaveLength(2);
+        expect(events.filter((event) => event.kind === "triggerButton")).toHaveLength(2);
     });
 
     it("Alt+Left is consumed, so it does not also reach the editor's own navigation", () => {
@@ -220,7 +226,7 @@ describe("QuickInputExtensionAdapter: Back button", () => {
         const { testApp, events } = withBack();
         testApp.sendKey("ArrowLeft");
         testApp.sendKey("Alt+x");
-        expect(events.filter((event) => event.kind === "back")).toEqual([]);
+        expect(events.filter((event) => event.kind === "triggerButton")).toEqual([]);
     });
 
     it("a click under the arrow is not back", () => {
@@ -228,38 +234,38 @@ describe("QuickInputExtensionAdapter: Back button", () => {
         const lines = frame().split("\n");
         const row = lines.findIndex((line) => line.includes("← Create"));
         clickAt(testApp, (lines[row] ?? "").indexOf("←"), row + 1);
-        expect(events.filter((event) => event.kind === "back")).toEqual([]);
+        expect(events.filter((event) => event.kind === "triggerButton")).toEqual([]);
     });
 
     it("the command does nothing once the picker is closed", () => {
         const { service, events } = withBack();
         service.cancel();
         service.backOpen();
-        expect(events.filter((event) => event.kind === "back")).toEqual([]);
+        expect(events.filter((event) => event.kind === "triggerButton")).toEqual([]);
     });
 
     it("the button is in the inspected state while it is shown", () => {
         const { adapter, component, emit } = withBack();
         expect(component.view.inspectState()).toMatchObject({ back: true });
-        adapter.updateQuickPick({ handle: 5, back: false }, emit);
+        adapter.updateQuickPick({ handle: 5, buttons: [] }, emit);
         expect(component.view.inspectState()).not.toHaveProperty("back");
     });
 
     it("removing the button from a drawn picker repaints it without the arrow", () => {
         const { adapter, emit, frame } = withBack();
         expect(frame()).toContain("←");
-        adapter.updateQuickPick({ handle: 5, back: false }, emit);
+        adapter.updateQuickPick({ handle: 5, buttons: [] }, emit);
         expect(frame()).not.toContain("←");
     });
 
     it("removing the button clears the arrow and its key", () => {
         const { adapter, testApp, service, events, emit, frame } = withBack();
-        adapter.updateQuickPick({ handle: 5, back: false }, emit);
+        adapter.updateQuickPick({ handle: 5, buttons: [] }, emit);
 
         expect(frame()).not.toContain("←");
         testApp.sendKey("Alt+ArrowLeft");
         service.backOpen();
-        expect(events.filter((event) => event.kind === "back")).toEqual([]);
+        expect(events.filter((event) => event.kind === "triggerButton")).toEqual([]);
     });
 
     it("the next show on the shared widget has no arrow", async () => {
@@ -274,7 +280,7 @@ describe("QuickInputExtensionAdapter: Back button", () => {
 
     it("without a title the arrow is the whole title", () => {
         const { adapter, emit, frame } = setup();
-        adapter.updateQuickPick({ handle: 5, visible: true, back: true }, emit);
+        adapter.updateQuickPick({ handle: 5, visible: true, buttons: [BACK] }, emit);
         expect(frame()).toContain("┤ ← ├");
     });
 });

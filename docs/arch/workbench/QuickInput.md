@@ -174,8 +174,16 @@
 - **Тесты без субпроцесса** — `AppTestHarness` регистрирует тот же `FileSearchEngine` в процессе, ответы
   приходят асинхронно (`vi.waitFor` по строкам пикера).
 
-## `createInputBox` и кнопка Back
+## `createInputBox` и кнопки
 
 `window.createInputBox` идёт по тому же каналу `window.quickPick.*`, что и `createQuickPick`: первое обновление несёт `inputBox: true`, и адаптер заводит сессию без списка, с выделенным предзаполненным значением (как в эталоне: набор заменяет его). База обоих на стороне расширения — `ExtHostQuickInput`.
 
-Из `buttons` на хост уходит только флаг `back`: виджет рисует `←` в заголовке рамки, щелчок по стрелке, `Alt+Left` и `workbench.action.quickInputBack` сходятся в `QuickPickElement.goBack`. Остальные кнопки хранятся у расширения и не рисуются, `onDidTriggerItemButton` есть, но молчит: расширения на него подписываются, а без члена активация падает.
+Кнопки (`buttons`) едут на хост целиком, как `TransferQuickInputButton` эталона: `handle` — индекс в массиве расширения, у `QuickInputButtons.Back` он `-1`. Нажатие возвращается событием `triggerButton` с этим `handle`; у переключателя в нём и новое `checked`, которое `ExtHostQuickInput` пишет в `button.toggle` до `onDidTriggerButton`.
+
+- **Back** — отдельный флаг `back` сессии: `←` слева в заголовке рамки, щелчок по стрелке, `Alt+Left` и `workbench.action.quickInputBack` сходятся в `QuickPickElement.goBack`. Ядро пользуется им же (`showQuickPickFlow`).
+- **Остальные** рисует `QuickInputButtonBarElement`, по одной планке на `location`: `Title` — справа в верхней рамке (`QuickPickFrameElement.titleButtons`), `Input` — в конце строки запроса, `Inline` — правее неё (`QuickPickQueryRowElement`). Клавиш у них нет, как в эталоне; щелчок пикер не закрывает и выбор не трогает.
+- **Не влезла — не рисуется целиком**, следующая, более узкая, остаётся. Заголовок важнее кнопок: они занимают то, что он оставил справа; запросу остаётся не меньше 10 колонок.
+- **Подпись** — глиф codicon'а. Картинку терминал не рисует, поэтому `Uri`, `{ light, dark }` и неизвестное имя — отступление: кнопка показана текстом `tooltip`, без него её нет.
+- **Переключатель** меняет вид сразу на хосте (`QuickPickSession`), не дожидаясь расширения.
+
+Кнопки пунктов (`QuickPickItem.buttons`) не рисуются: `onDidTriggerItemButton` есть, но молчит: расширения на него подписываются, а без члена активация падает.

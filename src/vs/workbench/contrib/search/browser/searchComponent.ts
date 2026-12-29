@@ -31,6 +31,7 @@ import type { IWorkspaceContextService } from "../../../../platform/workspace/co
 import { IWorkspaceContextServiceDIToken } from "../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
 import { relativePathInFolder } from "../../../../platform/workspace/common/workspaceFolder.ts";
 import { Component } from "../../../browser/component.ts";
+import { TOGGLE_STYLE } from "../../../browser/parts/toggleStyle.ts";
 import { FIELD_ICON_WIDTH, FieldIconElement } from "../../../browser/parts/views/fieldIconElement.ts";
 import { HeaderBodyViewElement } from "../../../browser/parts/views/headerBodyViewElement.ts";
 import { UnderlineElement } from "../../../browser/parts/views/underlineElement.ts";
@@ -99,16 +100,6 @@ const TREE_REBUILD_THROTTLE_MS = 100;
 const CASE_GLYPH = "Aa";
 const WORD_GLYPH = "ab";
 const REGEX_GLYPH = ".*";
-
-// The toggles are bare glyphs, not `[ Aa ]` buttons: dim until hovered, the active ones take the
-// upstream `inputOption.active*` colors.
-const TOGGLE_STYLE = {
-    fg: "descriptionForeground",
-    when: [
-        { states: ["hover"], fg: "foreground" },
-        { states: ["checked"], fg: "inputOption.activeForeground", bg: "inputOption.activeBackground" },
-    ],
-} as const;
 
 interface IFileGroup {
     readonly absolutePath: string;

@@ -1,4 +1,6 @@
+import { knownCodicon } from "../../../base/common/codicons.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
+import type { QuickInputButton } from "../../browser/parts/quickinput/quickInputButtonBarElement.ts";
 import type {
     InputValidation,
     LateQuickPickItems,
@@ -11,14 +13,16 @@ import type {
 } from "../../browser/parts/quickinput/quickPickSession.ts";
 import type { QuickPickItem } from "../../common/quickPickItem.ts";
 import type { IQuickInputBoxRequest, IQuickInputSink } from "../common/iExtensionWindowSinks.ts";
-import type {
-    IWireQuickPickEvent,
-    IWireQuickPickItem,
-    IWireQuickPickItems,
-    IWireQuickPickRequest,
-    IWireQuickPickSessionItem,
-    IWireQuickPickUpdate,
-    IWireValidationMessage,
+import {
+    type IWireQuickInputButton,
+    type IWireQuickPickEvent,
+    type IWireQuickPickItem,
+    type IWireQuickPickItems,
+    type IWireQuickPickRequest,
+    type IWireQuickPickSessionItem,
+    type IWireQuickPickUpdate,
+    type IWireValidationMessage,
+    QUICK_INPUT_BACK_HANDLE,
 } from "../common/wireTypes.ts";
 
 interface IExtensionQuickPickItem extends QuickPickSessionItem {
@@ -184,7 +188,10 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
                     emit({ handle, kind: "hide" });
                 },
                 onDidTriggerBack: () => {
-                    emit({ handle, kind: "back" });
+                    emit({ handle, kind: "triggerButton", button: QUICK_INPUT_BACK_HANDLE });
+                },
+                onDidTriggerButton: ({ id, checked }) => {
+                    emit({ handle, kind: "triggerButton", button: id, checked });
                 },
             },
             { echoOwnerChanges: true },
@@ -242,6 +249,10 @@ function toSessionChanges(
         changes.validationMessage = renderLabel(message?.message);
         changes.validationSeverity = message?.severity ?? "error";
     }
+    if (update.buttons !== undefined) {
+        changes.back = update.buttons.some((button) => button.handle === QUICK_INPUT_BACK_HANDLE);
+        changes.buttons = update.buttons.flatMap((button) => toButton(button, icons));
+    }
     if (update.items !== undefined) {
         const items = update.items.map((item) => ({ handle: item.handle, ...toSessionItem(item, icons) }));
         pick.byHandle = new Map(items.map((item) => [item.handle, item]));
@@ -257,6 +268,24 @@ function toSessionChanges(
     return changes as Partial<QuickPickSessionState<IExtensionQuickPickItem>>;
 }
 
+/**
+ * A terminal draws no image, so a button with an image or an unknown icon is its tooltip, as an icon-less menu action
+ * is its title. With neither there is nothing to draw.
+ */
+function toButton(button: IWireQuickInputButton, icons: IProductIconService): QuickInputButton[] {
+    if (button.handle === QUICK_INPUT_BACK_HANDLE) return [];
+    const glyph = icons.glyph(knownCodicon(button.icon ?? "") ?? "");
+    const label = glyph === "" ? (button.tooltip ?? "").replace(/\s+/gu, " ").trim() : glyph;
+    if (label === "") return [];
+    return [{ id: button.handle, label, location: toButtonLocation(button.location), checked: button.checked }];
+}
+
+/** Upstream `QuickInputButtonLocation`: anything but `Inline` and `Input` is the title. */
+function toButtonLocation(location: number | undefined): QuickInputButton["location"] {
+    if (location === 2) return "inline";
+    return location === 3 ? "input" : "title";
+}
+
 /** The widget clamps the range to the text. */
 const WHOLE_VALUE: readonly [number, number] = [0, Number.MAX_SAFE_INTEGER];
 
@@ -268,7 +297,6 @@ const PLAIN_FIELDS = [
     "totalSteps",
     "value",
     "password",
-    "back",
     "canSelectMany",
     "matchOnDescription",
     "matchOnDetail",

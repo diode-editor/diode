@@ -3,7 +3,7 @@ import type * as vscode from "vscode";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { QuickInputButtons } from "./quickInputButtons.ts";
 import { EventEmitter } from "./vscodeTypes.ts";
-import type { IWireQuickPickEvent } from "./wireTypes.ts";
+import { type IWireQuickInputButton, type IWireQuickPickEvent, QUICK_INPUT_BACK_HANDLE } from "./wireTypes.ts";
 
 /** `null` means "reset to undefined". */
 export type PendingUpdate = Record<string, unknown>;
@@ -12,7 +12,7 @@ export type PendingUpdate = Record<string, unknown>;
  * Upstream `ExtHostQuickInput`: an own copy of the state; setters accumulate a diff while the input is
  * visible, and it goes to the host on a next-tick timer; `show()`/`hide()` send what has accumulated
  * immediately. `busy`, `enabled`, `ignoreFocusOut` are stored but not sent to the host: the overlay has none
- * of them. Of `buttons` only {@link QuickInputButtons.Back} reaches the host: the overlay draws no other.
+ * of them.
  */
 export abstract class ExtHostQuickInput implements vscode.QuickInput {
     // Defaults follow upstream even where d.ts says otherwise: until assigned,
@@ -106,7 +106,7 @@ export abstract class ExtHostQuickInput implements vscode.QuickInput {
     }
     public set buttons(buttons: readonly vscode.QuickInputButton[]) {
         this.buttonsValue = buttons.slice();
-        this.update({ back: buttons.includes(QuickInputButtons.Back) });
+        this.update({ buttons: buttons.map(toWireButton) });
     }
 
     public show(): void {
@@ -148,9 +148,14 @@ export abstract class ExtHostQuickInput implements vscode.QuickInput {
                 // arrive during the next show. The cost: after Escape `dispose()` fires a second onDidHide.
                 this.fireDidHide();
                 break;
-            case "back":
-                this.onDidTriggerButtonEmitter.fire(QuickInputButtons.Back);
+            case "triggerButton": {
+                const button = this.buttonsValue.find((own, index) => buttonHandle(own, index) === event.button);
+                // Late: the extension has replaced its buttons since the click.
+                if (button === undefined) break;
+                if (event.checked !== undefined && button.toggle) button.toggle.checked = event.checked;
+                this.onDidTriggerButtonEmitter.fire(button);
                 break;
+            }
             // Stryker disable next-line ConditionalExpression: equivalent — the branch only breaks, and no event is handled after it
             default:
                 break;
@@ -189,4 +194,20 @@ export abstract class ExtHostQuickInput implements vscode.QuickInput {
         this.rpc.notify("window.quickPick.update", { ...this.pending, handle: this.handle });
         this.pending = {};
     }
+}
+
+function buttonHandle(button: vscode.QuickInputButton, index: number): number {
+    return button === QuickInputButtons.Back ? QUICK_INPUT_BACK_HANDLE : index;
+}
+
+function toWireButton(button: vscode.QuickInputButton, index: number): IWireQuickInputButton {
+    // Whatever has an `id` is a `ThemeIcon`; plain JS may also leave the icon out.
+    const icon = button.iconPath as Partial<vscode.ThemeIcon> | null | undefined;
+    return {
+        handle: buttonHandle(button, index),
+        icon: icon?.id,
+        tooltip: button.tooltip,
+        location: button.location,
+        checked: button.toggle?.checked,
+    };
 }

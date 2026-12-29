@@ -41,6 +41,17 @@ describe("parseWireQuickPickEvent", () => {
             kind: "accept",
         });
         expect(parseWireQuickPickEvent({ handle: 1, kind: "hide" })).toEqual({ handle: 1, kind: "hide" });
+        expect(parseWireQuickPickEvent({ handle: 1, kind: "triggerButton", button: -1 })).toStrictEqual({
+            handle: 1,
+            kind: "triggerButton",
+            button: -1,
+        });
+        expect(parseWireQuickPickEvent({ handle: 1, kind: "triggerButton", button: 2, checked: false })).toEqual({
+            handle: 1,
+            kind: "triggerButton",
+            button: 2,
+            checked: false,
+        });
         expect(parseWireQuickPickEvent({ handle: 1, kind: "changeActive", items: [2, 1.5, "x"] })).toEqual({
             handle: 1,
             kind: "changeActive",
@@ -59,5 +70,6 @@ describe("parseWireQuickPickEvent", () => {
         expect(parseWireQuickPickEvent({ handle: 1, kind: "explode" })).toBeNull();
         expect(parseWireQuickPickEvent({ handle: 1, kind: "changeValue" })).toBeNull();
         expect(parseWireQuickPickEvent({ handle: 1, kind: "changeActive" })).toBeNull();
+        expect(parseWireQuickPickEvent({ handle: 1, kind: "triggerButton" })).toBeNull();
     });
 });
