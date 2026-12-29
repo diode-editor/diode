@@ -2,6 +2,7 @@ import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { CancellationTokenSource } from "../../../../base/common/cancellation.ts";
 import { matchesMimeType } from "../../../../base/common/dataTransfer.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
+import { Event } from "../../../../base/common/event.ts";
 import { Disposable, DisposableStore, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import {
     type IClipboardTextMetadata,
@@ -89,7 +90,6 @@ async function orNull<T>(answer: Promise<T | null>, isOver: () => boolean): Prom
 /** What the providers are preparing for a paste of the copy `id`. */
 interface ICopyOperation {
     readonly id: string;
-    readonly cancellation: CancellationTokenSource;
     /** By priority. */
     readonly prepared: readonly {
         readonly mimeTypes: readonly string[];
@@ -132,20 +132,23 @@ export class CopyPasteController extends Disposable {
     }
 
     private handleCopy({ id, sourceRanges }: IDidCopyEvent): void {
-        CopyPasteController.currentCopy?.cancellation.cancel();
-        CopyPasteController.currentCopy = undefined;
         const { editor, options } = this;
         if (!options.isEnabled()) return;
         const request = createRequest(editor, sourceRanges);
         const cancellation = new CancellationTokenSource();
         const { token } = cancellation;
+        // The next copy may be made where no controller hears of it, as in a diff.
+        Event.once(inMemoryClipboardMetadata.onDidSet)(() => {
+            cancellation.cancel();
+            CopyPasteController.currentCopy = undefined;
+        });
         const prepared = options.providers.ordered(editor).flatMap((provider) => {
             const answer = provider.prepareDocumentPaste?.(request, token);
             if (answer === undefined) return [];
             const data = orNull(answer, () => token.isCancellationRequested);
             return { mimeTypes: provider.copyMimeTypes ?? [], data };
         });
-        CopyPasteController.currentCopy = { id, cancellation, prepared };
+        CopyPasteController.currentCopy = { id, prepared };
     }
 
     private handlePaste(event: IWillPasteEvent): void {
