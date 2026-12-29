@@ -1,10 +1,9 @@
 import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
-import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { MockTerminalBackend } from "@tuidom/testing/mockTerminalBackend";
-import { vi } from "vitest";
 
+import { createManagedHover } from "../../../../../TestUtils/managedHover.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { testLayoutService } from "../../../../../TestUtils/testLayoutService.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
@@ -16,13 +15,11 @@ import { EditorViewState } from "../../../../editor/common/viewModel/editorViewS
 import { MenuRegistry } from "../../../../platform/actions/common/menuRegistry.ts";
 import { MenuService } from "../../../../platform/actions/common/menuService.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
-import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
-import { NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
-import type { OpenerService } from "../../../services/opener/browser/openerService.ts";
+import type { ManagedHoverService } from "../../../services/hover/browser/managedHoverService.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
 import { TerminalEnvironmentService } from "../../../services/terminalEnvironment/node/terminalEnvironmentService.ts";
 import { TerminalEnvStatusContribution } from "../../../services/terminalEnvironment/node/terminalEnvStatusContribution.ts";
@@ -30,7 +27,6 @@ import type { IActiveEditorStatus, IActiveEditorStatusSource } from "../editor/e
 import { EditorStatusContribution } from "../editor/editorStatusContribution.ts";
 
 import { StatusBarComponent } from "./statusBarComponent.ts";
-import { StatusBarHover } from "./statusBarHover.ts";
 import type { StatusBarRowElement } from "./statusBarRowElement.ts";
 
 /** Built on real `TextDocument` + `EditorViewState`, so cursor/EOL/language fire the same events as in production. */
@@ -182,33 +178,10 @@ export interface StatusBarHarness {
     terminalContribution: TerminalEnvStatusContribution;
 }
 
-/**
- * Mounted on `root`'s overlay layer, with `backend`'s resizes; `configuration` holds `workbench.hover.delay`,
- * `opener` gets the clicked links.
- */
-export function createStatusBarHover(
-    root: BodyElement = new BodyElement(),
-    backend: MockTerminalBackend = new MockTerminalBackend(),
-    configuration: IConfigurationService = createTestConfigurationService(),
-    keybindings: KeybindingRegistry = new KeybindingRegistry(),
-    // Stryker disable next-line ObjectLiteral: equivalent — no test of the bar alone clicks a tooltip link
-    opener: Pick<OpenerService, "open"> = { open: vi.fn() },
-): StatusBarHover {
-    return new StatusBarHover(
-        testLayoutService(root),
-        configuration,
-        NERD_FONT_ICONS,
-        keybindings,
-        new ContextKeyService(),
-        backend,
-        opener,
-    );
-}
-
 /** Tests clear the env variables so the terminal segment deterministically resolves to "legacy". */
 export function createStatusBarHarness(
     languageService: ILanguageService = NULL_LANGUAGE_SERVICE,
-    hover: StatusBarHover = createStatusBarHover(),
+    hover: ManagedHoverService = createManagedHover(),
 ): StatusBarHarness {
     const statusBarService = new StatusBarService(NULL_STATE_SERVICE);
     const commands = new CommandRegistry();

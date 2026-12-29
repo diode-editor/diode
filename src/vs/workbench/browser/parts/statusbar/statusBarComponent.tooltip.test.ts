@@ -5,16 +5,12 @@ import { VFlexElement, vflexFill, vflexFixed } from "@tuidom/elements/layout/vFl
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { describe, expect, it } from "vitest";
 
+import { createManagedHover } from "../../../../../TestUtils/managedHover.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { NULL_LANGUAGE_SERVICE } from "../../../../editor/common/languages/iLanguageService.ts";
 
-import {
-    clickSegment,
-    createStatusBarHarness,
-    createStatusBarHover,
-    type StatusBarHarness,
-} from "./statusBarComponent.testUtils.ts";
+import { clickSegment, createStatusBarHarness, type StatusBarHarness } from "./statusBarComponent.testUtils.ts";
 
 const SIZE = new Size(80, 10);
 
@@ -29,11 +25,7 @@ interface IHarness {
 function setup(): IHarness {
     const body = new BodyElement();
     const app = TestApp.create(body, SIZE);
-    const hover = createStatusBarHover(
-        body,
-        app.backend,
-        createTestConfigurationService({ "workbench.hover.delay": 0 }),
-    );
+    const hover = createManagedHover(body, app.backend, createTestConfigurationService({ "workbench.hover.delay": 0 }));
     const bar = createStatusBarHarness(NULL_LANGUAGE_SERVICE, hover);
     const column = new VFlexElement();
     column.addChild(new VFlexElement(), { height: vflexFill(), width: "fill" });

@@ -7,6 +7,8 @@ import { CHECKED_ICON } from "../../../../platform/actions/common/menuRegistry.t
 import type { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { ContextMenuServiceDIToken } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import type { IManagedHoverTarget, ManagedHoverService } from "../../../services/hover/browser/managedHoverService.ts";
+import { ManagedHoverServiceDIToken } from "../../../services/hover/browser/managedHoverService.ts";
 import type {
     IStatusBarEntry,
     StatusBarEntryKind,
@@ -16,8 +18,6 @@ import { StatusBarServiceDIToken } from "../../../services/statusbar/common/stat
 import {} from "../../../services/themes/common/themeTokens.ts";
 import { Component } from "../../component.ts";
 
-import type { StatusBarHover } from "./statusBarHover.ts";
-import { StatusBarHoverDIToken } from "./statusBarHover.ts";
 import { StatusBarItemLabel } from "./statusBarItemLabel.ts";
 import { StatusBarRowElement } from "./statusBarRowElement.ts";
 
@@ -45,13 +45,22 @@ const KIND_STYLES: Readonly<Record<StatusBarEntryKind, ReturnType<typeof kindSty
     warning: kindStyles("warning"),
 };
 
+interface IHoveredEntry extends IManagedHoverTarget {
+    readonly label: TUIElement;
+    readonly entryId: string;
+}
+
 /**
  * The tree is built once and mutated in place: while the set of entries on each side stays the same,
  * only texts are updated, so cursor movement doesn't rebuild the subtree on every keystroke.
  * Labels live in a pool that only grows.
  */
 export class StatusBarComponent extends Component {
-    public static dependencies = [StatusBarServiceDIToken, ContextMenuServiceDIToken, StatusBarHoverDIToken] as const;
+    public static dependencies = [
+        StatusBarServiceDIToken,
+        ContextMenuServiceDIToken,
+        ManagedHoverServiceDIToken,
+    ] as const;
 
     public readonly view: StatusBarRowElement;
 
@@ -59,14 +68,20 @@ export class StatusBarComponent extends Component {
     private readonly rightLabels: StatusBarItemLabel[] = [];
     private currentLeft: readonly IStatusBarEntry[] = [];
     private currentRight: readonly IStatusBarEntry[] = [];
+    /** The entry the mouse entered last: whose tooltip the popup shows. */
+    private hovered: IHoveredEntry | null = null;
 
     public constructor(
         private readonly statusBarService: StatusBarService,
         private readonly contextMenuService: ContextMenuService,
-        private readonly hover: StatusBarHover,
+        private readonly hover: ManagedHoverService,
     ) {
         super();
-        this.register(hover);
+        this.register({
+            dispose: () => {
+                this.hover.hide(this.hovered);
+            },
+        });
         this.view = new StatusBarRowElement();
         this.view.id = "statusBar";
         this.updateStyle();
@@ -115,7 +130,20 @@ export class StatusBarComponent extends Component {
         if (structureChanged) {
             this.view.setItems(this.leftLabels.slice(0, left.length), this.rightLabels.slice(0, right.length));
         }
-        this.hover.sync((label) => this.entryOfLabel(label));
+        this.syncHover();
+    }
+
+    /** Another entry under the resting mouse is the hovered one gone; a new tooltip replaces the open one in place. */
+    private syncHover(): void {
+        const hovered = this.hovered;
+        if (hovered === null) return;
+        const entry = this.entryOfLabel(hovered.label);
+        if (entry?.id !== hovered.entryId) {
+            this.hover.hide(hovered);
+            return;
+        }
+        hovered.content = entry.tooltip;
+        this.hover.update(hovered);
     }
 
     /**
@@ -152,13 +180,20 @@ export class StatusBarComponent extends Component {
             });
             label.addEventListener("mouseenter", () => {
                 const current = entry();
-                if (current !== undefined) this.hover.enter(label, current);
+                if (current === undefined) return;
+                this.hovered = {
+                    label,
+                    entryId: current.id,
+                    content: current.tooltip,
+                    anchor: () => label.globalPosition,
+                };
+                this.hover.enter(this.hovered);
             });
             label.addEventListener("mouseleave", () => {
-                this.hover.leave();
+                this.hover.leave(this.hovered);
             });
             label.addEventListener("mousedown", () => {
-                this.hover.mouseDown();
+                this.hover.hide(this.hovered);
             });
             pool.push(label);
         }

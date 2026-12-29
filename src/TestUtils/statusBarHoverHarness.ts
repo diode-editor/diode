@@ -11,16 +11,16 @@ import { CommandRegistry } from "../vs/platform/commands/common/commandRegistry.
 import { KeybindingRegistry, parseKeybinding } from "../vs/platform/keybinding/common/keybindingRegistry.ts";
 import {
     createStatusBarHarness,
-    createStatusBarHover,
     type StatusBarHarness,
 } from "../vs/workbench/browser/parts/statusbar/statusBarComponent.testUtils.ts";
-import type { StatusBarHover } from "../vs/workbench/browser/parts/statusbar/statusBarHover.ts";
+import type { ManagedHoverService } from "../vs/workbench/services/hover/browser/managedHoverService.ts";
 import { OpenerService } from "../vs/workbench/services/opener/browser/openerService.ts";
 import type {
     IStatusBarEntry,
     IStatusBarEntryHandle,
 } from "../vs/workbench/services/statusbar/common/statusBarService.ts";
 
+import { createManagedHover } from "./managedHover.ts";
 import { TestApp } from "./TestApp.ts";
 import { createTestConfigurationService } from "./testConfigurationService.ts";
 
@@ -61,7 +61,7 @@ export interface IHarness {
     readonly app: TestApp;
     readonly body: BodyElement;
     readonly bar: StatusBarHarness;
-    readonly hover: StatusBarHover;
+    readonly hover: ManagedHoverService;
     readonly sink: KeySink;
     /** Links run through a real opener: commands here, URLs to `external`, files to `files`. */
     readonly commands: CommandRegistry;
@@ -105,7 +105,7 @@ export function setup(size = new Size(60, 12), settings: Record<string, unknown>
             },
         },
     );
-    const hover = createStatusBarHover(body, app.backend, configuration, keybindings, opener);
+    const hover = createManagedHover(body, app.backend, configuration, keybindings, opener);
     const bar = createStatusBarHarness(NULL_LANGUAGE_SERVICE, hover);
     const sink = new KeySink();
     const column = new VFlexElement();

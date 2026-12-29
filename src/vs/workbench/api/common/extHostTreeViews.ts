@@ -1,6 +1,7 @@
 import type * as vscode from "vscode";
 
 import type { SubprocessRpc } from "./extHostProtocol.ts";
+import { tooltipField } from "./extHostTypeConverters.ts";
 import type {
     IWireTreeItem,
     IWireTreeItemCheckboxUpdate,
@@ -609,6 +610,7 @@ function toWireItem(handle: string, parentHandle: string | undefined, item: vsco
         themeIcon:
             item.iconPath instanceof ThemeIcon ? { id: item.iconPath.id, color: item.iconPath.color?.id } : undefined,
         resourceUri: item.resourceUri?.toString(),
+        ...tooltipField(item.tooltip ?? markdownLabel(item)),
         contextValue: typeof item.contextValue === "string" ? item.contextValue : undefined,
         checked: checkedOf(item.checkboxState),
         command:
@@ -641,6 +643,12 @@ function labelText(label: string | vscode.TreeItemLabel | undefined): string {
     const value: unknown = (raw as { label?: unknown }).label;
     if (typeof value === "string") return value;
     return value instanceof MarkdownString ? value.value : "";
+}
+
+/** Upstream `getHover`: without a tooltip a markdown label is the hover, unless the row has a resource to show. */
+function markdownLabel(item: vscode.TreeItem): unknown {
+    const label: unknown = (item.label as { label?: unknown } | undefined)?.label;
+    return item.resourceUri === undefined && label instanceof MarkdownString ? label : undefined;
 }
 
 /** Upstream `toTreeItemLabel`, the ranges: only pairs of numbers, none is `undefined`. */
