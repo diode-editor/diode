@@ -33,6 +33,9 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `compareActions.test.ts`, «an unmodified file gives a 'The files are identical' tab (US-11)»: уборка временного каталога
+  упала с `ENOTEMPTY` в initial test run Stryker'а мутационного гейта (run 52435343821, PR #1587, дифф — строковый
+  `shellArgs` терминала расширения); в job `test` того же рана зелёный. Тот же симптом — у `AppTestHarness.dispose` ниже.
 - [ ] `extensionsInstall.functional.test.ts` (только Windows): `waitUntil(document predicate) timed out after 10000ms` в
   `openPage` — страница расширения не открылась за 10 с. Первый проход e2e: «US-11/12…» и «US-13…», второй: «US-14…» и
   «US-16…». Run 52007464020, PR #1558, дифф — inline completions под попапом; следующий прогон PR зелёный.
@@ -275,6 +278,7 @@
   `onDidChangeWorkspaceFolders`); следующий `main` e03f2ec7 зелёный.
   И PR #1478 (run 51153013357, дифф — безымянные воркспейсы), все повторы обоих проходов.
   Ещё: run 52151733802 (PR #1568, дифф — `TreeView.badge`), первый проход.
+  Ещё: PR #1587 (run 52435343821, дифф — строковый `shellArgs`), ubuntu, оба прохода.
 - [ ] `workbench.workspaceSymbols.accept.test.ts`, «a large answer renders and Enter takes the first row»: 20000
   символов под покрытием упёрлись в таймаут 5 с (run 41405396154, PR #1015); локально 1,1 с и с правкой
   `matchSymbol` этого PR, и без неё. Повторилось в run 41408127273, PR #1017, дифф — redhat.java и references-view. И в run 41578220575 (PR #1042, дифф — сниппеты) все повторы подряд; на `main` тот же тест под покрытием идёт 4,7 с при таймауте 5 с (run 41570204078) — тест на грани, а не случайный флак. Дан явный таймаут 15 с в PR #1042 (замер на `main` и на ветке
