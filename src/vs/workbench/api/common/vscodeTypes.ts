@@ -1229,9 +1229,8 @@ export class DataTransferItem implements vscode.DataTransferItem {
         return Promise.resolve(typeof this.value === "string" ? this.value : JSON.stringify(this.value));
     }
 
-    /** Only the editor makes file items, and a terminal pastes no files. */
     public asFile(): undefined {
-        return undefined;
+        // Only the editor makes file items, and a terminal pastes no files.
     }
 }
 

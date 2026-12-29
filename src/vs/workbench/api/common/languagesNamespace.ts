@@ -1180,8 +1180,9 @@ export function createLanguagesNamespace(
         "languages.resolveDocumentPasteEdit",
         async ({ handle, cacheId }, cancellation): Promise<IWireDocumentPasteEditContent | null> => {
             const reg = documentPasteEditProviders.get(handle);
-            const edit = reg?.sessions.find(cacheId) ?? null;
-            if (reg === undefined || edit === null) return null;
+            if (reg === undefined) return null;
+            const edit = reg.sessions.find(cacheId);
+            if (edit === null) return null;
             try {
                 const resolved = await callWithVscodeToken(cancellation, (token) =>
                     reg.provider.resolveDocumentPasteEdit?.(edit, token),

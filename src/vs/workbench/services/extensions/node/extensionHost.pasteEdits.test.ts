@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
     createExtensionTestHarness,
+    documentVersion,
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
@@ -56,6 +57,22 @@ describe("ExtensionHost — DocumentPasteEditProvider (subprocess)", () => {
         await paste("resolve", "<late(arg)>\nimport\nrest");
         editor.undo();
         expect(editor.getText()).toBe("<old>\nrest");
+    });
+
+    it("an answer can be resolved until it is released", async () => {
+        const [{ handle }] = harness.host.getLanguageProviders();
+        const uri = editor.uri.toString();
+        const list = await harness.host.provideDocumentPasteEdits(handle, {
+            uri,
+            languageId: "plaintext",
+            versionId: documentVersion(harness, uri),
+            ranges: [],
+            dataTransfer: [["text/plain", "abc"]],
+        });
+        const cacheId = [list?.cacheId ?? -1, 0] as const;
+        await expect(harness.host.resolveDocumentPasteEdit(handle, cacheId)).resolves.toEqual({ insertText: "ABC" });
+        harness.host.releaseDocumentPasteEdits(handle, cacheId[0]);
+        await expect(harness.host.resolveDocumentPasteEdit(handle, cacheId)).resolves.toBeNull();
     });
 
     it("a provider that throws costs neither the paste nor the extension host", async () => {

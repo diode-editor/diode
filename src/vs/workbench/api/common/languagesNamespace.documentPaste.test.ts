@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 
+import { CancellationTokenSource } from "../../../base/common/cancellation.ts";
 import { createRange } from "../../../editor/common/core/iRange.ts";
 import { createNodeExtHostDisk } from "../node/extHostDisk.ts";
 
@@ -24,6 +25,15 @@ const URI = "file:///proj/main.txt";
 const KIND = DocumentDropOrPasteEditKind.Empty.append("upper") as vscode.DocumentDropOrPasteEditKind;
 const PLAIN: vscode.DocumentPasteProviderMetadata = { providedPasteEditKinds: [KIND], pasteMimeTypes: ["text/plain"] };
 
+const REQUEST = {
+    handle: 0,
+    uri: URI,
+    languageId: "plaintext",
+    version: 1,
+    ranges: [createRange(0, 0, 0, 5)],
+    dataTransfer: [["text/plain", "abc"]],
+};
+
 function setup() {
     const stub = makeStubRpc();
     const registry = new DocumentRegistry();
@@ -39,18 +49,17 @@ function setup() {
     const { languages } = createLanguagesNamespace(ctx);
     const provide = (overrides: Record<string, unknown> = {}) =>
         stub.callRequest("languages.provideDocumentPasteEdits", {
-            handle: 0,
-            uri: URI,
-            languageId: "plaintext",
-            version: 1,
-            ranges: [createRange(0, 0, 0, 5)],
-            dataTransfer: [["text/plain", "abc"]],
+            ...REQUEST,
             ...overrides,
         }) as Promise<IWireDocumentPasteEditList | null>;
     const resolve = (cacheId: readonly [number, number], handle = 0) =>
         stub.callRequest("languages.resolveDocumentPasteEdit", { handle, cacheId });
     return { stub, languages, provide, resolve };
 }
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 function edit(insertText: string | vscode.SnippetString, title = "Upper"): DocumentPasteEdit {
     return new DocumentPasteEdit(insertText, title, KIND);
@@ -123,7 +132,7 @@ describe("LanguagesNamespace — languages.provideDocumentPasteEdits", () => {
             { provideDocumentPasteEdits: () => [null, undefined, { insertText: 7 }, broken, full, bare] as never },
             PLAIN,
         );
-        expect((await provide())?.edits).toEqual([
+        expect((await provide())?.edits).toStrictEqual([
             {
                 index: 4,
                 title: "Upper",
@@ -138,31 +147,46 @@ describe("LanguagesNamespace — languages.provideDocumentPasteEdits", () => {
 
     it("no array, no usable edit, a throw, a stranger's handle or an unknown document is a plain paste", async () => {
         const { languages, provide } = setup();
-        const answers: (() => unknown)[] = [
-            () => undefined,
-            () => edit("not an array"),
-            () => [{}],
-            () => {
-                throw new Error("boom");
-            },
-        ];
-        for (const [handle, answer] of answers.entries()) {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const register = (answer: () => unknown) =>
             languages.registerDocumentPasteEditProvider(
                 "plaintext",
                 { provideDocumentPasteEdits: () => answer() as never },
                 PLAIN,
             );
-            expect(await provide({ handle })).toBeNull();
-        }
+        register(() => [edit("ABC")]);
+        register(() => [edit("ABC")]);
+        register(() => undefined);
+        register(() => edit("not an array"));
+        register(() => [{}]);
+        languages.registerDocumentPasteEditProvider("plaintext", { prepareDocumentPaste: () => undefined }, PLAIN);
+        register(() => {
+            throw new Error("boom");
+        });
+
+        expect(await provide({ handle: 1 })).not.toBeNull();
+        for (const handle of [2, 3, 4, 5, 99, undefined]) expect(await provide({ handle })).toBeNull();
+        expect(await provide({ uri: "file:///nowhere" })).toBeNull();
+        expect(errors).not.toHaveBeenCalled();
+
+        expect(await provide({ handle: 6 })).toBeNull();
+        expect(errors.mock.calls.flat().join(" ")).toContain("provideDocumentPasteEdits failed");
+    });
+
+    it("an answer to a cancelled request is dropped", async () => {
+        const { stub, languages } = setup();
+        const source = new CancellationTokenSource();
         languages.registerDocumentPasteEditProvider(
             "plaintext",
-            { provideDocumentPasteEdits: () => [edit("ABC")] },
+            {
+                provideDocumentPasteEdits: () => {
+                    source.cancel();
+                    return [edit("ABC")];
+                },
+            },
             PLAIN,
         );
-        expect(await provide({ handle: 4 })).not.toBeNull();
-        expect(await provide({ handle: 9 })).toBeNull();
-        expect(await provide({ handle: undefined })).toBeNull();
-        expect(await provide({ handle: 4, uri: "file:///nowhere" })).toBeNull();
+        expect(await stub.callRequest("languages.provideDocumentPasteEdits", REQUEST, source.token)).toBeNull();
     });
 });
 
@@ -193,7 +217,19 @@ describe("LanguagesNamespace — languages.resolveDocumentPasteEdit", () => {
         expect(resolveDocumentPasteEdit).toHaveBeenCalledOnce();
     });
 
-    it("the failure of the provider reaches the core", async () => {
+    it("without resolveDocumentPasteEdit the edit is as it was provided", async () => {
+        const { languages, provide, resolve } = setup();
+        languages.registerDocumentPasteEditProvider(
+            "plaintext",
+            { provideDocumentPasteEdits: () => [edit("x")] },
+            PLAIN,
+        );
+        const cacheId = (await provide())?.cacheId ?? -1;
+        expect(await resolve([cacheId, 0])).toEqual({ insertText: "x" });
+    });
+
+    it("the failure of the provider is reported and reaches the core", async () => {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const { languages, provide, resolve } = setup();
         languages.registerDocumentPasteEditProvider(
             "plaintext",
@@ -205,5 +241,6 @@ describe("LanguagesNamespace — languages.resolveDocumentPasteEdit", () => {
         );
         const cacheId = (await provide())?.cacheId ?? -1;
         await expect(resolve([cacheId, 0])).rejects.toThrow("boom");
+        expect(errors.mock.calls.flat().join(" ")).toContain("resolveDocumentPasteEdit failed");
     });
 });

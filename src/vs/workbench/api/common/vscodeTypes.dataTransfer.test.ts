@@ -57,6 +57,10 @@ describe("DataTransfer", () => {
         ]);
     });
 
+    it("is empty without items", () => {
+        expect([...new DataTransfer()]).toEqual([]);
+    });
+
     it("[api:DataTransferItem.asString] [api:DataTransferItem.value] a string as it is, an object as JSON", async () => {
         await expect(item("text").asString()).resolves.toBe("text");
         const value = { a: [1] };
