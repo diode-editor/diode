@@ -233,6 +233,25 @@ describe("ExtensionTreeView — the hovered row's tooltip", () => {
         expect(h.hover.isOpen()).toBe(false);
     });
 
+    it.each([
+        ["of the root", (h: IHoverFixture) => h.tree.refresh(undefined)],
+        ["of the row", (h: IHoverFixture) => h.tree.refresh([item("a", "alpha")])],
+    ])("after onDidChangeTreeData %s the next move on the same row opens the popup again", async (_name, refresh) => {
+        const h = await setup([item("a", "alpha", { tooltip: "tip A" }), item("b", "beta")]);
+        h.moveTo(0);
+        h.advance(500);
+        expect(h.hover.isOpen()).toBe(true);
+
+        void refresh(h);
+        await h.settle();
+        h.advance(1000);
+        expect(h.hover.isOpen()).toBe(false);
+
+        h.moveTo(0, 6);
+        h.advance(500);
+        expect(h.hover.isOpen()).toBe(true);
+    });
+
     it("the keyboard moves the cursor without opening a popup and closes an open one", async () => {
         const h = await setup([item("a", "alpha"), item("b", "beta")]);
         h.tree.focus();
