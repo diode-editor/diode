@@ -135,6 +135,9 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     private mouse = new Point(0, 0);
     /** The row the mouse entered last: whose tooltip the popup shows. */
     private hovered: IManagedHoverTarget | null = null;
+    private hoveredNode: IExtensionTreeNode | null = null;
+    /** The hovered row was redrawn: as upstream's new row element, it hovers anew on the next mouse move. */
+    private rehover = false;
     /** The root has to be (re)read the next time the section is visible. */
     private stale = true;
     /** The latest root read: `reveal` and a refresh wait for it. */
@@ -200,6 +203,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             "mousemove",
             (event) => {
                 this.mouse = new Point(event.screenX, event.screenY);
+                if (this.rehover) this.hoverRow(this.hoveredNode);
             },
             { capture: true },
         );
@@ -259,6 +263,11 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     public async refresh(items: readonly IWireTreeItem[] | undefined): Promise<void> {
         // Upstream redraws the rows, and a row's hover goes with its element.
         this.hideHover();
+        await this.reread(items);
+        this.rehover = true;
+    }
+
+    private async reread(items: readonly IWireTreeItem[] | undefined): Promise<void> {
         if (items === undefined) {
             await this.refreshRoot();
             return;
@@ -537,6 +546,8 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     }
 
     private hoverRow(node: IExtensionTreeNode | null): void {
+        this.hoveredNode = node;
+        this.rehover = false;
         if (node === null) {
             this.host.hover?.leave(this.hovered);
             return;

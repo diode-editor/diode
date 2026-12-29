@@ -991,7 +991,7 @@
   `extensionTreeView.ts`: без тултипа — подпись, `""` — ничего, `resourceUri` без тултипа — пока ничего.
   Строку под мышью сообщает `TreeViewElement.onHover` движка, показывает
   [`ManagedHoverService`](workbench/Shell.md#наведённая-подсказка); refresh, прокрутка, нажатие и скрытие
-  секции её закрывают. `badge`: субпроцесс шлёт `treeView.setBadge {value}` только
+  секции её закрывают; после refresh строка наводится заново следующим движением мыши. `badge`: субпроцесс шлёт `treeView.setBadge {value}` только
   при новом числе (`0` — снят, `tooltip` остаётся у него), рисует его контейнер вида
   ([Views.md](workbench/Views.md#счётчик-контейнера)); drag and
   drop, `resolveTreeItem`, `activeItem` не поддержаны. `TreeItemLabel.highlights` едут по проводу как есть

@@ -119,7 +119,13 @@ export class ManagedHoverService extends Disposable {
         this.view.addEventListener("mouseleave", () => {
             this.hideLater();
         });
-        // The popup is anchored to where its target was; after a resize that row is somewhere else.
+        // The popup is anchored to where its target was; after a resize that row is somewhere else, or, with its
+        // part hidden, nowhere.
+        this.register(
+            layoutService.onDidChangeLayout(() => {
+                this.close();
+            }),
+        );
         // One service per window, like the backend: nobody unsubscribes.
         backend.onResize(() => {
             this.close();
