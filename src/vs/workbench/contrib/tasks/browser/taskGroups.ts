@@ -21,9 +21,9 @@ export async function chooseGroupTask(
     groupId: string,
     activeFile: Uri | undefined,
 ): Promise<TaskGroupChoice> {
-    const matchesFile = fileMatcher(workspace, activeFile);
-    const isInGroup = (task: GroupedTask): boolean => groupOf(task)?.id === groupId;
-    const isDefault = (task: GroupedTask): boolean => groupOf(task)?.isDefault === true;
+    const matchesFile = (task: GroupedTask): boolean => matchesGlob(workspace, activeFile, task);
+    const isInGroup = (task: GroupedTask): boolean => groupOf(task).id === groupId;
+    const isDefault = (task: GroupedTask): boolean => groupOf(task).isDefault === true;
     const resolve = async (task: GroupedTask): Promise<ITask | undefined> =>
         "customization" in task ? service.resolveConfiguringTask(task) : task;
 
@@ -40,20 +40,20 @@ export async function chooseGroupTask(
     return { pickFrom: defaults.length > 0 ? defaults : all };
 }
 
-function groupOf(task: GroupedTask): ITaskGroup | undefined {
-    return "customization" in task ? task.customization.group : task.group;
+function groupOf(task: GroupedTask): Partial<ITaskGroup> {
+    return ("customization" in task ? task.customization.group : task.group) ?? {};
 }
 
 /** The globs are relative to the file's folder: they count in the tasks of that folder and of the workspace file. */
-function fileMatcher(workspace: IWorkspaceContextService, file: Uri | undefined): (task: GroupedTask) => boolean {
-    const folder = file === undefined ? null : workspace.getWorkspaceFolder(file);
-    if (file === undefined || folder === null) return () => false;
-    const base = folder.uri.path.toLowerCase();
-    const path = file.path.toLowerCase();
-    return (task) => {
-        const glob = groupOf(task)?.isDefault;
-        const own = task.config?.source.folder;
-        if (typeof glob !== "string" || (own !== undefined && !isSameFolder(own, folder))) return false;
-        return matchRelativeGlob({ base, pattern: glob.toLowerCase() }, path);
-    };
+function matchesGlob(workspace: IWorkspaceContextService, file: Uri | undefined, task: GroupedTask): boolean {
+    const glob = groupOf(task).isDefault;
+    if (typeof glob !== "string" || file === undefined) return false;
+    const folder = workspace.getWorkspaceFolder(file);
+    if (folder === null) return false;
+    // Stryker disable next-line OptionalChaining: equivalent: only an entry of tasks.json has a glob, and it has a place
+    const own = task.config?.source.folder ?? folder;
+    return (
+        isSameFolder(own, folder) &&
+        matchRelativeGlob({ base: folder.uri.path.toLowerCase(), pattern: glob.toLowerCase() }, file.path.toLowerCase())
+    );
 }
