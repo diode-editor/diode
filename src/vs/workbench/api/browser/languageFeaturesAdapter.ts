@@ -280,7 +280,15 @@ export class LanguageFeaturesAdapter extends Disposable {
                 },
             }),
         // Upstream `MainThreadPasteEditProvider`.
-        documentPasteEdit: ({ handle, selector, copyMimeTypes, pasteMimeTypes = [], hasResolve, extensionId = "" }) =>
+        documentPasteEdit: ({
+            handle,
+            selector,
+            copyMimeTypes,
+            pasteMimeTypes = [],
+            providedPasteEditKinds = [],
+            hasResolve,
+            extensionId = "",
+        }) =>
             this.languageFeatures.documentPasteEditProvider.register(selector, {
                 copyMimeTypes: copyMimeTypes ?? [],
                 ...(copyMimeTypes === undefined
@@ -290,6 +298,7 @@ export class LanguageFeaturesAdapter extends Disposable {
                               this.bridge.prepareDocumentPaste(handle, request, token),
                       }),
                 pasteMimeTypes,
+                providedPasteEditKinds,
                 provideDocumentPasteEdits: async (request, token) => {
                     const list = await this.bridge.provideDocumentPasteEdits(handle, request, token);
                     if (list === null) return null;

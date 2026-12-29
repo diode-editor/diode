@@ -20,7 +20,7 @@ export function createCombinedWorkspaceEdit(
 }
 
 /** Upstream `HierarchicalKind.contains`. */
-function kindContains(kind: string, other: string): boolean {
+export function kindContains(kind: string, other: string): boolean {
     return kind === "" || kind === other || other.startsWith(`${kind}.`);
 }
 

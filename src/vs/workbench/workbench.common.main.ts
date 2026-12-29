@@ -180,6 +180,7 @@ import { COMPARE_ACTIONS } from "./contrib/diff/browser/compareActions.ts";
 import { DiffSnapshotRefreshContributionDIToken } from "./contrib/diff/browser/diffSnapshotRefreshContribution.ts";
 import { VscodeDiffCommandContributionDIToken } from "./contrib/diff/browser/vscodeDiffCommandContribution.ts";
 import { CopyPasteServiceDIToken } from "./contrib/dropOrPasteInto/browser/copyPasteService.ts";
+import { PASTE_AS_ACTIONS } from "./contrib/dropOrPasteInto/browser/pasteAsActions.ts";
 import { ExtensionAutoUpdateContributionDIToken } from "./contrib/extensions/browser/extensionAutoUpdate.ts";
 import { EXTENSIONS_FILTER_SUBMENUS } from "./contrib/extensions/browser/extensionFilterActions.ts";
 import { EXTENSIONS_ACTIONS } from "./contrib/extensions/browser/extensionsActions.ts";
@@ -549,6 +550,7 @@ export const WORKBENCH_ACTIONS: readonly CommandAction[] = [
     clipboardCopyAction,
     clipboardCutAction,
     clipboardPasteAction,
+    ...PASTE_AS_ACTIONS,
     showEditorContextMenuAction,
     listFocusPageDownAction,
     listFocusPageUpAction,

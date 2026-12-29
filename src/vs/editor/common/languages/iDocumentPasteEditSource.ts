@@ -19,8 +19,15 @@ export interface IDocumentPasteRequest {
     readonly ranges: readonly IRange[];
 }
 
+/** Upstream `languages.DocumentPasteTriggerKind`. */
+export const DocumentPasteTriggerKind = { Automatic: 0, PasteAs: 1 } as const;
+export type DocumentPasteTriggerKind = (typeof DocumentPasteTriggerKind)[keyof typeof DocumentPasteTriggerKind];
+
 export interface IDocumentPasteEditsRequest extends IDocumentPasteRequest {
     readonly dataTransfer: DataTransferEntries;
+    readonly triggerKind: DocumentPasteTriggerKind;
+    /** The kind asked for by "Paste As..."; the edits of others are of no use. */
+    readonly only?: string;
 }
 
 /** What {@link DocumentPasteEditProvider.resolveDocumentPasteEdit} may change. */
@@ -50,6 +57,8 @@ export interface DocumentPasteEditProvider {
     readonly copyMimeTypes: readonly string[];
     /** Exact types or `type/*`; without a match the provider is not asked. */
     readonly pasteMimeTypes: readonly string[];
+    /** "Paste As..." with a kind asks only the providers that named a kind within it. */
+    readonly providedPasteEditKinds: readonly string[];
     /** On copy and cut: the items a paste of this text brings along. `null` — none. */
     prepareDocumentPaste?(
         request: IDocumentPasteRequest,

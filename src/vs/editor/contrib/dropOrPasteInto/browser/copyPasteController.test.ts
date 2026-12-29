@@ -16,7 +16,7 @@ import type {
 import type { BulkEdit } from "../../../common/languages/workspaceEdit.ts";
 import { LanguageFeaturesService } from "../../../common/services/languageFeaturesService.ts";
 
-import { CopyPasteController } from "./copyPasteController.ts";
+import { CopyPasteController, type IPasteAsUi } from "./copyPasteController.ts";
 
 const UPPER: DocumentPasteEdit = { title: "Upper", kind: "upper", insertText: "ABC" };
 
@@ -25,6 +25,7 @@ describe("CopyPasteController", () => {
     let features: LanguageFeaturesService;
     let controller: CopyPasteController;
     let enabled: boolean;
+    let preferences: readonly string[];
     const errors = vi.fn();
     const applyEdit = vi.fn<(edit: BulkEdit, label: string) => Promise<boolean>>();
 
@@ -46,6 +47,7 @@ describe("CopyPasteController", () => {
         features.documentPasteEditProvider.register("*", {
             copyMimeTypes: [],
             pasteMimeTypes: ["text/plain"],
+            providedPasteEditKinds: [],
             provideDocumentPasteEdits,
             ...extra,
         });
@@ -57,12 +59,14 @@ describe("CopyPasteController", () => {
         pane.viewState.selections = [createCursorSelection(0, 3)];
         features = new LanguageFeaturesService();
         enabled = true;
+        preferences = [];
         errors.mockReset();
         setUnexpectedErrorHandler(errors);
         applyEdit.mockReset().mockResolvedValue(true);
         controller = new CopyPasteController(pane, {
             providers: features.documentPasteEditProvider,
             isEnabled: () => enabled,
+            preferences: () => preferences,
             applyEdit,
         });
     });
@@ -131,6 +135,7 @@ describe("CopyPasteController", () => {
             versionId: document.versionId,
             ranges,
             dataTransfer: [["text/plain", "abc"]],
+            triggerKind: 0,
         });
         const edits = ranges.map((range) => ({ range, text: "ABC$0", insertAsSnippet: true }));
         expect(applyEdit.mock.calls).toEqual([[[{ resource: pane.uri.toString(), edits }], "Upper"]]);
@@ -240,6 +245,167 @@ describe("CopyPasteController", () => {
         expect(text()).toBe("one\ntwo");
     });
 
+    describe("editor.pasteAs.preferences", () => {
+        it("the first kind that has an edit wins, and it covers the kinds within it", async () => {
+            register(() => Promise.resolve(list(UPPER, { ...UPPER, title: "Lower", kind: "case.lower" })));
+            preferences = ["none", "case", "upper"];
+            pane.paste("abc", false);
+            await settle(0);
+            expect(applyEdit.mock.calls.map(([, label]) => label)).toEqual(["Lower"]);
+        });
+
+        it("nothing preferred is there: the first edit", async () => {
+            register(() => Promise.resolve(list(UPPER, { ...UPPER, title: "Second" })));
+            preferences = ["none"];
+            pane.paste("abc", false);
+            await settle(0);
+            expect(applyEdit.mock.calls.map(([, label]) => label)).toEqual(["Upper"]);
+        });
+
+        it("the plain text may be preferred", async () => {
+            register(() => Promise.resolve(list(UPPER)));
+            preferences = ["text"];
+            pane.paste("abc", false);
+            await settle(0);
+            expect(applyEdit).not.toHaveBeenCalled();
+            expect(text()).toBe("oneabc\ntwo");
+        });
+    });
+
+    describe("Paste As", () => {
+        const PASTE = { text: "abc", pasteOnNewLine: false };
+        const TEXT = { title: "Insert Plain Text", kind: "text.plain", insertText: "abc" };
+        const notify = vi.fn<(message: string) => void>();
+        const pick = vi.fn<IPasteAsUi["pick"]>();
+        const ui = { pick, notify };
+
+        beforeEach(() => {
+            notify.mockReset();
+            pick.mockReset().mockResolvedValue(undefined);
+        });
+
+        it("offers the edits of all providers and the plain text, with the setting off too; the picked one goes in", async () => {
+            enabled = false;
+            const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(list(UPPER)));
+            register(provide);
+            pick.mockImplementation((edits) => Promise.resolve(edits[0]));
+            await controller.pasteAs(PASTE, ui);
+            expect(provide.mock.calls[0][0]).toMatchObject({ triggerKind: 1, dataTransfer: [["text/plain", "abc"]] });
+            expect(provide.mock.calls[0][0].only).toBeUndefined();
+            expect(pick.mock.calls).toEqual([[[UPPER, TEXT]]]);
+            expect(applyEdit.mock.calls.map(([, label]) => label)).toEqual(["Upper"]);
+            expect(text()).toBe("one\ntwo");
+        });
+
+        it("the plain text is offered without any provider and goes in as an ordinary paste", async () => {
+            pick.mockImplementation((edits) => Promise.resolve(edits[0]));
+            await controller.pasteAs({ text: "  X\n", pasteOnNewLine: true }, ui);
+            expect(text()).toBe("  X\none\ntwo");
+            expect(applyEdit).not.toHaveBeenCalled();
+            pane.undo();
+            expect(text()).toBe("one\ntwo");
+        });
+
+        it("nothing picked: nothing pasted, and the next paste is on its own", async () => {
+            await controller.pasteAs(PASTE, ui);
+            expect(text()).toBe("one\ntwo");
+            pane.paste("abc", false);
+            expect(text()).toBe("oneabc\ntwo");
+        });
+
+        it("nothing picked: the provider hears that its edits are not needed", async () => {
+            const { provide, answer } = deferredProvider();
+            answer(list(UPPER));
+            await controller.pasteAs(PASTE, ui);
+            expect(pick).toHaveBeenCalledOnce();
+            expect(provide.mock.calls[0][1].isCancellationRequested).toBe(true);
+        });
+
+        it("a kind asks only the providers that named one within it, and takes the first such edit", async () => {
+            const other = vi.fn(() => Promise.resolve(list(UPPER)));
+            register(other, { providedPasteEditKinds: ["upper"] });
+            const lower = { ...UPPER, title: "Lower", kind: "case.lower" };
+            const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(list(UPPER, lower)));
+            register(provide, { providedPasteEditKinds: ["x", "case.lower"] });
+            await controller.pasteAs(PASTE, ui, { kind: "case" });
+            expect(provide.mock.calls[0][0]).toMatchObject({ triggerKind: 1, only: "case" });
+            expect(other).not.toHaveBeenCalled();
+            expect(pick).not.toHaveBeenCalled();
+            expect(notify).not.toHaveBeenCalled();
+            expect(applyEdit.mock.calls.map(([, label]) => label)).toEqual(["Lower"]);
+        });
+
+        it.each([
+            [["none"], "none"],
+            [["none", "never"], "none, never"],
+            [[], "empty"],
+        ])("no edit of %j: a message instead of a paste", async (kinds, named) => {
+            register(() => Promise.resolve(list(UPPER)), { providedPasteEditKinds: ["upper"] });
+            await controller.pasteAs(PASTE, ui, { preferences: kinds });
+            expect(notify.mock.calls).toEqual([[`No paste edits for '${named}' found`]]);
+            expect(applyEdit).not.toHaveBeenCalled();
+            expect(text()).toBe("one\ntwo");
+        });
+
+        it("the picked edit is resolved; a failure of it pastes nothing", async () => {
+            const error = new Error("boom");
+            const resolve = vi.fn((edit: DocumentPasteEdit) => Promise.resolve({ ...edit, insertText: "late" }));
+            register(() => Promise.resolve(list(UPPER)), { resolveDocumentPasteEdit: resolve });
+            pick.mockImplementation((edits) => Promise.resolve(edits[0]));
+            await controller.pasteAs(PASTE, ui);
+            expect(applyEdit.mock.calls[0][0]).toMatchObject([{ edits: [{ text: "late$0" }] }]);
+            resolve.mockRejectedValue(error);
+            await controller.pasteAs(PASTE, ui);
+            expect(applyEdit).toHaveBeenCalledOnce();
+            expect(errors).toHaveBeenCalledWith(error);
+            expect(text()).toBe("one\ntwo");
+        });
+
+        it("Paste as Text asks no provider", async () => {
+            const { provide } = deferredProvider();
+            await controller.pasteAsText(PASTE);
+            expect(provide).not.toHaveBeenCalled();
+            expect(text()).toBe("oneabc\ntwo");
+        });
+
+        it("nothing happens in a read-only editor", async () => {
+            vi.spyOn(pane, "readOnly", "get").mockReturnValue(true);
+            await controller.pasteAs(PASTE, ui);
+            expect(pick).not.toHaveBeenCalled();
+        });
+
+        it("an edit meanwhile drops the paste: the user is not asked, and a late pick changes nothing", async () => {
+            const { answer } = deferredProvider();
+            const slow = controller.pasteAs(PASTE, ui);
+            pane.pushUndo(pane.viewState.type("x"));
+            answer(list(UPPER));
+            await slow;
+            expect(pick).not.toHaveBeenCalled();
+
+            pick.mockImplementation(async (edits) => {
+                pane.pushUndo(pane.viewState.type("y"));
+                await settle(0);
+                return edits[0];
+            });
+            await controller.pasteAs(PASTE, ui);
+            expect(applyEdit).not.toHaveBeenCalled();
+            expect(text()).toBe("onexy\ntwo");
+        });
+
+        it("puts in the automatic paste it finds unfinished, and gives way to the next one", async () => {
+            const { answer } = deferredProvider();
+            pane.paste("1", false);
+            const asked = controller.pasteAs(PASTE, ui);
+            expect(text()).toBe("one1\ntwo");
+            pane.paste("2", false);
+            answer(null);
+            await asked;
+            await settle(0);
+            expect(pick).not.toHaveBeenCalled();
+            expect(text()).toBe("one12\ntwo");
+        });
+    });
+
     describe("prepareDocumentPaste", () => {
         const DEMO = "application/x-demo";
         const RANGES = [createRange(0, 0, 0, 3)];
@@ -301,6 +467,7 @@ describe("CopyPasteController", () => {
             const second = new CopyPasteController(next, {
                 providers: features.documentPasteEditProvider,
                 isEnabled: () => true,
+                preferences: () => [],
                 applyEdit,
             });
             const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(null));
@@ -467,6 +634,7 @@ describe("CopyPasteController", () => {
             resolved.resolve(UPPER);
             await settle(0);
             expect(applyEdit).not.toHaveBeenCalled();
+            expect(text()).toBe("oneabcxabcy\ntwo");
         });
 
         it("moving the cursor gives up on them; the cursor stays where it went", async () => {

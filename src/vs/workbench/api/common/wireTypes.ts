@@ -4,7 +4,10 @@ import type { IPosition } from "../../../editor/common/core/iPosition.ts";
 import { createRange, type IRange } from "../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import type { CompletionTriggerKind } from "../../../editor/common/languages/iCompletionSource.ts";
-import type { DataTransferEntries } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
+import type {
+    DataTransferEntries,
+    DocumentPasteTriggerKind,
+} from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreInlineCompletionItem,
     ISelectedSuggestionInfo,
@@ -721,6 +724,8 @@ export interface IWireLanguageProviderMetadata {
     readonly copyMimeTypes?: readonly string[];
     /** The core asks about a paste only when it brings one of these. */
     readonly pasteMimeTypes?: readonly string[];
+    /** "Paste As..." with a kind skips a provider without a kind within it. */
+    readonly providedPasteEditKinds?: readonly string[];
     /** Upstream `supportRanges`: the range formatter has `provideDocumentRangesFormattingEdits`. */
     readonly supportRanges?: boolean;
 }
@@ -839,6 +844,8 @@ export interface IWireDocumentPasteParams extends IWireDocumentParams, IWireProv
 
 export interface IWireDocumentPasteEditsParams extends IWireDocumentPasteParams {
     readonly dataTransfer: DataTransferEntries;
+    readonly triggerKind: DocumentPasteTriggerKind;
+    readonly only?: string;
 }
 
 /** Upstream `IPasteEditDto`: the original stays in the subprocess until `languages.releaseDocumentPasteEdits`. */

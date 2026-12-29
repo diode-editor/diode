@@ -968,6 +968,8 @@ describe("LanguageFeaturesAdapter", () => {
             versionId: 1,
             ranges: [createRange(0, 0, 0, 0)],
             dataTransfer: [["text/plain", "abc"]] as const,
+            triggerKind: 1 as const,
+            only: "upper",
         };
         const EDIT = { index: 2, title: "Upper", kind: "upper", yieldTo: ["text"], insertText: "ABC" };
 
@@ -979,6 +981,7 @@ describe("LanguageFeaturesAdapter", () => {
                     kind: "documentPasteEdit",
                     selector: [{ language: "typescript" }],
                     pasteMimeTypes: ["text/plain"],
+                    providedPasteEditKinds: ["upper"],
                     extensionId: "test.paste",
                     ...registration,
                 },
@@ -996,6 +999,7 @@ describe("LanguageFeaturesAdapter", () => {
             const list = await provider.provideDocumentPasteEdits(PASTE, token);
 
             expect(provider.pasteMimeTypes).toEqual(["text/plain"]);
+            expect(provider.providedPasteEditKinds).toEqual(["upper"]);
             expect(bridge.provideDocumentPasteEdits).toHaveBeenCalledWith(5, PASTE, token);
             expect(list?.edits).toEqual([
                 { title: "Upper", kind: "upper", yieldTo: ["text"], insertText: "ABC", cacheId: [30, 2] },
@@ -1020,9 +1024,13 @@ describe("LanguageFeaturesAdapter", () => {
         });
 
         it("no answer is null; a registration without types never matches a paste", async () => {
-            const { provider } = pasteProvider({ pasteMimeTypes: undefined });
+            const { provider } = pasteProvider({
+                pasteMimeTypes: undefined,
+                providedPasteEditKinds: undefined,
+            });
             expect(await provider.provideDocumentPasteEdits(PASTE, CancellationTokenNone)).toBeNull();
             expect(provider.pasteMimeTypes).toEqual([]);
+            expect(provider.providedPasteEditKinds).toEqual([]);
         });
 
         it("an edit without a title is named after its extension, or by the id of an unknown one", async () => {

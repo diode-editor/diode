@@ -1,5 +1,6 @@
 import { generateUuid } from "../../../base/common/uuid.ts";
 import { isSelectionCollapsed, selectionToRange } from "../../../editor/common/core/iSelection.ts";
+import type { IPaste } from "../../../editor/common/iWillPasteEvent.ts";
 import { textResourceOverrides } from "../../../editor/common/services/textResourceOverrides.ts";
 import type { ITextToCopy } from "../../../editor/common/viewModel/lineOperations.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
@@ -102,6 +103,17 @@ export const clipboardCutAction: CommandAction = {
     },
 };
 
+/** `null` — the clipboard is empty. */
+export async function readPaste(accessor: ServiceAccessor): Promise<IPaste | null> {
+    const text = await accessor.get(ClipboardDIToken).readText();
+    if (text === "") return null;
+    // The metadata is valid only for the text of OUR last Copy/Cut — a foreign clipboard is pasted as is.
+    const pasteOnNewLine =
+        (inMemoryClipboardMetadata.get(text)?.isFromEmptySelection ?? false) &&
+        isEmptySelectionClipboardEnabled(accessor);
+    return { text, pasteOnNewLine };
+}
+
 export const clipboardPasteAction: CommandAction = {
     id: "editor.action.clipboardPasteAction",
     title: "Paste",
@@ -114,12 +126,7 @@ export const clipboardPasteAction: CommandAction = {
     async run(accessor) {
         const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
         if (!editor) return;
-        const text = await accessor.get(ClipboardDIToken).readText();
-        if (text === "") return;
-        // The metadata is valid only for the text of OUR last Copy/Cut — a foreign clipboard is pasted as is.
-        const pasteOnNewLine =
-            (inMemoryClipboardMetadata.get(text)?.isFromEmptySelection ?? false) &&
-            isEmptySelectionClipboardEnabled(accessor);
-        editor.paste(text, pasteOnNewLine);
+        const paste = await readPaste(accessor);
+        if (paste !== null) editor.paste(paste.text, paste.pasteOnNewLine);
     },
 };

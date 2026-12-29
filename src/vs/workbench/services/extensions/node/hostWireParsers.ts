@@ -266,6 +266,9 @@ export function parseWireLanguageProviderRegistration(raw: unknown): IWireLangua
             : {}),
         ...(Array.isArray(obj.copyMimeTypes) ? { copyMimeTypes: readWireCharacters(obj.copyMimeTypes) } : {}),
         ...(Array.isArray(obj.pasteMimeTypes) ? { pasteMimeTypes: readWireCharacters(obj.pasteMimeTypes) } : {}),
+        ...(Array.isArray(obj.providedPasteEditKinds)
+            ? { providedPasteEditKinds: readWireCharacters(obj.providedPasteEditKinds) }
+            : {}),
         ...readWireLegend(obj.legend),
         ...(obj.hasOnDidChange === true ? { hasOnDidChange: true } : {}),
         ...(obj.hasResolve === true ? { hasResolve: true } : {}),

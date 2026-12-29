@@ -1,5 +1,5 @@
 import { TUIPasteEvent } from "@tuidom/core/dom/events/tuiPasteEvent";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     createExtensionTestHarness,
@@ -55,6 +55,21 @@ describe("ExtensionHost — DocumentPasteEditProvider (subprocess)", () => {
         ]);
     });
 
+    it("[api:DocumentPasteTriggerKind.PasteAs] [api:DocumentPasteEditContext.only] [api:DocumentPasteProviderMetadata.providedPasteEditKinds] Paste As tells the extension what it is asked for", async () => {
+        const notify = vi.fn();
+        const ui = { pick: () => Promise.resolve(undefined), notify };
+        const paste = { text: "abc", pasteOnNewLine: false };
+        await service.pasteAs(paste, ui, { kind: "other" });
+        expect(notify).toHaveBeenCalledWith("No paste edits for 'other' found");
+        expect(editor.getText()).toBe("<old>\nrest");
+        // The provider that names no such kind has not been asked.
+        await service.pasteAs(paste, ui, { kind: "upper" });
+        expect(editor.getText()).toBe("<ABC>\nrest");
+        await expect(harness.commandRegistry.execute("test.paste.calls")).resolves.toEqual([
+            { text: "abc", replaced: ["old"], trigger: 1, only: "upper" },
+        ]);
+    });
+
     it("[api:DocumentPasteEditProvider.resolveDocumentPasteEdit] [api:DocumentPasteEdit.additionalEdit] the resolved snippet and additional edit are one undo step", async () => {
         await paste("resolve", "<late(arg)>\nimport\nrest");
         editor.undo();
@@ -80,6 +95,7 @@ describe("ExtensionHost — DocumentPasteEditProvider (subprocess)", () => {
             versionId: documentVersion(harness, uri),
             ranges: [],
             dataTransfer: [["text/plain", "abc"]],
+            triggerKind: 0,
         });
         const cacheId = [list?.cacheId ?? -1, 0] as const;
         await expect(harness.host.resolveDocumentPasteEdit(handle, cacheId)).resolves.toEqual({ insertText: "ABC" });

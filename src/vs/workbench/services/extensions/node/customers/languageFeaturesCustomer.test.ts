@@ -889,6 +889,8 @@ describe("LanguageFeaturesCustomer — document paste edits", () => {
         versionId: 7,
         ranges: [CORE_RANGE],
         dataTransfer: [["text/plain", "abc"]] as const,
+        triggerKind: 1 as const,
+        only: "upper",
     };
 
     it("the paste goes over the wire and the answer comes back; no deadline, only the token ends the wait", async () => {
@@ -909,6 +911,8 @@ describe("LanguageFeaturesCustomer — document paste edits", () => {
                 version: 7,
                 ranges: [CORE_RANGE],
                 dataTransfer: [["text/plain", "abc"]],
+                triggerKind: 1,
+                only: "upper",
             },
         ]);
         await expectWaitsUntilCancelled((token) => {
@@ -926,7 +930,7 @@ describe("LanguageFeaturesCustomer — document paste edits", () => {
                 return items;
             },
         });
-        const { dataTransfer: _, ...copy } = REQ;
+        const { dataTransfer: _, triggerKind: _triggerKind, only: _only, ...copy } = REQ;
         expect(await h.customer.prepareDocumentPaste(1, copy)).toEqual(items);
         expect(seen).toEqual([{ handle: 1, uri: SYNCED, languageId: "typescript", version: 7, ranges: [CORE_RANGE] }]);
         await expectWaitsUntilCancelled((token) => {
