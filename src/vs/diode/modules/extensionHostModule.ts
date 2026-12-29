@@ -144,6 +144,7 @@ import { resolveMachineId } from "../../workbench/services/extensions/node/machi
 import { createRipgrepWorkspaceScanner } from "../../workbench/services/extensions/node/workspaceContainsActivation.ts";
 import { ExternalOpenerDIToken } from "../../workbench/services/externalOpener/common/iExternalOpener.ts";
 import { HostServiceDIToken } from "../../workbench/services/host/browser/hostService.ts";
+import { ManagedHoverServiceDIToken } from "../../workbench/services/hover/browser/managedHoverService.ts";
 import { LanguageStatusServiceDIToken } from "../../workbench/services/languageStatus/common/languageStatusService.ts";
 import { LifecycleServiceDIToken } from "../../workbench/services/lifecycle/browser/lifecycleService.ts";
 import { NotificationServiceDIToken } from "../../workbench/services/notification/browser/notificationService.ts";
@@ -492,6 +493,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 colors: themeColorResolver,
                 decorations: fileDecorations,
                 icons,
+                hover: container.get(ManagedHoverServiceDIToken),
                 notifyError: (message) => {
                     container
                         .get(NotificationServiceDIToken)

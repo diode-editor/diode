@@ -2,13 +2,9 @@ import { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-    clickSegment,
-    createStatusBarHarness,
-    createStatusBarHover,
-    statusSegments,
-    statusTexts,
-} from "./statusBarComponent.testUtils.ts";
+import { createManagedHover } from "../../../../../TestUtils/managedHover.ts";
+
+import { clickSegment, createStatusBarHarness, statusSegments, statusTexts } from "./statusBarComponent.testUtils.ts";
 import { StatusBarRowElement } from "./statusBarRowElement.ts";
 
 describe("StatusBarComponent", () => {
@@ -186,7 +182,7 @@ describe("StatusBarComponent", () => {
         });
 
         it("clicking or entering the label of a removed entry is a no-op (the label stayed in the pool)", () => {
-            const hover = createStatusBarHover();
+            const hover = createManagedHover();
             const enter = vi.spyOn(hover, "enter");
             const { component, statusBarService } = createStatusBarHarness(undefined, hover);
             let clicked = 0;

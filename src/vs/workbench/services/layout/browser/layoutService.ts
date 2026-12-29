@@ -1,6 +1,7 @@
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { BodyElement } from "@tuidom/elements/body/bodyElement";
 
+import { Emitter } from "../../../../base/common/event.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
@@ -67,6 +68,9 @@ export class LayoutService extends Disposable {
     private root: BodyElement | null = null;
     /** During restore the element setters fire `onDidChangeLayout`; this suppresses auto-capture. */
     private restoring = false;
+    private readonly onDidChangeLayoutEmitter = this.register(new Emitter<void>());
+    /** A part was shown, hidden or resized: what is anchored to a place on the screen may have lost it. */
+    public readonly onDidChangeLayout = this.onDidChangeLayoutEmitter.event;
 
     public constructor(
         private readonly state: IStateService,
@@ -129,6 +133,7 @@ export class LayoutService extends Disposable {
         this.layout = layout;
         layout.onDidChangeLayout = () => {
             this.captureLayout();
+            this.onDidChangeLayoutEmitter.fire();
         };
     }
 

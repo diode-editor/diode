@@ -56,7 +56,7 @@ export default defineScenario({
         // The tooltip: the mouse rests on the item, the popup opens above it after workbench.hover.delay.
         await runCommand(editor, "Status Bar Demo: Set Markdown Tooltip");
         await hoverNode(editor, DEMO);
-        await editor.waitForNode("#statusBarHover", { timeoutMs: 5000 });
+        await editor.waitForNode("#managedHover", { timeoutMs: 5000 });
         await editor.waitForText((t) => t.includes("Demo markdown tooltip") && t.includes("Click to count"), {
             timeoutMs: 5000,
         });

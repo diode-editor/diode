@@ -55,7 +55,6 @@ import {
     type IWireLanguageProviderUnregistration,
     type IWireLanguageStatusCommand,
     type IWireLanguageStatusItem,
-    type IWireMarkdownString,
     type IWireMementoUpdate,
     type IWireMessageItem,
     type IWireOpenDialogRequest,
@@ -125,6 +124,7 @@ import {
 } from "../../../api/common/wireTypes.ts";
 import type { IFileIndexResult, IFileQueryResult, IRawFileMatch } from "../../search/common/fileSearch.ts";
 
+import { tooltipField } from "./tooltipWireParser.ts";
 import { parseWireThemeIcon } from "./treeViewWireParsers.ts";
 
 export function parseWireShowTextDocumentParams(raw: unknown): IWireShowTextDocumentParams | null {
@@ -530,28 +530,6 @@ export function parseWireStatusBarItem(raw: unknown): IWireStatusBarItem | null 
 function backgroundColorField(raw: unknown): { backgroundColor?: SerializedColor } {
     const id = themeColorIdOf(raw);
     return id === undefined ? {} : { backgroundColor: { $themeColor: id } };
-}
-
-/** A string or `{ value: string }`; anything else is no tooltip, the item lives on. Unknown flags are dropped. */
-function tooltipField(raw: unknown): { tooltip?: string | IWireMarkdownString } {
-    if (typeof raw === "string") return { tooltip: raw };
-    const t = raw as Record<string, unknown> | null | undefined;
-    if (typeof t?.value !== "string") return {};
-    const trusted = trustedField(t.isTrusted);
-    return {
-        tooltip: {
-            value: t.value,
-            ...(trusted === undefined ? {} : { isTrusted: trusted }),
-            ...(typeof t.supportThemeIcons === "boolean" ? { supportThemeIcons: t.supportThemeIcons } : {}),
-        },
-    };
-}
-
-function trustedField(raw: unknown): IWireMarkdownString["isTrusted"] {
-    if (typeof raw === "boolean") return raw;
-    const commands = (raw as { enabledCommands?: unknown } | null | undefined)?.enabledCommands;
-    if (!Array.isArray(commands)) return undefined;
-    return { enabledCommands: commands.filter((command): command is string => typeof command === "string") };
 }
 
 /** A CSS string or `{ $themeColor }`; anything else is no color, the item lives on. */

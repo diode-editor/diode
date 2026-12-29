@@ -54,6 +54,8 @@ export interface IExtensionTreeViewsAdapterServices {
     /** A toast: upstream `notificationService.error` for a failed row command. */
     notifyError(message: string): void;
     readonly icons?: IProductIconService;
+    /** The rows' tooltips; none — they are not shown. */
+    readonly hover?: IExtensionTreeViewHost["hover"];
     readonly logger?: ILogger;
 }
 
@@ -94,6 +96,7 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             hasColor: (token) => typeof services.colors.resolve(token) === "number",
             relativeDirectory: (uri) => getDirectoryLabel(Uri.parse(uri), workspace),
             icons: services.icons ?? NERD_FONT_ICONS,
+            hover: services.hover,
             itemMenu: (viewId, contextValue) => this.itemMenu(viewId, contextValue),
             onDidChangeItemMenu: this.onDidChangeItemMenu.event,
             showContextMenu: (owner, anchor, entries) => {

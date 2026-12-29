@@ -60,6 +60,16 @@ describe("HoverElement — layout", () => {
         );
     });
 
+    it("takes the mouse, unless told to let it through", () => {
+        const element = new HoverElement();
+        element.setBlocks(["text"]);
+        render(element);
+        expect(element.elementFromPoint(new Point(1, 1))).toBe(element);
+
+        element.takesMouse = false;
+        expect(element.elementFromPoint(new Point(1, 1))).toBeNull();
+    });
+
     it("colors: border and background use hover widget tokens, text its own, separator the border color", () => {
         const element = new HoverElement();
         element.setBlocks(["first", "second"]);
