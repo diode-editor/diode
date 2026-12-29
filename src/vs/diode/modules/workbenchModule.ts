@@ -446,6 +446,10 @@ import {
     TerminalKeyRoutingDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalKeyRouting.ts";
 import {
+    TerminalLaunchFailureContribution,
+    TerminalLaunchFailureContributionDIToken,
+} from "../../workbench/contrib/terminal/browser/terminalLaunchFailureContribution.ts";
+import {
     TerminalNewDropdown,
     TerminalNewDropdownDIToken,
 } from "../../workbench/contrib/terminal/browser/terminalNewDropdown.ts";
@@ -692,6 +696,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(NotificationsComponentDIToken, NotificationsComponent);
     container.bind(OpenFailureNotificationContributionDIToken, OpenFailureNotificationContribution);
     container.bind(TerminalRestartNotificationContributionDIToken, TerminalRestartNotificationContribution);
+    container.bind(TerminalLaunchFailureContributionDIToken, TerminalLaunchFailureContribution);
     container.bind(LargeFileOptimizationsWarnerDIToken, LargeFileOptimizationsWarner);
     container.bind(LargeFileIndexingStatusDIToken, LargeFileIndexingStatus);
     container.bind(LanguageStatusServiceDIToken, LanguageStatusService);

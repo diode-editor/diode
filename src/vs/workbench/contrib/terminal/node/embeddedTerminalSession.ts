@@ -14,7 +14,7 @@ import { NULL_LOGGER } from "../../../../platform/log/common/nullLogService.ts";
 import { getShellIntegrationInjection } from "../../../../platform/terminal/node/terminalEnvironment.ts";
 import { VSCODE_SHIM_VERSION } from "../../../api/common/vscodeShimVersion.ts";
 import type { ITerminalEnvironmentContributor } from "../common/extensionEnvironment.ts";
-import type { ITerminalRelaunchOptions } from "../common/terminalSessionFactory.ts";
+import type { ITerminalRelaunchOptions, ITerminalSessionOptions } from "../common/terminalSessionFactory.ts";
 
 import { loadNodePty } from "./loadNodePty.ts";
 import { loadShellIntegrationScriptsDir } from "./shellIntegrationScripts.ts";
@@ -31,25 +31,8 @@ export const DATA_FLUSH_TIMEOUT_MS = 250;
 /** Upstream `TerminalProcess._setupTitlePolling`. */
 export const TITLE_POLL_INTERVAL_MS = 200;
 
-export interface EmbeddedTerminalOptions {
-    cols: number;
-    rows: number;
-    shell?: string;
-    args?: string[];
-    cwd?: string;
-    /** Applied over the inherited environment; `null` unsets a variable. */
-    env?: Record<string, string | null>;
-    strictEnv?: boolean;
-    message?: string;
+export interface EmbeddedTerminalOptions extends ITerminalSessionOptions {
     scrollback?: number;
-    /** `terminal.integrated.shellIntegration.enabled`; absent — no injection. */
-    shellIntegrationEnabled?: boolean;
-    /** `terminal.integrated.shellIntegration.environmentReporting`. */
-    shellIntegrationEnvironmentReporting?: boolean;
-    /** A task terminal: never injected (upstream `isFeatureTerminal`). */
-    isFeatureTerminal?: boolean;
-    /** `TerminalOptions.shellIntegrationNonce`: the shell gets it as `VSCODE_NONCE`; absent — a fresh one. */
-    shellIntegrationNonce?: string;
 }
 
 /**
@@ -92,17 +75,17 @@ function currentEnv(): Record<string, string> {
 
 export class EmbeddedTerminalSession extends XtermSurface {
     public shell: string;
-    private pty: IPty;
+    public pid: number | undefined;
+    public launchError: string | undefined;
+    /** `undefined` once the process exited (its fd is closed: a resize would throw EBADF) or if it failed to launch. */
+    private pty: IPty | undefined;
     /** Upstream `_closeTimeout`: the process exited, its output may still be arriving. */
     private closeTimeout: ReturnType<typeof setTimeout> | undefined;
     /** Upstream `_titleInterval`: runs while the process does. */
     private titleInterval: ReturnType<typeof setInterval> | undefined;
     private readonly onDidChangeProcessTitleEmitter = new Emitter<string>();
     public readonly onDidChangeProcessTitle = this.onDidChangeProcessTitleEmitter.event;
-    /** The pty reported the exit: its fd is closed (a resize would throw EBADF), though the session waits for output. */
-    // Stryker disable next-line BooleanLiteral: spawn() in the constructor resets it before any read.
-    private ptyExited = false;
-    // Stryker disable next-line StringLiteral: spawn() in the constructor overwrites it before any read.
+    // Stryker disable next-line StringLiteral: launch() in the constructor overwrites it before any read.
     private initialCwd = "";
 
     /**
@@ -126,45 +109,41 @@ export class EmbeddedTerminalSession extends XtermSurface {
         if (options.message !== undefined) this.printMessage(`${options.message}\r\n`);
 
         this.shell = options.shell ?? getSystemShell();
-        this.pty = this.spawn(this.shell, options);
-    }
-
-    public get pid(): number {
-        return this.pty.pid;
+        this.launch(this.shell, options);
     }
 
     /** Linux and other `/proc` systems see `cd` in the shell; elsewhere — the cwd the process started in. */
     public async getCwd(): Promise<string> {
         try {
-            return await readlink(`/proc/${String(this.pty.pid)}/cwd`);
+            return await readlink(`/proc/${String(this.pid)}/cwd`);
         } catch {
             return this.initialCwd;
         }
     }
 
     protected sendInput(data: string): void {
-        if (!this.ptyExited) this.pty.write(data);
+        this.pty?.write(data);
     }
 
     protected onDidResize(cols: number, rows: number): void {
-        if (!this.ptyExited) this.pty.resize(cols, rows);
+        this.pty?.resize(cols, rows);
     }
 
     protected disposeProcess(): void {
         clearInterval(this.titleInterval);
         clearTimeout(this.closeTimeout);
-        // kill can't find an already exited process — its failure is swallowed here.
         try {
-            this.pty.kill();
+            // Stryker disable next-line OptionalChaining: equivalent: without a pty the TypeError lands in the same catch
+            this.pty?.kill();
         } catch {
-            // the process may have already exited
+            // The process may have died before its exit was reported.
         }
     }
 
     /** The previous PTY has already exited and its listeners have fired — nothing to unsubscribe. */
     protected relaunchProcess(options: ITerminalRelaunchOptions): void {
         this.shell = options.shell ?? getSystemShell();
-        this.pty = this.spawn(this.shell, { ...options, cols: this.cols, rows: this.rows });
+        this.launch(this.shell, { ...options, cols: this.cols, rows: this.rows });
     }
 
     /** Upstream `_queueProcessExit`: every output chunk after the exit restarts the wait. */
@@ -176,7 +155,7 @@ export class EmbeddedTerminalSession extends XtermSurface {
         }, DATA_FLUSH_TIMEOUT_MS);
     }
 
-    private spawn(shell: string, options: EmbeddedTerminalOptions): IPty {
+    private launch(shell: string, options: EmbeddedTerminalOptions): void {
         const cwd = options.cwd ?? process.cwd();
         this.initialCwd = cwd;
         const strict = options.strictEnv === true;
@@ -192,28 +171,38 @@ export class EmbeddedTerminalSession extends XtermSurface {
         );
         const args = this.injectShellIntegration(shell, options, env, environment?.pathPrefix(cwd));
         const { spawn } = loadNodePty();
-        const pty = spawn(shell, args, {
-            // Stryker disable next-line StringLiteral: equivalent: with an empty name node-pty uses TERM from buildEnv
-            name: "xterm-256color",
-            cols: options.cols,
-            rows: options.rows,
-            cwd,
-            env,
-        });
+        this.pid = undefined;
+        this.launchError = undefined;
+        let pty: IPty;
+        try {
+            pty = spawn(shell, args, {
+                // Stryker disable next-line StringLiteral: equivalent: with an empty name node-pty uses TERM from buildEnv
+                name: "xterm-256color",
+                cols: options.cols,
+                rows: options.rows,
+                cwd,
+                env,
+            });
+        } catch (error) {
+            // Upstream `TerminalProcess.start`. The exit is delivered later, once the owner has subscribed to it.
+            this.launchError = `A native exception occurred during launch (${(error as Error).message})`;
+            this.markExited(1);
+            return;
+        }
+        this.pty = pty;
+        this.pid = pty.pid;
         let exitCode = 0;
         pty.onData((data) => {
             this.feedOutput(data);
             if (this.closeTimeout !== undefined) this.queueProcessExit(exitCode);
         });
-        this.ptyExited = false;
         pty.onExit((event) => {
-            this.ptyExited = true;
+            this.pty = undefined;
             clearInterval(this.titleInterval);
             exitCode = event.exitCode;
             this.queueProcessExit(exitCode);
         });
         this.pollTitle(pty);
-        return pty;
     }
 
     /**
@@ -241,10 +230,11 @@ export class EmbeddedTerminalSession extends XtermSurface {
         options: EmbeddedTerminalOptions,
         env: Record<string, string>,
         pathPrefix: string | undefined,
-    ): string[] {
+    ): string[] | string {
         env.VSCODE_NONCE = this.shellIntegrationNonce;
+        const args = options.args === undefined || options.args === "" ? [] : options.args;
         const injection = getShellIntegrationInjection(
-            { executable: shell, args: options.args, isFeatureTerminal: options.isFeatureTerminal },
+            { executable: shell, args, isFeatureTerminal: options.isFeatureTerminal },
             {
                 enabled: options.shellIntegrationEnabled === true,
                 environmentReporting: options.shellIntegrationEnvironmentReporting === true,
@@ -254,7 +244,7 @@ export class EmbeddedTerminalSession extends XtermSurface {
             env,
             this.logger,
         );
-        if (injection.type === "failure") return options.args ?? [];
+        if (injection.type === "failure") return args as string[] | string;
         Object.assign(env, injection.envMixin);
         for (const file of injection.filesToCopy) {
             try {

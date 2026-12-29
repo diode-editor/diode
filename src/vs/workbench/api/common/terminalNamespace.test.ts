@@ -21,7 +21,7 @@ describe("window.createTerminal — call forms are sent as a single terminal.cre
         expect(sent("terminal.create")).toStrictEqual([
             { extHostId: 1, name: "cleanup", shellPath: "/bin/zsh", shellArgs: ["-l"] },
             { extHostId: 2 },
-            { extHostId: 3, name: "win", shellPath: "cmd.exe", shellArgs: ["/k", "echo"] },
+            { extHostId: 3, name: "win", shellPath: "cmd.exe", shellArgs: "/k echo" },
         ]);
         expect(ns.terminals[2].creationOptions).toStrictEqual({
             name: "win",
@@ -30,7 +30,7 @@ describe("window.createTerminal — call forms are sent as a single terminal.cre
         });
     });
 
-    it("TerminalOptions: cwd Uri → path, env without undefined, string shellArgs split on spaces", () => {
+    it("[api:TerminalOptions.shellArgs] cwd Uri → path, env without undefined, string shellArgs sent verbatim", () => {
         const { ns, sent } = setup();
         ns.createTerminal({
             name: "build",
@@ -46,14 +46,14 @@ describe("window.createTerminal — call forms are sent as a single terminal.cre
             {
                 extHostId: 1,
                 name: "build",
-                shellArgs: ["-c", "'echo", "hi'"],
+                shellArgs: "  -c   'echo hi' ",
                 cwd: "/work/space",
                 env: { KEEP: "1", DROP: null },
                 strictEnv: true,
                 hideFromUser: true,
                 message: "hello",
             },
-            { extHostId: 2, shellArgs: ["single"], cwd: "/plain" },
+            { extHostId: 2, shellArgs: "single", cwd: "/plain" },
         ]);
     });
 
@@ -198,6 +198,16 @@ describe("host events", () => {
         });
         expect((cwd as vscode.Uri).fsPath).toBe("/home/u");
         await expect(foreign.processId).resolves.toBeUndefined();
+    });
+
+    it("[api:TerminalOptions.shellArgs] a foreign terminal's string arguments stay a string", () => {
+        const { ns, stub } = setup();
+        stub.fire("terminal.opened", {
+            id: 1,
+            name: "cmd",
+            launch: { shellPath: "cmd.exe", shellArgs: "/k echo a b" },
+        });
+        expect(ns.terminals[0].creationOptions).toStrictEqual({ shellPath: "cmd.exe", shellArgs: "/k echo a b" });
     });
 
     it("opened with an unknown tag is a foreign terminal; a malformed envelope is ignored", () => {

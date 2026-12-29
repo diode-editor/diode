@@ -5254,7 +5254,8 @@
       "class": "ok"
     },
     "TerminalOptions.shellArgs": {
-      "class": "ok"
+      "class": "ok",
+      "note": "a string is a Windows command line, passed on as is; on Linux and macOS the terminal fails to launch, as in VS Code"
     },
     "TerminalOptions.shellIntegrationNonce": {
       "class": "ok"
