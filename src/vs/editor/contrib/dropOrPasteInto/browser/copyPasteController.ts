@@ -33,6 +33,7 @@ import { createCombinedWorkspaceEdit, kindContains, sortEditsByYieldTo } from ".
 export interface ICopyPasteEditor extends ILanguageFeatureTarget {
     readonly viewState: EditorViewState;
     readonly readOnly: boolean;
+    focusEditor(): void;
     /** A cut too, before its edit. */
     onDidCopy(listener: (event: IDidCopyEvent) => void): IDisposable;
     onWillPaste(listener: (event: IWillPasteEvent) => void): IDisposable;
@@ -185,6 +186,8 @@ export class CopyPasteController extends Disposable {
         pick: PickPasteEdit,
         only?: string,
     ): Promise<void> {
+        // The command may come from anywhere: the typing goes on after the paste.
+        this.editor.focusEditor();
         this.current?.giveUp();
         if (this.editor.readOnly) return;
         const plan = this.plan(paste, providers, { triggerKind: DocumentPasteTriggerKind.PasteAs, only });
