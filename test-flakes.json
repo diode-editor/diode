@@ -531,6 +531,24 @@
             "test": "File compare commands > Compare with Saved (US-6) > an unmodified file gives a 'The files are identical' tab (US-11)",
             "action": "retry",
             "note": "removing the temporary directory failed with ENOTEMPTY in Stryker's initial test run of the mutation gate (run 52435343821, PR #1587, whose diff is string shellArgs of an extension terminal); green in the unit job of the same run"
+        },
+        {
+            "file": "e2e/scenarios/debugPreLaunchWatch.scenario.ts",
+            "test": "debug-pre-launch-watch",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(screen text predicate) timed out after 10000ms: the second F5 comes 19-173 ms after Shift+F5, while the session still counts as stopped, and runs debug.continue instead of debug.start (run 52450524138 both passes, PR #1587, whose diff is string shellArgs of an extension terminal); main green"
+        },
+        {
+            "file": "e2e/scenarios/prettier-format.scenario.ts",
+            "test": "prettier-format",
+            "action": "retry",
+            "platforms": [
+                "linux"
+            ],
+            "note": "waitUntil(screen text predicate) timed out after 60000ms (run 52450524138, PR #1587, whose diff is string shellArgs of an extension terminal); green when the file ran again"
         }
     ]
 }
