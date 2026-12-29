@@ -29,6 +29,7 @@ import type {
     IDocumentHighlight,
     IDocumentHighlightRequest,
 } from "../../../../../editor/common/languages/iDocumentHighlightSource.ts";
+import type { IDocumentPasteEditsRequest } from "../../../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreDocumentSymbol,
     IDocumentSymbolRequest,
@@ -85,6 +86,9 @@ import type {
     IWireCodeLensList,
     IWireDocumentLinkList,
     IWireDocumentParams,
+    IWireDocumentPasteEditAddress,
+    IWireDocumentPasteEditContent,
+    IWireDocumentPasteEditList,
     IWireInlineCompletionItem,
     IWireLanguageProviderRegistration,
     IWirePositionParams,
@@ -122,6 +126,8 @@ type LanguageRequestMethod =
     | "languages.resolveInlayHint"
     | "languages.executeInlayHintCommand"
     | "languages.provideInlineValues"
+    | "languages.provideDocumentPasteEdits"
+    | "languages.resolveDocumentPasteEdit"
     | "languages.provideCompletionItems"
     | "languages.provideFormattingEdits"
     | "languages.provideDocumentColors"
@@ -796,6 +802,36 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
         return this.request("languages.executeInlayHintCommand", { handle, cacheId, part }, undefined, {
             rethrow: true,
         });
+    }
+
+    /**
+     * `null` — a plain paste, also when there is no subprocess or the document is not synced. No timeout, as upstream:
+     * an edit or a move of the cursor gives up on the provider.
+     */
+    public provideDocumentPasteEdits(
+        handle: number,
+        req: IDocumentPasteEditsRequest,
+        token?: ICancellationToken,
+    ): Promise<IWireDocumentPasteEditList | null> {
+        const { uri, languageId, versionId: version, ranges, dataTransfer } = req;
+        return this.request(
+            "languages.provideDocumentPasteEdits",
+            { handle, uri, languageId, version, ranges, dataTransfer },
+            null,
+            { token },
+        );
+    }
+
+    public resolveDocumentPasteEdit(
+        handle: number,
+        cacheId: IWireDocumentPasteEditAddress["cacheId"],
+        token?: ICancellationToken,
+    ): Promise<IWireDocumentPasteEditContent | null> {
+        return this.request("languages.resolveDocumentPasteEdit", { handle, cacheId }, null, { token, rethrow: true });
+    }
+
+    public releaseDocumentPasteEdits(handle: number, cacheId: number): void {
+        this.rpc?.notify("languages.releaseDocumentPasteEdits", { handle, cacheId });
     }
 
     /** `null` — no values, also when there is no subprocess, the document is not synced or the token cancelled it. */

@@ -33,6 +33,7 @@ import {
     selectionToRange,
 } from "../common/core/iSelection.ts";
 import { StandardTokenType } from "../common/encodedTokenAttributes.ts";
+import type { IWillPasteEvent } from "../common/iWillPasteEvent.ts";
 import {
     type AutoCloseDecision,
     findSurroundingPair,
@@ -285,6 +286,10 @@ export class EditorElement extends TUIElement implements IScrollable {
      * item on a commit character here, so the character lands after the inserted text.
      */
     public readonly onWillType = this.onWillTypeEmitter.event;
+
+    private readonly onWillPasteEmitter = new Emitter<IWillPasteEvent>();
+    /** Upstream `ICodeEditor.onWillPaste`; fires in a read-only editor too, where the paste changes nothing. */
+    public readonly onWillPaste = this.onWillPasteEmitter.event;
 
     /** Asked for every typed key (not paste); without it the editor types the key itself. */
     public typeDelegate: TypeDelegate | null = null;
@@ -1090,7 +1095,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         });
         this.addEventListener("paste", (event) => {
             withCursorChangeSource("keyboard", () => {
-                this.handlePaste(event);
+                this.paste(event.text, false);
             });
         });
         this.addEventListener("mousedown", (event) => {
@@ -2212,8 +2217,18 @@ export class EditorElement extends TUIElement implements IScrollable {
         };
     }
 
-    private handlePaste(event: TUIPasteEvent): void {
-        this.pushUndo(this.viewState.insertText(event.text));
+    /** Every paste, of the terminal and of the command. Without a taker of {@link onWillPaste} it is synchronous. */
+    public paste(text: string, pasteOnNewLine: boolean): void {
+        let handled = false;
+        this.onWillPasteEmitter.fire({
+            text,
+            pasteOnNewLine,
+            setHandled: () => {
+                handled = true;
+            },
+        });
+        if (handled as boolean) return;
+        this.pushUndo(this.viewState.pasteText(text, pasteOnNewLine));
     }
 
     /** `typing` leaves the step open for an edit without an undo stop before it, as upstream. */

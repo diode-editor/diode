@@ -6,6 +6,13 @@ import { clampPositionToDocument } from "../../../../editor/common/core/iPositio
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
 import { createTextEdit, hasOverlappingEdits } from "../../../../editor/common/core/iTextEdit.ts";
+import type {
+    BulkEdit,
+    IBulkTextEdit,
+    ResourceFileEdit,
+    WorkspaceFileEdit,
+} from "../../../../editor/common/languages/workspaceEdit.ts";
+import { isResourceFileEdit } from "../../../../editor/common/languages/workspaceEdit.ts";
 import { decodeBufferByBOM, encodeText, type IDecodedText } from "../../../../editor/common/model/encoding.ts";
 import { TextDocument } from "../../../../editor/common/model/textDocument.ts";
 import { SnippetParser } from "../../../../editor/contrib/snippet/browser/snippetParser.ts";
@@ -37,8 +44,6 @@ import {
     type IFileOperationParticipant,
     NULL_FILE_OPERATION_PARTICIPANT,
 } from "../common/iFileOperationParticipant.ts";
-import type { BulkEdit, IBulkTextEdit, ResourceFileEdit, WorkspaceFileEdit } from "../common/workspaceEdit.ts";
-import { isResourceFileEdit } from "../common/workspaceEdit.ts";
 
 /** What a file operation did, for the "did" event, and the pair its undo reports (upstream's reversed operation). */
 interface IAppliedFile {

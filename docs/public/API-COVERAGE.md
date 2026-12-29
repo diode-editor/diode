@@ -29,7 +29,7 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 
 | surface | status | members |
 | --- | :-: | --- |
-| [`vscode.languages`](#vscodelanguages) | 🟡 | 37/40 |
+| [`vscode.languages`](#vscodelanguages) | 🟡 | 38/40 |
 | [`vscode.workspace`](#vscodeworkspace) | 🟡 | 37/45 |
 | [`vscode.window`](#vscodewindow) | 🟡 | 45/57 |
 | [`vscode.commands`](#vscodecommands) | 🟡 | 4/4 |
@@ -45,13 +45,13 @@ works. The ⛔ surfaces live inside `window`, see [the ceiling](#not-supported-b
 | [`vscode.scm`](#namespaces-not-yet-exposed) | 🕐 | 0/2 |
 | [`vscode.notebooks`](#namespaces-not-yet-exposed) | 🕐 | 0/3 |
 | [`vscode.chat`](#namespaces-not-yet-exposed) | 🕐 | 0/1 |
-| [types and classes](#types-with-a-partial-surface) | — | 400/488 |
+| [types and classes](#types-with-a-partial-surface) | — | 407/488 |
 | [activation events](#activation-events-activationevents) | 🟡 | 17/32 |
 
 ## vscode.languages
 
-🟡 **37/40.** The LSP-level language stack is in place, every declared provider is called by the
-editor; drag-and-drop and paste edits are not declared, and some providers are partial (see the rows).
+🟡 **38/40.** The LSP-level language stack is in place, every declared provider is called by the
+editor; drag-and-drop edits are not declared, and some providers are partial (see the rows).
 
 | member | status | comment |
 | --- | :-: | --- |
@@ -91,7 +91,8 @@ editor; drag-and-drop and paste edits are not declared, and some providers are p
 | `registerInlineCompletionItemProvider` | 🟡 | ghost text in gray italics after the caret and inside the line (multi-line ones push the lines below), asked again on an edit after `editor.inlineSuggest.delay`, Tab accepts, Escape dismisses, **Trigger Inline Suggestion** (Alt+\\) asks by hand; an item whose `insertText` is a `SnippetString` shows its text without the placeholder syntax and goes in as a snippet with tab stops, as `TextEditor.insertSnippet` does; while a snippet session lasts no inline suggestion is asked for (`editor.inlineSuggest.suppressInSnippetMode`); `InlineCompletionItem.command` runs once after the accepted text is in, with the extension's own argument objects, and its failure goes to the log; a stale request is cancelled through its token, `editor.inlineSuggest.requestTimeout` bounds the wait; with the suggest popup open the provider is asked about each newly selected item (`InlineCompletionContext.selectedCompletionInfo`), and an answer that continues the item is drawn while the popup is open and stays after the item is accepted. Not supported: partial accept |
 | `setLanguageConfiguration` | 🟡 | `wordPattern` (the word in `TextDocument.getWordRangeAtPosition`, linked editing, completion, occurrence highlighting, Expand Selection, rename and `TM_CURRENT_WORD`; as in VS Code, double click and word navigation go by `editor.wordSeparators`), `comments`, `brackets` (with electric brackets: a typed closing bracket that is first on its line takes the indentation of the line with the opening one), `autoClosingPairs` (with every `notIn` token type), `onEnterRules`, `indentationRules` (on Enter and while typing, with `editor.autoIndent` at `full`, and by Reindent Lines and Reindent Selected Lines; not yet on paste) (all layered over `language-configuration.json`: a set section replaces the file's, the latest layer wins, dispose removes it). Not applied: the deprecated `__electricCharacterSupport`/`__characterPairSupport` |
 | `getLanguages`, `setTextDocumentLanguage` | ✅ | The language set on a document without a tab is applied when it gets one. |
-| `registerDocumentDropEditProvider`, `registerDocumentPasteEditProvider` | 🕐 | not declared. The `DocumentDropOrPasteEditKind` class is: extensions build kinds at load time. Both register functions are accepted at runtime as a no-op (nothing can be dropped into the editor yet, a paste goes in as plain text): Volar's clients (MDX) and Tinymist call them without checking |
+| `registerDocumentPasteEditProvider` | 🟡 | Ctrl+V and the terminal's own paste ask every provider whose `pasteMimeTypes` match; the first edit after `yieldTo` is resolved and goes in at every caret with its `additionalEdit`, in one undo step. No answer or a failure pastes the plain text, and so does an edit or a cursor move while the providers think (VS Code drops the paste then). `DataTransfer` holds `text/plain` and, for text copied in Diode, `vscode-editor-data`: a terminal pastes no files, images or HTML. `editor.pasteAs.enabled: false` turns the providers off. Not supported: Paste As, `editor.pasteAs.preferences`, `prepareDocumentPaste` on copy |
+| `registerDocumentDropEditProvider` | 🕐 | not declared; accepted at runtime as a no-op (nothing can be dropped into the editor yet): Volar's clients (MDX) and Tinymist call it without checking |
 
 ## vscode.workspace
 
@@ -453,7 +454,7 @@ change the ⛔ status.
 
 ## Types with a partial surface
 
-400 of 488 upstream classes, interfaces and enums are declared (type aliases are not counted). The declared ones are complete, except those
+407 of 488 upstream classes, interfaces and enums are declared (type aliases are not counted). The declared ones are complete, except those
 listed below, where only a subset of members is declared. `TextDocument` is listed for a different
 reason: everything is declared and implemented, but `save` is a 🟡 stub.
 

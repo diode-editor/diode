@@ -80,7 +80,7 @@
   `out/tinymist` (сервер, компилятор Typst и typstyle), как у ruff; тулчейна нет. В манифесте только
   `onWebviewPanel:typst-preview`, встаёт расширение при открытии `.typ` по неявному событию языка. Грабли:
   - **Активация падала.** `activate()` без проверки зовёт `languages.registerDocumentDropEditProvider` и
-    `registerDocumentPasteEditProvider` — теперь обе no-op. Гейт `engines.diode: ">=0.21.1"`.
+    `registerDocumentPasteEditProvider` — первая теперь no-op, вторая работает (#1531). Гейт `engines.diode: ">=0.21.1"`.
   - **Многострочные сообщения в Problems склеиваются** (`…in codeHint: …`): строка дерева tuidom даёт `\n`
     нулевую ширину — баг движка (tuidom/tuidom#142), не обходится здесь. Hover показывает их строками.
   - **Enter в `.typ` — команда `tinymist.onEnter`**: запрос к серверу, потом `default:type "\n"` в текущую

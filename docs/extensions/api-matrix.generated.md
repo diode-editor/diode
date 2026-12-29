@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1581 |
+| ok | 1604 |
 | A | 4 |
-| B | 62 |
-| C | 334 |
+| B | 40 |
+| C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 343 |
+| test | 360 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -69,14 +69,12 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `FileCoverage.fromDetails` | C | 2 | 73,648,337 | coverage is not shown: no coverage view or gutter |
 | `workspace.notebookDocuments` | X | 6 | 73,525,005 | notebook |
 | `NotebookEditorRevealType.InCenter` | X | 2 | 68,302,553 | notebook |
-| `languages.registerDocumentPasteEditProvider` | C | 4 | 56,187,491 | a paste goes in as plain text: accepted at runtime as a no-op |
 | `chat.createChatParticipant` | C | 6 | 53,176,671 | needs a chat surface and a model backend |
 | `ChatRequestTurn` | C | 3 | 50,287,678 | needs a chat surface and a model backend |
 | `ChatResponseMarkdownPart` | C | 3 | 50,287,678 | needs a chat surface and a model backend |
 | `ChatResponseTurn` | C | 3 | 50,287,678 | needs a chat surface and a model backend |
 | `LanguageModelError` | C | 3 | 46,871,464 | needs a chat surface and a model backend |
 | `McpHttpServerDefinition` | C | 3 | 45,000,199 | needs a chat surface and a model backend |
-| `DataTransferItem` | B | 3 | 44,366,137 | not declared in vscode.d.ts |
 | `TabInputCustom` | X | 6 | 43,910,221 | webview |
 | `CommentMode.Preview` | C | 7 | 39,218,789 | needs the comments surface |
 | `NotebookEdit.updateCellMetadata` | X | 6 | 37,315,774 | notebook |
@@ -115,7 +113,6 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `workspace.registerNotebookSerializer` | X | 6 | 9,888,077 | notebook |
 | `NotebookCellKind.Markup` | X | 4 | 8,585,517 | notebook |
 | `workspace.onDidCloseNotebookDocument` | X | 3 | 7,597,639 | notebook |
-| `DocumentPasteEdit` | B | 2 | 6,805,438 | not declared in vscode.d.ts |
 | `LanguageModelChatToolMode.Required` | C | 2 | 5,379,497 | needs a chat surface and a model backend |
 | `lm.tools` | C | 2 | 5,379,497 | needs a chat surface and a model backend |
 | `NotebookCellStatusBarItem` | X | 2 | 4,673,359 | notebook |
@@ -237,6 +234,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `ms-python.flake8` | 2025.2.0 | 480,200 |  | 173 | 0 | 0 | 0 | 0 | 0 | 7 |
 | `KevinRose.vsc-python-indent` | 1.21.0 | 351,963 | yes | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `shardulm94.trailing-spaces` | 0.4.4 | 350,923 | yes | 15 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `jbangdev.jbang-vscode` | 0.12.2026111659 | 44,339 | yes | 188 | 0 | 0 | 0 | 0 | 0 | 8 |
 | `bufbuild.vscode-buf` | 0.8.19 | 41,840 | yes | 176 | 0 | 0 | 0 | 0 | 0 | 8 |
 | `sainnhe.everforest` | 0.3.0 | 20,636 | yes | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `tihonove.bazel-java-tihonove` | 1.4.7 | 8,095 | yes | 40 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -265,6 +263,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `yoavbls.pretty-ts-errors` | 0.8.7 | 495,220 |  | 56 | 1 | 0 | 0 | 0 | 1 | 0 |
 | `wgsl-analyzer.wgsl-analyzer` | 0.12.542 | 484,295 |  | 202 | 1 | 0 | 0 | 0 | 1 | 9 |
 | `Supermaven.supermaven` | 1.1.5 | 42,885 | yes | 36 | 1 | 0 | 0 | 0 | 1 | 0 |
+| `redhat.java` | 1.59.2026111808 | 48,456,343 | yes | 226 | 2 | 0 | 0 | 0 | 2 | 9 |
 | `ms-python.vscode-python-envs` | 1.44.0 | 47,304,307 |  | 109 | 2 | 1 | 0 | 0 | 1 | 0 |
 | `devsense.profiler-php-vscode` | 1.76.19524 | 44,467,045 |  | 29 | 2 | 0 | 0 | 0 | 2 | 0 |
 | `golang.Go` | 0.58.0 | 43,657,071 | yes | 251 | 2 | 0 | 0 | 0 | 2 | 9 |
@@ -283,8 +282,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `sumneko.lua` | 3.19.2 | 519,363 |  | 182 | 2 | 0 | 0 | 0 | 2 | 8 |
 | `denoland.vscode-deno` | 3.53.1 | 496,880 |  | 205 | 2 | 0 | 0 | 1 | 1 | 9 |
 | `Slint.slint-nightly` | 2026.11.1718 | 475,544 |  | 183 | 2 | 0 | 0 | 0 | 2 | 8 |
-| `jbangdev.jbang-vscode` | 0.12.2026111659 | 44,339 | yes | 188 | 2 | 0 | 1 | 1 | 0 | 8 |
-| `redhat.java` | 1.59.2026111808 | 48,456,343 | yes | 226 | 3 | 0 | 0 | 1 | 2 | 9 |
+| `vscjava.vscode-java-dependency` | 0.27.7 | 42,375,946 |  | 101 | 3 | 0 | 0 | 3 | 0 | 0 |
 | `vscjava.vscode-java-pack` | 0.31.2 | 24,592,110 |  | 60 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `Vue.volar` | 3.3.14 | 11,432,586 |  | 185 | 3 | 0 | 0 | 2 | 1 | 8 |
 | `jlcodes.antigravity-cockpit` | 2.1.53 | 5,079,015 |  | 37 | 3 | 0 | 0 | 0 | 3 | 0 |
@@ -293,16 +291,15 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `amazonwebservices.amazon-q-vscode` | 2.10.0 | 2,310,695 |  | 252 | 3 | 1 | 0 | 0 | 2 | 8 |
 | `ms-dotnettools.vscode-dotnet-runtime` | 3.2.0 | 2,214,078 |  | 29 | 3 | 0 | 0 | 3 | 0 | 0 |
 | `NexrallCode.nexrall-code-vscode` | 2.0.27 | 1,173,876 |  | 46 | 3 | 0 | 0 | 0 | 3 | 0 |
+| `mtxr.sqltools` | 0.28.6 | 1,154,202 |  | 160 | 3 | 0 | 0 | 2 | 1 | 0 |
 | `salesforce.salesforcedx-einstein-gpt` | 4.44.1 | 726,379 |  | 80 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `dotnetdev-kr-custom.csharp` | 11.9.41 | 637,387 |  | 248 | 3 | 0 | 0 | 1 | 2 | 9 |
-| `vscjava.vscode-java-dependency` | 0.27.7 | 42,375,946 |  | 101 | 4 | 0 | 1 | 3 | 0 | 0 |
 | `vscjava.vscode-java-debug` | 0.60.0 | 28,929,299 |  | 88 | 4 | 1 | 0 | 3 | 0 | 0 |
 | `ms-azuretools.vscode-containers` | 2.4.5 | 15,165,562 |  | 238 | 4 | 1 | 0 | 3 | 0 | 9 |
 | `openai.chatgpt` | 26.51111.21308 | 13,732,117 |  | 97 | 4 | 0 | 0 | 0 | 4 | 0 |
 | `Prisma.prisma-insider` | 31.12.17 | 2,139,643 |  | 161 | 4 | 0 | 0 | 3 | 1 | 0 |
 | `Prisma.prisma` | 31.13.0 | 1,583,385 |  | 161 | 4 | 0 | 0 | 3 | 1 | 0 |
 | `vadimcn.vscode-lldb` | 1.12.3 | 1,412,074 | yes | 75 | 4 | 0 | 0 | 3 | 1 | 0 |
-| `mtxr.sqltools` | 0.28.6 | 1,154,202 |  | 160 | 4 | 0 | 1 | 2 | 1 | 0 |
 | `James-Yu.latex-workshop` | 10.20.0 | 931,094 |  | 122 | 4 | 0 | 0 | 0 | 4 | 0 |
 | `redhat.ansible` | 26.11.0 | 734,108 |  | 229 | 4 | 0 | 0 | 2 | 2 | 9 |
 | `mongodb.mongodb-vscode` | 1.18.3 | 514,183 |  | 215 | 4 | 1 | 0 | 2 | 1 | 9 |
@@ -320,13 +317,13 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `devsense.phptools-vscode` | 1.76.19524 | 43,758,154 |  | 235 | 7 | 0 | 0 | 6 | 1 | 9 |
 | `ms-vscode.cmake-tools` | 1.25.10 | 2,453,343 |  | 123 | 7 | 0 | 0 | 6 | 1 | 0 |
 | `SonarSource.sonarlint-vscode` | 6.3.0 | 2,285,845 |  | 225 | 7 | 0 | 0 | 4 | 3 | 9 |
+| `Alibaba-Cloud.tongyi-lingma` | 2.6.11 | 925,710 |  | 135 | 7 | 0 | 0 | 4 | 3 | 0 |
 | `vitest.explorer` | 1.52.2 | 888,838 | yes | 79 | 7 | 0 | 0 | 6 | 1 | 0 |
 | `ms-toolsai.vscode-jupyter-cell-tags` | 0.1.9 | 9,360,257 |  | 22 | 8 | 0 | 0 | 0 | 8 | 0 |
-| `Alibaba-Cloud.tongyi-lingma` | 2.6.11 | 925,710 |  | 135 | 8 | 0 | 0 | 5 | 3 | 0 |
 | `RooVeterinaryInc.roo-cline` | 3.54.0 | 2,059,733 |  | 81 | 9 | 0 | 0 | 7 | 2 | 0 |
+| `atlassian.atlascode` | 4.1.205 | 835,989 |  | 221 | 9 | 2 | 0 | 5 | 2 | 8 |
 | `Shopify.ruby-lsp` | 0.10.8 | 44,908,181 |  | 234 | 10 | 0 | 0 | 9 | 1 | 9 |
 | `qwenlm.qwen-code-vscode-ide-companion` | 0.28.0 | 977,742 |  | 76 | 10 | 1 | 0 | 0 | 9 | 0 |
-| `atlassian.atlascode` | 4.1.205 | 835,989 |  | 221 | 10 | 2 | 1 | 5 | 2 | 8 |
 | `quarto.quarto` | 1.139.0 | 4,871,022 |  | 256 | 11 | 0 | 0 | 2 | 9 | 9 |
 | `posit.publisher` | 2.13.33 | 1,796,333 |  | 85 | 11 | 1 | 0 | 3 | 7 | 0 |
 | `kade.kade` | 4.0.4 | 927,948 |  | 113 | 11 | 0 | 0 | 7 | 4 | 0 |
@@ -342,7 +339,7 @@ By the size of the gap, smallest first. Extensions with no resolved member are l
 | `malloydata.malloy-vscode` | 0.3.1794611227 | 676,595 |  | 206 | 17 | 0 | 0 | 0 | 17 | 9 |
 | `cweijan.vscode-database-client2` | 9.0.2 | 566,811 |  | 140 | 17 | 1 | 0 | 6 | 10 | 0 |
 | `MermaidChart.vscode-mermaid-chart` | 2.8.3 | 2,145,632 |  | 111 | 20 | 1 | 0 | 17 | 2 | 0 |
-| `GitHub.vscode-pull-request-github` | 0.174.0 | 6,761,099 |  | 147 | 24 | 3 | 1 | 13 | 7 | 0 |
+| `GitHub.vscode-pull-request-github` | 0.174.0 | 6,761,099 |  | 147 | 22 | 3 | 0 | 12 | 7 | 0 |
 | `amazonwebservices.aws-toolkit-vscode` | 4.19.0 | 3,996,764 |  | 286 | 24 | 2 | 0 | 0 | 22 | 8 |
 | `REditorSupport.r` | 3.5.20261116 | 2,352,863 |  | 265 | 26 | 0 | 0 | 0 | 26 | 9 |
 | `eamodio.gitlens` | 2026.11.180409 | 19,530,838 |  | 217 | 28 | 3 | 0 | 17 | 8 | 0 |
@@ -739,17 +736,17 @@ Proposed API or a false hit: class X when real.
 | `CustomReadonlyEditorProvider.openCustomDocument` | X |  | 0 | 0 |  |
 | `CustomReadonlyEditorProvider.resolveCustomEditor` | X |  | 0 | 0 |  |
 | `CustomTextEditorProvider.resolveCustomTextEditor` | X |  | 0 | 0 |  |
-| `DataTransfer` | B |  | 0 | 0 |  |
-| `DataTransfer.forEach` | B |  | 0 | 0 |  |
-| `DataTransfer.get` | B |  | 0 | 0 |  |
-| `DataTransfer.set` | B |  | 0 | 0 |  |
+| `DataTransfer` | ok |  | 0 | 0 |  |
+| `DataTransfer.forEach` | ok | yes | 0 | 0 |  |
+| `DataTransfer.get` | ok | yes | 0 | 0 |  |
+| `DataTransfer.set` | ok | yes | 0 | 0 |  |
 | `DataTransferFile.data` | ok |  | 0 | 0 |  |
 | `DataTransferFile.name` | ok |  | 0 | 0 |  |
 | `DataTransferFile.uri` | ok |  | 0 | 0 |  |
-| `DataTransferItem` | B |  | 3 | 44,366,137 |  |
-| `DataTransferItem.asFile` | B |  | 0 | 0 |  |
-| `DataTransferItem.asString` | B |  | 0 | 0 |  |
-| `DataTransferItem.value` | B |  | 0 | 0 |  |
+| `DataTransferItem` | ok |  | 3 | 44,366,137 |  |
+| `DataTransferItem.asFile` | ok | yes | 0 | 0 |  |
+| `DataTransferItem.asString` | ok | yes | 0 | 0 |  |
+| `DataTransferItem.value` | ok | yes | 0 | 0 |  |
 | `debug.activeDebugConsole` | ok | yes | 5 | 166,355,654 |  |
 | `debug.activeDebugSession` | ok | yes | 21 | 286,368,900 |  |
 | `debug.activeStackItem` | ok | yes | 1 | 827,041 |  |
@@ -923,23 +920,23 @@ Proposed API or a false hit: class X when real.
 | `DocumentLink.tooltip` | ok |  | 0 | 0 |  |
 | `DocumentLinkProvider.provideDocumentLinks` | ok |  | 0 | 0 |  |
 | `DocumentLinkProvider.resolveDocumentLink` | ok |  | 0 | 0 |  |
-| `DocumentPasteEdit` | B |  | 2 | 6,805,438 |  |
-| `DocumentPasteEdit.additionalEdit` | B |  | 0 | 0 |  |
-| `DocumentPasteEdit.insertText` | B |  | 0 | 0 |  |
-| `DocumentPasteEdit.kind` | B |  | 0 | 0 |  |
-| `DocumentPasteEdit.title` | B |  | 0 | 0 |  |
-| `DocumentPasteEdit.yieldTo` | B |  | 0 | 0 |  |
-| `DocumentPasteEditContext.only` | B |  | 0 | 0 |  |
-| `DocumentPasteEditContext.triggerKind` | B |  | 0 | 0 |  |
+| `DocumentPasteEdit` | ok |  | 2 | 6,805,438 |  |
+| `DocumentPasteEdit.additionalEdit` | ok | yes | 0 | 0 |  |
+| `DocumentPasteEdit.insertText` | ok | yes | 0 | 0 |  |
+| `DocumentPasteEdit.kind` | ok | yes | 0 | 0 |  |
+| `DocumentPasteEdit.title` | ok | yes | 0 | 0 |  |
+| `DocumentPasteEdit.yieldTo` | ok | yes | 0 | 0 |  |
+| `DocumentPasteEditContext.only` | ok |  | 0 | 0 |  |
+| `DocumentPasteEditContext.triggerKind` | ok | yes | 0 | 0 |  |
 | `DocumentPasteEditProvider.prepareDocumentPaste` | B |  | 0 | 0 |  |
-| `DocumentPasteEditProvider.provideDocumentPasteEdits` | B |  | 0 | 0 |  |
-| `DocumentPasteEditProvider.resolveDocumentPasteEdit` | B |  | 0 | 0 |  |
+| `DocumentPasteEditProvider.provideDocumentPasteEdits` | ok | yes | 0 | 0 |  |
+| `DocumentPasteEditProvider.resolveDocumentPasteEdit` | ok | yes | 0 | 0 |  |
 | `DocumentPasteProviderMetadata.copyMimeTypes` | B |  | 0 | 0 |  |
-| `DocumentPasteProviderMetadata.pasteMimeTypes` | B |  | 0 | 0 |  |
+| `DocumentPasteProviderMetadata.pasteMimeTypes` | ok | yes | 0 | 0 |  |
 | `DocumentPasteProviderMetadata.providedPasteEditKinds` | B |  | 0 | 0 |  |
-| `DocumentPasteTriggerKind` | B |  | 0 | 0 |  |
-| `DocumentPasteTriggerKind.Automatic` | B |  | 0 | 0 |  |
-| `DocumentPasteTriggerKind.PasteAs` | B |  | 0 | 0 |  |
+| `DocumentPasteTriggerKind` | ok |  | 0 | 0 |  |
+| `DocumentPasteTriggerKind.Automatic` | ok | yes | 0 | 0 |  |
+| `DocumentPasteTriggerKind.PasteAs` | ok | yes | 0 | 0 |  |
 | `DocumentRangeFormattingEditProvider.provideDocumentRangeFormattingEdits` | ok |  | 0 | 0 |  |
 | `DocumentRangeFormattingEditProvider.provideDocumentRangesFormattingEdits` | ok | yes | 0 | 0 |  |
 | `DocumentRangeSemanticTokensProvider.onDidChangeSemanticTokens` | ok |  | 0 | 0 |  |
@@ -1348,7 +1345,7 @@ Proposed API or a false hit: class X when real.
 | `languages.registerDocumentFormattingEditProvider` | ok | yes | 83 | 645,983,524 | biomejs.biome, tamasfe.even-better-toml, yzhang.markdown-all-in-one |
 | `languages.registerDocumentHighlightProvider` | ok |  | 76 | 567,104,682 |  |
 | `languages.registerDocumentLinkProvider` | ok |  | 81 | 603,774,647 | bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, tamasfe.even-better-toml, timonwong.shellcheck |
-| `languages.registerDocumentPasteEditProvider` | C | yes | 4 | 56,187,491 |  |
+| `languages.registerDocumentPasteEditProvider` | ok | yes | 4 | 56,187,491 |  |
 | `languages.registerDocumentRangeFormattingEditProvider` | ok | yes | 82 | 583,756,526 |  |
 | `languages.registerDocumentRangeSemanticTokensProvider` | ok |  | 76 | 569,313,167 | svelte.svelte-vscode |
 | `languages.registerDocumentSemanticTokensProvider` | ok |  | 75 | 565,816,142 | llvm-vs-code-extensions.vscode-clangd, svelte.svelte-vscode, tamasfe.even-better-toml |

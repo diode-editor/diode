@@ -1,3 +1,5 @@
+import { equals } from "../../../base/common/arrays.ts";
+
 import type { IPosition } from "./iPosition.ts";
 import { comparePositions, createPosition, positionsEqual } from "./iPosition.ts";
 import type { IRange } from "./iRange.ts";
@@ -45,4 +47,13 @@ export function selectionToRange(selection: ISelection): IRange {
         return { start: selection.anchor, end: selection.active };
     }
     return { start: selection.active, end: selection.anchor };
+}
+
+/** The same carets, whatever column they remember. */
+export function selectionsEqual(a: readonly ISelection[], b: readonly ISelection[]): boolean {
+    return equals(
+        a,
+        b,
+        (one, other) => positionsEqual(one.anchor, other.anchor) && positionsEqual(one.active, other.active),
+    );
 }

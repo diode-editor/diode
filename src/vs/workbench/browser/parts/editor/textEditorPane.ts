@@ -12,6 +12,7 @@ import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
 import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import type { IWillPasteEvent } from "../../../../editor/common/iWillPasteEvent.ts";
 import type { ILink } from "../../../../editor/common/languages/iLinkSource.ts";
 import { DEFAULT_ENCODING } from "../../../../editor/common/model/encoding.ts";
 import type { IDocumentLanguageChange } from "../../../../editor/common/model/iDocumentLanguageChange.ts";
@@ -375,6 +376,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         return this.component.onDidTypeNewLine(listener);
     }
 
+    public onWillPaste(listener: (event: IWillPasteEvent) => void): IDisposable {
+        return this.component.onWillPaste(listener);
+    }
+
     public getCaretAnchor(): OverlayAnchorPosition | null {
         return this.component.getCaretAnchor();
     }
@@ -394,6 +399,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
 
     public typeText(text: string): void {
         this.component.typeText(text);
+    }
+
+    public paste(text: string, pasteOnNewLine: boolean): void {
+        this.component.paste(text, pasteOnNewLine);
     }
 
     public pushUndo(element: IUndoElement | undefined, typing = false): void {

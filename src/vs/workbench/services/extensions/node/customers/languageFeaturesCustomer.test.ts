@@ -882,6 +882,74 @@ describe("LanguageFeaturesCustomer — no deadline on what a busy jdt.ls takes o
     });
 });
 
+describe("LanguageFeaturesCustomer — document paste edits", () => {
+    const REQ = {
+        uri: SYNCED,
+        languageId: "typescript",
+        versionId: 7,
+        ranges: [CORE_RANGE],
+        dataTransfer: [["text/plain", "abc"]] as const,
+    };
+
+    it("the paste goes over the wire and the answer comes back; no deadline, only the token ends the wait", async () => {
+        const seen: unknown[] = [];
+        const answer = { cacheId: 3, edits: [{ index: 0, kind: "k", yieldTo: [], insertText: "ABC" }] };
+        const h = setupAnswering({
+            "languages.provideDocumentPasteEdits": (params) => {
+                seen.push(params);
+                return answer;
+            },
+        });
+        expect(await h.customer.provideDocumentPasteEdits(1, REQ)).toEqual(answer);
+        expect(seen).toEqual([
+            {
+                handle: 1,
+                uri: SYNCED,
+                languageId: "typescript",
+                version: 7,
+                ranges: [CORE_RANGE],
+                dataTransfer: [["text/plain", "abc"]],
+            },
+        ]);
+        await expectWaitsUntilCancelled((token) => {
+            const hung = setupAnswering({ "languages.provideDocumentPasteEdits": untilCancelled });
+            return hung.customer.provideDocumentPasteEdits(1, REQ, token);
+        });
+    });
+
+    it("no spawn or a dead host is a plain paste (null)", async () => {
+        const detached = new LanguageFeaturesCustomer(TIMEOUTS, () => true, undefined);
+        expect(await detached.provideDocumentPasteEdits(1, REQ)).toBeNull();
+        expect(await detached.resolveDocumentPasteEdit(1, [3, 0])).toBeNull();
+        detached.releaseDocumentPasteEdits(1, 3);
+    });
+
+    it("resolve goes by the address with the token and rejects with the provider's failure", async () => {
+        const seen: unknown[] = [];
+        const h = setupAnswering({
+            "languages.resolveDocumentPasteEdit": (params) => {
+                seen.push(params);
+                if (seen.length > 1) throw new Error("boom");
+                return { insertText: "late" };
+            },
+        });
+        const { token } = new CancellationTokenSource();
+        expect(await h.customer.resolveDocumentPasteEdit(1, [3, 0], token)).toEqual({ insertText: "late" });
+        expect(seen).toEqual([{ handle: 1, cacheId: [3, 0] }]);
+        expect(h.sent.mock.calls.at(-1)?.[2]).toMatchObject({ token, timeoutMs: undefined });
+        await expect(h.customer.resolveDocumentPasteEdit(1, [3, 0])).rejects.toThrow("boom");
+    });
+
+    it("release: a notification with the handle and the list", async () => {
+        const h = setup();
+        const released = vi.fn();
+        h.peer.handleNotification("languages.releaseDocumentPasteEdits", released);
+        h.customer.releaseDocumentPasteEdits(2, 3);
+        await flushMicrotasks();
+        expect(released).toHaveBeenCalledWith({ handle: 2, cacheId: 3 });
+    });
+});
+
 describe("LanguageFeaturesCustomer — inlay hints", () => {
     const REQ = { uri: SYNCED, languageId: "typescript", versionId: 7, range: CORE_RANGE };
     const AT = { line: 0, character: 1 };

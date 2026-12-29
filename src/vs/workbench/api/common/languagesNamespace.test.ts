@@ -59,14 +59,6 @@ describe("LanguagesNamespace", () => {
         );
     });
 
-    it("[api:languages.registerDocumentPasteEditProvider] the paste provider is accepted, never asked, and nothing goes to the core", () => {
-        expectNoOpRegistration(
-            "registerDocumentPasteEditProvider",
-            { prepareDocumentPaste: vi.fn(), provideDocumentPasteEdits: vi.fn() },
-            { pasteMimeTypes: ["image/*"], providedPasteEditKinds: [] },
-        );
-    });
-
     it("registerCompletionItemProvider announces the provider to the core with triggers, dispose removes it once", () => {
         const { ctx, stub } = makeCtx();
         const { languages } = createLanguagesNamespace(ctx);

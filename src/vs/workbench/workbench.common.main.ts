@@ -179,6 +179,7 @@ import { StatusBarColorProviderDIToken } from "./contrib/debug/browser/statusbar
 import { COMPARE_ACTIONS } from "./contrib/diff/browser/compareActions.ts";
 import { DiffSnapshotRefreshContributionDIToken } from "./contrib/diff/browser/diffSnapshotRefreshContribution.ts";
 import { VscodeDiffCommandContributionDIToken } from "./contrib/diff/browser/vscodeDiffCommandContribution.ts";
+import { CopyPasteServiceDIToken } from "./contrib/dropOrPasteInto/browser/copyPasteService.ts";
 import { ExtensionAutoUpdateContributionDIToken } from "./contrib/extensions/browser/extensionAutoUpdate.ts";
 import { EXTENSIONS_FILTER_SUBMENUS } from "./contrib/extensions/browser/extensionFilterActions.ts";
 import { EXTENSIONS_ACTIONS } from "./contrib/extensions/browser/extensionsActions.ts";
@@ -327,6 +328,7 @@ export const WORKBENCH_CONTRIBUTIONS: readonly IWorkbenchContributionRegistratio
     // Stryker disable next-line ObjectLiteral,StringLiteral: the service is resolved anyway (WorkbenchContextKeys holds it) — the entry only hands over lifetime ownership
     { token: HoverServiceDIToken, phase: "blockStartup" },
     { token: LinkedEditingServiceDIToken, phase: "blockStartup" },
+    { token: CopyPasteServiceDIToken, phase: "blockStartup" },
     // Stryker disable next-line ObjectLiteral,StringLiteral: the service is resolved anyway (WorkbenchContextKeys holds it) — the entry only hands over lifetime ownership
     { token: SnippetServiceDIToken, phase: "blockStartup" },
     { token: SnippetsServiceDIToken, phase: "blockStartup" },

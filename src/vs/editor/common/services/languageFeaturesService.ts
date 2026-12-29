@@ -12,6 +12,7 @@ import type {
     TypeDefinitionProvider,
 } from "../languages/iDefinitionSource.ts";
 import type { DocumentHighlightProvider } from "../languages/iDocumentHighlightSource.ts";
+import type { DocumentPasteEditProvider } from "../languages/iDocumentPasteEditSource.ts";
 import type { DocumentSymbolProvider } from "../languages/iDocumentSymbolSource.ts";
 import type { EvaluatableExpressionProvider } from "../languages/iEvaluatableExpressionSource.ts";
 import type { FoldingRangeProvider } from "../languages/iFoldingSource.ts";
@@ -72,4 +73,5 @@ export class LanguageFeaturesService implements ILanguageFeaturesService {
     public readonly inlineValuesProvider = new LanguageFeatureRegistry<InlineValuesProvider>();
     public readonly callHierarchyProvider = new LanguageFeatureRegistry<CallHierarchyProvider>();
     public readonly typeHierarchyProvider = new LanguageFeatureRegistry<TypeHierarchyProvider>();
+    public readonly documentPasteEditProvider = new LanguageFeatureRegistry<DocumentPasteEditProvider>();
 }

@@ -55,8 +55,8 @@
       "class": "ok"
     },
     "languages.registerDocumentPasteEditProvider": {
-      "class": "C",
-      "note": "a paste goes in as plain text: accepted at runtime as a no-op"
+      "class": "ok",
+      "note": "no Paste As; prepareDocumentPaste is not called on copy"
     },
     "languages.registerDocumentRangeFormattingEditProvider": {
       "class": "ok"

@@ -88,12 +88,12 @@ export const LAZY_CHUNKS = [
     // queue, as upstream's `ResourceQueue` (#1406, 192.2 KB), 195 for `vscode.authentication`: the host and the
     // subprocess parse the same session and account messages of authenticationWireTypes.ts (#1414, 193.9 KB), 196 for
     // `searchPathPrefix` of fileSearch.ts: the file index matches the path that Quick Open's rows highlight (#1464,
-    // 195.1 KB).
+    // 195.1 KB), 198 for the paste classes of vscodeTypes.ts, which the core shares (#1531, 197.7 KB).
     {
         id: "roles/extension-host",
         reason: "extension host role: vscode API implementation",
         entry: "src/vs/diode/roles/extensionHostRole.ts",
-        sharedBudgetKb: 196,
+        sharedBudgetKb: 198,
     },
     // Shared with the core (63 KB of 75): chokidar, which the core keeps for settings file subscriptions.
     {

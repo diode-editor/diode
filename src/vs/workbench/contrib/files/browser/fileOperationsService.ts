@@ -1,6 +1,7 @@
 import * as path from "node:path";
 
 import { Uri } from "../../../../base/common/uri.ts";
+import type { ResourceFileEdit } from "../../../../editor/common/languages/workspaceEdit.ts";
 import type { FileClipboardEntry, IFileClipboard } from "../../../../platform/clipboard/common/iFileClipboard.ts";
 import { FileClipboardDIToken } from "../../../../platform/clipboard/common/iFileClipboard.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -32,7 +33,6 @@ import {
     LastActiveWorkspaceRootDIToken,
 } from "../../../services/history/browser/lastActiveWorkspaceRoot.ts";
 import { WorkspaceEditService, WorkspaceEditServiceDIToken } from "../../bulkEdit/browser/workspaceEditService.ts";
-import type { ResourceFileEdit } from "../../bulkEdit/common/workspaceEdit.ts";
 
 import type { ExplorerService } from "./explorerService.ts";
 import { ExplorerServiceDIToken } from "./explorerService.ts";

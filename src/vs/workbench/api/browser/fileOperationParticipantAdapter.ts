@@ -1,3 +1,4 @@
+import type { BulkEdit } from "../../../editor/common/languages/workspaceEdit.ts";
 import type { IConfigurationService } from "../../../platform/configuration/common/iConfigurationService.ts";
 import type { IIndeterminateProgressService } from "../../../platform/progress/common/progressService.ts";
 import type {
@@ -5,7 +6,6 @@ import type {
     IFileOperationPair,
     IFileOperationParticipant,
 } from "../../contrib/bulkEdit/common/iFileOperationParticipant.ts";
-import type { BulkEdit } from "../../contrib/bulkEdit/common/workspaceEdit.ts";
 import type { FileOperationsCustomer } from "../../services/extensions/node/customers/fileOperationsCustomer.ts";
 
 import { toWorkspaceEdit } from "./editorOptionsServiceAdapter.ts";

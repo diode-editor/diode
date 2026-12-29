@@ -8,10 +8,10 @@ import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUti
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
+import type { IBulkTextEdit } from "../../../../editor/common/languages/workspaceEdit.ts";
 import { TrashService } from "../../../../platform/files/node/trashService.ts";
 import { UndoRedoService } from "../../../../platform/undoRedo/common/undoRedoService.ts";
 import { type IBulkEditBuffer, type IBulkEditBuffers, NULL_BULK_EDIT_BUFFERS } from "../common/iBulkEditBuffers.ts";
-import type { IBulkTextEdit } from "../common/workspaceEdit.ts";
 
 import { WorkspaceEditService } from "./workspaceEditService.ts";
 
