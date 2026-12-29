@@ -313,6 +313,14 @@ describe("CopyPasteController", () => {
             expect(text()).toBe("oneabc\ntwo");
         });
 
+        it("nothing picked: the provider hears that its edits are not needed", async () => {
+            const { provide, answer } = deferredProvider();
+            answer(list(UPPER));
+            await controller.pasteAs(PASTE, ui);
+            expect(pick).toHaveBeenCalledOnce();
+            expect(provide.mock.calls[0][1].isCancellationRequested).toBe(true);
+        });
+
         it("a kind asks only the providers that named one within it, and takes the first such edit", async () => {
             const other = vi.fn(() => Promise.resolve(list(UPPER)));
             register(other, { providedPasteEditKinds: ["upper"] });
@@ -626,6 +634,7 @@ describe("CopyPasteController", () => {
             resolved.resolve(UPPER);
             await settle(0);
             expect(applyEdit).not.toHaveBeenCalled();
+            expect(text()).toBe("oneabcxabcy\ntwo");
         });
 
         it("moving the cursor gives up on them; the cursor stays where it went", async () => {

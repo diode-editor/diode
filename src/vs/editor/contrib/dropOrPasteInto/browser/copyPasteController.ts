@@ -227,11 +227,9 @@ export class CopyPasteController extends Disposable {
         void this.start(new AutomaticPasteOperation(editor, options, plan));
     }
 
-    private async start(operation: PasteOperation): Promise<void> {
+    private start(operation: PasteOperation): Promise<void> {
         this.current = operation;
-        await operation.run();
-        // It may hold a large text.
-        if (this.current === operation) this.current = null;
+        return operation.run();
     }
 
     private plan(paste: IPaste, candidates: readonly DocumentPasteEditProvider[], context: PasteContext): IPastePlan {
@@ -299,9 +297,12 @@ abstract class PasteOperation {
     protected abstract choose(edits: readonly IProvidedEdit[]): Promise<void>;
 
     public async run(): Promise<void> {
+        const target = createRequest(this.editor, this.ranges);
+        if (this.plan.copied.length > 0) await this.mergeInDataFromCopy();
+        if (this.isOver()) return;
         const answers = new DisposableStore();
         try {
-            const edits = await this.provide(answers);
+            const edits = await this.provide(target, answers);
             if (!this.isOver()) await this.choose(edits);
         } finally {
             answers.dispose();
@@ -309,10 +310,7 @@ abstract class PasteOperation {
     }
 
     /** Upstream `getPasteEdits`. */
-    private async provide(answers: DisposableStore): Promise<readonly IProvidedEdit[]> {
-        const target = createRequest(this.editor, this.ranges);
-        if (this.plan.copied.length > 0) await this.mergeInDataFromCopy();
-        if (this.isOver()) return [];
+    private async provide(target: IDocumentPasteRequest, answers: DisposableStore): Promise<readonly IProvidedEdit[]> {
         const { dataTransfer } = this;
         const mimeTypes = dataTransfer.map(([mimeType]) => mimeType);
         const providers = this.plan.providers.filter(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, mimeTypes));
