@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { flushMicrotasks } from "../../../../../TestUtils/timing.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { NotificationService } from "../../../services/notification/browser/notificationService.ts";
 
@@ -33,7 +34,7 @@ describe("TerminalLaunchFailureContribution", () => {
     it("closed without a choice — nothing opens", async () => {
         const { notifications, open } = setup();
         notifications.dismiss(notifications.current()?.id ?? -1);
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flushMicrotasks();
         expect(open).not.toHaveBeenCalled();
     });
 });

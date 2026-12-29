@@ -12,7 +12,7 @@ export interface ITerminalSessionOptions {
     rows: number;
     shell?: string;
     /** A string is a Windows command line, taken as is; elsewhere the launch fails (see `launchError`). */
-    args?: string[] | string;
+    args?: readonly string[] | string;
     cwd?: string;
     /** Applied over the inherited environment; `null` unsets a variable (`TerminalOptions.env`). */
     env?: Record<string, string | null>;

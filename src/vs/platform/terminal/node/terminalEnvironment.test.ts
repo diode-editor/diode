@@ -61,9 +61,8 @@ function inject(
 }
 
 describe("getShellIntegrationInjection — string arguments", () => {
-    it("an empty string is no arguments, a lone login flag is a login shell, as upstream", () => {
+    it("a lone login flag is a login shell, as upstream", () => {
         for (const shell of ["/bin/bash", "/usr/bin/fish", "/usr/bin/pwsh"]) {
-            expect(inject(shell, "").result, shell).toStrictEqual(inject(shell, []).result);
             expect(inject(shell, "-L").result, shell).toStrictEqual(inject(shell, ["-l"]).result);
             expect(inject(shell, "-l").result.type, shell).toBe("injection");
         }

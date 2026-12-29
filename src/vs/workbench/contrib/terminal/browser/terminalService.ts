@@ -592,20 +592,19 @@ export class TerminalService extends Disposable implements IContextKeyContributo
 
     private handleProcessExit(instance: TerminalInstanceRecord, code: number): void {
         const { launchError } = instance.session;
-        const exitCode = launchError === undefined ? code : undefined;
-        instance.exitCode = exitCode;
+        instance.exitCode = launchError === undefined ? code : undefined;
         this.onDidExitInstanceEmitter.fire(instance);
-        const { waitOnExit } = instance;
-        const launchFailure =
-            launchError === undefined ? undefined : `The terminal process failed to launch: ${launchError}.`;
+        const { waitOnExit, exitCode } = instance;
+        const failure =
+            launchError === undefined
+                ? exitMessage(instance, code)
+                : `The terminal process failed to launch: ${launchError}.`;
         if (waitOnExit === undefined || waitOnExit === false) {
-            if (launchFailure !== undefined) this.onDidFailLaunchEmitter.fire(launchFailure);
+            if (launchError !== undefined) this.onDidFailLaunchEmitter.fire(failure);
             this.removeInstance(instance, "process");
             return;
         }
-        if (code !== 0) {
-            instance.session.printMessage(formatMessageForTerminal(launchFailure ?? exitMessage(instance, code)));
-        }
+        if (exitCode !== 0) instance.session.printMessage(formatMessageForTerminal(failure));
         // Upstream: a function speaks about the exit code, so it has nothing to say without one.
         const message = typeof waitOnExit === "function" ? exitCode !== undefined && waitOnExit(exitCode) : waitOnExit;
         if (typeof message === "string") {
@@ -738,9 +737,7 @@ function sessionOptions(
             ? { shellIntegrationNonce: options.shellIntegrationNonce }
             : {}),
         ...(options.shellPath !== undefined ? { shell: options.shellPath } : {}),
-        ...(options.shellArgs !== undefined
-            ? { args: typeof options.shellArgs === "string" ? options.shellArgs : [...options.shellArgs] }
-            : {}),
+        ...(options.shellArgs !== undefined ? { args: options.shellArgs } : {}),
         ...(options.env !== undefined ? { env: { ...options.env } } : {}),
         ...(options.strictEnv === true ? { strictEnv: true } : {}),
         ...(options.message !== undefined ? { message: options.message } : {}),

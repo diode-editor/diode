@@ -12,7 +12,7 @@ import { NULL_LOGGER } from "../../../../platform/log/common/nullLogService.ts";
 import { getShellIntegrationInjection } from "../../../../platform/terminal/node/terminalEnvironment.ts";
 import { VSCODE_SHIM_VERSION } from "../../../api/common/vscodeShimVersion.ts";
 import type { ITerminalEnvironmentContributor } from "../common/extensionEnvironment.ts";
-import type { ITerminalRelaunchOptions } from "../common/terminalSessionFactory.ts";
+import type { ITerminalRelaunchOptions, ITerminalSessionOptions } from "../common/terminalSessionFactory.ts";
 
 import { loadNodePty } from "./loadNodePty.ts";
 import { loadShellIntegrationScriptsDir } from "./shellIntegrationScripts.ts";
@@ -26,25 +26,8 @@ export type { CoreMouseEvent } from "./xtermSurface.ts";
  */
 export const DATA_FLUSH_TIMEOUT_MS = 250;
 
-export interface EmbeddedTerminalOptions {
-    cols: number;
-    rows: number;
-    shell?: string;
-    args?: string[] | string;
-    cwd?: string;
-    /** Applied over the inherited environment; `null` unsets a variable. */
-    env?: Record<string, string | null>;
-    strictEnv?: boolean;
-    message?: string;
+export interface EmbeddedTerminalOptions extends ITerminalSessionOptions {
     scrollback?: number;
-    /** `terminal.integrated.shellIntegration.enabled`; absent — no injection. */
-    shellIntegrationEnabled?: boolean;
-    /** `terminal.integrated.shellIntegration.environmentReporting`. */
-    shellIntegrationEnvironmentReporting?: boolean;
-    /** A task terminal: never injected (upstream `isFeatureTerminal`). */
-    isFeatureTerminal?: boolean;
-    /** `TerminalOptions.shellIntegrationNonce`: the shell gets it as `VSCODE_NONCE`; absent — a fresh one. */
-    shellIntegrationNonce?: string;
 }
 
 /**
@@ -139,11 +122,10 @@ export class EmbeddedTerminalSession extends XtermSurface {
 
     protected disposeProcess(): void {
         clearTimeout(this.closeTimeout);
-        // kill can't find an already exited process — its failure is swallowed here.
         try {
             this.pty?.kill();
         } catch {
-            // the process may have already exited
+            // The process may have died before its exit was reported.
         }
     }
 
@@ -221,8 +203,9 @@ export class EmbeddedTerminalSession extends XtermSurface {
         pathPrefix: string | undefined,
     ): string[] | string {
         env.VSCODE_NONCE = this.shellIntegrationNonce;
+        const args = options.args === undefined || options.args === "" ? [] : options.args;
         const injection = getShellIntegrationInjection(
-            { executable: shell, args: options.args, isFeatureTerminal: options.isFeatureTerminal },
+            { executable: shell, args, isFeatureTerminal: options.isFeatureTerminal },
             {
                 enabled: options.shellIntegrationEnabled === true,
                 environmentReporting: options.shellIntegrationEnvironmentReporting === true,
@@ -232,7 +215,7 @@ export class EmbeddedTerminalSession extends XtermSurface {
             env,
             this.logger,
         );
-        if (injection.type === "failure") return options.args === undefined || options.args === "" ? [] : options.args;
+        if (injection.type === "failure") return typeof args === "string" ? args : [...args];
         Object.assign(env, injection.envMixin);
         for (const file of injection.filesToCopy) {
             try {
