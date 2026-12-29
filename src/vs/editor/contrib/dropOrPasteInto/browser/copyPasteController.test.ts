@@ -32,17 +32,10 @@ describe("CopyPasteController", () => {
 
     /** The provider answers when the test says so. */
     function deferredProvider() {
-        let answer!: (list: IDocumentPasteEditList | null) => void;
-        const provide = vi.fn<DocumentPasteEditProvider["provideDocumentPasteEdits"]>(
-            () => new Promise((resolve) => (answer = resolve)),
-        );
+        const { promise, resolve: answer } = Promise.withResolvers<IDocumentPasteEditList | null>();
+        const provide = vi.fn<DocumentPasteEditProvider["provideDocumentPasteEdits"]>(() => promise);
         register(provide);
-        return {
-            provide,
-            answer: (value: IDocumentPasteEditList | null) => {
-                answer(value);
-            },
-        };
+        return { provide, answer };
     }
 
     function register(
@@ -290,6 +283,23 @@ describe("CopyPasteController", () => {
             answer(null);
             await settle(0);
             expect(text()).toBe("one12\ntwo");
+        });
+
+        it("a paste whose edit failed to apply does not forget the next one", async () => {
+            const applied = Promise.withResolvers<boolean>();
+            applyEdit.mockReturnValueOnce(applied.promise);
+            const next = Promise.withResolvers<IDocumentPasteEditList | null>();
+            register(({ dataTransfer }) => (dataTransfer[0][1] === "1" ? Promise.resolve(list(UPPER)) : next.promise));
+            pane.paste("1", false);
+            await settle(0);
+            pane.paste("2", false);
+            applied.resolve(false);
+            await settle(0);
+            expect(text()).toBe("one21\ntwo");
+            controller.dispose();
+            next.resolve(list(UPPER));
+            await settle(0);
+            expect(applyEdit).toHaveBeenCalledOnce();
         });
 
         it("the end of the controller loses no paste, and the later ones are synchronous", () => {

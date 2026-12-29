@@ -1,7 +1,7 @@
 import type { IDisposable } from "../../../base/common/lifecycle.ts";
 import { type IPosition, positionsEqual } from "../../common/core/iPosition.ts";
 import { type IRange, rangeContainsPosition, rangesEqual } from "../../common/core/iRange.ts";
-import { createSelection, type ISelection, selectionToRange } from "../../common/core/iSelection.ts";
+import { createSelection, type ISelection, selectionsEqual, selectionToRange } from "../../common/core/iSelection.ts";
 import type { EditorViewState } from "../../common/viewModel/editorViewState.ts";
 
 /** Upstream `SelectionRanges`. */
@@ -44,7 +44,7 @@ export class SmartSelectController {
             const versionId = document.versionId;
             const ranges = await compute(selections.map((selection) => selection.active));
             if (ranges.length !== selections.length) return;
-            if (document.versionId !== versionId || !sameSelections(this.viewState.selections, selections)) return;
+            if (document.versionId !== versionId || !selectionsEqual(this.viewState.selections, selections)) return;
 
             this.state = ranges.map((oneRanges, i) => {
                 const selected = selectionToRange(selections[i]);
@@ -78,14 +78,4 @@ export class SmartSelectController {
         this.selectionListener = undefined;
         this.state = undefined;
     }
-}
-
-function sameSelections(a: readonly ISelection[], b: readonly ISelection[]): boolean {
-    return (
-        a.length === b.length &&
-        a.every(
-            (selection, i) =>
-                positionsEqual(selection.anchor, b[i].anchor) && positionsEqual(selection.active, b[i].active),
-        )
-    );
 }

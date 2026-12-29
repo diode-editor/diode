@@ -3,9 +3,8 @@ import { matchesMimeType } from "../../../../base/common/dataTransfer.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
 import { Disposable, DisposableStore, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { inMemoryClipboardMetadata } from "../../../../platform/clipboard/common/clipboardMetadata.ts";
-import { positionsEqual } from "../../../common/core/iPosition.ts";
 import type { IRange } from "../../../common/core/iRange.ts";
-import { type ISelection, selectionToRange } from "../../../common/core/iSelection.ts";
+import { type ISelection, selectionsEqual, selectionToRange } from "../../../common/core/iSelection.ts";
 import type { ITextEdit } from "../../../common/core/iTextEdit.ts";
 import type { IWillPasteEvent } from "../../../common/iWillPasteEvent.ts";
 import type { ILanguageFeatureTarget, LanguageFeatureRegistry } from "../../../common/languageFeatureRegistry.ts";
@@ -45,13 +44,6 @@ const PASTE_TARGET = {
     description: "paste-target",
     stickiness: TrackedRangeStickiness.GrowsOnlyWhenTypingBefore,
 };
-
-function selectionsEqual(a: readonly ISelection[], b: readonly ISelection[]): boolean {
-    return (
-        a.length === b.length &&
-        a.every((sel, i) => positionsEqual(sel.anchor, b[i].anchor) && positionsEqual(sel.active, b[i].active))
-    );
-}
 
 /** `vscode-editor-data` as upstream's `ClipboardStoredMetadata`; absent for text copied elsewhere, as there. */
 function createDataTransfer(text: string): DataTransferEntries {
@@ -97,14 +89,19 @@ export class CopyPasteController extends Disposable {
         this.current?.pastePlainText();
         const { editor, options } = this;
         if (editor.readOnly || !options.isEnabled()) return;
+        const candidates = options.providers.ordered(editor);
+        if (candidates.length === 0) return;
         const dataTransfer = createDataTransfer(event.text);
         const mimeTypes = dataTransfer.map(([mimeType]) => mimeType);
-        const providers = options.providers
-            .ordered(editor)
-            .filter((provider) => provider.pasteMimeTypes.some((pattern) => matchesMimeType(pattern, mimeTypes)));
+        const providers = candidates.filter((provider) =>
+            provider.pasteMimeTypes.some((pattern) => matchesMimeType(pattern, mimeTypes)),
+        );
         if (providers.length === 0) return;
         event.setHandled();
-        this.current = new PasteOperation(editor, options, event, providers, dataTransfer);
+        // Not kept past its end: it holds the text.
+        this.current = new PasteOperation(editor, options, event, providers, dataTransfer, () => {
+            this.current = null;
+        });
         void this.current.run();
     }
 }
@@ -114,6 +111,7 @@ class PasteOperation {
     private readonly store = new DisposableStore();
     private readonly cancellation = new CancellationTokenSource();
     private readonly selections: readonly ISelection[];
+    private readonly ranges: readonly IRange[];
     private readonly versionId: number;
     /** Where the paste goes if the text changes meanwhile. */
     private readonly targets: readonly { readonly id: string; readonly replacedText: string }[];
@@ -124,16 +122,17 @@ class PasteOperation {
         private readonly event: IWillPasteEvent,
         private readonly providers: readonly DocumentPasteEditProvider[],
         private readonly dataTransfer: DataTransferEntries,
+        private readonly onEnd: () => void,
     ) {
         const { document, selections } = editor.viewState;
         this.selections = selections;
         this.versionId = document.versionId;
-        const ranges = selections.map(selectionToRange);
+        this.ranges = selections.map(selectionToRange);
         const ids = document.deltaDecorations(
             [],
-            ranges.map((range) => ({ range, options: PASTE_TARGET })),
+            this.ranges.map((range) => ({ range, options: PASTE_TARGET })),
         );
-        this.targets = ids.map((id, i) => ({ id, replacedText: document.getTextInRange(ranges[i]) }));
+        this.targets = ids.map((id, i) => ({ id, replacedText: document.getTextInRange(this.ranges[i]) }));
         const giveUp = (): void => {
             // Not in the middle of the edit or of the cursor move that is being reported.
             queueMicrotask(() => {
@@ -146,8 +145,7 @@ class PasteOperation {
 
     /** Upstream `doPasteInline`. */
     public async run(): Promise<void> {
-        const { editor, options } = this;
-        const ranges = this.selections.map(selectionToRange);
+        const { editor, options, ranges } = this;
         const resource = editor.uri.toString();
         const request: IDocumentPasteEditsRequest = {
             uri: resource,
@@ -159,7 +157,9 @@ class PasteOperation {
         const answers = new DisposableStore();
         try {
             const lists = await Promise.all(this.providers.map((provider) => this.ask(provider, request, answers)));
-            const edit = await this.resolveFirst(sortEditsByYieldTo(lists.flat()));
+            if (this.isOver()) return;
+            const [first] = sortEditsByYieldTo(lists.flat()) as (IProvidedEdit | undefined)[];
+            const edit = first === undefined ? null : await this.resolve(first);
             if (this.isOver()) return;
             if (edit !== null) {
                 const combined = createCombinedWorkspaceEdit(resource, ranges, edit);
@@ -178,24 +178,22 @@ class PasteOperation {
         request: IDocumentPasteEditsRequest,
         answers: DisposableStore,
     ): Promise<readonly IProvidedEdit[]> {
-        try {
-            const list = await provider.provideDocumentPasteEdits(request, this.cancellation.token);
-            if (list === null) return [];
-            answers.add(list);
-            return list.edits.map((edit) => ({ ...edit, edit, provider }));
-        } catch (error) {
-            // Once the paste is over, the rejection is its own cancellation.
-            if (!this.isOver()) onUnexpectedError(error);
-            return [];
-        }
+        const list = await this.orNull(() => provider.provideDocumentPasteEdits(request, this.cancellation.token));
+        if (list === null) return [];
+        answers.add(list);
+        return list.edits.map((edit) => ({ kind: edit.kind, yieldTo: edit.yieldTo, edit, provider }));
     }
 
-    /** `null` — nothing to apply. */
-    private async resolveFirst(edits: readonly IProvidedEdit[]): Promise<DocumentPasteEdit | null> {
-        if (edits.length === 0 || this.isOver()) return null;
-        const { edit, provider } = edits[0];
+    private async resolve({ edit, provider }: IProvidedEdit): Promise<DocumentPasteEdit | null> {
+        return this.orNull(
+            async () => (await provider.resolveDocumentPasteEdit?.(edit, this.cancellation.token)) ?? edit,
+        );
+    }
+
+    /** `null` for a failure: a paste survives its providers. */
+    private async orNull<T>(call: () => Promise<T | null>): Promise<T | null> {
         try {
-            return (await provider.resolveDocumentPasteEdit?.(edit, this.cancellation.token)) ?? edit;
+            return await call();
         } catch (error) {
             // Once the paste is over, the rejection is its own cancellation.
             if (!this.isOver()) onUnexpectedError(error);
@@ -243,6 +241,9 @@ class PasteOperation {
     }
 
     private finish(): void {
+        // An edit that could not be applied: the next paste may be pending by now.
+        if (this.isOver()) return;
+        this.onEnd();
         this.store.dispose();
         this.cancellation.cancel();
         this.editor.viewState.document.deltaDecorations(
@@ -252,8 +253,7 @@ class PasteOperation {
     }
 }
 
-interface IProvidedEdit extends DocumentPasteEdit {
-    /** The provider's own object: it resolves that one. */
+interface IProvidedEdit extends Pick<DocumentPasteEdit, "kind" | "yieldTo"> {
     readonly edit: DocumentPasteEdit;
     readonly provider: DocumentPasteEditProvider;
 }

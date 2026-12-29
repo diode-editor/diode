@@ -9,7 +9,7 @@ import {
 import { EndOfLine } from "../../../editor/common/core/endOfLine.ts";
 import { clampPositionToDocument } from "../../../editor/common/core/iPosition.ts";
 import { createRange, type IRange } from "../../../editor/common/core/iRange.ts";
-import { createSelection, type ISelection } from "../../../editor/common/core/iSelection.ts";
+import { createSelection, type ISelection, selectionsEqual } from "../../../editor/common/core/iSelection.ts";
 import { createTextEdit, hasOverlappingEdits, type ITextEdit } from "../../../editor/common/core/iTextEdit.ts";
 import { NULL_LANGUAGE_CONFIGURATION_SERVICE } from "../../../editor/common/languages/iLanguageConfigurationService.ts";
 import type { BulkEdit, BulkEditOperation } from "../../../editor/common/languages/workspaceEdit.ts";
@@ -182,7 +182,7 @@ export class EditorOptionsServiceAdapter implements IEditorOptionsService {
         });
         // As upstream: the extension hears about its own change with kind Command, and nothing when
         // the selection stays the same (`mainThreadEditor` sends only a delta).
-        if (!sameSelections(editor.viewState.selections, mapped)) {
+        if (!selectionsEqual(editor.viewState.selections, mapped)) {
             withCursorChangeSource("command", () => {
                 editor.viewState.selections = mapped;
             });
@@ -230,7 +230,7 @@ export class EditorOptionsServiceAdapter implements IEditorOptionsService {
         // below, a moved selection this one.
         const selectionsBefore = editor.viewState.selections;
         const variables = await readSnippetVariables(this.snippetVariables, editor.uri, document.languageId, template);
-        if (!sameSelections(editor.viewState.selections, selectionsBefore)) return false;
+        if (!selectionsEqual(editor.viewState.selections, selectionsBefore)) return false;
         if (options.version !== document.versionId) return false;
         return SnippetController2.get(editor).apply(
             ranges.map(({ start, end }) => ({
@@ -381,19 +381,4 @@ function metaOf(editor: TextEditorPane | null): IActiveEditorMeta {
         eol: editor.eol === EndOfLine.CRLF ? 2 : 1,
         selection,
     };
-}
-
-function sameSelections(current: readonly ISelection[], next: readonly ISelection[]): boolean {
-    return (
-        current.length === next.length &&
-        current.every((selection, index) => {
-            const other = next[index];
-            return (
-                selection.anchor.line === other.anchor.line &&
-                selection.anchor.character === other.anchor.character &&
-                selection.active.line === other.active.line &&
-                selection.active.character === other.active.character
-            );
-        })
-    );
 }
