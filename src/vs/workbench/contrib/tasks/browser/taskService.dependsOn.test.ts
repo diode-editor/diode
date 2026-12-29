@@ -67,7 +67,7 @@ function build(entries: readonly Entry[], options: ITaskServiceHarnessOptions = 
     });
     const originalRelaunch = h.terminals.relaunchInstance.bind(h.terminals);
     vi.spyOn(h.terminals, "relaunchInstance").mockImplementation((id, o) => {
-        started.push(String(o.shellArgs?.at(-1)));
+        started.push(String(o?.shellArgs?.at(-1)));
         return originalRelaunch(id, o);
     });
     const taskOf = async (label: string): Promise<ITask> => {
