@@ -267,7 +267,7 @@ describe("XtermSurface — emulator from a lazy chunk", () => {
         loader.fail(new Error("broken chunk"));
         await session.xtermReady;
         await vi.waitFor(() => {
-            expect(isAlive(pid)).toBe(false);
+            expect(isAlive(pid!)).toBe(false);
         });
         session.dispose();
     }, 20000);

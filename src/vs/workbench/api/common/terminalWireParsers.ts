@@ -16,7 +16,7 @@ import {
     type IWireTerminalShellIntegrationCwd,
     type IWireTerminalShellIntegrationEnv,
     type IWireTerminalTitleChanged,
-    parseWireStringArray,
+    parseWireShellArgs,
     parseWireStringRecord,
     type WireTerminalExitReason,
 } from "./wireTypes.ts";
@@ -38,7 +38,7 @@ type WireEnvelope = Readonly<Record<string, unknown>> | null | undefined;
 
 function parseWireTerminalLaunch(raw: unknown): IWireTerminalLaunch {
     const p = raw as WireEnvelope;
-    const shellArgs = parseWireStringArray(p?.shellArgs);
+    const shellArgs = parseWireShellArgs(p?.shellArgs);
     const env = parseWireStringRecord(p?.env);
     return {
         ...(typeof p?.name === "string" ? { name: p.name } : {}),

@@ -207,6 +207,6 @@ describe("EmbeddedTerminalSession — extension terminal options", () => {
         const exited = awaitExit(session);
         session.dispose();
         await exited;
-        expect(() => process.kill(pid, 0)).toThrow();
+        expect(() => process.kill(pid!, 0)).toThrow();
     }, 15000);
 });

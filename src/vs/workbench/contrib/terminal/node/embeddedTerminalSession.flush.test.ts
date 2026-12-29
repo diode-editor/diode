@@ -8,12 +8,12 @@ import { DATA_FLUSH_TIMEOUT_MS, EmbeddedTerminalSession } from "./embeddedTermin
 // waits until the output has been quiet for DATA_FLUSH_TIMEOUT_MS. A fake pty controls the order of the events.
 
 const fake = vi.hoisted(() => ({
-    ptys: [] as { data: (d: string) => void; exit: (code: number) => void; calls: string[] }[],
+    ptys: [] as { data: (d: string) => void; exit: (code: number) => void; calls: string[]; args: unknown }[],
 }));
 
 vi.mock("./loadNodePty.ts", () => ({
     loadNodePty: () => ({
-        spawn: () => {
+        spawn: (_shell: string, args: unknown) => {
             const data = new Emitter<string>();
             const exit = new Emitter<{ exitCode: number }>();
             const calls: string[] = [];
@@ -25,6 +25,7 @@ vi.mock("./loadNodePty.ts", () => ({
                     exit.fire({ exitCode });
                 },
                 calls,
+                args,
             });
             return {
                 pid: 1,
@@ -41,6 +42,22 @@ vi.mock("./loadNodePty.ts", () => ({
 afterEach(() => {
     fake.ptys.length = 0;
     vi.useRealTimers();
+});
+
+describe("EmbeddedTerminalSession — arguments handed to node-pty", () => {
+    it.each([
+        ["/k echo  a b", "/k echo  a b"],
+        ["", []],
+        [undefined, []],
+        [
+            ["-c", "x y"],
+            ["-c", "x y"],
+        ],
+    ])("[api:TerminalOptions.shellArgs] %j → %j: a string is a command line, not split", (args, expected) => {
+        const session = new EmbeddedTerminalSession({ cols: 40, rows: 4, shell: "cmd.exe", args });
+        expect(fake.ptys[0].args).toStrictEqual(expected);
+        session.dispose();
+    });
 });
 
 describe("EmbeddedTerminalSession — output after the process exit", () => {
