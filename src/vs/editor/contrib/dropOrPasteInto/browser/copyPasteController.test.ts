@@ -110,7 +110,8 @@ describe("CopyPasteController", () => {
         pane.viewState.selections = [createSelection(0, 0, 0, 3), createCursorSelection(1, 0)];
         const answer = list(UPPER, { ...UPPER, title: "Second" });
         const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(answer));
-        register(provide);
+        // One matching type is enough.
+        register(provide, { pasteMimeTypes: ["image/*", "text/plain"] });
 
         pane.paste("abc", false);
         expect(text()).toBe("one\ntwo");
@@ -137,7 +138,8 @@ describe("CopyPasteController", () => {
         register(provide, { pasteMimeTypes: ["vscode-editor-data"] });
         pane.paste("abc", false);
         await settle(0);
-        const [, [mimeType, data]] = provide.mock.calls[0][0].dataTransfer;
+        const [plain, [mimeType, data]] = provide.mock.calls[0][0].dataTransfer;
+        expect(plain).toEqual(["text/plain", "abc"]);
         expect(mimeType).toBe("vscode-editor-data");
         expect(JSON.parse(data)).toEqual({ version: 1, isFromEmptySelection: true, multicursorText: null, mode: null });
 
@@ -221,17 +223,27 @@ describe("CopyPasteController", () => {
         await settle(0);
         expect(text()).toBe("one\ntwo");
         expect(applyEdit).not.toHaveBeenCalled();
+
+        pane.paste("next", false);
+        expect(text()).toBe("one\ntwo");
     });
 
     describe("while the providers think", () => {
         it("typing gives up on them: the text goes in where it was pasted, before what was typed", async () => {
             const { provide, answer } = deferredProvider();
+            const { document } = pane.viewState;
+            const track = vi.spyOn(document, "deltaDecorations");
+            const apply = vi.spyOn(pane, "applyExternalEdits");
             pane.paste("abc", false);
+            const [id] = track.mock.results[0].value as string[];
+            expect(document.getDecorationRange(id)).not.toBeNull();
             pane.pushUndo(pane.viewState.type("x"));
             await settle(0);
             expect(text()).toBe("oneabcx\ntwo");
             expect(pane.viewState.selections).toMatchObject([{ active: { line: 0, character: 7 } }]);
             expect(provide.mock.calls[0][1].isCancellationRequested).toBe(true);
+            expect(apply.mock.calls.map(([, label]) => label)).toEqual(["paste"]);
+            expect(document.getDecorationRange(id)).toBeNull();
 
             const late = list(UPPER);
             answer(late);
@@ -239,6 +251,36 @@ describe("CopyPasteController", () => {
             expect(late.dispose).toHaveBeenCalledOnce();
             expect(applyEdit).not.toHaveBeenCalled();
             expect(text()).toBe("oneabcx\ntwo");
+        });
+
+        it("an edit elsewhere gives up on them too, the cursor staying", async () => {
+            deferredProvider();
+            pane.paste("abc", false);
+            pane.viewState.document.applyEdits([{ range: createRange(1, 3, 1, 3), text: "!" }]);
+            await settle(0);
+            expect(text()).toBe("oneabc\ntwo!");
+        });
+
+        it("an edit given up on is not resolved, and a late resolve is not applied", async () => {
+            const provided = Promise.withResolvers<IDocumentPasteEditList | null>();
+            const resolved = Promise.withResolvers<DocumentPasteEdit>();
+            const resolveDocumentPasteEdit = vi.fn(() => resolved.promise);
+            register(() => provided.promise, { resolveDocumentPasteEdit });
+            pane.paste("abc", false);
+            pane.pushUndo(pane.viewState.type("x"));
+            await settle(0);
+            provided.resolve(list(UPPER));
+            await settle(0);
+            expect(resolveDocumentPasteEdit).not.toHaveBeenCalled();
+
+            pane.paste("abc", false);
+            await settle(0);
+            expect(resolveDocumentPasteEdit).toHaveBeenCalledOnce();
+            pane.pushUndo(pane.viewState.type("y"));
+            await settle(0);
+            resolved.resolve(UPPER);
+            await settle(0);
+            expect(applyEdit).not.toHaveBeenCalled();
         });
 
         it("moving the cursor gives up on them; the cursor stays where it went", async () => {
@@ -297,6 +339,17 @@ describe("CopyPasteController", () => {
             answer(null);
             await settle(0);
             expect(text()).toBe("one12\ntwo");
+        });
+
+        it("the earlier paste leaves the caret after itself, as an ordinary one does", () => {
+            deferredProvider();
+            pane.viewState.selections = [createSelection(0, 0, 0, 3)];
+            pane.paste("1", false);
+            pane.paste("2", false);
+            expect(text()).toBe("1\ntwo");
+            expect(pane.viewState.selections).toMatchObject([
+                { anchor: { line: 0, character: 1 }, active: { line: 0, character: 1 } },
+            ]);
         });
 
         it("a paste whose edit failed to apply does not forget the next one", async () => {

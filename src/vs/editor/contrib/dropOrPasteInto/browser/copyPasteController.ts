@@ -1,3 +1,4 @@
+import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { CancellationTokenSource } from "../../../../base/common/cancellation.ts";
 import { matchesMimeType } from "../../../../base/common/dataTransfer.ts";
 import { onUnexpectedError } from "../../../../base/common/errors.ts";
@@ -92,19 +93,14 @@ export class CopyPasteController extends Disposable {
         this.current?.pastePlainText();
         const { editor, options } = this;
         if (editor.readOnly || !options.isEnabled()) return;
-        const candidates = options.providers.ordered(editor);
-        if (candidates.length === 0) return;
         const dataTransfer = createDataTransfer(event.text);
         const mimeTypes = dataTransfer.map(([mimeType]) => mimeType);
-        const providers = candidates.filter((provider) =>
-            provider.pasteMimeTypes.some((pattern) => matchesMimeType(pattern, mimeTypes)),
-        );
+        const providers = options.providers
+            .ordered(editor)
+            .filter((provider) => provider.pasteMimeTypes.some((pattern) => matchesMimeType(pattern, mimeTypes)));
         if (providers.length === 0) return;
         event.setHandled();
-        // Not kept past its end: it holds the text.
-        this.current = new PasteOperation(editor, options, event, providers, dataTransfer, () => {
-            this.current = null;
-        });
+        this.current = new PasteOperation(editor, options, event, providers, dataTransfer);
         void this.current.run();
     }
 }
@@ -125,13 +121,13 @@ class PasteOperation {
         private readonly event: IWillPasteEvent,
         private readonly providers: readonly DocumentPasteEditProvider[],
         private readonly dataTransfer: DataTransferEntries,
-        private readonly onEnd: () => void,
     ) {
         const { document, selections } = editor.viewState;
         this.selections = selections;
         this.versionId = document.versionId;
         this.ranges = selections.map(selectionToRange);
         const ids = document.deltaDecorations(
+            // Stryker disable next-line ArrayDeclaration: deltaDecorations ignores an id it does not hold
             [],
             this.ranges.map((range) => ({ range, options: PASTE_TARGET })),
         );
@@ -230,13 +226,10 @@ class PasteOperation {
     /** The carets have left: they stay with their text, and the paste goes where it was asked for. */
     private pasteAtTargets(): void {
         const { document } = this.editor.viewState;
-        const ranges = this.targets.flatMap(({ id, replacedText }): IRange[] => {
-            const range = document.getDecorationRange(id);
-            if (range === null) return [];
+        const ranges = this.targets.map(({ id, replacedText }): IRange => {
+            const range = assertReturnsDefined(document.getDecorationRange(id));
             // A selection already typed over is not there to be replaced.
-            return document.getTextInRange(range) === replacedText
-                ? [range]
-                : [{ start: range.start, end: range.start }];
+            return document.getTextInRange(range) === replacedText ? range : { start: range.start, end: range.start };
         });
         this.finish();
         const { text, pasteOnNewLine } = this.event;
@@ -244,9 +237,6 @@ class PasteOperation {
     }
 
     private finish(): void {
-        // An edit that could not be applied: the next paste may be pending by now.
-        if (this.isOver()) return;
-        this.onEnd();
         this.store.dispose();
         this.cancellation.cancel();
         this.editor.viewState.document.deltaDecorations(

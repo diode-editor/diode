@@ -1090,11 +1090,11 @@ export function serializeCodeLensCommand(raw: unknown): IWireCodeLensCommand | n
  * worse than a plain one.
  */
 export function serializeDocumentPasteEditContent(
-    raw: Partial<vscode.DocumentPasteEdit> | null | undefined,
+    raw: Partial<vscode.DocumentPasteEdit>,
 ): IWireDocumentPasteEditContent | null {
-    const insertText: unknown = raw?.insertText;
+    const insertText: unknown = raw.insertText;
     if (typeof insertText !== "string" && !(insertText instanceof SnippetString)) return null;
-    const additionalEdit: unknown = raw?.additionalEdit;
+    const additionalEdit: unknown = raw.additionalEdit;
     const operations = additionalEdit instanceof WorkspaceEdit ? serializeWorkspaceEdit(additionalEdit) : undefined;
     if (operations === null) return null;
     return {
@@ -1108,16 +1108,17 @@ export function serializeDocumentPasteEdits(
     raw: readonly (Partial<vscode.DocumentPasteEdit> | null | undefined)[],
 ): IWireDocumentPasteEdit[] {
     return raw.flatMap((edit, index) => {
+        if (edit === null || edit === undefined) return [];
         const content = serializeDocumentPasteEditContent(edit);
         if (content === null) return [];
-        const title: unknown = edit?.title;
+        const title: unknown = edit.title;
         return {
             ...content,
             index,
             ...(typeof title === "string" ? { title } : {}),
             // Upstream `edit.kind ? … : new HierarchicalKind('')`.
-            kind: edit?.kind?.value ?? "",
-            yieldTo: edit?.yieldTo?.map((kind) => kind.value) ?? [],
+            kind: edit.kind?.value ?? "",
+            yieldTo: edit.yieldTo?.map((kind) => kind.value) ?? [],
         };
     });
 }

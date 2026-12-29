@@ -113,22 +113,26 @@ describe("LanguagesNamespace — languages.provideDocumentPasteEdits", () => {
         additional.insert(Uri.parse("file:///proj/b.txt") as never, new Range(0, 0, 0, 0).start as never, "x");
         full.additionalEdit = additional as unknown as vscode.WorkspaceEdit;
         full.yieldTo = [KIND];
-        const bare = { insertText: "y" };
+        const bare = { insertText: "y", title: 7 };
+        const broken = edit("half");
+        const nowhere = new WorkspaceEdit();
+        nowhere.replace(Uri.parse("file:///proj/b.txt") as never, { start: null } as never, "x");
+        broken.additionalEdit = nowhere as unknown as vscode.WorkspaceEdit;
         languages.registerDocumentPasteEditProvider(
             "plaintext",
-            { provideDocumentPasteEdits: () => [null, { insertText: 7 }, full, bare] as never },
+            { provideDocumentPasteEdits: () => [null, undefined, { insertText: 7 }, broken, full, bare] as never },
             PLAIN,
         );
         expect((await provide())?.edits).toEqual([
             {
-                index: 2,
+                index: 4,
                 title: "Upper",
                 kind: "upper",
                 yieldTo: ["upper"],
                 insertText: { snippet: "${1:x}" },
                 additionalEdit: [expect.objectContaining({ resource: "file:///proj/b.txt" })],
             },
-            { index: 3, kind: "", yieldTo: [], insertText: "y" },
+            { index: 5, kind: "", yieldTo: [], insertText: "y" },
         ]);
     });
 

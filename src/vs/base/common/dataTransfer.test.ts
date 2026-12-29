@@ -16,6 +16,7 @@ describe("matchesMimeType", () => {
         ["*/*", [], false],
         ["text", ["text/plain"], false],
         ["/text/*", ["/text/plain"], false],
+        ["x/text/*", ["text/plain"], false],
         ["text/*x", ["text/plain"], false],
     ])("%s in %j — %s", (pattern, mimeTypes, expected) => {
         expect(matchesMimeType(pattern, mimeTypes)).toBe(expected);
