@@ -38,7 +38,8 @@ export interface IShellIntegrationInjectionFailure {
 
 export interface IShellIntegrationLaunchConfig {
     readonly executable: string | undefined;
-    readonly args: readonly string[] | undefined;
+    /** A string (a Windows command line) is one argument here, an empty one — none (upstream's `isString` branches). */
+    readonly args: readonly string[] | string | undefined;
     /** A task terminal: upstream `isFeatureTerminal`. */
     readonly isFeatureTerminal?: boolean;
 }
@@ -114,7 +115,8 @@ export function getShellIntegrationInjection(
     if (launch.executable === undefined || launch.executable === "") return { type: "failure", reason: "noExecutable" };
     if (launch.isFeatureTerminal === true) return { type: "failure", reason: "featureTerminal" };
 
-    const originalArgs = launch.args ?? [];
+    const originalArgs =
+        typeof launch.args === "string" ? [launch.args].filter((arg) => arg !== "") : (launch.args ?? []);
     const isDefaultArgs = originalArgs.length === 0;
     const isLoginArgs = areZshBashFishLoginArgs(originalArgs);
     const envMixin: Record<string, string> = { VSCODE_INJECTION: "1" };

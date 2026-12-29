@@ -67,6 +67,47 @@ describe("TerminalService — waitOnExit", () => {
         h.service.dispose();
     });
 
+    it("string arguments reach the session and the exit message as they are", () => {
+        const h = buildHarness();
+        h.service.createInstance({ shellPath: "cmd.exe", shellArgs: "/c  exit 3", waitOnExit: true });
+        expect(h.factoryCalls[0].args).toBe("/c  exit 3");
+        h.sessions[0].emitExit(3);
+        expect(h.sessions[0].printed).toStrictEqual([
+            `\r\n${INVERSE} The terminal process "cmd.exe /c  exit 3" terminated with exit code: 3. \x1b[0m\n\r`,
+        ]);
+        h.service.dispose();
+    });
+
+    it("a failed launch: no exit code, reported before the instance is removed", () => {
+        const h = buildHarness();
+        h.service.onDidFailLaunch((message) => h.events.push(message));
+        h.service.createInstance({ name: "t" });
+        h.sessions[0].launchError = "no such pty";
+        h.sessions[0].emitExit(1);
+        expect(h.events).toStrictEqual([
+            "exit:1:undefined",
+            "The terminal process failed to launch: no such pty.",
+            "dispose:1:process",
+        ]);
+        h.service.dispose();
+    });
+
+    it("a failed launch with waitOnExit: the reason is printed, a text too, a function of the code is not asked", () => {
+        const h = buildHarness();
+        h.service.onDidFailLaunch((message) => h.events.push(message));
+        const failure = `\r\n${INVERSE} The terminal process failed to launch: no such pty. \x1b[0m\n\r`;
+        h.service.createInstance({ waitOnExit: "press any key" });
+        h.service.createInstance({ waitOnExit: (code) => `exited ${String(code)}` });
+        for (const session of h.sessions) {
+            session.launchError = "no such pty";
+            session.emitExit(1);
+        }
+        expect(h.sessions[0].printed).toStrictEqual([failure, `${INVERSE} press any key \x1b[0m\n\r`]);
+        expect(h.sessions[1].printed).toStrictEqual([failure]);
+        expect(h.events).toStrictEqual(["exit:1:undefined", "exit:2:undefined"]);
+        h.service.dispose();
+    });
+
     it("code 0 — no exit code message; a function gets the exit code", () => {
         const h = buildHarness();
         h.service.createInstance({ waitOnExit: (code) => `exited ${String(code)}` });

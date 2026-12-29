@@ -12,6 +12,8 @@ export type { FakeCellOptions } from "@tuidom/testing/FakeTerminalSurface";
  */
 export class FakeTerminalSurface extends EngineFakeTerminalSurface {
     public pid: number | undefined;
+    /** Set by the test before {@link emitExit}: the launch failed. */
+    public launchError: string | undefined;
     public readonly relaunches: ITerminalRelaunchOptions[] = [];
     public readonly printed: string[] = [];
     /** `undefined` — never set. */

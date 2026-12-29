@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 338 |
+| test | 339 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2076,7 +2076,7 @@ Proposed API or a false hit: class X when real.
 | `TerminalOptions.location` | ok |  | 0 | 0 |  |
 | `TerminalOptions.message` | ok |  | 0 | 0 |  |
 | `TerminalOptions.name` | ok |  | 0 | 0 |  |
-| `TerminalOptions.shellArgs` | ok |  | 0 | 0 |  |
+| `TerminalOptions.shellArgs` | ok | yes | 0 | 0 |  |
 | `TerminalOptions.shellIntegrationNonce` | ok |  | 0 | 0 |  |
 | `TerminalOptions.shellPath` | ok |  | 0 | 0 |  |
 | `TerminalOptions.strictEnv` | ok |  | 0 | 0 |  |

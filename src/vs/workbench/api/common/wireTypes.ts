@@ -947,7 +947,6 @@ export interface IWireOutputChannel {
 
 export type IWireTerminalRef = { readonly id: number } | { readonly extHostId: number };
 
-/** String `shellArgs` (Windows form) never reach here — the subprocess splits them on spaces. */
 export interface IWireTerminalCreate {
     readonly extHostId: number;
     /**
@@ -957,7 +956,8 @@ export interface IWireTerminalCreate {
     readonly pty?: true;
     readonly name?: string;
     readonly shellPath?: string;
-    readonly shellArgs?: readonly string[];
+    /** A string is a Windows command line, passed on as is; the launch fails with it elsewhere. */
+    readonly shellArgs?: readonly string[] | string;
     readonly cwd?: string;
     /** `null` removes the variable from the shell environment (`TerminalOptions.env` semantics). */
     readonly env?: Readonly<Record<string, string | null>>;
@@ -1003,7 +1003,7 @@ export interface IWireTerminalSendText {
 export interface IWireTerminalLaunch {
     readonly name?: string;
     readonly shellPath?: string;
-    readonly shellArgs?: readonly string[];
+    readonly shellArgs?: readonly string[] | string;
     readonly cwd?: string;
     readonly env?: Readonly<Record<string, string | null>>;
     readonly hideFromUser?: boolean;
@@ -1189,6 +1189,10 @@ export function parseWireStringRecord(raw: unknown): Record<string, string | nul
 
 export function parseWireStringArray(raw: unknown): string[] | undefined {
     return Array.isArray(raw) ? raw.filter((a): a is string => typeof a === "string") : undefined;
+}
+
+export function parseWireShellArgs(raw: unknown): string[] | string | undefined {
+    return typeof raw === "string" ? raw : parseWireStringArray(raw);
 }
 
 /** `severity` is `vscode.DiagnosticSeverity` (0=Error…3=Hint); the sink's consumer maps it to `MarkerSeverity`. */

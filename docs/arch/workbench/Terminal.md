@@ -390,6 +390,17 @@ xterm.js `InputHandler.kittyKeyboard*`: свой стек у main и alt (до 1
 флаги сброшены. Выйдет стабильная 6.1 с флагами в публичном API — перейти на `vtExtensions.kittyKeyboard`.
 Нет `TabFocus`-режима и Alt+F4 на Windows.
 
+## Процесс не запустился
+
+Как `ITerminalLaunchError` эталона: node-pty бросил при запуске (например, `shellArgs` строкой на Linux/macOS —
+`args as a string is not supported on unix.`) — `EmbeddedTerminalSession` не роняет создание терминала, а держит причину в
+`launchError`, без `pid`, и сообщает обычный выход позже, когда владелец уже подписан. `TerminalService` видит
+`launchError`: `exitCode` — `undefined`, текст — `The terminal process failed to launch: <причина>.`. Терминал без
+`waitOnExit` закрывается (`exitStatus` — `{ code: undefined, reason: Process }`), а текст показывает уведомлением
+`TerminalLaunchFailureContribution` (событие `onDidFailLaunch`, кнопка Open Help); с `waitOnExit` текст печатается в
+сам терминал. Строка `shellArgs` нигде не делится: на Windows это командная строка conpty. Одиночный `-l`/`--login`
+строкой при включённой shell integration запускается — инъекция подставляет свой массив (так и у эталона).
+
 ## Терминал задачи
 
 Как `TerminalInstance` эталона: `waitOnExit` (процесс вышел — инстанс остаётся, сообщение о коде и текст

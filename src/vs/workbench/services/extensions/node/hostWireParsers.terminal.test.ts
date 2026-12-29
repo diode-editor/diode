@@ -76,13 +76,20 @@ describe("parseWireTerminalCreate", () => {
                 name: "",
                 shellPath: "",
                 cwd: "",
-                shellArgs: "a b",
+                shellArgs: 5,
                 env: "A=1",
                 strictEnv: "yes",
                 hideFromUser: 1,
                 message: 5,
             }),
         ).toStrictEqual({ extHostId: 1 });
+    });
+
+    it("[api:TerminalOptions.shellArgs] a string is a command line, taken verbatim", () => {
+        expect(parseWireTerminalCreate({ extHostId: 1, shellArgs: "-c 'echo a  b'" })).toStrictEqual({
+            extHostId: 1,
+            shellArgs: "-c 'echo a  b'",
+        });
     });
 });
 

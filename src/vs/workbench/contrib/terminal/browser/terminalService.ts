@@ -46,7 +46,7 @@ export type TerminalExitReason = "process" | "user" | "extension";
 /** What an extension sees as `Terminal.creationOptions` of a foreign terminal. */
 export interface ITerminalLaunchInfo {
     readonly shellPath: string;
-    readonly shellArgs: readonly string[] | undefined;
+    readonly shellArgs: readonly string[] | string | undefined;
     readonly cwd: string;
     readonly env: Readonly<Record<string, string | null>> | undefined;
     readonly hideFromUser: boolean;
@@ -81,7 +81,7 @@ export interface ITerminalInstance extends ITerminalAppearance {
     /** `undefined` if there is no process on our side. */
     readonly processId: number | undefined;
     readonly launch: ITerminalLaunchInfo;
-    /** `undefined` while the shell is alive or if the instance was closed by something other than exit. */
+    /** `undefined` while the shell is alive, if it failed to launch or the instance was closed by something else. */
     readonly exitCode: number | undefined;
     readonly exitReason: TerminalExitReason | undefined;
     /** Upstream `shellType`, guessed from the shell executable at (re)launch; `undefined` — unknown or a pty. */
@@ -99,7 +99,8 @@ export interface IDisposedTerminalInstance extends ITerminalInstance {
 export interface ITerminalCreateOptions extends ITerminalAppearance {
     readonly name?: string;
     readonly shellPath?: string;
-    readonly shellArgs?: readonly string[];
+    /** A string is a Windows command line; elsewhere the terminal fails to launch with it, as upstream. */
+    readonly shellArgs?: readonly string[] | string;
     readonly cwd?: string;
     /** `null` removes the variable from the inherited environment. */
     readonly env?: Readonly<Record<string, string | null>>;
@@ -194,6 +195,7 @@ export class TerminalService extends Disposable implements IContextKeyContributo
     private readonly onDidCreateInstanceEmitter = this.register(new Emitter<ITerminalInstance>());
     private readonly onDidDisposeInstanceEmitter = this.register(new Emitter<IDisposedTerminalInstance>());
     private readonly onDidExitInstanceEmitter = this.register(new Emitter<ITerminalInstance>());
+    private readonly onDidFailLaunchEmitter = this.register(new Emitter<string>());
     private readonly onDidChangeInstanceTitleEmitter = this.register(new Emitter<ITerminalInstance>());
     private readonly onDidInteractWithInstanceEmitter = this.register(new Emitter<ITerminalInstance>());
 
@@ -537,6 +539,12 @@ export class TerminalService extends Disposable implements IContextKeyContributo
      */
     public readonly onDidExitInstance = this.onDidExitInstanceEmitter.event;
 
+    /**
+     * The message of a terminal whose process failed to launch, before the instance is removed. A waiting one
+     * (`waitOnExit`) prints the message instead.
+     */
+    public readonly onDidFailLaunch = this.onDidFailLaunchEmitter.event;
+
     public readonly onDidChangeInstanceTitle = this.onDidChangeInstanceTitleEmitter.event;
 
     /**
@@ -583,15 +591,23 @@ export class TerminalService extends Disposable implements IContextKeyContributo
     }
 
     private handleProcessExit(instance: TerminalInstanceRecord, code: number): void {
-        instance.exitCode = code;
+        const { launchError } = instance.session;
+        const exitCode = launchError === undefined ? code : undefined;
+        instance.exitCode = exitCode;
         this.onDidExitInstanceEmitter.fire(instance);
         const { waitOnExit } = instance;
+        const launchFailure =
+            launchError === undefined ? undefined : `The terminal process failed to launch: ${launchError}.`;
         if (waitOnExit === undefined || waitOnExit === false) {
+            if (launchFailure !== undefined) this.onDidFailLaunchEmitter.fire(launchFailure);
             this.removeInstance(instance, "process");
             return;
         }
-        if (code !== 0) instance.session.printMessage(formatMessageForTerminal(exitMessage(instance, code)));
-        const message = typeof waitOnExit === "function" ? waitOnExit(code) : waitOnExit;
+        if (code !== 0) {
+            instance.session.printMessage(formatMessageForTerminal(launchFailure ?? exitMessage(instance, code)));
+        }
+        // Upstream: a function speaks about the exit code, so it has nothing to say without one.
+        const message = typeof waitOnExit === "function" ? exitCode !== undefined && waitOnExit(exitCode) : waitOnExit;
         if (typeof message === "string") {
             instance.session.printMessage(formatMessageForTerminal(message, { excludeLeadingNewLine: true }));
         }
@@ -722,7 +738,9 @@ function sessionOptions(
             ? { shellIntegrationNonce: options.shellIntegrationNonce }
             : {}),
         ...(options.shellPath !== undefined ? { shell: options.shellPath } : {}),
-        ...(options.shellArgs !== undefined ? { args: [...options.shellArgs] } : {}),
+        ...(options.shellArgs !== undefined
+            ? { args: typeof options.shellArgs === "string" ? options.shellArgs : [...options.shellArgs] }
+            : {}),
         ...(options.env !== undefined ? { env: { ...options.env } } : {}),
         ...(options.strictEnv === true ? { strictEnv: true } : {}),
         ...(options.message !== undefined ? { message: options.message } : {}),
@@ -751,6 +769,7 @@ function launchInfo(
 /** Like upstream `parseExitResult`; an extension pty has no command line. */
 function exitMessage(instance: TerminalInstanceRecord, code: number): string {
     if (instance.external) return `The terminal process terminated with exit code: ${code}.`;
-    const args = (instance.launch.shellArgs ?? []).map((a) => ` '${a}'`).join();
+    const { shellArgs = [] } = instance.launch;
+    const args = typeof shellArgs === "string" ? ` ${shellArgs}` : shellArgs.map((a) => ` '${a}'`).join();
     return `The terminal process "${instance.launch.shellPath}${args}" terminated with exit code: ${code}.`;
 }
