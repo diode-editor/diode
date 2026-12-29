@@ -13,6 +13,7 @@ import type {
     TypeDefinitionProvider,
 } from "../languages/iDefinitionSource.ts";
 import type { DocumentHighlightProvider } from "../languages/iDocumentHighlightSource.ts";
+import type { DocumentPasteEditProvider } from "../languages/iDocumentPasteEditSource.ts";
 import type { DocumentSymbolProvider } from "../languages/iDocumentSymbolSource.ts";
 import type { EvaluatableExpressionProvider } from "../languages/iEvaluatableExpressionSource.ts";
 import type { FoldingRangeProvider } from "../languages/iFoldingSource.ts";
@@ -69,6 +70,7 @@ export interface ILanguageFeaturesService {
     readonly inlineValuesProvider: LanguageFeatureRegistry<InlineValuesProvider>;
     readonly callHierarchyProvider: LanguageFeatureRegistry<CallHierarchyProvider>;
     readonly typeHierarchyProvider: LanguageFeatureRegistry<TypeHierarchyProvider>;
+    readonly documentPasteEditProvider: LanguageFeatureRegistry<DocumentPasteEditProvider>;
 }
 
 // Stryker disable next-line StringLiteral: token() returns a new Token and dependencies resolve by its reference; the string is only a debug label

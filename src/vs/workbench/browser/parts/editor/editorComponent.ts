@@ -14,6 +14,7 @@ import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
 import { getMapForWordSeparators } from "../../../../editor/common/core/wordCharacterClassifier.ts";
 import { USUAL_WORD_SEPARATORS } from "../../../../editor/common/core/wordHelper.ts";
+import type { IWillPasteEvent } from "../../../../editor/common/iWillPasteEvent.ts";
 import { LanguageFeatureRegistry } from "../../../../editor/common/languageFeatureRegistry.ts";
 import type { ITokenizationSupport } from "../../../../editor/common/languages.ts";
 import { PlainTextTokenizer } from "../../../../editor/common/languages/builtin/plainTextTokenizer.ts";
@@ -208,6 +209,7 @@ export class EditorComponent extends Component {
     private readonly onWillTypeEmitter = new Emitter<string>();
     private readonly onDidTypeEmitter = new Emitter<string>();
     private readonly onDidTypeNewLineEmitter = new Emitter<void>();
+    private readonly onWillPasteEmitter = new Emitter<IWillPasteEvent>();
     /** `wordWrap` is a plain field of the view state: turning wrap on or off moves the rows without a scroll. */
     private readonly onDidChangeWrappingEmitter = new Emitter<void>();
 
@@ -235,6 +237,7 @@ export class EditorComponent extends Component {
     public readonly onWillType = this.onWillTypeEmitter.event;
     public readonly onDidType = this.onDidTypeEmitter.event;
     public readonly onDidTypeNewLine = this.onDidTypeNewLineEmitter.event;
+    public readonly onWillPaste = this.onWillPasteEmitter.event;
 
     /** Who takes typed keys before the editor does ({@link EditorElement.typeDelegate}). */
     public set typeDelegate(delegate: TypeDelegate | null) {
@@ -250,6 +253,9 @@ export class EditorComponent extends Component {
         });
         this.editor.onDidTypeNewLine(() => {
             this.onDidTypeNewLineEmitter.fire();
+        });
+        this.editor.onWillPaste((event) => {
+            this.onWillPasteEmitter.fire(event);
         });
     }
 
@@ -638,6 +644,10 @@ export class EditorComponent extends Component {
 
     public typeText(text: string): void {
         this.editor.typeText(text);
+    }
+
+    public paste(text: string, pasteOnNewLine: boolean): void {
+        this.editor.paste(text, pasteOnNewLine);
     }
 
     /** `typing`: deleting a character, which leaves the step open as typing does. */

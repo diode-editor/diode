@@ -106,6 +106,6 @@ export const clipboardPasteAction: CommandAction = {
         const pasteOnNewLine =
             (inMemoryClipboardMetadata.get(text)?.isFromEmptySelection ?? false) &&
             isEmptySelectionClipboardEnabled(accessor);
-        editor.pushUndo(editor.viewState.pasteText(text, pasteOnNewLine));
+        editor.paste(text, pasteOnNewLine);
     },
 };

@@ -10,11 +10,11 @@ import { createEditorPane, type TextEditorPane } from "../../../../../TestUtils/
 import { Uri } from "../../../../base/common/uri.ts";
 import { createRange } from "../../../../editor/common/core/iRange.ts";
 import { createTextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import type { BulkEdit, BulkEditOperation } from "../../../../editor/common/languages/workspaceEdit.ts";
 import { TrashService } from "../../../../platform/files/node/trashService.ts";
 import { type IUndoRefusal, UndoRedoService } from "../../../../platform/undoRedo/common/undoRedoService.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import type { TextFileModelService } from "../../../services/textfile/common/textFileModelService.ts";
-import type { BulkEdit, BulkEditOperation } from "../common/workspaceEdit.ts";
 
 import { BulkEditBuffers } from "./bulkEditBuffers.ts";
 import { WorkspaceEditService } from "./workspaceEditService.ts";

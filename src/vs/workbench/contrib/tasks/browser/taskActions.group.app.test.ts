@@ -19,7 +19,8 @@ describe.skipIf(process.platform === "win32")("Run Build Task in the workbench",
     let h: IAppHarness;
 
     async function boot(...tasks: Record<string, unknown>[]): Promise<void> {
-        ws = createTempWorkspace({ prefix: "diode-build-task-", files: { ".diode/tasks.json": tasksJsonOf(tasks) } });
+        const files = { ".diode/tasks.json": tasksJsonOf(tasks, 4) };
+        ws = createTempWorkspace({ prefix: "diode-build-task-", files });
         h = createAppTestHarness({
             workspaceFolder: ws.dir,
             size: new Size(120, 30),
@@ -67,6 +68,47 @@ describe.skipIf(process.platform === "win32")("Run Build Task in the workbench",
         });
         expect(screen()).toMatch(/debug-build[^]*release-build/u);
         expect(screen()).not.toContain("unrelated");
+    });
+
+    it("no build tasks: the row leads to Configure Default Build Task; its choice then runs without the picker", async () => {
+        await boot({ label: "docs", command: "echo built" }, { label: "lint", command: "x" });
+        const waitForScreen = async (text: string): Promise<void> => {
+            await vi.waitFor(() => {
+                expect(screen()).toContain(text);
+            });
+        };
+        h.testApp.sendKey("Ctrl+K");
+        h.testApp.sendKey("Alt+B");
+        await waitForScreen("No build task to run found. Configure Build Task...");
+        h.testApp.sendKey("Enter");
+        await waitForScreen("Select the task to be used as the default build task");
+        h.testApp.sendKey("Enter");
+        await waitForScreen('"isDefault": true');
+        expect(screen()).toContain("tasks.json");
+
+        h.testApp.sendKey("Ctrl+K");
+        h.testApp.sendKey("Alt+B");
+        await vi.waitFor(
+            () => {
+                expect(screen()).toContain("Executing task: echo built");
+            },
+            { timeout: 5000 },
+        );
+        expect(screen()).not.toContain("Select the build task to run");
+    });
+
+    it("Configure Default Build Task in a long tasks.json: the whole entry of the chosen task is on the screen", async () => {
+        const labels = Array.from({ length: 20 }, (_, i) => `task-${String(i + 10)}`);
+        await boot(...labels.map((label) => ({ label, type: "shell", command: `echo ${label}` })));
+        void h.commands.execute("workbench.action.tasks.configureDefaultBuildTask");
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Select the task to be used as the default build task");
+        });
+        for (let i = 0; i < 14; i++) h.testApp.sendKey("ArrowDown");
+        h.testApp.sendKey("Enter");
+        await vi.waitFor(() => {
+            expect(screen()).toMatch(/"label": "task-24"[^]*"isDefault": true/u);
+        });
     });
 
     it("a build watched by $tsc-watch: Building... during a cycle, a click shows the task's terminal", async () => {

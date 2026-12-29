@@ -43,6 +43,7 @@ export const OWNED_MEMBERS = {
         "registerCallHierarchyProvider",
         "registerTypeHierarchyProvider",
         "registerDocumentHighlightProvider",
+        "registerDocumentPasteEditProvider",
         "registerDocumentRangeFormattingEditProvider",
         "registerDocumentRangeSemanticTokensProvider",
         "registerDocumentSemanticTokensProvider",

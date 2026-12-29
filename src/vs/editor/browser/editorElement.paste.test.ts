@@ -28,6 +28,13 @@ describe("EditorElement — bracketed paste", () => {
         expect(editor.viewState.document.getText()).toBe("aX\nYb");
     });
 
+    it("a whole line goes in at the cursor too: only the command pastes above the line", () => {
+        const { editor } = createEditor("ab");
+        editor.viewState.selections = [createCursorSelection(0, 1)];
+        editor.dispatchEvent(new TUIPasteEvent("X\n"));
+        expect(editor.viewState.document.getText()).toBe("aX\nb");
+    });
+
     it("a pasted block is a single undo step", () => {
         const { editor } = createEditor("");
         editor.viewState.selections = [createCursorSelection(0, 0)];

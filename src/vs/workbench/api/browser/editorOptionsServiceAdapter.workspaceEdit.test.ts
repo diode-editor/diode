@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Uri } from "../../../base/common/uri.ts";
+import type { BulkEdit } from "../../../editor/common/languages/workspaceEdit.ts";
 import type { IBulkEditService } from "../../contrib/bulkEdit/common/iBulkEditService.ts";
-import type { BulkEdit } from "../../contrib/bulkEdit/common/workspaceEdit.ts";
 import type { IEditorGroupsService } from "../../services/editor/common/editorGroupsService.ts";
 import type { IEditorService } from "../../services/editor/common/editorService.ts";
 import type { IWireWorkspaceEditOp } from "../common/wireTypes.ts";

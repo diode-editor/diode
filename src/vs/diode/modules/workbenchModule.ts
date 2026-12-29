@@ -221,6 +221,10 @@ import {
     VscodeDiffCommandContributionDIToken,
 } from "../../workbench/contrib/diff/browser/vscodeDiffCommandContribution.ts";
 import {
+    CopyPasteService,
+    CopyPasteServiceDIToken,
+} from "../../workbench/contrib/dropOrPasteInto/browser/copyPasteService.ts";
+import {
     AutoRevealContribution,
     AutoRevealContributionDIToken,
 } from "../../workbench/contrib/files/browser/autoRevealContribution.ts";
@@ -797,6 +801,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(HoverComponentDIToken, HoverComponent);
     container.bind(HoverServiceDIToken, HoverService);
     container.bind(LinkedEditingServiceDIToken, LinkedEditingService);
+    container.bind(CopyPasteServiceDIToken, CopyPasteService);
     container.bind(SnippetServiceDIToken, SnippetService);
     container.bind(SnippetsServiceDIToken, SnippetsService);
     container.bind(SnippetCodeActionsDIToken, SnippetCodeActions);

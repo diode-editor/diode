@@ -158,6 +158,10 @@ import type {
     IWireDocumentLanguage,
     IWireDocumentLinkList,
     IWireDocumentLinksParams,
+    IWireDocumentPasteEditAddress,
+    IWireDocumentPasteEditContent,
+    IWireDocumentPasteEditList,
+    IWireDocumentPasteEditsParams,
     IWireDocumentSemanticTokensParams,
     IWireDocumentStateChanged,
     IWireDocumentSymbolParams,
@@ -236,6 +240,7 @@ import type {
     IWireRegisterCommandParams,
     IWireReleaseCallHierarchy,
     IWireReleaseCodeLenses,
+    IWireReleaseDocumentPasteEdits,
     IWireReleaseInlayHints,
     IWireReleaseSemanticTokens,
     IWireReleaseTypeHierarchy,
@@ -388,6 +393,14 @@ export interface IHostToSubprocess {
         readonly "languages.provideInlayHints": readonly [IWireInlayHintsParams, IWireInlayHintList | null];
         readonly "languages.resolveInlayHint": readonly [IWireInlayHintAddress, IWireInlayHintDetails | null];
         readonly "languages.executeInlayHintCommand": readonly [IWireInlayHintPartAddress, undefined];
+        readonly "languages.provideDocumentPasteEdits": readonly [
+            IWireDocumentPasteEditsParams,
+            IWireDocumentPasteEditList | null,
+        ];
+        readonly "languages.resolveDocumentPasteEdit": readonly [
+            IWireDocumentPasteEditAddress,
+            IWireDocumentPasteEditContent | null,
+        ];
         readonly "languages.provideInlineValues": readonly [IWireInlineValuesParams, InlineValue[] | null];
         readonly "languages.prepareCallHierarchy": readonly [
             IWirePrepareCallHierarchyParams,
@@ -501,6 +514,7 @@ export interface IHostToSubprocess {
         /** Upstream `$freeInlineCompletionsList`: the core no longer holds the answer. */
         readonly "languages.releaseInlineCompletions": { readonly cacheId: number };
         readonly "languages.releaseInlayHints": IWireReleaseInlayHints;
+        readonly "languages.releaseDocumentPasteEdits": IWireReleaseDocumentPasteEdits;
         /** Other owners' MarkerService markers: a mirror for `languages.getDiagnostics`. */
         readonly "diagnostics.markersChanged": IWireMarkersChanged;
         /** Upstream `$clearCache`: stops the walk and frees the index. */

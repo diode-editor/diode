@@ -1155,20 +1155,16 @@
       "note": "webview"
     },
     "DataTransfer": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DataTransfer.forEach": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DataTransfer.get": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DataTransfer.set": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DataTransferFile.data": {
       "class": "ok"
@@ -1180,20 +1176,17 @@
       "class": "ok"
     },
     "DataTransferItem": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DataTransferItem.asFile": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok",
+      "note": "always undefined: a terminal pastes text only"
     },
     "DataTransferItem.asString": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DataTransferItem.value": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DebugAdapter.handleMessage": {
       "class": "ok"
@@ -1678,72 +1671,60 @@
       "class": "ok"
     },
     "DocumentPasteEdit": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEdit.additionalEdit": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEdit.insertText": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEdit.kind": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEdit.title": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEdit.yieldTo": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEditContext.only": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok",
+      "note": "always undefined: there is no Paste As"
     },
     "DocumentPasteEditContext.triggerKind": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEditProvider.prepareDocumentPaste": {
       "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "note": "never called on copy"
     },
     "DocumentPasteEditProvider.provideDocumentPasteEdits": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteEditProvider.resolveDocumentPasteEdit": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteProviderMetadata.copyMimeTypes": {
       "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "note": "a copy asks no provider"
     },
     "DocumentPasteProviderMetadata.pasteMimeTypes": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteProviderMetadata.providedPasteEditKinds": {
       "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "note": "accepted, unused: there is no Paste As"
     },
     "DocumentPasteTriggerKind": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteTriggerKind.Automatic": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "DocumentPasteTriggerKind.PasteAs": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok",
+      "note": "declared, never sent: there is no Paste As"
     },
     "DocumentRangeFormattingEditProvider.provideDocumentRangeFormattingEdits": {
       "class": "ok"

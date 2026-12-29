@@ -32,6 +32,7 @@ import type {
     WireInlineCompletionCommandId,
 } from "../common/wireTypes.ts";
 
+import { toWorkspaceEdit } from "./editorOptionsServiceAdapter.ts";
 import { LanguageFeaturesAdapter } from "./languageFeaturesAdapter.ts";
 
 const TS = { uri: Uri.file("/w/a.ts"), languageId: "typescript" };
@@ -53,6 +54,8 @@ function makeBridge(): IExtensionLanguageFeaturesBridge & {
     fireInlayHints(handle: number): void;
     fireCodeLenses(handle: number): void;
     resolveInlayHint: Mock<IExtensionLanguageFeaturesBridge["resolveInlayHint"]>;
+    provideDocumentPasteEdits: Mock<IExtensionLanguageFeaturesBridge["provideDocumentPasteEdits"]>;
+    resolveDocumentPasteEdit: Mock<IExtensionLanguageFeaturesBridge["resolveDocumentPasteEdit"]>;
     listeners: number;
 } {
     const listeners: (() => void)[] = [];
@@ -203,6 +206,13 @@ function makeBridge(): IExtensionLanguageFeaturesBridge & {
         fireSemanticTokens: (handle: number) => {
             for (const cb of [...semanticListeners]) cb(handle);
         },
+        provideDocumentPasteEdits: vi.fn<IExtensionLanguageFeaturesBridge["provideDocumentPasteEdits"]>(() =>
+            Promise.resolve(null),
+        ),
+        resolveDocumentPasteEdit: vi.fn<IExtensionLanguageFeaturesBridge["resolveDocumentPasteEdit"]>(() =>
+            Promise.resolve(null),
+        ),
+        releaseDocumentPasteEdits: vi.fn<IExtensionLanguageFeaturesBridge["releaseDocumentPasteEdits"]>(),
         provideInlayHints: vi.fn(
             (
                 handle: number,
@@ -945,6 +955,110 @@ describe("LanguageFeaturesAdapter", () => {
         const [md] = features.signatureHelpProvider.ordered(MD);
         expect(md.triggerCharacters).toEqual([]);
         expect(md.retriggerCharacters).toEqual([]);
+    });
+
+    describe("documentPasteEdit", () => {
+        const PASTE = {
+            uri: TS.uri.toString(),
+            languageId: "typescript",
+            versionId: 1,
+            ranges: [createRange(0, 0, 0, 0)],
+            dataTransfer: [["text/plain", "abc"]] as const,
+        };
+        const EDIT = { index: 2, title: "Upper", kind: "upper", yieldTo: ["text"], insertText: "ABC" };
+
+        function pasteProvider(registration: Partial<IWireLanguageProviderRegistration> = {}) {
+            const bridge = makeBridge();
+            bridge.providers = [
+                {
+                    handle: 5,
+                    kind: "documentPasteEdit",
+                    selector: [{ language: "typescript" }],
+                    pasteMimeTypes: ["text/plain"],
+                    extensionId: "test.paste",
+                    ...registration,
+                },
+            ];
+            const features = new LanguageFeaturesService();
+            new LanguageFeaturesAdapter(bridge, features, (id) => (id === "test.named" ? "Named" : undefined));
+            return { bridge, provider: features.documentPasteEditProvider.ordered(TS)[0] };
+        }
+
+        it("asks by the handle with the token; disposing the list releases it", async () => {
+            const { bridge, provider } = pasteProvider();
+            bridge.provideDocumentPasteEdits.mockResolvedValue({ cacheId: 30, edits: [EDIT] });
+            const token = new CancellationTokenSource().token;
+
+            const list = await provider.provideDocumentPasteEdits(PASTE, token);
+
+            expect(provider.pasteMimeTypes).toEqual(["text/plain"]);
+            expect(bridge.provideDocumentPasteEdits).toHaveBeenCalledWith(5, PASTE, token);
+            expect(list?.edits).toEqual([
+                { title: "Upper", kind: "upper", yieldTo: ["text"], insertText: "ABC", cacheId: [30, 2] },
+            ]);
+            expect(bridge.releaseDocumentPasteEdits).not.toHaveBeenCalled();
+            list?.dispose();
+            expect(bridge.releaseDocumentPasteEdits).toHaveBeenCalledWith(5, 30);
+        });
+
+        it("no answer is null; a registration without types never matches a paste", async () => {
+            const { provider } = pasteProvider({ pasteMimeTypes: undefined });
+            expect(await provider.provideDocumentPasteEdits(PASTE, CancellationTokenNone)).toBeNull();
+            expect(provider.pasteMimeTypes).toEqual([]);
+        });
+
+        it("an edit without a title is named after its extension, or by the id of an unknown one", async () => {
+            for (const [extensionId, name] of [
+                ["test.named", "Named"],
+                ["test.paste", "test.paste"],
+                [undefined, ""],
+            ]) {
+                const { bridge, provider } = pasteProvider({ extensionId });
+                bridge.provideDocumentPasteEdits.mockResolvedValue({
+                    cacheId: 1,
+                    edits: [{ ...EDIT, title: undefined }],
+                });
+                const list = await provider.provideDocumentPasteEdits(PASTE, CancellationTokenNone);
+                expect(list?.edits[0].title).toBe(`Paste using '${name ?? ""}' extension`);
+            }
+        });
+
+        it("the additional edit comes as a core one; an edit asking for a refused file operation is dropped", async () => {
+            const { bridge, provider } = pasteProvider();
+            const range = createRange(0, 0, 0, 0);
+            const text = { kind: "text", resource: "file:///b.ts", edits: [{ range, text: "x" }] } as const;
+            const refused = { kind: "create", resource: "memfs:/b" } as const;
+            bridge.provideDocumentPasteEdits.mockResolvedValue({
+                cacheId: 1,
+                edits: [
+                    { ...EDIT, additionalEdit: [refused] },
+                    { ...EDIT, additionalEdit: [text] },
+                ],
+            });
+            const list = await provider.provideDocumentPasteEdits(PASTE, CancellationTokenNone);
+            expect(list?.edits).toHaveLength(1);
+            expect(list?.edits[0].additionalEdit).toEqual(toWorkspaceEdit([text]));
+        });
+
+        it("resolve: only with hasResolve, by the address; the content is replaced, nothing resolved is a failure", async () => {
+            expect(pasteProvider().provider.resolveDocumentPasteEdit).toBeUndefined();
+
+            const { bridge, provider } = pasteProvider({ hasResolve: true });
+            bridge.provideDocumentPasteEdits.mockResolvedValue({ cacheId: 30, edits: [EDIT] });
+            const list = await provider.provideDocumentPasteEdits(PASTE, CancellationTokenNone);
+            const [edit] = list?.edits ?? [];
+            const token = new CancellationTokenSource().token;
+
+            bridge.resolveDocumentPasteEdit.mockResolvedValue({ insertText: { snippet: "$1" } });
+            expect(await provider.resolveDocumentPasteEdit?.(edit, token)).toMatchObject({
+                title: "Upper",
+                insertText: { snippet: "$1" },
+            });
+            expect(bridge.resolveDocumentPasteEdit).toHaveBeenCalledWith(5, [30, 2], token);
+
+            bridge.resolveDocumentPasteEdit.mockResolvedValue(null);
+            await expect(provider.resolveDocumentPasteEdit?.(edit, token)).rejects.toThrow("'Upper'");
+        });
     });
 
     it("inlay hints: the provider bears the name of its extension, or the id of an unknown one", () => {

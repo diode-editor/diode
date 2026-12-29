@@ -40,7 +40,7 @@
 
 - [x] Группы `build`/`test` (#1527): Run Build Task (Ctrl+Shift+B, везде — Ctrl+K Alt+B), Run Test Task,
   `isDefault` — boolean или глоб по активному файлу.
-- [ ] Configure Default Build/Test Task (#1528); до неё пустой пикер группы ведёт в Configure Task.
+- [x] Configure Default Build Task и Configure Default Test Task (#1528); сюда же ведёт пустой пикер группы.
 - [ ] `dependsOn` / `dependsOrder` — задача с ними запускается без зависимостей, warn в лог `tasks`.
 - [ ] Автозапуск: `runOptions.runOn: folderOpen`, `task.allowAutomaticTasks`, Manage Automatic Tasks.
 - [ ] История «recently used» в пикере (`task.quickOpen.history`).

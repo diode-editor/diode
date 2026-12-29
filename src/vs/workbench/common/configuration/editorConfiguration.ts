@@ -216,6 +216,12 @@ export const editorConfiguration = {
             description:
                 "Controls whether the editor has linked editing enabled. Depending on the language, related symbols such as HTML tags, are updated while editing.",
         },
+        "editor.pasteAs.enabled": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "Controls whether you can paste content in different ways.",
+        },
         // Our own key: VS Code draws the overview ruler inside its scrollbar and has nowhere else to put it.
         "editor.scrollbarMarkers": {
             scope: "language-overridable",

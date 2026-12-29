@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { Uri } from "../../../../base/common/uri.ts";
+import type { BulkEdit } from "../../../../editor/common/languages/workspaceEdit.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { NULL_CONFIGURATION_SERVICE } from "../../../../platform/configuration/common/nullConfigurationService.ts";
 import { TrashService } from "../../../../platform/files/node/trashService.ts";
@@ -16,7 +17,6 @@ import type {
     IFileOperationPair,
     IFileOperationParticipant,
 } from "../common/iFileOperationParticipant.ts";
-import type { BulkEdit } from "../common/workspaceEdit.ts";
 
 import { WorkspaceEditService } from "./workspaceEditService.ts";
 

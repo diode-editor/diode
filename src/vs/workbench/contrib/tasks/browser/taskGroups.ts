@@ -21,16 +21,14 @@ export async function chooseGroupTask(
     groupId: string,
     activeFile: Uri | undefined,
 ): Promise<TaskGroupChoice> {
-    const matchesFile = (task: GroupedTask): boolean => matchesGlob(workspace, activeFile, task);
     const isInGroup = (task: GroupedTask): boolean => groupOf(task).id === groupId;
-    const isDefault = (task: GroupedTask): boolean => groupOf(task).isDefault === true;
     const resolve = async (task: GroupedTask): Promise<ITask | undefined> =>
         "customization" in task ? service.resolveConfiguringTask(task) : task;
 
     const { tasks, configuring } = await service.getWorkspaceConfiguration();
     const configured = [...tasks, ...configuring].filter(isInGroup);
 
-    const isPreferred = configured.some(matchesFile) ? matchesFile : isDefault;
+    const isPreferred = defaultRuleFor(workspace, activeFile, configured);
     const preferred = configured.filter(isPreferred);
     if (preferred.length === 1) return { run: await resolve(preferred[0]) };
 
@@ -38,6 +36,32 @@ export async function chooseGroupTask(
     const defaults = all.filter(isPreferred);
     if (defaults.length === 1) return { run: defaults[0] };
     return { pickFrom: defaults.length > 0 ? defaults : all };
+}
+
+/**
+ * What Configure Default Build/Test Task marks as the default now: the task whose glob matches the active file, else
+ * the one with `isDefault: true`; with several of them there is no current one. Upstream looks for the build one in
+ * all groups and takes the test one by any glob.
+ */
+export function currentDefaultTask(
+    workspace: IWorkspaceContextService,
+    tasks: readonly ITask[],
+    groupId: string,
+    activeFile: Uri | undefined,
+): ITask | undefined {
+    const inGroup = tasks.filter((task) => groupOf(task).id === groupId);
+    const defaults = inGroup.filter(defaultRuleFor(workspace, activeFile, inGroup));
+    return defaults.length === 1 ? defaults[0] : undefined;
+}
+
+/** With a glob among `tasks` that matches the file the globs decide, otherwise `isDefault: true`. */
+function defaultRuleFor(
+    workspace: IWorkspaceContextService,
+    activeFile: Uri | undefined,
+    tasks: readonly GroupedTask[],
+): (task: GroupedTask) => boolean {
+    const matchesFile = (task: GroupedTask): boolean => matchesGlob(workspace, activeFile, task);
+    return tasks.some(matchesFile) ? matchesFile : (task) => groupOf(task).isDefault === true;
 }
 
 function groupOf(task: GroupedTask): Partial<ITaskGroup> {

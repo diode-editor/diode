@@ -96,12 +96,12 @@ describe("Run Build Task — configured tasks", () => {
         h.dispose();
     });
 
-    it("no tasks of the group: the only row opens Configure Task", async () => {
+    it("no tasks of the group: the only row opens Configure Default Build Task", async () => {
         const h = build({ tasksJson: tasksJsonOf([task("none"), task("other")]) });
         h.answerPicks(NO_BUILD, undefined);
         const { launched, rows } = await h.outcome();
         expect([launched, rows[0]]).toStrictEqual([[], [NO_BUILD]]);
-        expect(h.picks[1].placeholder).toBe("Select a task to configure");
+        expect(h.picks[1].placeholder).toBe("Select the task to be used as the default build task");
         h.dispose();
     });
 
@@ -248,9 +248,11 @@ describe("Run Test Task", () => {
         picker.dispose();
     });
 
-    it("no test tasks: its own row", async () => {
+    it("no test tasks: its own row opens Configure Default Test Task", async () => {
         const h = build({ tasksJson: tasksJsonOf([glob("make", true)]) });
-        expect(await h.outcome(runTestTaskAction)).toStrictEqual({ launched: [], rows: [[NO_TEST]] });
+        h.answerPicks(NO_TEST, undefined);
+        expect(await h.outcome(runTestTaskAction)).toStrictEqual({ launched: [], rows: [[NO_TEST], ["make"]] });
+        expect(h.picks[1].placeholder).toBe("Select the task to be used as the default test task");
         h.dispose();
     });
 });

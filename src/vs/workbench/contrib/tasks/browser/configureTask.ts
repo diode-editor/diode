@@ -17,6 +17,7 @@ import {
 } from "../../../services/notification/browser/notificationService.ts";
 import {
     compareTasks,
+    type ConfiguredTaskSource,
     folderTaskSource,
     isConfiguredTask,
     type ITask,
@@ -49,7 +50,7 @@ export const TASK_TEMPLATE_PLACEHOLDER = "Select a Task Template";
 
 type IConfigureTaskEntry = ITaskQuickPickEntry;
 
-interface IConfigureContext {
+export interface IConfigureContext {
     readonly service: TaskService;
     readonly quickInput: QuickInputService;
     readonly configuration: IConfigurationService;
@@ -58,8 +59,8 @@ interface IConfigureContext {
     readonly notifications: NotificationService;
 }
 
-export async function configureTaskCommand(accessor: ServiceAccessor): Promise<void> {
-    const context: IConfigureContext = {
+export function configureContextOf(accessor: ServiceAccessor): IConfigureContext {
+    return {
         service: accessor.get(TaskServiceDIToken),
         quickInput: accessor.get(QuickInputServiceDIToken),
         configuration: accessor.get(IConfigurationServiceDIToken),
@@ -67,6 +68,10 @@ export async function configureTaskCommand(accessor: ServiceAccessor): Promise<v
         editors: accessor.get(EditorServiceDIToken),
         notifications: accessor.get(NotificationServiceDIToken),
     };
+}
+
+export async function configureTaskCommand(accessor: ServiceAccessor): Promise<void> {
+    const context = configureContextOf(accessor);
     const { service } = context;
     const { folders } = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace();
     const sorted = [...(await service.groupedTasks())].sort(compareTasks);
@@ -90,22 +95,60 @@ export async function configureTaskCommand(accessor: ServiceAccessor): Promise<v
         await openConfig(context, task.config);
         return;
     }
-    // A provider task of no folder and the "Create/Open tasks.json file" row name no file: with several folders the
-    // user picks one (upstream does nothing for the task and takes the first folder for the row).
-    const folder = task?.source.folder ?? (folders.length > 1 ? await pickWorkspaceFolder(accessor) : folders.at(0));
+    const folder = await folderToWriteIn(accessor, task);
     if (folder === undefined) return;
-    await (task === undefined ? openTaskFile(context, tasksJsonUri(folder)) : customize(context, folder, task));
+    if (task === undefined) {
+        await openTaskFile(context, tasksJsonUri(folder));
+        return;
+    }
+    const added = await addCustomization(context, task, folder);
+    if (added !== undefined) await openConfig(context, added);
+}
+
+/**
+ * A provider task of no folder and the "Create/Open tasks.json file" row name no file: with several folders the user
+ * picks one (upstream does nothing for the task and takes the first folder for the row).
+ */
+export async function folderToWriteIn(
+    accessor: ServiceAccessor,
+    task: ITask | undefined,
+): Promise<IWorkspaceFolder | undefined> {
+    const { folders } = accessor.get(IWorkspaceContextServiceDIToken).getWorkspace();
+    return task?.source.folder ?? (folders.length > 1 ? await pickWorkspaceFolder(accessor) : folders.at(0));
 }
 
 /** No text: the file went away after the tasks were read, and no entry is found in any text. */
-async function openConfig(context: IConfigureContext, config: ITaskConfigEntry): Promise<void> {
-    const text = await readText(context.files, taskFileOf(config.source));
+export async function openConfig(context: IConfigureContext, config: ITaskConfigEntry): Promise<void> {
+    const uri = taskFileOf(config.source);
     // Stryker disable next-line StringLiteral: equivalent: no text has the entry, whatever stands in for it
-    await openAtEntry(context, text ?? "", config);
+    const text = (await readText(context.files, uri)) ?? "";
+    await context.editors.openUri(uri);
+    const range = taskEntryRange(text, config);
+    const editor = context.editors.getActiveEditor();
+    if (range === undefined || editor?.uri.toString() !== uri.toString()) return;
+    const start = positionAt(text, range.start);
+    editor.goToPosition(start.line, start.character);
+    editor.viewState.revealRangeByType({ start, end: positionAt(text, range.end) }, "centerIfOutsideViewport");
 }
 
-async function customize(context: IConfigureContext, folder: IWorkspaceFolder, task: ITask): Promise<void> {
-    const uri = tasksJsonUri(folder);
+/** Upstream's `customize` of a provider task: a new entry with its definition in the folder's tasks.json. */
+export function addCustomization(
+    context: IConfigureContext,
+    task: ITask,
+    folder: IWorkspaceFolder,
+): Promise<ITaskConfigEntry | undefined> {
+    return editTasks(context, folderTaskSource(folder), (text, indentation) =>
+        appendTaskEntry(text, customizationEntryOf(task), indentation),
+    );
+}
+
+/** The place of the edited entry; `undefined` — nothing was written, and the user is told why. */
+export async function editTasks(
+    context: IConfigureContext,
+    source: ConfiguredTaskSource,
+    edit: (text: string, indentation: ITasksJsonIndentation) => { readonly text: string; readonly index: number },
+): Promise<ITaskConfigEntry | undefined> {
+    const uri = taskFileOf(source);
     const text = (await readText(context.files, uri)) ?? "";
     if (!isWritableTasksJson(text)) {
         context.notifications.show({
@@ -115,11 +158,10 @@ async function customize(context: IConfigureContext, folder: IWorkspaceFolder, t
             modal: false,
             items: [],
         });
-        return;
+        return undefined;
     }
-    const appended = appendTaskEntry(text, customizationEntryOf(task), indentationOf(context.configuration, uri));
-    if (!(await writeTasksJson(context, uri, appended.text))) return;
-    await openAtEntry(context, appended.text, { source: folderTaskSource(folder), index: appended.index });
+    const edited = edit(text, indentationOf(context.configuration, uri));
+    return (await writeTasksJson(context, uri, edited.text)) ? { source, index: edited.index } : undefined;
 }
 
 async function openTaskFile(context: IConfigureContext, uri: Uri): Promise<void> {
@@ -155,17 +197,6 @@ async function writeTasksJson(context: IConfigureContext, uri: Uri, text: string
     await context.files.writeFile(uri, new TextEncoder().encode(text));
     model?.revertToDisk();
     return true;
-}
-
-async function openAtEntry(context: IConfigureContext, text: string, config: ITaskConfigEntry): Promise<void> {
-    const uri = taskFileOf(config.source);
-    await context.editors.openUri(uri);
-    const range = taskEntryRange(text, config);
-    const editor = context.editors.getActiveEditor();
-    if (range === undefined || editor?.uri.toString() !== uri.toString()) return;
-    const start = positionAt(text, range.start);
-    editor.goToPosition(start.line, start.character);
-    editor.revealRange({ start, end: positionAt(text, range.end) });
 }
 
 function indentationOf(configuration: IConfigurationService, resource: Uri): ITasksJsonIndentation {

@@ -1168,9 +1168,7 @@ export class CodeActionKind implements vscode.CodeActionKind {
     }
 }
 
-// Upstream extHostTypes.DocumentDropOrPasteEditKind. Diode has no paste/drop edit providers yet, but
-// extensions build kinds at module load (jbang: `Empty.append("jbang", "dependency")` in a static block),
-// so a missing class fails the whole activation.
+/** Upstream `extHostTypes.DocumentDropOrPasteEditKind`. */
 export class DocumentDropOrPasteEditKind implements vscode.DocumentDropOrPasteEditKind {
     public static readonly Empty = new DocumentDropOrPasteEditKind("");
     public static readonly Text = new DocumentDropOrPasteEditKind("text");
@@ -1192,6 +1190,81 @@ export class DocumentDropOrPasteEditKind implements vscode.DocumentDropOrPasteEd
 
     public contains(other: DocumentDropOrPasteEditKind): boolean {
         return this.value === other.value || other.value.startsWith(this.value + ".");
+    }
+}
+
+/** Upstream `extHostTypes.DocumentPasteEdit`. */
+export class DocumentPasteEdit implements vscode.DocumentPasteEdit {
+    public title: string;
+    public insertText: string | vscode.SnippetString;
+    public kind: vscode.DocumentDropOrPasteEditKind;
+    public additionalEdit?: vscode.WorkspaceEdit;
+    public yieldTo?: readonly vscode.DocumentDropOrPasteEditKind[];
+
+    public constructor(
+        insertText: string | vscode.SnippetString,
+        title: string,
+        kind: vscode.DocumentDropOrPasteEditKind,
+    ) {
+        this.insertText = insertText;
+        this.title = title;
+        this.kind = kind;
+    }
+}
+
+export enum DocumentPasteTriggerKind {
+    Automatic = 0,
+    PasteAs = 1,
+}
+
+/** Upstream `extHostTypes.DataTransferItem`. */
+export class DataTransferItem implements vscode.DataTransferItem {
+    public readonly value: unknown;
+
+    public constructor(value: unknown) {
+        this.value = value;
+    }
+
+    public asString(): Promise<string> {
+        return Promise.resolve(typeof this.value === "string" ? this.value : JSON.stringify(this.value));
+    }
+
+    public asFile(): undefined {
+        // Only the editor makes file items, and a terminal pastes no files.
+    }
+}
+
+/** Upstream `extHostTypes.DataTransfer`: several items may share a type, which is kept in lower case. */
+export class DataTransfer implements vscode.DataTransfer {
+    readonly #items = new Map<string, vscode.DataTransferItem[]>();
+
+    public constructor(init: Iterable<readonly [string, vscode.DataTransferItem]> = []) {
+        for (const [mimeType, item] of init) {
+            const key = mimeType.toLowerCase();
+            this.#items.set(key, [...(this.#items.get(key) ?? []), item]);
+        }
+    }
+
+    public get(mimeType: string): vscode.DataTransferItem | undefined {
+        return this.#items.get(mimeType.toLowerCase())?.[0];
+    }
+
+    /** Replaces every item of the type, like the DOM one. */
+    public set(mimeType: string, value: vscode.DataTransferItem): void {
+        this.#items.set(mimeType.toLowerCase(), [value]);
+    }
+
+    public forEach(
+        callbackfn: (item: vscode.DataTransferItem, mimeType: string, dataTransfer: vscode.DataTransfer) => void,
+        thisArg?: unknown,
+    ): void {
+        for (const [mimeType, item] of this) callbackfn.call(thisArg, item, mimeType, this);
+    }
+
+    public *[Symbol.iterator](): IterableIterator<[mimeType: string, item: vscode.DataTransferItem]> {
+        for (const [mimeType, items] of this.#items) {
+            for (const item of items) yield [mimeType, item];
+        }
     }
 }
 

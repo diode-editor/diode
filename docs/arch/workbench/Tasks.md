@@ -39,7 +39,7 @@
   Задачи с `hide` в этом пикере есть, как у эталона. **Отступления:** глоб, не подошедший файлу, дефолтом не
   считается (эталон запускает такую задачу, если она единственная с `isDefault`); задача без глоба рядом не
   отменяет пикер из нескольких подошедших; глоб действует для файлов своей папки, у задачи файла воркспейса —
-  любой; пустой пикер ведёт в Configure Task (Configure Default Build Task — #1528). Безусловный аккорд —
+  любой. Пустой пикер ведёт в Configure Default Build/Test Task (ниже). Безусловный аккорд —
   `Ctrl+K Alt+B`: `Ctrl+K B` — Run and Debug, а `Shift+B` legacy-терминал от `B` не отличает.
   Демо — `e2e/scenarios/buildTask.scenario.ts`.
 - **Несколько папок** (окно из `.code-workspace`): источники — `.diode/tasks.json` каждой папки и блок
@@ -175,20 +175,31 @@
   ищут только по выбору (первый уровень провайдеров не опрашивает, как эталон с `ConfiguringTask`).
   Своих задач нет — строка «Configure a Task» (ведёт в Configure Task).
 - **Configure Task** (`browser/configureTask.ts`, `_runConfigureTasks` эталона): пикер всех задач
-  + «Create tasks.json file from template» / «Open tasks.json file», пока своих нет. Своя (или
-  кастомизированная) задача — tasks.json открывается кареткой на её записи; задача провайдера —
-  её кастомизация (`customizationEntryOf` ≈ `_createCustomizableTask`) дописывается в конец `tasks`
-  и файл открывается на ней; строка файла — шаблоны эталона (`common/taskTemplates.ts`: MSBuild,
-  maven, .NET Core, Others; табы → пробелы по `editor.insertSpaces`/`tabSize`). Правка текста —
-  `common/tasksJsonEdits.ts`: запись вставляется перед `]` руками, а не `modify` jsonc-parser — тот
-  переформатировал бы соседнюю запись и унёс бы её хвостовой комментарий; остальной текст файла
-  не меняется. Битый файл — предупреждение эталона, открытый с несохранёнными правками — ошибка
-  эталона, файл не пишется; чистый открытый перечитывается сразу после записи.
+    - «Create tasks.json file from template» / «Open tasks.json file», пока своих нет. Своя (или
+      кастомизированная) задача — tasks.json открывается кареткой на её записи; задача провайдера —
+      её кастомизация (`customizationEntryOf` ≈ `_createCustomizableTask`) дописывается в конец `tasks`
+      и файл открывается на ней; строка файла — шаблоны эталона (`common/taskTemplates.ts`: MSBuild,
+      maven, .NET Core, Others; табы → пробелы по `editor.insertSpaces`/`tabSize`). Правка текста —
+      `common/tasksJsonEdits.ts`: запись вставляется перед `]` руками, а не `modify` jsonc-parser — тот
+      переформатировал бы соседнюю запись и унёс бы её хвостовой комментарий; остальной текст файла
+      не меняется. Битый файл — предупреждение эталона, открытый с несохранёнными правками — ошибка
+      эталона, файл не пишется; чистый открытый перечитывается сразу после записи.
+- **Configure Default Build Task / Configure Default Test Task** (#1528, `browser/configureDefaultTask.ts` —
+  `_runConfigureDefaultBuildTask`/`…TestTask` эталона): пикер всех задач (нет ни одной — Configure Task), первым —
+  текущий дефолт группы (`currentDefaultTask`: задача, чей глоб подошёл активному файлу, иначе единственная с
+  `isDefault: true`) с подписью «… is already marked as the default build task». Выбранная получает
+  `{kind, isDefault: true}`, прежняя понижается до строки группы, каждая — в файле своей папки (или файле
+  воркспейса); задаче расширения без записи дописывается кастомизация. Выбран сам текущий дефолт с записью —
+  файл просто открывается. Файл открывается после обеих правок: понижение может сдвинуть строки. У записи меняется только `group`
+  (`setTaskEntryGroup`), в одну строку — так значение подходит записи любой раскладки. **Отступления:** эталон
+  переписывает запись целиком и дописывает ей `problemMatcher: []`; текущий build-дефолт он ищет среди дефолтов
+  всех групп, а test-дефолт — первый с любым `isDefault`, даже с неподошедшим глобом; не удалась первая запись —
+  прежний дефолт не трогаем; пикер показывается и при единственной задаче с `task.quickOpen.skip`.
 - **Команды** (`browser/taskActions.ts`): `workbench.action.tasks.{runTask,reRunTask,restartTask,
-  terminate,showTasks,configureTaskRunner}` с заголовками палитры эталона и аргументами (`runTask` —
+terminate,showTasks,configureTaskRunner,configureDefaultBuildTask,configureDefaultTestTask}` с заголовками палитры эталона и аргументами (`runTask` —
   подпись или определение `{type,…}`, `terminate` — `'terminateAll'`); меню Terminal меню-бара
   (новое: New Terminal, Run Task..., Show Running/Restart/Terminate — последние гаснут без
-  `taskRunning`, Configure Tasks...).
+  `taskRunning`, Configure Tasks..., Configure Default Build Task...).
   Команда кончается запуском, а не задачей.
 - **Статус-бар** (`browser/taskStatusBarContribution.ts`): `$(tools) N` бегущих, id
   `status.runningTasks`, клик — Show Running Tasks; подсказок у записей статус-бара нет. Там же прогресс
@@ -210,13 +221,14 @@
 busy-состояния (`picker.busy` эталона) у нашего quick pick нет; `markdownDescription` настроек —
 обычным `description` (реестр настроек markdown-описаний не знает). Configure Task: кнопки-шестерёнки
 «Configure Task» у строк Run Task нет (кнопок у строк нашего quick pick нет); выделения у редактора
-нет — запись показывается кареткой в её начале и прокруткой к ней; кастомизация задачи провайдера
+нет — запись показывается кареткой в её начале и прокруткой к ней (по центру, если видна не вся); кастомизация задачи провайдера
 без папки пишется в tasks.json выбранной папки (у эталона — ничего не делает); файл без задач
 получает ключи шаблона `modify`'ем поверх своих ключей (у эталона — `updateValue('tasks', …)`).
 
 ## Резолвер переменных (`services/configurationResolver/`)
 
 Перенос `IConfigurationResolverService` эталона, `ConfigurationResolverServiceDIToken`:
+
 - `common/configurationResolverExpression.ts` — обход строки или JSON-дерева (значения и ключи на
   любой глубине), `${…}` со сбалансированными скобками; подставленное значение сканируется снова, но
   не на ту же переменную (`${env:A}` = `${env:A}` не зацикливается).

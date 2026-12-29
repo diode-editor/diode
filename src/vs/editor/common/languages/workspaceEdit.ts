@@ -1,5 +1,5 @@
-import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
-import type { ITextEdit } from "../../../../editor/common/core/iTextEdit.ts";
+import type { EndOfLine } from "../core/endOfLine.ts";
+import type { ITextEdit } from "../core/iTextEdit.ts";
 
 // Operation order matters: "Move to a new file" creates a file and writes to it right away, a rename refactoring
 // fixes imports already on the new path.

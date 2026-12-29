@@ -48,6 +48,8 @@ import {
     serializeDocumentColors,
     serializeDocumentHighlights,
     serializeDocumentLinks,
+    serializeDocumentPasteEditContent,
+    serializeDocumentPasteEdits,
     serializeDocumentSymbols,
     serializeEvaluatableExpression,
     serializeFoldingRange,
@@ -79,7 +81,10 @@ import {
     CompletionItem,
     CompletionList,
     CompletionTriggerKind,
+    DataTransfer,
+    DataTransferItem,
     DisposableImpl,
+    DocumentPasteTriggerKind,
     EventEmitter,
     InlineCompletionTriggerKind,
     InlineValueContext,
@@ -102,6 +107,9 @@ import type {
     IWireDocumentHighlightParams,
     IWireDocumentLinkList,
     IWireDocumentLinksParams,
+    IWireDocumentPasteEditContent,
+    IWireDocumentPasteEditList,
+    IWireDocumentPasteEditsParams,
     IWireDocumentSemanticTokensParams,
     IWireDocumentSymbolParams,
     IWireEditorEdit,
@@ -180,6 +188,13 @@ interface IWorkspaceSymbolRegistration {
 export interface IInlineValuesRegistration {
     readonly selector: vscode.DocumentSelector;
     readonly provider: vscode.InlineValuesProvider;
+}
+
+export interface IDocumentPasteEditRegistration {
+    readonly selector: vscode.DocumentSelector;
+    readonly provider: vscode.DocumentPasteEditProvider;
+    /** Upstream `DocumentPasteEditProvider._editsCache`: resolve gets the original until the core releases the answer. */
+    readonly sessions: ProviderSessions<vscode.DocumentPasteEdit>;
 }
 
 export interface IInlayHintsRegistration {
@@ -527,6 +542,7 @@ export function createLanguagesNamespace(
     const evaluatableExpressionProviders = new Map<number, Owned<IEvaluatableExpressionRegistration>>();
     const colorProviders = new Map<number, Owned<IColorRegistration>>();
     const inlayHintsProviders = new Map<number, Owned<IInlayHintsRegistration>>();
+    const documentPasteEditProviders = new Map<number, Owned<IDocumentPasteEditRegistration>>();
     const inlineValuesProviders = new Map<number, Owned<IInlineValuesRegistration>>();
     const codeLensProviders = new Map<number, Owned<ICodeLensRegistration>>();
     const semanticTokensProviders = new Map<number, Owned<IDocumentSemanticTokensRegistration>>();
@@ -1122,6 +1138,65 @@ export function createLanguagesNamespace(
         const parts: readonly (vscode.InlayHintLabelPart | undefined)[] = inlayHintLabelParts(hint?.label);
         await runProviderCommand(parts[params.part]?.command);
         return undefined;
+    });
+
+    /** Upstream `DocumentPasteEditProvider.providePasteEdits`. */
+    rpc.handleRequest(
+        "languages.provideDocumentPasteEdits",
+        async (params, cancellation): Promise<IWireDocumentPasteEditList | null> => {
+            const p: Received<IWireDocumentPasteEditsParams, "ranges" | "dataTransfer"> = params;
+            // The provider may have been removed while the request was in flight: a plain paste.
+            const reg = documentPasteEditProviders.get(p.handle ?? -1);
+            if (reg === undefined) return null;
+            const doc = documentSync.resolve(p.uri, p.version, p.languageId);
+            if (doc === null) return null;
+            const dataTransfer = new DataTransfer(
+                p.dataTransfer.map(([mimeType, text]) => [mimeType, new DataTransferItem(text)] as const),
+            );
+            const context = { only: undefined, triggerKind: DocumentPasteTriggerKind.Automatic };
+            try {
+                const answer: unknown = await callWithVscodeToken(cancellation, (token) =>
+                    reg.provider.provideDocumentPasteEdits?.(
+                        doc,
+                        p.ranges.map(toVscodeRange),
+                        dataTransfer,
+                        context,
+                        token,
+                    ),
+                );
+                if (!Array.isArray(answer) || cancellation.isCancellationRequested) return null;
+                const originals = answer as (vscode.DocumentPasteEdit | null | undefined)[];
+                const edits = serializeDocumentPasteEdits(originals);
+                return edits.length === 0 ? null : { cacheId: reg.sessions.add(originals), edits };
+            } catch (err) {
+                reportProviderFailure("provideDocumentPasteEdits", err, reg.owner);
+                return null;
+            }
+        },
+    );
+
+    /** Upstream `resolvePasteEdit`. Rejects with the failure of the provider: the core then pastes the plain text. */
+    rpc.handleRequest(
+        "languages.resolveDocumentPasteEdit",
+        async ({ handle, cacheId }, cancellation): Promise<IWireDocumentPasteEditContent | null> => {
+            const reg = documentPasteEditProviders.get(handle);
+            if (reg === undefined) return null;
+            const edit = reg.sessions.find(cacheId);
+            if (edit === null) return null;
+            try {
+                const resolved = await callWithVscodeToken(cancellation, (token) =>
+                    reg.provider.resolveDocumentPasteEdit?.(edit, token),
+                );
+                return serializeDocumentPasteEditContent(resolved ?? edit);
+            } catch (err) {
+                reportProviderFailure("resolveDocumentPasteEdit", err, reg.owner);
+                throw err;
+            }
+        },
+    );
+
+    rpc.handleNotification("languages.releaseDocumentPasteEdits", ({ handle, cacheId }) => {
+        documentPasteEditProviders.get(handle)?.sessions.release(cacheId);
     });
 
     /** Upstream `InlineValuesAdapter.provideInlineValues`. */
@@ -1974,9 +2049,23 @@ export function createLanguagesNamespace(
         // Not declared yet: no drag and drop into the editor, the provider is never asked. Volar's clients (MDX) call
         // it unconditionally once the server starts, and a missing function threw away the disposables they built.
         registerDocumentDropEditProvider: (): vscode.Disposable => new DisposableImpl(() => undefined),
-        // Not declared yet: a paste goes in as plain text, the provider is never asked. Tinymist registers it in
-        // activate() without checking: a missing function failed the activation.
-        registerDocumentPasteEditProvider: (): vscode.Disposable => new DisposableImpl(() => undefined),
+        registerDocumentPasteEditProvider: (
+            selector: vscode.DocumentSelector,
+            provider: vscode.DocumentPasteEditProvider,
+            metadata: vscode.DocumentPasteProviderMetadata,
+        ): vscode.Disposable =>
+            registerByHandle(
+                documentPasteEditProviders,
+                "documentPasteEdit",
+                selector,
+                { selector, provider, sessions: new ProviderSessions() },
+                {
+                    // A provider of copies only has nothing to say about a paste: it must not slow one down.
+                    pasteMimeTypes:
+                        typeof provider.provideDocumentPasteEdits === "function" ? (metadata.pasteMimeTypes ?? []) : [],
+                    ...(typeof provider.resolveDocumentPasteEdit === "function" ? { hasResolve: true } : {}),
+                },
+            ),
 
         registerCompletionItemProvider: (
             selector: vscode.DocumentSelector,

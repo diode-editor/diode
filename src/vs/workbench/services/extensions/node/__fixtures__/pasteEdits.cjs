@@ -1,0 +1,39 @@
+"use strict";
+
+/** `DocumentPasteEditProvider` (#1531): upper-cases a paste; "throw" and "resolve" pick the other paths. */
+exports.activate = function activate(context) {
+    const vscode = require("vscode");
+    const kind = vscode.DocumentDropOrPasteEditKind.Empty.append("upper");
+    const calls = [];
+
+    context.subscriptions.push(
+        vscode.commands.registerCommand("test.paste.calls", function () {
+            return calls;
+        }),
+        vscode.languages.registerDocumentPasteEditProvider(
+            "plaintext",
+            {
+                async provideDocumentPasteEdits(document, ranges, dataTransfer, pasteContext) {
+                    const text = await dataTransfer.get("Text/Plain").asString();
+                    calls.push({
+                        text,
+                        replaced: ranges.map((r) => document.getText(r)),
+                        trigger: pasteContext.triggerKind,
+                    });
+                    if (text === "throw") throw new Error("paste provider failed");
+                    if (text === "resolve") return [new vscode.DocumentPasteEdit("", "Late", kind)];
+                    return [new vscode.DocumentPasteEdit(text.toUpperCase(), "Upper", kind)];
+                },
+                resolveDocumentPasteEdit(edit) {
+                    if (edit.title !== "Late") return edit;
+                    edit.insertText = new vscode.SnippetString("late(${1:arg})");
+                    edit.additionalEdit = new vscode.WorkspaceEdit();
+                    const uri = vscode.window.activeTextEditor.document.uri;
+                    edit.additionalEdit.insert(uri, new vscode.Position(1, 0), "import\n");
+                    return edit;
+                },
+            },
+            { pasteMimeTypes: ["text/plain"], providedPasteEditKinds: [kind] },
+        ),
+    );
+};
