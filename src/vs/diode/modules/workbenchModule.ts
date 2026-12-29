@@ -96,7 +96,6 @@ import {
     StatusBarComponent,
     StatusBarComponentDIToken,
 } from "../../workbench/browser/parts/statusbar/statusBarComponent.ts";
-import { StatusBarHover, StatusBarHoverDIToken } from "../../workbench/browser/parts/statusbar/statusBarHover.ts";
 import {
     WindowTitleContribution,
     WindowTitleContributionDIToken,
@@ -613,6 +612,10 @@ import {
 import { LastActiveWorkspaceRootDIToken } from "../../workbench/services/history/browser/lastActiveWorkspaceRoot.ts";
 import { HostService, HostServiceDIToken } from "../../workbench/services/host/browser/hostService.ts";
 import {
+    ManagedHoverService,
+    ManagedHoverServiceDIToken,
+} from "../../workbench/services/hover/browser/managedHoverService.ts";
+import {
     KeybindingDispatcher,
     KeybindingDispatcherDIToken,
 } from "../../workbench/services/keybinding/browser/keybindingDispatcher.ts";
@@ -835,7 +838,7 @@ export const workbenchModule: ContainerModule = (container) => {
     container.bind(TerminalEnvStatusContributionDIToken, TerminalEnvStatusContribution);
     container.bind(TerminalEnvContextKeysContributionDIToken, TerminalEnvContextKeysContribution);
     container.bind(TerminalKeyRoutingDIToken, TerminalKeyRouting);
-    container.bind(StatusBarHoverDIToken, StatusBarHover);
+    container.bind(ManagedHoverServiceDIToken, ManagedHoverService);
     container.bind(StatusBarComponentDIToken, StatusBarComponent);
     container.bind(WorkbenchContributionsDIToken, () => WORKBENCH_CONTRIBUTIONS);
     container.bind(WorkbenchContributionsRegistryDIToken, WorkbenchContributionsRegistry);

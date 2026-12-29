@@ -12,6 +12,8 @@ import type {
 } from "../../../api/common/treeViewWireTypes.ts";
 import { isFiniteNumber, isNumberPair } from "../../../api/common/wireTypes.ts";
 
+import { tooltipField } from "./tooltipWireParser.ts";
+
 // Tree view messages from the subprocess (`treeView.*`); `null` — a malformed message, ignored.
 // An absent optional field stays `undefined` (the wire carries `undefined` as is).
 
@@ -108,6 +110,7 @@ function parseWireTreeItem(raw: unknown): IWireTreeItem | null {
         collapsibleState: collapsibleStateOf(row.collapsibleState),
         themeIcon: parseWireThemeIcon(row.themeIcon),
         resourceUri: optionalString(row.resourceUri),
+        ...tooltipField(row.tooltip),
         contextValue: optionalString(row.contextValue),
         checked: typeof row.checked === "boolean" ? row.checked : undefined,
         command: parseCommand(row.command),

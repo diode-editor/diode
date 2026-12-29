@@ -257,6 +257,39 @@ describe("extHostTreeViews — rows", () => {
         ]);
     });
 
+    it("[api:TreeItem.tooltip] sends the tooltip; without one, a markdown label of a row with no resource", async () => {
+        const { members, children } = setup();
+        const row = (label: string | MarkdownString, fields: Partial<TreeItem> = {}): INode =>
+            node(Object.assign(new TreeItem({ label: label as string }), fields));
+        const markdown = new MarkdownString("**tip** $(check)", true);
+        markdown.isTrusted = true;
+        const resourceUri = Uri.file("/w/file.txt");
+        members.createTreeView("v", {
+            treeDataProvider: provider(() => [
+                row("string", { tooltip: "tip" }),
+                row("empty", { tooltip: "" }),
+                row("markdown", { tooltip: markdown }),
+                row("none"),
+                row(new MarkdownString("**md**")),
+                row(new MarkdownString("**md own**"), { tooltip: "own" }),
+                row(new MarkdownString("**md file**"), { resourceUri }),
+                node(new TreeItem("plain string")),
+                node(new TreeItem(resourceUri)),
+            ]),
+        });
+        expect((await children()).map((item) => [item.label, item.tooltip])).toEqual([
+            ["string", "tip"],
+            ["empty", ""],
+            ["markdown", { value: "**tip** $(check)", isTrusted: true, supportThemeIcons: true }],
+            ["none", undefined],
+            ["**md**", expect.objectContaining({ value: "**md**" })],
+            ["**md own**", "own"],
+            ["**md file**", undefined],
+            ["plain string", undefined],
+            ["file.txt", undefined],
+        ]);
+    });
+
     it("an invalid child under a parent is retried on the next request", async () => {
         const { members, children } = setup();
         let invalid = true;

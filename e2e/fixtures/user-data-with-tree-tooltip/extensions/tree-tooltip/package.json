@@ -1,0 +1,21 @@
+{
+    "name": "tree-tooltip",
+    "displayName": "Tree Tooltip",
+    "description": "E2E demo extension: a tree with a string tooltip and a markdown one with an icon and a link.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "contributes": {
+        "views": {
+            "explorer": [
+                {
+                    "id": "treeTooltip.rows",
+                    "name": "Tooltips"
+                }
+            ]
+        }
+    }
+}

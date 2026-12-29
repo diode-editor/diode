@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1611 |
+| ok | 1612 |
 | A | 4 |
-| B | 33 |
+| B | 32 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 365 |
+| test | 366 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -2357,7 +2357,7 @@ Proposed API or a false hit: class X when real.
 | `TreeItem.id` | ok |  | 0 | 0 |  |
 | `TreeItem.label` | ok |  | 0 | 0 |  |
 | `TreeItem.resourceUri` | ok |  | 0 | 0 |  |
-| `TreeItem.tooltip` | B |  | 0 | 0 |  |
+| `TreeItem.tooltip` | ok | yes | 0 | 0 |  |
 | `TreeItemCheckboxState` | ok | yes | 0 | 0 |  |
 | `TreeItemCheckboxState.Checked` | ok |  | 4 | 32,645,593 |  |
 | `TreeItemCheckboxState.Unchecked` | ok |  | 4 | 32,645,593 |  |

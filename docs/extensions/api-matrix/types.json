@@ -6128,8 +6128,8 @@
       "class": "ok"
     },
     "TreeItem.tooltip": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok",
+      "note": "a popup at the row under the mouse; for a row with a `resourceUri` and no tooltip — nothing yet (upstream shows the path)"
     },
     "TreeItemCheckboxState": {
       "class": "ok"

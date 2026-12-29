@@ -1,6 +1,8 @@
 // Tree view wire types (upstream `ITreeItem`/`MainThreadTreeViewsShape` in `extHost.protocol.ts`); the host
 // parses them in `services/extensions/node/treeViewWireParsers.ts`.
 
+import type { IWireMarkdownString } from "./wireTypes.ts";
+
 /** `vscode.TreeItemCollapsibleState`: 0 — a leaf, 1 — collapsed, 2 — expanded on first show. */
 export type WireTreeItemCollapsibleState = 0 | 1 | 2;
 
@@ -35,6 +37,11 @@ export interface IWireTreeItem {
     readonly themeIcon?: IWireThemeIcon;
     /** `uri.toString()`. */
     readonly resourceUri?: string;
+    /**
+     * `TreeItem.tooltip`, `""` included (upstream's "no hover"); absent, the host shows the label. A markdown label
+     * (proposed upstream) is its own tooltip: `label` carries only its text.
+     */
+    readonly tooltip?: string | IWireMarkdownString;
     readonly contextValue?: string;
     /** `TreeItem.checkboxState`; none — the row has no checkbox. Its tooltip and accessibility information stay behind. */
     readonly checked?: boolean;

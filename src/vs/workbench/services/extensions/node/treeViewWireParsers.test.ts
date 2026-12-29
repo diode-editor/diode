@@ -30,6 +30,18 @@ describe("treeViewWireParsers", () => {
         expect(parsed(undefined)).toBeUndefined();
     });
 
+    it("[api:TreeItem.tooltip] a string, an empty one too, or markdown with its known flags; garbage reads as none", () => {
+        const parsed = (tooltip: unknown): unknown =>
+            parseWireTreeItems([{ handle: "h", label: "abc", collapsibleState: 0, tooltip }])[0]?.tooltip;
+        expect(parsed("tip")).toBe("tip");
+        expect(parsed("")).toBe("");
+        const markdown = { value: "**x**", isTrusted: { enabledCommands: ["a"] }, supportThemeIcons: true };
+        expect(parsed({ ...markdown, supportHtml: true })).toEqual(markdown);
+        expect(parsed({ value: 1 })).toBeUndefined();
+        expect(parsed(null)).toBeUndefined();
+        expect(parsed(undefined)).toBeUndefined();
+    });
+
     it("registration: flags are true only when true, the owner only when a string", () => {
         expect(
             parseWireTreeViewRegistration({

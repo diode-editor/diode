@@ -13,8 +13,8 @@ import { NULL_STATE_SERVICE } from "../../../platform/state/common/nullStateServ
 import { NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
 import { QuickInputComponent } from "../../browser/parts/quickinput/quickInputComponent.ts";
 import { QuickInputService } from "../../browser/parts/quickinput/quickInputService.ts";
-import { statusBarTooltipBlocks } from "../../browser/parts/statusbar/statusBarHover.ts";
 import { ExtensionHost } from "../../services/extensions/node/extensionHost.ts";
+import { managedHoverBlocks } from "../../services/hover/browser/managedHoverService.ts";
 import { NotificationService } from "../../services/notification/browser/notificationService.ts";
 import { OutputChannelRegistry } from "../../services/output/common/outputChannelRegistry.ts";
 import { OutputService } from "../../services/output/common/outputService.ts";
@@ -372,7 +372,7 @@ const CASES: readonly ISinkCase[] = [
             const { bar, adapter } = statusBarSetup();
             adapter.update({ handle: 1, id: "demo", alignment: "right", text: "x", tooltip: FEED });
             // A string tooltip is one string block.
-            return statusBarTooltipBlocks(bar.entries()[0].tooltip, NERD_FONT_ICONS)
+            return managedHoverBlocks(bar.entries()[0].tooltip, NERD_FONT_ICONS)
                 .filter((block) => typeof block === "string")
                 .join("\n");
         },
