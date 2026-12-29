@@ -1,4 +1,5 @@
 import { Emitter } from "../../../base/common/event.ts";
+import { toLf } from "../../../base/common/toLf.ts";
 import type { EndOfLine } from "../core/endOfLine.ts";
 import { clampPositionToDocument, comparePositions } from "../core/iPosition.ts";
 import type { IRange } from "../core/iRange.ts";
@@ -11,7 +12,7 @@ import type { IDocumentBuffer } from "./iDocumentBuffer.ts";
 import type { IDocumentContentChange, IModelContentChangedEvent } from "./iDocumentContentChange.ts";
 import type { IDocumentLanguageChange } from "./iDocumentLanguageChange.ts";
 import type { IApplyEditsResult, ITextDocument } from "./iTextDocument.ts";
-import { PieceTreeDocumentBuffer, toLf } from "./pieceTreeDocumentBuffer.ts";
+import { PieceTreeDocumentBuffer } from "./pieceTreeDocumentBuffer.ts";
 import { type IModelDecorationOptions, type IModelDeltaDecoration, TrackedDecorations } from "./trackedDecorations.ts";
 
 export {

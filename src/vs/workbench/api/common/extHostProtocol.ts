@@ -11,6 +11,7 @@ import type {
     ICoreResolvedCompletion,
 } from "../../../editor/common/languages/iCompletionSource.ts";
 import type { ICoreDefinitionLocation } from "../../../editor/common/languages/iDefinitionSource.ts";
+import type { DataTransferEntries } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
 import type { ICoreHover } from "../../../editor/common/languages/iHoverSource.ts";
 import type { InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
@@ -162,6 +163,7 @@ import type {
     IWireDocumentPasteEditContent,
     IWireDocumentPasteEditList,
     IWireDocumentPasteEditsParams,
+    IWireDocumentPasteParams,
     IWireDocumentSemanticTokensParams,
     IWireDocumentStateChanged,
     IWireDocumentSymbolParams,
@@ -393,6 +395,7 @@ export interface IHostToSubprocess {
         readonly "languages.provideInlayHints": readonly [IWireInlayHintsParams, IWireInlayHintList | null];
         readonly "languages.resolveInlayHint": readonly [IWireInlayHintAddress, IWireInlayHintDetails | null];
         readonly "languages.executeInlayHintCommand": readonly [IWireInlayHintPartAddress, undefined];
+        readonly "languages.prepareDocumentPaste": readonly [IWireDocumentPasteParams, DataTransferEntries | null];
         readonly "languages.provideDocumentPasteEdits": readonly [
             IWireDocumentPasteEditsParams,
             IWireDocumentPasteEditList | null,

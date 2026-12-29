@@ -39,6 +39,7 @@ describe("Workbench: paste edit providers", () => {
         ws = createTempWorkspace({ prefix: "diode-paste-edits-", files: { "a.txt": "<>\n" } });
         h = createAppTestHarness({ workspaceFolder: ws.dir, openFile: ws.path("a.txt") });
         h.container.get(LanguageFeaturesServiceDIToken).documentPasteEditProvider.register("*", {
+            copyMimeTypes: [],
             pasteMimeTypes: ["text/plain"],
             provideDocumentPasteEdits: ({ dataTransfer }) =>
                 Promise.resolve({
@@ -77,6 +78,31 @@ describe("Workbench: paste edit providers", () => {
         expect(editor().viewState.document.getText()).toBe("<in>\nimport");
         h.testApp.sendKey("Ctrl+Z");
         expect(editor().viewState.document.getText()).toBe("<>\n");
+    });
+
+    it("what a provider put on copy comes back with the paste of that text, over Ctrl+V and the terminal", async () => {
+        const mimeType = "application/x-demo";
+        h.container.get(LanguageFeaturesServiceDIToken).documentPasteEditProvider.register("*", {
+            copyMimeTypes: [mimeType],
+            pasteMimeTypes: [mimeType],
+            prepareDocumentPaste: ({ ranges }) => Promise.resolve([[mimeType, `from ${String(ranges.length)}`]]),
+            provideDocumentPasteEdits: ({ dataTransfer }) =>
+                Promise.resolve({
+                    edits: [{ title: "From", kind: "from", insertText: `[${dataTransfer.at(-1)?.[1] ?? ""}]` }],
+                    dispose: () => undefined,
+                }),
+        });
+        h.testApp.sendKey("Shift+ArrowRight");
+        h.testApp.sendKey("Ctrl+X");
+        await settle();
+        expect(editor().viewState.document.getText()).toBe("<\n");
+        h.testApp.sendKey("Ctrl+V");
+        await settle();
+        expect(frame()).toContain("<[from 1]");
+        await bracketedPaste(">");
+        expect(frame()).toContain("<[from 1][from 1]");
+        await bracketedPaste("abc");
+        expect(frame()).toContain("<[from 1][from 1]ABC");
     });
 
     it("editor.pasteAs.enabled off: the text as it is, at once", async () => {

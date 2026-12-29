@@ -34,7 +34,11 @@ import type {
     IDocumentHighlight,
     IDocumentHighlightRequest,
 } from "../../../../editor/common/languages/iDocumentHighlightSource.ts";
-import type { IDocumentPasteEditsRequest } from "../../../../editor/common/languages/iDocumentPasteEditSource.ts";
+import type {
+    DataTransferEntries,
+    IDocumentPasteEditsRequest,
+    IDocumentPasteRequest,
+} from "../../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreDocumentSymbol,
     IDocumentSymbolRequest,
@@ -1129,6 +1133,14 @@ export class ExtensionHost extends Disposable implements IDocumentSyncTarget {
 
     public executeInlayHintCommand(handle: number, cacheId: WireInlayHintCacheId, part: number): Promise<void> {
         return this.languageFeatures.executeInlayHintCommand(handle, cacheId, part);
+    }
+
+    public prepareDocumentPaste(
+        handle: number,
+        req: IDocumentPasteRequest,
+        token?: ICancellationToken,
+    ): Promise<DataTransferEntries | null> {
+        return this.languageFeatures.prepareDocumentPaste(handle, req, token);
     }
 
     public provideDocumentPasteEdits(

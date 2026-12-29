@@ -29,7 +29,11 @@ import type {
     IDocumentHighlight,
     IDocumentHighlightRequest,
 } from "../../../../../editor/common/languages/iDocumentHighlightSource.ts";
-import type { IDocumentPasteEditsRequest } from "../../../../../editor/common/languages/iDocumentPasteEditSource.ts";
+import type {
+    DataTransferEntries,
+    IDocumentPasteEditsRequest,
+    IDocumentPasteRequest,
+} from "../../../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     ICoreDocumentSymbol,
     IDocumentSymbolRequest,
@@ -126,6 +130,7 @@ type LanguageRequestMethod =
     | "languages.resolveInlayHint"
     | "languages.executeInlayHintCommand"
     | "languages.provideInlineValues"
+    | "languages.prepareDocumentPaste"
     | "languages.provideDocumentPasteEdits"
     | "languages.resolveDocumentPasteEdit"
     | "languages.provideCompletionItems"
@@ -802,6 +807,16 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
         return this.request("languages.executeInlayHintCommand", { handle, cacheId, part }, undefined, {
             rethrow: true,
         });
+    }
+
+    /** `null` as for {@link provideDocumentPasteEdits}. No timeout, as upstream: the next copy gives up on this one. */
+    public prepareDocumentPaste(
+        handle: number,
+        { uri, languageId, versionId: version, ranges }: IDocumentPasteRequest,
+        token?: ICancellationToken,
+    ): Promise<DataTransferEntries | null> {
+        const params = { handle, uri, languageId, version, ranges };
+        return this.request("languages.prepareDocumentPaste", params, null, { token });
     }
 
     /**

@@ -4,6 +4,7 @@ import { CancellationTokenNone, type ICancellationToken } from "../../../base/co
 import { describeRejection } from "../../../base/common/describeRejection.ts";
 import { CancellationError, isCancellationError } from "../../../base/common/errorSerialization.ts";
 import { LRUCache } from "../../../base/common/map.ts";
+import { generateUuid } from "../../../base/common/uuid.ts";
 import { comparePositions } from "../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../editor/common/core/iRange.ts";
 import type {
@@ -18,6 +19,7 @@ import type {
     ICoreResolvedCompletion,
 } from "../../../editor/common/languages/iCompletionSource.ts";
 import type { ICoreDefinitionLocation } from "../../../editor/common/languages/iDefinitionSource.ts";
+import type { DataTransferEntries } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type { ICoreDocumentSymbol } from "../../../editor/common/languages/iDocumentSymbolSource.ts";
 import type { ICoreHover } from "../../../editor/common/languages/iHoverSource.ts";
 import type { InlineValue } from "../../../editor/common/languages/iInlineValuesSource.ts";
@@ -110,6 +112,7 @@ import type {
     IWireDocumentPasteEditContent,
     IWireDocumentPasteEditList,
     IWireDocumentPasteEditsParams,
+    IWireDocumentPasteParams,
     IWireDocumentSemanticTokensParams,
     IWireDocumentSymbolParams,
     IWireEditorEdit,
@@ -195,6 +198,8 @@ export interface IDocumentPasteEditRegistration {
     readonly provider: vscode.DocumentPasteEditProvider;
     /** Upstream `DocumentPasteEditProvider._editsCache`: resolve gets the original until the core releases the answer. */
     readonly sessions: ProviderSessions<vscode.DocumentPasteEdit>;
+    /** Upstream `_cachedPrepare`: the items of the last copy, by the ids the core has. */
+    prepared: ReadonlyMap<string | undefined, vscode.DataTransferItem>;
 }
 
 export interface IInlayHintsRegistration {
@@ -1140,6 +1145,39 @@ export function createLanguagesNamespace(
         return undefined;
     });
 
+    /** Upstream `DocumentPasteEditProvider.prepareDocumentPaste`. */
+    rpc.handleRequest(
+        "languages.prepareDocumentPaste",
+        async (params, cancellation): Promise<DataTransferEntries | null> => {
+            const p: Received<IWireDocumentPasteParams, "ranges"> = params;
+            const reg = documentPasteEditProviders.get(p.handle ?? -1);
+            if (reg === undefined) return null;
+            const doc = documentSync.resolve(p.uri, p.version, p.languageId);
+            if (doc === null) return null;
+            const dataTransfer = new DataTransfer();
+            try {
+                await callWithVscodeToken(cancellation, (token) =>
+                    reg.provider.prepareDocumentPaste?.(doc, p.ranges.map(toVscodeRange), dataTransfer, token),
+                );
+                const prepared = new Map<string, vscode.DataTransferItem>();
+                const entries = await Promise.all(
+                    Array.from(dataTransfer, async ([mimeType, item]) => {
+                        const id = generateUuid();
+                        prepared.set(id, item);
+                        return [mimeType, await item.asString(), id] as const;
+                    }),
+                );
+                // The items of the copy that cancelled this one may be there already.
+                if (cancellation.isCancellationRequested) return null;
+                reg.prepared = prepared;
+                return entries;
+            } catch (err) {
+                reportProviderFailure("prepareDocumentPaste", err, reg.owner);
+                return null;
+            }
+        },
+    );
+
     /** Upstream `DocumentPasteEditProvider.providePasteEdits`. */
     rpc.handleRequest(
         "languages.provideDocumentPasteEdits",
@@ -1151,7 +1189,9 @@ export function createLanguagesNamespace(
             const doc = documentSync.resolve(p.uri, p.version, p.languageId);
             if (doc === null) return null;
             const dataTransfer = new DataTransfer(
-                p.dataTransfer.map(([mimeType, text]) => [mimeType, new DataTransferItem(text)] as const),
+                p.dataTransfer.map(
+                    ([mimeType, text, id]) => [mimeType, reg.prepared.get(id) ?? new DataTransferItem(text)] as const,
+                ),
             );
             const context = { only: undefined, triggerKind: DocumentPasteTriggerKind.Automatic };
             try {
@@ -2058,8 +2098,11 @@ export function createLanguagesNamespace(
                 documentPasteEditProviders,
                 "documentPasteEdit",
                 selector,
-                { selector, provider, sessions: new ProviderSessions() },
+                { selector, provider, sessions: new ProviderSessions<vscode.DocumentPasteEdit>(), prepared: new Map() },
                 {
+                    ...(typeof provider.prepareDocumentPaste === "function"
+                        ? { copyMimeTypes: metadata.copyMimeTypes ?? [] }
+                        : {}),
                     // A provider of copies only has nothing to say about a paste: it must not slow one down.
                     pasteMimeTypes:
                         typeof provider.provideDocumentPasteEdits === "function" ? (metadata.pasteMimeTypes ?? []) : [],

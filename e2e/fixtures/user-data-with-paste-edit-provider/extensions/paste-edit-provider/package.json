@@ -1,7 +1,7 @@
 {
     "name": "paste-edit-provider",
     "displayName": "Paste Edit Provider",
-    "description": "E2E demo extension: a DocumentPasteEditProvider that upper-cases the pasted text and fails on the word \"fail\".",
+    "description": "E2E demo extension: a DocumentPasteEditProvider that upper-cases the pasted text and fails on the word \"fail\"; in TypeScript, one that names the file the text was copied from.",
     "version": "0.0.1",
     "publisher": "test",
     "main": "./extension.js",

@@ -717,6 +717,8 @@ export interface IWireLanguageProviderMetadata {
     readonly legend?: IWireSemanticTokensLegend;
     /** The event arrives as a `languages.didChangeSemanticTokens` notification. */
     readonly hasOnDidChange?: boolean;
+    /** Present when the provider has `prepareDocumentPaste`: what it may add on copy. */
+    readonly copyMimeTypes?: readonly string[];
     /** The core asks about a paste only when it brings one of these. */
     readonly pasteMimeTypes?: readonly string[];
     /** Upstream `supportRanges`: the range formatter has `provideDocumentRangesFormattingEdits`. */
@@ -831,8 +833,11 @@ export interface WireCodeAction {
     readonly disabled?: string;
 }
 
-export interface IWireDocumentPasteEditsParams extends IWireDocumentParams, IWireProviderHandle {
+export interface IWireDocumentPasteParams extends IWireDocumentParams, IWireProviderHandle {
     readonly ranges: readonly IRange[];
+}
+
+export interface IWireDocumentPasteEditsParams extends IWireDocumentPasteParams {
     readonly dataTransfer: DataTransferEntries;
 }
 
