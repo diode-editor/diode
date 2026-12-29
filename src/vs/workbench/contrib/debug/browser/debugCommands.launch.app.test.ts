@@ -9,6 +9,7 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../../../TestUtils/AppTestHarness.ts";
+import type { FakeTerminalSurface } from "../../../../../TestUtils/FakeTerminalSurface.ts";
 import {
     NO_DELAY_TIMING,
     registerSyntheticDebugger,
@@ -16,12 +17,15 @@ import {
     SYNTHETIC_LAUNCH_CONFIG,
     type SyntheticDebugAdapterFactory,
 } from "../../../../../TestUtils/syntheticDebugAdapter.ts";
+import { tasksJsonOf } from "../../../../../TestUtils/taskServiceHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { flushMicrotasks } from "../../../../../TestUtils/timing.ts";
 import type { IDisposable } from "../../../../base/common/lifecycle.ts";
 import { loadConfiguration } from "../../../../platform/configuration/node/configurationService.ts";
 import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
 import { resolveUserDataPaths } from "../../../../platform/environment/node/userDataPaths.ts";
+import { TaskServiceDIToken } from "../../tasks/browser/taskService.ts";
+import { TerminalServiceDIToken } from "../../terminal/browser/terminalService.ts";
 import { DebugConfigurationProviderTriggerKind } from "../common/debug.ts";
 
 import { DebugQuickAccessProviderDIToken } from "./debugQuickAccess.ts";
@@ -86,6 +90,57 @@ describe("launch.json in the workbench", () => {
             expect(h.container.get(ContextKeyServiceDIToken).getRaw("debugState")).toBe("stopped");
         });
         expect(debugService().getModel().getSessions()[0].configuration.name).toBe("Run hello");
+    });
+
+    it("F5 with a watch task before the launch waits for its cycle; its errors ask, a clean cycle starts [api:Task.isBackground]", async () => {
+        const watch = {
+            label: "watch",
+            type: "shell",
+            command: "watcher",
+            isBackground: true,
+            problemMatcher: {
+                owner: "watch",
+                applyTo: "allDocuments",
+                fileLocation: "absolute",
+                pattern: { regexp: "^(\\S+):(\\d+) (.*)$", file: 1, line: 2, message: 3 },
+                background: { beginsPattern: "^begin$", endsPattern: "^end$" },
+            },
+        };
+        await boot({
+            "a.txt": "alpha\n",
+            ".diode/tasks.json": tasksJsonOf([watch]),
+            ".diode/launch.json": launchJson({ ...SYNTHETIC_LAUNCH_CONFIG, name: "Run", preLaunchTask: "watch" }),
+        });
+        const terminals = h.container.get(TerminalServiceDIToken);
+
+        await f5();
+        await vi.waitFor(() => {
+            expect(terminals.getInstances()).toHaveLength(1);
+        });
+        const watcher = terminals.getInstances()[0].session as FakeTerminalSurface;
+        watcher.emitLines("begin", `${ws.path("a.txt")}:1 wrong`, "end");
+        await vi.waitFor(() => {
+            expect(screen()).toContain("Error exists after running preLaunchTask 'watch'.");
+        });
+        h.testApp.sendKey("Escape");
+        await vi.waitFor(() => {
+            expect(screen()).not.toContain("Error exists after");
+        });
+        expect(debugService().getModel().getSessions()).toEqual([]);
+
+        // The next cycle goes on: F5 joins it, the task is not run again.
+        watcher.emitLines("begin");
+        await vi.waitFor(() => {
+            expect(h.container.get(TaskServiceDIToken).getBusyTasks()).toHaveLength(1);
+        });
+        await f5();
+        expect(debugService().getModel().getSessions()).toEqual([]);
+        watcher.emitLines("end");
+        await vi.waitFor(() => {
+            expect(h.container.get(ContextKeyServiceDIToken).getRaw("debugState")).toBe("stopped");
+        });
+        expect(terminals.getInstances()).toHaveLength(1);
+        expect(h.container.get(TaskServiceDIToken).getActiveTasks()).toHaveLength(1);
     });
 
     it("F5 saves an edit of launch.json in the editor and starts what it says", async () => {

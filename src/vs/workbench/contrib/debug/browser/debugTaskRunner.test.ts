@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type MockStateService, mockStateService } from "../../../../../TestUtils/mockDebug.ts";
 import { makeTask, TASK_FOLDER } from "../../../../../TestUtils/taskFixtures.ts";
+import { settle, settled } from "../../../../../TestUtils/timing.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { Uri } from "../../../../base/common/uri.ts";
 import type { IMarker } from "../../../../platform/markers/common/iMarker.ts";
@@ -14,9 +15,11 @@ import type { ITaskEvent, ITaskSummary } from "../../tasks/browser/taskService.t
 import { type ITask, taskMatches, workspaceFileTaskSource } from "../../tasks/common/tasks.ts";
 
 import {
+    BACKGROUND_TASK_START_TIMEOUT_MS,
     DebugTaskRunner,
     type IDebugTaskRunnerPorts,
     SLOW_TASK_WARNING_DELAY_MS,
+    TASK_START_TIMEOUT_MS,
     TaskRunResult,
 } from "./debugTaskRunner.ts";
 
@@ -29,6 +32,7 @@ const ERROR_MARKER = { severity: MarkerSeverity.Error } as IMarker;
 describe("DebugTaskRunner", () => {
     let tasks: ITask[];
     let active: ITask[];
+    let busy: ITask[];
     let ran: string[];
     let terminated: string[];
     let runs: Map<string, PromiseWithResolvers<ITaskSummary | undefined>>;
@@ -48,6 +52,8 @@ describe("DebugTaskRunner", () => {
     let terminateFails: boolean;
     /** The task's terminal never reports its start. */
     let noStart: boolean;
+    /** The terminal starts, the task never gets to work. */
+    let noActive: boolean;
 
     function end(task: ITask, exitCode: number | undefined): void {
         events.fire({ kind: "processEnded", task, terminalId: 1, exitCode });
@@ -58,10 +64,12 @@ describe("DebugTaskRunner", () => {
     beforeEach(() => {
         tasks = [makeTask({ label: "build" })];
         active = [];
+        busy = [];
         ran = [];
         terminated = [];
         terminateFails = false;
         noStart = false;
+        noActive = false;
         runs = new Map();
         events = new Emitter();
         markers = [];
@@ -94,7 +102,8 @@ describe("DebugTaskRunner", () => {
                     const run = Promise.withResolvers<ITaskSummary | undefined>();
                     runs.set(task._label, run);
                     if (!noStart) events.fire({ kind: "start", task, terminalId: 1, resolvedDefinition: {} });
-                    events.fire({ kind: "active", task, terminalId: 1 });
+                    // As in the task system: a background task gets to work with its cycle, not with its start.
+                    if (!task.isBackground && !noActive) events.fire({ kind: "active", task, terminalId: 1 });
                     if (autoEnd !== "pending") end(task, autoEnd);
                     return run.promise;
                 },
@@ -105,6 +114,7 @@ describe("DebugTaskRunner", () => {
                     return Promise.resolve(true);
                 },
                 getActiveTasks: () => active,
+                getBusyTasks: () => busy,
                 onDidStateChange: events.event,
             },
             markers: { read: (filter) => (filter?.severities?.includes(MarkerSeverity.Error) ? markers : []) },
@@ -410,33 +420,15 @@ describe("DebugTaskRunner", () => {
             expect([terminated, shown]).toEqual([["build"], []]);
         });
 
-        it("a background task is waited for until its process ends, with its exit code", async () => {
-            autoEnd = "pending";
-            tasks = [makeTask({ label: "watch", isBackground: true })];
-            const result = runner.runTask(TASK_FOLDER, "watch");
-            await vi.waitFor(() => {
-                expect(ran).toEqual(["watch"]);
-            });
-            // Another task's end is not this one's.
-            events.fire({ kind: "processEnded", task: makeTask({ label: "other" }), terminalId: 2, exitCode: 9 });
+        it("an already running task at work is waited for, not run again", async () => {
+            active = [...tasks];
+            busy = [...tasks];
+            const result = runner.runTask(TASK_FOLDER, "build");
+            expect(await settled(result)).toBe(false);
 
-            end(tasks[0], 3);
+            end(tasks[0], 0);
 
-            expect(await result).toEqual({ exitCode: 3 });
-        });
-
-        it("an already running background task is ready; an already running task is waited for, not run again", async () => {
-            const watch = makeTask({ label: "watch", isBackground: true });
-            const build = makeTask({ label: "build" });
-            tasks = [watch, build];
-            active = [watch, build];
-
-            expect(await runner.runTask(TASK_FOLDER, "watch")).toBeNull();
-            const waiting = runner.runTask(TASK_FOLDER, "build");
-            await new Promise((resolve) => setImmediate(resolve));
-            end(build, 0);
-
-            expect(await waiting).toEqual({ exitCode: 0 });
+            expect(await result).toBeNull();
             expect(ran).toEqual([]);
         });
 
@@ -449,15 +441,207 @@ describe("DebugTaskRunner", () => {
 
             expect(ran).toEqual(["build"]);
         });
+    });
 
-        it("an already running background task starts the session: no exit code, no problems, no question", async () => {
-            const watch = makeTask({ label: "watch", isBackground: true });
+    describe("a watch task", () => {
+        let watch: ITask;
+
+        beforeEach(() => {
+            autoEnd = "pending";
+            watch = makeTask({ label: "watch", isBackground: true });
             tasks = [watch];
-            active = [watch];
+        });
 
+        const cycle = (kind: "active" | "inactive", task = watch): void => {
+            events.fire({ kind, task, terminalId: 1 });
+        };
+
+        it("the session starts at the end of the first cycle, while the process runs", async () => {
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await settle(0);
+            expect(ran).toEqual(["watch"]);
+            cycle("active");
+            // Another task's cycle and end are not this one's.
+            cycle("inactive", makeTask({ label: "other" }));
+            events.fire({
+                kind: "processEnded",
+                task: makeTask({ label: "other" }),
+                terminalId: 2,
+                exitCode: undefined,
+            });
+            expect(await settled(result)).toBe(false);
+
+            cycle("inactive");
+
+            expect(await result).toBe(TaskRunResult.Success);
+            expect([shown, terminated]).toEqual([[], []]);
+        });
+
+        it("errors of the cycle ask by debug.onTaskErrors, as after any task", async () => {
+            answers = [2];
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await settle(0);
+            cycle("active");
+            markers = [ERROR_MARKER, ERROR_MARKER];
+            cycle("inactive");
+
+            expect(await result).toBe(TaskRunResult.Failure);
+            expect(shown.map((m) => m.message)).toEqual(["Errors exist after running preLaunchTask 'watch'."]);
+        });
+
+        it("terminated by the user inside a cycle, the session does not start, quietly", async () => {
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await settle(0);
+            cycle("active");
+
+            end(watch, undefined);
+
+            expect(await result).toBe(TaskRunResult.Failure);
+            expect(shown).toEqual([]);
+        });
+
+        it("a process that exits by itself inside a cycle ends the cycle: the problems decide", async () => {
+            const result = runner.runTask(TASK_FOLDER, "watch");
+            await settle(0);
+            cycle("active");
+
+            end(watch, 3);
+
+            expect(await result).toBeNull();
+        });
+
+        it("already running, it is ready between cycles and waited for inside one", async () => {
+            active = [watch];
             expect(await runner.runTaskAndCheckErrors(TASK_FOLDER, "watch")).toBe(TaskRunResult.Success);
 
+            busy = [watch];
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            expect(await settled(result)).toBe(false);
+            cycle("inactive");
+
+            expect(await result).toBe(TaskRunResult.Success);
+            expect([ran, shown]).toEqual([[], []]);
+        });
+    });
+
+    describe("a task shared by configurations started together", () => {
+        beforeEach(() => {
+            autoEnd = "pending";
+        });
+
+        it("a watcher before its first cycle is run once and waited for by both", async () => {
+            tasks = [makeTask({ label: "watch", isBackground: true })];
+            const first = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            const early = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await settle(0);
+            active = [...tasks];
+            const late = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            expect([await settled(first), await settled(early), await settled(late)]).toEqual([false, false, false]);
+
+            events.fire({ kind: "active", task: tasks[0], terminalId: 1 });
+            events.fire({ kind: "inactive", task: tasks[0], terminalId: 1 });
+
+            const success = TaskRunResult.Success;
+            expect(await Promise.all([first, early, late])).toEqual([success, success, success]);
+            expect(ran).toEqual(["watch"]);
+            // The run is over: between cycles the watcher is ready.
+            expect(await runner.runTaskAndCheckErrors(TASK_FOLDER, "watch")).toBe(TaskRunResult.Success);
+        });
+
+        it("a build that fails fails for both, by its exit code", async () => {
+            const first = runner.runTask(TASK_FOLDER, "build");
+            await settle(0);
+            active = [...tasks];
+            busy = [...tasks];
+            const second = runner.runTask(TASK_FOLDER, "build");
+            await settle(0);
+
+            end(tasks[0], 2);
+
+            expect(await Promise.all([first, second])).toEqual([{ exitCode: 2 }, { exitCode: 2 }]);
+            expect(ran).toEqual(["build"]);
+        });
+    });
+
+    describe("a task that never gets to work", () => {
+        const notTracked = (id: string): string =>
+            `The task '${id}' has not exited and doesn't have a 'problemMatcher' defined. Make sure to define a problem matcher for watch tasks.`;
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            autoEnd = "pending";
+            tasks = [makeTask({ label: "watch", isBackground: true })];
+        });
+
+        it("a background task is given 5 seconds, then asks Debug Anyway / Configure Task / Cancel", async () => {
+            answers = [0];
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await vi.advanceTimersByTimeAsync(BACKGROUND_TASK_START_TIMEOUT_MS - 1);
             expect(shown).toEqual([]);
+
+            await vi.advanceTimersByTimeAsync(1);
+
+            expect(shown).toEqual([
+                {
+                    severity: "error",
+                    message: notTracked("watch"),
+                    modal: true,
+                    items: ["Debug Anyway", "Configure Task", "Cancel"],
+                    closeAffordance: 2,
+                    checkbox: { label: "Remember my choice for this task" },
+                },
+            ]);
+            expect(await result).toBe(TaskRunResult.Success);
+            // The task goes on; the slow-task warning does not follow.
+            await vi.advanceTimersByTimeAsync(SLOW_TASK_WARNING_DELAY_MS);
+            expect([terminated, shown.length]).toEqual([[], 1]);
+        });
+
+        it("names a definition as JSON; hideSlowPreLaunchWarning does not hide the error", async () => {
+            settings["debug.hideSlowPreLaunchWarning"] = true;
+            tasks = [
+                makeTask({
+                    label: "watch",
+                    isBackground: true,
+                    extension: { type: "npm", extensionId: "x", source: "npm" },
+                }),
+            ];
+            const id = { type: "npm", key: tasks[0].definition._key };
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, id);
+            await vi.advanceTimersByTimeAsync(BACKGROUND_TASK_START_TIMEOUT_MS);
+
+            expect(await result).toBe(TaskRunResult.Failure);
+            expect(shown.map((m) => m.message)).toEqual([notTracked(JSON.stringify(id))]);
+        });
+
+        it("a task of another kind is given 10 seconds", async () => {
+            settings["debug.hideSlowPreLaunchWarning"] = true;
+            noActive = true;
+            tasks = [makeTask({ label: "build" })];
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, "build");
+            await vi.advanceTimersByTimeAsync(TASK_START_TIMEOUT_MS - 1);
+            expect(shown).toEqual([]);
+
+            await vi.advanceTimersByTimeAsync(1);
+
+            expect(await result).toBe(TaskRunResult.Failure);
+            expect(shown.map((m) => m.message)).toEqual([notTracked("build")]);
+        });
+
+        it("a long first cycle is no error, only the slow-task warning; nor is one already going on", async () => {
+            const started = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await vi.advanceTimersByTimeAsync(0);
+            events.fire({ kind: "active", task: tasks[0], terminalId: 1 });
+            await vi.advanceTimersByTimeAsync(SLOW_TASK_WARNING_DELAY_MS);
+            active = [...tasks];
+            busy = [...tasks];
+            const joined = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await vi.advanceTimersByTimeAsync(SLOW_TASK_WARNING_DELAY_MS);
+
+            const waiting = "Waiting for preLaunchTask 'watch'...";
+            expect(shown.map((m) => m.message)).toEqual([waiting, waiting]);
+            events.fire({ kind: "inactive", task: tasks[0], terminalId: 1 });
+            expect(await Promise.all([started, joined])).toEqual([TaskRunResult.Success, TaskRunResult.Success]);
         });
     });
 
@@ -566,6 +750,7 @@ describe("DebugTaskRunner", () => {
 
         it("an already running task warns too", async () => {
             active = [...tasks];
+            busy = [...tasks];
             answers = [0];
             const { result } = await startSlow();
             await vi.advanceTimersByTimeAsync(SLOW_TASK_WARNING_DELAY_MS);
