@@ -7,6 +7,7 @@ import { FakeTerminalSurface } from "./FakeTerminalSurface.ts";
 
 export class FakeExtensionPtySession extends FakeTerminalSurface implements IExtensionPtySession {
     public readonly fed: string[] = [];
+    public readonly overrides: [cols: number, rows: number][] = [];
 
     public constructor(private readonly options: IExtensionPtySessionOptions) {
         super(options.name);
@@ -20,6 +21,10 @@ export class FakeExtensionPtySession extends FakeTerminalSurface implements IExt
     public exit(code: number | undefined): void {
         this.isExited = true;
         this.emitExit(code ?? 0);
+    }
+
+    public overrideDimensions(cols: number, rows: number): void {
+        this.overrides.push([cols, rows]);
     }
 
     protected override sendInput(data: string): void {

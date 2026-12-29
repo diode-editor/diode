@@ -76,6 +76,10 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         return this.session.scrollOffset;
     }
 
+    public get viewportRows(): number | undefined {
+        return this.session.viewportRows;
+    }
+
     public readCell(x: number, y: number, out: TerminalCell): boolean {
         if (!this.session.readCell(x, y, out)) return false;
         const hovered = this.hovered;
@@ -187,7 +191,7 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         released: { readonly col: number; readonly row: number },
     ): void {
         const buffer = this.session.buffer;
-        if (buffer === undefined) return;
+        if (buffer === undefined || !isInGrid(buffer, pressed) || !isInGrid(buffer, released)) return;
         const pressY = buffer.viewportY + pressed.row;
         void this.links
             .provideLinks(buffer, pressY)
@@ -203,7 +207,7 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     private async linkAt(col: number, row: number): Promise<TerminalSurfaceLink | undefined | null> {
         const request = ++this.request;
         const buffer = this.session.buffer;
-        if (buffer === undefined) return undefined;
+        if (buffer === undefined || !isInGrid(buffer, { col, row })) return undefined;
         const y = buffer.viewportY + row;
         let links: TerminalSurfaceLink[];
         try {
@@ -221,6 +225,11 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         this.hovered = link;
         this.onDidChangeHoverEmitter.fire();
     }
+}
+
+/** A pty's grid can be smaller than the widget (`onDidOverrideDimensions`): the field around it has no links. */
+function isInGrid(buffer: ITerminalBuffer, cell: { readonly col: number; readonly row: number }): boolean {
+    return cell.col < buffer.cols && cell.row < buffer.rows;
 }
 
 /** The same for the same link found again: new output re-checks the hover without a redraw. */
