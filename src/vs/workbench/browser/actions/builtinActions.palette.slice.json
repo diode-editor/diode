@@ -221,6 +221,8 @@
     "editor.action.clipboardCopyAction",
     "editor.action.clipboardCutAction",
     "editor.action.clipboardPasteAction",
+    "editor.action.pasteAs",
+    "editor.action.pasteAsText",
     "editor.action.showContextMenu",
     "list.focusPageDown",
     "list.focusPageUp",

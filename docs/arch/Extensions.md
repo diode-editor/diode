@@ -496,7 +496,8 @@
 - **Document paste seam:** `languages.registerDocumentPasteEditProvider` — по рецепту реестра
   (`kind: "documentPasteEdit"`, `ILanguageFeaturesService.documentPasteEditProvider`). Метаданные — `pasteMimeTypes`
   (пустые, если у провайдера нет `provideDocumentPasteEdits`: ядро его не спросит), `copyMimeTypes` (есть, только если
-  есть `prepareDocumentPaste`) и `hasResolve`. RPC
+  есть `prepareDocumentPaste`), `providedPasteEditKinds` (отбор для Paste As) и `hasResolve`. Контекст запроса —
+  `triggerKind` и `only`. RPC
   `languages.provideDocumentPasteEdits` и `languages.resolveDocumentPasteEdit` — без таймаута, как в эталоне: ждать
   перестают по токену. `DataTransfer` едет парами `[mime, строка]`; ответ `languages.prepareDocumentPaste`
   (копирование) — тройками с id: сами `DataTransferItem` последнего копирования остаются у регистрации (`prepared`,

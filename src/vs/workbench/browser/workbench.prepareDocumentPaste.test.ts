@@ -26,6 +26,7 @@ describe("Workbench: the next copy cancels prepareDocumentPaste of the previous 
             {
                 copyMimeTypes: ["application/x-demo"],
                 pasteMimeTypes: ["application/x-demo"],
+                providedPasteEditKinds: [],
                 prepareDocumentPaste: (_request, token) => {
                     tokens.push(token);
                     return new Promise(() => undefined);

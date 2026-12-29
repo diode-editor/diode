@@ -828,13 +828,8 @@ export class LanguageFeaturesCustomer extends Disposable implements IExtensionHo
         req: IDocumentPasteEditsRequest,
         token?: ICancellationToken,
     ): Promise<IWireDocumentPasteEditList | null> {
-        const { uri, languageId, versionId: version, ranges, dataTransfer } = req;
-        return this.request(
-            "languages.provideDocumentPasteEdits",
-            { handle, uri, languageId, version, ranges, dataTransfer },
-            null,
-            { token },
-        );
+        const { versionId: version, ...rest } = req;
+        return this.request("languages.provideDocumentPasteEdits", { handle, version, ...rest }, null, { token });
     }
 
     public resolveDocumentPasteEdit(

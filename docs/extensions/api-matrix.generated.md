@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1607 |
+| ok | 1608 |
 | A | 4 |
-| B | 37 |
+| B | 36 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 363 |
+| test | 365 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -926,14 +926,14 @@ Proposed API or a false hit: class X when real.
 | `DocumentPasteEdit.kind` | ok | yes | 0 | 0 |  |
 | `DocumentPasteEdit.title` | ok | yes | 0 | 0 |  |
 | `DocumentPasteEdit.yieldTo` | ok | yes | 0 | 0 |  |
-| `DocumentPasteEditContext.only` | ok |  | 0 | 0 |  |
+| `DocumentPasteEditContext.only` | ok | yes | 0 | 0 |  |
 | `DocumentPasteEditContext.triggerKind` | ok | yes | 0 | 0 |  |
 | `DocumentPasteEditProvider.prepareDocumentPaste` | ok | yes | 0 | 0 |  |
 | `DocumentPasteEditProvider.provideDocumentPasteEdits` | ok | yes | 0 | 0 |  |
 | `DocumentPasteEditProvider.resolveDocumentPasteEdit` | ok | yes | 0 | 0 |  |
 | `DocumentPasteProviderMetadata.copyMimeTypes` | ok | yes | 0 | 0 |  |
 | `DocumentPasteProviderMetadata.pasteMimeTypes` | ok | yes | 0 | 0 |  |
-| `DocumentPasteProviderMetadata.providedPasteEditKinds` | B |  | 0 | 0 |  |
+| `DocumentPasteProviderMetadata.providedPasteEditKinds` | ok | yes | 0 | 0 |  |
 | `DocumentPasteTriggerKind` | ok |  | 0 | 0 |  |
 | `DocumentPasteTriggerKind.Automatic` | ok | yes | 0 | 0 |  |
 | `DocumentPasteTriggerKind.PasteAs` | ok | yes | 0 | 0 |  |

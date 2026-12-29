@@ -20,6 +20,7 @@ exports.activate = function activate(context) {
                         text,
                         replaced: ranges.map((r) => document.getText(r)),
                         trigger: pasteContext.triggerKind,
+                        only: pasteContext.only?.value,
                     });
                     if (text === "throw") throw new Error("paste provider failed");
                     if (text === "resolve") return [new vscode.DocumentPasteEdit("", "Late", kind)];
