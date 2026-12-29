@@ -33,7 +33,7 @@ describe("StatusBarHover — showing after workbench.hover.delay", () => {
 
         advance(h, 1);
         expect(h.popup().join("\n")).toContain("Error. Number of fields is not consistent");
-        expect(h.app.querySelector("#statusBarHover")).toBe(h.hover.view);
+        expect(h.app.querySelector("#managedHover")).toBe(h.hover.view);
         const box = h.popupBox();
         // The bottom border is the row right above the bar, the left edge is the entry's.
         expect(box?.x).toBe(h.cellsOf("lint")[0]);

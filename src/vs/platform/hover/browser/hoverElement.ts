@@ -90,6 +90,9 @@ export class HoverElement extends TUIElement {
     public maxWidth = HOVER_BOX_DEFAULT_MAX_WIDTH;
     public maxHeight = DEFAULT_MAX_HEIGHT;
 
+    /** `false`: the mouse goes through the popup to what is under it. */
+    public takesMouse = true;
+
     /** Called with the link under a click; the popup stays open. */
     public onDidClickLink: ((link: ILink) => void) | null = null;
 
@@ -153,6 +156,10 @@ export class HoverElement extends TUIElement {
     private get boxSize(): Size {
         const textWidth = this.isEmpty ? null : hoverTextWidth(this.naturalWidths, this.maxWidth);
         return hoverBoxSize(textWidth, (width) => this.rowsFor(width).length, this.maxHeight);
+    }
+
+    protected override hitTestSelf(): boolean {
+        return this.takesMouse;
     }
 
     public override getMinIntrinsicWidth(_height: number): number {

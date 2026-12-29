@@ -3,6 +3,7 @@ import { Point } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
 import { createExtensionTestHarness, extensionFixture } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { createManagedHover } from "../../../../../TestUtils/managedHover.ts";
 import { renderElement } from "../../../../../TestUtils/renderElement.ts";
 import { createTestContextMenuService } from "../../../../../TestUtils/testContextMenuService.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
@@ -14,7 +15,6 @@ import { CommandServiceAdapter } from "../../../api/browser/commandServiceAdapte
 import { ExtensionStatusBarAdapter } from "../../../api/browser/extensionStatusBarAdapter.ts";
 import type { ICommandService } from "../../../api/common/iCommandService.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../../../api/common/iThemeColorResolver.ts";
-import { createStatusBarHover } from "../../../browser/parts/statusbar/statusBarComponent.testUtils.ts";
 import { StatusBarComponent } from "../../../browser/parts/statusbar/statusBarComponent.ts";
 import { StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
 import { darkPlusTheme } from "../../../services/themes/common/themes/darkPlus.ts";
@@ -142,7 +142,7 @@ describe("ExtensionHost — extension status bar item (subprocess)", () => {
         const { bar, harness } = await makeHarness();
         try {
             await settle();
-            const component = new StatusBarComponent(bar, createTestContextMenuService(), createStatusBarHover());
+            const component = new StatusBarComponent(bar, createTestContextMenuService(), createManagedHover());
             const demoFg = (): number => {
                 const backend = renderElement(component.view, 40, 1, { themeVars: true });
                 const x = backend.screenToString().indexOf("Demo");

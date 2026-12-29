@@ -1,3 +1,4 @@
+import { Point } from "@tuidom/core/common/geometryPromitives";
 import type { OverlayAnchorPosition } from "@tuidom/core/dom/overlayLayer";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { MenuEntry, MenuItemEntry } from "@tuidom/elements/menu/popupMenuElement";
@@ -26,6 +27,11 @@ import {
 } from "../../browser/parts/views/treeItemMenu.ts";
 import { ViewMessageElement } from "../../browser/parts/views/viewMessageElement.ts";
 import type { IShownDecoration } from "../../services/decorations/common/decorationSettings.ts";
+import type {
+    IManagedHoverTarget,
+    ManagedHoverContent,
+    ManagedHoverService,
+} from "../../services/hover/browser/managedHoverService.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type {
     IWireTreeItem,
@@ -57,6 +63,8 @@ export interface IExtensionTreeViewHost {
     relativeDirectory(uri: string): string;
     /** `diode.icons.nerdFont`: the rows are redrawn when it changes. */
     readonly icons: IProductIconService;
+    /** Upstream `WorkbenchHoverDelegate("mouse")`: the row under the mouse shows its {@link rowHover}; none — no popups. */
+    readonly hover?: Pick<ManagedHoverService, "enter" | "leave" | "hide">;
     /**
      * `view/item/context` for a row (upstream `TreeMenus.getActions`): resolved with `view = <viewId>` and
      * `viewItem = <contextValue>` on top of the global keys, no `viewItem` for a row without a context value.
@@ -124,6 +132,9 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     /** For Collapse All: the tree keeps its expansion private. */
     private readonly expanded = new Map<string, IExtensionTreeNode>();
     private visible = false;
+    private mouse = new Point(0, 0);
+    /** The row the mouse entered last: whose tooltip the popup shows. */
+    private hovered: IManagedHoverTarget | null = null;
     /** The root has to be (re)read the next time the section is visible. */
     private stale = true;
     /** The latest root read: `reveal` and a refresh wait for it. */
@@ -184,6 +195,20 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
                 node.handle,
             );
         };
+        // Capture: before the tree reports the row under it.
+        this.view.addEventListener(
+            "mousemove",
+            (event) => {
+                this.mouse = new Point(event.screenX, event.screenY);
+            },
+            { capture: true },
+        );
+        this.tree.onHover = (node) => {
+            this.hoverRow(node);
+        };
+        this.tree.addEventListener("mousedown", () => {
+            this.hideHover();
+        });
         // The glyphs are baked into the rows: they are rebuilt, the subprocess is not asked.
         const redraw = (): void => {
             this.tree.rerender();
@@ -203,6 +228,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     }
 
     public dispose(): void {
+        this.hideHover();
         this.subscriptions.dispose();
         this.onDidChangeWelcomeStateEmitter.dispose();
     }
@@ -225,11 +251,14 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         if (this.visible === visible) return;
         this.visible = visible;
         this.source.setVisible(visible);
+        if (!visible) this.hideHover();
         if (visible && this.stale) void this.loadRoot();
     }
 
     /** `undefined` — the root. Rows not in the tree are ignored, as upstream. */
     public async refresh(items: readonly IWireTreeItem[] | undefined): Promise<void> {
+        // Upstream redraws the rows, and a row's hover goes with its element.
+        this.hideHover();
         if (items === undefined) {
             await this.refreshRoot();
             return;
@@ -507,6 +536,19 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         });
     }
 
+    private hoverRow(node: IExtensionTreeNode | null): void {
+        if (node === null) {
+            this.host.hover?.leave(this.hovered);
+            return;
+        }
+        this.hovered = { content: rowHover(node.item), anchor: () => this.mouse };
+        this.host.hover?.enter(this.hovered);
+    }
+
+    private hideHover(): void {
+        this.host.hover?.hide(this.hovered);
+    }
+
     /** A resource a row was drawn with is affected by the change. */
     private hasResource(affects: (resourceUri: string) => boolean): boolean {
         for (const uri of this.drawnResources) {
@@ -579,6 +621,12 @@ function hasEntry(groups: readonly IMenuEntryGroup[], entry: ResolvedMenuEntry):
 /** A group holds items and submenus; separators only come from joining groups. */
 function entryKey(entry: ResolvedMenuEntry): string {
     return entry.type === "submenu" ? `submenu:${entry.label}` : `command:${String((entry as MenuItemEntry).id)}`;
+}
+
+/** Upstream `getHover`: no tooltip is the label, but not for a row with a resource; `""` is no hover. */
+function rowHover(item: IWireTreeItem): ManagedHoverContent | undefined {
+    if (item.tooltip !== undefined) return item.tooltip;
+    return item.resourceUri === undefined ? item.label : undefined;
 }
 
 interface IRowIcon {
