@@ -3,17 +3,23 @@ import type { IRange } from "../core/iRange.ts";
 
 import type { BulkEdit } from "./workspaceEdit.ts";
 
-/** `[mime type, text]`: a terminal pastes text only, so an item is never a file. */
-export type DataTransferEntries = readonly (readonly [mimeType: string, text: string])[];
+/**
+ * A terminal pastes text only, so an item is never a file. `id` is of an item from
+ * {@link DocumentPasteEditProvider.prepareDocumentPaste}: its extension gets the very object back by it.
+ */
+export type DataTransferEntries = readonly (readonly [mimeType: string, text: string, id?: string])[];
 
-export interface IDocumentPasteEditsRequest {
+export interface IDocumentPasteRequest {
     /** `uri.toString()`. */
     readonly uri: string;
     readonly languageId: string;
     /** The provider reads the text from its own synced copy of this version. */
     readonly versionId: number;
-    /** 0-based, what the paste replaces: one per caret. */
+    /** 0-based: what was copied, or what the paste replaces, one per caret. */
     readonly ranges: readonly IRange[];
+}
+
+export interface IDocumentPasteEditsRequest extends IDocumentPasteRequest {
     readonly dataTransfer: DataTransferEntries;
 }
 
@@ -40,8 +46,15 @@ export interface IDocumentPasteEditList {
 
 /** Upstream `languages.DocumentPasteEditProvider`. */
 export interface DocumentPasteEditProvider {
+    /** What {@link prepareDocumentPaste} may add. */
+    readonly copyMimeTypes?: readonly string[];
     /** Exact types or `type/*`; without a match the provider is not asked. */
     readonly pasteMimeTypes: readonly string[];
+    /** On copy and cut: the items a paste of this text brings along. `null` — none. */
+    prepareDocumentPaste?(
+        request: IDocumentPasteRequest,
+        token: ICancellationToken,
+    ): Promise<DataTransferEntries | null>;
     /** `null` — the provider leaves the paste alone. */
     provideDocumentPasteEdits(
         request: IDocumentPasteEditsRequest,

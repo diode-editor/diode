@@ -6,12 +6,15 @@ import { createTestConfigurationService } from "../../../../TestUtils/testConfig
 import { createTestEditorContextMenuController } from "../../../../TestUtils/testEditorContextMenu.ts";
 import { createEditorPane } from "../../../../TestUtils/TextEditorPaneFactory.ts";
 import { Uri } from "../../../base/common/uri.ts";
+import { createRange } from "../../../editor/common/core/iRange.ts";
 import { createCursorSelection, createSelection } from "../../../editor/common/core/iSelection.ts";
+import type { IDidCopyEvent } from "../../../editor/common/iDidCopyEvent.ts";
 import { NULL_LANGUAGE_SERVICE } from "../../../editor/common/languages/iLanguageService.ts";
 import { NULL_TOKEN_STYLE_RESOLVER } from "../../../editor/common/languages/iTokenStyleResolver.ts";
 import { TokenizationRegistry } from "../../../editor/common/languages/tokenizationRegistry.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
 import { registerAction } from "../../../platform/actions/common/commandAction.ts";
+import { inMemoryClipboardMetadata } from "../../../platform/clipboard/common/clipboardMetadata.ts";
 import type { IClipboard } from "../../../platform/clipboard/common/iClipboard.ts";
 import { ClipboardDIToken } from "../../../platform/clipboard/common/iClipboard.ts";
 import { OscClipboard } from "../../../platform/clipboard/common/oscClipboard.ts";
@@ -287,6 +290,42 @@ describe("clipboardPasteAction", () => {
     });
 });
 
+describe("the editor hears about a copy (onDidCopy)", () => {
+    function listen(content: string) {
+        const opened = openEditor(content, memoryClipboard());
+        const events: { event: IDidCopyEvent; text: string }[] = [];
+        opened.editor.onDidCopy((event) => events.push({ event, text: opened.editor.getText() }));
+        return { ...opened, events };
+    }
+
+    it("copy: the ranges of the selections without the cursors, the id is the one in the metadata", async () => {
+        const { editor, exec, events } = listen("alpha beta\nsecond");
+        editor.viewState.selections = [createSelection(0, 5, 0, 0), createCursorSelection(1, 2)];
+        await exec(clipboardCopyAction);
+        await exec(clipboardCopyAction);
+
+        const [first, second] = events.map(({ event }) => event);
+        expect(first.sourceRanges).toEqual([createRange(0, 0, 0, 5)]);
+        expect(first.id).not.toBe(second.id);
+        expect(inMemoryClipboardMetadata.get("alpha")).toEqual({ id: second.id, isFromEmptySelection: false });
+    });
+
+    it("copy without a selection: the whole line", async () => {
+        const { editor, exec, events } = listen("alpha beta\nsecond");
+        editor.viewState.selections = [createCursorSelection(1, 2)];
+        await exec(clipboardCopyAction);
+        expect(events.map(({ event }) => event.sourceRanges)).toEqual([[createRange(1, 0, 1, 6)]]);
+    });
+
+    it("cut: before the text is gone", async () => {
+        const { editor, exec, events } = listen("alpha beta");
+        editor.viewState.selections = [createSelection(0, 0, 0, 6)];
+        await exec(clipboardCutAction);
+        expect(events).toMatchObject([{ event: { sourceRanges: [createRange(0, 0, 0, 6)] }, text: "alpha beta" }]);
+        expect(editor.getText()).toBe("beta");
+    });
+});
+
 describe("clipboardCutAction defensive delete handling", () => {
     it("still copies to the clipboard but pushes no undo when the delete is a no-op", async () => {
         // A real editor with a selection always yields undo; the stub forces pushUndo(undefined).
@@ -294,9 +333,10 @@ describe("clipboardCutAction defensive delete handling", () => {
         const pushUndo = vi.fn();
         const editor = {
             viewState: {
-                getTextToCopy: () => ({ text: "selected", isFromEmptySelection: false }),
+                getTextToCopy: () => ({ text: "selected", isFromEmptySelection: false, sourceRanges: [] }),
                 cutSelections: () => undefined,
             },
+            notifyCopy: vi.fn(),
             pushUndo,
         };
         const commands = new CommandRegistry();

@@ -6,6 +6,7 @@ import type { CodeLens } from "../../../editor/common/languages/iCodeLensSource.
 import type {
     DocumentPasteEdit,
     IDocumentPasteEditContent,
+    IDocumentPasteRequest,
 } from "../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type { InlayHint } from "../../../editor/common/languages/iInlayHintsSource.ts";
 import type { ICoreInlineCompletionItem } from "../../../editor/common/languages/iInlineCompletionSource.ts";
@@ -279,8 +280,15 @@ export class LanguageFeaturesAdapter extends Disposable {
                 },
             }),
         // Upstream `MainThreadPasteEditProvider`.
-        documentPasteEdit: ({ handle, selector, pasteMimeTypes = [], hasResolve, extensionId = "" }) =>
+        documentPasteEdit: ({ handle, selector, copyMimeTypes, pasteMimeTypes = [], hasResolve, extensionId = "" }) =>
             this.languageFeatures.documentPasteEditProvider.register(selector, {
+                ...(copyMimeTypes === undefined
+                    ? {}
+                    : {
+                          copyMimeTypes,
+                          prepareDocumentPaste: (request: IDocumentPasteRequest, token: ICancellationToken) =>
+                              this.bridge.prepareDocumentPaste(handle, request, token),
+                      }),
                 pasteMimeTypes,
                 provideDocumentPasteEdits: async (request, token) => {
                     const list = await this.bridge.provideDocumentPasteEdits(handle, request, token);

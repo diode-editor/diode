@@ -1,4 +1,7 @@
+import { generateUuid } from "../../../base/common/uuid.ts";
+import { isSelectionCollapsed, selectionToRange } from "../../../editor/common/core/iSelection.ts";
 import { textResourceOverrides } from "../../../editor/common/services/textResourceOverrides.ts";
+import type { ITextToCopy } from "../../../editor/common/viewModel/lineOperations.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import { inMemoryClipboardMetadata } from "../../../platform/clipboard/common/clipboardMetadata.ts";
@@ -19,6 +22,18 @@ function isEmptySelectionClipboardEnabled(accessor: ServiceAccessor): boolean {
             "editor.emptySelectionClipboard",
             textResourceOverrides(accessor.get(EditorServiceDIToken).getActiveEditor()),
         );
+}
+
+/** `sourceRanges` are of the active editor, which hears about the copy while they still hold. */
+async function writeCopy(
+    accessor: ServiceAccessor,
+    { text, isFromEmptySelection, sourceRanges }: ITextToCopy,
+): Promise<void> {
+    const editor = accessor.get(EditorServiceDIToken).getActiveEditor();
+    await accessor.get(ClipboardDIToken).writeText(text);
+    const id = generateUuid();
+    inMemoryClipboardMetadata.set(text, { id, isFromEmptySelection });
+    editor?.notifyCopy({ id, sourceRanges });
 }
 
 export const clipboardCopyAction: CommandAction = {
@@ -45,19 +60,18 @@ export const clipboardCopyAction: CommandAction = {
                 .show({ severity: "warn", message: COPY_TOO_LARGE_MESSAGE, modal: false, items: [] });
             return;
         }
-        if (text !== "") {
-            await accessor.get(ClipboardDIToken).writeText(text);
-            // Stryker disable next-line ObjectLiteral: an empty object is equivalent — a missing isFromEmptySelection reads as false
-            inMemoryClipboardMetadata.set(text, { isFromEmptySelection: false });
-            return;
-        }
         // viewState, not the pane: works on the read-only side of a diff too.
         const viewState = editorService.getActiveViewState();
+        if (text !== "") {
+            const sourceRanges = (viewState?.selections ?? [])
+                .filter((selection) => !isSelectionCollapsed(selection))
+                .map(selectionToRange);
+            await writeCopy(accessor, { text, isFromEmptySelection: false, sourceRanges });
+            return;
+        }
         if (!viewState || !isEmptySelectionClipboardEnabled(accessor)) return;
         // Empty cursors always carry their line with \n — the text is non-empty by construction.
-        const lineCopy = viewState.getTextToCopy(true);
-        await accessor.get(ClipboardDIToken).writeText(lineCopy.text);
-        inMemoryClipboardMetadata.set(lineCopy.text, { isFromEmptySelection: lineCopy.isFromEmptySelection });
+        await writeCopy(accessor, viewState.getTextToCopy(true));
     },
 };
 
@@ -82,8 +96,7 @@ export const clipboardCutAction: CommandAction = {
         // One source for "what to copy" and "what to delete": empty cursors take and cut their whole line.
         const copy = editor.viewState.getTextToCopy(emptySelectionClipboard);
         if (copy.text === "") return;
-        await accessor.get(ClipboardDIToken).writeText(copy.text);
-        inMemoryClipboardMetadata.set(copy.text, { isFromEmptySelection: copy.isFromEmptySelection });
+        await writeCopy(accessor, copy);
         editor.pushUndo(editor.viewState.cutSelections(emptySelectionClipboard));
     },
 };

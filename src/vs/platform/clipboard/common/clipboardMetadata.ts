@@ -1,20 +1,27 @@
+import { toLf } from "../../../base/common/toLf.ts";
+
 export interface IClipboardTextMetadata {
+    /** Every copy has its own. */
+    readonly id: string;
     /** Line-paste marker: paste inserts the text as a line above the cursor line, not at the cursor position. */
     readonly isFromEmptySelection: boolean;
 }
 
-/** Metadata is returned only on an exact text match: an externally changed clipboard silently invalidates it. */
+/**
+ * Metadata is returned only when the text is the same up to its line breaks (terminals send their own): an externally
+ * changed clipboard silently invalidates it.
+ */
 export class InMemoryClipboardMetadataManager {
-    private lastCopiedText: string | null = null;
+    private lastCopiedText = "";
     private metadata: IClipboardTextMetadata | null = null;
 
     public set(text: string, metadata: IClipboardTextMetadata): void {
-        this.lastCopiedText = text;
+        this.lastCopiedText = toLf(text);
         this.metadata = metadata;
     }
 
     public get(text: string): IClipboardTextMetadata | null {
-        return this.lastCopiedText === text ? this.metadata : null;
+        return this.lastCopiedText === toLf(text) ? this.metadata : null;
     }
 }
 
