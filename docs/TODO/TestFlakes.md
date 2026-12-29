@@ -250,6 +250,8 @@
   с `EEXIST` на `symlink` `node_modules`, каталог теста один на файл. Пока это не починено, `retry` здесь не работает.
 - [ ] `e2e/bench/xlargeBudget.bench.ts`: `undoInsert` median 16 > 16 на ubuntu, ровно на границе бюджета (run
   42745526700, PR #1119, дифф — тест и доки `onDidChangeWorkspaceFolders`). Бенч, не юнит — в `test-flakes.json` не стоит.
+- [ ] `e2e/bench/hugeBudget.bench.ts`: `log500m index`, walk median 730 > 700 (замеры 682 и 777) на ubuntu (run
+  52447455223, PR #1588, дифф — задачи групп build/test). Бенч — в `test-flakes.json` не стоит.
 - [ ] `testResultsOutput.test.ts`, «a new subject starts from a clean surface»: на экране пусто вместо `new` в
   initial test run Stryker'а мутационного гейта (run 42538740300, PR #1094, дифф — вьюлет Extensions); юнит-job
   того же прогона зелёный.
@@ -279,6 +281,7 @@
   И PR #1478 (run 51153013357, дифф — безымянные воркспейсы), все повторы обоих проходов.
   Ещё: run 52151733802 (PR #1568, дифф — `TreeView.badge`), первый проход.
   Ещё: PR #1587 (run 52435343821, дифф — строковый `shellArgs`), ubuntu, оба прохода.
+  Ещё: PR #1588 (run 52447455223, дифф — задачи групп build/test), ubuntu, первый проход.
 - [ ] `workbench.workspaceSymbols.accept.test.ts`, «a large answer renders and Enter takes the first row»: 20000
   символов под покрытием упёрлись в таймаут 5 с (run 41405396154, PR #1015); локально 1,1 с и с правкой
   `matchSymbol` этого PR, и без неё. Повторилось в run 41408127273, PR #1017, дифф — redhat.java и references-view. И в run 41578220575 (PR #1042, дифф — сниппеты) все повторы подряд; на `main` тот же тест под покрытием идёт 4,7 с при таймауте 5 с (run 41570204078) — тест на грани, а не случайный флак. Дан явный таймаут 15 с в PR #1042 (замер на `main` и на ветке
