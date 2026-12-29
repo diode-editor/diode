@@ -319,7 +319,7 @@ describe("CopyPasteController", () => {
             const lower = { ...UPPER, title: "Lower", kind: "case.lower" };
             const provide = vi.fn((_request: IDocumentPasteEditsRequest) => Promise.resolve(list(UPPER, lower)));
             register(provide, { providedPasteEditKinds: ["x", "case.lower"] });
-            await controller.pasteAs(PASTE, ui, { kinds: ["case"], only: "case" });
+            await controller.pasteAs(PASTE, ui, { kind: "case" });
             expect(provide.mock.calls[0][0]).toMatchObject({ triggerKind: 1, only: "case" });
             expect(other).not.toHaveBeenCalled();
             expect(pick).not.toHaveBeenCalled();
@@ -333,7 +333,7 @@ describe("CopyPasteController", () => {
             [[], "empty"],
         ])("no edit of %j: a message instead of a paste", async (kinds, named) => {
             register(() => Promise.resolve(list(UPPER)), { providedPasteEditKinds: ["upper"] });
-            await controller.pasteAs(PASTE, ui, { kinds });
+            await controller.pasteAs(PASTE, ui, { preferences: kinds });
             expect(notify.mock.calls).toEqual([[`No paste edits for '${named}' found`]]);
             expect(applyEdit).not.toHaveBeenCalled();
             expect(text()).toBe("one\ntwo");

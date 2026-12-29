@@ -19,8 +19,9 @@ export interface IDocumentPasteRequest {
     readonly ranges: readonly IRange[];
 }
 
-/** Upstream `languages.DocumentPasteTriggerKind`: 0 Automatic, 1 PasteAs. */
-export type DocumentPasteTriggerKind = 0 | 1;
+/** Upstream `languages.DocumentPasteTriggerKind`. */
+export const DocumentPasteTriggerKind = { Automatic: 0, PasteAs: 1 } as const;
+export type DocumentPasteTriggerKind = (typeof DocumentPasteTriggerKind)[keyof typeof DocumentPasteTriggerKind];
 
 export interface IDocumentPasteEditsRequest extends IDocumentPasteRequest {
     readonly dataTransfer: DataTransferEntries;

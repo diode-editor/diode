@@ -11,6 +11,7 @@ import { LanguageFeaturesServiceDIToken } from "../../editor/common/services/lan
 import { ClipboardDIToken } from "../../platform/clipboard/common/iClipboard.ts";
 import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
 import { IConfigurationServiceDIToken } from "../../platform/configuration/common/iConfigurationServiceDIToken.ts";
+import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
 
 /** Both ways a paste comes in — Ctrl+V and the terminal's own — through the paste providers. */
 describe("Workbench: paste edit providers", () => {
@@ -37,7 +38,7 @@ describe("Workbench: paste edit providers", () => {
 
     beforeEach(() => {
         provide.mockClear();
-        ws = createTempWorkspace({ prefix: "diode-paste-edits-", files: { "a.txt": "<>\n" } });
+        ws = createTempWorkspace({ prefix: "diode-paste-edits-", files: { "a.txt": "<>\n", "left.txt": "x\n" } });
         h = createAppTestHarness({ workspaceFolder: ws.dir, openFile: ws.path("a.txt") });
         h.container.get(LanguageFeaturesServiceDIToken).documentPasteEditProvider.register("*", {
             copyMimeTypes: [],
@@ -194,6 +195,18 @@ describe("Workbench: paste edit providers", () => {
             await commands().execute("editor.action.pasteAsText");
             expect(frame()).toContain("<abc>");
             expect(provide).not.toHaveBeenCalled();
+        });
+
+        it("both work in the editable side of a diff, again and again", async () => {
+            const [left, right] = ["left.txt", "a.txt"].map((name) => Uri.file(ws.path(name)));
+            await commands().execute("vscode.diff", left, right, "DIFF");
+            h.workbench.focusEditor();
+            await settle();
+            const { document } = h.container.get(EditorServiceDIToken).getActiveEditor()!.viewState;
+            await pasteAs("a", { kind: "upper" });
+            expect(document.getText()).toBe("A<>\n");
+            await commands().execute("editor.action.pasteAsText");
+            expect(document.getText()).toBe("Aa<>\n");
         });
 
         it("an empty clipboard: neither of the two does anything", async () => {

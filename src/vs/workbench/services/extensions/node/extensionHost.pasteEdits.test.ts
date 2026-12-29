@@ -59,11 +59,11 @@ describe("ExtensionHost — DocumentPasteEditProvider (subprocess)", () => {
         const notify = vi.fn();
         const ui = { pick: () => Promise.resolve(undefined), notify };
         const paste = { text: "abc", pasteOnNewLine: false };
-        await service.pasteAs(paste, ui, { kinds: ["other"], only: "other" });
+        await service.pasteAs(paste, ui, { kind: "other" });
         expect(notify).toHaveBeenCalledWith("No paste edits for 'other' found");
         expect(editor.getText()).toBe("<old>\nrest");
         // The provider that names no such kind has not been asked.
-        await service.pasteAs(paste, ui, { kinds: ["upper"], only: "upper" });
+        await service.pasteAs(paste, ui, { kind: "upper" });
         expect(editor.getText()).toBe("<ABC>\nrest");
         await expect(harness.commandRegistry.execute("test.paste.calls")).resolves.toEqual([
             { text: "abc", replaced: ["old"], trigger: 1, only: "upper" },

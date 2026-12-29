@@ -1,13 +1,13 @@
-import type { DocumentPasteEdit } from "../../../../editor/common/languages/iDocumentPasteEditSource.ts";
 import type {
     IPasteAsUi,
-    IPastePreference,
+    PastePreference,
 } from "../../../../editor/contrib/dropOrPasteInto/browser/copyPasteController.ts";
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import type { ServiceAccessor } from "../../../../platform/instantiation/common/diContainer.ts";
 import { readPaste } from "../../../browser/actions/clipboardActions.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import { pickOne } from "../../../browser/parts/quickinput/quickPickFlow.ts";
 import { StatusBarServiceDIToken } from "../../../services/statusbar/common/statusBarService.ts";
 import { showTransientNotice } from "../../../services/statusbar/common/transientNotice.ts";
 
@@ -24,10 +24,10 @@ interface IPasteAsArgs {
     readonly preferences?: unknown;
 }
 
-function toPreference(args: unknown): IPastePreference | undefined {
+function toPreference(args: unknown): PastePreference | undefined {
     const { kind, preferences } = (args ?? {}) as IPasteAsArgs;
-    if (typeof kind === "string") return { kinds: [kind], only: kind };
-    if (Array.isArray(preferences)) return { kinds: preferences.map(String) };
+    if (typeof kind === "string") return { kind };
+    if (Array.isArray(preferences)) return { preferences: preferences.map(String) };
     return undefined;
 }
 
@@ -36,10 +36,10 @@ function createUi(accessor: ServiceAccessor): IPasteAsUi {
     const statusBar = accessor.get(StatusBarServiceDIToken);
     const commands = accessor.get(CommandRegistryDIToken);
     return {
-        async pick(edits: readonly DocumentPasteEdit[]) {
-            const items = edits.map(({ title, kind }) => ({ label: title, description: kind }));
-            const configure = { label: "Configure preferred paste action...", separatorLabel: "" };
-            const picked = await quickInput.quickPick({
+        async pick(edits) {
+            const items = edits.map((edit) => ({ label: edit.title, description: edit.kind, edit }));
+            const configure = { label: "Configure preferred paste action...", separatorLabel: "", edit: undefined };
+            const picked = await pickOne(quickInput, {
                 placeholder: "Select Paste Action",
                 items: [...items, configure],
             });
@@ -48,7 +48,7 @@ function createUi(accessor: ServiceAccessor): IPasteAsUi {
                     revealSetting: { key: "editor.pasteAs.preferences", edit: true },
                 });
             }
-            return edits.find((_edit, index) => items[index] === picked);
+            return picked?.edit;
         },
         notify(message) {
             showTransientNotice(statusBar, "pasteAs.notice", message);

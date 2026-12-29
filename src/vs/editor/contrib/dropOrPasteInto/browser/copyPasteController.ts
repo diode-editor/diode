@@ -12,14 +12,15 @@ import type { IRange } from "../../../common/core/iRange.ts";
 import { type ISelection, selectionsEqual, selectionToRange } from "../../../common/core/iSelection.ts";
 import type { ITextEdit } from "../../../common/core/iTextEdit.ts";
 import type { IDidCopyEvent } from "../../../common/iDidCopyEvent.ts";
-import type { IWillPasteEvent } from "../../../common/iWillPasteEvent.ts";
+import type { IPaste, IWillPasteEvent } from "../../../common/iWillPasteEvent.ts";
 import type { ILanguageFeatureTarget, LanguageFeatureRegistry } from "../../../common/languageFeatureRegistry.ts";
-import type {
-    DataTransferEntries,
-    DocumentPasteEdit,
-    DocumentPasteEditProvider,
-    IDocumentPasteEditsRequest,
-    IDocumentPasteRequest,
+import {
+    type DataTransferEntries,
+    type DocumentPasteEdit,
+    type DocumentPasteEditProvider,
+    DocumentPasteTriggerKind,
+    type IDocumentPasteEditsRequest,
+    type IDocumentPasteRequest,
 } from "../../../common/languages/iDocumentPasteEditSource.ts";
 import type { BulkEdit } from "../../../common/languages/workspaceEdit.ts";
 import type { IUndoElement } from "../../../common/model/iUndoElement.ts";
@@ -50,15 +51,8 @@ export interface ICopyPasteOptions {
     applyEdit(edit: BulkEdit, label: string): Promise<boolean>;
 }
 
-export type IPaste = Pick<IWillPasteEvent, "text" | "pasteOnNewLine">;
-
-/** The edits a "Paste As..." is to choose from without asking the user. */
-export interface IPastePreference {
-    /** An edit within any of them will do. */
-    readonly kinds: readonly string[];
-    /** Goes to the providers: the only kind of edit they are asked for. */
-    readonly only?: string;
-}
+/** The edits a "Paste As..." is to choose from without asking the user; the providers hear only of the one `kind`. */
+export type PastePreference = { readonly kind: string } | { readonly preferences: readonly string[] };
 
 export interface IPasteAsUi {
     /** `undefined` — the user chose nothing. */
@@ -165,10 +159,11 @@ export class CopyPasteController extends Disposable {
      * Upstream `pasteAs`, also with `editor.pasteAs.enabled` off. Without a preference the user picks one of the edits;
      * with it the first one that fits goes in.
      */
-    public pasteAs(paste: IPaste, ui: IPasteAsUi, preference?: IPastePreference): Promise<void> {
+    public pasteAs(paste: IPaste, ui: IPasteAsUi, preference?: PastePreference): Promise<void> {
         const providers = [...this.options.providers.ordered(this.editor), PLAIN_TEXT_PROVIDER];
         if (preference === undefined) return this.runPasteAs(paste, providers, (edits) => ui.pick(edits));
-        const { kinds, only } = preference;
+        const only = "kind" in preference ? preference.kind : undefined;
+        const kinds = "kind" in preference ? [preference.kind] : preference.preferences;
         const fits = (kind: string): boolean => kinds.some((wanted) => kindContains(wanted, kind));
         const pick: PickPasteEdit = (edits) => {
             const edit = edits.find(({ kind }) => fits(kind));
@@ -192,9 +187,8 @@ export class CopyPasteController extends Disposable {
     ): Promise<void> {
         this.current?.giveUp();
         if (this.editor.readOnly) return;
-        const operation = new PasteAsOperation(this.editor, this.options, this.plan(paste, providers), pick, only);
-        this.current = operation;
-        await operation.run();
+        const plan = this.plan(paste, providers, { triggerKind: DocumentPasteTriggerKind.PasteAs, only });
+        await this.start(new PasteAsOperation(this.editor, this.options, plan, pick));
     }
 
     private handleCopy({ id, sourceRanges }: IDidCopyEvent): void {
@@ -222,16 +216,22 @@ export class CopyPasteController extends Disposable {
         if (editor.readOnly || !options.isEnabled()) return;
         const registered = options.providers.ordered(editor);
         if (registered.length === 0) return;
-        const plan = this.plan(event, [...registered, PLAIN_TEXT_PROVIDER]);
+        const context = { triggerKind: DocumentPasteTriggerKind.Automatic };
+        const plan = this.plan(event, [...registered, PLAIN_TEXT_PROVIDER], context);
         // Only the plain text is left.
         if (plan.providers.length === 1) return;
         event.setHandled();
-        const operation = new AutomaticPasteOperation(editor, options, plan);
-        this.current = operation;
-        void operation.run();
+        void this.start(new AutomaticPasteOperation(editor, options, plan));
     }
 
-    private plan(paste: IPaste, candidates: readonly DocumentPasteEditProvider[]): IPastePlan {
+    private async start(operation: PasteOperation): Promise<void> {
+        this.current = operation;
+        await operation.run();
+        // It may hold a large text.
+        if (this.current === operation) this.current = null;
+    }
+
+    private plan(paste: IPaste, candidates: readonly DocumentPasteEditProvider[], context: PasteContext): IPastePlan {
         const metadata = inMemoryClipboardMetadata.get(paste.text);
         const dataTransfer = createDataTransfer(paste.text, metadata);
         const { currentCopy } = CopyPasteController;
@@ -244,14 +244,17 @@ export class CopyPasteController extends Disposable {
         const wanted = prepared.filter((entry) =>
             providers.some(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, entry.mimeTypes)),
         );
-        return { paste, providers, dataTransfer, copied: wanted.map(({ data }) => data) };
+        return { paste, context, providers, dataTransfer, copied: wanted.map(({ data }) => data) };
     }
 }
 
 type PickPasteEdit = (edits: readonly DocumentPasteEdit[]) => Promise<DocumentPasteEdit | undefined>;
 
+type PasteContext = Pick<IDocumentPasteEditsRequest, "triggerKind" | "only">;
+
 interface IPastePlan {
     readonly paste: IPaste;
+    readonly context: PasteContext;
     readonly providers: readonly DocumentPasteEditProvider[];
     readonly dataTransfer: DataTransferEntries;
     /** What the copy has prepared for these providers. */
@@ -260,7 +263,7 @@ interface IPastePlan {
 
 /** One paste the providers were asked about; ends once. */
 abstract class PasteOperation {
-    protected readonly store = new DisposableStore();
+    private readonly store = new DisposableStore();
     private readonly cancellation = new CancellationTokenSource();
     private readonly selections: readonly ISelection[];
     protected readonly ranges: readonly IRange[];
@@ -302,17 +305,15 @@ abstract class PasteOperation {
         }
     }
 
-    protected abstract readonly context: Pick<IDocumentPasteEditsRequest, "triggerKind" | "only">;
-
     /** Upstream `getPasteEdits`. */
     private async provide(answers: DisposableStore): Promise<readonly IProvidedEdit[]> {
         const target = createRequest(this.editor, this.ranges);
         if (this.plan.copied.length > 0) await this.mergeInDataFromCopy();
         if (this.isOver()) return [];
-        const { dataTransfer, context } = this;
+        const { dataTransfer } = this;
         const mimeTypes = dataTransfer.map(([mimeType]) => mimeType);
         const providers = this.plan.providers.filter(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, mimeTypes));
-        const request = { ...target, dataTransfer, ...context };
+        const request = { ...target, dataTransfer, ...this.plan.context };
         const lists = await Promise.all(providers.map((provider) => this.ask(provider, request, answers)));
         return sortEditsByYieldTo(lists.flat());
     }
@@ -393,7 +394,6 @@ abstract class PasteOperation {
 
 /** Upstream `doPasteInline`; ends with an edit of the providers or with the plain text. */
 class AutomaticPasteOperation extends PasteOperation {
-    protected readonly context = { triggerKind: 0 } as const;
     /** Where the paste goes if the text changes meanwhile. */
     private readonly targets: readonly { readonly id: string; readonly replacedText: string }[];
 
@@ -455,17 +455,13 @@ class AutomaticPasteOperation extends PasteOperation {
  * Deviation: the edit is resolved, as the API promises; upstream forgets to.
  */
 class PasteAsOperation extends PasteOperation {
-    protected readonly context: Pick<IDocumentPasteEditsRequest, "triggerKind" | "only">;
-
     public constructor(
         editor: ICopyPasteEditor,
         options: ICopyPasteOptions,
         plan: IPastePlan,
         private readonly pick: PickPasteEdit,
-        only: string | undefined,
     ) {
         super(editor, options, plan);
-        this.context = { triggerKind: 1, only };
     }
 
     protected async choose(edits: readonly IProvidedEdit[]): Promise<void> {

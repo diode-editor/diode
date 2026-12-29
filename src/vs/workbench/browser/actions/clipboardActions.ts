@@ -1,8 +1,8 @@
 import { generateUuid } from "../../../base/common/uuid.ts";
 import { isSelectionCollapsed, selectionToRange } from "../../../editor/common/core/iSelection.ts";
+import type { IPaste } from "../../../editor/common/iWillPasteEvent.ts";
 import { textResourceOverrides } from "../../../editor/common/services/textResourceOverrides.ts";
 import type { ITextToCopy } from "../../../editor/common/viewModel/lineOperations.ts";
-import type { IPaste } from "../../../editor/contrib/dropOrPasteInto/browser/copyPasteController.ts";
 import type { CommandAction } from "../../../platform/actions/common/commandAction.ts";
 import { MenuId } from "../../../platform/actions/common/menuId.ts";
 import { inMemoryClipboardMetadata } from "../../../platform/clipboard/common/clipboardMetadata.ts";
