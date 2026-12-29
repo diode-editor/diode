@@ -45,6 +45,9 @@ const PASTE_TARGET = {
     stickiness: TrackedRangeStickiness.GrowsOnlyWhenTypingBefore,
 };
 
+/** Upstream's built-in `DefaultTextPasteOrDropEditProvider`: the last to be asked, but an edit may yield to it. */
+const PLAIN_TEXT = { kind: "text.plain" };
+
 /** `vscode-editor-data` as upstream's `ClipboardStoredMetadata`; absent for text copied elsewhere, as there. */
 function createDataTransfer(text: string): DataTransferEntries {
     const metadata = inMemoryClipboardMetadata.get(text);
@@ -158,8 +161,8 @@ class PasteOperation {
         try {
             const lists = await Promise.all(this.providers.map((provider) => this.ask(provider, request, answers)));
             if (this.isOver()) return;
-            const [first] = sortEditsByYieldTo(lists.flat()) as (IProvidedEdit | undefined)[];
-            const edit = first === undefined ? null : await this.resolve(first);
+            const [first] = sortEditsByYieldTo<IProvidedEdit | typeof PLAIN_TEXT>([...lists.flat(), PLAIN_TEXT]);
+            const edit = first === PLAIN_TEXT ? null : await this.resolve(first as IProvidedEdit);
             if (this.isOver()) return;
             if (edit !== null) {
                 const combined = createCombinedWorkspaceEdit(resource, ranges, edit);

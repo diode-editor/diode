@@ -161,6 +161,20 @@ describe("CopyPasteController", () => {
         expect(applyEdit.mock.calls[0][0]).toMatchObject([{ edits: [{ text: "late$0" }] }]);
     });
 
+    it("an edit that yields to the plain text leaves the paste to it; the next edits do not", async () => {
+        const resolveDocumentPasteEdit = vi.fn();
+        register(() => Promise.resolve(list({ ...UPPER, yieldTo: ["text"] })), { resolveDocumentPasteEdit });
+        pane.paste("abc", false);
+        await settle(0);
+        expect(text()).toBe("oneabc\ntwo");
+        expect(resolveDocumentPasteEdit).not.toHaveBeenCalled();
+
+        register(() => Promise.resolve(list({ ...UPPER, title: "Eager" })));
+        pane.paste("abc", false);
+        await settle(0);
+        expect(applyEdit.mock.calls[0][1]).toBe("Eager");
+    });
+
     describe("the ordinary paste, in one undo step", () => {
         async function expectPlainPaste(): Promise<void> {
             pane.paste("X\n", true);

@@ -203,7 +203,7 @@ Ctrl+D и родня — состояние плюс чистые функции
 
 Порт `CopyPasteController` эталона, только вставка. Обе дороги — Ctrl+V и bracketed paste — сходятся в `EditorElement.paste`: событие `onWillPaste`, и если его никто не взял — обычная вставка сразу, синхронно. `CopyPasteController` живёт на активном редакторе (`workbench/contrib/dropOrPasteInto/browser/copyPasteService.ts`, `bindActiveEditor`) и берёт вставку, только когда редактор не read-only, `editor.pasteAs.enabled` включена и у файла есть провайдер с подходящим `pasteMimeTypes`; иначе хост расширений не спрашивается — это быстрый путь больших вставок.
 
-Дальше как `doPasteInline`: все провайдеры параллельно, `sortEditsByYieldTo`, resolve первой правки, `createCombinedWorkspaceEdit` (сниппет в каждую каретку плюс `additionalEdit`) одним шагом отмены через `WorkspaceEditService`.
+Дальше как `doPasteInline`: все провайдеры параллельно, `sortEditsByYieldTo` вместе со встроенной `text.plain` (последняя по порядку, но правка может ей уступить — тогда обычная вставка), resolve первой правки, `createCombinedWorkspaceEdit` (сниппет в каждую каретку плюс `additionalEdit`) одним шагом отмены через `WorkspaceEditService`.
 
 **Отступления от эталона.** Правка или уход каретки, пока провайдеры думают, в эталоне выбрасывают вставку; у нас текст ложится туда, куда его вставляли (места держат tracked-декорации, набранное остаётся после него). Вторая вставка сначала доводит первую обычным текстом. Отказ resolve и неприменимая правка — тоже обычная вставка. Строки прогресса «Running paste handlers…» нет: от медленного провайдера избавляет та же правка или движение каретки.
 
