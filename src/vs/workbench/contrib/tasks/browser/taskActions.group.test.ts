@@ -158,6 +158,24 @@ describe("Run Build Task — isDefault as a glob", () => {
         expect(await run("/w/b/x.ts")).toStrictEqual(["in-b (b)"]);
         expect(await run("/w/b/x.md")).toStrictEqual(["shared"]);
     });
+
+    it("a file outside every folder: a glob of the workspace file does not match it", async () => {
+        const h = build({
+            workspace: {
+                file: "/w/x.code-workspace",
+                folders: [{ uri: Uri.file("/w/a"), name: "a", index: 0 }],
+                files: {
+                    "/w/x.code-workspace": JSON.stringify({
+                        folders: [],
+                        tasks: { tasks: [glob("shared", "*.md"), glob("make", true)] },
+                    }),
+                },
+            },
+        });
+        h.setActiveEditor("/other/x.md");
+        expect(await h.outcome()).toStrictEqual({ launched: ["make"], rows: [] });
+        h.dispose();
+    });
 });
 
 describe("Run Build Task — tasks of extensions", () => {

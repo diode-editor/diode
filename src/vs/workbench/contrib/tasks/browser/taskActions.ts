@@ -74,6 +74,7 @@ async function runTaskGroupCommand(accessor: ServiceAccessor, command: ITaskGrou
     const service = accessor.get(TaskServiceDIToken);
     const choice = await accessor
         .get(ProgressServiceDIToken)
+        // Stryker disable next-line StringLiteral: equivalent: ProgressService tells only `view` from the rest
         .withProgress({ location: "window", title: command.fetching }, () =>
             chooseGroupTask(
                 service,
