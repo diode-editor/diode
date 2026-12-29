@@ -133,6 +133,7 @@ export class EmbeddedTerminalSession extends XtermSurface {
         clearInterval(this.titleInterval);
         clearTimeout(this.closeTimeout);
         try {
+            // Stryker disable next-line OptionalChaining: equivalent: without a pty the TypeError lands in the same catch
             this.pty?.kill();
         } catch {
             // The process may have died before its exit was reported.
@@ -243,7 +244,7 @@ export class EmbeddedTerminalSession extends XtermSurface {
             env,
             this.logger,
         );
-        if (injection.type === "failure") return typeof args === "string" ? args : [...args];
+        if (injection.type === "failure") return args as string[] | string;
         Object.assign(env, injection.envMixin);
         for (const file of injection.filesToCopy) {
             try {

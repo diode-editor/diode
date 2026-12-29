@@ -309,11 +309,10 @@ function toWireLocation(
 }
 
 function fromWireLaunch(launch: IWireTerminalLaunch): vscode.TerminalOptions {
-    const { shellArgs } = launch;
     return {
         ...(launch.name !== undefined ? { name: launch.name } : {}),
         ...(launch.shellPath !== undefined ? { shellPath: launch.shellPath } : {}),
-        ...(shellArgs !== undefined ? { shellArgs: typeof shellArgs === "string" ? shellArgs : [...shellArgs] } : {}),
+        ...(launch.shellArgs !== undefined ? { shellArgs: launch.shellArgs as string[] | string } : {}),
         ...(launch.cwd !== undefined ? { cwd: Uri.file(launch.cwd) } : {}),
         ...(launch.env !== undefined ? { env: { ...launch.env } } : {}),
         ...(launch.hideFromUser !== undefined ? { hideFromUser: launch.hideFromUser } : {}),

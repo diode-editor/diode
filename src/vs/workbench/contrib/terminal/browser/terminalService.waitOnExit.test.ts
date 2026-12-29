@@ -34,6 +34,7 @@ function buildHarness() {
 describe("TerminalService — waitOnExit", () => {
     it("without waitOnExit exit removes the instance; onDidExitInstance fires before removal, with the code", () => {
         const h = buildHarness();
+        h.service.onDidFailLaunch((message) => h.events.push(message));
         const instance = h.service.createInstance({ name: "t" });
         h.sessions[0].emitExit(3);
         expect(h.events).toStrictEqual(["exit:1:3", "dispose:1:process"]);
