@@ -4948,8 +4948,7 @@
       "note": "stored, has no effect: no Run Build Task or Run Test Task"
     },
     "Task.isBackground": {
-      "class": "B",
-      "note": "a preLaunchTask on a background task waits for its process to end, not for the end of its problem matcher's cycle"
+      "class": "ok"
     },
     "Task.name": {
       "class": "ok"

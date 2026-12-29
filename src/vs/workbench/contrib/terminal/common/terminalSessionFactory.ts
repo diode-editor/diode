@@ -85,6 +85,12 @@ export type ITerminalSession = ITerminalSurface &
          * on our side. Relative paths in the output resolve against it (upstream reads it from shell integration).
          */
         getCwd?(): Promise<string | undefined>;
+        /**
+         * Upstream `ProcessPropertyType.Title`: the process in the foreground changed; its title as the system
+         * reports it (a path, or whatever the program made of its command line). Absent when there is no process on
+         * our side.
+         */
+        readonly onDidChangeProcessTitle?: Event<string>;
         /** What shell integration sequences in the output tell (commands, cwd, environment); absent in fakes. */
         readonly shellIntegration?: ShellIntegrationAddon;
     };

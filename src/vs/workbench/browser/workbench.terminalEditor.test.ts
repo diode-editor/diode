@@ -60,6 +60,16 @@ describe("Workbench: terminal in the editor area", () => {
         expect(h.testApp.focusedElement).toBeInstanceOf(TerminalViewElement);
     });
 
+    it("the foreground process names the editor tab", () => {
+        boot();
+        h.commands.execute("workbench.action.createTerminalEditor");
+        const session = terminal.getEditorInstances()[0].session as FakeTerminalSurface;
+        expect(screen()).toContain("bash");
+        session.emitProcessTitle("/usr/bin/htop");
+        expect(screen()).toContain("htop");
+        expect(screen()).not.toContain("bash");
+    });
+
     it("Create New Terminal in Editor Area: into the active group", () => {
         boot();
         h.commands.execute("workbench.action.createTerminalEditor");
