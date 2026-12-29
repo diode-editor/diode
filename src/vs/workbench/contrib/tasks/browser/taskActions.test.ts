@@ -348,6 +348,8 @@ describe("Rerun / Restart / Terminate / Show Running", () => {
             ["workbench.action.tasks.terminate", "Tasks: Terminate Task"],
             ["workbench.action.tasks.showTasks", "Tasks: Show Running Tasks"],
             ["workbench.action.tasks.configureTaskRunner", "Tasks: Configure Task"],
+            ["workbench.action.tasks.configureDefaultBuildTask", "Tasks: Configure Default Build Task"],
+            ["workbench.action.tasks.configureDefaultTestTask", "Tasks: Configure Default Test Task"],
         ]);
         expect(
             TASKS_ACTIONS.flatMap((a) => (a.menus ?? []).map((m) => [m.title, m.group, m.order, m.enablement])),
@@ -360,6 +362,7 @@ describe("Rerun / Restart / Terminate / Show Running", () => {
             ["Show Running Tasks...", "5_manage", 1, "taskRunning"],
             ["Configure Tasks...", "7_configure", 1, undefined],
             ["Configure Tasks...", "4_tasks", 2, undefined],
+            ["Configure Default Build Task...", "7_configure", 2, undefined],
         ]);
     });
 });

@@ -238,7 +238,7 @@ The task types follow the contract, with differences:
 
 | symbol | difference |
 | --- | --- |
-| `Task.group`, `TaskGroup` | **Run Build Task** (`Ctrl+Shift+B`, `Ctrl+K Alt+B` everywhere) and **Run Test Task** run the only task of their group with `isDefault`, otherwise offer the tasks of the group; `Clean` and `Rebuild` have no command, as in VS Code. A default from `tasks.json` goes before one of an extension |
+| `Task.group`, `TaskGroup` | **Run Build Task** (`Ctrl+Shift+B`, `Ctrl+K Alt+B` everywhere) and **Run Test Task** run the only task of their group with `isDefault`, otherwise offer the tasks of the group; `Clean` and `Rebuild` have no command, as in VS Code. A default from `tasks.json` goes before one of an extension. **Configure Default Build Task** and **Configure Default Test Task** write the choice to `tasks.json`, for a task of an extension too |
 | `Task.problemMatchers` | built-in and contributed matchers run; in a background task only a matcher with a `background` part does |
 | `TaskScope.Global` | a task without a folder; runs in the first one |
 | `TaskScope.Workspace` | in a `.code-workspace` window the task belongs to the workspace and its `scope` stays `Workspace`, where VS Code gives it the first folder: it runs there without a `cwd`, but `${workspaceFolder}` without a folder name is an error when there are several folders. In a window of a folder it is that folder, as in VS Code |

@@ -394,6 +394,8 @@
     "workbench.action.tasks.terminate",
     "workbench.action.tasks.showTasks",
     "workbench.action.tasks.configureTaskRunner",
+    "workbench.action.tasks.configureDefaultBuildTask",
+    "workbench.action.tasks.configureDefaultTestTask",
     "workbench.view.extension.test",
     "testing.refreshTests",
     "testing.cancelTestRefresh",
