@@ -87,7 +87,7 @@ describe("TaskService — tasks.json tasks", () => {
 
     it("warnings only — no toast; a toast closed without a choice does not open Output", async () => {
         const warned = buildTaskServiceHarness({
-            tasksJson: tasksJsonOf([{ label: "a", command: "x", dependsOn: ["b"] }]),
+            tasksJson: tasksJsonOf([{ label: "a", command: "x", runOptions: { runOn: "folderOpen" } }]),
         });
         await warned.service.getWorkspaceTasks();
         expect(warned.notifications.current()).toBeNull();

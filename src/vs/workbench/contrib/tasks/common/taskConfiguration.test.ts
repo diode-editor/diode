@@ -247,16 +247,14 @@ describe("parseTasksJson — unsupported and errors", () => {
         ]);
     });
 
-    it("dependsOn, runOn folderOpen, instanceLimit > 1 — warnings, the task stays", () => {
+    it("runOn folderOpen, instanceLimit > 1 — warnings, the task stays", () => {
         const { task, problems } = one({
             label: "t",
             command: "x",
-            dependsOn: ["a"],
             runOptions: { runOn: "folderOpen", instanceLimit: 3 },
         });
         expect(task?.runOptions.instanceLimit).toBe(1);
         expect(problems).toStrictEqual([
-            "Warning: task 't': dependsOn is not supported; the task runs without its dependencies.",
             "Warning: task 't': runOptions.runOn \"folderOpen\" is not supported; the task runs only when started.",
             "Warning: task 't': runOptions.instanceLimit greater than 1 is not supported; one instance runs at a time.",
         ]);

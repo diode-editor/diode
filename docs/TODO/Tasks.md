@@ -41,7 +41,8 @@
 - [x] Группы `build`/`test` (#1527): Run Build Task (Ctrl+Shift+B, везде — Ctrl+K Alt+B), Run Test Task,
   `isDefault` — boolean или глоб по активному файлу.
 - [x] Configure Default Build Task и Configure Default Test Task (#1528); сюда же ведёт пустой пикер группы.
-- [ ] `dependsOn` / `dependsOrder` — задача с ними запускается без зависимостей, warn в лог `tasks`.
+- [x] `dependsOn` / `dependsOrder` (#1529): параллельно или по очереди, составная задача без `command`, фоновая
+  зависимость готова на конце цикла.
 - [ ] Автозапуск: `runOptions.runOn: folderOpen`, `task.allowAutomaticTasks`, Manage Automatic Tasks.
 - [ ] История «recently used» в пикере (`task.quickOpen.history`).
 - [x] `inputs` / `${input:…}` / `${command:…}` — общий резолвер `services/configurationResolver/` (#1137).
@@ -75,7 +76,8 @@
   фонового матчера — ошибка эталона через 5 с.
 - [ ] Пикер матчера при запуске («Continue without scanning the task output») и
   `task.problemMatchers.neverPrompt` (решение человека 2026-10-24 — не сейчас).
-- [ ] Show Task Log; события `ProblemMatcherStarted`/`FoundErrors`/`Ended` (для `dependsOn`).
+- [ ] Show Task Log; события `ProblemMatcherStarted`/`FoundErrors`/`Ended` (у эталона `hasErrors`
+  родителя учитывает зависимости).
 - [ ] Хвост большого быстрого вывода теряется на выходе процесса (#808, тест
   `embeddedTerminalSession.lineData.test.ts`, `skip`): процесс напечатал ~100 КБ и сразу вышел — последние
   килобайты не доходят до `onData` node-pty (голый скрипт на node-pty теряет их в 1–2 прогонах из 40, и на 1.1.0,

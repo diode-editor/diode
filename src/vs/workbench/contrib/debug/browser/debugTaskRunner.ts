@@ -4,8 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 //@diode:shim microsoft/vscode@1.127.0 src/vs/workbench/contrib/debug/browser/debugTaskRunner.ts
 // Runs the `preLaunchTask`/`postDebugTask` of a debug configuration and decides by `debug.onTaskErrors` whether
-// debugging goes on. Deviations: a task counts as started by its cycle only (upstream also by its `dependsOn`, which
-// tasks do not have yet); configurations started together share one run of their task (`pendingRuns`); the slow-task
+// debugging goes on. Deviations: configurations started together share one run of their task (`pendingRuns`); the slow-task
 // warning is a notification with the same buttons, not a progress one; "Configure Task" runs Tasks: Configure Task.
 
 import { disposableTimeout } from "../../../../base/common/async.ts";
@@ -227,7 +226,7 @@ export class DebugTaskRunner implements IDisposable {
             store.add(
                 tasks.onDidStateChange((e) => {
                     if (!ofTask(e)) return;
-                    if (e.kind === "active") {
+                    if (e.kind === "active" || e.kind === "dependsOnStarted") {
                         taskStarted = true;
                     } else if (e.kind === "inactive") {
                         // The end of a cycle: it is safe to launch.

@@ -95,6 +95,8 @@ export function describeTaskEvent(event: ITaskEvent): string {
             return `processEnded:${event.task.name}:${String(event.exitCode)}`;
         case "terminated":
             return `terminated:${event.task.name}:${event.exitReason}`;
+        case "dependsOnStarted":
+            return `dependsOnStarted:${event.task.name}`;
         default:
             return `${event.kind}:${event.task.name}:${String(event.terminalId)}`;
     }

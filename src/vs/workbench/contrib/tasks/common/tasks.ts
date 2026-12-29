@@ -1,6 +1,6 @@
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { IWorkspaceFolder } from "../../../../platform/workspace/common/iWorkspaceContextService.ts";
-import type { IKeyedTaskIdentifier } from "../../../api/common/taskIdentity.ts";
+import type { IKeyedTaskIdentifier, ITaskIdentifier } from "../../../api/common/taskIdentity.ts";
 
 import type { IProblemMatcher } from "./problemMatcher.ts";
 
@@ -79,7 +79,7 @@ export interface IRunOptions {
 /** Upstream's `RunOptions.defaults`. */
 export const DEFAULT_RUN_OPTIONS: IRunOptions = { reevaluateOnRerun: true, instanceLimit: 1, instancePolicy: "prompt" };
 
-/** `custom` has no command. */
+/** `custom` has no command, and neither has a task made of its `dependsOn` alone ({@link isCompositeTask}). */
 export interface ICommandConfiguration {
     readonly runtime: RuntimeType;
     readonly name?: CommandString;
@@ -133,6 +133,24 @@ export type TaskSource =
           readonly folder: IWorkspaceFolder | undefined;
       };
 
+/** A task of the same folder (or of the workspace file) that runs first. */
+export interface ITaskDependency {
+    /** The file the reference is written in: the task is looked up among its tasks. */
+    readonly source: ConfiguredTaskSource;
+    /** A label or a definition. */
+    readonly task: string | ITaskIdentifier;
+}
+
+export type DependsOrder = "parallel" | "sequence";
+
+/** Written in tasks.json only: a task of an extension gets them from its entry there. */
+export interface ITaskDependencies {
+    /** Never empty. */
+    readonly dependsOn?: readonly ITaskDependency[];
+    /** Absent means `parallel`. */
+    readonly dependsOrder?: DependsOrder;
+}
+
 /** A name (`$eslint-stylish`, resolved when the task runs) or an inline matcher from tasks.json. */
 export type TaskProblemMatcher = string | IProblemMatcher;
 
@@ -152,7 +170,7 @@ export function isTaskGroupId(value: unknown): value is string {
  * Upstream's `CustomTask`/`ContributedTask` in one shape. A reread tasks.json
  * gives new objects; the same task is recognized by {@link getMapKey}.
  */
-export interface ITask {
+export interface ITask extends ITaskDependencies {
     /**
      * Unique among the tasks of all folders. A provider task: `contributedTaskId`; a configured one: `$core.${label}`,
      * in a `.code-workspace` window with the folder's path before the label.
@@ -178,7 +196,7 @@ export interface ITask {
 }
 
 /** Values set here override the provider's fields (upstream's `createCustomTask`). */
-export interface ITaskCustomization {
+export interface ITaskCustomization extends ITaskDependencies {
     readonly label?: string;
     readonly detail?: string;
     readonly hide?: boolean;
@@ -206,6 +224,11 @@ export interface IConfiguringTask {
 
 export function isConfiguredTask(task: ITask): boolean {
     return task.config !== undefined;
+}
+
+/** Upstream's `_isTaskEmpty`: nothing of its own to run, only `dependsOn`. */
+export function isCompositeTask({ command }: ITask): boolean {
+    return command.runtime !== "custom" && command.name === undefined;
 }
 
 export function isSameFolder(a: IWorkspaceFolder | undefined, b: IWorkspaceFolder | undefined): boolean {

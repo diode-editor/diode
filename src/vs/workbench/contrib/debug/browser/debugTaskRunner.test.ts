@@ -597,6 +597,16 @@ describe("DebugTaskRunner", () => {
             expect([terminated, shown.length]).toEqual([[], 1]);
         });
 
+        it("a started dependency is a start: no error, however long the dependencies take", async () => {
+            const result = runner.runTaskAndCheckErrors(TASK_FOLDER, "watch");
+            await vi.advanceTimersByTimeAsync(0);
+            events.fire({ kind: "dependsOnStarted", task: tasks[0] });
+            await vi.advanceTimersByTimeAsync(BACKGROUND_TASK_START_TIMEOUT_MS);
+            expect(shown).toEqual([]);
+            events.fire({ kind: "inactive", task: tasks[0], terminalId: 1 });
+            expect(await result).toBe(TaskRunResult.Success);
+        });
+
         it("names a definition as JSON; hideSlowPreLaunchWarning does not hide the error", async () => {
             settings["debug.hideSlowPreLaunchWarning"] = true;
             tasks = [

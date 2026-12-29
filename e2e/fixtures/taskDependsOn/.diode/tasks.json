@@ -1,0 +1,15 @@
+{
+    // Tasks for the task-depends-on e2e scenario and manual testing:
+    //   diode e2e/fixtures/taskDependsOn → F1 «Tasks: Run Task» → all, release, failing or loop.
+    "version": "2.0.0",
+    "tasks": [
+        { "label": "lint", "type": "shell", "command": "echo linted" },
+        { "label": "compile", "type": "shell", "command": "echo compiled" },
+        { "label": "broken", "type": "shell", "command": "echo broken; exit 3" },
+        // Composite: no command of its own.
+        { "label": "all", "dependsOn": ["lint", "compile"], "dependsOrder": "sequence" },
+        { "label": "release", "type": "shell", "command": "echo released", "dependsOn": "all" },
+        { "label": "failing", "type": "shell", "command": "echo unreachable", "dependsOn": ["broken"] },
+        { "label": "loop", "dependsOn": ["loop"] }
+    ]
+}

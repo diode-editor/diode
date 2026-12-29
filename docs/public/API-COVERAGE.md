@@ -222,7 +222,9 @@ has one) cuts the output into cycles: Problems follow the last cycle. A backgrou
 have no `background` part gets no problems, only a message in the `Tasks` log. A debug session whose
 `preLaunchTask` is a watcher starts at the end of the watcher's cycle, at once if it is already running
 between cycles; a watcher whose matchers have no `background` part is an error after 5 seconds, with
-Debug Anyway / Configure Task / Cancel, as in VS Code.
+Debug Anyway / Configure Task / Cancel, as in VS Code. `dependsOn` and `dependsOrder` of `tasks.json`
+work as in VS Code, also in an entry that customizes a provider task: the dependencies run first, all at once
+or one after another, and a failed one keeps the task from running.
 
 | member | status | comment |
 | --- | :-: | --- |
@@ -230,7 +232,7 @@ Debug Anyway / Configure Task / Cancel, as in VS Code.
 | `fetchTasks` | ✅ | tasks from the `tasks.json` of every folder and the `tasks` block of a `.code-workspace` file (including tasks an extension wrote through `getConfiguration('tasks')`) and all providers, each with its `scope`: its folder, or `TaskScope.Workspace` for the block; `{ type }` limits to providers of that type |
 | `executeTask` | ✅ | the extension's own task comes back in events as the same object; `task.saveBeforeRun` and `instancePolicy` apply |
 | `taskExecutions` | ✅ | all running tasks, including those started from the palette or by another extension |
-| `onDidStartTask`, `onDidEndTask` | ✅ | for all tasks, including those started from the palette |
+| `onDidStartTask`, `onDidEndTask` | ✅ | for all tasks, including those started from the palette. A `tasks.json` task made of `dependsOn` alone has no `execution` and no start event, only the end one after its dependencies |
 | `onDidStartTaskProcess` | 🟡 | the shell process pid; `-1` for a `CustomExecution` task, as in VS Code |
 | `onDidEndTaskProcess` | ✅ | the exit code; `undefined` when the task terminal was closed |
 

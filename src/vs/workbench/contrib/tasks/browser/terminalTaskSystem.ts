@@ -35,6 +35,7 @@ import {
     type CommandString,
     getMapKey,
     type IPresentationOptions,
+    isCompositeTask,
     type IShellConfiguration,
     type IShellQuotingOptions,
     type ITask,
@@ -58,7 +59,11 @@ export type ITaskEvent =
           readonly terminalId: number;
           readonly exitCode: number | undefined;
       }
-    | { readonly kind: "active" | "inactive" | "end"; readonly task: ITask; readonly terminalId: number }
+    | { readonly kind: "active" | "inactive"; readonly task: ITask; readonly terminalId: number }
+    /** No terminal — the task ended with its dependencies, without a command run. */
+    | { readonly kind: "end"; readonly task: ITask; readonly terminalId: number | undefined }
+    /** The task has started one of its `dependsOn`. */
+    | { readonly kind: "dependsOnStarted"; readonly task: ITask }
     | {
           readonly kind: "terminated";
           readonly task: ITask;
@@ -109,6 +114,13 @@ interface IActiveTask {
     problems: IProblemCollection | undefined;
     /** Active events without their Inactive yet; a task that is not a background one is a single cycle. */
     openCycles: number;
+    hasEndedCycle: boolean;
+}
+
+/** A task whose dependencies are running: it has no terminal yet. */
+interface IWaitingTask {
+    readonly task: ITask;
+    readonly promise: Promise<ITaskSummary>;
 }
 
 interface ILaunchBase {
@@ -216,12 +228,13 @@ function hasErrors(collector: ProblemCollector | undefined): boolean {
 export class TerminalTaskSystem extends Disposable {
     /** Keyed by `getMapKey`. */
     private readonly active = new Map<string, IActiveTask>();
+    /** Keyed by `getMapKey`. */
+    private readonly waiting = new Map<string, IWaitingTask>();
     private readonly terminals = new Map<number, ITerminalData>();
     /** `dedicated` (upstream's `_sameTaskTerminals`). */
     private readonly sameTaskTerminals = new Map<string, IIdleTerminal>();
     /** `shared`: last released goes first (upstream's `Touch.AsOld`). */
     private idleTaskTerminals: IIdleTerminal[] = [];
-    private lastTask: { readonly task: ITask; readonly launch: ILaunch } | undefined;
     private customTerminals: IExtensionPtyTerminals | undefined;
 
     private readonly onDidStateChangeEmitter = this.register(new Emitter<ITaskEvent>());
@@ -259,7 +272,7 @@ export class TerminalTaskSystem extends Disposable {
     }
 
     public getActiveTasks(): readonly ITask[] {
-        return [...this.active.values()].map((a) => a.task);
+        return [...this.waiting.values(), ...this.active.values()].map((a) => a.task);
     }
 
     /** The running tasks at work now: a background one only inside a cycle. */
@@ -267,35 +280,82 @@ export class TerminalTaskSystem extends Disposable {
         return [...this.active.values()].filter((a) => a.openCycles > 0).map((a) => a.task);
     }
 
-    /**
-     * If the same task is already running, returns `active` with its promise; the service decides (`instancePolicy`).
-     * A variable that cannot be resolved is a refusal.
-     */
+    /** The task has a terminal and is running in it. */
     public isActive(task: ITask): boolean {
         return this.active.has(getMapKey(task));
     }
 
+    /** The task has not started yet: its dependencies are running. */
+    public isWaiting(task: ITask): boolean {
+        return this.waiting.has(getMapKey(task));
+    }
+
+    /** The running copy of the task, also one that waits for its dependencies. */
+    public getRunning(task: ITask): ITaskExecuteResult | undefined {
+        const key = getMapKey(task);
+        const waiting = this.waiting.get(key);
+        if (waiting !== undefined) return { kind: "active", ...waiting };
+        const running = this.active.get(key);
+        return running && { kind: "active", task: running.task, promise: running.summary.promise };
+    }
+
+    /**
+     * If the same task is already running, returns `active` with its promise; the service decides (`instancePolicy`).
+     * A variable that cannot be resolved is a refusal.
+     */
     public run(task: ITask, context: ITaskRunContext): ITaskExecuteResult {
-        const running = this.active.get(getMapKey(task));
-        if (running !== undefined) return { kind: "active", task: running.task, promise: running.summary.promise };
-        return this.execute(task, this.launchOf(task, context));
+        return this.getRunning(task) ?? this.execute(task, this.launchOf(task, context));
     }
 
-    /** The task {@link rerun} runs; with `reevaluateOnRerun` the service runs it anew instead. */
-    public getLastTask(): ITask | undefined {
-        return this.lastTask?.task;
+    /**
+     * Runs the task when `prepare` is done with its dependencies; until then it is active without a terminal. A
+     * summary instead of a context ends the task without a run of its own. A composite task may run in several copies,
+     * as upstream. `onDependencyStarted` announces a dependency started for this task.
+     */
+    public runAfter(
+        task: ITask,
+        prepare: (onDependencyStarted: () => void) => Promise<ITaskRunContext | ITaskSummary>,
+    ): ITaskExecuteResult {
+        const running = isCompositeTask(task) ? undefined : this.getRunning(task);
+        if (running !== undefined) return running;
+        const key = getMapKey(task);
+        const prepared = prepare(() => {
+            this.fire({ kind: "dependsOnStarted", task });
+        }).finally(() => {
+            if (this.waiting.get(key) === waiting) this.waiting.delete(key);
+        });
+        const promise = prepared.then((outcome) => {
+            if (!("exitCode" in outcome)) return this.run(task, outcome).promise;
+            // Also for the extension host: it keeps the execution until the task ends.
+            this.fire({ kind: "end", task, terminalId: undefined });
+            this.fire({ kind: "changed" });
+            return outcome;
+        });
+        const waiting: IWaitingTask = { task, promise };
+        this.waiting.set(key, waiting);
+        this.fire({ kind: "changed" });
+        return { kind: "started", task, promise };
     }
 
-    /** Runs the last task again with its previous launch, variables included. */
-    public rerun(): ITaskExecuteResult | undefined {
-        if (this.lastTask === undefined) return undefined;
-        const { task, launch } = this.lastTask;
-        const running = this.active.get(getMapKey(task));
-        if (running !== undefined) return { kind: "active", task: running.task, promise: running.summary.promise };
-        return this.execute(task, launch);
+    /**
+     * When a task depending on this running one may go on: at its end, for a background one also as soon as it is
+     * between the cycles of its problem matcher (upstream's `_getDependencyPromise` and `_executeDependencyTask`).
+     */
+    public whenReady({ task, promise }: ITaskExecuteResult): Promise<ITaskSummary> {
+        if (!task.isBackground) return promise;
+        const key = getMapKey(task);
+        const active = this.active.get(key);
+        if (active?.hasEndedCycle === true && active.openCycles === 0) return Promise.resolve({ exitCode: 0 });
+        const inactive = Promise.withResolvers<ITaskSummary>();
+        const listener = this.onDidStateChange((event) => {
+            if (event.kind === "inactive" && getMapKey(event.task) === key) inactive.resolve({ exitCode: 0 });
+        });
+        return Promise.race([inactive.promise, promise]).finally(() => {
+            listener.dispose();
+        });
     }
 
-    /** Closes the terminal; the task ends with a Terminated event. */
+    /** Closes the terminal; the task ends with a Terminated event. One that waits for its dependencies has none. */
     public async terminate(task: ITask): Promise<boolean> {
         const running = this.active.get(getMapKey(task));
         if (running === undefined) return false;
@@ -344,9 +404,9 @@ export class TerminalTaskSystem extends Disposable {
             summary: Promise.withResolvers<ITaskSummary>(),
             problems: undefined,
             openCycles: 0,
+            hasEndedCycle: false,
         };
         this.active.set(key, active);
-        this.lastTask = { task, launch };
         active.problems = task.isBackground
             ? this.watchProblems(active, launch.matchers, instance)
             : this.collectProblems(launch.matchers, instance);
@@ -367,6 +427,7 @@ export class TerminalTaskSystem extends Disposable {
 
     private endCycle(active: IActiveTask): void {
         active.openCycles--;
+        active.hasEndedCycle = true;
         this.fire({ kind: "inactive", task: active.task, terminalId: active.terminalId });
     }
 

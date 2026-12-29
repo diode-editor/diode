@@ -21,6 +21,7 @@ import {
     DEFAULT_RUN_OPTIONS,
     type ICommandConfiguration,
     type IPresentationOptions,
+    isCompositeTask,
     type ITask,
     type ITaskGroup,
     type PanelKind,
@@ -235,7 +236,8 @@ export function taskToWire(task: ITask): IWireTask {
     return {
         id: task._id,
         name: task.name,
-        execution: executionToWire(task.command),
+        // Upstream sends an execution without a command, which the extension host reads as none.
+        execution: isCompositeTask(task) ? undefined : executionToWire(task.command),
         definition: definition as IWireTaskDefinition,
         isBackground: task.isBackground,
         source: {

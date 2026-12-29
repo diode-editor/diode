@@ -29,9 +29,11 @@ import { EditorServiceDIToken, type IEditorService } from "../../editor/common/e
 import {
     type ConfiguredInput,
     type IConfigurationResolverService,
+    type VariableAnswer,
+    type VariableAnswers,
     VariableError,
 } from "../common/configurationResolver.ts";
-import { ConfigurationResolverExpression } from "../common/configurationResolverExpression.ts";
+import { ConfigurationResolverExpression, type IReplacement } from "../common/configurationResolverExpression.ts";
 import { evaluateVariable, type IVariableResolveContext, resolveVariables } from "../common/variableResolver.ts";
 
 /** Upstream's `configResolveInputLru`: the last values of the inputs, by `section.id`, most recent last. */
@@ -109,34 +111,46 @@ export class ConfigurationResolverService implements IConfigurationResolverServi
         section?: string,
         variables?: Readonly<Record<string, string>>,
         inputs?: () => Promise<readonly unknown[] | undefined>,
+        answers: VariableAnswers = new Map(),
     ): Promise<Map<string, string> | undefined> {
         const expression = ConfigurationResolverExpression.parse(config);
         let context: IVariableResolveContext | undefined;
         let configuredInputs: Promise<readonly unknown[] | undefined> | undefined;
-        for (const variable of expression.unresolved()) {
-            let value: string;
+        const answer = async (variable: IReplacement): Promise<VariableAnswer> => {
             if (variable.name === "command") {
                 const id = variable.arg ?? "";
                 const result = await this.executeCommand(variables?.[id] ?? id, expression.toObject());
-                // Cancelling any input or command cancels the whole resolution.
                 if (result === undefined || result === null) return undefined;
                 if (typeof result !== "string") {
                     throw new VariableError(
                         `Cannot substitute command variable '${id}' because command did not return a result of type string.`,
                     );
                 }
-                value = result;
-            } else if (variable.name === "input") {
-                configuredInputs ??= inputs?.() ?? Promise.resolve(undefined);
-                const input = await this.showUserInput(section, variable.arg ?? "", await configuredInputs, variables);
-                if (input === undefined) return undefined;
-                // A `command` input that returns nothing leaves the variable as is (upstream).
-                if (input.value === undefined) continue;
-                value = input.value;
-            } else {
-                value = evaluateVariable(variable, (context ??= this.context(folder)));
+                return { value: result };
             }
-            expression.resolve(variable, value);
+            if (variable.name === "input") {
+                configuredInputs ??= inputs?.() ?? Promise.resolve(undefined);
+                return this.showUserInput(section, variable.arg ?? "", await configuredInputs, variables);
+            }
+            return { value: evaluateVariable(variable, (context ??= this.context(folder))) };
+        };
+        for (const variable of expression.unresolved()) {
+            const { inner } = variable;
+            let pending = answers.get(inner);
+            if (pending === undefined) {
+                pending = answer(variable);
+                answers.set(inner, pending);
+            }
+            let result: VariableAnswer;
+            try {
+                result = await pending;
+            } finally {
+                if (result === undefined) answers.delete(inner);
+            }
+            // Cancelling any input or command cancels the whole resolution.
+            if (result === undefined) return undefined;
+            // A `command` input that returns nothing leaves the variable as is (upstream).
+            if (result.value !== undefined) expression.resolve(variable, result.value);
         }
         return expression.resolvedValues();
     }
@@ -171,13 +185,13 @@ export class ConfigurationResolverService implements IConfigurationResolverServi
         };
     }
 
-    /** `undefined` — cancelled; no `value` — a `command` input returned nothing. Inputs need a section (upstream). */
+    /** No `value` — a `command` input returned nothing. Inputs need a section (upstream). */
     private async showUserInput(
         section: string | undefined,
         id: string,
         inputs: readonly unknown[] | undefined,
         variables: Readonly<Record<string, string>> | undefined,
-    ): Promise<{ readonly value?: string } | undefined> {
+    ): Promise<VariableAnswer> {
         if (section === undefined || inputs === undefined) {
             throw new VariableError(
                 `Variable '${id}' must be defined in an 'inputs' section of the debug or task configuration.`,
