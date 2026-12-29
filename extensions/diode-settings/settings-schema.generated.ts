@@ -635,6 +635,13 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         description: "Controls whether you can paste content in different ways.",
     },
     {
+        key: "editor.pasteAs.preferences",
+        type: "array",
+        default: [],
+        description:
+            "Configures the preferred type of edit to use when pasting content.\n\nThis is an ordered list of edit kinds. The first available edit of a preferred kind will be used.",
+    },
+    {
         key: "editor.quickSuggestions",
         type: "boolean | string | object",
         default: { other: "offWhenInlineCompletions", comments: "off", strings: "off" },

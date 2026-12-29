@@ -30,7 +30,7 @@ describe("hostWireParsers — parseWireLanguageProviderRegistration", () => {
         expect(parseWireLanguageProviderRegistration({ ...base, hasResolve: "yes" })).toEqual(base);
     });
 
-    it.each(["copyMimeTypes", "pasteMimeTypes"])("%s: non-empty strings only; a non-array leaves no field", (key) => {
+    it.each(["copyMimeTypes", "pasteMimeTypes", "providedPasteEditKinds"])("%s: non-empty strings only; a non-array leaves no field", (key) => {
         const base = { handle: 1, kind: "documentPasteEdit", selector: [] };
         expect(
             parseWireLanguageProviderRegistration({ ...base, [key]: ["text/plain", "", 7, "image/*"] }),

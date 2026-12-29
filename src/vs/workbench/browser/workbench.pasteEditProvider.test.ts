@@ -9,6 +9,7 @@ import type { EditorElement } from "../../editor/browser/editorElement.ts";
 import type { DocumentPasteEdit } from "../../editor/common/languages/iDocumentPasteEditSource.ts";
 import { LanguageFeaturesServiceDIToken } from "../../editor/common/services/languageFeatures.ts";
 import { ClipboardDIToken } from "../../platform/clipboard/common/iClipboard.ts";
+import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
 import { IConfigurationServiceDIToken } from "../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 
 /** Both ways a paste comes in — Ctrl+V and the terminal's own — through the paste providers. */
@@ -41,6 +42,7 @@ describe("Workbench: paste edit providers", () => {
         h.container.get(LanguageFeaturesServiceDIToken).documentPasteEditProvider.register("*", {
             copyMimeTypes: [],
             pasteMimeTypes: ["text/plain"],
+            providedPasteEditKinds: ["upper"],
             provideDocumentPasteEdits: ({ dataTransfer }) =>
                 Promise.resolve({
                     edits: [{ title: "Upper", kind: "upper", insertText: "", ...provide(dataTransfer[0][1]) }],
@@ -85,6 +87,7 @@ describe("Workbench: paste edit providers", () => {
         h.container.get(LanguageFeaturesServiceDIToken).documentPasteEditProvider.register("*", {
             copyMimeTypes: [mimeType],
             pasteMimeTypes: [mimeType],
+            providedPasteEditKinds: ["from"],
             prepareDocumentPaste: ({ ranges }) => Promise.resolve([[mimeType, `from ${String(ranges.length)}`]]),
             provideDocumentPasteEdits: ({ dataTransfer }) =>
                 Promise.resolve({
@@ -110,5 +113,101 @@ describe("Workbench: paste edit providers", () => {
         editor().dispatchEvent(new TUIPasteEvent("abc"));
         expect(frame()).toContain("<abc>");
         expect(provide).not.toHaveBeenCalled();
+    });
+
+    it("editor.pasteAs.preferences: the preferred edit goes in", async () => {
+        await h.container.get(IConfigurationServiceDIToken).updateValue("editor.pasteAs.preferences", ["text"]);
+        await ctrlV("abc");
+        expect(frame()).toContain("<abc>");
+    });
+
+    describe("Paste As", () => {
+        const commands = () => h.container.get(CommandRegistryDIToken);
+
+        /** The command is over only when the user has picked. */
+        async function pasteAs(text: string, args?: unknown): Promise<void> {
+            await h.container.get(ClipboardDIToken).writeText(text);
+            void commands().execute("editor.action.pasteAs", args);
+            await settle();
+        }
+
+        it("the picker is in the frame; the pick goes in, the plain text among them", async () => {
+            await pasteAs("abc");
+            const picker = frame();
+            for (const shown of [
+                "Select Paste Action",
+                /Upper +upper/,
+                /Insert Plain Text +text\.plain/,
+                "Configure preferred paste action...",
+            ]) {
+                expect(picker).toMatch(shown);
+            }
+            h.testApp.sendKey("ArrowDown");
+            h.testApp.sendKey("Enter");
+            await settle();
+            expect(frame()).toContain("<abc>");
+            expect(frame()).not.toContain("Select Paste Action");
+
+            await pasteAs("de");
+            h.testApp.sendKey("Enter");
+            await settle();
+            expect(frame()).toContain("<abcDE>");
+        });
+
+        it("Escape pastes nothing", async () => {
+            await pasteAs("abc");
+            h.testApp.sendKey("Escape");
+            await settle();
+            expect(frame()).toContain("<>");
+        });
+
+        it("Configure preferred paste action... opens the user settings and pastes nothing", async () => {
+            const open = vi.fn();
+            commands().register("workbench.action.openSettingsJson", open);
+            await pasteAs("abc");
+            h.testApp.sendKey("ArrowDown");
+            h.testApp.sendKey("ArrowDown");
+            h.testApp.sendKey("Enter");
+            await settle();
+            expect(open).toHaveBeenCalledWith({ revealSetting: { key: "editor.pasteAs.preferences", edit: true } });
+            expect(frame()).toContain("<>");
+        });
+
+        it.each([
+            [{ kind: "upper" }, "<ABC>"],
+            [{ kind: "text" }, "<abc>"],
+            [{ preferences: ["none", "text.plain"] }, "<abc>"],
+        ])("%j needs no picker", async (args, expected) => {
+            await pasteAs("abc", args);
+            expect(frame()).toContain(expected);
+        });
+
+        it("no edit of the kind: a message in the status bar", async () => {
+            await pasteAs("abc", { kind: "none" });
+            // Cut short by the width of the status bar.
+            expect(frame()).toContain("No paste edits for 'none' fou");
+            expect(frame()).toContain("<>");
+        });
+
+        it("Paste as Text goes past the providers", async () => {
+            await h.container.get(ClipboardDIToken).writeText("abc");
+            await commands().execute("editor.action.pasteAsText");
+            expect(frame()).toContain("<abc>");
+            expect(provide).not.toHaveBeenCalled();
+        });
+
+        it("an empty clipboard: neither of the two does anything", async () => {
+            await pasteAs("");
+            await commands().execute("editor.action.pasteAsText");
+            expect(frame()).not.toContain("Select Paste Action");
+            expect(frame()).toContain("<>");
+        });
+
+        it("without an open editor there is nothing to paste into", async () => {
+            await commands().execute("workbench.action.closeActiveEditor");
+            await pasteAs("abc");
+            await commands().execute("editor.action.pasteAsText");
+            expect(frame()).not.toContain("Select Paste Action");
+        });
     });
 });

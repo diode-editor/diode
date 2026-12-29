@@ -1,9 +1,10 @@
 import { resolve } from "node:path";
 
-import { defineScenario, repoRoot } from "./framework.ts";
+import { defineScenario, palette, repoRoot } from "./framework.ts";
 
 // A DocumentPasteEditProvider of an extension (#1531): both the terminal's paste and Ctrl+V go through it, and one that
 // fails leaves the text as it was copied. prepareDocumentPaste (#1532): a copy between two files keeps its source.
+// Paste As... (#1533): the picker offers the edits and the plain text.
 
 const textFile = resolve(repoRoot, "e2e", "fixtures", "paste-edit-provider.txt");
 const sourceFile = resolve(repoRoot, "e2e", "fixtures", "paste-edit-provider-a.ts");
@@ -36,6 +37,14 @@ export default defineScenario({
         await editor.sendKey("Ctrl+V");
         await editor.waitForText((text) => text.includes("PASTED: ABCFAIL"));
         await editor.capture("ctrl-v");
+
+        await palette(editor, "Paste As...");
+        await editor.waitForText((text) => text.includes("Select Paste Action") && text.includes("Insert Plain Text"));
+        await editor.capture("paste-as");
+        await editor.sendKey("ArrowDown");
+        await editor.sendKey("Enter");
+        await editor.waitForText((text) => text.split("pasted: ABCfail").length === 3);
+        await editor.capture("plain-text");
 
         // Tabs in the order of `open`: from the text file back to the source, then to the target.
         await editor.sendKey("Ctrl+PageUp");

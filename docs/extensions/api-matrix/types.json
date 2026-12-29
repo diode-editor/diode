@@ -1689,8 +1689,7 @@
       "class": "ok"
     },
     "DocumentPasteEditContext.only": {
-      "class": "ok",
-      "note": "always undefined: there is no Paste As"
+      "class": "ok"
     },
     "DocumentPasteEditContext.triggerKind": {
       "class": "ok"
@@ -1711,8 +1710,8 @@
       "class": "ok"
     },
     "DocumentPasteProviderMetadata.providedPasteEditKinds": {
-      "class": "B",
-      "note": "accepted, unused: there is no Paste As"
+      "class": "ok",
+      "note": "used by Paste As; not offered as completions of editor.pasteAs.preferences"
     },
     "DocumentPasteTriggerKind": {
       "class": "ok"
@@ -1721,8 +1720,7 @@
       "class": "ok"
     },
     "DocumentPasteTriggerKind.PasteAs": {
-      "class": "ok",
-      "note": "declared, never sent: there is no Paste As"
+      "class": "ok"
     },
     "DocumentRangeFormattingEditProvider.provideDocumentRangeFormattingEdits": {
       "class": "ok"

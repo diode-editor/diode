@@ -34,6 +34,7 @@ const REQUEST = {
     version: 1,
     ranges: [createRange(0, 0, 0, 5)],
     dataTransfer: [["text/plain", "abc"]],
+    triggerKind: 0,
 };
 
 function setup() {
@@ -107,6 +108,16 @@ describe("LanguagesNamespace — registerDocumentPasteEditProvider", () => {
         expect(none).not.toHaveProperty("copyMimeTypes");
     });
 
+    it("[api:DocumentPasteProviderMetadata.providedPasteEditKinds] go by their values; JavaScript may leave them out", () => {
+        const { stub, languages } = setup();
+        const provider = { provideDocumentPasteEdits: () => [] };
+        languages.registerDocumentPasteEditProvider("*", provider, PLAIN);
+        languages.registerDocumentPasteEditProvider("*", provider, { pasteMimeTypes: ["text/plain"] } as never);
+        const [named, bare] = stub.notifies.map((n) => n.params);
+        expect(named).toMatchObject({ providedPasteEditKinds: ["upper"] });
+        expect(bare).toMatchObject({ providedPasteEditKinds: undefined });
+    });
+
     it("a provider of copies only, or without paste types, is never asked", () => {
         const { stub, languages } = setup();
         languages.registerDocumentPasteEditProvider("*", { prepareDocumentPaste: () => undefined }, PLAIN);
@@ -136,6 +147,19 @@ describe("LanguagesNamespace — languages.provideDocumentPasteEdits", () => {
         expect(document.getText(ranges[0])).toBe("hello");
         await expect(dataTransfer.get("Text/Plain")?.asString()).resolves.toBe("abc");
         expect(context).toEqual({ only: undefined, triggerKind: DocumentPasteTriggerKind.Automatic });
+    });
+
+    it("[api:DocumentPasteTriggerKind.PasteAs] [api:DocumentPasteEditContext.only] Paste As comes with the kind asked for", async () => {
+        const { languages, provide } = setup();
+        const provideDocumentPasteEdits = vi.fn<
+            NonNullable<vscode.DocumentPasteEditProvider["provideDocumentPasteEdits"]>
+        >(() => [edit("ABC")]);
+        languages.registerDocumentPasteEditProvider("plaintext", { provideDocumentPasteEdits }, PLAIN);
+        await provide({ triggerKind: 1, only: "upper" });
+        const { only, triggerKind } = provideDocumentPasteEdits.mock.calls[0][3];
+        expect(triggerKind).toBe(DocumentPasteTriggerKind.PasteAs);
+        expect(only).toBeInstanceOf(DocumentDropOrPasteEditKind);
+        expect(only?.contains(KIND)).toBe(true);
     });
 
     it("[api:DocumentPasteEdit.additionalEdit] [api:DocumentPasteEdit.yieldTo] a snippet, an additional edit and the kinds; broken edits are dropped", async () => {

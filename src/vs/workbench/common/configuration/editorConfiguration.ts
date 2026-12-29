@@ -222,6 +222,15 @@ export const editorConfiguration = {
             default: true,
             description: "Controls whether you can paste content in different ways.",
         },
+        // Our schema can't express upstream's `items`: strings, "The kind identifier of the paste edit.", completed
+        // from the kinds the providers named.
+        "editor.pasteAs.preferences": {
+            scope: "language-overridable",
+            type: "array",
+            default: [],
+            description:
+                "Configures the preferred type of edit to use when pasting content.\n\nThis is an ordered list of edit kinds. The first available edit of a preferred kind will be used.",
+        },
         // Our own key: VS Code draws the overview ruler inside its scrollbar and has nowhere else to put it.
         "editor.scrollbarMarkers": {
             scope: "language-overridable",

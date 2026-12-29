@@ -86,7 +86,7 @@ import {
     DataTransfer,
     DataTransferItem,
     DisposableImpl,
-    DocumentPasteTriggerKind,
+    DocumentDropOrPasteEditKind,
     EventEmitter,
     InlineCompletionTriggerKind,
     InlineValueContext,
@@ -1182,7 +1182,7 @@ export function createLanguagesNamespace(
     rpc.handleRequest(
         "languages.provideDocumentPasteEdits",
         async (params, cancellation): Promise<IWireDocumentPasteEditList | null> => {
-            const p: Received<IWireDocumentPasteEditsParams, "ranges" | "dataTransfer"> = params;
+            const p: Received<IWireDocumentPasteEditsParams, "ranges" | "dataTransfer" | "triggerKind"> = params;
             // The provider may have been removed while the request was in flight: a plain paste.
             const reg = documentPasteEditProviders.get(p.handle ?? -1);
             if (reg === undefined) return null;
@@ -1193,7 +1193,10 @@ export function createLanguagesNamespace(
                     ([mimeType, text, id]) => [mimeType, reg.prepared.get(id) ?? new DataTransferItem(text)] as const,
                 ),
             );
-            const context = { only: undefined, triggerKind: DocumentPasteTriggerKind.Automatic };
+            const context = {
+                only: p.only === undefined ? undefined : new DocumentDropOrPasteEditKind(p.only),
+                triggerKind: p.triggerKind,
+            };
             try {
                 const answer: unknown = await callWithVscodeToken(cancellation, (token) =>
                     reg.provider.provideDocumentPasteEdits?.(
@@ -2106,6 +2109,10 @@ export function createLanguagesNamespace(
                     // A provider of copies only has nothing to say about a paste: it must not slow one down.
                     pasteMimeTypes:
                         typeof provider.provideDocumentPasteEdits === "function" ? (metadata.pasteMimeTypes ?? []) : [],
+                    // JavaScript may leave them out.
+                    providedPasteEditKinds: (metadata as Partial<typeof metadata>).providedPasteEditKinds?.map(
+                        (kind) => kind.value,
+                    ),
                     ...(typeof provider.resolveDocumentPasteEdit === "function" ? { hasResolve: true } : {}),
                 },
             ),

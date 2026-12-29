@@ -26,7 +26,7 @@ import type { IUndoElement } from "../../../common/model/iUndoElement.ts";
 import { TrackedRangeStickiness } from "../../../common/model/trackedDecorations.ts";
 import { computePasteEdits, type EditorViewState } from "../../../common/viewModel/editorViewState.ts";
 
-import { createCombinedWorkspaceEdit, sortEditsByYieldTo } from "./edit.ts";
+import { createCombinedWorkspaceEdit, kindContains, sortEditsByYieldTo } from "./edit.ts";
 
 /** What the controller needs of a text editor pane. */
 export interface ICopyPasteEditor extends ILanguageFeatureTarget {
@@ -44,8 +44,26 @@ export interface ICopyPasteOptions {
     readonly providers: LanguageFeatureRegistry<DocumentPasteEditProvider>;
     /** `editor.pasteAs.enabled`. */
     isEnabled(): boolean;
+    /** `editor.pasteAs.preferences`. */
+    preferences(): readonly string[];
     /** One undo step in this editor; `false` — nothing was applied. */
     applyEdit(edit: BulkEdit, label: string): Promise<boolean>;
+}
+
+export type IPaste = Pick<IWillPasteEvent, "text" | "pasteOnNewLine">;
+
+/** The edits a "Paste As..." is to choose from without asking the user. */
+export interface IPastePreference {
+    /** An edit within any of them will do. */
+    readonly kinds: readonly string[];
+    /** Goes to the providers: the only kind of edit they are asked for. */
+    readonly only?: string;
+}
+
+export interface IPasteAsUi {
+    /** `undefined` — the user chose nothing. */
+    pick(edits: readonly DocumentPasteEdit[]): Promise<DocumentPasteEdit | undefined>;
+    notify(message: string): void;
 }
 
 /** Typing at a caret goes after the paste it is still waiting for. */
@@ -54,8 +72,20 @@ const PASTE_TARGET = {
     stickiness: TrackedRangeStickiness.GrowsOnlyWhenTypingBefore,
 };
 
-/** Upstream's built-in `DefaultTextPasteOrDropEditProvider`: the last to be asked, but an edit may yield to it. */
-const PLAIN_TEXT = { kind: "text.plain" };
+/**
+ * Upstream's built-in `DefaultTextPasteOrDropEditProvider`: the last to be asked, but an edit may yield to it. Its edit
+ * goes in as an ordinary paste, see {@link PasteOperation.apply}.
+ */
+const PLAIN_TEXT_PROVIDER: DocumentPasteEditProvider = {
+    copyMimeTypes: [],
+    pasteMimeTypes: ["text/plain"],
+    providedPasteEditKinds: ["text.plain"],
+    provideDocumentPasteEdits: ({ dataTransfer }) =>
+        Promise.resolve({
+            edits: [{ title: "Insert Plain Text", kind: "text.plain", insertText: dataTransfer[0][1] }],
+            dispose: () => undefined,
+        }),
+};
 
 /** `vscode-editor-data` as upstream's `ClipboardStoredMetadata`; absent for text copied elsewhere, as there. */
 function createDataTransfer(text: string, metadata: IClipboardTextMetadata | null): DataTransferEntries {
@@ -126,9 +156,45 @@ export class CopyPasteController extends Disposable {
         );
         this.register({
             dispose: () => {
-                this.current?.pastePlainText();
+                this.current?.giveUp();
             },
         });
+    }
+
+    /**
+     * Upstream `pasteAs`, also with `editor.pasteAs.enabled` off. Without a preference the user picks one of the edits;
+     * with it the first one that fits goes in.
+     */
+    public pasteAs(paste: IPaste, ui: IPasteAsUi, preference?: IPastePreference): Promise<void> {
+        const providers = [...this.options.providers.ordered(this.editor), PLAIN_TEXT_PROVIDER];
+        if (preference === undefined) return this.runPasteAs(paste, providers, (edits) => ui.pick(edits));
+        const { kinds, only } = preference;
+        const fits = (kind: string): boolean => kinds.some((wanted) => kindContains(wanted, kind));
+        const pick: PickPasteEdit = (edits) => {
+            const edit = edits.find(({ kind }) => fits(kind));
+            if (edit === undefined) ui.notify(`No paste edits for '${kinds.join(", ") || "empty"}' found`);
+            return Promise.resolve(edit);
+        };
+        const fitting = providers.filter(({ providedPasteEditKinds }) => providedPasteEditKinds.some(fits));
+        return this.runPasteAs(paste, fitting, pick, only);
+    }
+
+    /** Upstream "Paste as Text": the providers of extensions are not asked. */
+    public pasteAsText(paste: IPaste): Promise<void> {
+        return this.runPasteAs(paste, [PLAIN_TEXT_PROVIDER], ([edit]) => Promise.resolve(edit));
+    }
+
+    private async runPasteAs(
+        paste: IPaste,
+        providers: readonly DocumentPasteEditProvider[],
+        pick: PickPasteEdit,
+        only?: string,
+    ): Promise<void> {
+        this.current?.giveUp();
+        if (this.editor.readOnly) return;
+        const operation = new PasteAsOperation(this.editor, this.options, this.plan(paste, providers), pick, only);
+        this.current = operation;
+        await operation.run();
     }
 
     private handleCopy({ id, sourceRanges }: IDidCopyEvent): void {
@@ -151,101 +217,109 @@ export class CopyPasteController extends Disposable {
 
     private handlePaste(event: IWillPasteEvent): void {
         // The earlier paste goes in first.
-        this.current?.pastePlainText();
+        this.current?.giveUp();
         const { editor, options } = this;
         if (editor.readOnly || !options.isEnabled()) return;
         const registered = options.providers.ordered(editor);
         if (registered.length === 0) return;
-        const metadata = inMemoryClipboardMetadata.get(event.text);
-        const dataTransfer = createDataTransfer(event.text, metadata);
+        const plan = this.plan(event, [...registered, PLAIN_TEXT_PROVIDER]);
+        // Only the plain text is left.
+        if (plan.providers.length === 1) return;
+        event.setHandled();
+        const operation = new AutomaticPasteOperation(editor, options, plan);
+        this.current = operation;
+        void operation.run();
+    }
+
+    private plan(paste: IPaste, candidates: readonly DocumentPasteEditProvider[]): IPastePlan {
+        const metadata = inMemoryClipboardMetadata.get(paste.text);
+        const dataTransfer = createDataTransfer(paste.text, metadata);
         const { currentCopy } = CopyPasteController;
         const prepared = currentCopy !== undefined && currentCopy.id === metadata?.id ? currentCopy.prepared : [];
         const mimeTypes = [
             ...dataTransfer.map(([mimeType]) => mimeType),
             ...prepared.flatMap((entry) => entry.mimeTypes),
         ];
-        const providers = registered.filter(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, mimeTypes));
-        if (providers.length === 0) return;
-        event.setHandled();
+        const providers = candidates.filter(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, mimeTypes));
         const wanted = prepared.filter((entry) =>
             providers.some(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, entry.mimeTypes)),
         );
-        const copied = wanted.map(({ data }) => data);
-        this.current = new PasteOperation(editor, options, event, providers, dataTransfer, copied);
-        void this.current.run();
+        return { paste, providers, dataTransfer, copied: wanted.map(({ data }) => data) };
     }
 }
 
-/** One paste the providers were asked about; ends once: with an edit of theirs or with the plain text. */
-class PasteOperation {
-    private readonly store = new DisposableStore();
+type PickPasteEdit = (edits: readonly DocumentPasteEdit[]) => Promise<DocumentPasteEdit | undefined>;
+
+interface IPastePlan {
+    readonly paste: IPaste;
+    readonly providers: readonly DocumentPasteEditProvider[];
+    readonly dataTransfer: DataTransferEntries;
+    /** What the copy has prepared for these providers. */
+    readonly copied: readonly Promise<DataTransferEntries | null>[];
+}
+
+/** One paste the providers were asked about; ends once. */
+abstract class PasteOperation {
+    protected readonly store = new DisposableStore();
     private readonly cancellation = new CancellationTokenSource();
     private readonly selections: readonly ISelection[];
-    private readonly ranges: readonly IRange[];
+    protected readonly ranges: readonly IRange[];
     private readonly versionId: number;
-    /** Where the paste goes if the text changes meanwhile. */
-    private readonly targets: readonly { readonly id: string; readonly replacedText: string }[];
+    private dataTransfer: DataTransferEntries;
 
     public constructor(
-        private readonly editor: ICopyPasteEditor,
-        private readonly options: ICopyPasteOptions,
-        private readonly event: IWillPasteEvent,
-        private readonly providers: readonly DocumentPasteEditProvider[],
-        private dataTransfer: DataTransferEntries,
-        private readonly copied: readonly Promise<DataTransferEntries | null>[],
+        protected readonly editor: ICopyPasteEditor,
+        protected readonly options: ICopyPasteOptions,
+        protected readonly plan: IPastePlan,
     ) {
         const { document, selections } = editor.viewState;
+        this.dataTransfer = plan.dataTransfer;
         this.selections = selections;
         this.versionId = document.versionId;
         this.ranges = selections.map(selectionToRange);
-        const ids = document.deltaDecorations(
-            // Stryker disable next-line ArrayDeclaration: deltaDecorations ignores an id it does not hold
-            [],
-            this.ranges.map((range) => ({ range, options: PASTE_TARGET })),
-        );
-        this.targets = ids.map((id, i) => ({ id, replacedText: document.getTextInRange(this.ranges[i]) }));
         const giveUp = (): void => {
             // Not in the middle of the edit or of the cursor move that is being reported.
             queueMicrotask(() => {
-                if (this.isStateChanged()) this.pastePlainText();
+                if (this.isStateChanged()) this.giveUp();
             });
         };
         this.store.add(editor.onDidChangeCursorPosition(giveUp));
         this.store.add(document.onDidChangeModelContent(giveUp));
     }
 
-    /** Upstream `doPasteInline`. */
+    /** The end without the providers, unless the paste is over already. */
+    public abstract giveUp(): void;
+
+    protected abstract choose(edits: readonly IProvidedEdit[]): Promise<void>;
+
     public async run(): Promise<void> {
-        const { editor, options, ranges } = this;
-        const target = createRequest(editor, ranges);
         const answers = new DisposableStore();
         try {
-            if (this.copied.length > 0) await this.mergeInDataFromCopy();
-            if (this.isOver()) return;
-            const { dataTransfer } = this;
-            const mimeTypes = dataTransfer.map(([mimeType]) => mimeType);
-            const providers = this.providers.filter(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, mimeTypes));
-            const request = { ...target, dataTransfer };
-            const lists = await Promise.all(providers.map((provider) => this.ask(provider, request, answers)));
-            if (this.isOver()) return;
-            const [first] = sortEditsByYieldTo<IProvidedEdit | typeof PLAIN_TEXT>([...lists.flat(), PLAIN_TEXT]);
-            const edit = first === PLAIN_TEXT ? null : await this.resolve(first as IProvidedEdit);
-            if (this.isOver()) return;
-            if (edit !== null) {
-                const combined = createCombinedWorkspaceEdit(target.uri, ranges, edit);
-                this.finish();
-                // An edit of nothing is an answer too: the provider took the paste over.
-                if (combined.length === 0 || (await options.applyEdit(combined, edit.title))) return;
-            }
-            this.pasteAtSelections();
+            const edits = await this.provide(answers);
+            if (!this.isOver()) await this.choose(edits);
         } finally {
             answers.dispose();
         }
     }
 
+    protected abstract readonly context: Pick<IDocumentPasteEditsRequest, "triggerKind" | "only">;
+
+    /** Upstream `getPasteEdits`. */
+    private async provide(answers: DisposableStore): Promise<readonly IProvidedEdit[]> {
+        const target = createRequest(this.editor, this.ranges);
+        if (this.plan.copied.length > 0) await this.mergeInDataFromCopy();
+        if (this.isOver()) return [];
+        const { dataTransfer, context } = this;
+        const mimeTypes = dataTransfer.map(([mimeType]) => mimeType);
+        const providers = this.plan.providers.filter(({ pasteMimeTypes }) => matchesAny(pasteMimeTypes, mimeTypes));
+        const request = { ...target, dataTransfer, ...context };
+        const lists = await Promise.all(providers.map((provider) => this.ask(provider, request, answers)));
+        return sortEditsByYieldTo(lists.flat());
+    }
+
     /** Upstream `mergeInDataFromCopy`: an item of a provider with a higher priority wins. */
     private async mergeInDataFromCopy(): Promise<void> {
-        const copied = await Promise.all(this.copied);
+        const copied = await Promise.all(this.plan.copied);
         // The text stays first: a map keeps the place of a replaced key.
         const merged = new Map(this.dataTransfer.map((entry) => [entry[0], entry]));
         for (const entry of copied.reverse().flatMap((entries) => entries ?? [])) merged.set(entry[0], entry);
@@ -263,7 +337,26 @@ class PasteOperation {
         return list.edits.map((edit) => ({ kind: edit.kind, yieldTo: edit.yieldTo, edit, provider }));
     }
 
-    private async resolve({ edit, provider }: IProvidedEdit): Promise<DocumentPasteEdit | null> {
+    /** `false` — nothing went in, though the paste is not over. */
+    protected async apply({ edit, provider }: IProvidedEdit): Promise<boolean> {
+        // Upstream makes a snippet of the text too, which would indent its lines anew.
+        if (provider === PLAIN_TEXT_PROVIDER) {
+            this.pasteAtSelections();
+            return true;
+        }
+        const resolved = await this.resolve(edit, provider);
+        if (this.isOver()) return true;
+        if (resolved === null) return false;
+        const combined = createCombinedWorkspaceEdit(this.editor.uri.toString(), this.ranges, resolved);
+        this.finish();
+        // An edit of nothing is an answer too: the provider took the paste over.
+        return combined.length === 0 || this.options.applyEdit(combined, resolved.title);
+    }
+
+    private async resolve(
+        edit: DocumentPasteEdit,
+        provider: DocumentPasteEditProvider,
+    ): Promise<DocumentPasteEdit | null> {
         if (provider.resolveDocumentPasteEdit === undefined) return edit;
         return this.orNull(provider.resolveDocumentPasteEdit(edit, this.cancellation.token));
     }
@@ -273,30 +366,66 @@ class PasteOperation {
     }
 
     /** Upstream `applyDefaultPasteHandler`: a provider may have replaced the text on copy. */
-    private get text(): string {
+    protected get text(): string {
         return this.dataTransfer[0][1];
     }
 
-    /** The end without the providers, unless the paste is over already. */
-    public pastePlainText(): void {
-        if (this.isOver()) return;
-        if (this.isStateChanged()) this.pasteAtTargets();
-        else this.pasteAtSelections();
-    }
-
-    private isOver(): boolean {
+    protected isOver(): boolean {
         return this.store.isDisposed;
     }
 
-    private isStateChanged(): boolean {
+    protected isStateChanged(): boolean {
         const { document, selections } = this.editor.viewState;
         return document.versionId !== this.versionId || !selectionsEqual(selections, this.selections);
     }
 
     /** The paste as it would have been without providers. */
-    private pasteAtSelections(): void {
+    protected pasteAtSelections(): void {
         this.finish();
-        this.editor.pushUndo(this.editor.viewState.pasteText(this.text, this.event.pasteOnNewLine));
+        this.editor.pushUndo(this.editor.viewState.pasteText(this.text, this.plan.paste.pasteOnNewLine));
+    }
+
+    protected finish(): void {
+        this.store.dispose();
+        this.cancellation.cancel();
+    }
+}
+
+/** Upstream `doPasteInline`; ends with an edit of the providers or with the plain text. */
+class AutomaticPasteOperation extends PasteOperation {
+    protected readonly context = { triggerKind: 0 } as const;
+    /** Where the paste goes if the text changes meanwhile. */
+    private readonly targets: readonly { readonly id: string; readonly replacedText: string }[];
+
+    public constructor(editor: ICopyPasteEditor, options: ICopyPasteOptions, plan: IPastePlan) {
+        super(editor, options, plan);
+        const { document } = editor.viewState;
+        const ids = document.deltaDecorations(
+            // Stryker disable next-line ArrayDeclaration: deltaDecorations ignores an id it does not hold
+            [],
+            this.ranges.map((range) => ({ range, options: PASTE_TARGET })),
+        );
+        this.targets = ids.map((id, i) => ({ id, replacedText: document.getTextInRange(this.ranges[i]) }));
+    }
+
+    protected async choose(edits: readonly IProvidedEdit[]): Promise<void> {
+        // Never empty: the plain text is always there.
+        if (!(await this.apply(this.getInitialActiveEdit(edits)))) this.pasteAtSelections();
+    }
+
+    /** Upstream `getInitialActiveEditIndex`. */
+    private getInitialActiveEdit(edits: readonly IProvidedEdit[]): IProvidedEdit {
+        for (const wanted of this.options.preferences()) {
+            const preferred = edits.find(({ kind }) => kindContains(wanted, kind));
+            if (preferred !== undefined) return preferred;
+        }
+        return edits[0];
+    }
+
+    public giveUp(): void {
+        if (this.isOver()) return;
+        if (this.isStateChanged()) this.pasteAtTargets();
+        else this.pasteAtSelections();
     }
 
     /** The carets have left: they stay with their text, and the paste goes where it was asked for. */
@@ -308,16 +437,46 @@ class PasteOperation {
             return document.getTextInRange(range) === replacedText ? range : { start: range.start, end: range.start };
         });
         this.finish();
-        this.editor.applyExternalEdits(computePasteEdits(ranges, this.text, this.event.pasteOnNewLine), "paste");
+        const { pasteOnNewLine } = this.plan.paste;
+        this.editor.applyExternalEdits(computePasteEdits(ranges, this.text, pasteOnNewLine), "paste");
     }
 
-    private finish(): void {
-        this.store.dispose();
-        this.cancellation.cancel();
+    protected override finish(): void {
+        super.finish();
         this.editor.viewState.document.deltaDecorations(
             this.targets.map(({ id }) => id),
             [],
         );
+    }
+}
+
+/**
+ * Upstream `showPasteAsPick`; ends with the chosen edit or, as there, with nothing: the user asked for that very edit.
+ * Deviation: the edit is resolved, as the API promises; upstream forgets to.
+ */
+class PasteAsOperation extends PasteOperation {
+    protected readonly context: Pick<IDocumentPasteEditsRequest, "triggerKind" | "only">;
+
+    public constructor(
+        editor: ICopyPasteEditor,
+        options: ICopyPasteOptions,
+        plan: IPastePlan,
+        private readonly pick: PickPasteEdit,
+        only: string | undefined,
+    ) {
+        super(editor, options, plan);
+        this.context = { triggerKind: 1, only };
+    }
+
+    protected async choose(edits: readonly IProvidedEdit[]): Promise<void> {
+        const picked = await this.pick(edits.map(({ edit }) => edit));
+        const chosen = edits.find(({ edit }) => edit === picked);
+        if (chosen !== undefined && !this.isOver()) await this.apply(chosen);
+        this.finish();
+    }
+
+    public giveUp(): void {
+        this.finish();
     }
 }
 
