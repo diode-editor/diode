@@ -1,6 +1,7 @@
 import type * as vscode from "vscode";
 
 import type { SubprocessRpc } from "./extHostProtocol.ts";
+import { toWireThemeIcon } from "./extHostTypeConverters.ts";
 import { createTerminalLinks } from "./terminalLinks.ts";
 import { createTerminalShellIntegrations } from "./terminalShellIntegration.ts";
 import {
@@ -240,19 +241,16 @@ function normalizeOptions(
     };
 }
 
-/**
- * Upstream `asTerminalIcon`: whatever has an `id` is a `ThemeIcon`. A `Uri` or `{ light, dark }` stays behind: a
- * terminal draws no images.
- */
+/** Upstream `asTerminalIcon`. */
 function toWireAppearance({
     iconPath,
     color,
 }: vscode.TerminalOptions | vscode.ExtensionTerminalOptions): Pick<IWireTerminalCreate, "icon" | "color"> {
     // `null` from plain JS is no color, as upstream's `isThemeColor`.
     const colorId = color?.id;
-    const icon = iconPath as Partial<vscode.ThemeIcon> | null | undefined;
+    const icon = toWireThemeIcon(iconPath);
     return {
-        ...(icon?.id !== undefined ? { icon: { id: icon.id, color: icon.color?.id } } : {}),
+        ...(icon !== undefined ? { icon } : {}),
         ...(colorId !== undefined ? { color: colorId } : {}),
     };
 }

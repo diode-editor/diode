@@ -5,7 +5,14 @@ import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 
 import { createQuickInputApi, toWireQuickPickItem, toWireValidation } from "./quickInputNamespace.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
-import { CancellationTokenSource, InputBoxValidationSeverity, QuickPickItemKind, Uri } from "./vscodeTypes.ts";
+import {
+    CancellationTokenSource,
+    InputBoxValidationSeverity,
+    QuickPickItemKind,
+    ThemeColor,
+    ThemeIcon,
+    Uri,
+} from "./vscodeTypes.ts";
 
 function makeApi() {
     const stub = makeStubRpc();
@@ -553,6 +560,26 @@ describe("window.showQuickPick (shim)", () => {
             label: "own",
             description: "d",
         });
+    });
+
+    it("[api:QuickPickItem.iconPath] a ThemeIcon is sent with its color, an image is not", () => {
+        const image = Uri.file("/w/a.svg");
+        const iconOf = (iconPath: unknown): unknown => toWireQuickPickItem({ label: "a", iconPath } as never).icon;
+        expect(iconOf(new ThemeIcon("tag"))).toEqual({ id: "tag" });
+        expect(iconOf(new ThemeIcon("tag", new ThemeColor("charts.red")))).toEqual({ id: "tag", color: "charts.red" });
+        for (const nothing of [image, { light: image, dark: image }, null, undefined]) {
+            expect(iconOf(nothing)).toBeUndefined();
+        }
+    });
+
+    it("[api:QuickPickItem.resourceUri] the resource goes along for the file icon, whatever the label", () => {
+        const resourceUri = Uri.file("/w/a.ts");
+        for (const label of ["", "own"]) {
+            expect(toWireQuickPickItem({ label, resourceUri, iconPath: ThemeIcon.File } as never)).toMatchObject({
+                icon: { id: "file" },
+                resourceUri: "file:///w/a.ts",
+            });
+        }
     });
 
     it("pre-picked items are sent as indices, and only with canPickMany", async () => {

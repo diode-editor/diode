@@ -26,6 +26,7 @@
             { "command": "diodeProbe.pickMany100", "title": "Diode Probe: Pick Many (100)" },
             { "command": "diodeProbe.pickGrouped", "title": "Diode Probe: Pick Grouped" },
             { "command": "diodeProbe.pickGroupedMany", "title": "Diode Probe: Check Groups (createQuickPick)" },
+            { "command": "diodeProbe.pickRef", "title": "Diode Probe: Choose Ref (iconPath)" },
             { "command": "diodeProbe.pickAsync", "title": "Diode Probe: Pick Async" },
             { "command": "diodeProbe.pickEmpty", "title": "Diode Probe: Pick Empty" },
             { "command": "diodeProbe.askThenPick", "title": "Diode Probe: Ask Then Pick" },

@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1613 |
+| ok | 1614 |
 | A | 4 |
-| B | 31 |
+| B | 30 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 368 |
+| test | 370 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1699,11 +1699,11 @@ Proposed API or a false hit: class X when real.
 | `QuickPickItem.buttons` | B |  | 0 | 0 |  |
 | `QuickPickItem.description` | ok |  | 0 | 0 |  |
 | `QuickPickItem.detail` | ok |  | 0 | 0 |  |
-| `QuickPickItem.iconPath` | B |  | 0 | 0 |  |
+| `QuickPickItem.iconPath` | ok | yes | 0 | 0 |  |
 | `QuickPickItem.kind` | ok |  | 0 | 0 |  |
 | `QuickPickItem.label` | ok |  | 0 | 0 |  |
 | `QuickPickItem.picked` | ok |  | 0 | 0 |  |
-| `QuickPickItem.resourceUri` | ok |  | 0 | 0 |  |
+| `QuickPickItem.resourceUri` | ok | yes | 0 | 0 |  |
 | `QuickPickItemButtonEvent.button` | B |  | 0 | 0 |  |
 | `QuickPickItemButtonEvent.item` | B |  | 0 | 0 |  |
 | `QuickPickItemKind` | ok |  | 0 | 0 |  |

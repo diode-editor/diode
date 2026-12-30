@@ -1064,13 +1064,7 @@ export function parseWireQuickPickRequest(raw: unknown): IWireQuickPickRequest |
         const it = entry as Record<string, unknown>;
         // An item without a label has nothing to show, but it can't be dropped silently:
         // the response is addressed by index in THIS array, and a gap would shift the rest.
-        items.push({
-            label: typeof it.label === "string" ? it.label : "",
-            description: optionalWireString(it.description),
-            detail: optionalWireString(it.detail),
-            alwaysShow: it.alwaysShow === true,
-            ...separatorLabelField(it.separatorLabel),
-        });
+        items.push(parseWireQuickPickItem(it));
     }
     const canPickMany = p.canPickMany === true;
     const picked = Array.isArray(p.picked)
@@ -1191,16 +1185,21 @@ function parseWireQuickPickSessionItems(raw: readonly unknown[]): IWireQuickPick
         // An item is addressed by handle, not position: without one it's safe to drop.
         if (!Number.isInteger(it?.handle)) continue;
         const item = entry as Record<string, unknown>;
-        items.push({
-            handle: item.handle as number,
-            label: typeof item.label === "string" ? item.label : "",
-            description: optionalWireString(item.description),
-            detail: optionalWireString(item.detail),
-            alwaysShow: item.alwaysShow === true,
-            ...separatorLabelField(item.separatorLabel),
-        });
+        items.push({ handle: item.handle as number, ...parseWireQuickPickItem(item) });
     }
     return items;
+}
+
+function parseWireQuickPickItem(item: Record<string, unknown>): IWireQuickPickItem {
+    return {
+        label: typeof item.label === "string" ? item.label : "",
+        description: optionalWireString(item.description),
+        detail: optionalWireString(item.detail),
+        alwaysShow: item.alwaysShow === true,
+        icon: parseWireThemeIcon(item.icon),
+        resourceUri: optionalWireString(item.resourceUri),
+        ...separatorLabelField(item.separatorLabel),
+    };
 }
 
 /** Only a string starts a group (`""` is a group without a label); a field of another type is dropped. */

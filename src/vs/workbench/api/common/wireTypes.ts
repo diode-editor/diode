@@ -1813,6 +1813,10 @@ export interface IWireQuickPickItem {
     readonly description?: string;
     readonly detail?: string;
     readonly alwaysShow?: boolean;
+    /** Only a `ThemeIcon`; an image path stays with the extension. */
+    readonly icon?: IWireThemeIcon;
+    /** Picks the file icon when {@link icon} is `ThemeIcon.File` or `ThemeIcon.Folder`. */
+    readonly resourceUri?: string;
     /**
      * The label of the `QuickPickItemKind.Separator` right before this item (the last of several in a row);
      * `""` is a separator without a label. Separators themselves are not sent, so indices do not shift.

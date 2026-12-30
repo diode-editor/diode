@@ -444,7 +444,11 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 themeColorResolver,
             ),
             languageStatusSink: new ExtensionLanguageStatusAdapter(container.get(LanguageStatusServiceDIToken)),
-            quickInputSink: new QuickInputExtensionAdapter(container.get(QuickInputServiceDIToken), icons),
+            quickInputSink: new QuickInputExtensionAdapter(
+                container.get(QuickInputServiceDIToken),
+                icons,
+                themeColorResolver,
+            ),
             notificationSink: new NotificationExtensionAdapter(container.get(NotificationServiceDIToken)),
             fileDialogSink: new FileDialogExtensionAdapter(container.get(FileDialogServiceDIToken)),
             // The service is resolved on request: it stops extension hosts itself.

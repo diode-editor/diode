@@ -29,6 +29,7 @@ import type {
 } from "../../../editor/common/languages/iWorkspaceSymbolSource.ts";
 
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
+import type { IWireThemeIcon } from "./treeViewWireTypes.ts";
 import {
     Diagnostic,
     EndOfLine,
@@ -1208,4 +1209,13 @@ export function serializeWorkspaceEdit(edit: WorkspaceEdit): IWireWorkspaceEditO
         });
     }
     return ops;
+}
+
+/**
+ * Upstream `IconPath.from`, only the `ThemeIcon` form: whatever has an `id` is one. A `Uri` or `{ light, dark }` stays
+ * behind: a terminal draws no images. Plain JS may also leave the icon out.
+ */
+export function toWireThemeIcon(iconPath: vscode.IconPath | null | undefined): IWireThemeIcon | undefined {
+    const icon = iconPath as Partial<vscode.ThemeIcon> | null | undefined;
+    return icon?.id === undefined ? undefined : { id: icon.id, color: icon.color?.id };
 }

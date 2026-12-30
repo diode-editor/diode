@@ -1,6 +1,7 @@
 import type * as vscode from "vscode";
 
 import type { SubprocessRpc } from "./extHostProtocol.ts";
+import { toWireThemeIcon } from "./extHostTypeConverters.ts";
 import { QuickInputButtons } from "./quickInputButtons.ts";
 import { EventEmitter } from "./vscodeTypes.ts";
 import { type IWireQuickInputButton, type IWireQuickPickEvent, QUICK_INPUT_BACK_HANDLE } from "./wireTypes.ts";
@@ -201,11 +202,9 @@ function buttonHandle(button: vscode.QuickInputButton, index: number): number {
 }
 
 function toWireButton(button: vscode.QuickInputButton, index: number): IWireQuickInputButton {
-    // Whatever has an `id` is a `ThemeIcon`; plain JS may also leave the icon out.
-    const icon = button.iconPath as Partial<vscode.ThemeIcon> | null | undefined;
     return {
         handle: buttonHandle(button, index),
-        icon: icon?.id,
+        icon: toWireThemeIcon(button.iconPath)?.id,
         tooltip: button.tooltip,
         location: button.location,
         checked: button.toggle?.checked,

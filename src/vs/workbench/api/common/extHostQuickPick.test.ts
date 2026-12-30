@@ -4,7 +4,7 @@ import type * as vscode from "vscode";
 import { ExtHostQuickPick } from "./extHostQuickPick.ts";
 import { createQuickInputApi } from "./quickInputNamespace.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
-import { QuickPickItemKind, Uri } from "./vscodeTypes.ts";
+import { QuickPickItemKind, ThemeIcon, Uri } from "./vscodeTypes.ts";
 
 interface IValueItem extends vscode.QuickPickItem {
     readonly value?: string;
@@ -145,6 +145,17 @@ describe("ExtHostQuickPick: state and wire", () => {
                 alwaysShow: true,
                 separatorLabel: "Group",
             },
+        ]);
+    });
+
+    it("[api:QuickPickItem.iconPath] an item's ThemeIcon goes with it, a separator's does not", () => {
+        const { pick, updates } = setup();
+        const iconPath = new ThemeIcon("tag") as vscode.ThemeIcon;
+        pick.items = [{ ...SEP, iconPath }, { label: "v1", iconPath }, A];
+        pick.show();
+        expect(updates()[0]?.items).toMatchObject([
+            { handle: 1, label: "v1", icon: { id: "tag" }, separatorLabel: "Group" },
+            { handle: 2, label: "Alpha", icon: undefined },
         ]);
     });
 
