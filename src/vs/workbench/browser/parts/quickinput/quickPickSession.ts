@@ -1,5 +1,6 @@
 import type { QuickPickItem, ValidationSeverity } from "../../../common/quickPickItem.ts";
 
+import type { QuickInputButton } from "./quickInputButtonBarElement.ts";
 import type { QuickPickElement } from "./quickPickElement.ts";
 
 export interface QuickPickSessionItem extends QuickPickItem {
@@ -22,6 +23,7 @@ export interface QuickPickSessionState<T extends QuickPickSessionItem> {
     readonly password: boolean;
     /** Draws the Back button in the title and enables its key. */
     readonly back: boolean;
+    readonly buttons: readonly QuickInputButton[];
     readonly canSelectMany: boolean;
     /** With no `matchOn*` field set, the list isn't filtered. */
     readonly matchOnLabel: boolean;
@@ -42,6 +44,8 @@ export interface QuickPickSessionEvents<T extends QuickPickSessionItem> {
     onDidChangeSelection(items: readonly T[]): void;
     onDidHide(): void;
     onDidTriggerBack?(): void;
+    /** A toggle comes with its new `checked`, already on screen. */
+    onDidTriggerButton?(button: QuickInputButton): void;
 }
 
 /**
@@ -67,6 +71,7 @@ const DEFAULT_STATE: QuickPickSessionState<never> = {
     validationSeverity: "error",
     password: false,
     back: false,
+    buttons: [],
     canSelectMany: false,
     matchOnLabel: true,
     matchOnDescription: false,
@@ -224,6 +229,11 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         view.onBack = () => {
             this.events.onDidTriggerBack?.();
         };
+        view.onTriggerButton = (button) => {
+            const pressed = button.checked === undefined ? button : { ...button, checked: !button.checked };
+            this.update({ buttons: this.state.buttons.map((other) => (other === button ? pressed : other)) });
+            this.events.onDidTriggerButton?.(pressed);
+        };
 
         view.setQuery(this.state.value);
         this.applyValueSelection(view);
@@ -255,6 +265,7 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         view.validationSeverity = this.state.validationSeverity;
         view.password = this.state.password;
         view.backVisible = this.state.back;
+        view.setButtons(this.state.buttons);
     }
 
     private fillList(view: QuickPickElement, keepPosition: boolean): void {

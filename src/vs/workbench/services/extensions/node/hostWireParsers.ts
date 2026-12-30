@@ -67,6 +67,7 @@ import {
     type IWireProgressReport,
     type IWireProgressStart,
     type IWireProviderHandle,
+    type IWireQuickInputButton,
     type IWireQuickPickItem,
     type IWireQuickPickItems,
     type IWireQuickPickRequest,
@@ -1152,7 +1153,7 @@ export function parseWireQuickPickUpdate(raw: unknown): IWireQuickPickUpdate | n
         valueSelection: wireValueSelection(p.valueSelection),
         password: optionalWireBoolean(p.password),
         validationMessage: "validationMessage" in p ? parseWireValidationMessage(p.validationMessage) : undefined,
-        back: optionalWireBoolean(p.back),
+        buttons: Array.isArray(p.buttons) ? parseWireQuickInputButtons(p.buttons) : undefined,
         canSelectMany: optionalWireBoolean(p.canSelectMany),
         matchOnDescription: optionalWireBoolean(p.matchOnDescription),
         matchOnDetail: optionalWireBoolean(p.matchOnDetail),
@@ -1164,6 +1165,23 @@ export function parseWireQuickPickUpdate(raw: unknown): IWireQuickPickUpdate | n
     // "Untouched" is the ABSENCE of the key: the consumer applies the diff via `in`.
     const present = Object.entries(fields).filter(([, value]) => value !== undefined);
     return Object.fromEntries(present) as unknown as IWireQuickPickUpdate;
+}
+
+function parseWireQuickInputButtons(raw: readonly unknown[]): IWireQuickInputButton[] {
+    return raw.flatMap((entry) => {
+        const { handle, icon, tooltip, location, checked } = (entry ?? {}) as Record<string, unknown>;
+        // A button is addressed by handle: without one a click has nowhere to go.
+        if (!isWireHandle(handle)) return [];
+        return [
+            {
+                handle,
+                icon: optionalWireString(icon),
+                tooltip: optionalWireString(tooltip),
+                location: isFiniteNumber(location) ? location : undefined,
+                checked: optionalWireBoolean(checked),
+            },
+        ];
+    });
 }
 
 function parseWireQuickPickSessionItems(raw: readonly unknown[]): IWireQuickPickSessionItem[] {

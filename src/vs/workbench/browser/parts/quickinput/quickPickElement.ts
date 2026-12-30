@@ -13,7 +13,9 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
 import type { QuickPickAcceptMode, QuickPickItem, ValidationSeverity } from "../../../common/quickPickItem.ts";
 
+import type { QuickInputButton, QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
 import { CONTENT_PAD, QuickPickFrameElement } from "./quickPickFrameElement.ts";
+import { QuickPickQueryRowElement } from "./quickPickQueryRowElement.ts";
 import { buildItemRow, rowId } from "./quickPickRows.ts";
 
 /** ASCII rather than `•`/`●`: dots have ambiguous terminal width (East Asian Ambiguous). */
@@ -45,6 +47,12 @@ export class QuickPickElement extends TUIElement {
     public set backVisible(value: boolean) {
         this.frame.setBackVisible(value);
     }
+    /** In the order of the owner's array within each location, as upstream. */
+    public setButtons(buttons: readonly QuickInputButton[]): void {
+        for (const [location, bar] of this.buttonBars) {
+            bar.setButtons(buttons.filter((button) => button.location === location));
+        }
+    }
     /** Overridden by {@link validationMessage}. */
     public prompt: string | undefined = undefined;
     /** Blocks Enter when severity is "error". */
@@ -75,6 +83,8 @@ export class QuickPickElement extends TUIElement {
     public onCheckedChange: (() => void) | null = null;
     public onCancel: (() => void) | null = null;
     public onBack: (() => void) | null = null;
+    /** A click on a button; it neither accepts nor closes. */
+    public onTriggerButton: ((button: QuickInputButton) => void) | null = null;
     /**
      * Only on user navigation (arrows, PageUp/Down), for live preview; doesn't fire on
      * `items =`, {@link refreshItems} or {@link setActiveIndex}.
@@ -84,6 +94,7 @@ export class QuickPickElement extends TUIElement {
     public readonly inputElement: InputElement;
 
     private readonly frame: QuickPickFrameElement;
+    private readonly buttonBars: ReadonlyMap<QuickInputButton["location"], QuickInputButtonBarElement>;
     private readonly body: VFlexElement;
     private readonly inputRow: PaddingContainerElement;
     private readonly messageLabel: TextLabelElement;
@@ -122,7 +133,8 @@ export class QuickPickElement extends TUIElement {
         this.inputElement.onChange = (value) => {
             this.onQueryChange?.(value);
         };
-        this.inputRow = new PaddingContainerElement(this.inputElement, { left: CONTENT_PAD, right: CONTENT_PAD });
+        const queryRow = new QuickPickQueryRowElement(this.inputElement);
+        this.inputRow = new PaddingContainerElement(queryRow, { left: CONTENT_PAD, right: CONTENT_PAD });
 
         this.messageLabel = new TextLabelElement("");
         this.messageRow = new PaddingContainerElement(this.messageLabel, { left: CONTENT_PAD, right: CONTENT_PAD });
@@ -146,6 +158,14 @@ export class QuickPickElement extends TUIElement {
         this.body = new VFlexElement();
         this.frame = new QuickPickFrameElement(this.body);
         this.appendChild(this.frame);
+        this.buttonBars = new Map([
+            ["title", this.frame.titleButtons],
+            ["inline", queryRow.inlineButtons],
+            ["input", queryRow.inputButtons],
+        ]);
+        for (const [location, bar] of this.buttonBars) {
+            bar.id = `quickInput-${location}-buttons`;
+        }
 
         this.syncStructure();
         this.addEventListener("keydown", (event) => {
@@ -247,6 +267,9 @@ export class QuickPickElement extends TUIElement {
         this.onCheckedChange = null;
         this.onBack = null;
         this.backVisible = false;
+        this.onTriggerButton = null;
+        // Stryker disable next-line ArrayDeclaration: equivalent, a string has no `location`, so no bar takes it
+        this.setButtons([]);
         this.password = false;
         this.groupsVisible = true;
     }
@@ -561,6 +584,12 @@ export class QuickPickElement extends TUIElement {
             event.preventDefault();
             this.goBack();
             return;
+        }
+        for (const bar of this.buttonBars.values()) {
+            const button = bar.buttonOf(event.target);
+            if (button === undefined) continue;
+            event.preventDefault();
+            this.onTriggerButton?.(button);
         }
         const index = this.itemIndexFromEvent(event);
         if (index === null) return;

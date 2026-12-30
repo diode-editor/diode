@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { parseWireQuickPickDispose, parseWireQuickPickUpdate } from "./hostWireParsers.ts";
 
 describe("parseWireQuickPickUpdate", () => {
-    it("carries the input box fields and the Back flag; garbage reads as untouched", () => {
+    it("carries the input box fields; garbage reads as untouched", () => {
         expect(
             parseWireQuickPickUpdate({
                 handle: 3,
                 inputBox: true,
-                back: true,
                 password: true,
                 valueSelection: [1, 2],
                 validationMessage: { message: "Bad", severity: "warning" },
@@ -16,7 +15,6 @@ describe("parseWireQuickPickUpdate", () => {
         ).toEqual({
             handle: 3,
             inputBox: true,
-            back: true,
             password: true,
             valueSelection: [1, 2],
             validationMessage: { message: "Bad", severity: "warning" },
@@ -27,10 +25,26 @@ describe("parseWireQuickPickUpdate", () => {
             validationMessage: null,
         });
         for (const valueSelection of [[1], [1, 2, 3], ["a", 2], [1, "b"], "x"]) {
-            expect(parseWireQuickPickUpdate({ handle: 3, valueSelection, inputBox: "y", back: 1 })).toEqual({
+            expect(parseWireQuickPickUpdate({ handle: 3, valueSelection, inputBox: "y", buttons: 1 })).toEqual({
                 handle: 3,
             });
         }
+    });
+
+    it("[api:QuickPick.buttons] a button needs a handle; a field of another type is dropped alone", () => {
+        const full = { handle: 1, icon: "refresh", tooltip: "Refresh", location: 3, checked: false };
+        const parsed = parseWireQuickPickUpdate({
+            handle: 3,
+            buttons: [
+                { handle: -1, icon: "arrow-left" },
+                full,
+                { handle: 2, icon: 5, tooltip: 5, location: "x", checked: "yes" },
+                null,
+                { handle: "4" },
+            ],
+        });
+        expect(parsed?.buttons).toEqual([{ handle: -1, icon: "arrow-left" }, full, { handle: 2 }]);
+        expect(parseWireQuickPickUpdate({ handle: 3, buttons: [] })?.buttons).toEqual([]);
     });
 
     it("the diff has only the sent fields; null means reset", () => {

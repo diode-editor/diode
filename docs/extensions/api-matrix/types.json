@@ -2465,8 +2465,7 @@
       "class": "ok"
     },
     "InputBox.buttons": {
-      "class": "B",
-      "note": "only QuickInputButtons.Back is drawn; other buttons stay with the extension"
+      "class": "ok"
     },
     "InputBox.onDidAccept": {
       "class": "ok"
@@ -3967,20 +3966,18 @@
       "class": "ok"
     },
     "QuickInputButton.iconPath": {
-      "class": "B",
-      "note": "only QuickInputButtons.Back is drawn; other buttons stay with the extension"
+      "class": "ok",
+      "note": "a ThemeIcon is its glyph; an image or an unknown icon shows the tooltip as text"
     },
     "QuickInputButton.location": {
-      "class": "B",
-      "note": "only QuickInputButtons.Back is drawn; other buttons stay with the extension"
+      "class": "ok"
     },
     "QuickInputButton.toggle": {
-      "class": "B",
-      "note": "only QuickInputButtons.Back is drawn; other buttons stay with the extension"
+      "class": "ok"
     },
     "QuickInputButton.tooltip": {
       "class": "B",
-      "note": "only QuickInputButtons.Back is drawn; other buttons stay with the extension"
+      "note": "shown as the label of a button without a drawable icon; not on hover"
     },
     "QuickInputButtonLocation": {
       "class": "ok"
@@ -4004,8 +4001,7 @@
       "class": "ok"
     },
     "QuickPick.buttons": {
-      "class": "B",
-      "note": "only QuickInputButtons.Back is drawn; other buttons stay with the extension"
+      "class": "ok"
     },
     "QuickPick.canSelectMany": {
       "class": "ok"

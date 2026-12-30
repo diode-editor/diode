@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1608 |
+| ok | 1613 |
 | A | 4 |
-| B | 36 |
+| B | 31 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 365 |
+| test | 368 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1202,7 +1202,7 @@ Proposed API or a false hit: class X when real.
 | `InlineValueVariableLookup.caseSensitiveLookup` | ok |  | 0 | 0 |  |
 | `InlineValueVariableLookup.range` | ok |  | 0 | 0 |  |
 | `InlineValueVariableLookup.variableName` | ok |  | 0 | 0 |  |
-| `InputBox.buttons` | B | yes | 0 | 0 |  |
+| `InputBox.buttons` | ok | yes | 0 | 0 |  |
 | `InputBox.onDidAccept` | ok | yes | 0 | 0 |  |
 | `InputBox.onDidChangeValue` | ok | yes | 0 | 0 |  |
 | `InputBox.onDidTriggerButton` | ok | yes | 0 | 0 |  |
@@ -1668,9 +1668,9 @@ Proposed API or a false hit: class X when real.
 | `QuickInput.step` | ok |  | 0 | 0 |  |
 | `QuickInput.title` | ok |  | 0 | 0 |  |
 | `QuickInput.totalSteps` | ok |  | 0 | 0 |  |
-| `QuickInputButton.iconPath` | B |  | 0 | 0 |  |
-| `QuickInputButton.location` | B |  | 0 | 0 |  |
-| `QuickInputButton.toggle` | B |  | 0 | 0 |  |
+| `QuickInputButton.iconPath` | ok | yes | 0 | 0 |  |
+| `QuickInputButton.location` | ok | yes | 0 | 0 |  |
+| `QuickInputButton.toggle` | ok | yes | 0 | 0 |  |
 | `QuickInputButton.tooltip` | B |  | 0 | 0 |  |
 | `QuickInputButtonLocation` | ok |  | 0 | 0 |  |
 | `QuickInputButtonLocation.Inline` | ok |  | 1 | 19,530,838 |  |
@@ -1679,7 +1679,7 @@ Proposed API or a false hit: class X when real.
 | `QuickInputButtons` | ok |  | 0 | 0 |  |
 | `QuickInputButtons.Back` | ok | yes | 24 | 418,262,517 |  |
 | `QuickPick.activeItems` | ok |  | 0 | 0 |  |
-| `QuickPick.buttons` | B | yes | 0 | 0 |  |
+| `QuickPick.buttons` | ok | yes | 0 | 0 |  |
 | `QuickPick.canSelectMany` | ok |  | 0 | 0 |  |
 | `QuickPick.items` | ok |  | 0 | 0 |  |
 | `QuickPick.keepScrollPosition` | ok |  | 0 | 0 |  |

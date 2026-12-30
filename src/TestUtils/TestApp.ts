@@ -9,7 +9,7 @@ import { darkPlusTheme } from "../vs/workbench/services/themes/common/themes/dar
 
 let cachedVars: Record<string, number> | null = null;
 /** Not the tuidom/testing snapshot: tokens are resolved by the same theme code as in the app. */
-function liveThemeVars(): Record<string, number> {
+export function liveThemeVars(): Record<string, number> {
     cachedVars ??= computeThemeVars(WorkbenchTheme.fromThemeFile(darkPlusTheme));
     return cachedVars;
 }

@@ -348,6 +348,36 @@ exports.activate = function activate(context) {
         show("Wizard: " + answers.group + ":" + answers.name);
     });
 
+    // One button per place: Back and Refresh in the title, an image button to the right of the field, a toggle in it.
+    register("diodeProbe.buttons", function () {
+        const quickPick = vscode.window.createQuickPick();
+        quickPick.title = "Symbols";
+        quickPick.placeholder = "Find a symbol";
+        quickPick.items = [{ label: "alpha" }, { label: "beta" }];
+        quickPick.buttons = [
+            vscode.QuickInputButtons.Back,
+            { iconPath: new vscode.ThemeIcon("refresh"), tooltip: "Refresh" },
+            {
+                iconPath: vscode.Uri.joinPath(context.extensionUri, "all.svg"),
+                tooltip: "Show all",
+                location: vscode.QuickInputButtonLocation.Inline,
+            },
+            {
+                iconPath: new vscode.ThemeIcon("case-sensitive"),
+                location: vscode.QuickInputButtonLocation.Input,
+                toggle: { checked: false },
+            },
+        ];
+        quickPick.onDidTriggerButton(function (button) {
+            if (button === vscode.QuickInputButtons.Back) {
+                quickPick.dispose();
+                return;
+            }
+            show("Button: " + String(button.tooltip ?? button.toggle?.checked));
+        });
+        quickPick.show();
+    });
+
     register("diodeProbe.lazyPick", function () {
         return new Promise(function (resolve) {
             const quickPick = vscode.window.createQuickPick();

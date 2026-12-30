@@ -1901,6 +1901,21 @@ export interface IWireQuickPickSessionItem extends IWireQuickPickItem {
     readonly handle: number;
 }
 
+/** The handle of `QuickInputButtons.Back`, as upstream; any other handle is an index in the extension's `buttons`. */
+export const QUICK_INPUT_BACK_HANDLE = -1;
+
+/** Upstream `TransferQuickInputButton`. */
+export interface IWireQuickInputButton {
+    readonly handle: number;
+    /** A `ThemeIcon` id; an image path stays with the extension. */
+    readonly icon?: string;
+    readonly tooltip?: string;
+    /** `QuickInputButtonLocation`. */
+    readonly location?: number;
+    /** `toggle.checked`; absent on a button that is no toggle. */
+    readonly checked?: boolean;
+}
+
 /** Absent means "untouched", `null` means "reset to `undefined`" (upstream `_pendingUpdate`). */
 export interface IWireQuickPickUpdate {
     readonly handle: number;
@@ -1917,8 +1932,7 @@ export interface IWireQuickPickUpdate {
     readonly valueSelection?: readonly [number, number] | null;
     readonly password?: boolean;
     readonly validationMessage?: IWireValidationMessage | null;
-    /** `QuickInputButtons.Back` is among the buttons; the overlay draws no other. */
-    readonly back?: boolean;
+    readonly buttons?: readonly IWireQuickInputButton[];
     readonly canSelectMany?: boolean;
     readonly matchOnDescription?: boolean;
     readonly matchOnDetail?: boolean;
@@ -1941,12 +1955,25 @@ export type IWireQuickPickEvent =
     | { readonly handle: number; readonly kind: "changeActive"; readonly items: readonly number[] }
     | { readonly handle: number; readonly kind: "changeSelection"; readonly items: readonly number[] }
     | { readonly handle: number; readonly kind: "hide" }
-    | { readonly handle: number; readonly kind: "back" };
+    | {
+          readonly handle: number;
+          readonly kind: "triggerButton";
+          readonly button: number;
+          /** The new state of a toggle. */
+          readonly checked?: boolean;
+      };
 
 export function parseWireQuickPickEvent(raw: unknown): IWireQuickPickEvent | null {
     // Stryker disable next-line ConditionalExpression: `typeof raw !== "object"` is a fast path; the check below rejects a non-object anyway (it lacks the needed field), so replacing the operand with `false` has no observable effect
     if (typeof raw !== "object" || raw === null) return null;
-    const p = raw as { handle?: unknown; kind?: unknown; value?: unknown; items?: unknown };
+    const p = raw as {
+        handle?: unknown;
+        kind?: unknown;
+        value?: unknown;
+        items?: unknown;
+        button?: unknown;
+        checked?: unknown;
+    };
     if (typeof p.handle !== "number") return null;
     const handle = p.handle;
     switch (p.kind) {
@@ -1954,8 +1981,15 @@ export function parseWireQuickPickEvent(raw: unknown): IWireQuickPickEvent | nul
             return typeof p.value === "string" ? { handle, kind: "changeValue", value: p.value } : null;
         case "accept":
         case "hide":
-        case "back":
             return { handle, kind: p.kind };
+        case "triggerButton":
+            if (typeof p.button !== "number") return null;
+            return {
+                handle,
+                kind: "triggerButton",
+                button: p.button,
+                ...(typeof p.checked === "boolean" ? { checked: p.checked } : {}),
+            };
         case "changeActive":
         case "changeSelection":
             if (!Array.isArray(p.items)) return null;

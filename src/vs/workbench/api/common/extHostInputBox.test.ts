@@ -4,7 +4,7 @@ import type * as vscode from "vscode";
 import { QuickInputButtons } from "./quickInputButtons.ts";
 import { createQuickInputApi } from "./quickInputNamespace.ts";
 import { makeStubRpc } from "./testStubRpc.ts";
-import { InputBoxValidationSeverity, ThemeIcon } from "./vscodeTypes.ts";
+import { InputBoxValidationSeverity, ThemeIcon, Uri } from "./vscodeTypes.ts";
 
 function setup() {
     const stub = makeStubRpc();
@@ -145,15 +145,15 @@ describe("QuickInput buttons", () => {
         vi.useRealTimers();
     });
 
-    it("[api:QuickInputButtons.Back] [api:InputBox.buttons] [api:InputBox.onDidTriggerButton] Back reaches the host as a flag and returns as the same object", () => {
+    it("[api:QuickInputButtons.Back] [api:InputBox.buttons] [api:InputBox.onDidTriggerButton] Back reaches the host under its own handle and returns as the same object", () => {
         const { box, updates, hostEvent } = setup();
         const pressed: vscode.QuickInputButton[] = [];
         box.onDidTriggerButton((button) => pressed.push(button));
         box.buttons = [QuickInputButtons.Back];
         box.show();
 
-        expect(updates()[0]?.back).toBe(true);
-        hostEvent({ kind: "back" });
+        expect(updates()[0]?.buttons).toEqual([{ handle: -1, icon: "arrow-left" }]);
+        hostEvent({ kind: "triggerButton", button: -1 });
 
         expect(pressed).toEqual([QuickInputButtons.Back]);
         expect(pressed[0]).toBe(QuickInputButtons.Back);
@@ -161,7 +161,10 @@ describe("QuickInput buttons", () => {
 
         box.buttons = [];
         vi.runAllTimers();
-        expect(updates().at(-1)?.back).toBe(false);
+        expect(updates().at(-1)?.buttons).toEqual([]);
+        // A click that crossed the update on the wire.
+        hostEvent({ kind: "triggerButton", button: -1 });
+        expect(pressed).toHaveLength(1);
     });
 
     it("buttons start empty and are a copy: editing your own array changes nothing", () => {
@@ -193,31 +196,64 @@ describe("QuickInput buttons", () => {
         box.dispose();
 
         const direct = box as unknown as { acceptEvent(event: Record<string, unknown>): void };
-        for (const kind of ["accept", "hide", "back"]) direct.acceptEvent({ handle: 1, kind });
+        box.buttons = [QuickInputButtons.Back];
+        direct.acceptEvent({ handle: 1, kind: "triggerButton", button: -1 });
+        for (const kind of ["accept", "hide"]) direct.acceptEvent({ handle: 1, kind });
         direct.acceptEvent({ handle: 1, kind: "changeValue", value: "x" });
 
         expect(log).toEqual([]);
     });
 
-    it("[api:QuickPick.buttons] [api:QuickPick.onDidTriggerButton] the picker has the same Back; a custom button stays with the extension", () => {
+    it("[api:QuickPick.buttons] [api:QuickInputButton.iconPath] [api:QuickInputButton.location] every button goes to the host with its index; an image stays behind", () => {
         const stub = makeStubRpc();
         const pick = createQuickInputApi(stub.rpc).createQuickPick();
-        const pressed: vscode.QuickInputButton[] = [];
-        pick.onDidTriggerButton((button) => pressed.push(button));
-        const custom: vscode.QuickInputButton = { iconPath: new ThemeIcon("gear") };
-        pick.buttons = [custom];
+        const image = Uri.file("/x.svg") as unknown as vscode.Uri;
+        pick.buttons = [
+            QuickInputButtons.Back,
+            { iconPath: new ThemeIcon("refresh"), tooltip: "Refresh" },
+            { iconPath: new ThemeIcon("gear"), location: 2, toggle: { checked: true } },
+            { iconPath: image, tooltip: "Image" },
+            { iconPath: { light: image, dark: image } },
+            {} as vscode.QuickInputButton,
+        ];
         pick.show();
-        const first = stub.notifies.find((n) => n.method === "window.quickPick.update")?.params as {
-            back?: boolean;
-            inputBox?: boolean;
-            handle: number;
-        };
-        expect(first.back).toBe(false);
-        expect(first.inputBox).toBeUndefined();
-        expect(pick.buttons).toEqual([custom]);
+        const first = stub.notifies.find((n) => n.method === "window.quickPick.update")?.params;
+        expect(first).toMatchObject({
+            buttons: [
+                { handle: -1, icon: "arrow-left" },
+                { handle: 1, icon: "refresh", tooltip: "Refresh" },
+                { handle: 2, icon: "gear", location: 2, checked: true },
+                { handle: 3, icon: undefined, tooltip: "Image" },
+                { handle: 4, icon: undefined },
+                { handle: 5, icon: undefined },
+            ],
+        });
+    });
 
-        stub.fire("window.quickPick.event", { handle: first.handle, kind: "back" });
-        expect(pressed).toEqual([QuickInputButtons.Back]);
+    it("[api:QuickPick.onDidTriggerButton] [api:QuickInputButton.toggle] the pressed button comes back as the same object, a toggle already switched", () => {
+        const { api, hostEvent } = setup();
+        const pick = api.createQuickPick();
+        const plain: vscode.QuickInputButton = { iconPath: new ThemeIcon("refresh") };
+        const toggle: vscode.QuickInputButton = { iconPath: new ThemeIcon("gear"), toggle: { checked: false } };
+        const pressed: [vscode.QuickInputButton, boolean | undefined][] = [];
+        pick.onDidTriggerButton((button) => pressed.push([button, button.toggle?.checked]));
+        pick.buttons = [QuickInputButtons.Back, plain, toggle];
+        pick.show();
+        const press = (button: number, checked?: boolean): void => {
+            hostEvent({ kind: "triggerButton", button, checked });
+        };
+
+        press(1);
+        press(2, true);
+        press(2);
+        press(2, false);
+        press(1, true);
+        press(0);
+        press(9);
+
+        expect(pressed.map(([, checked]) => checked)).toEqual([undefined, true, true, false, undefined]);
+        expect(pressed.map(([button]) => [plain, toggle].indexOf(button))).toEqual([0, 1, 1, 1, 0]);
+        expect(plain).not.toHaveProperty("toggle");
     });
 
     it("[api:QuickPick.onDidTriggerItemButton] an extension can subscribe: item buttons are not drawn, so it stays silent", () => {
