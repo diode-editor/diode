@@ -6,10 +6,8 @@ import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerEl
 import type { ITreeDataProvider, ITreeItem, ITreeLabelHighlight } from "@tuidom/elements/tree/iTreeDataProvider";
 import { type TreeIndentGuides, TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
-import { knownCodicon } from "../../../base/common/codicons.ts";
 import { Emitter, type Event } from "../../../base/common/event.ts";
 import { DisposableStore, type IDisposable } from "../../../base/common/lifecycle.ts";
-import { Uri } from "../../../base/common/uri.ts";
 import {
     type IMenuEntryGroup,
     joinMenuGroups,
@@ -42,6 +40,7 @@ import type {
 } from "../common/treeViewWireTypes.ts";
 
 import type { IWelcomeTree } from "./extensionViewWelcomes.ts";
+import { type IRowIcon, isResourceIcon, resourceIconGlyph, themeIconGlyph } from "./themeIconGlyph.ts";
 
 /** What a tree needs from the workbench; the adapter wires it to the services. */
 export interface IExtensionTreeViewHost {
@@ -637,40 +636,23 @@ function rowHover(item: IWireTreeItem): ManagedHoverContent | undefined {
     return item.resourceUri === undefined ? item.label : undefined;
 }
 
-interface IRowIcon {
-    readonly glyph: string;
-    readonly color?: string | number;
-}
-
 /**
  * Decision 2026-10-24: a `ThemeIcon` is its codicon glyph, its color a theme token; a row with only a
  * `resourceUri` (or `ThemeIcon.File`/`Folder` with one) gets the file icon as in Explorer, where a folder
  * has none; an SVG/PNG `iconPath` can't be drawn in a terminal.
  */
 function iconOf(item: IWireTreeItem, host: IExtensionTreeViewHost): IRowIcon | null {
-    const themeIcon = item.themeIcon;
-    const resourceIcon = themeIcon === undefined || themeIcon.id === "file" || themeIcon.id === "folder";
-    if (resourceIcon && item.resourceUri !== undefined) {
-        if (isFolderRow(item)) return null;
-        const fileIcon = host.icons.fileIcon(basename(item.resourceUri));
-        return fileIcon === undefined ? null : { glyph: fileIcon.icon, color: fileIcon.color };
+    const { themeIcon, resourceUri } = item;
+    if (resourceUri !== undefined && (themeIcon === undefined || isResourceIcon(themeIcon))) {
+        return resourceIconGlyph(resourceUri, isFolderRow(item), host.icons);
     }
-    if (themeIcon === undefined) return null;
-    // A name unknown or missing from the Unicode set is `""`, and the tree draws an empty icon as none.
-    const glyph = host.icons.glyph(knownCodicon(themeIcon.id) ?? "");
-    const color = themeIcon.color;
-    // Stryker disable next-line ConditionalExpression: equivalent — no theme has an `undefined` token, the row is uncolored either way
-    return { glyph, color: color !== undefined && host.hasColor(color) ? color : undefined };
+    // The tree draws an empty glyph as no icon.
+    return themeIcon === undefined ? null : themeIconGlyph(themeIcon, host.icons, (token) => host.hasColor(token));
 }
 
 /** Upstream `getFileKind`: `ThemeIcon.File`/`Folder` decide, otherwise a row that expands is a folder. */
 function isFolderRow(item: IWireTreeItem): boolean {
-    const id = item.themeIcon?.id;
-    if (id === "file" || id === "folder") return id === "folder";
+    const { themeIcon } = item;
+    if (themeIcon !== undefined && isResourceIcon(themeIcon)) return themeIcon.id === "folder";
     return item.collapsibleState !== 0;
-}
-
-function basename(uri: string): string {
-    const path = Uri.parse(uri).path;
-    return path.slice(path.lastIndexOf("/") + 1);
 }

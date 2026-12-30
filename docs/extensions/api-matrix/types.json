@@ -4063,8 +4063,8 @@
       "class": "ok"
     },
     "QuickPickItem.iconPath": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok",
+      "note": "a ThemeIcon is its codicon in its theme color, ThemeIcon.File with a resourceUri the file icon; an SVG/PNG is not drawn"
     },
     "QuickPickItem.kind": {
       "class": "ok",

@@ -5,6 +5,8 @@
 export interface QuickPickItem {
     /** Nerd font icon character (e.g. a file icon like ""). */
     icon?: string;
+    /** A theme token or packed RGB; kept on the selected row, as in the trees. */
+    iconColor?: string | number;
     label: string;
     description?: string;
     shortcut?: string;

@@ -229,6 +229,21 @@ exports.activate = function activate(context) {
         ];
     }
 
+    // Icons left of the label; an image and a missing icon leave the place blank.
+    register("diodeProbe.pickRef", async function () {
+        const picked = await vscode.window.showQuickPick(
+            [
+                { label: "main", iconPath: new vscode.ThemeIcon("git-branch", new vscode.ThemeColor("charts.green")) },
+                { label: "v1.0", iconPath: new vscode.ThemeIcon("tag") },
+                { iconPath: vscode.ThemeIcon.File, resourceUri: vscode.Uri.file("/repo/index.ts"), label: "" },
+                { label: "image", iconPath: vscode.Uri.file("/repo/icon.svg") },
+                { label: "plain" },
+            ],
+            { placeHolder: "Pick a ref" },
+        );
+        show("Ref: " + (picked === undefined ? "cancelled" : picked.label));
+    });
+
     register("diodeProbe.pickGrouped", async function () {
         const picked = await vscode.window.showQuickPick(groupedItems(), { placeHolder: "Pick from a group" });
         show("Grouped: " + (picked === undefined ? "cancelled" : picked.label));

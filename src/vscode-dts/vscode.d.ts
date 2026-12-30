@@ -5617,6 +5617,11 @@ declare module "vscode" {
 		kind?: QuickPickItemKind;
 
 		/**
+		 * The icon for the item.
+		 */
+		iconPath?: IconPath;
+
+		/**
 		 * A human-readable string which is rendered less prominently in the same line.
 		 *
 		 * Supports rendering of {@link ThemeIcon theme icons} via the `$(<name>)`-syntax.

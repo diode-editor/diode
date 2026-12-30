@@ -108,6 +108,21 @@ describe("parseWireQuickPickUpdate", () => {
         });
     });
 
+    it("[api:QuickPickItem.iconPath] an item's icon needs an id, a field of another type is dropped alone", () => {
+        const icon = { id: "tag", color: "charts.red" };
+        const parsed = parseWireQuickPickUpdate({
+            handle: 3,
+            items: [
+                { handle: 0, label: "a", icon, resourceUri: "file:///a" },
+                { handle: 1, label: "b", icon: { id: 5 }, resourceUri: 5 },
+            ],
+        });
+        expect(parsed?.items).toEqual([
+            { handle: 0, label: "a", alwaysShow: false, icon, resourceUri: "file:///a" },
+            { handle: 1, label: "b", alwaysShow: false },
+        ]);
+    });
+
     it("an item's separator label is taken only as a string", () => {
         const parsed = parseWireQuickPickUpdate({
             handle: 3,

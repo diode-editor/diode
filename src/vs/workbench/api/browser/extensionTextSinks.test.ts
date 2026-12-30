@@ -92,6 +92,7 @@ const QUICK_PICK_ITEM: Readonly<Record<TextFields<IWireQuickPickItem>, IFieldPol
     },
     description: { policy: "icons", why: "`QuickPickItem.description`: the same d.ts line" },
     detail: { policy: "icons", why: "see `window.quickPick.update.item.detail`" },
+    resourceUri: { policy: "internal", why: "only picks the file icon" },
     separatorLabel: {
         policy: "verbatim",
         why: "the label of a `QuickPickItemKind.Separator`, drawn on the right of the next item. Upstream sets it as `textContent`, so `$(…)` stays as typed",
@@ -115,6 +116,7 @@ const QUICK_PICK_SESSION_ITEM: Readonly<Record<TextFields<IWireQuickPickSessionI
         policy: "icons",
         why: "`QuickPickItem.detail`: icons are promised in d.ts; our single-line row shows it in place of the description when there is none",
     },
+    resourceUri: { policy: "internal", why: "see `window.showQuickPick.item.resourceUri`" },
     separatorLabel: { policy: "verbatim", why: "see `window.showQuickPick.item.separatorLabel`" },
 };
 

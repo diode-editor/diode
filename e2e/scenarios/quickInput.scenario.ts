@@ -92,6 +92,17 @@ export default defineScenario({
         await editor.sendKey("Enter");
         await editor.waitForText((t) => t.includes("Grouped many: leek"), { timeoutMs: 20000 });
 
+        // QuickPickItem.iconPath: codicons and a file icon left of the labels, which stay aligned without one.
+        await runProbeCommand(editor, "Choose Ref");
+        await editor.waitForText((t) => t.includes("Pick a ref") && /│ \S main\b/.test(t) && /│ {3}plain\b/.test(t), {
+            timeoutMs: 20000,
+        });
+        await editor.capture("quick-pick-icons");
+        await editor.sendText("v1");
+        await editor.waitForText((t) => /│ \S v1\.0/.test(t) && !t.includes("plain"));
+        await editor.sendKey("Enter");
+        await editor.waitForText((t) => t.includes("Ref: v1.0"), { timeoutMs: 20000 });
+
         await runProbeCommand(editor, "Pick Many (preselected)");
         await editor.waitForText((t) => t.includes("[✓] beta"), { timeoutMs: 20000 });
         await editor.capture("multi-select");

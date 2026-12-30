@@ -13,6 +13,7 @@ import type {
 } from "../../browser/parts/quickinput/quickPickSession.ts";
 import type { QuickPickItem } from "../../common/quickPickItem.ts";
 import type { IQuickInputBoxRequest, IQuickInputSink } from "../common/iExtensionWindowSinks.ts";
+import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
 import {
     type IWireQuickInputButton,
     type IWireQuickPickEvent,
@@ -24,6 +25,8 @@ import {
     type IWireValidationMessage,
     QUICK_INPUT_BACK_HANDLE,
 } from "../common/wireTypes.ts";
+
+import { type IRowIcon, isResourceIcon, resourceIconGlyph, themeIconGlyph } from "./themeIconGlyph.ts";
 
 interface IExtensionQuickPickItem extends QuickPickSessionItem {
     readonly handle: number;
@@ -48,6 +51,8 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
     public constructor(
         private readonly quickInput: QuickInputService,
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
+        /** Which theme color ids an item's icon may use; without it none. */
+        private readonly themeColors: IThemeColorResolver = NULL_THEME_COLOR_RESOLVER,
     ) {}
 
     public async showInputBox(request: IQuickInputBoxRequest): Promise<string | undefined> {
@@ -85,7 +90,7 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
         // must get back its own objects, not ones rebuilt over the wire.
         const renderLabel = labelRenderer(this.icons);
         const toItems = (wire: readonly IWireQuickPickItem[]): QuickPickSessionItem[] =>
-            wire.map((item) => toSessionItem(item, this.icons));
+            wire.map((item) => toSessionItem(item, this.icons, this.themeColors));
         let items = toItems(request.items);
         const lateItems =
             request.itemsPending === true
@@ -149,7 +154,7 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
             pick = this.createQuickPick(update.handle, emit, update.inputBox === true);
             this.quickPicks.set(update.handle, pick);
         }
-        const changes = toSessionChanges(update, pick, this.icons);
+        const changes = toSessionChanges(update, pick, this.icons, this.themeColors);
         // Hide before applying the diff, show after: the picker must open already
         // in the new state and close without flashing it.
         if (update.visible === false) pick.session.hide();
@@ -232,6 +237,7 @@ function toSessionChanges(
     update: IWireQuickPickUpdate,
     pick: IExtensionQuickPick,
     icons: IProductIconService,
+    themeColors: IThemeColorResolver,
 ): Partial<QuickPickSessionState<IExtensionQuickPickItem>> {
     const renderLabel = labelRenderer(icons);
     const changes: Record<string, unknown> = {};
@@ -257,7 +263,7 @@ function toSessionChanges(
             .filter((button) => button.label !== "");
     }
     if (update.items !== undefined) {
-        const items = update.items.map((item) => ({ handle: item.handle, ...toSessionItem(item, icons) }));
+        const items = update.items.map((item) => ({ handle: item.handle, ...toSessionItem(item, icons, themeColors) }));
         pick.byHandle = new Map(items.map((item) => [item.handle, item]));
         changes.items = items;
     }
@@ -309,9 +315,17 @@ const PLAIN_FIELDS = [
  * Both picker flavors: our single-line row cannot show `detail`, so it takes the description's place
  * when there is no description, and is still passed as `detail` for search.
  */
-function toSessionItem(item: IWireQuickPickItem, icons: IProductIconService): QuickPickSessionItem {
+function toSessionItem(
+    item: IWireQuickPickItem,
+    icons: IProductIconService,
+    themeColors: IThemeColorResolver,
+): QuickPickSessionItem {
     const shown = nonEmpty(item.description) ?? nonEmpty(item.detail);
+    const icon = iconOf(item, icons, themeColors);
     return {
+        // No glyph is no icon: a list without any has no icon column.
+        icon: nonEmpty(icon?.glyph),
+        iconColor: icon?.color,
         label: icons.renderCodicons(item.label),
         description: labelRenderer(icons)(shown),
         detail: item.detail,
@@ -319,6 +333,20 @@ function toSessionItem(item: IWireQuickPickItem, icons: IProductIconService): Qu
         // Plain text, as upstream's `textContent`: `$(icon)` stays as typed.
         separatorLabel: item.separatorLabel,
     };
+}
+
+/** Upstream `expandItemProps`: `resourceUri` gives an icon only to `ThemeIcon.File` and `ThemeIcon.Folder`. */
+function iconOf(
+    { icon, resourceUri }: IWireQuickPickItem,
+    icons: IProductIconService,
+    themeColors: IThemeColorResolver,
+): IRowIcon | null {
+    if (icon === undefined) return null;
+    if (resourceUri !== undefined && isResourceIcon(icon)) {
+        return resourceIconGlyph(resourceUri, icon.id === "folder" || resourceUri.endsWith("/"), icons);
+    }
+    // `typeof`: a theme table answers `toString` too.
+    return themeIconGlyph(icon, icons, (token) => typeof themeColors.resolve(token) === "number");
 }
 
 function nonEmpty(text: string | undefined): string | undefined {

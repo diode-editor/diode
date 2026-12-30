@@ -77,6 +77,7 @@ export function buildItemRow(
     const iconWidth = hasIcons ? ICON_WIDTH : 0;
     if (hasIcons) {
         const icon = new TextLabelElement(item.icon ?? " ");
+        icon.style = { fg: item.iconColor };
         row.addChild(icon, { width: hflexFixed(ICON_WIDTH), height: 1 });
     }
 
