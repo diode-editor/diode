@@ -183,7 +183,7 @@ function findOpenBracketAbove(model: ITextModel, bracket: RichEditBracket, lineN
     return null;
 }
 
-function indentConverter(options: IIndentOptions): IIndentConverter {
+export function indentConverter(options: IIndentOptions): IIndentConverter {
     return {
         shiftIndent: (text) => shiftIndent(text, options),
         unshiftIndent: (text) => unshiftIndent(text, options),

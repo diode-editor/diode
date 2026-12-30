@@ -414,6 +414,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         this.component.paste(text, pasteOnNewLine);
     }
 
+    public pasteText(text: string, pasteOnNewLine: boolean): void {
+        this.component.pasteText(text, pasteOnNewLine);
+    }
+
     public pushUndo(element: IUndoElement | undefined, typing = false): void {
         this.component.pushUndo(element, typing);
     }
@@ -476,6 +480,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
 
     public setAutoIndent(setting: string): void {
         this.component.setAutoIndent(setting);
+    }
+
+    public setAutoIndentOnPaste(enabled: boolean, withinString: boolean): void {
+        this.component.setAutoIndentOnPaste(enabled, withinString);
     }
 
     public setWordSeparators(separators?: string): void {

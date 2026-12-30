@@ -7,8 +7,9 @@ const pythonFile = resolve(repoRoot, "e2e", "fixtures", "electricBracket.py");
 
 export default defineScenario({
     name: "auto-indent",
-    title: "Enter and typing follow the indentation rules of the language: Lua after `then`, Lua `end`; Reindent Lines; a Python `]` under its bracket",
+    title: "Enter and typing follow the indentation rules of the language: Lua after `then`, Lua `end`; Reindent Lines; a pasted block; a Python `]` under its bracket",
     open: [repoRoot, pythonFile, luaFile],
+    settings: { "editor.autoIndentOnPaste": true },
     cols: 100,
     rows: 24,
     async run(editor) {
@@ -35,7 +36,8 @@ export default defineScenario({
         // Reindent Lines puts broken indentation back by the blocks.
         await editor.sendKey("Enter");
         await editor.sendText("if y then\nprint(y)\n      else\nprint(0)\n  end");
-        await editor.waitForText((t) => t.includes("Ln 9, Col 6"));
+        // The paste moves the lines under `if` together, they stay as uneven as they were.
+        await editor.waitForText((t) => t.includes("Ln 9, Col 10"));
         await editor.capture("lua-broken-indentation");
         await editor.sendKey("F1");
         await editor.waitForText((t) => t.includes(">"));
@@ -44,6 +46,15 @@ export default defineScenario({
         await editor.sendKey("Enter");
         await editor.waitForText((t) => t.includes("Ln 9, Col 4"));
         await editor.capture("lua-reindented");
+
+        // `editor.autoIndentOnPaste`: a block copied from the top level goes under the `for` it is pasted into.
+        await editor.sendKey("Enter");
+        await editor.sendText("for i = 1, 2 do");
+        await editor.sendKey("Enter");
+        await editor.waitForText((t) => t.includes("Ln 11, Col 5"));
+        await editor.sendText("if i > 1 then\n    print(i)\nend");
+        await editor.waitForText((t) => t.includes("Ln 13, Col 8"));
+        await editor.capture("lua-pasted-block");
 
         // Python has brackets but no indentation rules: `]` finds the line of its `[`.
         await editor.sendKey("Ctrl+PageUp");

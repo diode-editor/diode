@@ -23,7 +23,6 @@ import {
     type IDocumentPasteRequest,
 } from "../../../common/languages/iDocumentPasteEditSource.ts";
 import type { BulkEdit } from "../../../common/languages/workspaceEdit.ts";
-import type { IUndoElement } from "../../../common/model/iUndoElement.ts";
 import { TrackedRangeStickiness } from "../../../common/model/trackedDecorations.ts";
 import { computePasteEdits, type EditorViewState } from "../../../common/viewModel/editorViewState.ts";
 
@@ -38,7 +37,8 @@ export interface ICopyPasteEditor extends ILanguageFeatureTarget {
     onDidCopy(listener: (event: IDidCopyEvent) => void): IDisposable;
     onWillPaste(listener: (event: IWillPasteEvent) => void): IDisposable;
     onDidChangeCursorPosition(listener: () => void): IDisposable;
-    pushUndo(element: IUndoElement | undefined): void;
+    /** The paste itself, past {@link onWillPaste}. */
+    pasteText(text: string, pasteOnNewLine: boolean): void;
     applyExternalEdits(edits: readonly ITextEdit[], label: string): void;
 }
 
@@ -384,7 +384,7 @@ abstract class PasteOperation {
     /** The paste as it would have been without providers. */
     protected pasteAtSelections(): void {
         this.finish();
-        this.editor.pushUndo(this.editor.viewState.pasteText(this.text, this.plan.paste.pasteOnNewLine));
+        this.editor.pasteText(this.text, this.plan.paste.pasteOnNewLine);
     }
 
     protected finish(): void {
