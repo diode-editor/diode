@@ -1,5 +1,5 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
-import { afterEach, beforeAll } from "vitest";
+import { afterEach, beforeAll, expect } from "vitest";
 
 import { createDevAssetAccess } from "../vs/base/node/assets/createDefaultAssetAccess.ts";
 import { createCursorSelection } from "../vs/editor/common/core/iSelection.ts";
@@ -77,4 +77,16 @@ export function useBuiltinLanguageEditor(languageIds: readonly string[]): IBuilt
             return h;
         },
     };
+}
+
+/** The document, checked to be in the frame as it is. */
+export function shownText(h: IAppHarness): string {
+    h.testApp.render();
+    const text = h.activeEditor().getText();
+    // An indent guide may stand in the leading whitespace.
+    const shown = h.testApp.backend.screenToString().replaceAll("▏", " ");
+    text.split("\n").forEach((line, i) => {
+        expect(shown).toContain(` ${String(i + 1)}   ${line}`);
+    });
+    return text;
 }

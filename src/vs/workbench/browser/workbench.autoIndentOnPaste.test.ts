@@ -2,7 +2,7 @@ import { TUIPasteEvent } from "@tuidom/core/dom/events/tuiPasteEvent";
 import { describe, expect, it } from "vitest";
 
 import type { IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
-import { useBuiltinLanguageEditor } from "../../../TestUtils/builtinLanguageEditor.ts";
+import { shownText, useBuiltinLanguageEditor } from "../../../TestUtils/builtinLanguageEditor.ts";
 import { settle } from "../../../TestUtils/timing.ts";
 import { LanguageFeaturesServiceDIToken } from "../../editor/common/services/languageFeatures.ts";
 import { ClipboardDIToken } from "../../platform/clipboard/common/iClipboard.ts";
@@ -11,18 +11,6 @@ import { ClipboardDIToken } from "../../platform/clipboard/common/iClipboard.ts"
 describe("editor.autoIndentOnPaste in the builtin languages", () => {
     const editor = useBuiltinLanguageEditor(["lua", "typescript"]);
     const ON = { "editor.autoIndentOnPaste": true };
-
-    /** The document, checked to be in the frame as it is. */
-    function shownText(h: IAppHarness): string {
-        h.testApp.render();
-        const text = h.activeEditor().getText();
-        // An indent guide may stand in the leading whitespace.
-        const shown = h.testApp.backend.screenToString().replaceAll("▏", " ");
-        text.split("\n").forEach((line, i) => {
-            expect(shown).toContain(` ${String(i + 1)}   ${line}`);
-        });
-        return text;
-    }
 
     async function bracketedPaste(h: IAppHarness, text: string): Promise<void> {
         h.testApp.focusedElement?.dispatchEvent(new TUIPasteEvent(text));

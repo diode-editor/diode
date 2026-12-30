@@ -15,6 +15,7 @@ import { StandardTokenType } from "../../../common/encodedTokenAttributes.ts";
 import { getGoodIndentForLine, getIndentMetadata, type IVirtualModel } from "../../../common/languages/autoIndent.ts";
 import type { IResolvedLanguageConfiguration } from "../../../common/languages/languageConfiguration.ts";
 import { singleLanguageService } from "../../../common/languages/languageConfigurationRegistry.ts";
+import { standardTokenTypeAt } from "../../../common/languages/standardTokenType.ts";
 import { ProcessedIndentRulesSupport } from "../../../common/languages/supports/indentationLineProcessor.ts";
 import { IndentConsts } from "../../../common/languages/supports/indentRules.ts";
 import type { ITextModel } from "../../../common/model.ts";
@@ -64,8 +65,7 @@ export function getReindentEditOperations(
             blockIndent = unshiftIndent(blockIndent, options);
         }
         if (current !== nextLineIndent) {
-            const range = createRange(lineNumber - 1, 0, lineNumber - 1, current.length);
-            edits.push(createTextEdit(range, normalizeIndentation(nextLineIndent, options)));
+            edits.push(replaceIndent(lineNumber, current, normalizeIndentation(nextLineIndent, options)));
         }
 
         // A line matching `unIndentedLinePattern` is moved too, but does not affect the lines below.
@@ -122,14 +122,14 @@ export function getAutoIndentOnPasteEdits(
     if (isBlank(firstLineText.slice(0, range.start.character))) {
         const current = getLeadingWhitespace(firstLineText);
         const width = goodIndentWidth(model, firstLine);
-        if (width !== null && width !== indentWidth(current, tabSize)) {
-            const indent = indentOfWidth(width, config);
-            edits.push(replaceIndent(firstLine, current, indent));
-            firstLineText = indent + firstLineText.slice(current.length);
-        } else if (width !== null) {
+        if (width === indentWidth(current, tabSize)) {
             // Already in its place and opens nothing: the lines after it are taken to be in theirs.
             const metadata = getIndentMetadata(model, firstLine, languages);
             if (metadata === 0 || metadata === IndentConsts.UNINDENT_MASK) return [];
+        } else if (width !== null) {
+            const indent = indentOfWidth(width, config);
+            edits.push(replaceIndent(firstLine, current, indent));
+            firstLineText = indent + firstLineText.slice(current.length);
         }
     }
     if (secondLine > lastLine) return edits;
@@ -142,26 +142,21 @@ export function getAutoIndentOnPasteEdits(
     if (width === null) return edits;
     const offset = width - indentWidth(getLeadingWhitespace(model.getLineContent(secondLine)), tabSize);
     if (offset === 0) return edits;
-    const movedLine = (lineNumber: number): string => {
-        const text = model.getLineContent(lineNumber);
-        const current = getLeadingWhitespace(text);
-        return indentOfWidth(Math.max(0, indentWidth(current, tabSize) + offset), config) + text.slice(current.length);
-    };
+    const moved = (indent: string): string => indentOfWidth(Math.max(0, indentWidth(indent, tabSize) + offset), config);
     // One edit for all the lines but the last: each edit is a round of all the content listeners, seconds on a long
     // paste. The last line has the caret, which an edit of the indentation alone keeps at its text.
     if (secondLine < lastLine) {
         const lines: string[] = [];
-        for (let lineNumber = secondLine; lineNumber < lastLine; lineNumber++) lines.push(movedLine(lineNumber));
+        for (let lineNumber = secondLine; lineNumber < lastLine; lineNumber++) {
+            const text = model.getLineContent(lineNumber);
+            const current = getLeadingWhitespace(text);
+            lines.push(moved(current) + text.slice(current.length));
+        }
         const end = model.getLineLength(lastLine - 1);
         edits.push(createTextEdit(createRange(secondLine - 1, 0, lastLine - 2, end), lines.join("\n")));
     }
-    edits.push(
-        replaceIndent(
-            lastLine,
-            getLeadingWhitespace(model.getLineContent(lastLine)),
-            getLeadingWhitespace(movedLine(lastLine)),
-        ),
-    );
+    const lastIndent = getLeadingWhitespace(model.getLineContent(lastLine));
+    edits.push(replaceIndent(lastLine, lastIndent, moved(lastIndent)));
     return edits;
 }
 
@@ -186,6 +181,5 @@ function isBlankRange(model: ITextModel, { start, end }: IRange): boolean {
 function isInString({ tokenization }: ITextModel, { line, character }: IPosition): boolean {
     if (!tokenization.isCheapToTokenize(line + 1)) return false;
     tokenization.forceTokenization(line + 1);
-    const tokens = tokenization.getLineTokens(line + 1);
-    return tokens.getStandardTokenType(tokens.findTokenIndexAtOffset(character)) === StandardTokenType.String;
+    return standardTokenTypeAt(tokenization.getLineTokens(line + 1), character) === "string";
 }
