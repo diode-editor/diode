@@ -430,6 +430,9 @@
   Stryker дважды перезапускает раннер и сдаётся («Something went wrong in the initial test run»). Ран
   50604808416 (PR #1449, дифф — форматирование) и ран 50630009271 (PR #1451, дифф — статус-бар): нативный
   модуль (вероятно, pty) роняет процесс целиком, `retry` в `test-flakes.json` его не ловит — перезапуск рана.
+  Повтор: ран 52646079477 (PR #1596, дифф — кнопки quick input), оба захода; в стеке `node-pty`:
+  `Napi::ThreadSafeFunction::CallJS` → `Napi::Error::New` → `FATAL ERROR: Error::Error napi_define_properties`
+  в воркере. Ран 52635964227 того же PR: одно такое падение, перезапуск раннера помог.
 
 ## Цена полного прогона
 
