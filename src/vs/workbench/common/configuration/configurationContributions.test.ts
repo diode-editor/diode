@@ -38,6 +38,8 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "editor.insertSpaces": "language-overridable",
     "editor.detectIndentation": "language-overridable",
     "editor.autoIndent": "language-overridable",
+    "editor.autoIndentOnPaste": "language-overridable",
+    "editor.autoIndentOnPasteWithinString": "language-overridable",
     "editor.cursorStyle": "language-overridable",
     "editor.cursorBlinking": "language-overridable",
     "editor.cursorSurroundingLines": "language-overridable",

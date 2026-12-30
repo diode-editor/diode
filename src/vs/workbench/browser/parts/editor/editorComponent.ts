@@ -650,6 +650,10 @@ export class EditorComponent extends Component {
         this.editor.paste(text, pasteOnNewLine);
     }
 
+    public pasteText(text: string, pasteOnNewLine: boolean): void {
+        this.editor.pasteText(text, pasteOnNewLine);
+    }
+
     /** `typing`: deleting a character, which leaves the step open as typing does. */
     public pushUndo(element: IUndoElement | undefined, typing: boolean): void {
         if (element) {
@@ -746,6 +750,12 @@ export class EditorComponent extends Component {
     /** `editor.autoIndent`. */
     public setAutoIndent(setting: string): void {
         this.editorViewState.autoIndent = autoIndentFromString(setting);
+    }
+
+    /** `editor.autoIndentOnPaste` and `editor.autoIndentOnPasteWithinString`. */
+    public setAutoIndentOnPaste(enabled: boolean, withinString: boolean): void {
+        this.editorViewState.autoIndentOnPaste = enabled;
+        this.editorViewState.autoIndentOnPasteWithinString = withinString;
     }
 
     /** `editor.wordSeparators`; unset (a configuration service without defaults): the default. */

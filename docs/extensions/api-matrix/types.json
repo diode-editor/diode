@@ -2555,7 +2555,7 @@
     },
     "LanguageConfiguration.indentationRules": {
       "class": "ok",
-      "note": "on Enter, while typing and by the reindent commands: not on paste"
+      "note": "on Enter, while typing, by the reindent commands and on paste with editor.autoIndentOnPaste"
     },
     "LanguageConfiguration.onEnterRules": {
       "class": "ok"

@@ -82,6 +82,7 @@ import {
 import { TrackedLineDecorations } from "../common/viewModel/trackedLineDecorations.ts";
 import { computeIndentLevel } from "../contrib/folding/foldingRangeProvider.ts";
 import type { IFoldingRegion } from "../contrib/folding/iFoldingRegion.ts";
+import { autoIndentOnPaste } from "../contrib/indentation/browser/indentation.ts";
 import { WordHighlighter } from "../contrib/wordHighlighter/browser/wordHighlighter.ts";
 
 import type { IPaintTextLineInsertion, ITextViewportGeometry } from "./textViewRendering.ts";
@@ -2229,7 +2230,16 @@ export class EditorElement extends TUIElement implements IScrollable {
             },
         });
         if (handled as boolean) return;
-        this.pushUndo(this.viewState.pasteText(text, pasteOnNewLine));
+        this.pasteText(text, pasteOnNewLine);
+    }
+
+    /** The paste itself, nobody is asked; with `editor.autoIndentOnPaste` the indentation is a second undo step. */
+    public pasteText(text: string, pasteOnNewLine: boolean): void {
+        const { viewState } = this;
+        const { start } = selectionToRange(viewState.selections[0]);
+        this.pushUndo(viewState.pasteText(text, pasteOnNewLine));
+        const { start: end } = selectionToRange(viewState.selections[0]);
+        this.pushUndo(autoIndentOnPaste(viewState, { start, end }));
     }
 
     /** `typing` leaves the step open for an edit without an undo stop before it, as upstream. */

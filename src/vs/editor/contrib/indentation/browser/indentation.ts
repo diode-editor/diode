@@ -1,9 +1,10 @@
+import type { IRange } from "../../../common/core/iRange.ts";
 import type { ITextEdit } from "../../../common/core/iTextEdit.ts";
 import type { IResolvedLanguageConfiguration } from "../../../common/languages/languageConfiguration.ts";
 import type { IUndoElement } from "../../../common/model/iUndoElement.ts";
 import type { EditorViewState } from "../../../common/viewModel/editorViewState.ts";
 import { selectionLineBlock } from "../../../common/viewModel/lineOperations.ts";
-import { getReindentEditOperations } from "../common/indentation.ts";
+import { getAutoIndentOnPasteEdits, getReindentEditOperations } from "../common/indentation.ts";
 
 /** Upstream `ReindentLinesAction`. */
 export function reindentLines(
@@ -37,4 +38,19 @@ export function reindentSelectedLines(
     }
     // Stryker disable next-line StringLiteral: the undo step's label is shown nowhere
     return viewState.applyEdits(edits, "reindentSelectedLines");
+}
+
+/** Upstream `AutoIndentOnPaste`, after the paste of `range`; its edit is an undo step of its own. */
+export function autoIndentOnPaste(viewState: EditorViewState, range: IRange): IUndoElement | undefined {
+    if (!viewState.autoIndentOnPaste || viewState.selections.length > 1) return undefined;
+    const language = viewState.languageConfigurationSource?.();
+    if (language === undefined) return undefined;
+    const edits = getAutoIndentOnPasteEdits(
+        viewState.textModel,
+        viewState.typeConfiguration(language),
+        range,
+        viewState.autoIndentOnPasteWithinString,
+    );
+    // Stryker disable next-line StringLiteral: the undo step's label is shown nowhere
+    return viewState.applyEdits(edits, "autoIndentOnPaste");
 }

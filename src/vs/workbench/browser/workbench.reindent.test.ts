@@ -1,23 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
-import { useBuiltinLanguageEditor } from "../../../TestUtils/builtinLanguageEditor.ts";
+import { shownText, useBuiltinLanguageEditor } from "../../../TestUtils/builtinLanguageEditor.ts";
 
 /** Real grammars and language configurations of the builtin packs, down to the frame. */
 describe("Reindent Lines and Reindent Selected Lines in the builtin languages", () => {
     const editor = useBuiltinLanguageEditor(["lua", "typescript"]);
-
-    /** The document, checked to be in the frame as it is. */
-    function shownText(h: IAppHarness): string {
-        h.testApp.render();
-        const text = h.activeEditor().getText();
-        // An indent guide may stand in the leading whitespace.
-        const shown = h.testApp.backend.screenToString().replaceAll("▏", " ");
-        text.split("\n").forEach((line, i) => {
-            expect(shown).toContain(` ${String(i + 1)}   ${line}`);
-        });
-        return text;
-    }
 
     async function reindented(file: string, text: string): Promise<string> {
         const h = editor.open(file, `|${text}`);

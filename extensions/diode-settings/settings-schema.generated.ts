@@ -291,6 +291,19 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["none", "keep", "brackets", "advanced", "full"],
     },
     {
+        key: "editor.autoIndentOnPaste",
+        type: "boolean",
+        default: false,
+        description: "Controls whether the editor should automatically auto-indent the pasted content.",
+    },
+    {
+        key: "editor.autoIndentOnPasteWithinString",
+        type: "boolean",
+        default: true,
+        description:
+            "Controls whether the editor should automatically auto-indent the pasted content when pasted within a string. This takes effect when autoIndentOnPaste is true.",
+    },
+    {
         key: "editor.codeActionsOnSave",
         type: "object | array",
         default: {},

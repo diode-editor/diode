@@ -76,6 +76,20 @@ export const editorConfiguration = {
             description:
                 "Controls whether the editor should automatically adjust the indentation when users type, paste, move or indent lines.",
         },
+        "editor.autoIndentOnPaste": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: false,
+            description: "Controls whether the editor should automatically auto-indent the pasted content.",
+        },
+        "editor.autoIndentOnPasteWithinString": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description:
+                "Controls whether the editor should automatically auto-indent the pasted content when pasted within a string. " +
+                "This takes effect when autoIndentOnPaste is true.",
+        },
         // Upstream defaults to 0; the margin comes from issue #89: the cursor doesn't hug the edge when scrolled into view.
         "editor.cursorSurroundingLines": {
             scope: "language-overridable",

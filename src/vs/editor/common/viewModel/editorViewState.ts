@@ -215,6 +215,10 @@ export class EditorViewState {
     public cursorSurroundingLines = 0;
     /** `editor.autoIndent`: how much of the language {@link insertNewLine} and {@link typeWithAutoIndent} honor. */
     public autoIndent = EditorAutoIndentStrategy.Full;
+    /** `editor.autoIndentOnPaste`; honored only with {@link autoIndent} at `Full`. */
+    public autoIndentOnPaste = false;
+    /** `editor.autoIndentOnPasteWithinString`. */
+    public autoIndentOnPasteWithinString = true;
     /** `editor.wordSeparators`: the words of a double click, word navigation, word deletion and Ctrl+D. */
     public wordClassifier = USUAL_WORD_CLASSIFIER;
     /**
@@ -1413,7 +1417,7 @@ export class EditorViewState {
         return this.tokenStore?.textModel ?? createTextModel(this.document, undefined);
     }
 
-    private typeConfiguration(language: IResolvedLanguageConfiguration): ITypeConfiguration {
+    public typeConfiguration(language: IResolvedLanguageConfiguration): ITypeConfiguration {
         return { autoIndent: this.autoIndent, tabSize: this.tabSize, insertSpaces: this.insertSpaces, language };
     }
 
