@@ -198,9 +198,31 @@ describe("EditorElement — auto-indent on paste", () => {
     it("only whitespace is left alone, on one line or on several", () => {
         expect(pasted(BLOCK, inBlock, ["  "])).toEqual(["{", "  ", "}"]);
         expect(pasted(["{", "a();"], createCursorSelection(1, 0), [" ", "  ", " "])).toEqual(["{", " ", "  ", " a();"]);
-        expect(pasted(["{", "a;"], createCursorSelection(1, 2), ["", " "])).toEqual(["{", "a;", " "]);
+        expect(pasted(["{b"], createCursorSelection(0, 1), ["", " "])).toEqual(["{", " b"]);
         expect(pasted(["{", ""], createCursorSelection(1, 0), ["", "a", ""])[2]).toBe("    a");
         expect(pasted(["{", ""], createCursorSelection(1, 0), ["", "a"])[2]).toBe("    a");
+    });
+
+    it("a line break after other text: the pasted line goes under it", () => {
+        expect(pasted(["{"], createCursorSelection(0, 1), ["", "a"])).toEqual(["{", "    a"]);
+    });
+
+    it("an empty last line stays empty", () => {
+        expect(pasted(BLOCK, inBlock, ["a", "", ""])).toEqual(["{", "    a", "", "", "}"]);
+    });
+
+    it("only `unIndentedLinePattern` lines above: they give no indentation, the line stays", () => {
+        expect(pasted([" * x", ""], inBlock, ["    a", "b"])).toEqual([" * x", "    a", "    b"]);
+        expect(pasted([""], createCursorSelection(0, 0), [" * a", "    b"])).toEqual(["* a", "    b"]);
+    });
+
+    it("everything is in its place: no second undo step", () => {
+        const lines = ["{", "    ", "}"];
+        const { editor, viewState, lines: result } = open(lines, [createCursorSelection(1, 4)]);
+        editor.paste("{\n        a();\n    }", false);
+        expect(result()).toEqual(["{", "    {", "        a();", "    }", "}"]);
+        editor.undoManager.undo(viewState);
+        expect(result()).toEqual(lines);
     });
 
     it("a bracket in a string opens nothing", () => {
@@ -231,12 +253,18 @@ describe("EditorElement — auto-indent on paste", () => {
 
     it("a place not cheap to tokenize: the text goes in as it is", () => {
         const options = { tokens: true, tokenizedTo: 0 };
-        expect(pasted(["{", ";", ""], createCursorSelection(2, 0), ["a", "b"], options).slice(2)).toEqual(["a", "b"]);
+        const lines = ["{", "    ;", ""];
+        const caret = createCursorSelection(2, 0);
+        expect(pasted(lines, caret, ["a", "b"], options).slice(2)).toEqual(["a", "b"]);
+        expect(pasted(lines, caret, ["a", "b"], { tokens: true }).slice(2)).toEqual(["    a", "    b"]);
         // The end of a long paste may be in a string, that is not known.
-        const long = ["a", "c", '"b"'];
-        const result = pasted(["{", ""], inBlock, long, { tokens: true, withinString: false });
-        expect(result[1]).toBe("    a");
-        expect(result[3]).toBe('    "b"');
+        const long = ["a", "c", '"b'];
+        expect(pasted(["{", 'c"'], inBlock, long, { tokens: true, withinString: false })).toEqual([
+            "{",
+            "    a",
+            "    c",
+            '    "bc"',
+        ]);
     });
 
     it("the paste and the indentation are two undo steps, the caret stays at its text", () => {

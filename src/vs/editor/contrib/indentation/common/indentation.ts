@@ -85,8 +85,8 @@ export function getReindentEditOperations(
 /**
  * Upstream `AutoIndentOnPaste.trigger`: the first line of the pasted `range` takes the indentation of its place by the
  * `indentationRules`, the lines after it move together, by as much as the first non-blank one of them has to. The model
- * is 1-based, the range and the edits are ours, 0-based. Deviation: the second line
- * is judged by exact tokens, upstream may take a bracket in a string for code until the background tokenization.
+ * is 1-based, the range and the edits are ours, 0-based. Deviation: the second line is judged by exact tokens, upstream
+ * may take a bracket in a string for code until the background tokenization.
  */
 export function getAutoIndentOnPasteEdits(
     model: ITextModel,
