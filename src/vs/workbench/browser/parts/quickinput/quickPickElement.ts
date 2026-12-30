@@ -268,6 +268,7 @@ export class QuickPickElement extends TUIElement {
         this.onBack = null;
         this.backVisible = false;
         this.onTriggerButton = null;
+        // Stryker disable next-line ArrayDeclaration: equivalent, a string has no `location`, so no bar takes it
         this.setButtons([]);
         this.password = false;
         this.groupsVisible = true;
