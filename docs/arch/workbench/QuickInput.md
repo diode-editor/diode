@@ -32,16 +32,17 @@
 - **Потеря фокуса.** Клик мимо закрывает пикер, если у показа нет `ignoreFocusOut` (`view.ignoreFocusOut`,
   сбрасывается `resetFlavorState()`) и `workbench.quickOpen.closeOnFocusLost` не выключен. Иначе сессия оставляет
   пикер на экране (`ownsTarget` ручается за любую цель), и открытый пикер уже не значит «клавиатура у пикера»:
-  - `QuickInputComponent.hasFocus()` решает, глушит ли пикер шорткаты воркбенча (сама сессия —
-    `capturesKeyboard: false`), закрывает ли его Escape и истинны ли `inQuickOpen`, `inFilesPicker` и родня;
-  - фокус при закрытии возвращается туда, откуда пользователь пришёл в пикер в последний раз
-    (`previousFocusElement` эталона), поэтому `restoreFocus` движка (помнит фокус на открытии) не используется;
-    меню и диалоги поверх пикера не считаются; элемента уже нет — `returnFocus`, то есть редактор;
-  - `QuickOpenService.show` с префиксом другого провайдера заменяет открытый Quick Open, с тем же — фокусирует.
+    - `QuickInputComponent.hasFocus()` решает, глушит ли пикер шорткаты воркбенча (сама сессия —
+      `capturesKeyboard: false`), закрывает ли его Escape и истинны ли `inQuickOpen`, `inFilesPicker` и родня;
+    - фокус при закрытии возвращается туда, откуда пользователь пришёл в пикер в последний раз
+      (`previousFocusElement` эталона), поэтому `restoreFocus` движка (помнит фокус на открытии) не используется;
+      меню и диалоги поверх пикера не считаются; элемента уже нет — `returnFocus`, то есть редактор;
+    - `QuickOpenService.show` с префиксом другого провайдера заменяет открытый Quick Open, с тем же — фокусирует.
 
-  Отличие от эталона: закрывает только клик, а не любой уход фокуса. У `createQuickPick`/`createInputBox`
-  расширения `ignoreFocusOut` читается как `true`, но до первого присваивания не уходит в хост, и действует
-  дефолт хоста `false`: так же ведёт себя эталон (`extHostQuickOpen.ts`).
+    Отличие от эталона: закрывает только клик, а не любой уход фокуса. У `createQuickPick`/`createInputBox`
+    расширения `ignoreFocusOut` читается как `true`, но до первого присваивания не уходит в хост, и действует
+    дефолт хоста `false`: так же ведёт себя эталон (`extHostQuickOpen.ts`).
+
 - **Команды эталона** (`quickAccessActions.ts` → `contrib/quickaccess/browser/quickOpenActions.ts`):
   `closeQuickOpen`, `acceptSelectedQuickOpenItem`, `quickOpenSelectNext/Previous` и родственные зовут
   `QuickInputService.acceptOpen/closeOpen/navigateOpen/toggleOpen/focusOpen`: те работают с общим виджетом,

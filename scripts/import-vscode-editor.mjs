@@ -434,8 +434,8 @@ const PRELUDES = {
     "extensions/debug-auto-launch/src/extension.ts": ["// @ts-nocheck"],
     // Upstream compiles GitHub Authentication against its full vscode.d.ts and the `authIssuers` proposal; ours keeps
     // the members diode does not implement commented out. `github.ts` passes the `authIssuers` option
-    // `supportedAuthorizationServers`. The bundle is esbuild's,
-    // which never type-checks anyway; the rest of the folder is checked by its tsconfig.json.
+    // `supportedAuthorizationServers`. The bundle is esbuild's, which never type-checks anyway; the rest of the folder is
+    // checked by its tsconfig.json.
     "extensions/github-authentication/src/github.ts": ["// @ts-nocheck"],
 };
 
