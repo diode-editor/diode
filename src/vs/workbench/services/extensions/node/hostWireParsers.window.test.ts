@@ -4,6 +4,7 @@ import {
     parseWireDiagnosticsPublish,
     parseWireOutputAppend,
     parseWireOutputChannel,
+    parseWireOutputRegisterLog,
     parseWireOutputShow,
     parseWireOutputWrite,
     parseWireProgressEnd,
@@ -67,6 +68,15 @@ describe("hostWireParsers — window.progress.*", () => {
 
 describe("hostWireParsers — output.*", () => {
     const line = { channel: "extensions.a", label: "A", level: "info", value: "hello" };
+
+    it("registerLog: channel and label; foreign envelope → null", () => {
+        const log = { channel: "extensions.a.log", label: "A" };
+        expect(parseWireOutputRegisterLog({ ...log, value: "x" })).toStrictEqual(log);
+        expect(parseWireOutputRegisterLog(null)).toBeNull();
+        expect(parseWireOutputRegisterLog({ ...log, channel: "" })).toBeNull();
+        expect(parseWireOutputRegisterLog({ ...log, label: "" })).toBeNull();
+        expect(parseWireOutputRegisterLog({ ...log, label: 1 })).toBeNull();
+    });
 
     it("append: a valid line passes as is", () => {
         expect(parseWireOutputAppend(line)).toStrictEqual(line);

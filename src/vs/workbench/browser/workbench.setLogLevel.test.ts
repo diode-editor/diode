@@ -156,6 +156,7 @@ describe("Developer: Set Log Level... — channels", () => {
         expect(labels.length).toBeGreaterThan(2);
         expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
         expect(labels).not.toContain("nameless");
+        expect(labels).not.toContain("Demo");
     });
 
     it("without extension channels there is no Extension Logs section", () => {
@@ -194,11 +195,11 @@ describe("Developer: Set Log Level... — channels", () => {
     });
 
     it("Escape in the second list changes nothing; All afterwards leaves the channel's level", async () => {
-        const { testApp, open, pick, logService } = createAppWithChannels();
-        open();
+        const { testApp, commands, open, pick, logService } = createAppWithChannels();
+        const cancelled = commands.execute("workbench.action.setLogLevel");
         await pick("Demo");
         testApp.sendKey("Escape");
-        await flushMicrotasks();
+        await expect(cancelled).resolves.toBeUndefined();
         expect(logService.getChannelLevels()).toEqual([]);
 
         open();
