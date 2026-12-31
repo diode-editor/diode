@@ -82,7 +82,7 @@ export class LogService implements ILogService {
         const own = this.levels.get(channel);
         if (own !== undefined) return own;
         const dot = channel.lastIndexOf(".");
-        return dot > 0 ? this.nearestRule(channel.slice(0, dot)) : undefined;
+        return dot === -1 ? undefined : this.nearestRule(channel.slice(0, dot));
     }
 
     public addSink(sink: ILogSink): IDisposable {

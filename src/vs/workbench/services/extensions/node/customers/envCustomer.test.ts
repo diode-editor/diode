@@ -179,6 +179,7 @@ describe("fallbackExtensionHostEnvironment", () => {
         expect(env.appRoot()).toBe(loadAppRoot());
         expect(existsSync(path.join(env.appRoot(), RIPGREP_APP_ROOT_DIR, RG))).toBe(true);
         expect(env.logLevels.getWindowLevel()).toBe(LogLevel.Info);
+        expect(env.logLevels.getChannelLevels()).toEqual([]);
     });
 
     it("the first launch is this host's first seed: a parseable date that stays the same", () => {
