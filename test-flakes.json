@@ -413,10 +413,7 @@
             "file": "e2e/scenarios/untitledWorkspace.scenario.ts",
             "test": "untitled-workspace",
             "action": "retry",
-            "platforms": [
-                "win32"
-            ],
-            "note": "in Add Folder to Workspace the typed path is appended to the old value: run 52125771156 (PR #1566, diff is checkboxes in extension trees) and run 52185906690 (PR #1570, diff is outdated test results)"
+            "note": "in Add Folder to Workspace the typed path is appended to the old value: run 52125771156 (PR #1566, diff is checkboxes in extension trees) and run 52185906690 (PR #1570, diff is outdated test results) on windows, run 53046796807 (PR #1599, diff is log channel levels) on ubuntu"
         },
         {
             "file": "e2e/scenarios/multiRootTypescript.scenario.ts",
