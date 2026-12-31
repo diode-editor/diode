@@ -2495,8 +2495,7 @@
       "class": "ok"
     },
     "InputBoxOptions.ignoreFocusOut": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "InputBoxOptions.password": {
       "class": "ok"
@@ -3947,8 +3946,7 @@
       "class": "ok"
     },
     "QuickInput.ignoreFocusOut": {
-      "class": "B",
-      "note": "ignored: the quick input overlay closes on a click outside"
+      "class": "ok"
     },
     "QuickInput.onDidHide": {
       "class": "ok"
@@ -4101,8 +4099,7 @@
       "class": "ok"
     },
     "QuickPickOptions.ignoreFocusOut": {
-      "class": "B",
-      "note": "not declared in vscode.d.ts"
+      "class": "ok"
     },
     "QuickPickOptions.matchOnDescription": {
       "class": "ok"
@@ -6595,8 +6592,7 @@
       "class": "ok"
     },
     "WorkspaceFolderPickOptions.ignoreFocusOut": {
-      "class": "B",
-      "note": "ignored: the quick input overlay closes on a click outside"
+      "class": "ok"
     },
     "WorkspaceFolderPickOptions.placeHolder": {
       "class": "ok"

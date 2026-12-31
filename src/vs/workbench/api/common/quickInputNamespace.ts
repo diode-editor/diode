@@ -132,6 +132,7 @@ export function createQuickInputApi(
                         value: options?.value,
                         valueSelection: options?.valueSelection,
                         password: options?.password === true,
+                        ignoreFocusOut: options?.ignoreFocusOut,
                         validates: validate !== undefined,
                     }),
                 );
@@ -170,6 +171,7 @@ export function createQuickInputApi(
                 matchOnDescription: options?.matchOnDescription === true,
                 matchOnDetail: options?.matchOnDetail === true,
                 canPickMany,
+                ignoreFocusOut: options?.ignoreFocusOut,
                 items: shown.map(toWire),
                 picked: pickedIndices(resolved, canPickMany),
                 itemsPending: pending,

@@ -2,6 +2,7 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { DisposableStore } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -215,6 +216,19 @@ describe("SimpleFileDialog — save", () => {
         expect(component.view.inputElement.inputState.cursorOffset).toBe("/ws/report.txt".length);
         testApp.sendKey("Enter");
         await expect(result).resolves.toEqual(Uri.file("/ws/report.txt"));
+    });
+
+    it("the dialog and its question survive a click outside", async () => {
+        const { dialog, settle, testApp, component } = await setup();
+        void dialog.showSaveDialog({ defaultUri: Uri.file("/ws/report.txt") });
+        await settle({ query: "/ws/report.txt" });
+        simulateClick(testApp, 99, 29);
+        expect(component.isOpen()).toBe(true);
+        testApp.sendKey("Enter");
+        await settle({ title: "report.txt already exists. Are you sure you want to overwrite it?" });
+        simulateClick(testApp, 99, 29);
+        expect(component.isOpen()).toBe(true);
+        await settle({ title: "report.txt already exists. Are you sure you want to overwrite it?" });
     });
 
     it("declining overwrite (Escape) returns to the dialog", async () => {

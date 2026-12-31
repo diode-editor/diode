@@ -1,5 +1,7 @@
 import { Point } from "@tuidom/core/common/geometryPromitives";
+import type { TUIFocusEvent } from "@tuidom/core/dom/events/tuiFocusEvent";
 import type { OverlaySessionHandle } from "@tuidom/core/dom/overlayLayer";
+import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { BodyElement } from "@tuidom/elements/body/bodyElement";
 
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
@@ -21,8 +23,16 @@ export class QuickInputComponent extends Component {
     /** Fires on ANY session close, so cancellation reaches whoever opened the picker through one path. */
     public onDidClose: (() => void) | null = null;
 
+    /** `workbench.quickOpen.closeOnFocusLost`; the workbench supplies it. */
+    public closeOnFocusLost: () => boolean = () => true;
+
+    /** Upstream `returnFocus`: takes the focus when what had it before the picker is gone. */
+    public returnFocus: () => void = () => undefined;
+
     private host: BodyElement | null = null;
     private session: OverlaySessionHandle | null = null;
+    /** Upstream `previousFocusElement`: gets the focus back on close; the last one the user clicked, not the first. */
+    private previousFocus: TUIElement | null = null;
 
     public constructor() {
         super();
@@ -41,12 +51,21 @@ export class QuickInputComponent extends Component {
         this.host = host;
         this.session = host.overlayLayer.createSession(this.view, new Point(0, 0), {
             visible: false,
-            restoreFocus: true,
             closeOnEscape: true,
+            shouldCloseOnEscape: () => !this.staysOpen() || this.hasFocus(),
             pointerPolicy: "close-on-outside",
+            ownsTarget: () => this.staysOpen(),
+            // Depends on the focus, so the workbench asks `hasFocus` instead.
+            capturesKeyboard: false,
             onClose: () => {
+                this.restoreFocus();
                 this.onDidClose?.();
             },
+        });
+        this.view.addEventListener("focus", (event) => {
+            const from = (event as TUIFocusEvent).relatedTarget;
+            // A menu or a dialog over the picker only borrows the focus.
+            if (from !== null && !from.getAncestorPath().includes(host.overlayLayer)) this.previousFocus = from;
         });
     }
 
@@ -54,9 +73,16 @@ export class QuickInputComponent extends Component {
         return this.session?.isOpen() ?? false;
     }
 
+    /** An open picker the user has clicked away from does not: the keys belong to what has the focus. */
+    public hasFocus(): boolean {
+        const active = this.host?.focusManager?.activeElement ?? null;
+        return this.isOpen() && active !== null && this.contains(active);
+    }
+
     /** Without an attached host, positioning and the session are no-ops. */
     public show(): void {
         this.updatePosition();
+        this.previousFocus = this.host?.focusManager?.activeElement ?? null;
         this.session?.open();
         this.view.focus();
     }
@@ -66,6 +92,28 @@ export class QuickInputComponent extends Component {
         if (this.session?.isOpen()) {
             this.session.close();
         }
+    }
+
+    private staysOpen(): boolean {
+        return this.view.ignoreFocusOut || !this.closeOnFocusLost();
+    }
+
+    private contains(element: TUIElement): boolean {
+        return element.getAncestorPath().includes(this.view);
+    }
+
+    /** A focus moved elsewhere stays there. */
+    private restoreFocus(): void {
+        const focusManager = this.host?.focusManager;
+        const active = focusManager?.activeElement ?? null;
+        if (active !== null && !this.contains(active)) return;
+        const previous = this.previousFocus;
+        // Closed or hidden while the picker stayed open.
+        if (previous?.getRoot() !== this.host || previous.getAncestorPath().some(({ hidden }) => hidden)) {
+            this.returnFocus();
+            return;
+        }
+        previous.focus();
     }
 
     private updatePosition(): void {

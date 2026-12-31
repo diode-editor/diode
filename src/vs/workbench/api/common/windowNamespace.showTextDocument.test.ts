@@ -246,4 +246,14 @@ describe("window.showWorkspaceFolderPick", () => {
         };
         expect(request.placeHolder).toBe("Where?");
     });
+
+    it("[api:WorkspaceFolderPickOptions.ignoreFocusOut] is passed to the picker", async () => {
+        const { stub, window } = pick([folder("one")], 0);
+        await window.showWorkspaceFolderPick({ ignoreFocusOut: true });
+        await window.showWorkspaceFolderPick();
+        const sent = stub.requests
+            .filter((r) => r.method === "window.showQuickPick")
+            .map((r) => (r.params as { ignoreFocusOut?: boolean }).ignoreFocusOut);
+        expect(sent).toEqual([true, undefined]);
+    });
 });

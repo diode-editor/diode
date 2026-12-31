@@ -163,8 +163,7 @@
       "class": "ok"
     },
     "window.showWorkspaceFolderPick": {
-      "class": "ok",
-      "note": "ignoreFocusOut is ignored: the quick input overlay has no such mode"
+      "class": "ok"
     },
     "window.state": {
       "class": "ok"

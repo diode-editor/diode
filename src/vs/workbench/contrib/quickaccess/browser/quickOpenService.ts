@@ -55,7 +55,8 @@ export class QuickOpenService extends Disposable implements IContextKeyContribut
     }
 
     public show(prefix = "", options: IQuickOpenShowOptions = {}): void {
-        if (this.isOpen()) {
+        // Upstream: another mode replaces the picker. It may be open without the focus (`closeOnFocusLost: false`).
+        if (this.isOpen() && this.quickAccess.getProvider(prefix).provider === this.currentProvider) {
             this.view.focus();
             return;
         }
@@ -118,19 +119,16 @@ export class QuickOpenService extends Disposable implements IContextKeyContribut
     /**
      * Upstream `inQuickOpen` holds for every quick input on the shared widget, whoever opened it.
      * `inFilesPicker` (the default, prefix-less provider) keeps Ctrl+P/Ctrl+E stepping through files,
-     * not reopening the picker.
+     * not reopening the picker. All of them only while the picker has the focus: one left open behind the editor
+     * must not take the editor's keys.
      */
     public updateContextKeys(contextKeys: ContextKeyService): void {
-        contextKeys.set("inQuickOpen", this.component.isOpen());
-        contextKeys.set("inFilesPicker", this.isOpen() && this.currentPrefix === "");
-        contextKeys.set(
-            "inFileSymbolsPicker",
-            this.isOpen() && this.currentPrefix === GotoSymbolQuickAccessProvider.PREFIX,
-        );
-        contextKeys.set(
-            "inWorkspaceSymbolsPicker",
-            this.isOpen() && this.currentPrefix === WorkspaceSymbolsQuickAccessProvider.PREFIX,
-        );
+        const focused = this.component.hasFocus();
+        const mode = this.active && focused ? this.currentPrefix : null;
+        contextKeys.set("inQuickOpen", focused);
+        contextKeys.set("inFilesPicker", mode === "");
+        contextKeys.set("inFileSymbolsPicker", mode === GotoSymbolQuickAccessProvider.PREFIX);
+        contextKeys.set("inWorkspaceSymbolsPicker", mode === WorkspaceSymbolsQuickAccessProvider.PREFIX);
     }
 
     public close(): void {

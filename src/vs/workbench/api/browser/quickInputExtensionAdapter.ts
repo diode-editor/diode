@@ -75,6 +75,7 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
                 value: request.value,
                 valueSelection: request.valueSelection,
                 password: request.password,
+                ignoreFocusOut: request.ignoreFocusOut,
                 validateInput,
             });
         } finally {
@@ -116,6 +117,7 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
                 prompt: renderLabel(request.prompt),
                 matchOnDescription: request.matchOnDescription,
                 matchOnDetail: request.matchOnDetail,
+                ignoreFocusOut: request.ignoreFocusOut,
             };
             if (!request.canPickMany) {
                 const picked = await this.quickInput.quickPick({
@@ -305,6 +307,7 @@ const PLAIN_FIELDS = [
     "totalSteps",
     "value",
     "password",
+    "ignoreFocusOut",
     "canSelectMany",
     "matchOnDescription",
     "matchOnDetail",

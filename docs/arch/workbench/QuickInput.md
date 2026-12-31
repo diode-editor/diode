@@ -7,7 +7,7 @@
 - `browser/parts/quickinput/quickInputComponent.ts` — `Component`; владеет
   единственным переиспользуемым `QuickPickElement` (`view.id = "quickInput"`;
   внутри — `InputElement` строки запроса) и его overlay-сессией
-  (`restoreFocus`, `closeOnEscape`, `pointerPolicy: "close-on-outside"`).
+  (`closeOnEscape`, `pointerPolicy: "close-on-outside"`).
   Overlay-хост — late-init шов `attachHost(BodyElement)` (как у
   DialogService). API для сервисов-клиентов: `show()` (позиция: центр, ~10%
   от верха + open + focus), `hide()`, `isOpen()`, канал закрытия `onDidClose`
@@ -29,6 +29,19 @@
   множественного выбора и маска поля пароля иначе протекают в следующего
   хозяина — палитра рисовала бы `[ ]` перед каждой командой, а Quick Open —
   звёздочки вместо запроса.
+- **Потеря фокуса.** Клик мимо закрывает пикер, если у показа нет `ignoreFocusOut` (`view.ignoreFocusOut`,
+  сбрасывается `resetFlavorState()`) и `workbench.quickOpen.closeOnFocusLost` не выключен. Иначе сессия оставляет
+  пикер на экране (`ownsTarget` ручается за любую цель), и открытый пикер уже не значит «клавиатура у пикера»:
+  - `QuickInputComponent.hasFocus()` решает, глушит ли пикер шорткаты воркбенча (сама сессия —
+    `capturesKeyboard: false`), закрывает ли его Escape и истинны ли `inQuickOpen`, `inFilesPicker` и родня;
+  - фокус при закрытии возвращается туда, откуда пользователь пришёл в пикер в последний раз
+    (`previousFocusElement` эталона), поэтому `restoreFocus` движка (помнит фокус на открытии) не используется;
+    меню и диалоги поверх пикера не считаются; элемента уже нет — `returnFocus`, то есть редактор;
+  - `QuickOpenService.show` с префиксом другого провайдера заменяет открытый Quick Open, с тем же — фокусирует.
+
+  Отличие от эталона: закрывает только клик, а не любой уход фокуса. У `createQuickPick`/`createInputBox`
+  расширения `ignoreFocusOut` читается как `true`, но до первого присваивания не уходит в хост, и действует
+  дефолт хоста `false`: так же ведёт себя эталон (`extHostQuickOpen.ts`).
 - **Команды эталона** (`quickAccessActions.ts` → `contrib/quickaccess/browser/quickOpenActions.ts`):
   `closeQuickOpen`, `acceptSelectedQuickOpenItem`, `quickOpenSelectNext/Previous` и родственные зовут
   `QuickInputService.acceptOpen/closeOpen/navigateOpen/toggleOpen/focusOpen`: те работают с общим виджетом,
