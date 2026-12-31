@@ -116,6 +116,14 @@ export function slugifyChannelName(name: string): string {
 }
 
 /**
+ * Upstream's log file name: by the name itself, so that channels with levels of their own never share an id ("C" and
+ * "C++"). A quote is encoded: the id goes into `activeOutputChannel == '<id>'`, whose strings have no escapes.
+ */
+function logChannelFileName(name: string): string {
+    return `${name.replace(/[\\/:*?"<>|]/g, "").replaceAll("'", "%27")}.log`;
+}
+
+/**
  * `terminals` is passed when `vscode.tasks` shares terminals with `window` (pty `CustomExecution`);
  * `treeViews` — when a row's command must reach the extension's own commands (`vscode.commands`).
  */
@@ -1019,7 +1027,7 @@ export function createWindowNamespace(
         registerUriHandler: createUriHandlers(rpc, owner),
 
         // vscode-languageclient reports errors ONLY here, so the channel must be real.
-        // id `extensions.<owner>.<slug>`: same-named channels of different extensions and host loggers do not collide.
+        // id `extensions.<owner>.<slug>`, a log channel's `extensions.<owner>.<name>.log`: same-named channels of different extensions and host loggers do not collide.
         // A `{ log: true }` channel's id ends in `.log` (upstream `<extension>.<name>.log`): a plain channel of the same
         // name is another channel, its raw text and the log lines are kept apart.
         createOutputChannel: (name: string, languageIdOrOptions?: string | { log: true }): vscode.LogOutputChannel => {
@@ -1027,7 +1035,7 @@ export function createWindowNamespace(
             const isLog = typeof languageIdOrOptions === "object";
             return createLogOutputChannel({
                 rpc,
-                id: prefix + slugifyChannelName(name) + (isLog ? ".log" : ""),
+                id: prefix + (isLog ? logChannelFileName(name) : slugifyChannelName(name)),
                 name,
                 isLog,
                 // Stryker disable next-line ConditionalExpression: `true` gives a `{ log: true }` channel its options object as the language, which such a channel never sends, so the mutant is equivalent

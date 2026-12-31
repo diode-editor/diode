@@ -215,7 +215,7 @@ describe("LogOutputChannel — the window level", () => {
 });
 
 describe("LogOutputChannel — the channel's own level", () => {
-    const A = "extensions.a.log";
+    const A = "extensions.A.log";
 
     it("[api:LogOutputChannel.logLevel] [api:LogOutputChannel.onDidChangeLogLevel] [api:env.logLevel] only this channel changes", () => {
         const { vscode, lines, setChannelLevel } = makeVscode();
@@ -318,8 +318,8 @@ describe("OutputChannel — a plain channel's text as written", () => {
 
         expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
             ["output.show", { channel: "extensions.data", label: "Data", languageId: "json" }],
-            ["output.registerLog", { channel: "extensions.trace.log", label: "Trace" }],
-            ["output.show", { channel: "extensions.trace.log", label: "Trace" }],
+            ["output.registerLog", { channel: "extensions.Trace.log", label: "Trace" }],
+            ["output.show", { channel: "extensions.Trace.log", label: "Trace" }],
         ]);
     });
 
