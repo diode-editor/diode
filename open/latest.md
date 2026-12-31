@@ -1,9 +1,9 @@
 # File open benchmark
 
-- Recorded: 2026-12-30T04:08:03.262Z, commit `03359c6e7d99`, diode nightly-03359c6
-- Machine: Intel(R) Xeon(R) 6973P-C (4 cores, 16 GB), linux 7.0.0-1024-azure
+- Recorded: 2026-12-31T23:20:45.457Z, commit `a2258f4af58a`, diode nightly-a2258f4
+- Machine: INTEL(R) XEON(R) PLATINUM 8573C (4 cores, 16 GB), linux 7.0.0-1024-azure
 - Conditions: CI, shared runner (GitHub Actions)
-- node floor (`node -e ""` over PTY, median): 19 ms; binary floor (`diode --version` over PTY, median): 58 ms; for reference `node --version`: 3 ms (answers before V8 starts)
+- node floor (`node -e ""` over PTY, median): 20 ms; binary floor (`diode --version` over PTY, median): 63 ms; for reference `node --version`: 3 ms (answers before V8 starts)
 
 ## Over the floor
 
@@ -11,11 +11,11 @@ The headline number is **our ms**: time to text minus the node floor (what every
 
 | file | size | lines | our ms | over binary floor | to text | to highlight | IQR (to text) | peak RSS | runs |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `small` | 6.0 KB | 100 | **135 ms** | 96 ms | 154 ms | 236 ms | 9 ms | 316 MB | 11 |
-| `medium` | 126.7 KB | 2000 | **143 ms** | 104 ms | 162 ms | 252 ms | 7 ms | 321 MB | 11 |
-| `large` | 1.3 MB | 20000 | **148 ms** | 110 ms | 167 ms | 254 ms | 7 ms | 336 MB | 7 |
-| `xlarge` | 13.1 MB | 200000 | **217 ms** | 178 ms | 236 ms | 308 ms | 5 ms | 386 MB | 5 |
-| `log500m` | 497 MB | 5295839 | **149 ms** | 110 ms | 168 ms | — (plaintext) | 4 ms | 339 MB | 3 |
+| `small` | 6.0 KB | 100 | **146 ms** | 103 ms | 166 ms | 271 ms | 9 ms | 316 MB | 11 |
+| `medium` | 126.7 KB | 2000 | **151 ms** | 108 ms | 171 ms | 270 ms | 7 ms | 321 MB | 11 |
+| `large` | 1.3 MB | 20000 | **165 ms** | 122 ms | 184 ms | 282 ms | 10 ms | 336 MB | 7 |
+| `xlarge` | 13.1 MB | 200000 | **244 ms** | 200 ms | 263 ms | 343 ms | 17 ms | 383 MB | 5 |
+| `log500m` | 497 MB | 5295839 | **158 ms** | 115 ms | 177 ms | — (plaintext) | 4 ms | 374 MB | 3 |
 
 ## Mark ladder (white box)
 
@@ -23,32 +23,32 @@ The headline number is **our ms**: time to text minus the node floor (what every
 
 | mark | `small` | `medium` | `large` | `xlarge` | `log500m` |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| process start (timeOrigin) | 5 ms | 5 ms | 6 ms | 7 ms | 5 ms |
-| node ready (bootstrapComplete) | 62 ms | 65 ms | 68 ms | 72 ms | 61 ms |
-| bundle executed (main:start) | 62 ms | 65 ms | 68 ms | 72 ms | 61 ms |
-| config loaded | 81 ms | 84 ms | 84 ms | 89 ms | 78 ms |
-| keybindings loaded | 82 ms | 85 ms | 84 ms | 89 ms | 78 ms |
-| session state loaded | 82 ms | 85 ms | 84 ms | 90 ms | 78 ms |
-| extensions scanned | 75 ms | 79 ms | 78 ms | 85 ms | 72 ms |
-| themes ready | 85 ms | 89 ms | 87 ms | 94 ms | 83 ms |
-| DI container created | 87 ms | 92 ms | 90 ms | 97 ms | 86 ms |
-| workbench mounted | 121 ms | 126 ms | 126 ms | 131 ms | 120 ms |
-| first frame | 121 ms | 126 ms | 126 ms | 131 ms | 119 ms |
-| workbench activated | 132 ms | 133 ms | 133 ms | 136 ms | 132 ms |
-| grammars preloaded | 135 ms | 137 ms | 140 ms | 140 ms | 136 ms |
-| file read from disk | 137 ms | 140 ms | 149 ms | 211 ms | 145 ms |
-| file decoded | 137 ms | 140 ms | 149 ms | 211 ms | 145 ms |
-| document built | 138 ms | 140 ms | 150 ms | 211 ms | 145 ms |
-| tokenizer attached to editor | 154 ms | 160 ms | 168 ms | 235 ms | — |
-| tabs opened | 142 ms | 145 ms | 155 ms | 219 ms | 156 ms |
-| built-in extensions registered | 266 ms | 279 ms | 280 ms | 334 ms | 208 ms |
-| frame with file text | 153 ms | 159 ms | 167 ms | 233 ms | 168 ms |
-| frame with highlighting | 235 ms | 251 ms | 253 ms | 308 ms | — |
-| extension host up | 453 ms | 506 ms | 556 ms | 909 ms | 362 ms |
-| startup complete | 251 ms | 267 ms | 268 ms | 322 ms | 194 ms |
-| to text (black box) | 154 ms | 162 ms | 167 ms | 236 ms | 168 ms |
-| to highlight (black box) | 236 ms | 252 ms | 254 ms | 308 ms | — |
-| gap black − white (text) | 1 ms | 3 ms | 1 ms | 1 ms | 0 ms |
+| process start (timeOrigin) | 5 ms | 5 ms | 5 ms | 5 ms | 4 ms |
+| node ready (bootstrapComplete) | 68 ms | 67 ms | 69 ms | 77 ms | 65 ms |
+| bundle executed (main:start) | 68 ms | 67 ms | 69 ms | 77 ms | 65 ms |
+| config loaded | 88 ms | 89 ms | 89 ms | 99 ms | 87 ms |
+| keybindings loaded | 90 ms | 90 ms | 89 ms | 99 ms | 87 ms |
+| session state loaded | 90 ms | 91 ms | 89 ms | 99 ms | 87 ms |
+| extensions scanned | 83 ms | 83 ms | 80 ms | 92 ms | 80 ms |
+| themes ready | 94 ms | 94 ms | 92 ms | 102 ms | 90 ms |
+| DI container created | 96 ms | 97 ms | 95 ms | 106 ms | 94 ms |
+| workbench mounted | 133 ms | 133 ms | 137 ms | 142 ms | 130 ms |
+| first frame | 133 ms | 133 ms | 137 ms | 142 ms | 130 ms |
+| workbench activated | 139 ms | 139 ms | 143 ms | 148 ms | 136 ms |
+| grammars preloaded | 144 ms | 144 ms | 148 ms | 152 ms | 138 ms |
+| file read from disk | 146 ms | 147 ms | 162 ms | 236 ms | 147 ms |
+| file decoded | 146 ms | 147 ms | 163 ms | 236 ms | 147 ms |
+| document built | 146 ms | 148 ms | 163 ms | 236 ms | 147 ms |
+| tokenizer attached to editor | 164 ms | 170 ms | 185 ms | 261 ms | — |
+| tabs opened | 151 ms | 154 ms | 170 ms | 245 ms | 162 ms |
+| built-in extensions registered | 298 ms | 297 ms | 309 ms | 370 ms | 219 ms |
+| frame with file text | 164 ms | 168 ms | 183 ms | 259 ms | 176 ms |
+| frame with highlighting | 271 ms | 270 ms | 281 ms | 343 ms | — |
+| extension host up | 510 ms | 562 ms | 626 ms | 989 ms | 379 ms |
+| startup complete | 285 ms | 284 ms | 296 ms | 357 ms | 206 ms |
+| to text (black box) | 166 ms | 171 ms | 184 ms | 263 ms | 177 ms |
+| to highlight (black box) | 271 ms | 270 ms | 282 ms | 343 ms | — |
+| gap black − white (text) | 2 ms | 2 ms | 3 ms | 1 ms | 0 ms |
 
 ## Workload after open
 
@@ -56,10 +56,10 @@ Keystroke latency: from the write to the PTY to the frame where the change is vi
 
 | file | insert char | Enter | undo (Enter) | undo (char) | save | Ctrl+End | word search |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `small` failed | 25 ms | 9 ms | 10 ms | 8 ms | — | 3 ms | 3 ms |
-| `medium` failed | 34 ms | 16 ms | 11 ms | 7 ms | — | 6 ms | 4 ms |
-| `large` failed | 34 ms | 20 ms | 25 ms | 18 ms | — | 15 ms | 13 ms |
-| `xlarge` failed | 30 ms | 28 ms | 18 ms | 18 ms | — | 17 ms | 70 ms |
+| `small` failed | 33 ms | 14 ms | 9 ms | 7 ms | — | 4 ms | 3 ms |
+| `medium` failed | 33 ms | 13 ms | 11 ms | 10 ms | — | 7 ms | 5 ms |
+| `large` failed | 41 ms | 19 ms | 16 ms | 15 ms | — | 10 ms | 15 ms |
+| `xlarge` failed | 54 ms | 29 ms | 25 ms | 26 ms | — | 13 ms | 96 ms |
 | `log500m` | — | — | — | — | — | — | — |
 
 Methodology: the SEA binary runs in a PTY (120×32) in a hermetic environment (its own user-data-dir and HOME); time is counted from process spawn; the moment text/highlighting appears is recovered from stdout chunk timestamps. The node and binary floors are taken in the same run the same way (spawn over PTY, until the first output chunk): the node floor is `node -e ""`, the minimal process with a full V8 bootstrap (`node --version` answers before V8 starts and cannot be the runtime floor); the binary floor is `diode --version`, i.e. plus SEA bundle parsing. "To highlight" is the first frame where a keyword is colored by the theme. Peak RSS is the editor process `VmHWM` over the whole run (startup + workload). LSP is not measured. The first run of each size is a warm-up and is excluded from the stats.
