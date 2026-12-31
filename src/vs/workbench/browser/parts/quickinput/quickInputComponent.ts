@@ -1,5 +1,4 @@
 import { Point } from "@tuidom/core/common/geometryPromitives";
-import type { TUIFocusEvent } from "@tuidom/core/dom/events/tuiFocusEvent";
 import type { OverlaySessionHandle } from "@tuidom/core/dom/overlayLayer";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { BodyElement } from "@tuidom/elements/body/bodyElement";
@@ -63,7 +62,7 @@ export class QuickInputComponent extends Component {
             },
         });
         this.view.addEventListener("focus", (event) => {
-            const from = (event as TUIFocusEvent).relatedTarget;
+            const from = event.relatedTarget;
             // A menu or a dialog over the picker only borrows the focus.
             if (from !== null && !from.getAncestorPath().includes(host.overlayLayer)) this.previousFocus = from;
         });

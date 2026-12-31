@@ -92,7 +92,7 @@ describe("QuickInputComponent — focus", () => {
         const { component, host, fields, first, open, returnFocus } = setup();
         if (how === "absent") host.focusManager!.setFocus(null);
         open();
-        if (how === "removed") fields.removeChild(first);
+        if (how === "removed") fields.replaceChildren([]);
         if (how === "hidden with its parent") fields.hidden = true;
         component.hide();
         expect(returnFocus).toHaveBeenCalledTimes(1);
