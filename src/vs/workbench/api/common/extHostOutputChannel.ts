@@ -71,7 +71,10 @@ export function createLogOutputChannel({
 }: IOutputChannelOptions): vscode.LogOutputChannel {
     // Only a log channel can have a level of its own.
     const getLevel = (): LogLevel => (isLog ? logLevels.getChannelLevel(id) : logLevels.getWindowLevel());
-    const canLog = (level: ChannelLevel): boolean => getLevel() !== LogLevel.Off && level >= getLevel();
+    const canLog = (level: ChannelLevel): boolean => {
+        const current = getLevel();
+        return current !== LogLevel.Off && level >= current;
+    };
     // A plain channel has no levelled lines on the wire: its `info(...)` is text in log format among the raw text.
     const write = (value: string): void => {
         rpc.notify("output.write", { channel: id, label: name, languageId, value });

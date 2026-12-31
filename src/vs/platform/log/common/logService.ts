@@ -3,7 +3,7 @@ import type { IDisposable } from "../../../base/common/lifecycle.ts";
 
 import type { ILogger } from "./iLogger.ts";
 import type {
-    IChannelLevelChange,
+    IChannelLogLevel,
     ILogChannelDescriptor,
     ILoggerOptions,
     ILogService,
@@ -30,7 +30,7 @@ export class LogService implements ILogService {
     public readonly onDidRegisterChannel = this.onDidRegisterChannelEmitter.event;
     private readonly onDidChangeWindowLevelEmitter = new Emitter<LogLevel>();
     public readonly onDidChangeWindowLevel = this.onDidChangeWindowLevelEmitter.event;
-    private readonly onDidChangeChannelLevelEmitter = new Emitter<IChannelLevelChange>();
+    private readonly onDidChangeChannelLevelEmitter = new Emitter<IChannelLogLevel>();
     public readonly onDidChangeChannelLevel = this.onDidChangeChannelLevelEmitter.event;
     private windowLevel: LogLevel | undefined;
     private version = 0;
@@ -65,7 +65,7 @@ export class LogService implements ILogService {
         return this.windowLevel ?? DEFAULT_WINDOW_LOG_LEVEL;
     }
 
-    public getChannelLevels(): readonly IChannelLevelChange[] {
+    public getChannelLevels(): readonly IChannelLogLevel[] {
         return [...this.levels].flatMap(([channel, level]) => (level === FOLLOWS_WINDOW ? [] : [{ channel, level }]));
     }
 

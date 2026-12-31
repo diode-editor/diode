@@ -4,7 +4,7 @@ import { generateUuid } from "../../../../../base/common/uuid.ts";
 import { getMachineId } from "../../../../../base/node/id.ts";
 import { getSystemShell } from "../../../../../base/node/shell.ts";
 import type { IClipboard } from "../../../../../platform/clipboard/common/iClipboard.ts";
-import type { IChannelLevelChange } from "../../../../../platform/log/common/iLogService.ts";
+import type { IChannelLogLevel, ILogService } from "../../../../../platform/log/common/iLogService.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "../../../../../platform/log/common/logLevel.ts";
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import { LogLevel as ApiLogLevel } from "../../../../api/common/vscodeTypes.ts";
@@ -12,6 +12,18 @@ import type { IWireChannelLogLevel, IWireClipboardText } from "../../../../api/c
 import type { IExternalOpener } from "../../../externalOpener/common/iExternalOpener.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import { loadAppRoot } from "../loadAppRoot.ts";
+
+export type ILogLevels = Pick<
+    ILogService,
+    "getWindowLevel" | "onDidChangeWindowLevel" | "getChannelLevels" | "onDidChangeChannelLevel"
+>;
+
+const DEFAULT_LOG_LEVELS: ILogLevels = {
+    getWindowLevel: () => DEFAULT_WINDOW_LOG_LEVEL,
+    onDidChangeWindowLevel: Event.None,
+    getChannelLevels: () => [],
+    onDidChangeChannelLevel: Event.None,
+};
 
 /** Upstream `initData`. */
 export interface IExtensionHostEnvironment {
@@ -21,12 +33,8 @@ export interface IExtensionHostEnvironment {
     readonly defaultShell: () => string;
     /** `env.appRoot`: an existing directory with VS Code's layout (rg, TypeScript), or `""`. */
     readonly appRoot: () => string;
-    /** `env.logLevel`: the window's level, `ILogService.getWindowLevel`. */
-    readonly logLevel: () => LogLevel;
-    readonly onDidChangeLogLevel: Event<LogLevel>;
-    /** `LogOutputChannel.logLevel` where it differs from the window's, `ILogService.getChannelLevels`. */
-    readonly channelLogLevels: () => readonly IChannelLevelChange[];
-    readonly onDidChangeChannelLogLevel: Event<IChannelLevelChange>;
+    /** `env.logLevel` is the window's level, `LogOutputChannel.logLevel` the channel's own or the window's. */
+    readonly logLevels: ILogLevels;
     /** `env.isNewAppInstall`: the first launch's date, `Date.toUTCString()` (upstream `telemetry.firstSessionDate`). */
     readonly firstSessionDate: () => string;
 }
@@ -43,10 +51,7 @@ export function fallbackExtensionHostEnvironment(): IExtensionHostEnvironment {
         firstSessionDate: () => (firstSessionDate ??= new Date().toUTCString()),
         defaultShell: () => getSystemShell(),
         appRoot: loadAppRoot,
-        logLevel: () => DEFAULT_WINDOW_LOG_LEVEL,
-        onDidChangeLogLevel: Event.None,
-        channelLogLevels: () => [],
-        onDidChangeChannelLogLevel: Event.None,
+        logLevels: DEFAULT_LOG_LEVELS,
     };
 }
 
@@ -60,7 +65,7 @@ const API_LOG_LEVELS: Record<LogLevel, ApiLogLevel> = {
     [LogLevel.Error]: ApiLogLevel.Error,
 };
 
-function toWireChannelLevel({ channel, level }: IChannelLevelChange): IWireChannelLogLevel {
+function toWireChannelLevel({ channel, level }: IChannelLogLevel): IWireChannelLogLevel {
     return { channel, logLevel: API_LOG_LEVELS[level] };
 }
 
@@ -84,8 +89,8 @@ export class EnvCustomer implements IExtensionHostCustomer {
             machineId: this.environment.machineId(),
             shell: this.environment.defaultShell(),
             appRoot: this.environment.appRoot(),
-            logLevel: API_LOG_LEVELS[this.environment.logLevel()],
-            channelLogLevels: this.environment.channelLogLevels().map(toWireChannelLevel),
+            logLevel: API_LOG_LEVELS[this.environment.logLevels.getWindowLevel()],
+            channelLogLevels: this.environment.logLevels.getChannelLevels().map(toWireChannelLevel),
             sessionId: this.sessionId,
             firstSessionDate: this.environment.firstSessionDate(),
         });
@@ -96,12 +101,12 @@ export class EnvCustomer implements IExtensionHostCustomer {
         const store = new DisposableStore();
         // Upstream `$setLogLevel`: every spawn alive at the change hears it, whoever owns the channel.
         store.add(
-            this.environment.onDidChangeLogLevel((level) => {
+            this.environment.logLevels.onDidChangeWindowLevel((level) => {
                 rpc.notify("env.didChangeLogLevel", { logLevel: API_LOG_LEVELS[level] });
             }),
         );
         store.add(
-            this.environment.onDidChangeChannelLogLevel((change) => {
+            this.environment.logLevels.onDidChangeChannelLevel((change) => {
                 rpc.notify("env.didChangeLogLevel", toWireChannelLevel(change));
             }),
         );

@@ -35,7 +35,7 @@ export interface ILogChannelDescriptor {
     readonly isExtension?: boolean;
 }
 
-export interface IChannelLevelChange {
+export interface IChannelLogLevel {
     readonly channel: string;
     readonly level: LogLevel;
 }
@@ -49,7 +49,8 @@ export interface ILogService {
     onDidRegisterChannel(listener: (descriptor: ILogChannelDescriptor) => void): IDisposable;
     /**
      * Upstream `ILoggerService.setLogLevel`: `*` is the window level and leaves the channels' own levels alone; a
-     * channel level equal to the window's is not kept, the channel follows the window again.
+     * channel level equal to the window's is not kept, the channel follows the window again (so of several levels set
+     * at once `*` goes first).
      */
     setLevel(channelOrWildcard: string, level: LogLevel): void;
     getLevel(channel: string): LogLevel;
@@ -62,9 +63,9 @@ export interface ILogService {
     /** Fires with the new {@link getWindowLevel} only when it actually changes. */
     readonly onDidChangeWindowLevel: Event<LogLevel>;
     /** The levels set for single channels, without those that follow the window. */
-    getChannelLevels(): readonly IChannelLevelChange[];
+    getChannelLevels(): readonly IChannelLogLevel[];
     /** Every {@link setLevel} of a channel; a level equal to {@link getWindowLevel} means it follows the window. */
-    readonly onDidChangeChannelLevel: Event<IChannelLevelChange>;
+    readonly onDidChangeChannelLevel: Event<IChannelLogLevel>;
     addSink(sink: ILogSink): IDisposable;
     onDidAppend(listener: (entry: LogEntry) => void): IDisposable;
 }

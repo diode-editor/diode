@@ -2,6 +2,7 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
 import { TestApp } from "../../../TestUtils/TestApp.ts";
+import { flushMicrotasks } from "../../../TestUtils/timing.ts";
 import { createTestContainer } from "../../diode/modules/testProfile.ts";
 import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
 import { ILogServiceDIToken } from "../../platform/log/common/iLogServiceDIToken.ts";
@@ -29,11 +30,6 @@ function createApp(logService = new LogService()) {
         quickInput: container.get(QuickInputComponentDIToken),
     };
 }
-
-const flush = (): Promise<void> =>
-    new Promise((r) => {
-        queueMicrotask(r);
-    });
 
 /** The picker rows from Trace down to Off, as the screen shows them. */
 function pickerRows(screen: string): string[] {
@@ -84,7 +80,7 @@ describe("Developer: Set Log Level...", () => {
         testApp.sendKey("ArrowDown");
         testApp.sendKey("ArrowDown");
         testApp.sendKey("Enter");
-        await flush();
+        await flushMicrotasks();
         expect(logService.getWindowLevel()).toBe(LogLevel.Warn);
         expect(logService.getLevel("extensions.host")).toBe(LogLevel.Warn);
         expect(changes).toEqual([LogLevel.Warn]);
@@ -103,7 +99,7 @@ describe("Developer: Set Log Level...", () => {
 
         void commands.execute("workbench.action.setLogLevel");
         testApp.sendKey("Enter");
-        await flush();
+        await flushMicrotasks();
         expect(logService.getWindowLevel()).toBe(LogLevel.Trace);
     });
 });
@@ -128,7 +124,7 @@ describe("Developer: Set Log Level... — channels", () => {
         const pick = async (label: string): Promise<void> => {
             app.quickInput.view.setActiveIndex(items().findIndex((item) => item.label === label));
             app.testApp.sendKey("Enter");
-            await flush();
+            await flushMicrotasks();
             app.testApp.render();
         };
         return { ...app, items, open, pick };
@@ -202,7 +198,7 @@ describe("Developer: Set Log Level... — channels", () => {
         open();
         await pick("Demo");
         testApp.sendKey("Escape");
-        await flush();
+        await flushMicrotasks();
         expect(logService.getChannelLevels()).toEqual([]);
 
         open();

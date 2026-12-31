@@ -3,7 +3,7 @@ import type { IDisposable } from "../../../base/common/lifecycle.ts";
 
 import type { ILogger } from "./iLogger.ts";
 import type {
-    IChannelLevelChange,
+    IChannelLogLevel,
     ILogChannelDescriptor,
     ILoggerOptions,
     ILogService,
@@ -61,7 +61,7 @@ export const NULL_LOG_SERVICE: ILogService = {
         return LogLevel.Off;
     },
     onDidChangeWindowLevel: Event.None,
-    getChannelLevels(): readonly IChannelLevelChange[] {
+    getChannelLevels(): readonly IChannelLogLevel[] {
         return [];
     },
     onDidChangeChannelLevel: Event.None,

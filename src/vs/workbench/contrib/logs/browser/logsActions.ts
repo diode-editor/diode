@@ -3,6 +3,7 @@ import type { ILogChannelDescriptor, ILogService } from "../../../../platform/lo
 import { ILogServiceDIToken } from "../../../../platform/log/common/iLogServiceDIToken.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "../../../../platform/log/common/logLevel.ts";
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
+import { pickOne } from "../../../browser/parts/quickinput/quickPickFlow.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 
@@ -15,6 +16,7 @@ const LEVELS: readonly (readonly [LogLevel, string])[] = [
     [LogLevel.Error, "Error"],
     [LogLevel.Off, "Off"],
 ];
+const LEVEL_LABELS = new Map(LEVELS);
 
 type LevelItem = QuickPickItem & { readonly level: LogLevel };
 type ChannelItem = QuickPickItem & { readonly channel: string };
@@ -30,11 +32,11 @@ function levelItems(current: LogLevel, checkIcon: string): LevelItem[] {
 
 /** The channels by label, each with its level where that is not the window's. */
 function channelItems(logService: ILogService, channels: readonly ILogChannelDescriptor[]): ChannelItem[] {
+    const windowLevel = logService.getWindowLevel();
     return channels
         .map(({ id, label }) => {
             const level = logService.getLevel(id);
-            const description = LEVELS.find(([value]) => value === level && value !== logService.getWindowLevel())?.[1];
-            return { channel: id, label, description };
+            return { channel: id, label, description: level === windowLevel ? undefined : LEVEL_LABELS.get(level) };
         })
         .sort((a, b) => a.label.localeCompare(b.label));
 }
@@ -73,23 +75,22 @@ export const setLogLevelAction: CommandAction = {
                 ),
             ),
         ];
-        const picked = await quickInput.quickPick({ placeholder: "Set Log Level", items });
-        const target = items.find((item) => item === picked);
-        if (target === undefined) return;
-        if ("level" in target) {
-            logService.setLevel("*", target.level);
+        const picked = await pickOne(quickInput, { placeholder: "Set Log Level", items });
+        if (picked === undefined) return;
+        if ("level" in picked) {
+            logService.setLevel("*", picked.level);
             return;
         }
-        const current = logService.getLevel(target.channel);
+        const { channel, label } = picked;
+        const current = logService.getLevel(channel);
         const levels = levelItems(current, checkIcon);
-        const pickedLevel = await quickInput.quickPick({
+        const pickedLevel = await pickOne(quickInput, {
             // The leading space is upstream's.
-            placeholder: ` ${target.label}: Select log level`,
+            placeholder: ` ${label}: Select log level`,
             items: levels,
-            activeIndex: levels.findIndex((item) => item.level === current),
+            activeItems: levels.filter(({ level }) => level === current),
         });
-        const level = levels.find((item) => item === pickedLevel)?.level;
-        if (level !== undefined) logService.setLevel(target.channel, level);
+        if (pickedLevel !== undefined) logService.setLevel(channel, pickedLevel.level);
     },
 };
 

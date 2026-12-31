@@ -33,10 +33,7 @@ function windowLevelEnvironment(logService: LogService): IExtensionHostEnvironme
         machineId: () => "m-1",
         defaultShell: () => "/bin/sh",
         appRoot: () => "",
-        logLevel: () => logService.getWindowLevel(),
-        onDidChangeLogLevel: logService.onDidChangeWindowLevel,
-        channelLogLevels: () => logService.getChannelLevels(),
-        onDidChangeChannelLogLevel: logService.onDidChangeChannelLevel,
+        logLevels: logService,
         firstSessionDate: () => "",
     };
 }
@@ -181,7 +178,7 @@ describe("fallbackExtensionHostEnvironment", () => {
         expect(env.defaultShell()).toBe(getSystemShell());
         expect(env.appRoot()).toBe(loadAppRoot());
         expect(existsSync(path.join(env.appRoot(), RIPGREP_APP_ROOT_DIR, RG))).toBe(true);
-        expect(env.logLevel()).toBe(LogLevel.Info);
+        expect(env.logLevels.getWindowLevel()).toBe(LogLevel.Info);
     });
 
     it("the first launch is this host's first seed: a parseable date that stays the same", () => {
