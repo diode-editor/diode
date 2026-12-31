@@ -116,4 +116,41 @@ describe("Developer: Set Log Level... — an extension's channel, from the comma
             h.dispose();
         }
     });
+
+    it.each([
+        ["βήτα", "γάμμα"],
+        ["C", "C++"],
+    ])(
+        "lists log channels %s and %s of one extension separately and sets the level of the picked one only",
+        async (picked, left) => {
+            const { h, logService, outputSink, frame, pick } = createWindow();
+            try {
+                const vscode = startExtensionHost(logService, outputSink);
+                await flushMicrotasks();
+                const pickedChannel = vscode.window.createOutputChannel(picked, { log: true });
+                const leftChannel = vscode.window.createOutputChannel(left, { log: true });
+                await flushMicrotasks();
+
+                h.commands.execute("workbench.action.setLogLevel");
+                const lines = frame()
+                    .split("\n")
+                    .map(
+                        (line) =>
+                            line
+                                .replaceAll("│", " ")
+                                .trim()
+                                .split(/\s{2,}/)[0],
+                    );
+                expect(lines).toContain(picked);
+                expect(lines).toContain(left);
+                await pick(picked);
+                await pick("Trace");
+
+                expect(pickedChannel.logLevel).toBe(ApiLogLevel.Trace);
+                expect(leftChannel.logLevel).toBe(ApiLogLevel.Info);
+            } finally {
+                h.dispose();
+            }
+        },
+    );
 });
