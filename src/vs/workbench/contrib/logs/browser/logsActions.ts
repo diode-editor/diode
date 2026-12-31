@@ -3,8 +3,8 @@ import type { ILogChannelDescriptor, ILogService } from "../../../../platform/lo
 import { ILogServiceDIToken } from "../../../../platform/log/common/iLogServiceDIToken.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "../../../../platform/log/common/logLevel.ts";
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
-import { pickOne } from "../../../browser/parts/quickinput/quickPickFlow.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
+import { pickOne } from "../../../browser/parts/quickinput/quickPickFlow.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 
 /** Upstream's order and `LogLevelToLocalizedString` labels. */
