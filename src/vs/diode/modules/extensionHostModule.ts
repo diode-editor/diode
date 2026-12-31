@@ -469,6 +469,8 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 appRoot: loadAppRoot,
                 logLevel: () => logService.getWindowLevel(),
                 onDidChangeLogLevel: logService.onDidChangeWindowLevel,
+                channelLogLevels: () => logService.getChannelLevels(),
+                onDidChangeChannelLogLevel: logService.onDidChangeChannelLevel,
                 firstSessionDate: () => firstSessionDate,
             },
             // Stryker restore ObjectLiteral,ArrowFunction

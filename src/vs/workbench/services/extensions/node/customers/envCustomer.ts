@@ -4,10 +4,11 @@ import { generateUuid } from "../../../../../base/common/uuid.ts";
 import { getMachineId } from "../../../../../base/node/id.ts";
 import { getSystemShell } from "../../../../../base/node/shell.ts";
 import type { IClipboard } from "../../../../../platform/clipboard/common/iClipboard.ts";
+import type { IChannelLevelChange } from "../../../../../platform/log/common/iLogService.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "../../../../../platform/log/common/logLevel.ts";
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import { LogLevel as ApiLogLevel } from "../../../../api/common/vscodeTypes.ts";
-import type { IWireClipboardText } from "../../../../api/common/wireTypes.ts";
+import type { IWireChannelLogLevel, IWireClipboardText } from "../../../../api/common/wireTypes.ts";
 import type { IExternalOpener } from "../../../externalOpener/common/iExternalOpener.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import { loadAppRoot } from "../loadAppRoot.ts";
@@ -23,6 +24,9 @@ export interface IExtensionHostEnvironment {
     /** `env.logLevel`: the window's level, `ILogService.getWindowLevel`. */
     readonly logLevel: () => LogLevel;
     readonly onDidChangeLogLevel: Event<LogLevel>;
+    /** `LogOutputChannel.logLevel` where it differs from the window's, `ILogService.getChannelLevels`. */
+    readonly channelLogLevels: () => readonly IChannelLevelChange[];
+    readonly onDidChangeChannelLogLevel: Event<IChannelLevelChange>;
     /** `env.isNewAppInstall`: the first launch's date, `Date.toUTCString()` (upstream `telemetry.firstSessionDate`). */
     readonly firstSessionDate: () => string;
 }
@@ -41,6 +45,8 @@ export function fallbackExtensionHostEnvironment(): IExtensionHostEnvironment {
         appRoot: loadAppRoot,
         logLevel: () => DEFAULT_WINDOW_LOG_LEVEL,
         onDidChangeLogLevel: Event.None,
+        channelLogLevels: () => [],
+        onDidChangeChannelLogLevel: Event.None,
     };
 }
 
@@ -53,6 +59,10 @@ const API_LOG_LEVELS: Record<LogLevel, ApiLogLevel> = {
     [LogLevel.Warn]: ApiLogLevel.Warning,
     [LogLevel.Error]: ApiLogLevel.Error,
 };
+
+function toWireChannelLevel({ channel, level }: IChannelLevelChange): IWireChannelLogLevel {
+    return { channel, logLevel: API_LOG_LEVELS[level] };
+}
 
 export class EnvCustomer implements IExtensionHostCustomer {
     private rpc: HostRpc | null = null;
@@ -75,6 +85,7 @@ export class EnvCustomer implements IExtensionHostCustomer {
             shell: this.environment.defaultShell(),
             appRoot: this.environment.appRoot(),
             logLevel: API_LOG_LEVELS[this.environment.logLevel()],
+            channelLogLevels: this.environment.channelLogLevels().map(toWireChannelLevel),
             sessionId: this.sessionId,
             firstSessionDate: this.environment.firstSessionDate(),
         });
@@ -83,10 +94,15 @@ export class EnvCustomer implements IExtensionHostCustomer {
     public attach({ rpc }: IExtensionHostContext): IDisposable {
         this.rpc = rpc;
         const store = new DisposableStore();
-        // Upstream `$setLogLevel` without a resource: every spawn alive at the change hears it.
+        // Upstream `$setLogLevel`: every spawn alive at the change hears it, whoever owns the channel.
         store.add(
             this.environment.onDidChangeLogLevel((level) => {
                 rpc.notify("env.didChangeLogLevel", { logLevel: API_LOG_LEVELS[level] });
+            }),
+        );
+        store.add(
+            this.environment.onDidChangeChannelLogLevel((change) => {
+                rpc.notify("env.didChangeLogLevel", toWireChannelLevel(change));
             }),
         );
         store.add(

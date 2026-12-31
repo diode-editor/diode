@@ -21,6 +21,8 @@ async function start(logService: LogService) {
             ...fallbackExtensionHostEnvironment(),
             logLevel: () => logService.getWindowLevel(),
             onDidChangeLogLevel: logService.onDidChangeWindowLevel,
+            channelLogLevels: () => logService.getChannelLevels(),
+            onDidChangeChannelLogLevel: logService.onDidChangeChannelLevel,
         },
     });
     const state = async (): Promise<LogLevelState> =>

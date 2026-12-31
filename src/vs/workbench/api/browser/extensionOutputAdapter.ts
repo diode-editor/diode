@@ -23,6 +23,13 @@ export class ExtensionOutputAdapter implements IOutputSink {
         private readonly icons: IProductIconService = NERD_FONT_ICONS,
     ) {}
 
+    /** Upstream `$createLogger`: the channel is offered in Output and in Developer: Set Log Level... before its first line. */
+    public registerLog(channel: string, label: string): void {
+        this.channels.add(channel);
+        const options = { label: this.icons.renderCodicons(label), isExtension: true };
+        this.loggers.set(channel, this.logService.createLogger(channel, options));
+    }
+
     public append(channel: string, label: string, level: WireOutputLevel, value: string): void {
         this.loggerFor(channel, label)[level](value);
     }

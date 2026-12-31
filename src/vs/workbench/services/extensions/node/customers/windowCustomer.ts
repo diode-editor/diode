@@ -24,6 +24,7 @@ import {
     parseWireOpenDialogRequest,
     parseWireOutputAppend,
     parseWireOutputChannel,
+    parseWireOutputRegisterLog,
     parseWireOutputShow,
     parseWireOutputWrite,
     parseWireProgressEnd,
@@ -117,6 +118,13 @@ export class WindowCustomer implements IExtensionHostCustomer {
                 const removed = parseWireStatusBarItemDispose(params);
                 if (removed === null) return;
                 statusBarItemSink?.remove(removed.handle);
+            }),
+        );
+        store.add(
+            rpc.handleNotification("output.registerLog", (params) => {
+                const target = parseWireOutputRegisterLog(params);
+                if (target === null) return;
+                outputSink?.registerLog(target.channel, target.label);
             }),
         );
         store.add(

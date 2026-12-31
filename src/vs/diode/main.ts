@@ -239,7 +239,7 @@ async function runEditor(): Promise<void> {
 
     // FileSink only outside packaging: gated on isPackagedRuntime(), not isSeaBinary() — self-extract is prod too, but not SEA.
     const logService = new LogService();
-    // Before the first write; the last rule for the same channel wins.
+    // Before the first write; the last rule for the same channel wins, the window level comes first.
     for (const rule of cli.logLevels) logService.setLevel(rule.channel, rule.level);
     // Attached before the UI comes up, otherwise early channels would be missing from Output.
     const logHistory = new RingBufferSink();

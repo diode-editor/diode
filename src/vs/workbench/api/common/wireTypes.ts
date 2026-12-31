@@ -959,6 +959,11 @@ export interface IWireStatusBarItemDispose {
 
 export type WireOutputLevel = "trace" | "debug" | "info" | "warn" | "error";
 
+export interface IWireOutputRegisterLog {
+    readonly channel: string;
+    readonly label: string;
+}
+
 export interface IWireOutputAppend {
     readonly channel: string;
     /** The channel registers lazily, on its first line. */
@@ -2112,15 +2117,25 @@ export interface IWireEnvInitialize {
     readonly appRoot: string;
     /** The API's `LogLevel` (Off 0 … Error 5), not the core's numbering. */
     readonly logLevel: LogLevel;
+    /** The levels set for single output channels; the others follow {@link logLevel}. */
+    readonly channelLogLevels: readonly IWireChannelLogLevel[];
     /** One per diode launch: survives an extension host restart. */
     readonly sessionId: string;
     /** `Date.toUTCString()` of the first launch; `env.isNewAppInstall` is computed from it. */
     readonly firstSessionDate: string;
 }
 
-/** `env.didChangeLogLevel`: the window's new level, in the API's numbering. */
+/** An output channel's own level, in the API's numbering. */
+export interface IWireChannelLogLevel {
+    readonly channel: string;
+    readonly logLevel: LogLevel;
+}
+
+/** `env.didChangeLogLevel`: the new level of the window or of one output channel, in the API's numbering. */
 export interface IWireEnvLogLevel {
     readonly logLevel: LogLevel;
+    /** Upstream's `resource`. A level equal to the window's means the channel follows the window again. */
+    readonly channel?: string;
 }
 
 export interface IWireEnvironmentVariableCollections {

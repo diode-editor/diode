@@ -14,7 +14,8 @@ export function appendOnlyOutputSink(append: IOutputSink["append"]): IOutputSink
             pending.set(channel, lines[lines.length - 1]);
             for (const line of lines.slice(0, -1)) append(channel, label, "info", line);
         },
-        /* v8 ignore start -- test helper: no test asks to reveal, clear or hide the channel */
+        /* v8 ignore start -- test helper: no test asks to list, reveal, clear or hide the channel */
+        registerLog: () => undefined,
         show: () => undefined,
         clear: () => undefined,
         hide: () => undefined,

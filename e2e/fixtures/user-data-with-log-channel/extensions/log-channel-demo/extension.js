@@ -13,6 +13,7 @@ exports.activate = function activate(context) {
         channel.info("a", { b: 1 }, 2);
         channel.error(new Error("boom"));
         channel.debug("hidden until Debug");
+        channel.trace("hidden until Trace");
     };
     showLevel();
     status.show();

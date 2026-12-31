@@ -35,6 +35,7 @@ function makeHost(withSink: boolean) {
         value?: string;
     }[] = [];
     const sink: IOutputSink = {
+        registerLog: (channel, label) => events.push({ kind: "registerLog", channel, label }),
         append: (channel, label, level, value) => events.push({ kind: "append", channel, label, level, value }),
         write: (channel, label, languageId, value) => events.push({ kind: "write", channel, label, languageId, value }),
         show: (channel, label, languageId) =>
@@ -53,6 +54,7 @@ function makeHost(withSink: boolean) {
 describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
     it("append and show reach the sink", async () => {
         const h = makeHost(true);
+        h.peer.notify("output.registerLog", { channel: "extensions.ts", label: "TS (Diode)" });
         h.peer.notify("output.append", {
             channel: "extensions.ts",
             label: "TS (Diode)",
@@ -72,6 +74,7 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
         await flushMicrotasks();
 
         expect(h.events).toEqual([
+            { kind: "registerLog", channel: "extensions.ts", label: "TS (Diode)" },
             { kind: "append", channel: "extensions.ts", label: "TS (Diode)", level: "warn", value: "slow tsserver" },
             { kind: "show", channel: "extensions.ts", label: "TS (Diode)" },
             { kind: "write", channel: "extensions.b", label: "Build", languageId: "Log", value: "Compiling" },
@@ -83,6 +86,10 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
 
     it("malformed envelopes are ignored; no crash without a sink", async () => {
         const h = makeHost(true);
+        h.peer.notify("output.registerLog", null);
+        h.peer.notify("output.registerLog", { channel: "", label: "x" });
+        h.peer.notify("output.registerLog", { channel: "c" });
+        h.peer.notify("output.registerLog", { channel: "c", label: "" });
         h.peer.notify("output.append", null);
         h.peer.notify("output.append", { channel: "", label: "x", level: "info", value: "v" });
         h.peer.notify("output.append", { channel: "c", label: "", level: "info", value: "v" });
@@ -101,6 +108,7 @@ describe("ExtensionHost — output channel sink (output.*, in-process)", () => {
         expect(h.events).toEqual([]);
 
         const silent = makeHost(false);
+        silent.peer.notify("output.registerLog", { channel: "c", label: "x" });
         silent.peer.notify("output.append", { channel: "c", label: "x", level: "info", value: "v" });
         silent.peer.notify("output.write", { channel: "c", label: "x", languageId: "Log", value: "v" });
         silent.peer.notify("output.show", { channel: "c", label: "x" });

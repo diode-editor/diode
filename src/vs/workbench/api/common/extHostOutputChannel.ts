@@ -2,22 +2,10 @@ import type * as vscode from "vscode";
 
 import { formatLogLine } from "../../../platform/log/common/logLineFormat.ts";
 
+import type { ExtHostLogLevels } from "./extHostLogLevels.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { EventEmitter, LogLevel } from "./vscodeTypes.ts";
 import type { WireOutputLevel } from "./wireTypes.ts";
-
-/** The window log level as `env` sees it: channels follow it (upstream `logService.getLevel()`). */
-export interface IWindowLogLevel {
-    readonly level: LogLevel;
-    /** Fires after {@link level} already answers the new value; a repeat of the same level does not fire. */
-    readonly onDidChange: vscode.Event<LogLevel>;
-}
-
-/** A window that never leaves Info: namespaces built without `env` (tests, `vscode.window` alone). */
-export const fixedInfoLogLevel: IWindowLogLevel = {
-    level: LogLevel.Info,
-    onDidChange: new EventEmitter<LogLevel>().event,
-};
 
 const UNKNOWN_ERROR = "An unknown error occurred. Please consult the log for more details.";
 
@@ -66,7 +54,7 @@ export interface IOutputChannelOptions {
     readonly isLog: boolean;
     /** A plain channel's `createOutputChannel(name, languageId)`. */
     readonly languageId?: string;
-    readonly windowLogLevel: IWindowLogLevel;
+    readonly logLevels: ExtHostLogLevels;
 }
 
 /** Upstream `OUTPUT_MODE_ID`: the grammar-less language of a plain channel created without a `languageId`. */
@@ -79,10 +67,11 @@ export function createLogOutputChannel({
     name,
     isLog,
     languageId = PLAIN_LANGUAGE_ID,
-    windowLogLevel,
+    logLevels,
 }: IOutputChannelOptions): vscode.LogOutputChannel {
-    const canLog = (level: ChannelLevel): boolean =>
-        windowLogLevel.level !== LogLevel.Off && level >= windowLogLevel.level;
+    // Only a log channel can have a level of its own.
+    const getLevel = (): LogLevel => (isLog ? logLevels.getChannelLevel(id) : logLevels.getWindowLevel());
+    const canLog = (level: ChannelLevel): boolean => getLevel() !== LogLevel.Off && level >= getLevel();
     // A plain channel has no levelled lines on the wire: its `info(...)` is text in log format among the raw text.
     const write = (value: string): void => {
         rpc.notify("output.write", { channel: id, label: name, languageId, value });
@@ -106,13 +95,18 @@ export function createLogOutputChannel({
         rpc.notify("output.clear", { channel: id });
     };
     const onDidChangeLogLevel = new EventEmitter<LogLevel>();
-    const levelListener = windowLogLevel.onDidChange((level) => {
+    let lastLevel = getLevel();
+    const levelListener = logLevels.onDidChange(() => {
+        const level = getLevel();
+        if (level === lastLevel) return;
+        lastLevel = level;
         onDidChangeLogLevel.fire(level);
     });
+    if (isLog) rpc.notify("output.registerLog", { channel: id, label: name });
     return {
         name,
         get logLevel(): vscode.LogLevel {
-            return windowLogLevel.level;
+            return getLevel();
         },
         onDidChangeLogLevel: onDidChangeLogLevel.event,
         trace: entry(LogLevel.Trace, true),

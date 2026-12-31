@@ -28,6 +28,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock ruff.vsix language
             activateEvents: [],
             languageStatusSink: new ExtensionLanguageStatusAdapter(service),
             outputSink: {
+                registerLog: () => undefined,
                 append: () => undefined,
                 write: () => undefined,
                 show: (_channel, label) => shown.push(label),

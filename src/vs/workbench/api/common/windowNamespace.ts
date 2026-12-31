@@ -9,7 +9,8 @@ import { type IRange, rangesEqual } from "../../../editor/common/core/iRange.ts"
 import { implementsApi } from "./apiSurface.ts";
 import { createFileDecorations } from "./extHostDecorations.ts";
 import type { ExtHostTextDocument } from "./extHostDocuments.ts";
-import { createLogOutputChannel, fixedInfoLogLevel, type IWindowLogLevel } from "./extHostOutputChannel.ts";
+import { ExtHostLogLevels } from "./extHostLogLevels.ts";
+import { createLogOutputChannel } from "./extHostOutputChannel.ts";
 import { createProgressApi } from "./extHostProgress.ts";
 import { snippetRanges } from "./extHostSnippetInsert.ts";
 import { applyTextEditorEdit } from "./extHostTextEditorEdit.ts";
@@ -127,7 +128,7 @@ export function createWindowNamespace(
     }),
     asRelativePath?: AsRelativePath,
     getWorkspaceFolders: () => readonly vscode.WorkspaceFolder[] | undefined = () => undefined,
-    windowLogLevel: IWindowLogLevel = fixedInfoLogLevel,
+    logLevels = new ExtHostLogLevels(),
 ): typeof vscode.window {
     const { rpc, registry, owner } = ctx;
 
@@ -1031,7 +1032,7 @@ export function createWindowNamespace(
                 isLog,
                 // Stryker disable next-line ConditionalExpression: `true` gives a `{ log: true }` channel its options object as the language, which such a channel never sends, so the mutant is equivalent
                 ...(typeof languageIdOrOptions === "string" ? { languageId: languageIdOrOptions } : {}),
-                windowLogLevel,
+                logLevels,
             });
         },
 

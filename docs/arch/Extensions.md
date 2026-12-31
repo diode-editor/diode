@@ -1272,7 +1272,9 @@
   - **с `{ log: true }`** — notify `output.append` с уровнем → опция `ExtensionHost.outputSink` →
     `ExtensionOutputAdapter` → логгер `ILogService` → история `RingBufferSink`; панель показывает
     `время [уровень] текст` (`formatOutputLine`, грамматика `log`). `append`/`appendLine`/`replace` — строка
-    `info`, каждый вызов своей строкой, и фильтруются уровнем окна;
+    `info`, каждый вызов своей строкой, и фильтруются уровнем канала. О создании канала сразу говорит notify
+    `output.registerLog` (эталон `$createLogger`): канал виден в селекторе Output и в «Set Log Level...» до
+    первой строки, иначе каналу, пишущему только trace, нельзя было бы включить Trace;
   - **обычный** (`createOutputChannel(name)` или `(name, languageId)`) — notify `output.write`: текст как
     записан, без времени и уровня, `append` не добавляет `\n`, `appendLine(x)` = `append(x + "\n")`, уровнем не
     фильтруется (эталонный логгер `'always'`, `donotUseFormatters`). Адаптер кладёт его в текстовое хранилище
@@ -1282,7 +1284,7 @@
     Вызванные на нём `trace`…`error` (diode их оставляет) subprocess форматирует сам (`formatLogLine`) и шлёт
     тем же `output.write`, чтобы порядок с сырым текстом не разъехался.
 
-  Общее: ленивая регистрация канала `extensions.<id расширения>.<slug(name)>` в `OutputChannelRegistry` на
+  Общее: канал `extensions.<id расширения>.<slug(name)>` в `OutputChannelRegistry`, обычный регистрируется лениво, на
   первой строке или `show` (канал принадлежит расширению, как в эталоне, и не сталкивается с логгерами хоста
   вроде `extensions.host`; без владельца — `extensions.<slug(name)>`; у канала с `{ log: true }` id с суффиксом
   `.log`, как эталонное `<расширение>.<имя>.log`, — обычный канал того же имени остаётся отдельным каналом, и его
@@ -1291,8 +1293,8 @@
   (без него — эталонный `Log` без грамматики), он попадает в дескриптор канала, и вид Output при переключении
   на канал берёт этот язык (`OutputService.getLanguageId`; у каналов окна и `{ log: true }` — `log`). Строку
   `trace`…`error` subprocess форматирует по эталонному `format` (аргументы, JSON, стек `Error`); уровень
-  канала — уровень окна (`env.logLevel`, его отдаёт фабрике `vscodeNamespace.ts`), строки ниже него по RPC
-  не уходят. `clear` — notify `output.clear`: адаптер чистит историю и текст канала
+  лог-канала — собственный, без него — уровень окна (`env.logLevel`; оба держит `ExtHostLogLevels`, см.
+  [Common.md](Common.md#commonlogging)), строки ниже него по RPC не уходят. `clear` — notify `output.clear`: адаптер чистит историю и текст канала
   (`OutputService.clearChannel`, только канал, созданный этим адаптером, — каналы окна расширению не
   принадлежат), панель перерисовывает активный канал по `onDidClearActiveChannel`. `replace(value)` — тот же
   `clear`, затем `append(value)`. `hide` — notify `output.hide`: адаптер закрывает вид Output, только если он

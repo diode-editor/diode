@@ -1,4 +1,5 @@
 import type { CommandAction } from "../../../../platform/actions/common/commandAction.ts";
+import type { ILogChannelDescriptor, ILogService } from "../../../../platform/log/common/iLogService.ts";
 import { ILogServiceDIToken } from "../../../../platform/log/common/iLogServiceDIToken.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "../../../../platform/log/common/logLevel.ts";
 import { ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
@@ -15,9 +16,36 @@ const LEVELS: readonly (readonly [LogLevel, string])[] = [
     [LogLevel.Off, "Off"],
 ];
 
+type LevelItem = QuickPickItem & { readonly level: LogLevel };
+type ChannelItem = QuickPickItem & { readonly channel: string };
+
+/** Upstream `getLogLevelEntries`. */
+function levelItems(current: LogLevel, checkIcon: string): LevelItem[] {
+    return LEVELS.map(([level, label]) => ({
+        level,
+        label: level === current ? `${checkIcon} ${label}` : label,
+        ...(level === DEFAULT_WINDOW_LOG_LEVEL ? { description: "Default" } : {}),
+    }));
+}
+
+/** The channels by label, each with its level where that is not the window's. */
+function channelItems(logService: ILogService, channels: readonly ILogChannelDescriptor[]): ChannelItem[] {
+    return channels
+        .map(({ id, label }) => {
+            const level = logService.getLevel(id);
+            const description = LEVELS.find(([value]) => value === level && value !== logService.getWindowLevel())?.[1];
+            return { channel: id, label, description };
+        })
+        .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+function section<T extends QuickPickItem>(separatorLabel: string, items: readonly T[]): T[] {
+    return items.map((item, index) => (index === 0 ? { ...item, separatorLabel } : item));
+}
+
 /**
- * Upstream `SetLogLevelAction` with only the "All" section: the level of every channel at once, as `--log <level>`,
- * and of `env.logLevel` in every extension host. Per-channel sections and "Set as Default Log Level" are not here.
+ * Upstream `SetLogLevelAction`: the window level ("All", as `--log <level>`), or the level of one channel in a second
+ * list (as `--log <channel>:<level>`). "Set as Default Log Level" is not here.
  */
 export const setLogLevelAction: CommandAction = {
     id: "workbench.action.setLogLevel",
@@ -25,17 +53,43 @@ export const setLogLevelAction: CommandAction = {
     shortTitle: "Set Log Level...",
     async run(accessor) {
         const logService = accessor.get(ILogServiceDIToken);
-        const icons = accessor.get(ProductIconServiceDIToken);
-        const current = logService.getWindowLevel();
-        const items: QuickPickItem[] = LEVELS.map(([level, label], index) => ({
-            label: level === current ? `${icons.codicon("check")} ${label}` : label,
-            ...(level === DEFAULT_WINDOW_LOG_LEVEL ? { description: "Default" } : {}),
-            // The separator label goes on its group's first row.
-            ...(index === 0 ? { hint: "All" } : {}),
-        }));
-        const picked = await accessor.get(QuickInputServiceDIToken).quickPick({ placeholder: "Set Log Level", items });
-        if (picked === undefined) return;
-        logService.setLevel("*", LEVELS[items.indexOf(picked)][0]);
+        const quickInput = accessor.get(QuickInputServiceDIToken);
+        const checkIcon = accessor.get(ProductIconServiceDIToken).codicon("check");
+        const channels = logService.getRegisteredChannels();
+        const items: (LevelItem | ChannelItem)[] = [
+            ...section("All", levelItems(logService.getWindowLevel(), checkIcon)),
+            ...section(
+                "Extension Logs",
+                channelItems(
+                    logService,
+                    channels.filter((c) => c.isExtension),
+                ),
+            ),
+            ...section(
+                "Logs",
+                channelItems(
+                    logService,
+                    channels.filter((c) => !c.isExtension),
+                ),
+            ),
+        ];
+        const picked = await quickInput.quickPick({ placeholder: "Set Log Level", items });
+        const target = items.find((item) => item === picked);
+        if (target === undefined) return;
+        if ("level" in target) {
+            logService.setLevel("*", target.level);
+            return;
+        }
+        const current = logService.getLevel(target.channel);
+        const levels = levelItems(current, checkIcon);
+        const pickedLevel = await quickInput.quickPick({
+            // The leading space is upstream's.
+            placeholder: ` ${target.label}: Select log level`,
+            items: levels,
+            activeIndex: levels.findIndex((item) => item.level === current),
+        });
+        const level = levels.find((item) => item === pickedLevel)?.level;
+        if (level !== undefined) logService.setLevel(target.channel, level);
     },
 };
 
