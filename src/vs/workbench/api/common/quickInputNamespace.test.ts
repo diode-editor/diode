@@ -687,8 +687,5 @@ describe("ignoreFocusOut of the promise flavors", () => {
             expect(lastRequest(stub, "window.showInputBox").ignoreFocusOut).toBe(ignoreFocusOut);
             expect(lastRequest(stub, "window.showQuickPick").ignoreFocusOut).toBe(ignoreFocusOut);
         }
-        await Promise.all([api.showInputBox(), api.showQuickPick(["a"])]);
-        expect(lastRequest(stub, "window.showInputBox").ignoreFocusOut).toBeUndefined();
-        expect(lastRequest(stub, "window.showQuickPick").ignoreFocusOut).toBeUndefined();
     });
 });

@@ -120,12 +120,10 @@ describe("Workbench — a quick input that loses the focus", () => {
     it("while the picker has the focus, a workbench shortcut does not act behind it", async () => {
         await start();
         ask({ ignoreFocusOut: true });
-        h.testApp.sendKey("Ctrl+N");
-        await flushMicrotasks();
+        await press("Ctrl+N");
         expect(text()).toContain("first");
         await clickEditor();
-        h.testApp.sendKey("Ctrl+N");
-        await flushMicrotasks();
+        await press("Ctrl+N");
         expect(text()).toBe("");
     });
 
@@ -133,8 +131,7 @@ describe("Workbench — a quick input that loses the focus", () => {
         await start();
         const { answer } = ask({ ignoreFocusOut: true });
         await clickEditor();
-        h.testApp.sendKey("Ctrl+P");
-        await flushMicrotasks();
+        await press("Ctrl+P");
         expect(answer()).toBeUndefined();
         expect(screen()).not.toContain(PROMPT);
         expect(h.testApp.querySelector("#quickInput")!.hidden).toBe(false);
@@ -162,13 +159,11 @@ describe("Workbench — a quick input that loses the focus", () => {
 
         h.commands.execute("workbench.action.quickOpen");
         await clickEditor();
-        h.testApp.sendKey("F1");
-        await flushMicrotasks();
+        await press("F1");
         expect(h.testApp.querySelector("#quickInput")!.inspectState()).toMatchObject({ query: ">" });
 
         await clickEditor();
-        h.testApp.sendKey("F1");
-        await press("z");
+        await press("F1", "z");
         expect(h.testApp.querySelector("#quickInput")!.inspectState()).toMatchObject({ query: ">z" });
     });
 });

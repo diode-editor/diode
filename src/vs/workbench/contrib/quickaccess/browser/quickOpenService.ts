@@ -56,7 +56,7 @@ export class QuickOpenService extends Disposable implements IContextKeyContribut
 
     public show(prefix = "", options: IQuickOpenShowOptions = {}): void {
         // Upstream: another mode replaces the picker. It may be open without the focus (`closeOnFocusLost: false`).
-        if (this.isOpen() && this.quickAccess.getProvider(prefix).provider === this.currentProvider) {
+        if (this.quickAccess.getProvider(prefix).provider === this.currentProvider) {
             this.view.focus();
             return;
         }

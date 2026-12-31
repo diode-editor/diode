@@ -1,7 +1,7 @@
-import { BoxConstraints, Point, Size } from "@tuidom/core/common/geometryPromitives";
-import { TUIElement } from "@tuidom/core/dom/tuiElement";
-import { BodyElement } from "@tuidom/elements/body/bodyElement";
+import { Point, Size } from "@tuidom/core/common/geometryPromitives";
+import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { InputElement } from "@tuidom/elements/inputbox/inputElement";
+import { VStackElement } from "@tuidom/elements/layout/vStackElement";
 import { describe, expect, it, vi } from "vitest";
 
 import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
@@ -9,41 +9,23 @@ import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 
 import { QuickInputComponent } from "./quickInputComponent.ts";
 
-/** Two fields one above the other, as two parts of the window. */
-class TwoFieldsElement extends TUIElement {
-    public readonly first = new InputElement();
-    public readonly second = new InputElement();
-
-    public constructor() {
-        super();
-        this.appendChild(this.first);
-        this.appendChild(this.second);
-    }
-
-    protected override performLayout(constraints: BoxConstraints): Size {
-        const size = super.performLayout(constraints);
-        this.layoutChild(this.first, 0, 18, BoxConstraints.tight(new Size(40, 3)));
-        this.layoutChild(this.second, 0, 21, BoxConstraints.tight(new Size(40, 3)));
-        return size;
-    }
-}
-
 function setup() {
-    const fields = new TwoFieldsElement();
+    const fields = new VStackElement();
+    const [first, second] = [new InputElement(), new InputElement()];
+    for (const field of [first, second]) fields.addChild(field, { width: 40, height: 3 });
     const testApp = TestApp.createWithContent(fields, new Size(80, 24));
     const host = testApp.root;
     const component = new QuickInputComponent();
     component.attachHost(host);
     const returnFocus = vi.fn();
     component.returnFocus = returnFocus;
-    const { first, second } = fields;
     first.focus();
     const open = (): void => {
         component.view.ignoreFocusOut = true;
         component.show();
         testApp.render();
     };
-    const active = (): TUIElement | null => host.focusManager!.activeElement;
+    const active = (): TUIElement | null => testApp.focusedElement;
     return { component, testApp, host, fields, first, second, open, active, returnFocus };
 }
 

@@ -78,13 +78,7 @@ describe("QuickInputExtensionAdapter: ignoreFocusOut", () => {
         },
     );
 
-    it("[api:QuickInput.ignoreFocusOut] untouched: a click outside closes, as upstream", async () => {
-        const { adapter, emit, survivesClick } = setup();
-        adapter.updateQuickPick({ handle: 1, title: "Pick me", visible: true }, emit);
-        expect(await survivesClick()).toBe(false);
-    });
-
-    it("does not leak into the next show", async () => {
+    it("[api:QuickInput.ignoreFocusOut] untouched, it does not leak from the previous show: a click outside closes", async () => {
         const { adapter, emit, survivesClick } = setup();
         adapter.updateQuickPick({ handle: 1, title: "Pick me", ignoreFocusOut: true, visible: true }, emit);
         adapter.updateQuickPick({ handle: 2, title: "Pick me", visible: true }, emit);

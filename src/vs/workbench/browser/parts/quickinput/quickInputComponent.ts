@@ -104,10 +104,11 @@ export class QuickInputComponent extends Component {
 
     /** A focus moved elsewhere stays there. */
     private restoreFocus(): void {
-        const focusManager = this.host?.focusManager;
-        const active = focusManager?.activeElement ?? null;
-        if (active !== null && !this.contains(active)) return;
         const previous = this.previousFocus;
+        // Not kept while closed: it would hold a closed editor with its document.
+        this.previousFocus = null;
+        const active = this.host?.focusManager?.activeElement ?? null;
+        if (active !== null && !this.contains(active)) return;
         // Closed or hidden while the picker stayed open.
         if (previous?.getRoot() !== this.host || previous.getAncestorPath().some(({ hidden }) => hidden)) {
             this.returnFocus();
