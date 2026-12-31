@@ -2,6 +2,7 @@ import { Point } from "@tuidom/core/common/geometryPromitives";
 import type { OverlaySessionHandle } from "@tuidom/core/dom/overlayLayer";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { BodyElement } from "@tuidom/elements/body/bodyElement";
+import { MenuBarElement } from "@tuidom/elements/menu/menuBarElement";
 
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { Component } from "../../component.ts";
@@ -63,8 +64,11 @@ export class QuickInputComponent extends Component {
         });
         this.view.addEventListener("focus", (event) => {
             const from = event.relatedTarget;
-            // A menu or a dialog over the picker only borrows the focus.
-            if (from !== null && !from.getAncestorPath().includes(host.overlayLayer)) this.previousFocus = from;
+            // Tab can leave a picker that a click would close; the user has not gone to work elsewhere.
+            if (from === null || !this.staysOpen()) return;
+            // The menu bar, a menu or a dialog over the picker only borrows the focus.
+            if (from instanceof MenuBarElement || from.getAncestorPath().includes(host.overlayLayer)) return;
+            this.previousFocus = from;
         });
     }
 

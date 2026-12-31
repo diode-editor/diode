@@ -58,6 +58,16 @@ describe("QuickInputComponent — focus", () => {
         expect(returnFocus).not.toHaveBeenCalled();
     });
 
+    it("a picker that a click closes gives the focus back to what had it on open", () => {
+        const { component, first, second, open, active } = setup();
+        open();
+        component.view.ignoreFocusOut = false;
+        second.focus();
+        component.view.focus();
+        component.hide();
+        expect(active()).toBe(first);
+    });
+
     it("closing leaves a focus moved elsewhere alone", () => {
         const { component, second, open, active, returnFocus } = setup();
         open();
