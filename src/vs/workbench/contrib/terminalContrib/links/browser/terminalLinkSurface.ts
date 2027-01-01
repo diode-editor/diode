@@ -215,14 +215,16 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
 
     private updateHover(pointer: IViewportCell, withTooltip: boolean): void {
         // The rejection path is for a bug, not for I/O: `linkAt` reports a provider failure itself.
-        void this.linkAt(pointer.col, pointer.row).then((link) => {
-            if (link === null) return;
-            this.setHover(link);
-            if (link === undefined) return;
-            const buffer = assertReturnsDefined(this.session.buffer);
-            this.context = { link, viewportY: buffer.viewportY, line: linkLineText(buffer, link) };
-            if (withTooltip) this.tooltip.pointerMoved(link, pointer, buffer.viewportY);
-        }, onUnexpectedError);
+        void this.linkAt(pointer.col, pointer.row)
+            .then((link) => {
+                if (link === null) return;
+                this.setHover(link);
+                if (link === undefined) return;
+                const buffer = assertReturnsDefined(this.session.buffer);
+                this.context = { link, viewportY: buffer.viewportY, line: linkLineText(buffer, link) };
+                if (withTooltip) this.tooltip.pointerMoved(link, pointer, buffer.viewportY);
+            })
+            .catch(onUnexpectedError);
     }
 
     /** Not superseded by later pointer moves: a click is never dropped. */
