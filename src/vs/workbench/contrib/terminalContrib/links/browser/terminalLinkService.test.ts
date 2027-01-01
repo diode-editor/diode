@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createManagedHover } from "../../../../../../TestUtils/managedHover.ts";
 import { emulatorWith, type FakeDisk, fakeFileService } from "../../../../../../TestUtils/terminalLinks.ts";
 import { createTestConfigurationService } from "../../../../../../TestUtils/testConfigurationService.ts";
 import type { IEnvironmentService } from "../../../../../platform/environment/common/environment.ts";
@@ -46,6 +47,7 @@ describe("TerminalLinkService", () => {
             { userHome: "/home/user" } as IEnvironmentService,
             opener,
             new TerminalLinkProviderService(),
+            createManagedHover(),
         );
     }
 

@@ -8,6 +8,8 @@ import { IFileServiceDIToken } from "../../../../../platform/files/common/files.
 import { token } from "../../../../../platform/instantiation/common/diContainer.ts";
 import type { IWorkspaceContextService } from "../../../../../platform/workspace/common/iWorkspaceContextService.ts";
 import { IWorkspaceContextServiceDIToken } from "../../../../../platform/workspace/common/iWorkspaceContextServiceDIToken.ts";
+import type { ManagedHoverService } from "../../../../services/hover/browser/managedHoverService.ts";
+import { ManagedHoverServiceDIToken } from "../../../../services/hover/browser/managedHoverService.ts";
 import type { ITerminalInstance } from "../../../terminal/browser/terminalService.ts";
 import type {
     ITerminalDecoratedSurface,
@@ -42,6 +44,7 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
         IEnvironmentServiceDIToken,
         TerminalLinkOpenerDIToken,
         TerminalLinkProviderServiceDIToken,
+        ManagedHoverServiceDIToken,
     ] as const;
 
     /** Per instance: the setting at creation and the resolver whose cache survives moving the terminal. */
@@ -56,6 +59,7 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
         private readonly environment: IEnvironmentService,
         private readonly opener: TerminalLinkOpener,
         private readonly linkProviders: TerminalLinkProviderService,
+        private readonly hover: ManagedHoverService,
     ) {}
 
     public decorate(instance: ITerminalInstance, inner: ITerminalDecoratedSurface): ITerminalSurfaceDecoration {
@@ -71,20 +75,18 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
                 return [...extensionLinks, ...localLinks];
             },
         };
-        const surface = new TerminalLinkSurface(inner, source, (link) => this.open(link));
+        const surface = new TerminalLinkSurface(inner, source, (link) => this.open(link), this.hover);
         this.surfaces.set(instance, surface);
         return {
             surface,
             attach: (widget) => {
+                surface.attach(widget);
+                // No mouse event comes when the terminal goes away from under a resting pointer.
+                widget.onDidHide(() => {
+                    surface.dropHover();
+                });
                 widget.addEventListener("mouseleave", () => {
                     surface.pointerLeft();
-                });
-                widget.addEventListener("keydown", (event) => {
-                    if (event.key === "Control") surface.setModifier(true);
-                    else surface.clearHover();
-                });
-                widget.addEventListener("keyup", (event) => {
-                    if (event.key === "Control") surface.setModifier(false);
                 });
             },
         };

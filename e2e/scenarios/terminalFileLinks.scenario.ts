@@ -10,7 +10,7 @@ const LINK = "src/vs/base/common/platform.ts:3:2";
 
 export default defineScenario({
     name: "terminal-file-links",
-    title: "Integrated terminal: Ctrl+hover underlines a file path, Ctrl+click opens it at line:col",
+    title: "Integrated terminal: a hover underlines a file path and says what Ctrl+click does, Ctrl+click opens it at line:col",
     open: [repoRoot],
     cols: 120,
     rows: 32,
@@ -39,8 +39,8 @@ export default defineScenario({
         const at = findTextCell(printed, LINK);
         if (at === null) throw new Error("the link is not on screen");
 
-        // Ctrl+hover: exactly the link's cells get underlined.
-        await editor.sendMouse({ action: "move", x: at.x + 4, y: at.y, ctrlKey: true });
+        // A hover without Ctrl: exactly the link's cells get underlined.
+        await editor.sendMouse({ action: "move", x: at.x + 4, y: at.y });
         const deadline = Date.now() + 10_000;
         for (;;) {
             const frame = await editor.captureFrame();
@@ -53,7 +53,9 @@ export default defineScenario({
             if (Date.now() > deadline) throw new Error("the link under the pointer is not underlined");
             await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        await editor.capture("ctrl-hover");
+        // The mouse rests: the popup says what the click does.
+        await editor.waitForText((t) => t.includes("Open file in editor (ctrl + click)"));
+        await editor.capture("hover");
 
         // Ctrl+click: the file opens in a tab with the cursor on 3:2.
         await editor.click(at.x + 4, at.y, { ctrlKey: true });

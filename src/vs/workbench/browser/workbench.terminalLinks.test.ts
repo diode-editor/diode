@@ -72,13 +72,11 @@ describe("Workbench — terminal file links", () => {
         return widget();
     }
 
-    it("Ctrl+hover underlines exactly the link in the frame; Ctrl+click opens the file at line:col", async () => {
+    it("a hover underlines exactly the link in the frame; Ctrl+click opens the file at line:col", async () => {
         boot();
         const view = await panelTerminalWith("src/a.ts:3:2 is here\r\n");
         expect(underlined(view, 0)).toBe("");
 
-        mouse(view, 4, 0, "move", { ctrlKey: false });
-        expect(underlined(view, 0)).toBe("");
         mouse(view, 4, 0, "move");
         await vi.waitFor(() => {
             expect(underlined(view, 0)).toBe("____________");
@@ -133,43 +131,17 @@ describe("Workbench — terminal file links", () => {
         expect(h.container.get(ExplorerServiceDIToken).getSelectedPaths()).toEqual([]);
     });
 
-    // Kitty protocol: Control alone is a key with press (event type 1) and release (3) events.
-    const CONTROL_PRESS = "\x1b[57442;5u";
-    const CONTROL_RELEASE = "\x1b[57442;1:3u";
-
-    function rawKey(sequence: string): void {
-        h.testApp.backend.sendRaw(sequence);
-        h.testApp.backend.flushInput();
-    }
-
-    it("Ctrl alone under a resting pointer underlines; its release, another key or leaving the widget clear it", async () => {
+    it("a key keeps the underline, leaving the widget clears it", async () => {
         boot();
         const view = await panelTerminalWith("src/a.ts:3:2 is here\r\n");
-        mouse(view, 4, 0, "move", { ctrlKey: false });
-        const hover = async (): Promise<void> => {
-            rawKey(CONTROL_PRESS);
-            await vi.waitFor(() => {
-                expect(underlined(view, 0)).toBe("____________");
-            });
-        };
-        await hover();
-        rawKey(CONTROL_RELEASE);
-        expect(underlined(view, 0)).toBe("");
-
-        await hover();
+        mouse(view, 4, 0, "move");
+        await vi.waitFor(() => {
+            expect(underlined(view, 0)).toBe("____________");
+        });
         h.testApp.sendKey("a");
-        expect(underlined(view, 0)).toBe("");
-
-        await hover();
+        expect(underlined(view, 0)).toBe("____________");
         mouse(view, 4, -3, "move");
         expect(underlined(view, 0)).toBe("");
-
-        // Another key let go while Ctrl stays held keeps the underline.
-        mouse(view, 4, 0, "move", { ctrlKey: false });
-        await hover();
-        rawKey("\x1b[97;5:3u");
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        expect(underlined(view, 0)).toBe("____________");
     });
 
     it("relative paths resolve against the shell's cwd, else the cwd the terminal started in", async () => {

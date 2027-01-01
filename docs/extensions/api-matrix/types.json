@@ -5171,8 +5171,7 @@
       "class": "ok"
     },
     "TerminalLink.tooltip": {
-      "class": "A",
-      "note": "carried, not drawn"
+      "class": "ok"
     },
     "TerminalLinkContext.line": {
       "class": "ok"

@@ -7,9 +7,14 @@ import { expect } from "vitest";
 import { OperatingSystem } from "../vs/base/common/platform.ts";
 import type { Uri } from "../vs/base/common/uri.ts";
 import type { IFileService, IFileStat } from "../vs/platform/files/common/files.ts";
+import type { HostRpc, SubprocessRpc } from "../vs/workbench/api/common/extHostProtocol.ts";
+import { createInProcessChannelPair } from "../vs/workbench/api/common/inProcessChannelPair.ts";
+import { RpcEndpoint } from "../vs/workbench/api/common/rpcEndpoint.ts";
+import { createTerminalNamespace } from "../vs/workbench/api/common/terminalNamespace.ts";
 import { ExtensionPtySession } from "../vs/workbench/contrib/terminal/node/extensionPtySession.ts";
 import { TerminalLinkProvider } from "../vs/workbench/contrib/terminalContrib/links/common/terminalLinkProvider.ts";
 import { TerminalLinkResolver } from "../vs/workbench/contrib/terminalContrib/links/common/terminalLinkResolver.ts";
+import type { TerminalCustomer } from "../vs/workbench/services/extensions/node/customers/terminalCustomer.ts";
 
 import type { IAppHarness } from "./AppTestHarness.ts";
 
@@ -72,10 +77,19 @@ export function feed(session: ExtensionPtySession, output: string): Promise<void
     });
 }
 
+/** A subprocess on the customer: the extensions' terminal API over the real RPC. */
+export function spawnTerminalExtensions(customer: TerminalCustomer) {
+    const [a, b] = createInProcessChannelPair();
+    const hostRpc = new RpcEndpoint(a) as unknown as HostRpc;
+    const ns = createTerminalNamespace(new RpcEndpoint(b) as unknown as SubprocessRpc);
+    const attached = customer.attach({ rpc: hostRpc, logger: undefined });
+    return { hostRpc, ns, attached };
+}
+
 export interface ITerminalWidgetDriver {
     /** The last terminal widget on screen, after a render. */
     widget(): TerminalViewElement;
-    /** A pointer event at a widget cell; Ctrl is held unless told otherwise. */
+    /** A pointer event at a widget cell; Ctrl is held for all but the moves unless told otherwise. */
     mouse(
         view: TerminalViewElement,
         x: number,
@@ -90,7 +104,8 @@ export interface ITerminalWidgetDriver {
 
 /** The mouse and the frame of the app's terminal widgets, as the person sees them. */
 export function terminalWidgetDriver(h: IAppHarness): ITerminalWidgetDriver {
-    const mouse: ITerminalWidgetDriver["mouse"] = (view, x, y, action, { ctrlKey = true, button = "none" } = {}) => {
+    const mouse: ITerminalWidgetDriver["mouse"] = (view, x, y, action, options = {}) => {
+        const { ctrlKey = action !== "move", button = "none" } = options;
         const origin = view.globalPosition;
         h.testApp.backend.simulateMouse({
             kind: "mouse",
@@ -107,7 +122,7 @@ export function terminalWidgetDriver(h: IAppHarness): ITerminalWidgetDriver {
     return {
         widget: () => {
             h.testApp.render();
-            const found = h.testApp.querySelectorAll("TerminalViewElement").at(-1);
+            const found = h.testApp.querySelectorAll("TerminalWidgetElement").at(-1);
             expect(found).toBeInstanceOf(TerminalViewElement);
             return found as TerminalViewElement;
         },
