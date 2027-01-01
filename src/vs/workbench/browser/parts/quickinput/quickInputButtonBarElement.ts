@@ -52,10 +52,9 @@ export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInp
         const { y } = this.globalPosition;
         if (point.y !== y || point.x < left) return undefined;
         let x = left;
-        for (const [label, labelWidth] of this.fittingWidths(width)) {
-            const button = this.buttons.get(label);
-            if (button !== undefined && point.x < x + labelWidth) return { button, x, y };
-            x += labelWidth;
+        for (const [, buttonWidth, button] of this.fittingWidths(width)) {
+            if (point.x < x + buttonWidth) return { button, x, y };
+            x += buttonWidth;
         }
         return undefined;
     }
@@ -76,13 +75,13 @@ export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInp
     }
 
     /** Zero for a button that does not fit. */
-    private fittingWidths(available: number): [TUIElement, number][] {
+    private fittingWidths(available: number): [TUIElement, number, T][] {
         let left = available;
-        return ([...this.buttons.keys()] as TextLabelElement[]).map((label) => {
+        return ([...this.buttons] as [TextLabelElement, T][]).map(([label, button]) => {
             const width = label.getMaxIntrinsicWidth(1);
-            if (width > left) return [label, 0];
+            if (width > left) return [label, 0, button];
             left -= width;
-            return [label, width];
+            return [label, width, button];
         });
     }
 

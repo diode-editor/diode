@@ -61,7 +61,6 @@ export class QuickPickElement extends TUIElement {
         return this.frame.backVisible;
     }
     public set backVisible(value: boolean) {
-        if (value !== this.backVisible) this.resetButtonHover();
         this.frame.setBackVisible(value);
     }
     /** In the order of the owner's array within each location, as upstream. */
