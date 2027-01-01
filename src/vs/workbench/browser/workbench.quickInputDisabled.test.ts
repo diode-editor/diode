@@ -62,7 +62,9 @@ describe("Workbench — a disabled quick input", () => {
     });
 
     it("the user's own key for closeQuickOpen closes it", async () => {
-        h.container.get(KeybindingRegistryDIToken).register(parseKeybinding("ctrl+g"), "workbench.action.closeQuickOpen");
+        h.container
+            .get(KeybindingRegistryDIToken)
+            .register(parseKeybinding("ctrl+g"), "workbench.action.closeQuickOpen");
         pick.update({ enabled: false });
         await press("Ctrl+G");
         expect(pick.visible).toBe(false);
