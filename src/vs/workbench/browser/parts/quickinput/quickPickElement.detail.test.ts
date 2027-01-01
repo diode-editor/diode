@@ -136,6 +136,16 @@ describe("QuickPickElement — detail", () => {
         expect(missed.getFgAt(new Point(2, 5))).toBe(plain.getFgAt(new Point(2, 5)));
     });
 
+    it("detailQuery is text, not a pattern", () => {
+        const items = [{ label: "a" }, { label: "b", detail: "axb a.b" }];
+        const plain = render(makePicker(items));
+        const matched = render(makePicker(items, { detailQuery: "a.b" }));
+        const changed = [2, 3, 4, 5, 6, 7, 8].filter(
+            (x) => plain.getFgAt(new Point(x, 5)) !== matched.getFgAt(new Point(x, 5)),
+        );
+        expect(changed).toEqual([6, 7, 8]);
+    });
+
     it("the picker stays ten lines tall: five two-line items", () => {
         const picker = makePicker(tall(8));
         expect(picker.getMinIntrinsicHeight(WIDTH)).toBe(14);
@@ -228,6 +238,33 @@ describe("QuickPickElement — detail", () => {
         picker.refreshItems(tall(12));
         expect(lines(app)).toEqual(before);
         expect(picker.selectedIndex).toBe(-1);
+    });
+
+    it("refreshItems leaves the list where the wheel put it, with the active row just below or above the view", () => {
+        const picker = makePicker(tall(12));
+        const app = mount(picker);
+        for (let i = 0; i < 5; i++) key(picker, "ArrowDown");
+        simulateMouse(app, "scroll-up", 5, FIRST_LINE_Y);
+        expect(lines(app)[0]).toBe("item-0");
+        picker.refreshItems(tall(12));
+        expect(lines(app)[0]).toBe("item-0");
+
+        picker.setActiveIndex(0);
+        simulateMouse(app, "scroll-down", 5, FIRST_LINE_Y);
+        const before = lines(app);
+        expect(before[0]).not.toBe("item-0");
+        picker.refreshItems(tall(12));
+        expect(lines(app)).toEqual(before);
+    });
+
+    it("refreshItems keeps an active row on the first line of the view in view when it moves up", () => {
+        const picker = makePicker(tall(12));
+        const app = mount(picker);
+        for (let i = 0; i < 11; i++) key(picker, "ArrowDown");
+        for (let i = 0; i < 4; i++) key(picker, "ArrowUp");
+        expect(lines(app)[0]).toBe("item-7");
+        picker.refreshItems(tall(11, 1));
+        expect(lines(app)[0]).toBe("item-7");
     });
 
     it("refreshItems follows the first item when another one comes before it", () => {

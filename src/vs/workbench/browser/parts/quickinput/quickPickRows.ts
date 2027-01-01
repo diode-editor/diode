@@ -7,6 +7,7 @@ import { PaddingContainerElement } from "@tuidom/elements/layout/paddingContaine
 import { VFlexElement, vflexFixed } from "@tuidom/elements/layout/vFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
+import { escapeRegExpCharacters } from "../../../../base/common/strings.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 
 import { CONTENT_PAD } from "./quickPickFrameElement.ts";
@@ -94,10 +95,10 @@ function buildDetailLine(detail: string, innerWidth: number, columns: IRowColumn
     const text = detail.replace(/\s/gu, " ");
     const shown = truncateEnd(text, innerWidth - left - CONTENT_PAD);
     const label = styled(shown, "descriptionForeground");
-    const needle = columns.detailQuery?.trim().toLowerCase();
-    if (needle !== undefined) {
-        const start = text.toLowerCase().indexOf(needle);
-        if (start >= 0) applyMatchHighlight(label, shown, [[start, start + needle.length]]);
+    if (columns.detailQuery !== undefined) {
+        // Not an offset in the lower-cased text: a letter can grow in lower case (`İ`).
+        const match = new RegExp(escapeRegExpCharacters(columns.detailQuery.trim()), "i").exec(text);
+        if (match !== null) applyMatchHighlight(label, shown, [[match.index, match.index + match[0].length]]);
     }
     return new PaddingContainerElement(label, { left, right: CONTENT_PAD });
 }

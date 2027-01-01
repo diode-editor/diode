@@ -218,13 +218,13 @@ export class QuickPickElement extends TUIElement {
      */
     public refreshItems(value: readonly QuickPickItem[]): void {
         const previous = this.itemsValue.at(this.selectedIndexValue);
+        let active = this.selectedIndexValue;
         this.itemsValue = value;
-        if (this.selectedIndexValue >= 0) {
+        if (active >= 0) {
             const same = previous === undefined ? -1 : value.findIndex((item) => sameItem(item, previous));
-            this.selectedIndexValue =
-                same >= 0 ? same : Math.max(0, Math.min(this.selectedIndexValue, value.length - 1));
+            active = same >= 0 ? same : Math.max(0, Math.min(active, value.length - 1));
         }
-        this.rebuildKeepingView();
+        this.rebuildKeepingView(active);
         // Stryker disable next-line CallExpression: rebuilding rows marks the list dirty, and `performLayout` starts with the same `syncStructure`, so the structure catches up before the frame
         this.syncStructure();
     }
@@ -441,15 +441,21 @@ export class QuickPickElement extends TUIElement {
         }
     }
 
-    /** Rows are immutable: without restoring scroll and cursor, a long list would jump on every `Space`. */
-    private rebuildKeepingView(): void {
-        const keepIndex = this.selectedIndexValue;
+    /**
+     * Rows are immutable: without restoring scroll and cursor, a long list would jump on every `Space`.
+     * An active row that was in view stays in view; one scrolled out of it by the wheel does not pull the list back.
+     */
+    private rebuildKeepingView(active = this.selectedIndexValue): void {
         const keepScroll = this.list.scrollTop;
+        const line = this.lineItems.indexOf(this.selectedIndexValue);
+        const scrolledAway = line >= 0 && (line < keepScroll || line >= keepScroll + this.visibleLineCount);
+        this.selectedIndexValue = active;
         this.rebuildRows();
         this.list.scrollTop = keepScroll;
         this.clearCursorIfNoActive();
         // Stryker disable next-line ObjectLiteral: a missing `notify` reads as `!undefined`, i.e. exactly like `notify: false`
-        this.moveCursorTo(keepIndex, { notify: false });
+        this.moveCursorTo(active, { notify: false });
+        if (scrolledAway) this.list.scrollTop = keepScroll;
     }
 
     private moveCursorTo(index: number, opts: { notify: boolean }): void {
