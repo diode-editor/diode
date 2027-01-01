@@ -447,13 +447,10 @@ export class CodeLensController extends Disposable {
         for (const { lens } of group) {
             if (lens.command === undefined) continue;
             const title = titleText(lens.command, this.options.nerdFont);
-            // An empty title is nothing to click: no action and no doubled separator.
+            // An empty title is nothing to point at: no action and no doubled separator.
             if (title === "") continue;
             if (text !== "") text += SEPARATOR;
-            // Upstream: a command without an id is a plain label.
-            if (lens.command.id !== "") {
-                actions.push({ start: text.length, end: text.length + title.length, command: lens.command });
-            }
+            actions.push({ start: text.length, end: text.length + title.length, command: lens.command });
             text += title;
         }
         return { line, text, actions };

@@ -240,7 +240,8 @@ undefined`), **текущий каталог не трогается вообщ�
 ## Наведённая подсказка
 
 `services/hover/browser/managedHoverService.ts` — аналог `IHoverService.setupManagedHover` эталона, одна
-всплывашка на окно. Потребители: пункты статус-бара, строки деревьев — Explorer и
+всплывашка на окно. Потребители: пункты статус-бара, команды code lens
+([Editor.md](../Editor.md#editorcontribcodelens-code-lens)), строки деревьев — Explorer и
 деревьев расширений — и [ссылки терминала](Terminal.md#подсказка-ссылки). Дерево подключает `TreeRowHover`
 (`workbench/browser/treeRowHover.ts`): он следит за строкой под мышью, а владельцу остаются содержимое строки и
 `hide`/`update`.

@@ -1,8 +1,9 @@
 "use strict";
 
 /**
- * Above each `function NAME`: `2 references` opens the references view with two locations, `Run` comes from
- * `resolveCodeLens` and appends a line with what its command received, so the frame shows the arguments are real objects.
+ * Above each `function NAME`: `2 references` opens the references view with two locations; `Run` comes from
+ * `resolveCodeLens`, has a tooltip and appends a line with what its command received, so the frame shows the
+ * arguments are real objects.
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -35,7 +36,12 @@ exports.activate = function activate(context) {
                     return lenses;
                 },
                 resolveCodeLens: function (lens) {
-                    lens.command = { title: "Run", command: "demoCodeLens.run", arguments: [lens.range.start] };
+                    lens.command = {
+                        title: "Run",
+                        command: "demoCodeLens.run",
+                        tooltip: "Run this test",
+                        arguments: [lens.range.start],
+                    };
                     return lens;
                 },
             },

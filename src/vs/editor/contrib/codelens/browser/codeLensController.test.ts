@@ -156,6 +156,14 @@ describe("CodeLensController", () => {
             expect(zones()[0].actions).toHaveLength(2);
         });
 
+        it("a command without an id has its place in the row too, for its tooltip", async () => {
+            const label = { id: "", title: "label", tooltip: "tip" };
+            providers.register("*", answering([lens(0, command("a"), 0), lens(0, label, 1)]));
+            const { zones, settle } = setup();
+            await settle();
+            expect(zones()[0].actions[1]).toEqual({ start: 4, end: 9, command: label });
+        });
+
         it("a title is one trimmed line", async () => {
             providers.register("*", answering([lens(0, command("  a\tb\nc\r  "))]));
             const { zones, settle } = setup();

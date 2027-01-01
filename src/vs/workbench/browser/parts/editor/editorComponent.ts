@@ -8,7 +8,7 @@ import { LatestRequest } from "../../../../base/common/cancellation.ts";
 import { Emitter } from "../../../../base/common/event.ts";
 import { combinedDisposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { mark } from "../../../../base/common/performance.ts";
-import { EditorElement, type TypeDelegate } from "../../../../editor/browser/editorElement.ts";
+import { type CodeLensHoverEvent, EditorElement, type TypeDelegate } from "../../../../editor/browser/editorElement.ts";
 import { autoIndentFromString } from "../../../../editor/common/config/editorOptions.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
@@ -554,6 +554,11 @@ export class EditorComponent extends Component {
     public setCodeLens(options: ICodeLensOptions): void {
         this.codeLensOptions = options;
         this.codeLensController?.setOptions(options);
+    }
+
+    /** The mouse over the titles of the code lens rows. */
+    public onDidHoverCodeLens(listener: (event: CodeLensHoverEvent) => void): IDisposable {
+        return this.editor.onDidHoverCodeLens(listener);
     }
 
     public getCodeLensPicksAtLine(line: number): Promise<readonly ICodeLensPick[]> {

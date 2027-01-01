@@ -142,6 +142,11 @@ import {
     EditorLineNumberSourceDIToken,
 } from "../../workbench/contrib/codeEditor/browser/editorLineNumberMenu.ts";
 import {
+    CodeLensHoverContribution,
+    CodeLensHoverContributionDIToken,
+    CodeLensHoverEditorSourceDIToken,
+} from "../../workbench/contrib/codelens/browser/codeLensHoverContribution.ts";
+import {
     BreakpointEditorContribution,
     BreakpointEditorContributionDIToken,
     BreakpointEditorSourceDIToken,
@@ -1020,6 +1025,9 @@ export const workbenchModule: ContainerModule = (container) => {
     // Stryker disable next-line ArrowFunction: DI binding without a unit test; end-to-end — app test editorLineNumberMenu.app
     container.bind(EditorLineNumberSourceDIToken, () => container.get(EditorServiceDIToken));
     container.bind(EditorLineNumberContextMenuDIToken, EditorLineNumberContextMenu);
+    // Stryker disable next-line ArrowFunction: DI binding without a unit test; end-to-end — app test codeLensHoverContribution.app
+    container.bind(CodeLensHoverEditorSourceDIToken, () => container.get(EditorServiceDIToken));
+    container.bind(CodeLensHoverContributionDIToken, CodeLensHoverContribution);
     // Stryker disable next-line ArrowFunction: DI binding without a unit test; end-to-end — e2e scenario testing-gutter
     container.bind(TestingDecorationsEditorSourceDIToken, () => container.get(EditorServiceDIToken));
     container.bind(TestingDecorationsDIToken, TestingDecorations);
