@@ -95,7 +95,7 @@ export class SimpleFileDialog {
     private defaultUri!: Uri | undefined;
     private allowFileSelection!: boolean;
     private allowFolderSelection!: boolean;
-    private okLabel = DEFAULT_OK_LABEL;
+    private okLabel: string | undefined;
     /** Save dialog: the path ends with a file name (upstream `requiresTrailing`). */
     private requiresTrailing = false;
     private trailing: string | undefined;
@@ -122,7 +122,7 @@ export class SimpleFileDialog {
 
     public async showOpenDialog(options: IOpenDialogOptions = {}): Promise<Uri[] | undefined> {
         this.takeCommonOptions(options);
-        this.okLabel = options.openLabel ?? DEFAULT_OK_LABEL;
+        this.okLabel = options.openLabel;
         // Neither files nor folders requested means files (upstream `_convertOpenOptions`).
         this.allowFolderSelection = options.canSelectFolders === true;
         this.allowFileSelection = options.canSelectFiles === true || !this.allowFolderSelection;
@@ -228,7 +228,7 @@ export class SimpleFileDialog {
             session.update({
                 title: this.title,
                 placeholder: "Folder path",
-                okLabel: this.okLabel,
+                okLabel: this.okLabel ?? DEFAULT_OK_LABEL,
                 matchOnLabel: false,
                 ignoreFocusOut: true,
                 value: withSeparator(this.currentFolder),

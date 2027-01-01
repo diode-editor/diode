@@ -31,3 +31,11 @@ export function simulateClick(app: TestApp, x: number, y: number, button: MouseT
     simulateMouse(app, "press", x, y, { button });
     simulateMouse(app, "release", x, y, { button });
 }
+
+/** A left click on the first cell of the element that `selector` finds in the next frame. */
+export function simulateClickOn(app: TestApp, selector: string): void {
+    app.render();
+    const element = app.querySelector(selector);
+    if (element === null) throw new Error(`no "${selector}" on screen`);
+    simulateClick(app, element.globalPosition.x, element.globalPosition.y);
+}

@@ -6,7 +6,7 @@ import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { SPINNER_FRAMES } from "../../../../platform/progress/common/progressService.ts";
 
 import { QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
-import { DISABLED_STATE } from "./quickInputDisabledStyle.ts";
+import { DIMMED_WHEN_DISABLED } from "./quickInputDisabledStyle.ts";
 
 /** Buttons never squeeze the query below this. */
 const MIN_QUERY_WIDTH = 10;
@@ -28,7 +28,10 @@ export class QuickPickQueryRowElement extends TUIElement {
     public readonly inputButtons = new QuickInputButtonBarElement();
     public readonly inlineButtons = new QuickInputButtonBarElement();
 
-    /** A label and not a `ButtonElement`: the picker handles the clicks, and the focus stays in the query. Empty when off. */
+    /**
+     * Empty when off. Not a `ButtonElement`: that one counts a wide character as one column, and the picker handles
+     * the clicks anyway.
+     */
     public readonly okButton = new TextLabelElement("");
 
     /** Upstream runs a progress bar under the field; a terminal shows a spinner. Empty while there is nothing to show. */
@@ -49,7 +52,7 @@ export class QuickPickQueryRowElement extends TUIElement {
             bg: "button.background",
             when: [
                 { states: ["hover"], bg: "button.hoverBackground" },
-                { states: [`in:${DISABLED_STATE}`], fg: "disabledForeground", bg: "button.secondaryBackground" },
+                { ...DIMMED_WHEN_DISABLED, bg: "button.secondaryBackground" },
             ],
         };
         for (const child of [query, this.spinner, this.inputButtons, this.inlineButtons, this.okButton]) {
@@ -59,7 +62,9 @@ export class QuickPickQueryRowElement extends TUIElement {
 
     /** `undefined` takes the button away. */
     public setOkLabel(label: string | undefined): void {
-        this.okButton.setText(label === undefined ? "" : `[ ${label} ]`);
+        const text = label === undefined ? "" : `[ ${label} ]`;
+        // Stryker disable next-line ConditionalExpression: only saves a repaint, the owner sets the label on every update
+        if (text !== this.okButton.getText()) this.okButton.setText(text);
     }
 
     public setBusy(busy: boolean): void {
@@ -80,12 +85,11 @@ export class QuickPickQueryRowElement extends TUIElement {
         const inlineWidth = this.inlineButtons.fittingWidth(room - inputWidth);
         // Last in line for the room: Enter does the same, the other buttons have no key.
         const okLabelWidth = this.okButton.getMaxIntrinsicWidth(1);
-        const okFits = okLabelWidth > 0 && okLabelWidth + OK_GAP <= room - inputWidth - inlineWidth;
-        const okWidth = okFits ? okLabelWidth : 0;
-        const okGap = okFits ? OK_GAP : 0;
+        const okWidth = okLabelWidth + OK_GAP <= room - inputWidth - inlineWidth ? okLabelWidth : 0;
+        const okSlot = okWidth === 0 ? 0 : okWidth + OK_GAP;
         // The spinner takes its columns from the query: a button must not move or vanish when it appears.
         const spinnerWidth = this.spinner.getMaxIntrinsicWidth(1);
-        const queryWidth = size.width - spinnerWidth - inputWidth - inlineWidth - okGap - okWidth;
+        const queryWidth = size.width - spinnerWidth - inputWidth - inlineWidth - okSlot;
         let x = 0;
         for (const [child, width] of [
             [this.query, queryWidth],
@@ -96,7 +100,7 @@ export class QuickPickQueryRowElement extends TUIElement {
             this.layoutChild(child, x, 0, BoxConstraints.tight(new Size(width, 1)));
             x += width;
         }
-        this.layoutChild(this.okButton, x + okGap, 0, BoxConstraints.tight(new Size(okWidth, 1)));
+        this.layoutChild(this.okButton, size.width - okWidth, 0, BoxConstraints.tight(new Size(okWidth, 1)));
         return size;
     }
 }

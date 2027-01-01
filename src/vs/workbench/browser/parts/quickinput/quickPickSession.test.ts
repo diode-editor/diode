@@ -2,7 +2,7 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { describe, expect, it } from "vitest";
 
-import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
+import { simulateClick, simulateClickOn } from "../../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 
 import { QuickInputComponent } from "./quickInputComponent.ts";
@@ -70,9 +70,7 @@ describe("QuickPickSession — the OK button", () => {
             return testApp.backend.screenToString().split("\n")[component.view.globalPosition.y + 1];
         };
         const click = (): void => {
-            testApp.render();
-            const { x, y } = testApp.querySelector("#quickInput-ok")!.globalPosition;
-            simulateClick(testApp, x, y);
+            simulateClickOn(testApp, "#quickInput-ok");
         };
         return { pick, log, field, click };
     }

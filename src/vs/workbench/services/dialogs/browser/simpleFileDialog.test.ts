@@ -2,7 +2,7 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
+import { simulateClick, simulateClickOn } from "../../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { DisposableStore } from "../../../../base/common/lifecycle.ts";
 import { Uri } from "../../../../base/common/uri.ts";
@@ -1034,9 +1034,7 @@ describe("SimpleFileDialog — the OK button", () => {
                 return /\[ .* \]/.exec(testApp.backend.screenToString())?.[0];
             },
             click: (): void => {
-                testApp.render();
-                const { x, y } = testApp.querySelector("#quickInput-ok")!.globalPosition;
-                simulateClick(testApp, x, y);
+                simulateClickOn(testApp, "#quickInput-ok");
             },
         };
     }
