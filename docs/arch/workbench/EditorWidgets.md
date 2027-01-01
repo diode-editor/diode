@@ -213,8 +213,8 @@
 "!editorReadonly"` (палитра читает его, как и `editorLangId`, у активного редактора — команды нет в списке) плюс проверка
 в самой команде: ключ — фокусного редактора, а расширение зовёт её и с фокусом в другом месте.
 `snippetPicker.ts` — `pickSnippet` эталона на `createQuickPick`: группа на источник, пункт — `prefix` (или имя),
-справа имя; поиск по ним и по описанию/телу (`matchOnDetail`); пусто — «No snippet available». Отступления: ряд в
-одну строку, так что строки detail не видно; кнопки «Hide from IntelliSense» нет (нет `snippets.ignoredSnippets`).
+справа имя, второй строкой описание или тело; поиск по всем трём (`matchOnDetail`); пусто — «No snippet available».
+Отступление: кнопки «Hide from IntelliSense» нет (нет `snippets.ignoredSnippets`).
 
 **Surround with Snippet и Fill File with Snippet** (#1298). `commands/surroundWithSnippet.ts` —
 `editor.action.surroundWithSnippet` («Snippets: Surround with Snippet...», `enablement: "!editorReadonly &&
@@ -297,7 +297,7 @@ Snippets», в меню File рядом с настройками — у нас 
 папки — нет), затем языки с именем, у которых ещё нет файла. Новый `.code-snippets` — ввод имени с проверками
 эталона («Invalid file name», «'x' is not a valid file name», «'x' already exists»), `.code-snippets` дописывается;
 файл пишется с закомментированным шаблоном эталона и открывается; `<язык>.json` создаётся так же, а существующий
-не перезаписывается. Отступление: ряд пикера в одну строку — путь файла (detail эталона) не виден. Нет: JSON-схемы
+не перезаписывается. Отступление: путь файла (`detail` эталона) в пикере не показан. Нет: JSON-схемы
 для этих файлов (механизма схем JSON нет), `snippets.ignoredSnippets`, синхронизации.
 
 ### Choice сниппета: эксклюзивный провайдер

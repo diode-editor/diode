@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 381 |
+| test | 384 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1682,9 +1682,9 @@ Proposed API or a false hit: class X when real.
 | `QuickPick.buttons` | ok | yes | 0 | 0 |  |
 | `QuickPick.canSelectMany` | ok |  | 0 | 0 |  |
 | `QuickPick.items` | ok |  | 0 | 0 |  |
-| `QuickPick.keepScrollPosition` | ok |  | 0 | 0 |  |
+| `QuickPick.keepScrollPosition` | ok | yes | 0 | 0 |  |
 | `QuickPick.matchOnDescription` | ok |  | 0 | 0 |  |
-| `QuickPick.matchOnDetail` | ok |  | 0 | 0 |  |
+| `QuickPick.matchOnDetail` | ok | yes | 0 | 0 |  |
 | `QuickPick.onDidAccept` | ok |  | 0 | 0 |  |
 | `QuickPick.onDidChangeActive` | ok |  | 0 | 0 |  |
 | `QuickPick.onDidChangeSelection` | ok |  | 0 | 0 |  |
@@ -1698,7 +1698,7 @@ Proposed API or a false hit: class X when real.
 | `QuickPickItem.alwaysShow` | ok | yes | 0 | 0 |  |
 | `QuickPickItem.buttons` | B |  | 0 | 0 |  |
 | `QuickPickItem.description` | ok |  | 0 | 0 |  |
-| `QuickPickItem.detail` | ok |  | 0 | 0 |  |
+| `QuickPickItem.detail` | ok | yes | 0 | 0 |  |
 | `QuickPickItem.iconPath` | ok | yes | 0 | 0 |  |
 | `QuickPickItem.kind` | ok |  | 0 | 0 |  |
 | `QuickPickItem.label` | ok |  | 0 | 0 |  |

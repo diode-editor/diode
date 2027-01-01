@@ -1,9 +1,13 @@
 import { DisplayLine } from "@tuidom/core/common/displayLine";
 import { abbreviatePath, truncateEnd } from "@tuidom/core/common/textTruncation";
+import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { FillerElement } from "@tuidom/elements/layout/fillerElement";
 import { HFlexElement, hflexFill, hflexFixed } from "@tuidom/elements/layout/hFlexElement";
+import { PaddingContainerElement } from "@tuidom/elements/layout/paddingContainerElement";
+import { VFlexElement, vflexFixed } from "@tuidom/elements/layout/vFlexElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
+import { escapeRegExpCharacters } from "../../../../base/common/strings.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 
 import { CONTENT_PAD } from "./quickPickFrameElement.ts";
@@ -43,17 +47,23 @@ export interface IRowColumns {
     readonly checked?: boolean;
     /** Group labels ({@link QuickPickItem.separatorLabel}) are drawn: off while a query filters the list. */
     readonly groups: boolean;
+    /** The query the details were searched with; its first occurrence in a detail is highlighted. */
+    readonly detailQuery: string | undefined;
 }
 
-/** The selection background spans the full `innerWidth`, so the row's edge fillers provide the padding. */
-export function buildItemRow(
-    item: QuickPickItem,
-    index: number,
-    innerWidth: number,
-    columns: IRowColumns,
-): HFlexElement {
-    const { hasIcons, checked, groups } = columns;
-    const row = new HFlexElement();
+/** Screen lines of the item's row. */
+export function rowHeight(item: QuickPickItem): number {
+    return hasDetail(item) ? 2 : 1;
+}
+
+function hasDetail(item: QuickPickItem): item is QuickPickItem & { detail: string } {
+    return item.detail !== undefined && item.detail !== "";
+}
+
+/** {@link rowHeight} lines: the label's and, under the label, the detail's. */
+export function buildItemRow(item: QuickPickItem, index: number, innerWidth: number, columns: IRowColumns): TUIElement {
+    const labelLine = buildLabelLine(item, innerWidth, columns);
+    const row = hasDetail(item) ? stack(labelLine, buildDetailLine(item.detail, innerWidth, columns)) : labelLine;
     row.id = rowId(index);
     row.style = {
         when: [
@@ -64,24 +74,54 @@ export function buildItemRow(
             },
         ],
     };
+    return row;
+}
 
+/** The checkbox and the icon, left of the label. */
+function leadingWidth({ hasIcons, checked }: IRowColumns): number {
+    return (checked !== undefined ? CHECKBOX_WIDTH : 0) + (hasIcons ? ICON_WIDTH : 0);
+}
+
+function stack(...lines: TUIElement[]): VFlexElement {
+    for (const line of lines) line.layoutStyle = { height: vflexFixed(1), width: "fill" };
+    const row = new VFlexElement();
+    row.replaceChildren(lines);
+    return row;
+}
+
+function buildDetailLine(detail: string, innerWidth: number, columns: IRowColumns): PaddingContainerElement {
+    const left = CONTENT_PAD + leadingWidth(columns);
+    // One for one, so a multi-line detail (a snippet's body) stays on its line and match offsets hold.
+    const text = detail.replace(/\s/gu, " ");
+    const shown = truncateEnd(text, innerWidth - left - CONTENT_PAD);
+    const label = styled(shown, "descriptionForeground");
+    if (columns.detailQuery !== undefined) {
+        // Not an offset in the lower-cased text: a letter can grow in lower case (`İ`).
+        const match = new RegExp(escapeRegExpCharacters(columns.detailQuery.trim()), "i").exec(text);
+        if (match !== null) applyMatchHighlight(label, shown, [[match.index, match.index + match[0].length]]);
+    }
+    return new PaddingContainerElement(label, { left, right: CONTENT_PAD });
+}
+
+/** The selection background spans the full `innerWidth`, so the line's edge fillers provide the padding. */
+function buildLabelLine(item: QuickPickItem, innerWidth: number, columns: IRowColumns): HFlexElement {
+    const { hasIcons, checked, groups } = columns;
+    const row = new HFlexElement();
     const contentWidth = Math.max(0, innerWidth - CONTENT_PAD * 2);
     row.addChild(new FillerElement(), { width: hflexFixed(CONTENT_PAD), height: 1 });
 
-    const checkboxWidth = checked !== undefined ? CHECKBOX_WIDTH : 0;
     if (checked !== undefined) {
         const box = new TextLabelElement(checked ? CHECKED_BOX : UNCHECKED_BOX);
         row.addChild(box, { width: hflexFixed(CHECKBOX_WIDTH), height: 1 });
     }
 
-    const iconWidth = hasIcons ? ICON_WIDTH : 0;
     if (hasIcons) {
         const icon = new TextLabelElement(item.icon ?? " ");
         icon.style = { fg: item.iconColor };
         row.addChild(icon, { width: hflexFixed(ICON_WIDTH), height: 1 });
     }
 
-    const avail = Math.max(0, contentWidth - iconWidth - checkboxWidth);
+    const avail = Math.max(0, contentWidth - leadingWidth(columns));
 
     const before: TextLabelElement[] = [];
     const after: TextLabelElement[] = [];

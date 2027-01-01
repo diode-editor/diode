@@ -4014,7 +4014,8 @@
       "class": "ok"
     },
     "QuickPick.matchOnDetail": {
-      "class": "ok"
+      "class": "ok",
+      "note": "the first match is highlighted in the detail"
     },
     "QuickPick.onDidAccept": {
       "class": "ok"
@@ -4058,7 +4059,8 @@
       "class": "ok"
     },
     "QuickPickItem.detail": {
-      "class": "ok"
+      "class": "ok",
+      "note": "the second line of the row, under the label; line breaks become spaces"
     },
     "QuickPickItem.iconPath": {
       "class": "ok",
@@ -4105,7 +4107,8 @@
       "class": "ok"
     },
     "QuickPickOptions.matchOnDetail": {
-      "class": "ok"
+      "class": "ok",
+      "note": "the first match is highlighted in the detail"
     },
     "QuickPickOptions.onDidSelectItem": {
       "class": "ok"

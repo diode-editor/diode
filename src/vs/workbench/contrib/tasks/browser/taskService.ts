@@ -692,7 +692,7 @@ export class TaskService extends Disposable {
         return this.entryBase(_label, config.source, customization.detail);
     }
 
-    /** The picker has no second line, so `detail` goes into the description, after the task's place. */
+    /** Deviation: upstream's second line, `detail`, goes into the description, after the task's place. */
     private entryBase(label: string, source: TaskSource, detail: string | undefined): QuickPickItem {
         const parts = [
             this.placeOf(source),
