@@ -23,42 +23,44 @@ export interface IArgvLogLevels {
     readonly extensions: ReadonlyMap<string, LogLevel>;
 }
 
-/** Upstream `_parseLogLevelsFromArgv`: a string or an array of `<level>` and `<extensionId>=<level>`. */
-function parseArgvLogLevels(content: string, onProblem: (problem: string) => void): IArgvLogLevels {
+export interface IArgvLogLevelsFile extends IArgvLogLevels {
+    /** Why the file, or some of its levels, was left out. */
+    readonly problems: readonly string[];
+}
+
+/**
+ * Upstream `_parseLogLevelsFromArgv`: a string or an array of `<level>` and `<extensionId>=<level>`. Never fails: a file
+ * that cannot be read or parsed gives no levels, an entry that is not a level is skipped.
+ */
+export function readArgvLogLevels(file: string): IArgvLogLevelsFile {
     const extensions = new Map<string, LogLevel>();
     let window: LogLevel | undefined;
+    const problems: string[] = [];
+
+    let content = "";
+    try {
+        content = fs.readFileSync(file, "utf-8");
+    } catch (err) {
+        if (!isFileNotFound(err)) problems.push(String(err));
+    }
     const errors: ParseError[] = [];
     const argv = parseJsonc(content, errors, { allowTrailingComma: true, allowEmptyContent: true }) as
         | Record<string, unknown>
         | null
         | undefined;
     if (errors.length > 0) {
-        onProblem(`${printParseErrorCode(errors[0].error)} at offset ${String(errors[0].offset)}`);
-        return { window, extensions };
+        problems.push(`${printParseErrorCode(errors[0].error)} at offset ${String(errors[0].offset)}`);
+        return { window, extensions, problems };
     }
     for (const entry of [argv?.[LOG_LEVEL_KEY] ?? []].flat() as unknown[]) {
         const text = String(entry);
         const ofExtension = EXTENSION_WITH_LEVEL.exec(text);
         const level = parseLogLevel(ofExtension === null ? text : ofExtension[2]);
-        if (level === undefined) onProblem(`unknown log level ${JSON.stringify(entry)}`);
+        if (level === undefined) problems.push(`unknown log level ${JSON.stringify(entry)}`);
         else if (ofExtension === null) window = level;
         else extensions.set(ofExtension[1].toLowerCase(), level);
     }
-    return { window, extensions };
-}
-
-/** Never fails: a file that cannot be read or parsed gives no levels, an entry that is not a level is skipped. */
-export function readArgvLogLevels(
-    file: string,
-    onProblem: (problem: string) => void = () => undefined,
-): IArgvLogLevels {
-    let content = "";
-    try {
-        content = fs.readFileSync(file, "utf-8");
-    } catch (err) {
-        if (!isFileNotFound(err)) onProblem(String(err));
-    }
-    return parseArgvLogLevels(content, onProblem);
+    return { window, extensions, problems };
 }
 
 /** Upstream `_writeLogLevelsToArgv`: always an array; the rest of the file keeps its text. Rejects a file with parse errors. */
@@ -79,8 +81,7 @@ export function applyStartupLogLevels(
     argvFile: string,
     commandLine: readonly { readonly channel: string; readonly level: LogLevel }[],
 ): void {
-    const problems: string[] = [];
-    const { window, extensions } = readArgvLogLevels(argvFile, (problem) => problems.push(problem));
+    const { window, extensions, problems } = readArgvLogLevels(argvFile);
     if (window !== undefined) logService.setLevel("*", window);
     for (const [extensionId, level] of extensions) logService.setExtensionLevel(extensionId, level);
     // The last rule for the same channel wins, the window level comes first.

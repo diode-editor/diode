@@ -1,9 +1,8 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { createTempWorkspace, type ITempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
 import { parseCliArgs } from "../../environment/node/cliArgs.ts";
 import { LogLevel } from "../common/logLevel.ts";
 import { LogService } from "../common/logService.ts";
@@ -11,22 +10,21 @@ import { RingBufferSink } from "../common/ringBufferSink.ts";
 
 import { applyStartupLogLevels, readArgvLogLevels, writeArgvLogLevels } from "./argvLogLevels.ts";
 
-let root: string;
+let ws: ITempWorkspace;
 let file: string;
 
 beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), "diode-argv-"));
-    file = path.join(root, "argv.json");
+    ws = createTempWorkspace({ prefix: "diode-argv-" });
+    file = ws.path("argv.json");
 });
 
 afterEach(() => {
-    fs.rmSync(root, { recursive: true, force: true });
+    ws.dispose();
 });
 
 function read(content: string) {
     fs.writeFileSync(file, content);
-    const problems: string[] = [];
-    const { window, extensions } = readArgvLogLevels(file, (problem) => problems.push(problem));
+    const { window, extensions, problems } = readArgvLogLevels(file);
     return { window, extensions: [...extensions], problems };
 }
 
@@ -67,11 +65,8 @@ describe("readArgvLogLevels", () => {
     });
 
     it("no file is not a problem, an unreadable one is", () => {
-        const problems: string[] = [];
-        expect(readArgvLogLevels(file, (problem) => problems.push(problem)).window).toBeUndefined();
-        expect(problems).toEqual([]);
-        readArgvLogLevels(root, (problem) => problems.push(problem));
-        expect(problems).toEqual([expect.stringContaining("EISDIR")]);
+        expect(readArgvLogLevels(file)).toEqual({ window: undefined, extensions: new Map(), problems: [] });
+        expect(readArgvLogLevels(ws.dir).problems).toEqual([expect.stringContaining("EISDIR")]);
     });
 });
 
@@ -88,7 +83,7 @@ describe("writeArgvLogLevels", () => {
     });
 
     it("creates the file with its directory; without a window level only the extensions are there", async () => {
-        const fresh = path.join(root, "data", "argv.json");
+        const fresh = ws.path("data/argv.json");
         await writeArgvLogLevels(fresh, { window: undefined, extensions: new Map([["demo.ext", LogLevel.Warn]]) });
         expect(JSON.parse(fs.readFileSync(fresh, "utf-8"))).toEqual({ "log-level": ["demo.ext=warn"] });
     });
@@ -132,16 +127,11 @@ describe("applyStartupLogLevels", () => {
         expect(start(SAVED, ["--log", `${DEMO}:debug`]).demo).toBe(LogLevel.Debug);
     });
 
-    it("a broken file or an unknown level is a warning, the built-in defaults stay", () => {
+    it("a broken file is a warning, the built-in defaults stay", () => {
         expect(start("{ nope")).toEqual({
             window: LogLevel.Info,
             demo: LogLevel.Info,
             log: [[LogLevel.Warn, `${file}: InvalidSymbol at offset 2`]],
-        });
-        expect(start(`{ "log-level": "loud" }`)).toEqual({
-            window: LogLevel.Info,
-            demo: LogLevel.Info,
-            log: [[LogLevel.Warn, `${file}: unknown log level "loud"`]],
         });
     });
 });

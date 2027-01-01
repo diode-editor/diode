@@ -245,9 +245,9 @@ export function buildVscodeNamespace(
     let hostEnvironment: Omit<IWireEnvInitialize, "logLevel" | "channelLogLevels" | "extensionLogLevels"> =
         parseWireEnvInitialize(undefined);
     rpc.handleNotification("env.initialize", (params) => {
-        const { logLevel, channelLogLevels, extensionLogLevels, ...rest } = parseWireEnvInitialize(params);
-        hostEnvironment = rest;
-        logLevels.initialize({ logLevel, channelLogLevels, extensionLogLevels });
+        const seed = parseWireEnvInitialize(params);
+        hostEnvironment = seed;
+        logLevels.initialize(seed);
     });
     const onDidChangeLogLevel = new EventEmitter<LogLevel>();
     rpc.handleNotification("env.didChangeLogLevel", (params) => {

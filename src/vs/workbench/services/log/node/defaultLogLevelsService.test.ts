@@ -1,24 +1,23 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { LogLevel } from "../../../../platform/log/common/logLevel.ts";
 import { LogService } from "../../../../platform/log/common/logService.ts";
 
 import { DefaultLogLevelsService } from "./defaultLogLevelsService.ts";
 
-let root: string;
+let ws: ITempWorkspace;
 let argvResource: string;
 
 beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), "diode-default-levels-"));
-    argvResource = path.join(root, "argv.json");
+    ws = createTempWorkspace({ prefix: "diode-default-levels-" });
+    argvResource = ws.path("argv.json");
 });
 
 afterEach(() => {
-    fs.rmSync(root, { recursive: true, force: true });
+    ws.dispose();
 });
 
 function setup() {
