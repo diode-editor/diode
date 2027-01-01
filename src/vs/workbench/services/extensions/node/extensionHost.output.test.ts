@@ -32,6 +32,7 @@ function makeHost(withSink: boolean) {
         label?: string;
         level?: string;
         languageId?: string;
+        extensionId?: string;
         value?: string;
     }[] = [];
     const sink: IOutputSink = {
