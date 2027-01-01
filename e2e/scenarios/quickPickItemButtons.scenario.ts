@@ -3,7 +3,8 @@ import { resolve } from "node:path";
 import { defineScenario, repoRoot } from "./framework.ts";
 
 // Buttons of an extension's quick pick items: on the active row and under the mouse. A pin is a toggle; a click on ✕
-// removes the item, the picker stays and the next item comes under the mouse.
+// removes the item, the picker stays and the next item comes under the mouse. A button under the mouse shows its tooltip
+// after workbench.hover.delay.
 
 const sampleFile = resolve(repoRoot, "e2e", "fixtures", "sample.ts");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-quick-input-probe");
@@ -32,6 +33,11 @@ export default defineScenario({
         const remove = box.x + box.width - 3;
         const pin = remove - 3;
         await editor.sendMouse({ action: "move", x: pin, y: secondRow });
+        await editor.waitForText((t) => t.includes("│ Pin"));
+        await editor.capture("pin-tooltip");
+        await editor.sendMouse({ action: "move", x: remove, y: secondRow });
+        await editor.waitForText((t) => t.includes("│ Remove"));
+        await editor.capture("remove-tooltip");
         await editor.click(pin, secondRow);
         await editor.waitForText((t) => t.includes("Pinned b.ts: true"));
         await editor.capture("pinned");

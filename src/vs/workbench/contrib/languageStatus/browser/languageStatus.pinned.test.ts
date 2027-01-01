@@ -4,8 +4,7 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../../../TestUtils/AppTestHarness.ts";
-import { quickPickByTitle } from "../../../../../TestUtils/domQueries.ts";
-import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
+import { simulateClick, simulateMouse } from "../../../../../TestUtils/simulateClick.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { flushMicrotasks } from "../../../../../TestUtils/timing.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
@@ -136,13 +135,21 @@ describe("LanguageStatusContribution — pinned items", () => {
         expect(runs).toEqual([]);
     });
 
-    it("the button says what its click does", () => {
+    it("the tooltip of the button says what its click does", async () => {
+        await h.container.get(IConfigurationServiceDIToken).updateValue("workbench.hover.delay", 0);
         sink.update(wireItem(1));
         openList();
-        const button = () => quickPickByTitle(h.testApp, LANGUAGE_STATUS_NAME).items[0]?.buttons?.[0];
-        expect(button()).toMatchObject({ label: GLYPH.pin, tooltip: "Add to Status Bar" });
+        const hover = (glyph: string): string => {
+            const y = lines().findIndex((line) => line.includes("Item 1 ") && line.includes(glyph));
+            const x = lines()[y].lastIndexOf(glyph);
+            // A click closes the popup until the mouse comes back.
+            simulateMouse(h.testApp, "move", x - 10, y);
+            simulateMouse(h.testApp, "move", x, y);
+            return lines().join("\n");
+        };
+        expect(hover(GLYPH.pin)).toContain("Add to Status Bar");
         toggle("Item 1", GLYPH.pin);
-        expect(button()).toMatchObject({ label: GLYPH.pinned, tooltip: "Remove from Status Bar" });
+        expect(hover(GLYPH.pinned)).toContain("Remove from Status Bar");
     });
 
     it("a pinned segment that gets shorter leaves nothing of the old row, also after a progress has come and gone", () => {

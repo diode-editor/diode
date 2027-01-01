@@ -35,6 +35,7 @@ import { DialogServiceDIToken } from "../services/dialogs/browser/dialogService.
 import type { IEditorService } from "../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
 import { HostServiceDIToken } from "../services/host/browser/hostService.ts";
+import { ManagedHoverServiceDIToken } from "../services/hover/browser/managedHoverService.ts";
 import type { KeybindingDispatcher } from "../services/keybinding/browser/keybindingDispatcher.ts";
 import { KeybindingDispatcherDIToken } from "../services/keybinding/browser/keybindingDispatcher.ts";
 import { attachKeyboardInputHold } from "../services/keybinding/browser/keyboardInputHold.ts";
@@ -201,6 +202,7 @@ export class WorkbenchComponent extends Component {
         quickInputComponent.returnFocus = () => {
             this.focusEditor();
         };
+        quickInputComponent.attachHover(accessor.get(ManagedHoverServiceDIToken));
         this.dispatcher.hasKeyboardCapturingOverlay = () =>
             quickInputComponent.hasFocus() || this.view.overlayLayer.hasKeyboardCapturingOverlay();
         this.quickInput = accessor.get(QuickInputServiceDIToken);

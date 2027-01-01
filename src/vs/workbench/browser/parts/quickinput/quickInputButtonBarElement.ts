@@ -1,4 +1,4 @@
-import { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitives";
+import { BoxConstraints, type Point, Size } from "@tuidom/core/common/geometryPromitives";
 import type { TUIStyle } from "@tuidom/core/dom/styles/tuiStyle";
 import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
@@ -6,6 +6,7 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import type { QuickPickItemButton } from "../../../common/quickPickItem.ts";
 import { TOGGLE_STYLE } from "../toggleStyle.ts";
 
+import type { IQuickInputButtonSpot } from "./quickInputButtonHover.ts";
 import { DIMMED_WHEN_DISABLED } from "./quickInputDisabledStyle.ts";
 
 /** A button of the input itself; Back is not one of them, it has its own flag, key and command. */
@@ -43,6 +44,22 @@ export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInp
         return this.buttons.get(target);
     }
 
+    /** The button drawn at a screen point and its first column; `left` and `width` are for a bar not revealed yet. */
+    public buttonAt(
+        point: Point,
+        left = this.globalPosition.x,
+        width = this.layoutSize.width,
+    ): IQuickInputButtonSpot | undefined {
+        const { y } = this.globalPosition;
+        if (point.y !== y || point.x < left) return undefined;
+        let x = left;
+        for (const [, buttonWidth, button] of this.fittingWidths(width)) {
+            if (point.x < x + buttonWidth) return { button, x, y };
+            x += buttonWidth;
+        }
+        return undefined;
+    }
+
     /** Columns taken by the buttons that fit into `available`. */
     public fittingWidth(available: number): number {
         return this.fittingWidths(available).reduce((sum, [, width]) => sum + width, 0);
@@ -59,13 +76,13 @@ export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInp
     }
 
     /** Zero for a button that does not fit. */
-    private fittingWidths(available: number): [TUIElement, number][] {
+    private fittingWidths(available: number): [TUIElement, number, T][] {
         let left = available;
-        return ([...this.buttons.keys()] as TextLabelElement[]).map((label) => {
+        return ([...this.buttons] as [TextLabelElement, T][]).map(([label, button]) => {
             const width = label.getMaxIntrinsicWidth(1);
-            if (width > left) return [label, 0];
+            if (width > left) return [label, 0, button];
             left -= width;
-            return [label, width];
+            return [label, width, button];
         });
     }
 
