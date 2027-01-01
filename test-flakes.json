@@ -546,6 +546,12 @@
                 "linux"
             ],
             "note": "waitUntil(screen text predicate) timed out after 60000ms (run 52450524138, PR #1587, whose diff is string shellArgs of an extension terminal); green when the file ran again"
+        },
+        {
+            "file": "src/vs/workbench/browser/workbench.nerdFont.test.ts",
+            "test": "diode.icons.nerdFont > off: a folded region shows the Unicode chevron in the gutter",
+            "action": "retry",
+            "note": "puaOnScreen is not empty in the Explorer rows: a fixed 30 ms wait for the tree to redraw without icons, then the frame is checked without a retry (run 53078571595, PR #1602, whose diff is resolveTreeItem of extension trees); green in the previous run of the PR and locally"
         }
     ]
 }
