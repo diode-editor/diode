@@ -114,13 +114,12 @@ export class KeybindingDispatcher extends Disposable {
     /** The focus when the key reached the root's capture phase; see {@link handleKeyDown}. */
     private focusAtKeyDown: unknown = null;
 
-    /** The quick input holds the keyboard itself: a modal dialog over an open picker keeps its focus and its keys. */
+    /**
+     * `inQuickOpen` means the picker has the focus: a modal dialog over it keeps its keys. Not `inputWidgetFocus`:
+     * a disabled picker has no focused field, and its owner's user can still close it.
+     */
     private quickInputOwnsCommand(commandId: string): boolean {
-        return (
-            QUICK_INPUT_COMMANDS.has(commandId) &&
-            this.contextKeys.get("inQuickOpen") === true &&
-            this.contextKeys.get("inputWidgetFocus") === true
-        );
+        return QUICK_INPUT_COMMANDS.has(commandId) && this.contextKeys.get("inQuickOpen") === true;
     }
 
     /**

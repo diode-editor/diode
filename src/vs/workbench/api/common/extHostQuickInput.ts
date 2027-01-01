@@ -12,19 +12,16 @@ export type PendingUpdate = Record<string, unknown>;
 /**
  * Upstream `ExtHostQuickInput`: an own copy of the state; setters accumulate a diff while the input is
  * visible, and it goes to the host on a next-tick timer; `show()`/`hide()` send what has accumulated
- * immediately. `busy` and `enabled` are stored but not sent to the host: the overlay has neither.
+ * immediately.
  */
 export abstract class ExtHostQuickInput implements vscode.QuickInput {
-    // Defaults follow upstream even where d.ts says otherwise: until assigned,
-    // the host defaults apply.
-    public enabled = true;
-    public busy = false;
-
     /**
      * As upstream, an untouched `true` is not sent, so the host's own default applies: the input closes on a click
      * outside until the extension assigns the property.
      */
     private ignoreFocusOutValue = true;
+    private enabledValue = true;
+    private busyValue = false;
     private titleValue: string | undefined;
     private stepValue: number | undefined;
     private totalStepsValue: number | undefined;
@@ -87,6 +84,22 @@ export abstract class ExtHostQuickInput implements vscode.QuickInput {
     public set ignoreFocusOut(ignoreFocusOut: boolean) {
         this.ignoreFocusOutValue = ignoreFocusOut;
         this.update({ ignoreFocusOut });
+    }
+
+    public get enabled(): boolean {
+        return this.enabledValue;
+    }
+    public set enabled(enabled: boolean) {
+        this.enabledValue = enabled;
+        this.update({ enabled });
+    }
+
+    public get busy(): boolean {
+        return this.busyValue;
+    }
+    public set busy(busy: boolean) {
+        this.busyValue = busy;
+        this.update({ busy });
     }
 
     public get value(): string {

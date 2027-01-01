@@ -77,16 +77,13 @@ export const quickOpenNavigatePreviousInFilePickerAction: CommandAction = {
     },
 };
 
-/** `inputWidgetFocus`: as `quickOpenNavigate*InFilePicker`, a dialog over the picker keeps its own Escape. */
-const IN_QUICK_INPUT = "inQuickOpen && inputWidgetFocus";
-
 // Upstream `quickAccessActions.ts`: they act on whatever quick input is open, and do nothing when none is.
 
 export const closeQuickOpenAction: CommandAction = {
     id: "workbench.action.closeQuickOpen",
     title: "Close Quick Open",
     menus: HIDDEN_FROM_PALETTE,
-    when: IN_QUICK_INPUT,
+    when: "inQuickOpen",
     weight: KeybindingWeight.WorkbenchContrib,
     keybinding: parseKeybinding("escape"),
     keybindings: [parseKeybinding("shift+escape")],

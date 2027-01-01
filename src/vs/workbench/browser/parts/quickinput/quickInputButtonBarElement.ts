@@ -4,6 +4,8 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
 import { TOGGLE_STYLE } from "../toggleStyle.ts";
 
+import { DIMMED_WHEN_DISABLED } from "./quickInputDisabledStyle.ts";
+
 /** Upstream `IQuickInputButton`; Back is not one of them, it has its own flag, key and command. */
 export interface QuickInputButton {
     /** Unique among the buttons of one input. */
@@ -14,6 +16,8 @@ export interface QuickInputButton {
     /** Set only for a toggle. */
     readonly checked?: boolean;
 }
+
+const BUTTON_STYLE = { ...TOGGLE_STYLE, when: [...TOGGLE_STYLE.when, DIMMED_WHEN_DISABLED] };
 
 /** A row of buttons. One that does not fit is left out whole: a cut label would be a button of unknown meaning. */
 export class QuickInputButtonBarElement extends TUIElement {
@@ -68,7 +72,7 @@ export class QuickInputButtonBarElement extends TUIElement {
     private addLabel(): TextLabelElement {
         // Stryker disable next-line StringLiteral: the only caller sets the text right away
         const label = new TextLabelElement("");
-        label.style = TOGGLE_STYLE;
+        label.style = BUTTON_STYLE;
         this.appendChild(label);
         return label;
     }

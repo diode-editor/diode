@@ -92,6 +92,8 @@ describe("ExtHostQuickPick: state and wire", () => {
         ["keepScrollPosition", true],
         ["ignoreFocusOut", false],
         ["ignoreFocusOut", true],
+        ["busy", true],
+        ["enabled", false],
     ] as const)("setter %s goes to the host and reads back", (key, value) => {
         const { pick, updates } = setup();
         pick.show();
@@ -99,16 +101,6 @@ describe("ExtHostQuickPick: state and wire", () => {
         vi.runAllTimers();
         expect(updates().at(-1)).toEqual({ handle: expect.any(Number) as number, [key]: value });
         expect((pick as unknown as Record<string, unknown>)[key]).toBe(value);
-    });
-
-    it("busy and enabled are stored but not sent to the host: nothing renders them", () => {
-        const { pick, updates } = setup();
-        pick.show();
-        pick.busy = true;
-        pick.enabled = false;
-        vi.runAllTimers();
-        expect(updates()).toHaveLength(1);
-        expect(pick).toMatchObject({ busy: true, enabled: false });
     });
 
     it("reset to undefined is sent as null, and hide() is sent immediately", () => {

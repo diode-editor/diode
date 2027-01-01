@@ -291,7 +291,6 @@ describe("KeybindingDispatcher — modal overlays", () => {
         h.bind("ctrl+j", "workbench.action.quickOpenSelectNext");
         h.dispatcher.hasKeyboardCapturingOverlay = () => true;
         h.contextKeys.set("inQuickOpen", true);
-        h.contextKeys.set("inputWidgetFocus", true);
 
         expect(h.dispatcher.dispatchKeyDown(keyDown({ key: "j", ctrlKey: true }))).toBe(true);
         expect(h.executed).toEqual(["workbench.action.quickOpenSelectNext"]);
@@ -302,12 +301,7 @@ describe("KeybindingDispatcher — modal overlays", () => {
         h.bind("ctrl+j", "workbench.action.quickOpenSelectNext");
         h.dispatcher.hasKeyboardCapturingOverlay = () => true;
 
-        // A modal dialog over the picker: the focus is on its button.
-        h.contextKeys.set("inQuickOpen", true);
-        h.contextKeys.set("inputWidgetFocus", false);
-        expect(h.dispatcher.dispatchKeyDown(keyDown({ key: "j", ctrlKey: true }))).toBe(false);
-
-        // Some other input overlay, with no quick input open.
+        // A modal dialog, over the picker too, or some other input overlay.
         h.contextKeys.set("inQuickOpen", false);
         h.contextKeys.set("inputWidgetFocus", true);
         expect(h.dispatcher.dispatchKeyDown(keyDown({ key: "j", ctrlKey: true }))).toBe(false);

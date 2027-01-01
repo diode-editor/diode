@@ -14,6 +14,7 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import type { QuickPickAcceptMode, QuickPickItem, ValidationSeverity } from "../../../common/quickPickItem.ts";
 
 import type { QuickInputButton, QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
+import { DIMMED_WHEN_DISABLED, DISABLED_STATE } from "./quickInputDisabledStyle.ts";
 import { CONTENT_PAD, QuickPickFrameElement } from "./quickPickFrameElement.ts";
 import { QuickPickQueryRowElement } from "./quickPickQueryRowElement.ts";
 import { buildItemRow, rowId } from "./quickPickRows.ts";
@@ -52,6 +53,23 @@ export class QuickPickElement extends TUIElement {
         for (const [location, bar] of this.buttonBars) {
             bar.setButtons(buttons.filter((button) => button.location === location));
         }
+    }
+    /**
+     * Off, the picker ignores the keys, except Escape, and the mouse; commands are up to their caller. The focus then leaves the query line for the
+     * picker itself: the workbench's input commands (cut, paste, undo) act on the focused field.
+     */
+    public get enabled(): boolean {
+        return this.inputElement.focusable;
+    }
+    public set enabled(value: boolean) {
+        const focused = this.inputElement.isFocused || this.isFocused;
+        this.inputElement.focusable = value;
+        this.setStyleState(DISABLED_STATE, !value);
+        if (focused) this.focus();
+    }
+    /** The spinner comes after a delay and goes away at once. */
+    public setBusy(busy: boolean): void {
+        this.queryRow.setBusy(busy);
     }
     /** Overridden by {@link validationMessage}. */
     public prompt: string | undefined = undefined;
@@ -98,6 +116,7 @@ export class QuickPickElement extends TUIElement {
     private readonly frame: QuickPickFrameElement;
     private readonly buttonBars: ReadonlyMap<QuickInputButton["location"], QuickInputButtonBarElement>;
     private readonly body: VFlexElement;
+    private readonly queryRow: QuickPickQueryRowElement;
     private readonly inputRow: PaddingContainerElement;
     private readonly messageLabel: TextLabelElement;
     private readonly messageRow: PaddingContainerElement;
@@ -131,12 +150,12 @@ export class QuickPickElement extends TUIElement {
         this.inputElement = new InputElement();
         this.inputElement.showBorder = false;
         // The query line is part of the picker: it inherits the picker's colors, not input.*.
-        this.inputElement.style = { fg: INHERITED_FG, bg: INHERITED_BG };
+        this.inputElement.style = { fg: INHERITED_FG, bg: INHERITED_BG, when: [DIMMED_WHEN_DISABLED] };
         this.inputElement.onChange = (value) => {
             this.onQueryChange?.(value);
         };
-        const queryRow = new QuickPickQueryRowElement(this.inputElement);
-        this.inputRow = new PaddingContainerElement(queryRow, { left: CONTENT_PAD, right: CONTENT_PAD });
+        this.queryRow = new QuickPickQueryRowElement(this.inputElement);
+        this.inputRow = new PaddingContainerElement(this.queryRow, { left: CONTENT_PAD, right: CONTENT_PAD });
 
         this.messageLabel = new TextLabelElement("");
         this.messageRow = new PaddingContainerElement(this.messageLabel, { left: CONTENT_PAD, right: CONTENT_PAD });
@@ -162,15 +181,28 @@ export class QuickPickElement extends TUIElement {
         this.appendChild(this.frame);
         this.buttonBars = new Map([
             ["title", this.frame.titleButtons],
-            ["inline", queryRow.inlineButtons],
-            ["input", queryRow.inputButtons],
+            ["inline", this.queryRow.inlineButtons],
+            ["input", this.queryRow.inputButtons],
         ]);
         for (const [location, bar] of this.buttonBars) {
             bar.id = `quickInput-${location}-buttons`;
         }
 
         this.syncStructure();
+        // In the capture phase and prevented: the list moves its cursor by default actions.
+        for (const type of ["click", "dblclick", "contextmenu", "mousemove"] as const) {
+            this.addEventListener(
+                type,
+                (event) => {
+                    if (this.enabled) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                },
+                { capture: true },
+            );
+        }
         this.addEventListener("keydown", (event) => {
+            if (!this.enabled && event.key !== "Escape") return;
             // Without a Back button the chord stays with the query line.
             if (event.key === "ArrowLeft" && event.altKey && this.backVisible) {
                 event.preventDefault();
@@ -278,6 +310,7 @@ export class QuickPickElement extends TUIElement {
         this.setButtons([]);
         this.password = false;
         this.ignoreFocusOut = false;
+        this.enabled = true;
         this.groupsVisible = true;
     }
 
@@ -338,7 +371,8 @@ export class QuickPickElement extends TUIElement {
     }
 
     public override focus(): void {
-        this.inputElement.focus();
+        if (this.enabled) this.inputElement.focus();
+        else super.focus();
     }
 
     /**
@@ -350,6 +384,7 @@ export class QuickPickElement extends TUIElement {
             query: this.visibleQuery,
             activeIndex: this.selectedIndexValue,
             title: this.title,
+            ...(this.enabled ? {} : { enabled: false }),
             ...(this.backVisible ? { back: true } : {}),
             items: this.itemsValue.map((item) => item.label),
             ...(this.canPickMany

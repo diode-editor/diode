@@ -22,6 +22,9 @@ export interface QuickPickSessionState<T extends QuickPickSessionItem> {
     readonly validationSeverity: ValidationSeverity;
     readonly password: boolean;
     readonly ignoreFocusOut: boolean;
+    /** When off, only Escape, a click outside and the owner act on the picker. */
+    readonly enabled: boolean;
+    readonly busy: boolean;
     /** Draws the Back button in the title and enables its key. */
     readonly back: boolean;
     readonly buttons: readonly QuickInputButton[];
@@ -72,6 +75,8 @@ const DEFAULT_STATE: QuickPickSessionState<never> = {
     validationSeverity: "error",
     password: false,
     ignoreFocusOut: false,
+    enabled: true,
+    busy: false,
     back: false,
     buttons: [],
     canSelectMany: false,
@@ -267,6 +272,8 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         view.validationSeverity = this.state.validationSeverity;
         view.password = this.state.password;
         view.ignoreFocusOut = this.state.ignoreFocusOut;
+        view.enabled = this.state.enabled;
+        view.setBusy(this.state.busy);
         view.backVisible = this.state.back;
         view.setButtons(this.state.buttons);
     }
