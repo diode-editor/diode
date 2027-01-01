@@ -37,7 +37,7 @@ function setup() {
 
 describe("[api:QuickInput.enabled] the frame and the wheel of a disabled quick input", () => {
     it("dims the Back button as the other title buttons, and lights it again once enabled", () => {
-        const { update, find, testApp } = setup();
+        const { update, find, screen, testApp } = setup();
         update({
             visible: true,
             title: "Save",
@@ -54,6 +54,10 @@ describe("[api:QuickInput.enabled] the frame and the wheel of a disabled quick i
         update({ enabled: false });
         expect(colorOf("Top")).toBe(dim);
         expect(colorOf("←")).toBe(dim);
+        expect(colorOf("Save")).toBe(back);
+        update({ buttons: [] });
+        expect(screen()).toContain("┤ Save ├");
+        update({ buttons: [{ handle: -1, icon: "arrow-left" }] });
 
         update({ enabled: true });
         expect(colorOf("←")).toBe(back);

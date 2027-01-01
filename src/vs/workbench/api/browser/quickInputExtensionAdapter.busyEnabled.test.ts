@@ -7,6 +7,7 @@ import { liveThemeVars, TestApp } from "../../../../TestUtils/TestApp.ts";
 import { SPINNER_FRAMES } from "../../../platform/progress/common/progressService.ts";
 import { QuickInputComponent } from "../../browser/parts/quickinput/quickInputComponent.ts";
 import { QuickInputService } from "../../browser/parts/quickinput/quickInputService.ts";
+import { NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
 import type { IWireQuickPickEvent, IWireQuickPickUpdate } from "../common/wireTypes.ts";
 
 import { QuickInputExtensionAdapter } from "./quickInputExtensionAdapter.ts";
@@ -17,7 +18,10 @@ function setup() {
     const body = new BodyElement();
     const testApp = TestApp.create(body, new Size(60, 16));
     component.attachHost(body);
-    const adapter = new QuickInputExtensionAdapter(service);
+    const adapter = new QuickInputExtensionAdapter(service, undefined, {
+        ...NULL_THEME_COLOR_RESOLVER,
+        resolve: (id) => liveThemeVars()[id],
+    });
     const events: IWireQuickPickEvent[] = [];
     const update = (changes: Omit<IWireQuickPickUpdate, "handle">, handle = 5): void => {
         adapter.updateQuickPick({ handle, ...changes }, (event) => events.push(event));
@@ -79,7 +83,10 @@ describe("[api:QuickInput.busy] the spinner of a busy quick input", () => {
 
     it.each([true, false])("appears after 800 ms, turns, and goes away at once (input box: %s)", (inputBox) => {
         const { update, spinner } = setup();
-        update({ inputBox, visible: true, busy: true });
+        update({ inputBox, visible: true });
+        vi.advanceTimersByTime(900);
+        expect(spinner()).toBeUndefined();
+        update({ busy: true });
         vi.advanceTimersByTime(799);
         expect(spinner()).toBeUndefined();
         vi.advanceTimersByTime(1);
@@ -178,6 +185,7 @@ describe("[api:QuickInput.enabled] a disabled quick input", () => {
         update({ enabled: false });
         events.length = 0;
         const before = component.view.inspectState();
+        expect(before).toMatchObject({ enabled: false });
         const active = find("beta");
         const background = testApp.backend.getBgAt(active);
 
@@ -198,6 +206,7 @@ describe("[api:QuickInput.enabled] a disabled quick input", () => {
         expect(testApp.backend.getBgAt(active)).toBe(background);
 
         update({ enabled: true });
+        expect(component.view.inspectState()).not.toHaveProperty("enabled");
         expect(events).toEqual([]);
         press("Enter");
         click("Top");
@@ -266,13 +275,17 @@ describe("[api:QuickInput.enabled] a disabled quick input", () => {
         const dim = liveThemeVars().disabledForeground;
         const enabled = parts.map(colorOf);
         expect(enabled).not.toContain(dim);
+        const iconColor = (): number => {
+            const { x, y } = find("typed-item");
+            return testApp.backend.getFgAt(new Point(x - 2, y));
+        };
+        expect(iconColor()).toBe(liveThemeVars()["charts.green"]);
         const background = testApp.backend.getBgAt(find("typed-item"));
 
         update({ enabled: false });
         expect(parts.map(colorOf)).toEqual(parts.map(() => dim));
-        const item = find("typed-item");
-        expect(testApp.backend.getFgAt(new Point(item.x - 2, item.y))).toBe(dim);
-        expect(testApp.backend.getBgAt(item)).toBe(background);
+        expect(iconColor()).toBe(dim);
+        expect(testApp.backend.getBgAt(find("typed-item"))).toBe(background);
 
         update({ enabled: true });
         expect(parts.map(colorOf)).toEqual(enabled);

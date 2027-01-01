@@ -189,8 +189,8 @@ export class QuickPickElement extends TUIElement {
         }
 
         this.syncStructure();
-        // In the capture phase and prevented: the list moves its cursor by default actions.
-        for (const type of ["click", "dblclick", "contextmenu", "mousemove"] as const) {
+        // In the capture phase and prevented: the list moves its cursor and scrolls by default actions.
+        for (const type of ["click", "contextmenu", "mousemove", "wheel"] as const) {
             this.addEventListener(
                 type,
                 (event) => {
