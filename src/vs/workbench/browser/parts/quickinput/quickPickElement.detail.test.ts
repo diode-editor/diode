@@ -258,18 +258,36 @@ describe("QuickPickElement — detail", () => {
     });
 
     it("refreshItems keeps an active row on the first line of the view in view when it moves up", () => {
-        const picker = makePicker(tall(12));
+        // Long enough for the scroll not to be clamped by the end of the list.
+        const picker = makePicker(tall(30));
         const app = mount(picker);
         for (let i = 0; i < 11; i++) key(picker, "ArrowDown");
         for (let i = 0; i < 4; i++) key(picker, "ArrowUp");
         expect(lines(app)[0]).toBe("item-7");
-        picker.refreshItems(tall(11, 1));
+        picker.refreshItems(tall(29, 1));
         expect(lines(app)[0]).toBe("item-7");
     });
 
     it("refreshItems follows the first item when another one comes before it", () => {
         const picker = makePicker(tall(2));
         picker.refreshItems([{ label: "new" }, ...tall(2)]);
+        expect(picker.selectedIndex).toBe(1);
+    });
+
+    it("refreshItems follows the active item to the first place", () => {
+        const picker = makePicker(tall(3));
+        picker.setActiveIndex(1);
+        picker.refreshItems(tall(2, 1));
+        expect(picker.selectedIndex).toBe(0);
+    });
+
+    it.each([
+        ["label", { label: "other", description: "d" }],
+        ["description", { label: "a", description: "other" }],
+    ])("refreshItems tells items apart by their %s", (_, neighbour) => {
+        const item = { label: "a", description: "d" };
+        const picker = makePicker([item, neighbour]);
+        picker.refreshItems([neighbour, { ...item }]);
         expect(picker.selectedIndex).toBe(1);
     });
 

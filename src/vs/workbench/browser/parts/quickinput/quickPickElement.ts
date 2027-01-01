@@ -448,7 +448,7 @@ export class QuickPickElement extends TUIElement {
     private rebuildKeepingView(active = this.selectedIndexValue): void {
         const keepScroll = this.list.scrollTop;
         const line = this.lineItems.indexOf(this.selectedIndexValue);
-        const scrolledAway = line >= 0 && (line < keepScroll || line >= keepScroll + this.visibleLineCount);
+        const scrolledAway = line < keepScroll || line >= keepScroll + this.visibleLineCount;
         this.selectedIndexValue = active;
         this.rebuildRows();
         this.list.scrollTop = keepScroll;
@@ -533,8 +533,8 @@ export class QuickPickElement extends TUIElement {
         if (stops.length === 0) return;
         // With no active row, arrows land on the list edge instead of stepping from -1.
         // Stryker disable next-line EqualityOperator: `delta` is never zero — arrows and pages step by at least 1
-        const from =
-            this.selectedIndexValue < 0 ? (delta > 0 ? -1 : stops.length) : stops.indexOf(this.selectedIndexValue);
+        const edge = delta > 0 ? -1 : stops.length;
+        const from = this.selectedIndexValue < 0 ? edge : stops.indexOf(this.selectedIndexValue);
         // A multi-select with no active row starts from the top in both directions: upstream `focusPrevious` from none.
         const firstStepOfMany = this.canPickMany && this.selectedIndexValue < 0;
         const next = firstStepOfMany ? 0 : stops[Math.max(0, Math.min(stops.length - 1, from + delta))];
