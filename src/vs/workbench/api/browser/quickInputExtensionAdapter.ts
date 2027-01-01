@@ -320,6 +320,8 @@ const PLAIN_FIELDS = [
     "value",
     "password",
     "ignoreFocusOut",
+    "enabled",
+    "busy",
     "canSelectMany",
     "matchOnDescription",
     "matchOnDetail",

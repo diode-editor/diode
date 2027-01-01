@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1624 |
+| ok | 1626 |
 | A | 3 |
-| B | 21 |
+| B | 19 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 387 |
+| test | 388 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1658,9 +1658,9 @@ Proposed API or a false hit: class X when real.
 | `Pseudoterminal.open` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.setDimensions` | ok |  | 0 | 0 |  |
 | `QuickDiffProvider.provideOriginalResource` | C |  | 0 | 0 |  |
-| `QuickInput.busy` | B |  | 0 | 0 |  |
+| `QuickInput.busy` | ok |  | 0 | 0 |  |
 | `QuickInput.dispose` | ok |  | 0 | 0 |  |
-| `QuickInput.enabled` | B |  | 0 | 0 |  |
+| `QuickInput.enabled` | ok | yes | 0 | 0 |  |
 | `QuickInput.hide` | ok |  | 0 | 0 |  |
 | `QuickInput.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `QuickInput.onDidHide` | ok | yes | 0 | 0 |  |

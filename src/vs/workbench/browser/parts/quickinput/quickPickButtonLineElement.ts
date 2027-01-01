@@ -3,16 +3,15 @@ import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { LIST_ROW_ACTIVE_STATE } from "@tuidom/elements/list/listViewElement";
 
 import type { QuickPickItemButton } from "../../../common/quickPickItem.ts";
-import { TOGGLE_STYLE } from "../toggleStyle.ts";
 
-import { QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
+import { BUTTON_STYLE, QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
 
 /** Buttons never squeeze the label's line below this. */
 const MIN_LINE_WIDTH = 12;
 
-const BUTTON_STYLE = {
-    fg: TOGGLE_STYLE.fg,
-    when: [{ states: ["in:selected"], fg: "list.activeSelectionForeground" }, ...TOGGLE_STYLE.when],
+const ROW_BUTTON_STYLE = {
+    ...BUTTON_STYLE,
+    when: [{ states: ["in:selected"], fg: "list.activeSelectionForeground" }, ...BUTTON_STYLE.when],
 };
 
 /**
@@ -20,7 +19,7 @@ const BUTTON_STYLE = {
  * line is built for both widths: texts cannot change during layout.
  */
 export class QuickPickButtonLineElement extends TUIElement {
-    private readonly bar = new QuickInputButtonBarElement<QuickPickItemButton>(BUTTON_STYLE);
+    private readonly bar = new QuickInputButtonBarElement<QuickPickItemButton>(ROW_BUTTON_STYLE);
     private readonly barWidth: number;
     private readonly fullLine: TUIElement;
     private readonly shortLine: TUIElement;

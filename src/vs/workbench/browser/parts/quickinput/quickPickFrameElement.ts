@@ -5,6 +5,7 @@ import { BORDER_THICKNESS } from "@tuidom/core/dom/borderStyle";
 import { RenderContext, TUIElement } from "@tuidom/core/dom/tuiElement";
 
 import { QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
+import { DISABLED_STATE } from "./quickInputDisabledStyle.ts";
 
 /** Shared by the query, the message and list rows: separate literals left the query misaligned with the results. */
 export const CONTENT_PAD = 1;
@@ -118,9 +119,14 @@ export class QuickPickFrameElement extends TUIElement {
             const foreground = this.styleVar("quickPick.titleForeground");
             this.renderCaps(context, title.x, title.width, border, background);
             context.drawText(title.x, 0, title.label, { fg: foreground, bg: background });
-            // The leading space of the label comes first.
-            // Stryker disable next-line ConditionalExpression: without the button goBack ignores a click there anyway
-            if (this.backVisibleValue) this.backColumn = title.x + 1;
+            if (this.backVisibleValue) {
+                // The leading space of the label comes first.
+                this.backColumn = title.x + 1;
+                if (this.hasStyleStateWithin(DISABLED_STATE)) {
+                    const fg = this.styleVar("disabledForeground");
+                    context.drawText(this.backColumn, 0, BACK_GLYPH, { fg, bg: background });
+                }
+            }
         }
         const buttons = this.titleButtons.layoutSize.width;
         if (buttons > 0) this.renderCaps(context, w - 2 - buttons, buttons, border, background);

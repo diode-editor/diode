@@ -40,6 +40,7 @@ export class QuickInputComponent extends Component {
         this.view.id = "quickInput";
         this.register({
             dispose: () => {
+                this.view.setBusy(false);
                 this.session?.dispose();
                 this.session = null;
             },
@@ -58,6 +59,7 @@ export class QuickInputComponent extends Component {
             // Depends on the focus, so the workbench asks `hasFocus` instead.
             capturesKeyboard: false,
             onClose: () => {
+                this.view.setBusy(false);
                 this.restoreFocus(host);
                 this.onDidClose?.();
             },
@@ -66,7 +68,7 @@ export class QuickInputComponent extends Component {
             const from = event.relatedTarget;
             // Tab can leave a picker that a click would close; the user has not gone to work elsewhere.
             if (from === null || !this.staysOpen()) return;
-            // The menu bar, a menu or a dialog over the picker only borrows the focus.
+            // The menu bar, a menu or a dialog over the picker only borrows the focus; the picker is in that layer too.
             if (from instanceof MenuBarElement || from.getAncestorPath().includes(host.overlayLayer)) return;
             this.previousFocus = from;
         });

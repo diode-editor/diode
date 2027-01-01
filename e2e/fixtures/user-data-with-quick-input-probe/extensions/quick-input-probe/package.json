@@ -35,6 +35,7 @@
             { "command": "diodeProbe.wizard", "title": "Diode Probe: Wizard (createInputBox)" },
             { "command": "diodeProbe.buttons", "title": "Diode Probe: Buttons (createQuickPick)" },
             { "command": "diodeProbe.itemButtons", "title": "Diode Probe: Recent Files (item buttons)" },
+            { "command": "diodeProbe.saveRemote", "title": "Diode Probe: Save Remote (busy, enabled)" },
             { "command": "diodeProbe.openDialog", "title": "Diode Probe: Open File Dialog" }
         ]
     }

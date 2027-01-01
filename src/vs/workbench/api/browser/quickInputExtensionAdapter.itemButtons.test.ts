@@ -195,6 +195,16 @@ describe("quick pick item buttons: clicks", () => {
         expect(events.at(-1)).toMatchObject({ kind: "accept" });
     });
 
+    it("[api:QuickInput.enabled] a disabled picker dims them and ignores the click", () => {
+        const { update, click, find, testApp, events } = setup();
+        update({ visible: true }, THREE);
+        update({ enabled: false });
+        events.length = 0;
+        expect(testApp.backend.getFgAt(find("Del"))).toBe(liveThemeVars().disabledForeground);
+        click("Del");
+        expect(events).toEqual([]);
+    });
+
     it("the right button does nothing", () => {
         const { update, find, testApp, events } = setup();
         update({ visible: true }, THREE);

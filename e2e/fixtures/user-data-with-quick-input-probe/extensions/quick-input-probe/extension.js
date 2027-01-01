@@ -431,6 +431,40 @@ exports.activate = function activate(context) {
         quickPick.show();
     });
 
+    // A wizard that loads its first step and saves on its second: busy while it works, disabled while it saves.
+    register("diodeProbe.saveRemote", async function () {
+        const pick = vscode.window.createQuickPick();
+        pick.title = "Save Remote";
+        pick.placeholder = "Loading remotes";
+        pick.busy = true;
+        pick.show();
+        await delay(2000);
+        pick.items = [{ label: "origin" }, { label: "upstream" }];
+        pick.placeholder = "Pick a remote";
+        pick.busy = false;
+        pick.onDidAccept(function () {
+            const remote = pick.selectedItems[0].label;
+            pick.dispose();
+            const box = vscode.window.createInputBox();
+            box.title = "Save Remote";
+            box.prompt = "Alias for " + remote;
+            box.onDidAccept(async function () {
+                box.enabled = false;
+                box.busy = true;
+                box.prompt = "Saving, please wait";
+                await delay(DELAY_MS);
+                box.enabled = true;
+                box.busy = false;
+                box.prompt = "Saved " + box.value + ", edit it or press Escape";
+            });
+            box.onDidHide(function () {
+                show("Alias: " + box.value);
+                box.dispose();
+            });
+            box.show();
+        });
+    });
+
     register("diodeProbe.lazyPick", function () {
         return new Promise(function (resolve) {
             const quickPick = vscode.window.createQuickPick();

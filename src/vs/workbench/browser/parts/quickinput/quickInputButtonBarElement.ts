@@ -6,16 +6,20 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import type { QuickPickItemButton } from "../../../common/quickPickItem.ts";
 import { TOGGLE_STYLE } from "../toggleStyle.ts";
 
+import { DIMMED_WHEN_DISABLED } from "./quickInputDisabledStyle.ts";
+
 /** A button of the input itself; Back is not one of them, it has its own flag, key and command. */
 export interface QuickInputButton extends Readonly<QuickPickItemButton> {
     readonly location: "title" | "inline" | "input";
 }
 
+export const BUTTON_STYLE = { ...TOGGLE_STYLE, when: [...TOGGLE_STYLE.when, DIMMED_WHEN_DISABLED] };
+
 /** A row of buttons. One that does not fit is left out whole: a cut label would be a button of unknown meaning. */
 export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInputButton> extends TUIElement {
     private readonly buttons = new Map<TUIElement | null, T>();
 
-    public constructor(private readonly buttonStyle: TUIStyle = TOGGLE_STYLE) {
+    public constructor(private readonly buttonStyle: TUIStyle = BUTTON_STYLE) {
         super();
     }
 
