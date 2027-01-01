@@ -10,7 +10,8 @@ import { defineScenario, palette, repoRoot } from "./framework.ts";
 const sampleFile = resolve(repoRoot, "e2e", "fixtures", "sample.ts");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-quick-input-probe");
 
-const LOADING = new RegExp(`Loading remotes.*[${SPINNER_FRAMES.join("")}]`, "u");
+const spins = (screen: string, text: string): boolean =>
+    new RegExp(`${text}.*[${SPINNER_FRAMES.join("")}]`, "u").test(screen);
 
 export default defineScenario({
     name: "quick-input-busy",
@@ -24,7 +25,7 @@ export default defineScenario({
     async run(editor) {
         await editor.waitForText((t) => t.includes("Diode Probe"), { timeoutMs: 30000 });
         await palette(editor, "Save Remote");
-        await editor.waitForText((t) => LOADING.test(t), { timeoutMs: 20000 });
+        await editor.waitForText((t) => spins(t, "Loading remotes"), { timeoutMs: 20000 });
         await editor.capture("loading");
         await editor.waitForText((t) => t.includes("Pick a remote") && t.includes("upstream"));
         await editor.capture("loaded");
@@ -36,6 +37,7 @@ export default defineScenario({
         await editor.waitForText((t) => t.includes("Saving, please wait"));
         await editor.sendText("LOST");
         await editor.sendKey("Backspace");
+        await editor.waitForText((t) => spins(t, "home"));
         await editor.capture("saving");
 
         await editor.waitForText((t) => t.includes("Saved home, edit it"), { timeoutMs: 20000 });
