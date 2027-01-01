@@ -135,6 +135,17 @@ describe("ManagedHoverService — content of text and links", () => {
         expect(hover.isOpen()).toBe(false);
     });
 
+    it("the content gone while the mouse is on the popup closes it", () => {
+        const { hover } = setup();
+        const linked: IManagedHoverTarget = { ...target(""), content: [{ label: "Open", href: "x" }] };
+        hover.enter(linked);
+        vi.advanceTimersByTime(500);
+        hover.leave(linked);
+        linked.content = undefined;
+        hover.update(linked);
+        expect(hover.isOpen()).toBe(false);
+    });
+
     it("a click on a link goes to the target's handler instead of the opener", () => {
         const body = new BodyElement();
         const app = TestApp.create(body, new Size(40, 12));

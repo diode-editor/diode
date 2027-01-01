@@ -129,6 +129,7 @@ export class ManagedHoverService extends Disposable {
         super();
         this.view.id = "managedHover";
         this.view.onDidClickLink = (link) => {
+            // Stryker disable next-line OptionalChaining: equivalent — an open popup always has its target
             const linkHandler = this.target?.linkHandler;
             if (linkHandler === undefined) opener.open(link.href);
             else linkHandler(link.href);
