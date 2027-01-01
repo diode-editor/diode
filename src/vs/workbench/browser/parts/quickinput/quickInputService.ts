@@ -7,8 +7,8 @@ import { QuickInputComponentDIToken } from "./quickInputComponent.ts";
 import {
     filterQuickPickItems,
     type IQuickInputSlot,
-    QuickPickSession,
     type QuickPickItemButtonEvent,
+    QuickPickSession,
     type QuickPickSessionEvents,
     type QuickPickSessionItem,
 } from "./quickPickSession.ts";
