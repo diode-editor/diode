@@ -225,6 +225,7 @@ export class SimpleFileDialog {
                 title: this.title,
                 placeholder: "Folder path",
                 matchOnLabel: false,
+                ignoreFocusOut: true,
                 value: withSeparator(this.currentFolder),
             });
             session.show();
@@ -416,7 +417,12 @@ export class SimpleFileDialog {
                     this.hidden = false;
                 },
             });
-            prompt.update({ title: message, value: target, valueSelection: [target.length, target.length] });
+            prompt.update({
+                title: message,
+                value: target,
+                valueSelection: [target.length, target.length],
+                ignoreFocusOut: true,
+            });
             prompt.show();
         });
     }

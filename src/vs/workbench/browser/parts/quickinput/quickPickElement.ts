@@ -64,6 +64,8 @@ export class QuickPickElement extends TUIElement {
     public canPickMany = false;
     /** The mask is presentation only: getQuery and validation see the real text, inspectState the mask. */
     public password = false;
+    /** Read by the owner of the overlay session, not drawn. */
+    public ignoreFocusOut = false;
     public onAcceptValue: ((value: string) => void) | null = null;
     public preferredWidth = 60;
     /**
@@ -177,6 +179,10 @@ export class QuickPickElement extends TUIElement {
             }
             this.handleKeyDown(event.key, event);
         });
+        // Upstream: a focus anywhere in the container goes to the input box.
+        this.addEventListener("mousedown", () => {
+            this.focus();
+        });
         this.addEventListener("mousemove", (event) => {
             this.handleMouseMove(event);
         });
@@ -271,6 +277,7 @@ export class QuickPickElement extends TUIElement {
         // Stryker disable next-line ArrayDeclaration: equivalent, a string has no `location`, so no bar takes it
         this.setButtons([]);
         this.password = false;
+        this.ignoreFocusOut = false;
         this.groupsVisible = true;
     }
 

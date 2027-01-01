@@ -1935,6 +1935,12 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["Dark 2026", "Dark Modern", "Dark+", "Monokai", "Light Modern", "Light+"],
     },
     {
+        key: "workbench.quickOpen.closeOnFocusLost",
+        type: "boolean",
+        default: true,
+        description: "Controls whether Quick Open should close automatically once it loses focus.",
+    },
+    {
         key: "workbench.sash.hoverDelay",
         type: "number",
         default: 0,

@@ -26,6 +26,7 @@ describe("parseWireInputBoxRequest", () => {
                 value: "Ada",
                 valueSelection: [0, 2],
                 password: true,
+                ignoreFocusOut: true,
                 validates: true,
             }),
         ).toEqual({
@@ -36,6 +37,7 @@ describe("parseWireInputBoxRequest", () => {
             value: "Ada",
             valueSelection: [0, 2],
             password: true,
+            ignoreFocusOut: true,
             validates: true,
         });
     });
@@ -84,6 +86,7 @@ describe("parseWireQuickPickRequest", () => {
                 matchOnDescription: true,
                 matchOnDetail: true,
                 canPickMany: true,
+                ignoreFocusOut: true,
                 items: [{ label: "a" }, { label: "b", description: "second", detail: "more", alwaysShow: true }],
                 picked: [1],
             }),
@@ -95,6 +98,7 @@ describe("parseWireQuickPickRequest", () => {
             matchOnDescription: true,
             matchOnDetail: true,
             canPickMany: true,
+            ignoreFocusOut: true,
             items: [
                 { label: "a", alwaysShow: false },
                 { label: "b", description: "second", detail: "more", alwaysShow: true },

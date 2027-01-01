@@ -1048,6 +1048,7 @@ export function parseWireInputBoxRequest(raw: unknown): IWireInputBoxRequest | n
         value: optionalWireString(p.value),
         valueSelection: wireValueSelection(p.valueSelection) ?? undefined,
         password: p.password === true,
+        ignoreFocusOut: optionalWireBoolean(p.ignoreFocusOut),
         validates: p.validates === true,
     };
 }
@@ -1078,6 +1079,7 @@ export function parseWireQuickPickRequest(raw: unknown): IWireQuickPickRequest |
         matchOnDescription: p.matchOnDescription === true,
         matchOnDetail: p.matchOnDetail === true,
         canPickMany,
+        ignoreFocusOut: optionalWireBoolean(p.ignoreFocusOut),
         items,
         // Preselection makes no sense without multi-select, so clear it here
         // so that downstream code doesn't have to remember this pair.
@@ -1146,6 +1148,7 @@ export function parseWireQuickPickUpdate(raw: unknown): IWireQuickPickUpdate | n
         value: optionalWireString(p.value),
         valueSelection: wireValueSelection(p.valueSelection),
         password: optionalWireBoolean(p.password),
+        ignoreFocusOut: optionalWireBoolean(p.ignoreFocusOut),
         validationMessage: "validationMessage" in p ? parseWireValidationMessage(p.validationMessage) : undefined,
         buttons: Array.isArray(p.buttons) ? parseWireQuickInputButtons(p.buttons) : undefined,
         canSelectMany: optionalWireBoolean(p.canSelectMany),

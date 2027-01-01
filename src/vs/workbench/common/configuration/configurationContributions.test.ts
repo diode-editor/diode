@@ -18,6 +18,7 @@ const EXPECTED_SCOPES: Readonly<Record<string, ConfigurationScope>> = {
     "workbench.colorTheme": "window",
     "workbench.preferredDarkColorTheme": "window",
     "workbench.preferredLightColorTheme": "window",
+    "workbench.quickOpen.closeOnFocusLost": "window",
     "window.autoDetectColorScheme": "window",
     "window.confirmSaveUntitledWorkspace": "window",
     "workbench.colorCustomizations": "window",

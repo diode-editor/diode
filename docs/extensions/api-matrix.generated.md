@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1614 |
+| ok | 1618 |
 | A | 4 |
-| B | 30 |
+| B | 26 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 370 |
+| test | 374 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1212,7 +1212,7 @@ Proposed API or a false hit: class X when real.
 | `InputBox.validationMessage` | ok | yes | 0 | 0 |  |
 | `InputBox.value` | ok | yes | 0 | 0 |  |
 | `InputBox.valueSelection` | ok | yes | 0 | 0 |  |
-| `InputBoxOptions.ignoreFocusOut` | B |  | 0 | 0 |  |
+| `InputBoxOptions.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `InputBoxOptions.password` | ok |  | 0 | 0 |  |
 | `InputBoxOptions.placeHolder` | ok |  | 0 | 0 |  |
 | `InputBoxOptions.prompt` | ok |  | 0 | 0 |  |
@@ -1662,7 +1662,7 @@ Proposed API or a false hit: class X when real.
 | `QuickInput.dispose` | ok |  | 0 | 0 |  |
 | `QuickInput.enabled` | B |  | 0 | 0 |  |
 | `QuickInput.hide` | ok |  | 0 | 0 |  |
-| `QuickInput.ignoreFocusOut` | B |  | 0 | 0 |  |
+| `QuickInput.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `QuickInput.onDidHide` | ok | yes | 0 | 0 |  |
 | `QuickInput.show` | ok |  | 0 | 0 |  |
 | `QuickInput.step` | ok |  | 0 | 0 |  |
@@ -1710,7 +1710,7 @@ Proposed API or a false hit: class X when real.
 | `QuickPickItemKind.Default` | ok |  | 0 | 0 |  |
 | `QuickPickItemKind.Separator` | ok |  | 51 | 512,951,567 |  |
 | `QuickPickOptions.canPickMany` | ok |  | 0 | 0 |  |
-| `QuickPickOptions.ignoreFocusOut` | B |  | 0 | 0 |  |
+| `QuickPickOptions.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.matchOnDescription` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.matchOnDetail` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.onDidSelectItem` | ok |  | 0 | 0 |  |
@@ -2600,7 +2600,7 @@ Proposed API or a false hit: class X when real.
 | `WorkspaceFolder.index` | ok |  | 0 | 0 |  |
 | `WorkspaceFolder.name` | ok |  | 0 | 0 |  |
 | `WorkspaceFolder.uri` | ok |  | 0 | 0 |  |
-| `WorkspaceFolderPickOptions.ignoreFocusOut` | B |  | 0 | 0 |  |
+| `WorkspaceFolderPickOptions.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `WorkspaceFolderPickOptions.placeHolder` | ok |  | 0 | 0 |  |
 | `WorkspaceFoldersChangeEvent.added` | ok | yes | 0 | 0 |  |
 | `WorkspaceFoldersChangeEvent.removed` | ok | yes | 0 | 0 |  |

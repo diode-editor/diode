@@ -1105,6 +1105,7 @@ export function createWindowNamespace(
             }));
             const pick = await quickInput.showQuickPick(picks, {
                 placeHolder: options?.placeHolder ?? "Select workspace folder",
+                ignoreFocusOut: options?.ignoreFocusOut,
             });
             return (pick as (typeof picks)[number] | undefined)?.folder;
         },
