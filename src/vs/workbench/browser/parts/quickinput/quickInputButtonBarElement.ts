@@ -6,6 +6,7 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import type { QuickPickItemButton } from "../../../common/quickPickItem.ts";
 import { TOGGLE_STYLE } from "../toggleStyle.ts";
 
+import type { IQuickInputButtonSpot } from "./quickInputButtonHover.ts";
 import { DIMMED_WHEN_DISABLED } from "./quickInputDisabledStyle.ts";
 
 /** A button of the input itself; Back is not one of them, it has its own flag, key and command. */
@@ -48,7 +49,7 @@ export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInp
         point: Point,
         left = this.globalPosition.x,
         width = this.layoutSize.width,
-    ): { readonly button: T; readonly x: number; readonly y: number } | undefined {
+    ): IQuickInputButtonSpot | undefined {
         const { y } = this.globalPosition;
         if (point.y !== y || point.x < left) return undefined;
         let x = left;

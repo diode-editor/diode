@@ -5,6 +5,7 @@ import { LIST_ROW_ACTIVE_STATE } from "@tuidom/elements/list/listViewElement";
 import type { QuickPickItemButton } from "../../../common/quickPickItem.ts";
 
 import { BUTTON_STYLE, QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
+import type { IQuickInputButtonSpot } from "./quickInputButtonHover.ts";
 
 /** Buttons never squeeze the label's line below this. */
 const MIN_LINE_WIDTH = 12;
@@ -38,7 +39,7 @@ export class QuickPickButtonLineElement extends TUIElement {
     }
 
     /** At a screen point, also before the row reveals it: the mouse may come onto the row right at a button. */
-    public buttonAt(point: Point): ReturnType<typeof this.bar.buttonAt> {
+    public buttonAt(point: Point): IQuickInputButtonSpot | undefined {
         return this.bar.buttonAt(point, this.globalPosition.x + this.layoutSize.width - this.barWidth, this.barWidth);
     }
 
