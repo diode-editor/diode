@@ -399,6 +399,38 @@ exports.activate = function activate(context) {
         quickPick.show();
     });
 
+    // A list of recent files: a click on an item's ✕ removes it, its pin is a toggle.
+    register("diodeProbe.itemButtons", function () {
+        const quickPick = vscode.window.createQuickPick();
+        quickPick.title = "Recent";
+        quickPick.placeholder = "Open a recent file";
+        quickPick.items = ["a.ts", "b.ts", "c.ts"].map(function (label) {
+            return {
+                label: label,
+                description: "src",
+                buttons: [
+                    { iconPath: new vscode.ThemeIcon("pin"), tooltip: "Pin", toggle: { checked: false } },
+                    { iconPath: new vscode.ThemeIcon("close"), tooltip: "Remove" },
+                ],
+            };
+        });
+        quickPick.onDidTriggerItemButton(function (e) {
+            if (e.button.toggle) {
+                show("Pinned " + e.item.label + ": " + e.button.toggle.checked);
+                return;
+            }
+            quickPick.items = quickPick.items.filter(function (item) {
+                return item !== e.item;
+            });
+            show("Removed " + e.item.label);
+        });
+        quickPick.onDidAccept(function () {
+            show("Opened " + quickPick.selectedItems[0].label);
+            quickPick.dispose();
+        });
+        quickPick.show();
+    });
+
     // A wizard that loads its first step and saves on its second: busy while it works, disabled while it saves.
     register("diodeProbe.saveRemote", async function () {
         const pick = vscode.window.createQuickPick();

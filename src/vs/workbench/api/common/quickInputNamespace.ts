@@ -10,11 +10,11 @@ import {
     type IGroupedQuickPickItem,
     withResourceFields,
 } from "./quickInputResource.ts";
+import { parseWireQuickPickEvent } from "./quickPickEventParser.ts";
 import {
     type IWireQuickPickItem,
     type IWireValidationMessage,
     parseWireInputBoxResult,
-    parseWireQuickPickEvent,
     parseWireQuickPickResult,
 } from "./wireTypes.ts";
 

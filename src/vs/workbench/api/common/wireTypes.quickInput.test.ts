@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { parseWireInputBoxResult, parseWireQuickPickEvent, parseWireQuickPickResult } from "./wireTypes.ts";
+import { parseWireQuickPickEvent } from "./quickPickEventParser.ts";
+import { parseWireInputBoxResult, parseWireQuickPickResult } from "./wireTypes.ts";
 
 describe("parseWireInputBoxResult", () => {
     it("a string is the entered value, anything else is cancel", () => {
@@ -52,6 +53,12 @@ describe("parseWireQuickPickEvent", () => {
             button: 2,
             checked: false,
         });
+        const itemButton = { handle: 1, kind: "triggerItemButton", item: 3, button: 2 };
+        expect(parseWireQuickPickEvent({ ...itemButton, checked: 1, extra: 1 })).toStrictEqual(itemButton);
+        expect(parseWireQuickPickEvent({ ...itemButton, checked: true })).toStrictEqual({
+            ...itemButton,
+            checked: true,
+        });
         expect(parseWireQuickPickEvent({ handle: 1, kind: "changeActive", items: [2, 1.5, "x"] })).toEqual({
             handle: 1,
             kind: "changeActive",
@@ -71,5 +78,7 @@ describe("parseWireQuickPickEvent", () => {
         expect(parseWireQuickPickEvent({ handle: 1, kind: "changeValue" })).toBeNull();
         expect(parseWireQuickPickEvent({ handle: 1, kind: "changeActive" })).toBeNull();
         expect(parseWireQuickPickEvent({ handle: 1, kind: "triggerButton" })).toBeNull();
+        expect(parseWireQuickPickEvent({ handle: 1, kind: "triggerItemButton", item: 1 })).toBeNull();
+        expect(parseWireQuickPickEvent({ handle: 1, kind: "triggerItemButton", button: 1 })).toBeNull();
     });
 });

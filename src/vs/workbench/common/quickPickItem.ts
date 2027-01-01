@@ -1,3 +1,16 @@
+/** Upstream `IQuickInputButton`, on a row of the list. */
+export interface QuickPickItemButton {
+    /** Unique among the buttons of one item. */
+    readonly id: number;
+    /** A glyph, or a text for an icon a terminal cannot draw. */
+    readonly label: string;
+    /**
+     * Set only for a toggle. A click switches it in place, as upstream's `toggle.checked`: picks and checks match
+     * items by identity, so an item cannot be replaced by a copy.
+     */
+    checked?: boolean;
+}
+
 /**
  * Providers extend the item structurally with their own fields (`QuickAccessItem.accept`, an absolute
  * file path), so the widget must carry the item as is, without rebuilding it.
@@ -20,6 +33,8 @@ export interface QuickPickItem {
      * Plain text: `$(icon)` is not expanded, as upstream's `textContent`.
      */
     separatorLabel?: string;
+    /** At the right edge of the label's line, only while the item is active or under the mouse. */
+    buttons?: readonly QuickPickItemButton[];
     /** Byte-offset ranges in `label` to highlight as fuzzy-match hits. */
     labelMatchRanges?: readonly [number, number][];
     /** Byte-offset ranges in `description` to highlight as fuzzy-match hits. */

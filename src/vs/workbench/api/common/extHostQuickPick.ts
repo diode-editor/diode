@@ -1,7 +1,7 @@
 import type * as vscode from "vscode";
 
 import type { SubprocessRpc } from "./extHostProtocol.ts";
-import { ExtHostQuickInput } from "./extHostQuickInput.ts";
+import { ExtHostQuickInput, switchToggle, toWireButton } from "./extHostQuickInput.ts";
 import { type AsRelativePath, attachSeparators, withResourceFields } from "./quickInputResource.ts";
 import { EventEmitter } from "./vscodeTypes.ts";
 import type { IWireQuickPickEvent, IWireQuickPickSessionItem } from "./wireTypes.ts";
@@ -24,7 +24,6 @@ export class ExtHostQuickPick<T extends vscode.QuickPickItem> extends ExtHostQui
 
     public readonly onDidChangeActive = this.onDidChangeActiveEmitter.event;
     public readonly onDidChangeSelection = this.onDidChangeSelectionEmitter.event;
-    /** Item buttons are not drawn, so it never fires; the member exists because extensions subscribe to it. */
     public readonly onDidTriggerItemButton = this.onDidTriggerItemButtonEmitter.event;
 
     public constructor(
@@ -49,6 +48,7 @@ export class ExtHostQuickPick<T extends vscode.QuickPickItem> extends ExtHostQui
                 detail: item.detail,
                 alwaysShow: item.alwaysShow === true,
                 separatorLabel,
+                buttons: item.buttons?.map(toWireButton),
             }),
         );
         this.update({ items: wire });
@@ -112,6 +112,16 @@ export class ExtHostQuickPick<T extends vscode.QuickPickItem> extends ExtHostQui
                 this.selectedItemsValue = this.toItems(event.items);
                 this.onDidChangeSelectionEmitter.fire(this.selectedItemsValue);
                 break;
+            case "triggerItemButton": {
+                // No item or button: the extension has replaced its items since the click.
+                for (const item of this.toItems([event.item])) {
+                    const button = item.buttons?.[event.button];
+                    if (button === undefined) break;
+                    switchToggle(button, event.checked);
+                    this.onDidTriggerItemButtonEmitter.fire({ button, item });
+                }
+                break;
+            }
             default:
                 super.acceptEvent(event);
                 break;
@@ -121,7 +131,6 @@ export class ExtHostQuickPick<T extends vscode.QuickPickItem> extends ExtHostQui
     protected override disposeEmitters(): void {
         this.onDidChangeActiveEmitter.dispose();
         this.onDidChangeSelectionEmitter.dispose();
-        // Stryker disable next-line all: item buttons are not drawn, this event never fires, so nothing can observe it
         this.onDidTriggerItemButtonEmitter.dispose();
     }
 
