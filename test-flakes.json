@@ -518,6 +518,12 @@
             "note": "until(a marker \"Trailing comma\") timed out after 30000ms in Stryker's initial test run (run 51995627696, PR #1557, whose diff is the double click on inlay hints); green in the unit job of the previous run"
         },
         {
+            "file": "src/vs/workbench/services/extensions/node/extensionHost.jsonLsp.validation.test.ts",
+            "test": "ExtensionHost — built-in JSON language features: validation > `json`: comments and a trailing comma are errors",
+            "action": "retry",
+            "note": "until(a marker \"Trailing comma\") timed out after 30000ms in the unit job (run 53175055247, PR #1607, whose diff is quick pick item buttons); green in the mutation dry run of the same run"
+        },
+        {
             "file": "e2e/scenarios/inlayHintsLink.scenario.ts",
             "test": "inlay-hints-link",
             "action": "retry",
