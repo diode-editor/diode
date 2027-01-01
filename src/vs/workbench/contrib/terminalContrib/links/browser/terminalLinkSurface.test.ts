@@ -199,10 +199,10 @@ describe("TerminalLinkSurface", () => {
         expect([underlined(0), underlined(1)]).toEqual(["", "______"]);
     });
 
-    it("output re-checks the hover: a grown link is re-underlined, output elsewhere keeps it, no hover stays none", async () => {
-        await setup("src/a.ts");
-        surface.sendMouse(mouse(12, 0));
-        await feed(session, "\x1b[3;1Hzz\x1b[1;9H");
+    it("output re-checks the hover: a grown link is re-underlined, output elsewhere keeps it, a link printed under a resting pointer waits for a move", async () => {
+        await setup("");
+        surface.sendMouse(mouse(2, 0));
+        await feed(session, "src/a.ts");
         await new Promise((resolve) => setTimeout(resolve, 10));
         expect(hovered()).toBeUndefined();
 

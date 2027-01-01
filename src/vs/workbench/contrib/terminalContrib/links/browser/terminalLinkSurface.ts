@@ -44,7 +44,7 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     private hovered: TerminalSurfaceLink | undefined;
     /** The link the quick pick points at; unlike the hover, the pointer and new output don't clear it. */
     private revealed: ITerminalLink | undefined;
-    /** Viewport cell of the last pointer move; `undefined` after the pointer left the widget. */
+    /** Viewport cell of the last pointer event. */
     private pointer: IViewportCell | undefined;
     /** Only the latest lookup applies: detection is async and the pointer keeps moving. */
     private request = 0;
@@ -132,14 +132,13 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     public sendMouse(event: TerminalMouseEventData): void {
         if (this.session.mouseEventsActive) {
             this.pressed = undefined;
-            this.dropHover();
             this.session.sendMouse(event);
             return;
         }
         this.pointer = { col: event.col, row: event.row };
         if (event.action === "down") this.tooltip.hide();
-        // Not while a button is held: a drag over a link selects its text.
-        this.updateHover(event.action === "move" && event.button === "none");
+        // No popup for a press, a release or a drag: that is a click or a selection.
+        this.updateHover(this.pointer, event.button === "none");
         if (event.button === "left" && event.action === "down" && event.ctrl) {
             this.pressed = { col: event.col, row: event.row };
             return;
@@ -168,8 +167,11 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     public onUpdate(cb: () => void): IDisposable {
         return combinedDisposable(
             this.session.onUpdate(() => {
-                if (this.session.mouseEventsActive) this.dropHover();
-                else this.recheckHover();
+                if (this.session.mouseEventsActive) {
+                    // A program took the mouse: no grace for a popup the mouse may be on its way to.
+                    this.tooltip.hide();
+                    this.clearHover();
+                } else this.recheckHover();
                 cb();
             }),
             this.onDidChangeHoverEmitter.event(cb),
@@ -181,7 +183,6 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     }
 
     public pointerLeft(): void {
-        this.pointer = undefined;
         this.clearHover();
     }
 
@@ -197,12 +198,6 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         this.setHover(undefined);
     }
 
-    /** A program took the mouse: no grace for a popup the mouse may be on its way to. */
-    private dropHover(): void {
-        this.tooltip.hide();
-        this.clearHover();
-    }
-
     private recheckHover(): void {
         const context = this.context;
         if (context !== undefined) {
@@ -212,12 +207,10 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
             this.tooltip.hide();
         }
         // No context with a link hovered: a lookup is on its way, over what was there before this update.
-        if (this.hovered !== undefined) this.updateHover(false);
+        if (this.hovered !== undefined) this.updateHover(assertReturnsDefined(this.pointer), false);
     }
 
-    private updateHover(withTooltip: boolean): void {
-        const pointer = this.pointer;
-        if (pointer === undefined) return;
+    private updateHover(pointer: IViewportCell, withTooltip: boolean): void {
         // The rejection path is for a bug, not for I/O: `linkAt` reports a provider failure itself.
         void this.linkAt(pointer.col, pointer.row).then((link) => {
             if (link === null) return;
