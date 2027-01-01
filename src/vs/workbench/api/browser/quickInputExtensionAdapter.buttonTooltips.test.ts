@@ -96,9 +96,12 @@ describe("quick input buttons: the tooltip under the mouse", () => {
             const { update, find, moveTo, wait, hover } = setup(size);
             update({ visible: true, title: "T", buttons: [button(0, "refresh", "R")] });
             const { x, y } = find(REFRESH);
-            moveTo(new Point(x + 1, y));
-            expect(wait()).toBe("R");
-            expect(hover.view.globalPosition).toEqual(new Point(x - 1, y + offset));
+            for (const column of [x - 1, x + 1]) {
+                moveTo(new Point(column, y));
+                expect(wait()).toBe("R");
+                expect(hover.view.globalPosition).toEqual(new Point(x - 1, y + offset));
+                moveTo(new Point(0, y));
+            }
         }
     });
 
@@ -261,6 +264,8 @@ describe("quick pick item buttons: the tooltip under the mouse", () => {
         expect(h.wait()).toBeNull();
         h.moveTo(new Point(remove.x + 1, remove.y));
         expect(h.wait()).toBe("Remove c.ts");
+        h.update({}, []);
+        expect(h.popup()).toBeNull();
     });
 
     it("whatever moves the rows closes it: a prompt, the wheel, another active item", () => {

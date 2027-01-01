@@ -173,7 +173,7 @@ export class QuickPickElement extends TUIElement {
     private readonly list: ListViewElement;
 
     private buttonHover: QuickInputButtonHover | undefined = undefined;
-    private buttonsValue: readonly QuickInputButton[] = [];
+    private buttonsValue: readonly QuickInputButton[] | undefined = undefined;
     private promptValue: string | undefined = undefined;
 
     private itemsValue: readonly QuickPickItem[] = [];
