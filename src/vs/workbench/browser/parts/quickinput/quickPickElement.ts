@@ -202,7 +202,8 @@ export class QuickPickElement extends TUIElement {
             );
         }
         this.addEventListener("keydown", (event) => {
-            if (!this.enabled && event.key !== "Escape") return;
+            // Escape still closes a disabled picker: the overlay under it does that.
+            if (!this.enabled) return;
             // Without a Back button the chord stays with the query line.
             if (event.key === "ArrowLeft" && event.altKey && this.backVisible) {
                 event.preventDefault();

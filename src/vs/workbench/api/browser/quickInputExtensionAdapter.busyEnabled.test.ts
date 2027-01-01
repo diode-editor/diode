@@ -140,6 +140,9 @@ describe("[api:QuickInput.busy] the spinner of a busy quick input", () => {
         const at = before.indexOf(" End ") - 1;
         expect(field()).toBe(before.slice(0, at) + SPINNER_FRAMES[0] + before.slice(at + 1));
         expect(testApp.backend.getFgAt(new Point(at, find("End").y))).toBe(liveThemeVars().descriptionForeground);
+
+        update({ busy: false });
+        expect(field()).toBe(before);
     });
 
     it("a closed picker counts nothing, and a shown one starts the delay over", () => {
