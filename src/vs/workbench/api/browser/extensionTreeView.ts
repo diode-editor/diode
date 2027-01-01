@@ -1,4 +1,3 @@
-import { Point } from "@tuidom/core/common/geometryPromitives";
 import type { OverlayAnchorPosition } from "@tuidom/core/dom/overlayLayer";
 import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import type { MenuEntry, MenuItemEntry } from "@tuidom/elements/menu/popupMenuElement";
@@ -25,12 +24,9 @@ import {
     runMenuEntry,
 } from "../../browser/parts/views/treeItemMenu.ts";
 import { ViewMessageElement } from "../../browser/parts/views/viewMessageElement.ts";
+import { type ITreeRowHoverService, TreeRowHover } from "../../browser/treeRowHover.ts";
 import type { IShownDecoration } from "../../services/decorations/common/decorationSettings.ts";
-import type {
-    IManagedHoverTarget,
-    ManagedHoverContent,
-    ManagedHoverService,
-} from "../../services/hover/browser/managedHoverService.ts";
+import type { IManagedHoverTarget, ManagedHoverContent } from "../../services/hover/browser/managedHoverService.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type {
     IWireResolvedTreeItem,
@@ -65,7 +61,9 @@ export interface IExtensionTreeViewHost {
     /** `diode.icons.nerdFont`: the rows are redrawn when it changes. */
     readonly icons: IProductIconService;
     /** Upstream `WorkbenchHoverDelegate("mouse")`: the row under the mouse shows its {@link rowHover}; none — no popups. */
-    readonly hover?: Pick<ManagedHoverService, "enter" | "leave" | "hide">;
+    readonly hover?: ITreeRowHoverService;
+    /** Upstream `ResourceLabel`'s tooltip: `title`, else the path of the resource, then its decoration's tooltip. */
+    resourceTitle(resourceUri: string, isFolder: boolean, title: string | undefined): string;
     /**
      * `view/item/context` for a row (upstream `TreeMenus.getActions`): resolved with `view = <viewId>` and
      * `viewItem = <contextValue>` on top of the global keys, no `viewItem` for a row without a context value.
@@ -133,13 +131,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
     /** For Collapse All: the tree keeps its expansion private. */
     private readonly expanded = new Map<string, IExtensionTreeNode>();
     private visible = false;
-    private mouse = new Point(0, 0);
-    /** The row the mouse entered last: whose tooltip the popup shows. */
-    private hovered: IManagedHoverTarget | null = null;
-    private hoveredNode: IExtensionTreeNode | null = null;
-    /** The hovered row was redrawn: as upstream's new row element, it hovers anew on the next mouse move. */
-    // Stryker disable next-line BooleanLiteral: equivalent — with no row hovered yet there is nothing to hover anew
-    private rehover = false;
+    private readonly rowHover: TreeRowHover<IExtensionTreeNode>;
     /** The root has to be (re)read the next time the section is visible. */
     private stale = true;
     /** The latest root read: `reveal` and a refresh wait for it. */
@@ -200,17 +192,12 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
                 node.handle,
             );
         };
-        // Runs before `onHover`: the tree looks for the row in the event's default action.
-        this.tree.addEventListener("mousemove", (event) => {
-            this.mouse = new Point(event.screenX, event.screenY);
-            if (this.rehover) this.hoverRow(this.hoveredNode);
-        });
-        this.tree.onHover = (node) => {
-            this.hoverRow(node);
-        };
-        this.tree.addEventListener("mousedown", () => {
-            this.hideHover();
-        });
+        this.rowHover = new TreeRowHover(
+            this.tree,
+            host.hover,
+            ({ item }) => rowHover(item, host),
+            (node) => this.resolverOf(node),
+        );
         // The glyphs are baked into the rows: they are rebuilt, the subprocess is not asked.
         const redraw = (): void => {
             this.tree.rerender();
@@ -224,13 +211,15 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         this.subscriptions.add(host.onDidChangeItemMenu(redraw));
         this.subscriptions.add(
             host.onDidChangeDecorations((affects) => {
-                if (this.hasResource(affects)) redraw();
+                if (!this.hasResource(affects)) return;
+                redraw();
+                this.rowHover.update();
             }),
         );
     }
 
     public dispose(): void {
-        this.hideHover();
+        this.rowHover.hide();
         this.subscriptions.dispose();
         this.onDidChangeWelcomeStateEmitter.dispose();
     }
@@ -253,16 +242,16 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         if (this.visible === visible) return;
         this.visible = visible;
         this.source.setVisible(visible);
-        this.hideHover();
+        this.rowHover.hide();
         if (visible && this.stale) void this.loadRoot();
     }
 
     /** `undefined` — the root. Rows not in the tree are ignored, as upstream. */
     public async refresh(items: readonly IWireTreeItem[] | undefined): Promise<void> {
         // Upstream redraws the rows, and a row's hover goes with its element.
-        this.hideHover();
+        this.rowHover.hide();
         await this.reread(items);
-        this.rehover = true;
+        this.rowHover.hoverAnew();
     }
 
     private async reread(items: readonly IWireTreeItem[] | undefined): Promise<void> {
@@ -568,31 +557,21 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         }
     }
 
-    private hoverRow(node: IExtensionTreeNode | null): void {
-        this.hoveredNode = node;
-        this.rehover = false;
-        if (node === null) {
-            this.host.hover?.leave(this.hovered);
-            return;
-        }
-        const anchor = (): Point => this.mouse;
-        this.hovered =
-            this.source.resolve === undefined || node.item.tooltip !== undefined
-                ? { content: rowHover(node.item), anchor }
-                : {
-                      content: undefined,
-                      resolve: async (token) => (await this.resolve(node, token)).tooltip,
-                      anchor,
-                  };
-        this.host.hover?.enter(this.hovered);
+    /**
+     * Upstream `getHover` with `hasResolve`: a row without a tooltip asks for it. None in the answer is the path of
+     * the row's resource; deviation: no popup for a row without one (upstream shows the label).
+     */
+    private resolverOf(node: IExtensionTreeNode): IManagedHoverTarget["resolve"] {
+        if (this.source.resolve === undefined || node.item.tooltip !== undefined) return undefined;
+        return async (token) => {
+            const { tooltip } = await this.resolve(node, token);
+            if (tooltip === undefined && node.item.resourceUri === undefined) return undefined;
+            return rowHover({ ...node.item, tooltip }, this.host);
+        };
     }
 
     private logError(err: unknown): void {
         this.host.logger?.error(`tree view "${this.viewId}": ${err instanceof Error ? err.message : String(err)}`);
-    }
-
-    private hideHover(): void {
-        this.host.hover?.hide(this.hovered);
     }
 
     /** A resource a row was drawn with is affected by the change. */
@@ -671,10 +650,14 @@ function entryKey(entry: ResolvedMenuEntry): string {
     return entry.type === "submenu" ? `submenu:${entry.label}` : `command:${String((entry as MenuItemEntry).id)}`;
 }
 
-/** Upstream `getHover`: no tooltip is the label, but not for a row with a resource; `""` is no hover. */
-function rowHover(item: IWireTreeItem): ManagedHoverContent | undefined {
-    if (item.tooltip !== undefined) return item.tooltip;
-    return item.resourceUri === undefined ? item.label : undefined;
+/**
+ * Upstream `getHover` and the resource label under it: no tooltip is the label and `""` no hover, but for a row with a
+ * resource both are its path; the decoration's tooltip follows a string, not markdown.
+ */
+function rowHover(item: IWireTreeItem, host: IExtensionTreeViewHost): ManagedHoverContent {
+    const { tooltip, resourceUri } = item;
+    if (typeof tooltip === "object" || resourceUri === undefined) return tooltip ?? item.label;
+    return host.resourceTitle(resourceUri, isFolderRow(item), tooltip);
 }
 
 /**

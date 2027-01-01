@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../../TestUtils/AppTestHarness.ts";
 import { fakeSource, item } from "../../../../TestUtils/extensionTreeViewFixture.ts";
+import { TEST_LABELS } from "../../../../TestUtils/rowHover.ts";
 import { simulateMouse } from "../../../../TestUtils/simulateClick.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../TestUtils/TempWorkspace.ts";
 import { createTestConfigurationService } from "../../../../TestUtils/testConfigurationService.ts";
@@ -53,6 +54,7 @@ describe("ExtensionTreeViewsAdapter — a row's tooltip when the side bar is hid
             contextKeys: container.get(ContextKeyServiceDIToken),
             configuration,
             workspace: { getWorkspaceFolders: () => [] } as never,
+            labels: TEST_LABELS,
             colors: { resolve: () => undefined },
             hover: container.get(ManagedHoverServiceDIToken),
             notifyError: () => undefined,

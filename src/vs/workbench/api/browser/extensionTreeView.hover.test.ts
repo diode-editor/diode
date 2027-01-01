@@ -10,6 +10,7 @@ import {
     mount,
 } from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import { createManagedHover } from "../../../../TestUtils/managedHover.ts";
+import { lateRowHover } from "../../../../TestUtils/rowHover.ts";
 import { simulateClick, simulateMouse } from "../../../../TestUtils/simulateClick.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import type { ICancellationToken } from "../../../base/common/cancellation.ts";
@@ -47,17 +48,7 @@ async function setup(
     // The service needs the app `mount` makes: the callbacks run on mouse events, after both exist.
     const fixture = mount(source, {
         host: {
-            hover: {
-                enter: (target) => {
-                    hover.enter(target);
-                },
-                leave: (target) => {
-                    hover.leave(target);
-                },
-                hide: (target) => {
-                    hover.hide(target);
-                },
-            },
+            hover: lateRowHover(() => hover),
         },
     });
     const hover = createManagedHover(fixture.app.root, fixture.app.backend);
@@ -122,7 +113,7 @@ describe("ExtensionTreeView — the hovered row's tooltip", () => {
     it.each([
         ["no tooltip is the label", {}, "alpha"],
         ["an empty string is no hover", { tooltip: "" }, null],
-        ["a resource without a tooltip is no hover", { resourceUri: "file:///w/a.ts" }, null],
+        ["a resource without a tooltip is its path", { resourceUri: "u:/a" }, "path-of(u:/a)"],
         ["a resource with a tooltip shows it", { resourceUri: "file:///w/a.ts", tooltip: "tip" }, "tip"],
     ])("[api:TreeItem.tooltip] %s", async (_name, extra, shown) => {
         const h = await setup([item("a", "alpha", extra)]);
@@ -441,6 +432,15 @@ describe("ExtensionTreeView — a tooltip resolved on hover", () => {
         h.advance(1000);
 
         expect(h.hover.isOpen()).toBe(false);
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] no tooltip in the answer for a row with a resource is its title", async () => {
+        const h = await setupLazy([item("a", "alpha", { resourceUri: "file:///w/a.ts" })]);
+        h.moveTo(0);
+        h.advance(500);
+        await h.asked[0].answer(undefined);
+
+        expect(h.screen()[2]).toContain("path-of(file:///w/a.ts)");
     });
 
     it.each([

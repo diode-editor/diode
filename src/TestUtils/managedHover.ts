@@ -9,6 +9,7 @@ import { NERD_FONT_ICONS } from "../vs/platform/theme/common/productIconService.
 import { ManagedHoverService } from "../vs/workbench/services/hover/browser/managedHoverService.ts";
 import type { OpenerService } from "../vs/workbench/services/opener/browser/openerService.ts";
 
+import type { TestApp } from "./TestApp.ts";
 import { createTestConfigurationService } from "./testConfigurationService.ts";
 import { testLayoutService } from "./testLayoutService.ts";
 
@@ -33,4 +34,12 @@ export function createManagedHover(
         backend,
         opener,
     );
+}
+
+/** The first line of the popup in the frame, `null` when it is closed. */
+export function popupLine(app: TestApp, hover: ManagedHoverService): string | null {
+    app.render();
+    if (!hover.isOpen()) return null;
+    const { x, y } = hover.view.globalPosition;
+    return app.backend.screenToString().split("\n")[y + 1].slice(x).split("│")[1].trim();
 }

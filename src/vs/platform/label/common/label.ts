@@ -26,11 +26,13 @@ export interface IResourceLabelFormatter {
 }
 
 /**
- * Upstream `ILabelService`, the part the tabs need: an extension's `resourceLabelFormatters` name the resources
+ * Upstream `ILabelService`, the part the tabs and the rows' tooltips need: an extension's `resourceLabelFormatters` name the resources
  * of its scheme (GitLens: `a.ts (1a2b3c4)` for a file at a revision).
  */
 export interface ILabelService {
     registerFormatter(formatter: IResourceLabelFormatter): IDisposable;
+    /** Upstream `getUriLabel` without options: by the formatter, else the path with the home directory as `~`. */
+    getUriLabel(resource: Uri): string;
     /** Upstream `getUriBasenameLabel`; `undefined` when no formatter matches, so the caller's own name stands. */
     getUriBasenameLabel(resource: Uri): string | undefined;
 }

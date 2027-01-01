@@ -4,6 +4,7 @@ import type { MouseToken } from "@tuidom/core/input/rawTerminalToken";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
+import { unseenRowHover } from "../../../../../TestUtils/rowHover.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
@@ -85,6 +86,7 @@ describe("ExplorerComponent — workbench.tree.renderIndentGuides", () => {
             makeViewsHarness().service,
             config,
             new WorkspaceContextService(),
+            ...unseenRowHover(),
         );
         service.setRootPath(ws.dir);
         app = TestApp.createWithContent(component.view, new Size(30, 10));
@@ -164,6 +166,7 @@ describe("ExplorerComponent — workbench.tree.renderIndentGuides without a fold
             makeViewsHarness().service,
             config,
             new WorkspaceContextService(),
+            ...unseenRowHover(),
         );
         await expect(config.updateValue("workbench.tree.renderIndentGuides", "always")).resolves.toBeUndefined();
         component.dispose();

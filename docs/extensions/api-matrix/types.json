@@ -2057,7 +2057,7 @@
     },
     "FileDecoration.tooltip": {
       "class": "B",
-      "note": "carried, not drawn: no hover on tabs, explorer or tree rows"
+      "note": "after the path in the popup of explorer rows and of extension tree rows with a resourceUri; tabs and Open Editors have no popup"
     },
     "FileDecorationProvider.onDidChangeFileDecorations": {
       "class": "ok",
@@ -6068,7 +6068,7 @@
     },
     "TreeDataProvider.resolveTreeItem": {
       "class": "ok",
-      "note": "on hover for a row without a `tooltip`, on opening for one without a `command`; no tooltip in the answer — no popup (upstream shows the label)"
+      "note": "on hover for a row without a `tooltip`, on opening for one without a `command`; no tooltip in the answer — the path of the row's `resourceUri`, without one no popup (upstream shows the label)"
     },
     "TreeDragAndDropController.dragMimeTypes": {
       "class": "C",
@@ -6124,7 +6124,7 @@
     },
     "TreeItem.tooltip": {
       "class": "ok",
-      "note": "a popup at the row under the mouse; for a row with a `resourceUri` and no tooltip — nothing yet (upstream shows the path)"
+      "note": "a popup at the row under the mouse; for a row with a `resourceUri` and no tooltip — the path, then the tooltip of its file decoration"
     },
     "TreeItemCheckboxState": {
       "class": "ok"

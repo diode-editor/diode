@@ -4,6 +4,7 @@ import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import { PopupMenuElement } from "@tuidom/elements/menu/popupMenuElement";
 import { describe, expect, it, vi } from "vitest";
 
+import { TEST_LABELS } from "../../../../TestUtils/rowHover.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
@@ -148,6 +149,7 @@ async function setup(
         contextKeys: h.contextKeys,
         configuration: new InMemoryConfigurationService(new ConfigurationRegistry()),
         workspace: h.workspace,
+        labels: TEST_LABELS,
         colors: { resolve: () => undefined },
         notifyError: (message) => errors.push(message),
         logger: options.withoutLogger === true ? undefined : logger,

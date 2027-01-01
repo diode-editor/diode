@@ -2,6 +2,7 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { ButtonElement } from "@tuidom/elements/button/buttonElement";
 import { describe, expect, it } from "vitest";
 
+import { TEST_LABELS } from "../../../../TestUtils/rowHover.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { ConfigurationRegistry } from "../../../platform/configuration/common/configurationRegistry.ts";
@@ -89,6 +90,7 @@ function setup(options: { settings?: Record<string, unknown>; registered?: boole
         contextKeys: h.contextKeys,
         configuration,
         workspace: h.workspace,
+        labels: TEST_LABELS,
         colors: { resolve: () => undefined },
         notifyError: () => undefined,
     });

@@ -87,7 +87,10 @@
   вяжет события дерева (expand → watch каталога, активация файла → команда
   `workbench.openFile`) и открывает контекст-меню дерева через
   `ContextMenuService` — делегат с `MenuId.ExplorerContext`, пункты исполняют
-  команды `explorer.*`/`fileOperations.*`; правый клик и Shift+F10 — одно
+  команды `explorer.*`/`fileOperations.*`. Подсказка строки под мышью (`TreeRowHover`,
+  [Shell.md](Shell.md#наведённая-подсказка)) — `resourceTitle`: путь по `ILabelService.getUriLabel` (у компактной
+  строки — последней папки) и через ` • ` `tooltip` декорации, независимо от `explorer.decorations.*`; событие
+  сервиса декораций обновляет открытую, сворачивание секции и смена контейнера закрывают. Правый клик и Shift+F10 — одно
   событие `contextmenu` движка, один путь. Раскрытие папки жестами по строке —
   настройка `workbench.tree.expandMode` (предикат
   `TreeViewElement.expandOnlyOnTwistieClick`, читает её на каждом жесте):
