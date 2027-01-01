@@ -54,6 +54,12 @@ describe("FileDialogExtensionAdapter", () => {
         expect(opens[0]?.defaultUri).toBeUndefined();
     });
 
+    it("an empty openLabel is no label", async () => {
+        const { adapter, opens } = setup({});
+        await adapter.showOpenDialog({ openLabel: "" });
+        expect(opens).toEqual([{}]);
+    });
+
     it("save: the resource as a string or undefined", async () => {
         const { adapter, saves } = setup({ save: Uri.file("/ws/new.txt") });
         await expect(

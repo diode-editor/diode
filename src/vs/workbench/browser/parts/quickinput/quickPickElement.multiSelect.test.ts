@@ -54,7 +54,7 @@ describe("QuickPickElement — multi-select checkboxes", () => {
             render(picker),
             screen`
                 ╭──────────────────────╮
-                │                      │
+                │               [ OK ] │
                 ├──────────────────────┤
                 │ [ ] alpha            │
                 │ [ ] beta             │
@@ -73,7 +73,7 @@ describe("QuickPickElement — multi-select checkboxes", () => {
             render(picker),
             screen`
                 ╭──────────────────────╮
-                │                      │
+                │               [ OK ] │
                 ├──────────────────────┤
                 │ [ ] alpha            │
                 │ [✓] beta             │
@@ -94,7 +94,7 @@ describe("QuickPickElement — multi-select checkboxes", () => {
             render(picker),
             screen`
                 ╭──────────────────────╮
-                │                      │
+                │               [ OK ] │
                 ├──────────────────────┤
                 │ [ ] alpha            │
                 │ [ ] beta             │
@@ -112,7 +112,7 @@ describe("QuickPickElement — multi-select checkboxes", () => {
             render(picker),
             screen`
                 ╭──────────────────────╮
-                │                      │
+                │               [ OK ] │
                 ├──────────────────────┤
                 │ [ ] T very-long-row… │
                 ╰──────────────────────╯
@@ -129,7 +129,7 @@ describe("QuickPickElement — multi-select checkboxes", () => {
             render(picker),
             screen`
                 ╭──────────────────────╮
-                │                      │
+                │               [ OK ] │
                 ├──────────────────────┤
                 │ [✓] alpha            │
                 │ [ ] beta             │
@@ -147,7 +147,7 @@ describe("QuickPickElement — multi-select checkboxes", () => {
             render(picker),
             screen`
                 ╭──────────────────────╮
-                │                      │
+                │               [ OK ] │
                 ├──────────────────────┤
                 │ [ ] very-long-row-l… │
                 ╰──────────────────────╯
