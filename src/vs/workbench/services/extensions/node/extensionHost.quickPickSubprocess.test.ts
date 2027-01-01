@@ -44,8 +44,7 @@ describe("ExtensionHost — window.createQuickPick through a real subprocess", (
                 });
             });
             expect(component.view.placeholder).toBe("Type to search modules");
-            // detail takes the description's place on a single-line row.
-            expect(component.view.items[0]).toMatchObject({ description: "example.com/alpha" });
+            expect(component.view.items[0]).toMatchObject({ detail: "example.com/alpha" });
 
             // Query "beta": the extension receives the value and re-requests the
             // items itself; the host's label filter lets them through too.

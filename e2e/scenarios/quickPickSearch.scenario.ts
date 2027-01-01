@@ -3,7 +3,8 @@ import { resolve } from "node:path";
 import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
 
 // `showQuickPick` with `matchOnDescription`/`matchOnDetail`, `alwaysShow` and `prompt`: the extension asks
-// for a branch the way `git checkout` pickers do, searching the description too.
+// for a branch the way `git checkout` pickers do, searching the description too. `dev` has both a description and
+// a detail: the detail is the second line of its row.
 
 const sampleFile = resolve(repoRoot, "e2e", "fixtures", "sample.ts");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-quick-input-probe");
@@ -15,7 +16,7 @@ async function retype(editor: ScenarioDriver, previous: string, next: string): P
 
 export default defineScenario({
     name: "quick-pick-search",
-    title: "showQuickPick searches descriptions and details, keeps alwaysShow items, shows the prompt",
+    title: "showQuickPick searches descriptions and details, draws the detail on a second line, keeps alwaysShow items, shows the prompt",
     seedUserData: userData,
     open: [repoRoot, sampleFile],
     cols: 100,
@@ -29,7 +30,7 @@ export default defineScenario({
         await editor.waitForNode("#quickInput");
         await editor.sendText("Pick Branch");
         await editor.sendKey("Enter");
-        await editor.waitForText((t) => t.includes("Pick a branch") && t.includes("origin/main"), {
+        await editor.waitForText((t) => t.includes("Pick a branch") && /dev +local │.*\n.*│ feature work/.test(t), {
             timeoutMs: 20000,
         });
         await editor.capture("prompt");

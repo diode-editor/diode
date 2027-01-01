@@ -115,7 +115,7 @@ const QUICK_PICK_SESSION_ITEM: Readonly<Record<TextFields<IWireQuickPickSessionI
     description: { policy: "icons", why: "see `window.showQuickPick.item.description`" },
     detail: {
         policy: "icons",
-        why: "`QuickPickItem.detail`: icons are promised in d.ts; our single-line row shows it in place of the description when there is none",
+        why: "`QuickPickItem.detail`: icons are promised in d.ts; the second line of the row",
     },
     resourceUri: { policy: "internal", why: "see `window.showQuickPick.item.resourceUri`" },
     separatorLabel: { policy: "verbatim", why: "see `window.showQuickPick.item.separatorLabel`" },
@@ -546,7 +546,7 @@ const CASES: readonly ISinkCase[] = [
         shown: async () => {
             const { adapter, component, testApp } = quickInputSetup();
             const pending = adapter.showQuickPick(pickRequest({ items: [{ label: "a", detail: FEED }] }));
-            const shown = component.view.items[0].description ?? "";
+            const shown = component.view.items[0].detail ?? "";
             testApp.sendKey("Escape");
             await pending;
             return shown;
@@ -586,8 +586,7 @@ const CASES: readonly ISinkCase[] = [
     {
         sink: "window.quickPick.update.item.detail",
         feed: FEED,
-        shown: () =>
-            showObjectPick({ items: [{ handle: 0, label: "a", detail: FEED }] }).view.items[0].description ?? "",
+        shown: () => showObjectPick({ items: [{ handle: 0, label: "a", detail: FEED }] }).view.items[0].detail ?? "",
     },
     {
         sink: "window.quickPick.update.item.separatorLabel",

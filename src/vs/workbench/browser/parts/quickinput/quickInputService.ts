@@ -43,7 +43,6 @@ export interface QuickPickSearchOptions {
 }
 
 export interface QuickPickOptions extends QuickPickSearchOptions {
-    /** `detail` is searched (with `matchOnDetail`), not drawn. */
     items: readonly QuickPickSessionItem[];
     /** Clamped to the list bounds; defaults to 0. */
     activeIndex?: number;
@@ -267,6 +266,7 @@ export class QuickInputService {
         view.onQueryChange = (query) => {
             // Upstream with `sortByLabel` (always on for extensions): a query hides the groups, an empty one brings them back.
             view.groupsVisible = query.trim() === "";
+            view.detailQuery = opts.matchOnDetail === true ? query : undefined;
             view.items = filterQuickPickItems(source.items, query, {
                 matchOnLabel: true,
                 matchOnDescription: opts.matchOnDescription === true,

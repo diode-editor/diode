@@ -4,8 +4,6 @@ import type { QuickInputButton } from "./quickInputButtonBarElement.ts";
 import type { QuickPickElement } from "./quickPickElement.ts";
 
 export interface QuickPickSessionItem extends QuickPickItem {
-    /** Searched when {@link QuickPickSessionState.matchOnDetail} is set. */
-    readonly detail?: string;
     readonly alwaysShow?: boolean;
 }
 
@@ -275,6 +273,7 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         const visible = this.filtered();
         // Upstream `filter`: a query hides the groups; a list that does not search keeps them.
         view.groupsVisible = !this.searches() || this.state.value.trim() === "";
+        view.detailQuery = this.state.matchOnDetail ? this.state.value : undefined;
         if (keepPosition) view.refreshItems(visible);
         else view.items = visible;
         if (this.state.itemActivation === "none") view.clearActive();

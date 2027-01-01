@@ -36,7 +36,7 @@ export interface IQuickInputApi {
 
 export { toWireValidation };
 
-/** The same fields as a `createQuickPick` item: the host decides what a single-line row shows. */
+/** The same fields as a `createQuickPick` item. */
 export function toWireQuickPickItem(
     item: string | vscode.QuickPickItem,
     asRelativePath: AsRelativePath = (uri) => uri.fsPath,
