@@ -1,7 +1,7 @@
 import type { Point } from "@tuidom/core/common/geometryPromitives";
 
 import { trackSetChanges } from "../../../../base/common/event.ts";
-import { Disposable, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
+import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { CodeLensHoverEvent } from "../../../../editor/browser/editorElement.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
@@ -34,7 +34,7 @@ export class CodeLensHoverContribution extends Disposable {
 
     public constructor(
         editors: ICodeLensHoverEditorSource,
-        private readonly hover: Pick<ManagedHoverService, "enter" | "leave" | "hide" | "update">,
+        private readonly hover: Pick<ManagedHoverService, "enter" | "leave" | "update">,
     ) {
         super();
         this.register(
@@ -53,26 +53,16 @@ export class CodeLensHoverContribution extends Disposable {
         let anchor!: () => Point;
         /** The command under the mouse; each editor has its own, so that closing one leaves another's popup alone. */
         const target: IManagedHoverTarget = { content: undefined, anchor: () => anchor() };
-        const subscription = editor.onDidHoverCodeLens((event) => {
-            switch (event.type) {
-                case "enter":
-                case "change":
-                    target.content = event.command.tooltip;
-                    anchor = event.anchor;
-                    if (event.type === "enter") this.hover.enter(target);
-                    else this.hover.update(target);
-                    return;
-                case "press":
-                    this.hover.hide(target);
-                    return;
-                case "leave":
-                    this.hover.leave(target);
+        // A closed editor tells `leave` itself, when it goes from the frame.
+        return editor.onDidHoverCodeLens((event) => {
+            if (event.type === "leave") {
+                this.hover.leave(target);
+                return;
             }
-        });
-        return toDisposable(() => {
-            subscription.dispose();
-            // A closed editor does not tell that its command is gone.
-            this.hover.leave(target);
+            target.content = event.command.tooltip;
+            anchor = event.anchor;
+            if (event.type === "enter") this.hover.enter(target);
+            else this.hover.update(target);
         });
     }
 }

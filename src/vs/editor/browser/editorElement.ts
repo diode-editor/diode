@@ -237,8 +237,8 @@ interface IHoveredCodeLens {
 
 /**
  * The mouse and the commands of the code lens rows. `enter` — it moved onto one; `change` — new lenses came and this
- * command is now under the mouse that did not move; `press` — a button went down; `leave` — the mouse is off the command,
- * or the text moved under it.
+ * command is now under the mouse that did not move; `leave` — the mouse is off the command, the text moved under it or a
+ * button went down. A `change` after a `leave` does not bring the mouse back.
  */
 export type CodeLensHoverEvent =
     | {
@@ -247,7 +247,7 @@ export type CodeLensHoverEvent =
           /** The screen cell where the title starts. */
           readonly anchor: () => Point;
       }
-    | { readonly type: "press" | "leave" };
+    | { readonly type: "leave" };
 
 export class EditorElement extends TUIElement implements IScrollable {
     public readonly viewState: EditorViewState;
@@ -461,7 +461,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.updateHoveredCodeLens();
         this.syncingCodeLensZones = false;
         if (this.hoveredCodeLens === null) this.leaveCodeLens();
-        else if (this.enteredCodeLens !== null) this.fireCodeLensHover("change", this.hoveredCodeLens);
+        else this.fireCodeLensHover("change", this.hoveredCodeLens);
     }
 
     /** The lens zone under a row of the element; `undefined` for the rows of a document line or of another owner. */
@@ -1173,7 +1173,8 @@ export class EditorElement extends TUIElement implements IScrollable {
             });
         });
         this.addEventListener("mousedown", (event) => {
-            if (this.enteredCodeLens !== null) this.onDidHoverCodeLensEmitter.fire({ type: "press" });
+            // The command stays entered: a move inside its title does not bring back what the press closed.
+            this.onDidHoverCodeLensEmitter.fire({ type: "leave" });
             withCursorChangeSource("mouse", () => {
                 this.handleMouseDown(event);
             });

@@ -32,7 +32,10 @@ describe("the tooltip of a code lens command", () => {
     beforeEach(async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
         const text = Array.from({ length: 60 }, (_, i) => `text${String(i)} ${"x".repeat(100)}`).join("\n");
-        ws = createTempWorkspace({ prefix: "diode-lens-hover-", files: { "a.ts": text, "b.txt": "other file\n" } });
+        ws = createTempWorkspace({
+            prefix: "diode-lens-hover-",
+            files: { "a.ts": text, "b.txt": "other file\n", "c.ts": text },
+        });
         h = createAppTestHarness({
             workspaceFolder: ws.dir,
             openFile: ws.path("a.ts"),
@@ -45,7 +48,7 @@ describe("the tooltip of a code lens command", () => {
         h.container.get(LanguageFeaturesServiceDIToken).codeLensProvider.register("*", {
             onDidChange: changed.event,
             provideCodeLenses: (model) => ({
-                lenses: !model.uri.toString().endsWith("a.ts")
+                lenses: !model.uri.toString().endsWith(".ts")
                     ? []
                     : [...lenses].flatMap(([line, commands]) =>
                           commands.map((command, character) => ({
@@ -337,6 +340,20 @@ describe("the tooltip of a code lens command", () => {
         h.testApp.render();
         expect(editors.getActiveEditor()).toBeNull();
         expect(popup()).toBeNull();
+    });
+
+    it("closing the tab before the delay is over: nothing opens", () => {
+        moveTo("Run");
+        h.commands.execute("workbench.action.closeActiveEditor");
+        vi.advanceTimersByTime(DELAY_MS);
+        expect(popup()).toBeNull();
+    });
+
+    it("an editor opened later has the tooltips too", async () => {
+        h.workbench.openFile(ws.path("c.ts"));
+        await vi.advanceTimersByTimeAsync(SETTLE_MS);
+        rest("Run");
+        expect(popup()).toBe("Run this test");
     });
 
     it("closing a tab that is not under the mouse keeps the tooltip, and it follows new lenses", async () => {
