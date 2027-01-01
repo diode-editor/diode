@@ -7,9 +7,14 @@ import { expect } from "vitest";
 import { OperatingSystem } from "../vs/base/common/platform.ts";
 import type { Uri } from "../vs/base/common/uri.ts";
 import type { IFileService, IFileStat } from "../vs/platform/files/common/files.ts";
+import type { HostRpc, SubprocessRpc } from "../vs/workbench/api/common/extHostProtocol.ts";
+import { createInProcessChannelPair } from "../vs/workbench/api/common/inProcessChannelPair.ts";
+import { RpcEndpoint } from "../vs/workbench/api/common/rpcEndpoint.ts";
+import { createTerminalNamespace } from "../vs/workbench/api/common/terminalNamespace.ts";
 import { ExtensionPtySession } from "../vs/workbench/contrib/terminal/node/extensionPtySession.ts";
 import { TerminalLinkProvider } from "../vs/workbench/contrib/terminalContrib/links/common/terminalLinkProvider.ts";
 import { TerminalLinkResolver } from "../vs/workbench/contrib/terminalContrib/links/common/terminalLinkResolver.ts";
+import type { TerminalCustomer } from "../vs/workbench/services/extensions/node/customers/terminalCustomer.ts";
 
 import type { IAppHarness } from "./AppTestHarness.ts";
 
@@ -70,6 +75,15 @@ export function feed(session: ExtensionPtySession, output: string): Promise<void
         });
         session.feed(output);
     });
+}
+
+/** A subprocess on the customer: the extensions' terminal API over the real RPC. */
+export function spawnTerminalExtensions(customer: TerminalCustomer) {
+    const [a, b] = createInProcessChannelPair();
+    const hostRpc = new RpcEndpoint(a) as unknown as HostRpc;
+    const ns = createTerminalNamespace(new RpcEndpoint(b) as unknown as SubprocessRpc);
+    const attached = customer.attach({ rpc: hostRpc, logger: undefined });
+    return { hostRpc, ns, attached };
 }
 
 export interface ITerminalWidgetDriver {

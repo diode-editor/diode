@@ -14,7 +14,7 @@ export interface ITerminalExternalLink extends ITerminalCellRange {
 }
 
 /** Upstream `TerminalExternalLinkDetector.maxLinkLength`: a longer line is not sent to the extensions. */
-const MAX_LINK_LENGTH = 2000;
+export const MAX_LINK_LENGTH = 2000;
 
 interface ICachedAnswer {
     readonly providers: readonly IExtensionTerminalLinkProvider[];

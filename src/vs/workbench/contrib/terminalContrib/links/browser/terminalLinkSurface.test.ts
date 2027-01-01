@@ -9,7 +9,8 @@ import { settle } from "../../../../../../TestUtils/timing.ts";
 import type { ExtensionPtySession } from "../../../terminal/node/extensionPtySession.ts";
 import type { ITerminalLink } from "../common/terminalLinkProvider.ts";
 
-import { type TerminalLinkHover, TerminalLinkSurface, type TerminalSurfaceLink } from "./terminalLinkSurface.ts";
+import { TerminalLinkSurface, type TerminalSurfaceLink } from "./terminalLinkSurface.ts";
+import type { TerminalLinkHover } from "./terminalLinkTooltip.ts";
 
 const DISK = { "/ws/src/a.ts": "file", "/ws/b.ts": "file" } as const;
 

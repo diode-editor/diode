@@ -11,6 +11,7 @@ import { defineScenario, palette, repoRoot } from "./framework.ts";
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-terminal-link");
 const LINE = "see TICKET-42 here";
 const LINK = "TICKET-42";
+const TOOLTIP = "Open ticket";
 
 export default defineScenario({
     name: "terminal-extension-links",

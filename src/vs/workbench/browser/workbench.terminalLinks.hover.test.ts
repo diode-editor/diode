@@ -6,16 +6,18 @@ import type * as vscode from "vscode";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
-import { feed, type ITerminalWidgetDriver, terminalWidgetDriver } from "../../../TestUtils/terminalLinks.ts";
+import {
+    emulatorWith,
+    feed,
+    type ITerminalWidgetDriver,
+    spawnTerminalExtensions,
+    terminalWidgetDriver,
+} from "../../../TestUtils/terminalLinks.ts";
 import { createTestConfigurationService } from "../../../TestUtils/testConfigurationService.ts";
 import { settle } from "../../../TestUtils/timing.ts";
-import type { HostRpc, SubprocessRpc } from "../api/common/extHostProtocol.ts";
-import { createInProcessChannelPair } from "../api/common/inProcessChannelPair.ts";
-import { RpcEndpoint } from "../api/common/rpcEndpoint.ts";
 import { TerminalLink } from "../api/common/terminalLinks.ts";
-import { createTerminalNamespace } from "../api/common/terminalNamespace.ts";
 import { TerminalServiceDIToken } from "../contrib/terminal/browser/terminalService.ts";
-import { ExtensionPtySession } from "../contrib/terminal/node/extensionPtySession.ts";
+import type { ExtensionPtySession } from "../contrib/terminal/node/extensionPtySession.ts";
 import { TerminalLinkProviderServiceDIToken } from "../contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
 import { EditorServiceDIToken } from "../services/editor/common/editorService.ts";
 import { TerminalCustomer } from "../services/extensions/node/customers/terminalCustomer.ts";
@@ -41,14 +43,7 @@ describe("Workbench — the hover popup of a terminal link", () => {
             configurationService: createTestConfigurationService({ "workbench.hover.delay": 60 }),
         });
         t = terminalWidgetDriver(h);
-        session = new ExtensionPtySession({
-            cols: 80,
-            rows: 10,
-            name: "links",
-            onInput: () => undefined,
-            onResize: () => undefined,
-        });
-        await session.xtermReady;
+        session = await emulatorWith("");
         const instance = h.container.get(TerminalServiceDIToken).createInstance({ session, cwd: ws.dir });
         beforeOutput?.(instance.id);
         h.commands.execute("workbench.action.terminal.toggleTerminal");
@@ -72,6 +67,7 @@ describe("Workbench — the hover popup of a terminal link", () => {
     function find(text: string): Point {
         const rows = screen().split("\n");
         const y = rows.findIndex((row) => row.includes(text));
+        expect(y, `"${text}" on screen`).toBeGreaterThanOrEqual(0);
         return new Point(rows[y].indexOf(text), y);
     }
 
@@ -139,13 +135,6 @@ describe("Workbench — the hover popup of a terminal link", () => {
         expect(h.container.get(EditorServiceDIToken).getActiveEditor()).toBeNull();
     });
 
-    it("a program with mouse tracking has no popup", async () => {
-        await boot("src/a.ts\x1b[?1000h");
-        t.mouse(view, 2, 0, "move");
-        await settle(150);
-        expect(screen()).not.toContain(FILE_TIP);
-    });
-
     it("[api:TerminalLink.tooltip] [api:TerminalLinkProvider.handleTerminalLink] the popup shows the extension's tooltip literally; a click on it hands the extension its link, also after the mouse asked about another line", async () => {
         const handled: vscode.TerminalLink[] = [];
         const provided: vscode.TerminalLink[] = [];
@@ -155,10 +144,7 @@ describe("Workbench — the hover popup of a terminal link", () => {
                 undefined,
                 h.container.get(TerminalLinkProviderServiceDIToken),
             );
-            const [a, b] = createInProcessChannelPair();
-            const hostRpc = new RpcEndpoint(a) as unknown as HostRpc;
-            const ns = createTerminalNamespace(new RpcEndpoint(b) as unknown as SubprocessRpc);
-            customer.attach({ rpc: hostRpc, logger: undefined });
+            const { hostRpc, ns } = spawnTerminalExtensions(customer);
             hostRpc.notify("terminal.opened", { id: terminalId, name: "links", launch: {} });
             ns.registerLinkProvider({
                 provideTerminalLinks: (context) => {

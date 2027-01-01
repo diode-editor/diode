@@ -228,7 +228,7 @@ export class ManagedHoverService extends Disposable {
         }, STICKY_HIDE_MS);
     }
 
-    /** The layer opens the popup below the target, above it without room; it moves left at the right edge. */
+    /** Below the target, above it without room, or the other way around; the layer moves it left at the right edge. */
     private show(target: IManagedHoverTarget): void {
         this.view.setBlocks(managedHoverBlocks(target.content, this.icons));
         if (this.view.isEmpty) {
@@ -247,7 +247,7 @@ export class ManagedHoverService extends Disposable {
         const session = this.ensureSession(root);
         const height = this.view.getMaxIntrinsicHeight(screen.width);
         session.setAnchor(
-            target.above === true && height <= anchor.y
+            height <= anchor.y && (target.above === true || lastRow + height >= screen.height)
                 ? { screenX: anchor.x, screenY: anchor.y - height, preferBelow: false }
                 : { screenX: anchor.x, screenY: lastRow },
         );

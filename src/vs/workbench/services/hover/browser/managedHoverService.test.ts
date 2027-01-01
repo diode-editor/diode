@@ -93,12 +93,14 @@ describe("ManagedHoverService — a tall popup takes the larger side and never t
 
 describe("ManagedHoverService — a target of its own rows, above first", () => {
     it.each([
-        ["right above the target with just enough room", 3, 1, 0],
-        ["below the target's last row without it", 2, 2, 4],
-        ["above a target of several rows", 5, 3, 2],
-    ])("%s", (_name, y, rows, top) => {
+        ["right above the target with just enough room", true, 3, 1, 0],
+        ["below the target's last row without it", true, 2, 2, 4],
+        ["above a target of several rows", true, 5, 3, 2],
+        ["below by default with just enough room", false, 7, 2, 9],
+        ["above the target's first row when there is none below", false, 7, 3, 4],
+    ])("%s", (_name, above, y, rows, top) => {
         const { hover, box } = setup();
-        hover.enter({ ...target("tip", y), rows, above: true });
+        hover.enter({ ...target("tip", y), rows, above });
         vi.advanceTimersByTime(500);
 
         expect(box()).toEqual({ top, height: 3 });
