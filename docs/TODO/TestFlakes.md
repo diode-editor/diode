@@ -33,6 +33,10 @@
 Известные флаки юнит-набора и e2e; PR-диффом не задеты, `gh run rerun --failed` зеленит. Тесты
 отсюда стоят в `test-flakes.json`, кроме помеченных.
 
+- [ ] `workbench.nerdFont.test.ts`, «off: a folded region shows the Unicode chevron in the gutter»: в строках Explorer
+  ещё стоят глифы Nerd Font (run 53078571595, PR #1602, дифф — `resolveTreeItem` деревьев расширений), предыдущий прогон
+  того же PR и локальные зелёные. Тест ждёт перерисовку дерева фиксированные 30 мс и проверяет кадр без повтора; чинить —
+  `vi.waitFor` вокруг `puaOnScreen`, как в соседнем тесте.
 - [ ] Сценарий `debug-pre-launch-watch` (Ubuntu): `waitUntil(screen text predicate) timed out after 10000ms` на втором F5 — оба
   прохода run 52450524138 (PR #1587, дифф — строковый `shellArgs` терминала расширения), на `main` зелёный. Причина видна в
   канале Keybindings: сценарий ждёт только исчезновения `dap:stopped`, F5 приходит через 19 и 173 мс после Shift+F5, когда
