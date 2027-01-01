@@ -555,6 +555,9 @@ describe("ExtensionTreeView — gestures", () => {
         f.app.sendKey("Enter");
         await f.settle();
         expect(source.executed).toEqual([]);
+        // Nothing to resolve it with is no failure.
+        await f.settle();
+        expect(f.logged).toEqual([]);
         expect(f.lines()).toHaveLength(2);
         expect(source.expansions).toEqual([["p", true]]);
         f.app.sendKey("Enter");
