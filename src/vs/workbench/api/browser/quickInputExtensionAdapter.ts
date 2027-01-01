@@ -295,7 +295,7 @@ function toButton(button: IWireQuickInputButton, icons: IProductIconService): Qu
     const icon = button.icon === undefined ? undefined : knownCodicon(button.icon);
     const glyph = icons.glyph(icon ?? "");
     const label = glyph === "" ? (button.tooltip ?? "").replace(/\s+/gu, " ").trim() : glyph;
-    return { id: button.handle, label, checked: button.checked };
+    return { id: button.handle, label, tooltip: button.tooltip, checked: button.checked };
 }
 
 function hasLabel(button: QuickPickItemButton): boolean {

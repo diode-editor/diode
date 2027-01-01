@@ -248,8 +248,11 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
             this.events.onDidTriggerBack?.();
         };
         view.onTriggerButton = (button) => {
-            const pressed = button.checked === undefined ? button : { ...button, checked: !button.checked };
-            this.update({ buttons: this.state.buttons.map((other) => (other === button ? pressed : other)) });
+            let pressed = button;
+            if (button.checked !== undefined) {
+                pressed = { ...button, checked: !button.checked };
+                this.update({ buttons: this.state.buttons.map((other) => (other === button ? pressed : other)) });
+            }
             this.events.onDidTriggerButton?.(pressed);
         };
         view.onTriggerItemButton = (button, item) => {

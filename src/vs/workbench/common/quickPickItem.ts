@@ -4,6 +4,8 @@ export interface QuickPickItemButton {
     readonly id: number;
     /** A glyph, or a text for an icon a terminal cannot draw. */
     readonly label: string;
+    /** Shown at the button under the mouse; none or `""` is no popup. */
+    readonly tooltip?: string;
     /**
      * Set only for a toggle. A click switches it in place, as upstream's `toggle.checked`: picks and checks match
      * items by identity, so an item cannot be replaced by a copy.

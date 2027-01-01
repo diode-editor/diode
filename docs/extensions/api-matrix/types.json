@@ -3972,8 +3972,8 @@
       "class": "ok"
     },
     "QuickInputButton.tooltip": {
-      "class": "B",
-      "note": "shown as the label of a button without a drawable icon; not on hover"
+      "class": "ok",
+      "note": "pops up at the button under the mouse; also the label of a button without a drawable icon"
     },
     "QuickInputButtonLocation": {
       "class": "ok"

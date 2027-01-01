@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1626 |
+| ok | 1627 |
 | A | 3 |
-| B | 19 |
+| B | 18 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 388 |
+| test | 389 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1671,7 +1671,7 @@ Proposed API or a false hit: class X when real.
 | `QuickInputButton.iconPath` | ok | yes | 0 | 0 |  |
 | `QuickInputButton.location` | ok | yes | 0 | 0 |  |
 | `QuickInputButton.toggle` | ok | yes | 0 | 0 |  |
-| `QuickInputButton.tooltip` | B |  | 0 | 0 |  |
+| `QuickInputButton.tooltip` | ok | yes | 0 | 0 |  |
 | `QuickInputButtonLocation` | ok |  | 0 | 0 |  |
 | `QuickInputButtonLocation.Inline` | ok |  | 1 | 19,530,838 |  |
 | `QuickInputButtonLocation.Input` | ok |  | 1 | 19,530,838 |  |

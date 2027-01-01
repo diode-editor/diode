@@ -1,4 +1,4 @@
-import { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitives";
+import { BoxConstraints, type Point, Size } from "@tuidom/core/common/geometryPromitives";
 import type { TUIStyle } from "@tuidom/core/dom/styles/tuiStyle";
 import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
@@ -41,6 +41,23 @@ export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInp
     /** The button an event landed on. */
     public buttonOf(target: TUIElement | null): T | undefined {
         return this.buttons.get(target);
+    }
+
+    /** The button drawn at a screen point and its first column; `left` and `width` are for a bar not revealed yet. */
+    public buttonAt(
+        point: Point,
+        left = this.globalPosition.x,
+        width = this.layoutSize.width,
+    ): { readonly button: T; readonly x: number; readonly y: number } | undefined {
+        const { y } = this.globalPosition;
+        if (point.y !== y || point.x < left) return undefined;
+        let x = left;
+        for (const [label, labelWidth] of this.fittingWidths(width)) {
+            const button = this.buttons.get(label);
+            if (button !== undefined && point.x < x + labelWidth) return { button, x, y };
+            x += labelWidth;
+        }
+        return undefined;
     }
 
     /** Columns taken by the buttons that fit into `available`. */

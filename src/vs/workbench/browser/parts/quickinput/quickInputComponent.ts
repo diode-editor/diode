@@ -7,6 +7,7 @@ import { MenuBarElement } from "@tuidom/elements/menu/menuBarElement";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { Component } from "../../component.ts";
 
+import type { QuickInputHoverService } from "./quickInputButtonHover.ts";
 import { QuickPickElement } from "./quickPickElement.ts";
 
 export const QuickInputComponentDIToken = token<QuickInputComponent>("QuickInputComponent");
@@ -47,6 +48,14 @@ export class QuickInputComponent extends Component {
         });
     }
 
+    /**
+     * Gives the buttons their tooltips. Not a dependency: the hover service opens links in the editors, whose file
+     * dialogs are this picker.
+     */
+    public attachHover(hover: QuickInputHoverService): void {
+        this.view.attachHover(hover);
+    }
+
     /** Must be called before the picker is first shown. */
     public attachHost(host: BodyElement): void {
         this.host = host;
@@ -59,6 +68,7 @@ export class QuickInputComponent extends Component {
             // Depends on the focus, so the workbench asks `hasFocus` instead.
             capturesKeyboard: false,
             onClose: () => {
+                this.view.resetButtonHover();
                 this.view.setBusy(false);
                 this.restoreFocus(host);
                 this.onDidClose?.();

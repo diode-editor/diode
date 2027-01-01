@@ -19,6 +19,11 @@ import type {
 } from "../../../common/quickPickItem.ts";
 
 import type { QuickInputButton, QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
+import {
+    type IQuickInputButtonSpot,
+    QuickInputButtonHover,
+    type QuickInputHoverService,
+} from "./quickInputButtonHover.ts";
 import { DIMMED_WHEN_DISABLED, DISABLED_STATE } from "./quickInputDisabledStyle.ts";
 import { CONTENT_PAD, QuickPickFrameElement } from "./quickPickFrameElement.ts";
 import { QuickPickQueryRowElement } from "./quickPickQueryRowElement.ts";
@@ -26,6 +31,9 @@ import { buildItemRow, type IItemRow, rowHeight, rowId } from "./quickPickRows.t
 
 /** ASCII rather than `•`/`●`: dots have ambiguous terminal width (East Asian Ambiguous). */
 export const MASK_CHAR = "*";
+
+/** Upstream `backButton`, whose tooltip is its own, not the extension's. */
+const BACK_BUTTON = { tooltip: "Back" };
 
 /**
  * Composite: {@link QuickPickFrameElement} draws the chrome, `InputElement` the query, `ListViewElement`
@@ -44,6 +52,8 @@ export class QuickPickElement extends TUIElement {
         return this.frame.title;
     }
     public set title(value: string | undefined) {
+        // The title is centered: Back moves with it.
+        if (value !== this.title) this.resetButtonHover();
         this.frame.setTitle(value);
     }
     /** Upstream `QuickInputButtons.Back`, in the title. */
@@ -51,10 +61,15 @@ export class QuickPickElement extends TUIElement {
         return this.frame.backVisible;
     }
     public set backVisible(value: boolean) {
+        if (value !== this.backVisible) this.resetButtonHover();
         this.frame.setBackVisible(value);
     }
     /** In the order of the owner's array within each location, as upstream. */
     public setButtons(buttons: readonly QuickInputButton[]): void {
+        // The owner repaints the whole picker on any change.
+        if (buttons === this.buttonsValue) return;
+        this.buttonsValue = buttons;
+        this.resetButtonHover();
         for (const [location, bar] of this.buttonBars) {
             bar.setButtons(buttons.filter((button) => button.location === location));
         }
@@ -67,6 +82,7 @@ export class QuickPickElement extends TUIElement {
         return this.inputElement.focusable;
     }
     public set enabled(value: boolean) {
+        if (value !== this.enabled) this.resetButtonHover();
         const focused = this.inputElement.isFocused || this.isFocused;
         this.inputElement.focusable = value;
         this.setStyleState(DISABLED_STATE, !value);
@@ -77,7 +93,14 @@ export class QuickPickElement extends TUIElement {
         this.queryRow.setBusy(busy);
     }
     /** Overridden by {@link validationMessage}. */
-    public prompt: string | undefined = undefined;
+    public get prompt(): string | undefined {
+        return this.promptValue;
+    }
+    public set prompt(value: string | undefined) {
+        // Its line moves the list.
+        if (value !== this.promptValue) this.resetButtonHover();
+        this.promptValue = value;
+    }
     /** Blocks Enter when severity is "error". */
     public validationMessage: string | null = null;
     public validationSeverity: ValidationSeverity = "error";
@@ -135,6 +158,10 @@ export class QuickPickElement extends TUIElement {
     /** Doesn't paint a background, so the frame's separator line shows through. */
     private readonly separatorRow: TUIElement;
     private readonly list: ListViewElement;
+
+    private buttonHover: QuickInputButtonHover | undefined = undefined;
+    private buttonsValue: readonly QuickInputButton[] = [];
+    private promptValue: string | undefined = undefined;
 
     private itemsValue: readonly QuickPickItem[] = [];
     /** By identity, not index: checks must survive a filter change. */
@@ -234,6 +261,19 @@ export class QuickPickElement extends TUIElement {
         this.addEventListener("click", (event) => {
             this.handleClick(event);
         });
+        this.addEventListener("wheel", () => {
+            this.resetButtonHover();
+        });
+    }
+
+    /** Without it the buttons have no tooltips. */
+    public attachHover(hover: QuickInputHoverService): void {
+        this.buttonHover = new QuickInputButtonHover(this, hover, (point) => this.buttonAt(point));
+    }
+
+    /** Closes the tooltip of a button: what is under the mouse may have changed. */
+    public resetButtonHover(): void {
+        this.buttonHover?.reset();
     }
 
     public get items(): readonly QuickPickItem[] {
@@ -463,6 +503,7 @@ export class QuickPickElement extends TUIElement {
 
     /** A narrow screen gives the picker less than {@link preferredWidth}: known only in layout. */
     private rebuildRows(innerWidth = Math.max(0, this.preferredWidth - BORDER_THICKNESS * 2)): void {
+        this.resetButtonHover();
         this.rowsWidth = innerWidth;
         this.list.clear();
         this.rows = [];
@@ -505,6 +546,8 @@ export class QuickPickElement extends TUIElement {
 
     private moveCursorTo(index: number, opts: { notify: boolean }): void {
         if (index < 0 || index >= this.itemsValue.length) return;
+        // It may scroll the list.
+        this.resetButtonHover();
         this.suppressActiveNotification = !opts.notify;
         try {
             this.list.setCursorTo(rowId(index));
@@ -624,7 +667,7 @@ export class QuickPickElement extends TUIElement {
     }
 
     private handleMouseMove(event: TUIMouseEvent): void {
-        const index = this.itemIndexFromEvent(event);
+        const index = this.itemIndexAt(event.screenY);
         if (index === null || index === this.selectedIndexValue) return;
         // Silently: hover isn't navigation and must not trigger the live preview.
         this.moveCursorTo(index, { notify: false });
@@ -645,7 +688,7 @@ export class QuickPickElement extends TUIElement {
             event.preventDefault();
             this.onTriggerButton?.(button);
         }
-        const index = this.itemIndexFromEvent(event);
+        const index = this.itemIndexAt(event.screenY);
         if (index === null) return;
         event.preventDefault();
         if (this.triggerItemButtonAt(new Point(event.screenX, event.screenY), index)) return;
@@ -657,6 +700,19 @@ export class QuickPickElement extends TUIElement {
         this.accept();
     }
 
+    private buttonAt(point: Point): IQuickInputButtonSpot | undefined {
+        const position = this.frame.globalPosition;
+        if (this.frame.isBackButtonAt(point.x - position.x, point.y - position.y)) {
+            return { button: BACK_BUTTON, x: point.x, y: point.y };
+        }
+        for (const bar of this.buttonBars.values()) {
+            const spot = bar.buttonAt(point);
+            if (spot !== undefined) return spot;
+        }
+        const index = this.itemIndexAt(point.y);
+        return index === null ? undefined : this.rows[index].buttonLine?.buttonAt(point);
+    }
+
     /** `false` when the point of the row is not on a button. */
     private triggerItemButtonAt(point: Point, index: number): boolean {
         const button = this.rows[index].buttonLine?.press(point);
@@ -666,8 +722,8 @@ export class QuickPickElement extends TUIElement {
     }
 
     /** Takes geometry from the list itself instead of recomputing the header height by hand. */
-    private itemIndexFromEvent(event: TUIMouseEvent): number | null {
-        const row = event.screenY - this.list.globalPosition.y;
+    private itemIndexAt(screenY: number): number | null {
+        const row = screenY - this.list.globalPosition.y;
         if (row < 0 || row >= this.list.layoutSize.height) return null;
         // A group line and the gap under the tail of a scrolled list hold no item.
         return this.lineItems.at(this.list.scrollTop + row) ?? null;
