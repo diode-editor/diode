@@ -231,12 +231,14 @@ interface IHoveredCodeLens {
     readonly action: ICodeLensAction;
     /** The row of the element. */
     readonly y: number;
+    /** A scroll along the row may leave the pointer on the same title. */
+    readonly scrollLeft: number;
 }
 
 /**
  * The mouse and the commands of the code lens rows. `enter` — it moved onto one; `change` — new lenses came and this
- * command is now under the mouse that did not move; `leave` — it is off the command, or the view moved under it, or a
- * button went down: until the next `enter` there is nothing to show.
+ * command is now under the mouse that did not move; `press` — a button went down; `leave` — the mouse is off the command,
+ * or the text moved under it.
  */
 export type CodeLensHoverEvent =
     | {
@@ -245,7 +247,7 @@ export type CodeLensHoverEvent =
           /** The screen cell where the title starts. */
           readonly anchor: () => Point;
       }
-    | { readonly type: "leave" };
+    | { readonly type: "press" | "leave" };
 
 export class EditorElement extends TUIElement implements IScrollable {
     public readonly viewState: EditorViewState;
@@ -458,7 +460,8 @@ export class EditorElement extends TUIElement implements IScrollable {
         // The hovered command may be gone with the old zones, or another one came under the pointer.
         this.updateHoveredCodeLens();
         this.syncingCodeLensZones = false;
-        if (this.enteredCodeLens !== null) this.fireCodeLensHover("change");
+        if (this.hoveredCodeLens === null) this.leaveCodeLens();
+        else if (this.enteredCodeLens !== null) this.fireCodeLensHover("change", this.hoveredCodeLens);
     }
 
     /** The lens zone under a row of the element; `undefined` for the rows of a document line or of another owner. */
@@ -503,8 +506,6 @@ export class EditorElement extends TUIElement implements IScrollable {
     private hoveredCodeLens: IHoveredCodeLens | null = null;
     /** The command of the last `enter`, `null` after the mouse or the view moved it away. */
     private enteredCodeLens: CodeLensCommand | null = null;
-    /** A scroll along the row may leave the pointer on the same title. */
-    private enteredScrollLeft = 0;
     /** New zones move the view too, but so that the text stays under the pointer. */
     private syncingCodeLensZones = false;
 
@@ -513,13 +514,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         return this.hoveredCodeLens?.action.command.id === "" ? null : this.hoveredCodeLens;
     }
 
-    private fireCodeLensHover(type: "enter" | "change"): void {
-        const hovered = this.hoveredCodeLens;
-        if (hovered === null) {
-            this.leaveCodeLens();
-            return;
-        }
-        const { zone, action, y } = hovered;
+    private fireCodeLensHover(type: "enter" | "change", { zone, action, y }: IHoveredCodeLens): void {
         this.onDidHoverCodeLensEmitter.fire({
             type,
             command: action.command,
@@ -539,18 +534,23 @@ export class EditorElement extends TUIElement implements IScrollable {
 
     /** By the command, not by the action: an edit publishes the same commands in new zones. */
     private enterCodeLensUnderMouse(): void {
-        const command = this.hoveredCodeLens?.action.command ?? null;
+        const hovered = this.hoveredCodeLens;
+        const command = hovered?.action.command ?? null;
         if (command === this.enteredCodeLens) return;
         this.leaveCodeLens();
         this.enteredCodeLens = command;
-        this.enteredScrollLeft = this.viewState.scrollLeft;
-        if (command !== null) this.fireCodeLensHover("enter");
+        if (hovered !== null) this.fireCodeLensHover("enter", hovered);
     }
 
     private setHoveredCodeLens(hovered: IHoveredCodeLens | null): void {
-        // Saves a repaint per mouse move: the same command paints the same. New zones bring new actions.
-        // Stryker disable next-line ConditionalExpression,EqualityOperator,OptionalChaining: see above
-        if (this.hoveredCodeLens?.action === hovered?.action) return;
+        // The same object while nothing moved: no repaint per mouse move, and a view change tells by it whether the
+        // text went from under the pointer. New zones bring new actions.
+        if (
+            this.hoveredCodeLens?.action === hovered?.action &&
+            this.hoveredCodeLens?.scrollLeft === hovered?.scrollLeft
+        ) {
+            return;
+        }
         this.hoveredCodeLens = hovered;
         this.updatePointerShape();
         this.markDirty();
@@ -601,7 +601,9 @@ export class EditorElement extends TUIElement implements IScrollable {
             return;
         }
         const action = this.codeLensActionAt(zone, pointer.x);
-        this.setHoveredCodeLens(action === undefined ? null : { zone, action, y: pointer.y });
+        this.setHoveredCodeLens(
+            action === undefined ? null : { zone, action, y: pointer.y, scrollLeft: this.viewState.scrollLeft },
+        );
     }
 
     private clickCodeLens(zone: ICodeLensZone, localX: number): void {
@@ -1144,15 +1146,10 @@ export class EditorElement extends TUIElement implements IScrollable {
             if (this.codeLensZones.length > 0 && this.codeLensFoldVersion !== this.viewState.foldStateVersion) {
                 this.syncCodeLensZones();
             }
-            const lensBefore = this.hoveredCodeLens?.action;
+            const lensBefore = this.hoveredCodeLens;
             this.updateHoveredCodeLens();
             // Only if the text moved under the pointer: folds and search matches come while it rests.
-            if (
-                !this.syncingCodeLensZones &&
-                (this.hoveredCodeLens?.action !== lensBefore || this.enteredScrollLeft !== this.viewState.scrollLeft)
-            ) {
-                this.leaveCodeLens();
-            }
+            if (!this.syncingCodeLensZones && this.hoveredCodeLens !== lensBefore) this.leaveCodeLens();
             if (this.hoveredInsertion !== null) this.dropMovedHoveredInsertion(this.hoveredInsertion);
             this.markDirty();
         });
@@ -1176,8 +1173,7 @@ export class EditorElement extends TUIElement implements IScrollable {
             });
         });
         this.addEventListener("mousedown", (event) => {
-            // Still entered: a move inside the same title does not bring back what the press closed.
-            if (this.enteredCodeLens !== null) this.onDidHoverCodeLensEmitter.fire({ type: "leave" });
+            if (this.enteredCodeLens !== null) this.onDidHoverCodeLensEmitter.fire({ type: "press" });
             withCursorChangeSource("mouse", () => {
                 this.handleMouseDown(event);
             });

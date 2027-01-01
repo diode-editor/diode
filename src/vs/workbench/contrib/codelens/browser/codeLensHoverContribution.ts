@@ -1,4 +1,5 @@
-import { Disposable, DisposableMap, type IDisposable } from "../../../../base/common/lifecycle.ts";
+import { trackSetChanges } from "../../../../base/common/event.ts";
+import { Disposable, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import type { CodeLensHoverEvent } from "../../../../editor/browser/editorElement.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import {
@@ -29,35 +30,33 @@ export const CodeLensHoverContributionDIToken = token<CodeLensHoverContribution>
 export class CodeLensHoverContribution extends Disposable {
     public static dependencies = [CodeLensHoverEditorSourceDIToken, ManagedHoverServiceDIToken] as const;
 
-    private readonly attached = this.register(new DisposableMap<ICodeLensHoverEditor>());
     /** The command the mouse is on. */
     private target: IManagedHoverTarget | null = null;
 
     public constructor(
-        private readonly editors: ICodeLensHoverEditorSource,
-        private readonly hover: Pick<ManagedHoverService, "enter" | "leave" | "update">,
+        editors: ICodeLensHoverEditorSource,
+        private readonly hover: Pick<ManagedHoverService, "enter" | "leave" | "hide" | "update">,
     ) {
         super();
         this.register(
-            editors.onDidChangeEditors(() => {
-                this.syncEditors();
-            }),
+            trackSetChanges(
+                () => new Set(editors.getEditors()),
+                (listener) =>
+                    editors.onDidChangeEditors(() => {
+                        listener(undefined);
+                    }),
+                (editor) => {
+                    const subscription = editor.onDidHoverCodeLens((event) => {
+                        this.handleHover(event);
+                    });
+                    return toDisposable(() => {
+                        subscription.dispose();
+                        // A closed editor does not tell that its command is gone.
+                        this.leave();
+                    });
+                },
+            ),
         );
-        this.syncEditors();
-    }
-
-    private syncEditors(): void {
-        // A closed editor is not heard any more.
-        this.leave();
-        this.attached.clearAndDisposeAll();
-        for (const editor of this.editors.getEditors()) {
-            this.attached.set(
-                editor,
-                editor.onDidHoverCodeLens((event) => {
-                    this.handleHover(event);
-                }),
-            );
-        }
     }
 
     private handleHover(event: CodeLensHoverEvent): void {
@@ -71,6 +70,9 @@ export class CodeLensHoverContribution extends Disposable {
                 this.target.content = event.command.tooltip;
                 this.target.anchor = event.anchor;
                 this.hover.update(this.target);
+                return;
+            case "press":
+                this.hover.hide(this.target);
                 return;
             case "leave":
                 this.leave();

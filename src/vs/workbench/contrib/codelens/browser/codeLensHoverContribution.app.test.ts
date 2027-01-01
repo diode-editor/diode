@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness, type IAppHarness } from "../../../../../TestUtils/AppTestHarness.ts";
 import { popupLine } from "../../../../../TestUtils/managedHover.ts";
-import { simulateMouse } from "../../../../../TestUtils/simulateClick.ts";
+import { simulateClick, simulateMouse } from "../../../../../TestUtils/simulateClick.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { Emitter } from "../../../../base/common/event.ts";
@@ -257,8 +257,7 @@ describe("the tooltip of a code lens command", () => {
     it("new lenses don't bring back what a press closed; the next move does", async () => {
         const { x, y } = cellOf("Run");
         rest("Run");
-        simulateMouse(h.testApp, "press", x, y);
-        simulateMouse(h.testApp, "release", x, y);
+        simulateClick(h.testApp, x, y);
         await answer([{ ...RUN, tooltip: "After the run" }]);
         expect(popup()).toBeNull();
 
@@ -276,6 +275,15 @@ describe("the tooltip of a code lens command", () => {
         expect(popup()).toBe("Run this test");
 
         viewState.setFoldingRegions([{ startLine: 10, endLine: 12, isCollapsed: true }]);
+        expect(popup()).toBe("Run this test");
+    });
+
+    it("an edit made below, not by a key, keeps it open", async () => {
+        rest("Run");
+        const end = { line: 20, character: 0 };
+        h.activeEditor().viewState.applyEdits([{ range: { start: end, end }, text: "new " }], "test");
+        expect(popup()).toBe("Run this test");
+        await vi.advanceTimersByTimeAsync(SETTLE_MS);
         expect(popup()).toBe("Run this test");
     });
 
