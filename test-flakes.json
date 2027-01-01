@@ -104,6 +104,15 @@
             "note": "waitUntil(undercurl squiggle from buf) timed out after 180000ms in both e2e passes on ubuntu (run 49637624449, PR #1424, whose diff is onFileSystem: activation on open); the buf-lsp sibling's cause (anonymous GitHub release lookup); main green"
         },
         {
+            "file": "e2e/scenarios/extensionsSearchFocus.scenario.ts",
+            "test": "extensions-search-focus",
+            "action": "retry",
+            "platforms": [
+                "win32"
+            ],
+            "note": "waitUntil(screen text predicate) timed out after 10000ms: Enter opened the page of the first row, not of the second the cursor was on (run 53108842986, PR #1604, whose diff is the code lens tooltip, both e2e passes on windows; earlier run 52512630051, PR #1591); main is green on windows"
+        },
+        {
             "file": "e2e/sea-extensions.test.ts",
             "test": "SEA binary — user extensions > boots with --user-data-dir and renders hello-lang fixture",
             "action": "retry",

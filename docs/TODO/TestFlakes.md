@@ -109,9 +109,11 @@
   after 20000ms`, на кадре только строка меню — workbench не отрисовался за 20 с. Run 49649925337 (PR #1424, дифф —
   активация `onFileSystem:` при открытии): обе попытки; предыдущий прогон того же кода (разница — комментарий) на
   Windows зелёный. Ещё раз — run 52512630051 (PR #1591, дифф — прогресс «Building...» в статус-баре): все
-  повторы в обоих проходах.
+  повторы в обоих проходах. И run 53108842986 (PR #1604, дифф — подсказка code lens): так же, все повторы.
 - [ ] `extensionsSearchFocus.scenario.ts`, «extensions-search-focus» (только Windows): `waitUntil(screen text predicate)
   timed out after 10000ms`, на кадре открытая страница расширения. Run 52512630051 (PR #1591), второй проход зелёный.
+  Ещё раз — run 53108842986 (PR #1604, дифф — подсказка code lens), оба прохода: курсор стоял на Tab Setter, а Enter
+  открыл страницу первой строки, Acme Sample.
 - [ ] `kotlin.scenario.ts`, «kotlin» (только Linux): `waitUntil(screen text predicate) timed out after 180000ms` —
   за 180 с отладчик Kotlin (JVM) не встал на точку останова (`PAUSED ON BREAKPOINT`), hover, completion и F12 до
   этого прошли. Run 49088634562 (PR #1396, дифф — подсветка совпадений в completion): обе попытки e2e; на `main` так же —
