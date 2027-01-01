@@ -43,7 +43,8 @@ export default defineScenario({
         };
 
         await runCommand();
-        await editor.waitForText((t) => t.includes("Save As") && t.includes("Untitled-1.txt"), {
+        // The cursor is before the extension, which a long path leaves out of view.
+        await editor.waitForText((t) => t.includes("Save As") && t.includes("/Untitled-1"), {
             timeoutMs: 20_000,
         });
         // The untitled buffer is in front (the dialog covers its text: the status bar shows its cursor after
@@ -60,12 +61,12 @@ export default defineScenario({
         await editor.capture("cancelled");
 
         await runCommand();
-        await editor.waitForText((t) => t.includes("Save As") && t.includes("Untitled-1.txt"), {
+        await editor.waitForText((t) => t.includes("Save As") && t.includes("/Untitled-1"), {
             timeoutMs: 20_000,
         });
         // The name without its extension is selected: typing replaces it.
         await editor.sendText("scratch");
-        await editor.waitForText((t) => t.includes("scratch.txt"));
+        await editor.waitForText((t) => t.includes("/scratch"));
         await editor.sendKey("Enter");
         await editor.waitForText((t) => t.includes("saveAll: true") && t.includes("scratch.txt ×"), {
             timeoutMs: 20_000,

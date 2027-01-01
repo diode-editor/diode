@@ -127,6 +127,15 @@ describe("quick input buttons: the tooltip under the mouse", () => {
         expect(wait()).toBe("All");
     });
 
+    it("the OK button has none, as upstream", () => {
+        const { update, find, moveTo, wait } = setup();
+        update({ visible: true, canSelectMany: true, buttons: [button(0, "refresh", "Refresh", 2)] });
+        moveTo(find("OK"));
+        expect(wait()).toBeNull();
+        moveTo(find(REFRESH));
+        expect(wait()).toBe("Refresh");
+    });
+
     it("the next button shows its own at once, a cell outside the buttons and the picker closes it", () => {
         const { update, find, moveTo, wait, popup } = setup();
         update({ visible: true, buttons: [button(0, "refresh", "Refresh"), button(1, "close", "Close all")] });

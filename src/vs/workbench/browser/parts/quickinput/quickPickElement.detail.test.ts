@@ -86,7 +86,7 @@ describe("QuickPickElement — detail", () => {
             render(makePicker(items, { canPickMany: true })),
             screen`
                 ╭────────────────────────────╮
-                │                            │
+                │                     [ OK ] │
                 ├────────────────────────────┤
                 │ [ ] * label                │
                 │       detail               │

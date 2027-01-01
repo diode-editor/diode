@@ -2,7 +2,7 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { describe, expect, it } from "vitest";
 
-import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
+import { simulateClick, simulateClickOn } from "../../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 
 import { QuickInputComponent } from "./quickInputComponent.ts";
@@ -59,6 +59,49 @@ describe("QuickPickSession — buttons", () => {
         component.show();
         click();
         expect(component.isOpen()).toBe(true);
+    });
+});
+
+describe("QuickPickSession — the OK button", () => {
+    function setupOk() {
+        const { pick, component, testApp, log } = setup();
+        const field = (): string => {
+            testApp.render();
+            return testApp.backend.screenToString().split("\n")[component.view.globalPosition.y + 1];
+        };
+        const click = (): void => {
+            simulateClickOn(testApp, "#quickInput-ok");
+        };
+        return { pick, log, field, click };
+    }
+
+    it("[api:QuickPick.canSelectMany] comes and goes with the multi-select; a click accepts the checked items", () => {
+        const { pick, log, field, click } = setupOk();
+        pick.update({ items: FRUITS });
+        pick.show();
+        expect(field()).not.toContain("OK");
+        pick.update({ canSelectMany: true, selectedItems: [FRUITS[1]] });
+        expect(field()).toContain("[ OK ]");
+
+        log.length = 0;
+        click();
+        expect(log).toEqual([["accept"]]);
+        expect(pick.getState().selectedItems).toEqual([FRUITS[1]]);
+
+        pick.update({ enabled: false });
+        click();
+        expect(log).toHaveLength(1);
+        pick.update({ enabled: true, canSelectMany: false });
+        expect(field()).not.toContain("OK");
+    });
+
+    it("takes the label of its owner, also while open", () => {
+        const { pick, field } = setupOk();
+        pick.update({ okLabel: "Import" });
+        pick.show();
+        expect(field()).toContain("[ Import ]");
+        pick.update({ okLabel: undefined });
+        expect(field()).not.toContain("[");
     });
 });
 

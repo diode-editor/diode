@@ -5,7 +5,7 @@ import type { IWireOpenDialogRequest, IWireSaveDialogRequest } from "../common/w
 
 /**
  * The dialog is local only: a `defaultUri` with a scheme other than `file` is dropped.
- * `openLabel`/`saveLabel` are passed on, although the terminal dialog has no buttons.
+ * An empty `openLabel` is no label, as upstream.
  */
 export class FileDialogExtensionAdapter implements IFileDialogSink {
     public constructor(private readonly dialogs: IFileDialogService) {}
@@ -14,7 +14,7 @@ export class FileDialogExtensionAdapter implements IFileDialogSink {
         const uris = await this.dialogs.showOpenDialog({
             title: request.title,
             defaultUri: localUri(request.defaultUri),
-            openLabel: request.openLabel,
+            openLabel: request.openLabel === "" ? undefined : request.openLabel,
             canSelectFiles: request.canSelectFiles,
             canSelectFolders: request.canSelectFolders,
             canSelectMany: request.canSelectMany,
