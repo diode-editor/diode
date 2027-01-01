@@ -53,6 +53,8 @@
 - [ ] `extensionHost.jsonLsp.validation.test.ts`, «`jsonc`: comments are allowed, a trailing comma is a warning»:
   `until(a marker "Trailing comma") timed out after 30000ms` в initial test run Stryker'а мутационного гейта (run
   51995627696, PR #1557, дифф — двойной клик по inlay hint); юнит-job предыдущего прогона зелёный на этом тесте.
+  Соседний тест «`json`: comments and a trailing comma are errors», тот же симптом: job `test`, run 53175055247 (PR #1607, дифф — кнопки пунктов quick pick);
+  мутационный dry run того же рана и предыдущий прогон PR зелёные.
 - [ ] `debugBreakpointKinds.scenario.ts`, «debug-breakpoint-kinds» (только Linux): строка 86 (`await editor.waitForText((t) => t.includes("Pick the program to debug"));`)
   не дождалась за 10 с, на кадре статус-бар ещё с `dap:terminated` от первого запуска. Run 51263550667, первая попытка
   e2e (PR #1482, дифф — поиск по нескольким папкам); вторая попытка зелёная.
@@ -134,7 +136,8 @@
   в шаг e2e (права по умолчанию — чтение, репозиторий публичный); `buf` в PATH убрал бы проверяемый путь скачивания.
   Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): marketplace-проверка, оба прохода. Run 52034114339 (PR #1559, дифф — `lineComment`
   объектом): сценарий, все три повтора, и marketplace-проверка на перезапуске файла; re-run зелёный. Run 52327641974
-  (PR #1579, дифф — иконки терминалов): оба теста, оба прохода; re-run зелёный.
+  (PR #1579, дифф — иконки терминалов): оба теста, оба прохода; re-run зелёный. Run 53175055247 (PR #1607, дифф — кнопки пунктов quick pick):
+  marketplace-проверка, первый проход; второй зелёный.
   Marketplace-проверка не в `test-flakes.json`: имя её `it` строится из списка расширений, и `testFlakes.test.ts` не
   находит его в исходнике; в списке только сценарий.
 - [ ] Marketplace-проверка `streetsidesoftware.code-spell-checker` (только Linux): «moving the cursor opened the
@@ -175,6 +178,7 @@
   четвёртый раз за неделю — пора разбирать причину.
   Ещё повтор: run 52013673240 (PR #1557, дифф — двойной клик по inlay-подсказке): первый проход зелёный, упал
   перезапуск файла, дерево на «0/0 36ms». Ещё повтор: run 52151733802 (PR #1568, дифф — `TreeView.badge`), тоже только перезапуск.
+  Ещё повтор: run 53175055247 (PR #1607, дифф — кнопки пунктов quick pick), только перезапуск, дерево на «0/0 35ms».
   Второй вид падения, с другим кадром: статус «Java: Warning», тестов нет («No tests have been found»), и вместе с
   проверкой оба прохода падает сценарий `java-test` (420 с), а остальные Java-наборы той же job зелёные. Run 51978207677
   (issue/1492), run 52058230770 (PR #1561, дифф — `workspace.findFiles` через ripgrep) и run 52185906690 (PR #1570,
