@@ -1,6 +1,9 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createManagedHover, popupLine } from "../../../../TestUtils/managedHover.ts";
+import { TEST_LABELS } from "../../../../TestUtils/rowHover.ts";
+import { simulateMouse } from "../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../TestUtils/testConfigurationService.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
@@ -41,7 +44,11 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
         decorations.dispose();
     });
 
-    async function setup(rows: readonly IWireTreeItem[], answer: (uri: Uri) => IDecorationData | undefined) {
+    async function setup(
+        rows: readonly IWireTreeItem[],
+        answer: (uri: Uri) => IDecorationData | undefined,
+        { popups = true } = {},
+    ) {
         const h = makeViewsHarness();
         h.service.registerContainer({ id: "sb", title: "SB", location: "sidebar", order: 0, isDefault: true });
         h.service.registerView(testView(VIEW, "sb", 0, { body: null }));
@@ -57,6 +64,8 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
         });
         const getDecoration = vi.spyOn(decorations, "getDecoration");
         const configuration = createTestConfigurationService();
+        const app = TestApp.createWithContent(h.root("sb"), new Size(60, 10));
+        const hover = createManagedHover(app.root, app.backend, configuration);
         const adapter = new ExtensionTreeViewsAdapter({
             views: h.service,
             welcomes: new ExtensionViewWelcomes(h.service, new ContextKeyService(), { open: () => undefined }),
@@ -67,15 +76,27 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
             contextKeys: h.contextKeys,
             configuration,
             workspace: h.workspace,
+            labels: TEST_LABELS,
             colors: { resolve: (id) => (id === "known.color" ? 0x123456 : undefined) },
             decorations,
+            hover: popups ? hover : undefined,
             notifyError: () => undefined,
         });
         adapter.register(
             { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
             source(rows),
         );
-        const app = TestApp.createWithContent(h.root("sb"), new Size(40, 10));
+        const popup = (): string | null => popupLine(app, hover);
+        const moveTo = (label: string): void => {
+            app.render();
+            const rows = app.backend.screenToString().split("\n");
+            simulateMouse(
+                app,
+                "move",
+                30,
+                rows.findIndex((row) => row.includes(label)),
+            );
+        };
         const badgeOf = (label: string): string => {
             app.render();
             const row = app.backend
@@ -86,7 +107,7 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
             return row.slice(row.indexOf(label) + label.length).trim();
         };
         await flushMicrotasks(10);
-        return { adapter, app, badgeOf, changes, getDecoration, configuration };
+        return { adapter, app, badgeOf, popup, moveTo, changes, getDecoration, configuration };
     }
 
     it("a folder is a row that expands or has ThemeIcon.Folder, as upstream getFileKind; ThemeIcon.File is a file", async () => {
@@ -113,6 +134,70 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
         expect(f.badgeOf("codicon")).toBe("●");
         expect(f.badgeOf("fileIcon")).toBe("");
         expect(f.badgeOf("leaf")).toBe("");
+    });
+
+    it("[api:FileDecoration.tooltip] a row with a resource: its path or its own string tooltip, then the decoration's", async () => {
+        const f = await setup(
+            [
+                item("1", "plain", { resourceUri: "maven:/home/me/deps/plain?conflict" }),
+                item("2", "named", { resourceUri: "maven:/home/me/named?conflict", tooltip: "own" }),
+                item("3", "marked", { resourceUri: "maven:/home/me/marked?conflict", tooltip: { value: "**md**" } }),
+                item("4", "deps", { resourceUri: "maven:/home/me/deps", collapsibleState: 1 }),
+                item("5", "bare", { resourceUri: "maven:/home/me/bare" }),
+            ],
+            (uri) =>
+                uri.query === "conflict" ? { letter: "C", tooltip: "omitted for conflict", bubble: true } : undefined,
+        );
+        await f.configuration.updateValue("workbench.hover.delay", 0);
+        await vi.waitFor(() => {
+            expect(f.badgeOf("marked")).toBe("C");
+        }, WAIT);
+
+        f.moveTo("plain");
+        expect(f.popup()).toBe("~/deps/plain • omitted for conflict");
+        f.moveTo("named");
+        expect(f.popup()).toBe("own • omitted for conflict");
+        f.moveTo("marked");
+        expect(f.popup()).toBe("md");
+        f.moveTo("deps");
+        expect(f.popup()).toBe("~/deps • Contains emphasized items");
+        f.moveTo("bare");
+        expect(f.popup()).toBe("~/bare");
+    });
+
+    it("[api:FileDecoration.tooltip] a decoration changed under an open popup changes its text", async () => {
+        let tooltip = "Modified";
+        const f = await setup([item("1", "a.txt", { resourceUri: "file:///home/me/a.txt" })], () => ({ tooltip }));
+        await f.configuration.updateValue("workbench.hover.delay", 0);
+        f.moveTo("a.txt");
+        await vi.waitFor(() => {
+            expect(f.popup()).toBe("~/a.txt • Modified");
+        }, WAIT);
+
+        tooltip = "Untracked";
+        f.changes.fire([Uri.parse("file:///home/me/a.txt")]);
+
+        await vi.waitFor(() => {
+            expect(f.popup()).toBe("~/a.txt • Untracked");
+        }, WAIT);
+    });
+
+    it("with no popups in the window a changed decoration still redraws the row under the mouse", async () => {
+        let letter = "M";
+        const rows = [item("1", "a.txt", { resourceUri: "file:///home/me/a.txt" })];
+        const f = await setup(rows, () => ({ letter }), { popups: false });
+        await vi.waitFor(() => {
+            expect(f.badgeOf("a.txt")).toBe("M");
+        }, WAIT);
+        f.moveTo("a.txt");
+
+        letter = "U";
+        f.changes.fire([Uri.parse("file:///home/me/a.txt")]);
+
+        await vi.waitFor(() => {
+            expect(f.badgeOf("a.txt")).toBe("U");
+        }, WAIT);
+        expect(f.popup()).toBeNull();
     });
 
     it("a color the theme lacks leaves the row uncolored and keeps its badge", async () => {

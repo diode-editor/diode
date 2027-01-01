@@ -23,6 +23,7 @@ import type { IExtension } from "../../platform/extensions/common/iExtension.ts"
 import { IFileServiceDIToken } from "../../platform/files/common/files.ts";
 import { ITreeFileWatcherDIToken } from "../../platform/files/common/iTreeFileWatcherDIToken.ts";
 import type { ContainerModule } from "../../platform/instantiation/common/diContainer.ts";
+import { LabelServiceDIToken } from "../../platform/label/common/label.ts";
 import { ILogServiceDIToken } from "../../platform/log/common/iLogServiceDIToken.ts";
 import { LogLevel } from "../../platform/log/common/logLevel.ts";
 import { type IMarkerData, MarkerSeverity } from "../../platform/markers/common/iMarker.ts";
@@ -494,6 +495,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 configuration: configService,
                 workspace: workspaceContext,
                 colors: themeColorResolver,
+                labels: container.get(LabelServiceDIToken),
                 decorations: fileDecorations,
                 icons,
                 hover: container.get(ManagedHoverServiceDIToken),

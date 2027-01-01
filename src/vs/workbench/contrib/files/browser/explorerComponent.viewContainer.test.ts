@@ -5,6 +5,7 @@ import type { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
+import { unseenRowHover } from "../../../../../TestUtils/rowHover.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { InMemoryFileClipboard } from "../../../../platform/clipboard/common/inMemoryFileClipboard.ts";
 import { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
@@ -45,6 +46,7 @@ describe("ExplorerComponent — sidebar container", () => {
             h.service,
             NULL_CONFIGURATION_SERVICE,
             h.workspace,
+            ...unseenRowHover(),
         );
     });
 

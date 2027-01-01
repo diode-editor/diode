@@ -15,6 +15,7 @@ import type { CommandRegistry } from "../../../platform/commands/common/commandR
 import type { IConfigurationService } from "../../../platform/configuration/common/iConfigurationService.ts";
 import type { ContextKeyService } from "../../../platform/contextkey/common/contextKeyService.ts";
 import type { ContextMenuService } from "../../../platform/contextview/browser/contextMenuService.ts";
+import type { ILabelService } from "../../../platform/label/common/label.ts";
 import type { ILogger } from "../../../platform/log/common/iLogger.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
 import type { IWorkspaceContextService } from "../../../platform/workspace/common/iWorkspaceContextService.ts";
@@ -22,6 +23,7 @@ import type { ViewsService } from "../../browser/parts/views/viewsService.ts";
 import { onDidChangeTreeIndentGuides, treeIndentGuides } from "../../browser/treeIndentGuides.ts";
 import { type IDecorationsService, NULL_DECORATIONS_SERVICE } from "../../services/decorations/common/decorations.ts";
 import { DECORATIONS_SETTING, shownDecoration } from "../../services/decorations/common/decorationSettings.ts";
+import { resourceTitle } from "../../services/decorations/common/resourceTitle.ts";
 import type { IExtensionTreeDataSource, IExtensionTreeViewsSink } from "../common/iExtensionTreeViewsSink.ts";
 import type { IThemeColorResolver } from "../common/iThemeColorResolver.ts";
 import type {
@@ -49,6 +51,8 @@ export interface IExtensionTreeViewsAdapterServices {
     readonly configuration: IConfigurationService;
     readonly workspace: IWorkspaceContextService;
     readonly colors: Pick<IThemeColorResolver, "resolve">;
+    /** The path in the tooltip of a row with a `resourceUri`. */
+    readonly labels: Pick<ILabelService, "getUriLabel">;
     /** The rows with a `resourceUri` ask it, as Explorer's; none — no decorations. */
     readonly decorations?: IDecorationsService;
     /** A toast: upstream `notificationService.error` for a failed row command. */
@@ -97,6 +101,8 @@ export class ExtensionTreeViewsAdapter implements IExtensionTreeViewsSink, IDisp
             relativeDirectory: (uri) => getDirectoryLabel(Uri.parse(uri), workspace),
             icons: services.icons ?? NERD_FONT_ICONS,
             hover: services.hover,
+            resourceTitle: (resourceUri, isFolder, title) =>
+                resourceTitle(Uri.parse(resourceUri), isFolder, services.labels, decorations, title),
             itemMenu: (viewId, contextValue) => this.itemMenu(viewId, contextValue),
             onDidChangeItemMenu: this.onDidChangeItemMenu.event,
             showContextMenu: (owner, anchor, entries) => {

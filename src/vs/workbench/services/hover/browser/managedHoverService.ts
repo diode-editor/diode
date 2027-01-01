@@ -230,13 +230,14 @@ export class ManagedHoverService extends Disposable {
 
     /** Below the target, above it without room, or the other way around; the layer moves it left at the right edge. */
     private show(target: IManagedHoverTarget): void {
-        this.view.setBlocks(managedHoverBlocks(target.content, this.icons));
+        const { content } = target;
+        this.view.setBlocks(managedHoverBlocks(content, this.icons));
         if (this.view.isEmpty) {
             this.close();
             return;
         }
         // Upstream `hideOnHover`: a plain popup is not there for the mouse, the row under it is.
-        this.view.takesMouse = isSticky(target.content);
+        this.view.takesMouse = isSticky(content);
         const root = this.layoutService.mainContainer;
         const screen = root.overlayLayer.layoutSize;
         const anchor = target.anchor();

@@ -2,6 +2,7 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import { describe, expect, it } from "vitest";
 
+import { TEST_LABELS } from "../../../../TestUtils/rowHover.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
@@ -103,6 +104,7 @@ function setup(
         contextKeys: h.contextKeys,
         configuration,
         workspace: h.workspace,
+        labels: TEST_LABELS,
         colors: { resolve: (id) => options.colors?.[id] },
         notifyError: (message) => errors.push(message),
         logger: options.withoutLogger === true ? undefined : logger,

@@ -173,6 +173,21 @@ describe("LabelService.formatUri — upstream's substitution", () => {
     });
 });
 
+describe("LabelService.getUriLabel — the whole path", () => {
+    it("without a formatter: normalized, the home as ~, the scheme and the query dropped", () => {
+        expect(service().getUriLabel(uri("file", "", "/home/me/w/../a.ts"))).toBe("~/a.ts");
+        expect(service().getUriLabel(uri("maven", "", "/home/me/a.jar", "conflict"))).toBe("~/a.jar");
+        expect(service().getUriLabel(uri("file", "", "/opt//a.ts"))).toBe("/opt/a.ts");
+        expect(service().getUriLabel(uri("file", "", HOME))).toBe(HOME);
+    });
+
+    it("by the formatter of its scheme", () => {
+        const labels = service();
+        labels.registerFormatter({ scheme: "a", formatting: formatting("${authority}:${path}") });
+        expect(labels.getUriLabel(uri("a", "host", "/home/me/x"))).toBe("host:/home/me/x");
+    });
+});
+
 describe("LabelService.getUriBasenameLabel — the tab name", () => {
     it("GitLens's revision: the basename of the tildified label with the short sha", () => {
         const labels = service();

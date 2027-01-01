@@ -6,6 +6,7 @@ import {
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { TEST_LABELS } from "../../../../../TestUtils/rowHover.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { settle, waitUntil } from "../../../../../TestUtils/timing.ts";
 import { ConfigurationRegistry } from "../../../../platform/configuration/common/configurationRegistry.ts";
@@ -47,6 +48,7 @@ describe("ExtensionHost — extension tree view in the frame", () => {
             contextKeys: h.contextKeys,
             configuration: new InMemoryConfigurationService(new ConfigurationRegistry()),
             workspace: h.workspace,
+            labels: TEST_LABELS,
             colors: { resolve: () => undefined },
             notifyError: () => undefined,
             logger,

@@ -2,6 +2,7 @@ import type { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerElement";
 import { TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
+import { Uri } from "../../../../base/common/uri.ts";
 import { MenuId } from "../../../../platform/actions/common/menuId.ts";
 import type { IFileClipboard } from "../../../../platform/clipboard/common/iFileClipboard.ts";
 import { FileClipboardDIToken } from "../../../../platform/clipboard/common/iFileClipboard.ts";
@@ -14,6 +15,7 @@ import type { ContextKeyService } from "../../../../platform/contextkey/common/c
 import type { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { ContextMenuServiceDIToken } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import { type ILabelService, LabelServiceDIToken } from "../../../../platform/label/common/label.ts";
 import type {
     IWorkspace,
     IWorkspaceContextService,
@@ -26,7 +28,14 @@ import type { ViewsService } from "../../../browser/parts/views/viewsService.ts"
 import { ViewsServiceDIToken } from "../../../browser/parts/views/viewsService.ts";
 import type { IViewWelcomeBlock } from "../../../browser/parts/views/viewWelcomeElement.ts";
 import { onDidChangeTreeIndentGuides, treeIndentGuides } from "../../../browser/treeIndentGuides.ts";
+import { type ITreeRowHoverService, TreeRowHover } from "../../../browser/treeRowHover.ts";
+import {
+    DecorationsServiceDIToken,
+    type IDecorationsService,
+} from "../../../services/decorations/common/decorations.ts";
+import { resourceTitle } from "../../../services/decorations/common/resourceTitle.ts";
 import type { IOpenUriOptions } from "../../../services/editor/common/editorService.ts";
+import { ManagedHoverServiceDIToken } from "../../../services/hover/browser/managedHoverService.ts";
 import {} from "../../../services/themes/common/themeTokens.ts";
 
 import type { ExplorerService } from "./explorerService.ts";
@@ -69,6 +78,7 @@ function explorerWelcome(state: WorkbenchState): readonly IViewWelcomeBlock[] {
 interface ExplorerViewParts {
     readonly tree: TreeViewElement<FileTreeNode>;
     readonly scrollBars: ScrollBarDecorator;
+    readonly rowHover: TreeRowHover<FileTreeNode>;
 }
 
 /**
@@ -84,6 +94,9 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
         ViewsServiceDIToken,
         IConfigurationServiceDIToken,
         IWorkspaceContextServiceDIToken,
+        ManagedHoverServiceDIToken,
+        LabelServiceDIToken,
+        DecorationsServiceDIToken,
     ] as const;
 
     private parts: ExplorerViewParts | null = null;
@@ -96,6 +109,9 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
         private readonly viewsService: ViewsService,
         private readonly configurationService: IConfigurationService,
         workspaceContext: IWorkspaceContextService,
+        private readonly hover: ITreeRowHoverService,
+        private readonly labels: Pick<ILabelService, "getUriLabel">,
+        private readonly decorations: IDecorationsService,
     ) {
         super();
         // Until a folder is open, the section draws a welcome, like VS Code's `viewsWelcome`; there is
@@ -139,6 +155,17 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
                 this.rebuild();
             }),
         );
+        this.register(
+            decorations.onDidChangeDecorations(() => {
+                this.parts?.rowHover.update();
+            }),
+        );
+        // The section collapsed or another container took the side bar: the row is no longer under the mouse.
+        const hideHover = (): void => {
+            this.parts?.rowHover.hide();
+        };
+        this.register(viewsService.onDidShowView(hideHover));
+        this.register(viewsService.onDidChangeViewExpanded(hideHover));
         if (explorerService.provider) {
             this.rebuild();
         }
@@ -177,6 +204,7 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
         /* v8 ignore start -- defensive: onDidChangeRoot only fires from setRootPath, where the provider is (re)created */
         if (!provider) return;
         /* v8 ignore stop */
+        this.parts?.rowHover.hide();
         // A closed folder, or a `.code-workspace` without folders.
         if (provider.roots.length === 0) {
             this.parts = null;
@@ -198,7 +226,11 @@ export class ExplorerComponent extends Component implements IContextKeyContribut
         const scrollBars = new ScrollBarDecorator(tree);
         scrollBars.id = "explorerView";
         scrollBars.style = { fg: "sideBar.foreground", bg: "sideBar.background" };
-        this.parts = { tree, scrollBars };
+        // A compact row's path is its last folder's, as upstream.
+        const rowHover = new TreeRowHover(tree, this.hover, ({ path, isDirectory }) =>
+            resourceTitle(Uri.file(path), isDirectory, this.labels, this.decorations),
+        );
+        this.parts = { tree, scrollBars, rowHover };
 
         tree.onExpandedChanged = (node, expanded) => {
             if (expanded) {
