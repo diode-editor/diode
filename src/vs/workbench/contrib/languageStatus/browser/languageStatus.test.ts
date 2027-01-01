@@ -288,6 +288,17 @@ describe("LanguageStatusContribution — the segment on the frame", () => {
         expect(runs).toStrictEqual([]);
     });
 
+    it("Enter with every row filtered out closes the list, nothing runs", async () => {
+        sink.update(wireItem(1, { command: { command: "test.ext.run", title: "Run" } }));
+        clickOnRow(statusRow().indexOf(NERD.bracket));
+        for (const ch of "zzz") h.testApp.sendKey(ch);
+        h.testApp.sendKey("Enter");
+        await flushMicrotasks();
+        h.testApp.render();
+        expect(h.testApp.backend.screenToString()).not.toContain(LANGUAGE_STATUS_NAME);
+        expect(runs).toStrictEqual([]);
+    });
+
     it("Escape closes the list without running anything", async () => {
         sink.update(wireItem(1, { command: { command: "test.ext.run", title: "Run" } }));
         clickOnRow(statusRow().indexOf(NERD.bracket));

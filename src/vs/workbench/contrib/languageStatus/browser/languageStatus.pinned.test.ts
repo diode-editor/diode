@@ -184,6 +184,20 @@ describe("LanguageStatusContribution — pinned items", () => {
         expect(lines().slice(0, -1).join("\n")).toMatch(/Ruff[^]*Pyright/u);
     });
 
+    it("segments stand in the order of pinning, an update does not move them", () => {
+        sink.update(wireItem(1));
+        sink.update(wireItem(2));
+        openList();
+        h.testApp.sendKey("ArrowDown");
+        toggle("Item 2", GLYPH.pin);
+        h.testApp.sendKey("ArrowUp");
+        toggle("Item 1", GLYPH.pin);
+        h.testApp.sendKey("Escape");
+        expect(statusRow()).toMatch(/Item 2 +Item 1/u);
+        sink.update(wireItem(2, { text: "Item 2b" }));
+        expect(statusRow()).toMatch(/Item 2b +Item 1/u);
+    });
+
     it("[api:LanguageStatusItem.command] a click on the segment runs the item's command; without one it is not clickable", () => {
         sink.update(wireItem(1, { command: { command: "test.ext.run", title: "Run", arguments: [7, "x"] } }));
         pin("Item 1");
@@ -203,7 +217,7 @@ describe("LanguageStatusContribution — pinned items", () => {
         pin("Item 1");
         expect(entry(1)).toMatchObject({ name: "Ruff (Language Status)", kind: undefined });
         sink.update(wireItem(1, { severity: 1 }));
-        expect(entry(1)?.kind).toBe("warning");
+        expect(entry(1)).toMatchObject({ name: "test.ext (Language Status)", kind: "warning" });
         // The common segment still shows the highest severity of all the items.
         expect(statusRow()).toContain(GLYPH.bracketDot);
         sink.update(wireItem(1, { severity: 2 }));
@@ -279,6 +293,15 @@ describe("LanguageStatusContribution — pinned items", () => {
         expect(ownBar.entries().map(({ id }) => id)).toEqual([LANGUAGE_STATUS_ID, "test.ext/item-1"]);
         contribution.dispose();
         expect(ownBar.entries()).toEqual([]);
+    });
+
+    it("a pin replaces a damaged stored value", async () => {
+        state.store(LANGUAGE_STATUS_DEDICATED_STATE, { broken: true });
+        stop();
+        await start();
+        sink.update(wireItem(1));
+        pin("Item 1");
+        expect(state.get(LANGUAGE_STATUS_DEDICATED_STATE)).toEqual(["test.ext/item-1"]);
     });
 
     it("hiding the segment from the bar unpins it; pinning again shows it", async () => {

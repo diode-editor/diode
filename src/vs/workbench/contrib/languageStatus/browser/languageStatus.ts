@@ -238,11 +238,11 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
             onDidChangeActive: () => undefined,
             onDidChangeSelection: () => undefined,
             onDidAccept: () => {
-                const picked = picker.getState().selectedItems.at(0);
+                const command = picker.getState().selectedItems.at(0)?.status.command;
                 // Deferred close: the rest of this Enter must not reach the editor that regains focus.
                 queueMicrotask(() => {
                     picker.dispose();
-                    this.run(picked?.status.command);
+                    this.run(command);
                 });
             },
             onDidTriggerItemButton: ({ item }) => {
