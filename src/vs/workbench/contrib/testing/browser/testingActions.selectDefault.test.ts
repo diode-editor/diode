@@ -10,7 +10,8 @@ import { selectDefaultTestProfilesAction } from "./testingActions.ts";
 
 const { Run, Debug, Coverage } = TestRunProfileBitset;
 const TITLE = "Test: Select Default Profile";
-const PLACEHOLDER = "Pick a test profile to use";
+// A multi-select picker: the query row ends with the OK button.
+const QUERY_ROW = "Pick a test profile to use [ OK ]";
 
 const UNIT = testProfile(Run, { profileId: 1, label: "Unit" });
 const SLOW = testProfile(Run, { profileId: 2, label: "Slow", isDefault: false });
@@ -52,11 +53,11 @@ describe("Test: Select Default Profile", () => {
         adapter.publishProfile(testProfile(Coverage, { label: "Cover" }));
         adapter.publishProfile(testProfile(Run, { controllerId: "go", label: "Package" }));
         await open();
-        expect(rows()).toEqual([PLACEHOLDER, "[✓] Unit Vitest", "[ ] Slow", "[✓] Package Go"]);
+        expect(rows()).toEqual([QUERY_ROW, "[✓] Unit Vitest", "[ ] Slow", "[✓] Package Go"]);
         await press("Space");
         await press("ArrowDown");
         await press("Space");
-        expect(rows()).toEqual([PLACEHOLDER, "[ ] Unit Vitest", "[✓] Slow", "[✓] Package Go"]);
+        expect(rows()).toEqual([QUERY_ROW, "[ ] Unit Vitest", "[✓] Slow", "[✓] Package Go"]);
         expect(defaults(Run)).toEqual(["vitest/Unit", "go/Package"]);
         await press("Enter");
         expect(rows()).toEqual([]);
@@ -71,7 +72,7 @@ describe("Test: Select Default Profile", () => {
         expect(rows()).toEqual(["Select the kind of profiles to set the default of", "Run", "Debug"]);
         await press("ArrowDown");
         await press("Enter");
-        expect(rows()).toEqual([PLACEHOLDER, "[✓] Node Vitest", "[ ] Attach"]);
+        expect(rows()).toEqual([QUERY_ROW, "[✓] Node Vitest", "[ ] Attach"]);
         // No row is active at first: the second press goes to the second row.
         await press("ArrowDown");
         await press("ArrowDown");
@@ -89,7 +90,7 @@ describe("Test: Select Default Profile", () => {
         for (const profile of [UNIT, SLOW, NODE, ATTACH]) adapter.publishProfile(profile);
         void execute(group);
         await flushMicrotasks();
-        expect(rows()).toEqual([PLACEHOLDER, ...expected]);
+        expect(rows()).toEqual([QUERY_ROW, ...expected]);
     });
 
     it("[api:TestRunProfile.isDefault] Escape in either picker and nothing checked change nothing", async () => {
@@ -121,7 +122,7 @@ describe("Test: Select Default Profile", () => {
         adapter.publishProfile(SLOW);
         await open();
         await press("z");
-        expect(rows()).toEqual(["z", "[✓] Unit", "[ ] Slow"]);
+        expect(rows()).toEqual(["z [ OK ]", "[✓] Unit", "[ ] Slow"]);
     });
 
     it("without a choice (a key binding) nothing opens", async () => {
