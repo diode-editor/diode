@@ -239,4 +239,24 @@ describe("EditorElement — code lens hover", () => {
         expect(activeCells(1)).toEqual([gw, gw + 1, gw + 2, gw + 3]);
         expect(app.backend.pointerShape).toBe("pointer");
     });
+
+    it("tells when the mouse comes to a command, new lenses change it under a still mouse, and it goes away", () => {
+        const { app, editor, gw, mouse } = setup();
+        const events: string[] = [];
+        editor.onDidHoverCodeLens((event) => {
+            events.push(event.type === "leave" ? event.type : `${event.type} ${event.command.title}`);
+        });
+        mouse("move", gw + 3, 1);
+        mouse("move", gw + 4, 1);
+        expect(events).toEqual(["enter refs"]);
+
+        editor.setCodeLensZones([
+            { line: 1, text: "3 refs", actions: [{ start: 0, end: 6, command: { id: "refs", title: "3 refs" } }] },
+        ]);
+        app.render();
+        expect(events).toEqual(["enter refs", "change 3 refs"]);
+
+        editor.setCodeLensZones([]);
+        expect(events).toEqual(["enter refs", "change 3 refs", "leave"]);
+    });
 });
