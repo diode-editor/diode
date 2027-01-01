@@ -8,7 +8,7 @@ import {
     mount,
 } from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import { simulateClick } from "../../../../TestUtils/simulateClick.ts";
-import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
+import type { IWireResolvedTreeItem, IWireTreeItem } from "../common/treeViewWireTypes.ts";
 
 // A collapsible row (GitLens: a commit with its files) opens like a leaf: the click or Enter runs its command.
 
@@ -18,10 +18,14 @@ interface IFolderFixture extends IFixture {
     clickRow(): Promise<void>;
 }
 
-async function setup(answer: Awaited<ReturnType<NonNullable<IFakeSource["resolve"]>>>): Promise<IFolderFixture> {
-    const row: IWireTreeItem = item("p", "folder", { collapsibleState: 1 });
+/** No `answer` — a provider without `resolveTreeItem`. */
+async function setup(
+    answer: IWireResolvedTreeItem | undefined,
+    extra: Partial<IWireTreeItem> = {},
+): Promise<IFolderFixture> {
+    const row: IWireTreeItem = item("p", "folder", { collapsibleState: 1, ...extra });
     const source = fakeSource({ "": [row], p: [item("p/c", "child")] });
-    source.resolve = () => Promise.resolve(answer);
+    if (answer !== undefined) source.resolve = () => Promise.resolve(answer);
     const f = mount(source);
     f.tree.setVisible(true);
     await f.settle();
@@ -65,5 +69,23 @@ describe("ExtensionTreeView — a collapsible row resolved by resolveTreeItem", 
         await f.settle();
         expect(f.lines()).toHaveLength(1);
         expect(f.source.executed).toEqual([]);
+    });
+
+    it.each([
+        ["a row with a checkbox", { checked: false }],
+        ["a row with its own command", COMMAND],
+    ])("%s, which a click does not expand, expands on a double click, as upstream", async (_name, extra) => {
+        const f = await setup({}, extra);
+        simulateClick(f.app, 9, 0);
+        simulateClick(f.app, 9, 0);
+        await f.settle();
+        expect(f.lines()).toHaveLength(2);
+    });
+
+    it("a click on a collapsible row with its own command runs it in a view without resolveTreeItem too", async () => {
+        const f = await setup(undefined, COMMAND);
+        await f.clickRow();
+        expect(f.source.executed).toEqual(["p"]);
+        expect(f.lines()).toHaveLength(1);
     });
 });
