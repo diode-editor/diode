@@ -255,17 +255,6 @@ describe("QuickInput buttons", () => {
         expect(pressed.map(([button]) => [plain, toggle].indexOf(button))).toEqual([0, 1, 1, 1, 0]);
         expect(plain).not.toHaveProperty("toggle");
     });
-
-    it("[api:QuickPick.onDidTriggerItemButton] an extension can subscribe: item buttons are not drawn, so it stays silent", () => {
-        const stub = makeStubRpc();
-        const pick = createQuickInputApi(stub.rpc).createQuickPick();
-        const pressed: unknown[] = [];
-        const subscription = pick.onDidTriggerItemButton((event) => pressed.push(event));
-        pick.show();
-        subscription.dispose();
-        pick.dispose();
-        expect(pressed).toEqual([]);
-    });
 });
 
 function box_handle(updates: () => Record<string, unknown>[]): number {

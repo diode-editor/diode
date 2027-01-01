@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1625 |
+| ok | 1629 |
 | A | 3 |
-| B | 20 |
+| B | 16 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 390 |
+| test | 394 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1660,7 +1660,7 @@ Proposed API or a false hit: class X when real.
 | `QuickDiffProvider.provideOriginalResource` | C |  | 0 | 0 |  |
 | `QuickInput.busy` | ok |  | 0 | 0 |  |
 | `QuickInput.dispose` | ok |  | 0 | 0 |  |
-| `QuickInput.enabled` | ok |  | 0 | 0 |  |
+| `QuickInput.enabled` | ok | yes | 0 | 0 |  |
 | `QuickInput.hide` | ok |  | 0 | 0 |  |
 | `QuickInput.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `QuickInput.onDidHide` | ok | yes | 0 | 0 |  |
@@ -1690,13 +1690,13 @@ Proposed API or a false hit: class X when real.
 | `QuickPick.onDidChangeSelection` | ok |  | 0 | 0 |  |
 | `QuickPick.onDidChangeValue` | ok |  | 0 | 0 |  |
 | `QuickPick.onDidTriggerButton` | ok | yes | 0 | 0 |  |
-| `QuickPick.onDidTriggerItemButton` | B | yes | 0 | 0 |  |
+| `QuickPick.onDidTriggerItemButton` | ok | yes | 0 | 0 |  |
 | `QuickPick.placeholder` | ok |  | 0 | 0 |  |
 | `QuickPick.prompt` | ok |  | 0 | 0 |  |
 | `QuickPick.selectedItems` | ok |  | 0 | 0 |  |
 | `QuickPick.value` | ok |  | 0 | 0 |  |
 | `QuickPickItem.alwaysShow` | ok | yes | 0 | 0 |  |
-| `QuickPickItem.buttons` | B |  | 0 | 0 |  |
+| `QuickPickItem.buttons` | ok | yes | 0 | 0 |  |
 | `QuickPickItem.description` | ok |  | 0 | 0 |  |
 | `QuickPickItem.detail` | ok | yes | 0 | 0 |  |
 | `QuickPickItem.iconPath` | ok | yes | 0 | 0 |  |
@@ -1704,8 +1704,8 @@ Proposed API or a false hit: class X when real.
 | `QuickPickItem.label` | ok |  | 0 | 0 |  |
 | `QuickPickItem.picked` | ok |  | 0 | 0 |  |
 | `QuickPickItem.resourceUri` | ok | yes | 0 | 0 |  |
-| `QuickPickItemButtonEvent.button` | B |  | 0 | 0 |  |
-| `QuickPickItemButtonEvent.item` | B |  | 0 | 0 |  |
+| `QuickPickItemButtonEvent.button` | ok | yes | 0 | 0 |  |
+| `QuickPickItemButtonEvent.item` | ok | yes | 0 | 0 |  |
 | `QuickPickItemKind` | ok |  | 0 | 0 |  |
 | `QuickPickItemKind.Default` | ok |  | 0 | 0 |  |
 | `QuickPickItemKind.Separator` | ok |  | 51 | 512,951,567 |  |

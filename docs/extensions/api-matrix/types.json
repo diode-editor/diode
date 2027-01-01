@@ -4030,8 +4030,7 @@
       "class": "ok"
     },
     "QuickPick.onDidTriggerItemButton": {
-      "class": "B",
-      "note": "item buttons are not drawn: the event exists and stays silent"
+      "class": "ok"
     },
     "QuickPick.placeholder": {
       "class": "ok"
@@ -4049,8 +4048,8 @@
       "class": "ok"
     },
     "QuickPickItem.buttons": {
-      "class": "B",
-      "note": "declared, not drawn: onDidTriggerItemButton never fires"
+      "class": "ok",
+      "note": "on the active item and the one under the mouse; not on a separator"
     },
     "QuickPickItem.description": {
       "class": "ok"
@@ -4077,12 +4076,10 @@
       "class": "ok"
     },
     "QuickPickItemButtonEvent.button": {
-      "class": "B",
-      "note": "item buttons are not drawn: the event exists and stays silent"
+      "class": "ok"
     },
     "QuickPickItemButtonEvent.item": {
-      "class": "B",
-      "note": "item buttons are not drawn: the event exists and stays silent"
+      "class": "ok"
     },
     "QuickPickItemKind": {
       "class": "ok"

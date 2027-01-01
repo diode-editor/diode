@@ -131,7 +131,7 @@ export abstract class ExtHostQuickInput implements vscode.QuickInput {
     }
     public set buttons(buttons: readonly vscode.QuickInputButton[]) {
         this.buttonsValue = buttons.slice();
-        this.update({ buttons: buttons.map(toWireButton) });
+        this.update({ buttons: buttons.map((button, index) => toWireButton(button, buttonHandle(button, index))) });
     }
 
     public show(): void {
@@ -177,7 +177,7 @@ export abstract class ExtHostQuickInput implements vscode.QuickInput {
                 const button = this.buttonsValue.find((own, index) => buttonHandle(own, index) === event.button);
                 // Late: the extension has replaced its buttons since the click.
                 if (button === undefined) break;
-                if (event.checked !== undefined && button.toggle) button.toggle.checked = event.checked;
+                switchToggle(button, event.checked);
                 this.onDidTriggerButtonEmitter.fire(button);
                 break;
             }
@@ -225,9 +225,14 @@ function buttonHandle(button: vscode.QuickInputButton, index: number): number {
     return button === QuickInputButtons.Back ? QUICK_INPUT_BACK_HANDLE : index;
 }
 
-function toWireButton(button: vscode.QuickInputButton, index: number): IWireQuickInputButton {
+/** The extension reads `toggle.checked` in its listener, so this goes before the event. */
+export function switchToggle(button: vscode.QuickInputButton, checked: boolean | undefined): void {
+    if (checked !== undefined && button.toggle) button.toggle.checked = checked;
+}
+
+export function toWireButton(button: vscode.QuickInputButton, handle: number): IWireQuickInputButton {
     return {
-        handle: buttonHandle(button, index),
+        handle,
         icon: toWireThemeIcon(button.iconPath)?.id,
         tooltip: button.tooltip,
         location: button.location,

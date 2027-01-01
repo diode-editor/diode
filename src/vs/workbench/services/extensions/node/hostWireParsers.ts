@@ -1199,7 +1199,11 @@ function parseWireQuickPickSessionItems(raw: readonly unknown[]): IWireQuickPick
         // An item is addressed by handle, not position: without one it's safe to drop.
         if (!Number.isInteger(it?.handle)) continue;
         const item = entry as Record<string, unknown>;
-        items.push({ handle: item.handle as number, ...parseWireQuickPickItem(item) });
+        items.push({
+            handle: item.handle as number,
+            ...parseWireQuickPickItem(item),
+            ...(Array.isArray(item.buttons) ? { buttons: parseWireQuickInputButtons(item.buttons) } : {}),
+        });
     }
     return items;
 }

@@ -47,6 +47,19 @@ describe("parseWireQuickPickUpdate", () => {
         expect(parseWireQuickPickUpdate({ handle: 3, buttons: [] })?.buttons).toEqual([]);
     });
 
+    it("[api:QuickPickItem.buttons] an item's buttons are read as the input's own; anything but a list is no buttons", () => {
+        const button = { handle: 0, icon: "close", tooltip: "Remove", checked: true };
+        const parsed = parseWireQuickPickUpdate({
+            handle: 3,
+            items: [
+                { handle: 0, label: "a", buttons: [button, null, { icon: "no handle" }] },
+                { handle: 1, label: "b", buttons: "x" },
+            ],
+        });
+        expect(parsed?.items?.[0].buttons).toEqual([button]);
+        expect(parsed?.items?.[1]).not.toHaveProperty("buttons");
+    });
+
     it("the diff has only the sent fields; null means reset", () => {
         expect(parseWireQuickPickUpdate({ handle: 3, title: null, canSelectMany: true, value: "" })).toEqual({
             handle: 3,

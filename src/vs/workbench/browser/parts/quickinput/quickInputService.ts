@@ -8,6 +8,7 @@ import type { QuickPickElement } from "./quickPickElement.ts";
 import {
     filterQuickPickItems,
     type IQuickInputSlot,
+    type QuickPickItemButtonEvent,
     QuickPickSession,
     type QuickPickSessionEvents,
     type QuickPickSessionItem,
@@ -41,6 +42,8 @@ export interface QuickPickSearchOptions {
     matchOnDescription?: boolean;
     matchOnDetail?: boolean;
     ignoreFocusOut?: boolean;
+    /** A click on one of an item's `buttons`; the picker stays open. */
+    onDidTriggerItemButton?: (event: QuickPickItemButtonEvent<QuickPickItem>) => void;
 }
 
 export interface QuickPickOptions extends QuickPickSearchOptions {
@@ -277,6 +280,10 @@ export class QuickInputService {
         };
         view.onActiveItemChanged = () => {
             notifyActive();
+        };
+
+        view.onTriggerItemButton = (button, item) => {
+            opts.onDidTriggerItemButton?.({ button, item });
         };
 
         view.setQuery("");
