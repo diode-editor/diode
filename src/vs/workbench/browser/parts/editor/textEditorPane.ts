@@ -7,6 +7,7 @@ import type { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContai
 import { Emitter, Event } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
+import type { CodeLensHoverEvent } from "../../../../editor/browser/editorElement.ts";
 import type { EditorCursorStyleSetting } from "../../../../editor/common/config/editorCursorStyle.ts";
 import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
@@ -528,6 +529,10 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
 
     public setCodeLens(options: ICodeLensOptions): void {
         this.component.setCodeLens(options);
+    }
+
+    public onDidHoverCodeLens(listener: (event: CodeLensHoverEvent) => void): IDisposable {
+        return this.component.onDidHoverCodeLens(listener);
     }
 
     public getCodeLensPicksAtLine(line: number): Promise<readonly ICodeLensPick[]> {

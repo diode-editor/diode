@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 382 |
+| test | 383 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -597,7 +597,7 @@ Proposed API or a false hit: class X when real.
 | `Command.arguments` | ok |  | 0 | 0 |  |
 | `Command.command` | ok |  | 0 | 0 |  |
 | `Command.title` | ok |  | 0 | 0 |  |
-| `Command.tooltip` | ok |  | 0 | 0 |  |
+| `Command.tooltip` | ok | yes | 0 | 0 |  |
 | `commands.executeCommand` | ok | yes | 164 | 1,155,453,150 | bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, vscjava.vscode-maven, vscode.merge-conflict, yzhang.markdown-all-in-one |
 | `commands.getCommands` | ok | yes | 23 | 260,495,281 |  |
 | `commands.registerCommand` | ok | yes | 178 | 1,190,230,344 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, christian-kohler.npm-intellisense, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, timonwong.shellcheck, vscjava.vscode-maven, vscode.merge-conflict, yzhang.markdown-all-in-one |
