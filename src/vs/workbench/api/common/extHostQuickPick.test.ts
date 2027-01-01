@@ -449,6 +449,8 @@ describe("ExtHostQuickPick: item buttons", () => {
         const toggle: vscode.QuickInputButton = { iconPath: new ThemeIcon("pin"), toggle: { checked: false } };
         const item: IValueItem = { label: "a", buttons: [plain, toggle] };
         const pressed: [vscode.QuickPickItemButtonEvent<IValueItem>, boolean | undefined][] = [];
+        let fired = 0;
+        pick.onDidTriggerItemButton(() => fired++);
         pick.onDidTriggerItemButton((event) => pressed.push([event, event.button.toggle?.checked]));
         pick.items = [C, item];
         pick.show();
@@ -460,6 +462,7 @@ describe("ExtHostQuickPick: item buttons", () => {
         hostEvent({ kind: "triggerItemButton", item: 0, button: 0 });
         hostEvent({ kind: "triggerItemButton", item: 9, button: 0 });
 
+        expect(fired).toBe(2);
         expect(pressed.map(([, checked]) => checked)).toEqual([true, undefined]);
         expect(pressed[0][0].button).toBe(toggle);
         expect(pressed[1][0].button).toBe(plain);

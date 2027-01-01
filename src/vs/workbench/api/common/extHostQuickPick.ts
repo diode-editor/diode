@@ -113,12 +113,13 @@ export class ExtHostQuickPick<T extends vscode.QuickPickItem> extends ExtHostQui
                 this.onDidChangeSelectionEmitter.fire(this.selectedItemsValue);
                 break;
             case "triggerItemButton": {
-                const item = this.toItems([event.item]).at(0);
-                const button = item?.buttons?.[event.button];
-                // Late: the extension has replaced its items since the click.
-                if (item === undefined || button === undefined) break;
-                switchToggle(button, event.checked);
-                this.onDidTriggerItemButtonEmitter.fire({ button, item });
+                // No item or button: the extension has replaced its items since the click.
+                for (const item of this.toItems([event.item])) {
+                    const button = item.buttons?.[event.button];
+                    if (button === undefined) break;
+                    switchToggle(button, event.checked);
+                    this.onDidTriggerItemButtonEmitter.fire({ button, item });
+                }
                 break;
             }
             default:

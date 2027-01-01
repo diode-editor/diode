@@ -144,6 +144,7 @@ export class QuickPickElement extends TUIElement {
     private rowsWidth = -1;
     private structureKey = "";
     /** The list passes the element to onSelect, not its index. */
+    // Stryker disable next-line ArrayDeclaration: `rebuildRows` replaces it before a row can be selected or clicked
     private rows: IItemRow[] = [];
     /** The item index on each content line of the list, `null` on a group line. */
     // Stryker disable next-line ArrayDeclaration: equivalent, `items` is set before every show and rebuilds it
