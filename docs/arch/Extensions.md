@@ -999,8 +999,8 @@
   **`resolveTreeItem`** (#1541): что он есть, хост узнаёт из `treeView.register {hasResolve}`; строка без `tooltip`
   после `workbench.hover.delay` (с токеном: ушла мышь — отмена) и строка без `command` перед открытием спрашивают
   `treeView.resolve {handle}` → `{tooltip?, command?}`, хост дописывает недостающие поля (`ResolvableTreeItem`
-  эталона, `ExtensionTreeView.resolve`), дальше команда идёт обычным `treeView.executeCommand`. Строку с детьми
-  щелчок открывает, только если она `openable` (`ITreeItem` движка): у неё есть команда или её может дать resolve. «Один раз на строку»
+  эталона, `ExtensionTreeView.resolve`), дальше команда идёт обычным `treeView.executeCommand`. Все строки
+  `openable` (`ITreeItem` движка): щелчок открывает и строку с детьми, без команды открытие ничего не делает. «Один раз на строку»
   помнит субпроцесс (`ExtHostTreeView.resolve`) до refresh строки; команду из `getTreeItem` он держит отдельно,
   потому что `resolveTreeItem` пишет в тот же объект. Отменённый запрос и отказ не запоминаются; отказ отклоняет
   запрос, и строку в Output → Extensions пишет хост (`console.error` субпроцесса попадает в свой канал stderr).

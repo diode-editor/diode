@@ -611,8 +611,8 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             label: item.label,
             labelHighlights: item.labelHighlights && visibleHighlights(item.label, item.labelHighlights),
             collapsible: item.collapsibleState !== 0,
-            // Upstream opens every row and looks for a command then, a resolvable one may turn out to have it.
-            openable: item.command !== undefined || this.source.resolve !== undefined,
+            // As upstream: every row is opened, one that turns out to have no command does nothing.
+            openable: true,
             checked: item.checked,
             icon: icon?.glyph,
             iconColor: icon?.color,
