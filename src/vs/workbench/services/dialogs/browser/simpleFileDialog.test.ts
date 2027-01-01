@@ -1057,7 +1057,7 @@ describe("SimpleFileDialog — the OK button", () => {
         });
         expect(component.isOpen()).toBe(true);
 
-        for (let i = 0; i < "readme.md".length; i++) testApp.sendKey("Backspace");
+        for (const key of Array<string>("readme.md".length).fill("Backspace")) testApp.sendKey(key);
         await settle({ query: "/ws/" });
         click();
         await expect(result).resolves.toEqual([Uri.file("/ws")]);

@@ -653,7 +653,6 @@ export class QuickPickElement extends TUIElement {
             return;
         }
         if (event.target === this.queryRow.okButton) {
-            event.preventDefault();
             this.accept();
             return;
         }
