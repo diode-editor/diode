@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTestHarness } from "../../../../../TestUtils/AppTestHarness.ts";
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
-import { createManagedHover } from "../../../../../TestUtils/managedHover.ts";
+import { createManagedHover, popupLine } from "../../../../../TestUtils/managedHover.ts";
+import { lateRowHover } from "../../../../../TestUtils/rowHover.ts";
 import { simulateClick, simulateMouse } from "../../../../../TestUtils/simulateClick.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
@@ -75,21 +76,7 @@ describe("ExplorerComponent — the tooltip of the row under the mouse", () => {
             views.service,
             config,
             views.workspace,
-            // The service needs the app's root: the callbacks run on mouse events, after both exist.
-            {
-                enter: (target) => {
-                    hover?.enter(target);
-                },
-                leave: (target) => {
-                    hover?.leave(target);
-                },
-                hide: (target) => {
-                    hover?.hide(target);
-                },
-                update: (target) => {
-                    hover?.update(target);
-                },
-            },
+            lateRowHover(() => hover),
             new LabelService({ userHome: ws.dir }, "linux"),
             decorations,
         );
@@ -141,12 +128,8 @@ describe("ExplorerComponent — the tooltip of the row under the mouse", () => {
         vi.advanceTimersByTime(500);
     }
 
-    /** What the popup's only line says, `null` when it is closed. */
     function popup(): string | null {
-        const lines = screen().split("\n");
-        if (hover?.isOpen() !== true) return null;
-        const { x, y } = hover.view.globalPosition;
-        return lines[y + 1].slice(x).split("│")[1].trim();
+        return popupLine(app, hover!);
     }
 
     const MODIFIED: IDecorationData = { letter: "M", tooltip: "Modified by demo", bubble: true };

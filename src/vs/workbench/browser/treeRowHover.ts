@@ -25,7 +25,7 @@ export class TreeRowHover<T> {
     public constructor(
         tree: TreeViewElement<T>,
         private readonly service: ITreeRowHoverService | undefined,
-        private readonly contentOf: (row: T) => ManagedHoverContent | undefined,
+        private readonly contentOf: (row: T) => ManagedHoverContent,
     ) {
         // Runs before `onHover`: the tree looks for the row in the event's default action.
         tree.addEventListener("mousemove", (event) => {

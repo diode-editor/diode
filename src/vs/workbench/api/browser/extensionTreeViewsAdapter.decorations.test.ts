@@ -1,7 +1,7 @@
 import { Size } from "@tuidom/core/common/geometryPromitives";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createManagedHover } from "../../../../TestUtils/managedHover.ts";
+import { createManagedHover, popupLine } from "../../../../TestUtils/managedHover.ts";
 import { TEST_LABELS } from "../../../../TestUtils/rowHover.ts";
 import { simulateMouse } from "../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
@@ -13,7 +13,6 @@ import { ContextKeyService } from "../../../platform/contextkey/common/contextKe
 import { makeViewsHarness, testView } from "../../browser/parts/views/viewsService.testUtils.ts";
 import type { IDecorationData } from "../../services/decorations/common/decorations.ts";
 import { DecorationsService } from "../../services/decorations/common/decorationsService.ts";
-import type { ManagedHoverService } from "../../services/hover/browser/managedHoverService.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
 
@@ -61,8 +60,8 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
         });
         const getDecoration = vi.spyOn(decorations, "getDecoration");
         const configuration = createTestConfigurationService();
-        // Made with the app, after the tree: the callbacks tell about the mouse later.
-        let hover: ManagedHoverService | undefined;
+        const app = TestApp.createWithContent(h.root("sb"), new Size(60, 10));
+        const hover = createManagedHover(app.root, app.backend, configuration);
         const adapter = new ExtensionTreeViewsAdapter({
             views: h.service,
             welcomes: new ExtensionViewWelcomes(h.service, new ContextKeyService(), { open: () => undefined }),
@@ -76,37 +75,14 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
             labels: TEST_LABELS,
             colors: { resolve: (id) => (id === "known.color" ? 0x123456 : undefined) },
             decorations,
-            hover: {
-                enter: (target) => {
-                    hover?.enter(target);
-                },
-                leave: (target) => {
-                    hover?.leave(target);
-                },
-                hide: (target) => {
-                    hover?.hide(target);
-                },
-                update: (target) => {
-                    hover?.update(target);
-                },
-            },
+            hover,
             notifyError: () => undefined,
         });
         adapter.register(
             { viewId: VIEW, showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
             source(rows),
         );
-        const app = TestApp.createWithContent(h.root("sb"), new Size(60, 10));
-        hover = createManagedHover(app.root, app.backend, configuration);
-        /** The popup's line for the row under the mouse; `null` — it is closed. */
-        const popup = (): string | null => {
-            app.render();
-            const line = app.backend
-                .screenToString()
-                .split("\n")
-                .find((row) => row.includes("│ "));
-            return hover?.isOpen() ? (line?.split("│")[1].trim() ?? "") : null;
-        };
+        const popup = (): string | null => popupLine(app, hover);
         const moveTo = (label: string): void => {
             app.render();
             const rows = app.backend.screenToString().split("\n");
@@ -159,13 +135,14 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
     it("[api:FileDecoration.tooltip] a row with a resource: its path or its own string tooltip, then the decoration's", async () => {
         const f = await setup(
             [
-                item("1", "plain", { resourceUri: "maven:/home/me/plain?conflict" }),
+                item("1", "plain", { resourceUri: "maven:/home/me/deps/plain?conflict" }),
                 item("2", "named", { resourceUri: "maven:/home/me/named?conflict", tooltip: "own" }),
                 item("3", "marked", { resourceUri: "maven:/home/me/marked?conflict", tooltip: { value: "**md**" } }),
-                item("4", "folder", { resourceUri: "maven:/home/me/plain", collapsibleState: 1 }),
+                item("4", "deps", { resourceUri: "maven:/home/me/deps", collapsibleState: 1 }),
                 item("5", "bare", { resourceUri: "maven:/home/me/bare" }),
             ],
-            (uri) => (uri.query === "conflict" ? { letter: "C", tooltip: "omitted for conflict" } : undefined),
+            (uri) =>
+                uri.query === "conflict" ? { letter: "C", tooltip: "omitted for conflict", bubble: true } : undefined,
         );
         await f.configuration.updateValue("workbench.hover.delay", 0);
         await vi.waitFor(() => {
@@ -173,11 +150,13 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
         }, WAIT);
 
         f.moveTo("plain");
-        expect(f.popup()).toBe("~/plain • omitted for conflict");
+        expect(f.popup()).toBe("~/deps/plain • omitted for conflict");
         f.moveTo("named");
         expect(f.popup()).toBe("own • omitted for conflict");
         f.moveTo("marked");
         expect(f.popup()).toBe("md");
+        f.moveTo("deps");
+        expect(f.popup()).toBe("~/deps • Contains emphasized items");
         f.moveTo("bare");
         expect(f.popup()).toBe("~/bare");
     });

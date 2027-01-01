@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeSource, type IFixture, item, mount } from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import { createManagedHover } from "../../../../TestUtils/managedHover.ts";
+import { lateRowHover } from "../../../../TestUtils/rowHover.ts";
 import { simulateClick, simulateMouse } from "../../../../TestUtils/simulateClick.ts";
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
 import type { ManagedHoverService } from "../../services/hover/browser/managedHoverService.ts";
@@ -33,20 +34,7 @@ async function setup(rows: readonly IWireTreeItem[], height = 8): Promise<IHover
     // The service needs the app `mount` makes: the callbacks run on mouse events, after both exist.
     const fixture = mount(fakeSource({ "": rows }), {
         host: {
-            hover: {
-                enter: (target) => {
-                    hover.enter(target);
-                },
-                leave: (target) => {
-                    hover.leave(target);
-                },
-                hide: (target) => {
-                    hover.hide(target);
-                },
-                update: (target) => {
-                    hover.update(target);
-                },
-            },
+            hover: lateRowHover(() => hover),
         },
     });
     const hover = createManagedHover(fixture.app.root, fixture.app.backend);
