@@ -14,9 +14,9 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1620 |
+| ok | 1622 |
 | A | 3 |
-| B | 25 |
+| B | 23 |
 | C | 333 |
 | X | 234 |
 
@@ -1658,9 +1658,9 @@ Proposed API or a false hit: class X when real.
 | `Pseudoterminal.open` | ok |  | 0 | 0 |  |
 | `Pseudoterminal.setDimensions` | ok |  | 0 | 0 |  |
 | `QuickDiffProvider.provideOriginalResource` | C |  | 0 | 0 |  |
-| `QuickInput.busy` | B |  | 0 | 0 |  |
+| `QuickInput.busy` | ok |  | 0 | 0 |  |
 | `QuickInput.dispose` | ok |  | 0 | 0 |  |
-| `QuickInput.enabled` | B |  | 0 | 0 |  |
+| `QuickInput.enabled` | ok |  | 0 | 0 |  |
 | `QuickInput.hide` | ok |  | 0 | 0 |  |
 | `QuickInput.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `QuickInput.onDidHide` | ok | yes | 0 | 0 |  |

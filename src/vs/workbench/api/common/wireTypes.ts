@@ -1943,6 +1943,8 @@ export interface IWireQuickPickUpdate {
     readonly valueSelection?: readonly [number, number] | null;
     readonly password?: boolean;
     readonly ignoreFocusOut?: boolean;
+    readonly enabled?: boolean;
+    readonly busy?: boolean;
     readonly validationMessage?: IWireValidationMessage | null;
     readonly buttons?: readonly IWireQuickInputButton[];
     readonly canSelectMany?: boolean;

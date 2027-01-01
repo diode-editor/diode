@@ -1158,6 +1158,8 @@ export function parseWireQuickPickUpdate(raw: unknown): IWireQuickPickUpdate | n
         valueSelection: wireValueSelection(p.valueSelection),
         password: optionalWireBoolean(p.password),
         ignoreFocusOut: optionalWireBoolean(p.ignoreFocusOut),
+        enabled: optionalWireBoolean(p.enabled),
+        busy: optionalWireBoolean(p.busy),
         validationMessage: "validationMessage" in p ? parseWireValidationMessage(p.validationMessage) : undefined,
         buttons: Array.isArray(p.buttons) ? parseWireQuickInputButtons(p.buttons) : undefined,
         canSelectMany: optionalWireBoolean(p.canSelectMany),

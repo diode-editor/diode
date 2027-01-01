@@ -3932,15 +3932,13 @@
       "note": "needs the source control surface"
     },
     "QuickInput.busy": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok"
     },
     "QuickInput.dispose": {
       "class": "ok"
     },
     "QuickInput.enabled": {
-      "class": "B",
-      "note": "stored, not drawn"
+      "class": "ok"
     },
     "QuickInput.hide": {
       "class": "ok"

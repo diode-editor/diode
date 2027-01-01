@@ -10,6 +10,7 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { escapeRegExpCharacters } from "../../../../base/common/strings.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 
+import { DIMMED_WHEN_DISABLED } from "./quickInputDisabledStyle.ts";
 import { CONTENT_PAD } from "./quickPickFrameElement.ts";
 
 /**
@@ -32,7 +33,7 @@ const UNCHECKED_BOX = "[ ] ";
 function dimmed(fg: string): { fg: string; when: readonly { states: readonly string[]; fg: string }[] } {
     return {
         fg,
-        when: [{ states: ["in:selected"], fg: "list.activeSelectionForeground" }],
+        when: [{ states: ["in:selected"], fg: "list.activeSelectionForeground" }, DIMMED_WHEN_DISABLED],
     };
 }
 
@@ -72,6 +73,7 @@ export function buildItemRow(item: QuickPickItem, index: number, innerWidth: num
                 fg: "list.activeSelectionForeground",
                 bg: "list.activeSelectionBackground",
             },
+            DIMMED_WHEN_DISABLED,
         ],
     };
     return row;
@@ -117,7 +119,7 @@ function buildLabelLine(item: QuickPickItem, innerWidth: number, columns: IRowCo
 
     if (hasIcons) {
         const icon = new TextLabelElement(item.icon ?? " ");
-        icon.style = { fg: item.iconColor };
+        icon.style = { fg: item.iconColor, when: [DIMMED_WHEN_DISABLED] };
         row.addChild(icon, { width: hflexFixed(ICON_WIDTH), height: 1 });
     }
 

@@ -4,6 +4,7 @@ import type { QuickPickItem, ValidationSeverity } from "../../../common/quickPic
 
 import type { QuickInputComponent } from "./quickInputComponent.ts";
 import { QuickInputComponentDIToken } from "./quickInputComponent.ts";
+import type { QuickPickElement } from "./quickPickElement.ts";
 import {
     filterQuickPickItems,
     type IQuickInputSlot,
@@ -292,10 +293,15 @@ export class QuickInputService {
     }
 
     // Upstream `IQuickInputService.accept/cancel/navigate/toggle/focus`, for whoever owns the shared widget.
-    // With nothing open they do nothing and do not fail.
+    // With nothing open they do nothing and do not fail; a disabled picker can only be closed and focused.
+
+    private get operableView(): QuickPickElement | undefined {
+        const { view } = this.component;
+        return this.component.isOpen() && view.enabled ? view : undefined;
+    }
 
     public acceptOpen(): void {
-        if (this.component.isOpen()) this.component.view.accept();
+        this.operableView?.accept();
     }
 
     /** The owner learns through `onDidClose`, the same path as Escape. */
@@ -304,15 +310,15 @@ export class QuickInputService {
     }
 
     public navigateOpen(next: boolean): void {
-        if (this.component.isOpen()) this.component.view.stepActive(next);
+        this.operableView?.stepActive(next);
     }
 
     public toggleOpen(): void {
-        if (this.component.isOpen()) this.component.view.toggleChecked();
+        this.operableView?.toggleChecked();
     }
 
     public backOpen(): void {
-        if (this.component.isOpen()) this.component.view.goBack();
+        this.operableView?.goBack();
     }
 
     public focusOpen(): void {

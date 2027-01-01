@@ -44,6 +44,16 @@
     расширения `ignoreFocusOut` читается как `true`, но до первого присваивания не уходит в хост, и действует
     дефолт хоста `false`: так же ведёт себя эталон (`extHostQuickOpen.ts`).
 
+- **Занят и выключен** (`busy`, `enabled` у `createQuickPick`/`createInputBox`).
+    - `busy` — спиннер в конце строки ввода, левее её кнопок, вместо полосы прогресса эталона; появляется через 800 мс
+      (`busyDelay` эталона), гаснет сразу. Таймер живёт в `QuickPickQueryRowElement`, закрытие пикера его гасит, и
+      следующий показ отсчитывает задержку заново.
+    - `enabled = false` — виджет глушит всё, кроме Escape и клика мимо, а фокус переходит со строки ввода на сам
+      `QuickPickElement`. Так правка закрыта и для команд воркбенча (`input.cut`, `input.paste`, `input.undo`): они
+      работают с полем в фокусе, а клавиши поля в приложении — это команды. Поэтому `inputWidgetFocus` у выключенного
+      пикера `false`, и диспетчер пропускает к нему команды квик-инпута по одному `inQuickOpen`. Отличие от эталона: там
+      поле `readonly`, и каретка в нём ходит.
+
 - **Команды эталона** (`quickAccessActions.ts` → `contrib/quickaccess/browser/quickOpenActions.ts`):
   `closeQuickOpen`, `acceptSelectedQuickOpenItem`, `quickOpenSelectNext/Previous` и родственные зовут
   `QuickInputService.acceptOpen/closeOpen/navigateOpen/toggleOpen/focusOpen`: те работают с общим виджетом,
