@@ -64,7 +64,7 @@ describe("Workbench — the hover popup of a terminal link goes away with its te
         await bootWithPopup("editor");
         h.commands.execute("workbench.action.terminal.killEditor");
         await vi.waitFor(() => {
-            expect(h.testApp.querySelectorAll("TerminalViewElement")).toHaveLength(0);
+            expect(h.testApp.querySelectorAll("TerminalWidgetElement")).toHaveLength(0);
         });
         await expectPopupGone();
     });

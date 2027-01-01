@@ -167,11 +167,8 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     public onUpdate(cb: () => void): IDisposable {
         return combinedDisposable(
             this.session.onUpdate(() => {
-                if (this.session.mouseEventsActive) {
-                    // A program took the mouse: no grace for a popup the mouse may be on its way to.
-                    this.tooltip.hide();
-                    this.clearHover();
-                } else this.recheckHover();
+                if (this.session.mouseEventsActive) this.dropHover();
+                else this.recheckHover();
                 cb();
             }),
             this.onDidChangeHoverEmitter.event(cb),
@@ -183,6 +180,12 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     }
 
     public pointerLeft(): void {
+        this.clearHover();
+    }
+
+    /** A program took the mouse or the widget is gone: no grace for a popup the mouse may be on its way to. */
+    public dropHover(): void {
+        this.tooltip.hide();
         this.clearHover();
     }
 

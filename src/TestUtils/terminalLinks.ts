@@ -122,7 +122,7 @@ export function terminalWidgetDriver(h: IAppHarness): ITerminalWidgetDriver {
     return {
         widget: () => {
             h.testApp.render();
-            const found = h.testApp.querySelectorAll("TerminalViewElement").at(-1);
+            const found = h.testApp.querySelectorAll("TerminalWidgetElement").at(-1);
             expect(found).toBeInstanceOf(TerminalViewElement);
             return found as TerminalViewElement;
         },

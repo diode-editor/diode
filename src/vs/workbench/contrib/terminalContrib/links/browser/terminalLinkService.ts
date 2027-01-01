@@ -81,6 +81,10 @@ export class TerminalLinkService implements ITerminalSurfaceDecorator {
             surface,
             attach: (widget) => {
                 surface.attach(widget);
+                // No mouse event comes when the terminal goes away from under a resting pointer.
+                widget.onDidHide(() => {
+                    surface.dropHover();
+                });
                 widget.addEventListener("mouseleave", () => {
                     surface.pointerLeft();
                 });

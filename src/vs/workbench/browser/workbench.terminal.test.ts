@@ -74,7 +74,7 @@ describe("Workbench — integrated terminal", () => {
     it("Create New Terminal opens a second instance", () => {
         h.commands.execute(TOGGLE_TERMINAL);
         const activeWidget = (): TUIElement => {
-            const widgets = panel().querySelectorAll("TerminalViewElement");
+            const widgets = panel().querySelectorAll("TerminalWidgetElement");
             expect(widgets).toHaveLength(1);
             return widgets[0];
         };
@@ -131,6 +131,6 @@ describe("Workbench — integrated terminal", () => {
 
         expect(terminal.hasOpenTerminals).toBe(true);
         // Only the "+" and Kill buttons sit next to it in the tab row.
-        expect(panel().querySelectorAll("TerminalViewElement")).toHaveLength(1);
+        expect(panel().querySelectorAll("TerminalWidgetElement")).toHaveLength(1);
     });
 });
