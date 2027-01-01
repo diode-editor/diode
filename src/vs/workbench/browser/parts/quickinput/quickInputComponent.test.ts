@@ -68,6 +68,14 @@ describe("QuickInputComponent — focus", () => {
         expect(active()).toBe(first);
     });
 
+    it("a click outside closes a picker nobody asked to stay", () => {
+        const { component, testApp } = setup();
+        component.show();
+        testApp.render();
+        simulateClick(testApp, 79, 23);
+        expect(component.isOpen()).toBe(false);
+    });
+
     it("closing leaves a focus moved elsewhere alone", () => {
         const { component, second, open, active, returnFocus } = setup();
         open();

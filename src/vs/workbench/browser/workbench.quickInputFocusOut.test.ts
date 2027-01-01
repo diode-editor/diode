@@ -106,6 +106,19 @@ describe("Workbench — a quick input that loses the focus", () => {
         expect(screen()).not.toContain(PROMPT);
     });
 
+    it("the side bar it was opened from is hidden meanwhile: closing gives the keys to the editor", async () => {
+        await start();
+        h.testApp.render();
+        const tree = h.testApp.querySelector("TreeViewElement")!;
+        tree.focus();
+        expect(h.testApp.focusedElement).toBe(tree);
+        ask({});
+        await h.commands.execute("workbench.action.toggleSidebarVisibility");
+        await press("Escape", "!");
+        expect(screen()).not.toContain(PROMPT);
+        expect(text()).toContain("!");
+    });
+
     it("Escape in the picker closes it, and the editor clicked meanwhile gets the focus", async () => {
         await start();
         const { answer } = ask({ ignoreFocusOut: true });
