@@ -7,6 +7,7 @@ import type { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { disposableTimeout } from "../../../../base/common/async.ts";
 import { CancellationTokenSource, type ICancellationToken } from "../../../../base/common/cancellation.ts";
 import { Disposable, MutableDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
+import type { LinkedTextNode } from "../../../../base/common/linkedText.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
@@ -39,8 +40,11 @@ const MAX_HEIGHT_RATIO = 0.9;
 /** Upstream `CompositeMouseTracker`'s `_hideDelay`: a popup with links outlives the mouse leaving it by this much. */
 const STICKY_HIDE_MS = 200;
 
-/** Upstream `IManagedHoverContent`: a string is shown literally, markdown without its markup but the links. */
-export type ManagedHoverContent = string | IMarkdownTooltip;
+/**
+ * Upstream `IManagedHoverContent`: a string is shown literally, markdown without its markup but the links; nodes are
+ * literal text with links, for an owner that builds its content itself.
+ */
+export type ManagedHoverContent = string | IMarkdownTooltip | readonly LinkedTextNode[];
 
 /** What is under the mouse; its owner keeps the object to tell the service about it. */
 export interface IManagedHoverTarget {
@@ -50,13 +54,21 @@ export interface IManagedHoverTarget {
      * must not reject. The token is cancelled when the mouse leaves first. Deviation: no "Loading..." meanwhile.
      */
     readonly resolve?: (token: ICancellationToken) => Promise<ManagedHoverContent | undefined>;
-    /** The screen cell the popup opens at, on the row it must not cover; asked when it opens. */
+    /** The screen cell the popup opens at, on the first row it must not cover; asked when it opens. */
     anchor(): Point;
+    /** The rows from the anchor down the popup must not cover; one unless told otherwise. */
+    readonly rows?: number;
+    /** Upstream `HoverPosition.ABOVE`: the popup opens above the target, below it only without room. */
+    readonly above?: boolean;
+    /** Upstream `IHoverOptions.linkHandler`: gets a click on a link instead of the opener. */
+    readonly linkHandler?: (href: string) => void;
 }
 
-/** Markdown with links lets the mouse onto the popup. */
+/** Content with links lets the mouse onto the popup. */
 function isSticky(content: ManagedHoverContent | undefined): boolean {
-    return typeof content === "object" && containsMarkdownLink(content.value);
+    if (content === undefined || typeof content === "string") return false;
+    if ("value" in content) return containsMarkdownLink(content.value);
+    return content.some((node) => typeof node !== "string");
 }
 
 /**
@@ -67,7 +79,7 @@ function isSticky(content: ManagedHoverContent | undefined): boolean {
  */
 export function managedHoverBlocks(content: ManagedHoverContent | undefined, icons: IProductIconService): HoverBlock[] {
     if (content === undefined) return [];
-    if (typeof content === "string") return [content];
+    if (typeof content === "string" || !("value" in content)) return [content];
     const value = content.supportThemeIcons === true ? icons.renderCodicons(content.value) : content.value;
     return splitMarkdownSectionsLinked(value, content.isTrusted);
 }
@@ -117,7 +129,9 @@ export class ManagedHoverService extends Disposable {
         super();
         this.view.id = "managedHover";
         this.view.onDidClickLink = (link) => {
-            opener.open(link.href);
+            const linkHandler = this.target?.linkHandler;
+            if (linkHandler === undefined) opener.open(link.href);
+            else linkHandler(link.href);
         };
         this.view.addEventListener("mouseenter", () => {
             this.pendingHide.clear();
@@ -214,7 +228,7 @@ export class ManagedHoverService extends Disposable {
         }, STICKY_HIDE_MS);
     }
 
-    /** The layer opens the popup below the anchor's row, above it without room; it moves left at the right edge. */
+    /** The layer opens the popup below the target, above it without room; it moves left at the right edge. */
     private show(target: IManagedHoverTarget): void {
         this.view.setBlocks(managedHoverBlocks(target.content, this.icons));
         if (this.view.isEmpty) {
@@ -226,11 +240,17 @@ export class ManagedHoverService extends Disposable {
         const root = this.layoutService.mainContainer;
         const screen = root.overlayLayer.layoutSize;
         const anchor = target.anchor();
-        const room = Math.max(anchor.y, screen.height - anchor.y - 1);
+        const lastRow = anchor.y + (target.rows ?? 1) - 1;
+        const room = Math.max(anchor.y, screen.height - lastRow - 1);
         this.view.maxWidth = Math.min(HOVER_BOX_DEFAULT_MAX_WIDTH, screen.width);
         this.view.maxHeight = Math.min(Math.floor(screen.height * MAX_HEIGHT_RATIO), room);
         const session = this.ensureSession(root);
-        session.setAnchor({ screenX: anchor.x, screenY: anchor.y });
+        const height = this.view.getMaxIntrinsicHeight(screen.width);
+        session.setAnchor(
+            target.above === true && height <= anchor.y
+                ? { screenX: anchor.x, screenY: anchor.y - height, preferBelow: false }
+                : { screenX: anchor.x, screenY: lastRow },
+        );
         session.open();
     }
 

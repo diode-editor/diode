@@ -80,13 +80,11 @@ describe("Workbench — terminal links of extensions", () => {
         return session;
     }
 
-    it("Ctrl+hover underlines exactly the extension's link; Ctrl+click hands it to the extension", async () => {
+    it("[api:window.registerTerminalLinkProvider] a hover underlines exactly the extension's link; Ctrl+click hands it to the extension", async () => {
         const t = boot();
         t.ns.registerLinkProvider(t.tickets);
         await panelTerminalWith(t.hostRpc, "see TICKET-42 now\r\n");
         const view = t.widget();
-        t.mouse(view, 6, 0, "move", { ctrlKey: false });
-        expect(t.underlined(view, 0)).toBe("");
         t.mouse(view, 6, 0, "move");
         await vi.waitFor(() => {
             expect(t.underlined(view, 0)).toBe("    _________");

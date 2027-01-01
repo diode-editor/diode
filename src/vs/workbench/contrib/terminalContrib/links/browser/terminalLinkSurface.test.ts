@@ -9,17 +9,25 @@ import { settle } from "../../../../../../TestUtils/timing.ts";
 import type { ExtensionPtySession } from "../../../terminal/node/extensionPtySession.ts";
 import type { ITerminalLink } from "../common/terminalLinkProvider.ts";
 
-import { TerminalLinkSurface, type TerminalSurfaceLink } from "./terminalLinkSurface.ts";
+import { type TerminalLinkHover, TerminalLinkSurface, type TerminalSurfaceLink } from "./terminalLinkSurface.ts";
 
 const DISK = { "/ws/src/a.ts": "file", "/ws/b.ts": "file" } as const;
 
 function mouse(
     col: number,
     row: number,
-    { action = "move", button = "none", ctrl = true }: Partial<TerminalMouseEventData> = {},
+    { action = "move", button = "none", ctrl = action !== "move" }: Partial<TerminalMouseEventData> = {},
 ): TerminalMouseEventData {
     return { col, row, action, button, ctrl, alt: false, shift: false };
 }
+
+/** The popup is tested in `terminalLinkSurface.hover.test.ts`. */
+const noHover: TerminalLinkHover = {
+    enter: () => undefined,
+    leave: () => undefined,
+    hide: () => undefined,
+    isOpen: () => false,
+};
 
 describe("TerminalLinkSurface", () => {
     let session: ExtensionPtySession;
@@ -30,10 +38,15 @@ describe("TerminalLinkSurface", () => {
     async function setup(output: string, cols = 40): Promise<void> {
         session = await emulatorWith(output, cols, 5);
         opened = [];
-        surface = new TerminalLinkSurface(session, fakeLinkProvider({ disk: DISK }), (link) => {
-            opened.push(link);
-            return Promise.resolve();
-        });
+        surface = new TerminalLinkSurface(
+            session,
+            fakeLinkProvider({ disk: DISK }),
+            (link) => {
+                opened.push(link);
+                return Promise.resolve();
+            },
+            noHover,
+        );
         updates = 0;
         surface.onUpdate(() => {
             updates++;
@@ -57,13 +70,9 @@ describe("TerminalLinkSurface", () => {
 
     const hovered = (): string | undefined => surface.hoveredLink?.text;
 
-    it("Ctrl+hover underlines exactly the link's cells; without Ctrl nothing", async () => {
+    it.each([false, true])("a hover underlines exactly the link's cells, Ctrl held: %s", async (ctrl) => {
         await setup("see src/a.ts:3:2 here");
-        surface.sendMouse(mouse(6, 0, { ctrl: false }));
-        await Promise.resolve();
-        expect(underlined(0)).toBe("");
-
-        surface.sendMouse(mouse(6, 0));
+        surface.sendMouse(mouse(6, 0, { ctrl }));
         await vi.waitFor(() => {
             expect(hovered()).toBe("src/a.ts:3:2");
         });
@@ -103,7 +112,7 @@ describe("TerminalLinkSurface", () => {
         expect(opened).toHaveLength(1);
     });
 
-    it("moving off the link or releasing Ctrl removes the underline", async () => {
+    it("moving off the link, or off the widget, removes the underline", async () => {
         await setup("see src/a.ts:3:2 here");
         surface.sendMouse(mouse(6, 0));
         await vi.waitFor(() => {
@@ -118,30 +127,9 @@ describe("TerminalLinkSurface", () => {
         await vi.waitFor(() => {
             expect(hovered()).toBeDefined();
         });
-        surface.sendMouse(mouse(7, 0, { ctrl: false }));
-        expect(hovered()).toBeUndefined();
-        expect(underlined(0)).toBe("");
-    });
-
-    it("Ctrl press and release under a resting pointer toggle the underline; leaving the widget clears it", async () => {
-        await setup("src/a.ts");
-        surface.sendMouse(mouse(2, 0, { ctrl: false }));
-        surface.setModifier(true);
-        await vi.waitFor(() => {
-            expect(hovered()).toBe("src/a.ts");
-        });
-        surface.setModifier(false);
-        expect(hovered()).toBeUndefined();
-
-        surface.setModifier(true);
-        await vi.waitFor(() => {
-            expect(hovered()).toBe("src/a.ts");
-        });
         surface.pointerLeft();
         expect(hovered()).toBeUndefined();
-        surface.setModifier(true);
-        await Promise.resolve();
-        expect(hovered()).toBeUndefined();
+        expect(underlined(0)).toBe("");
     });
 
     it("a stale lookup doesn't override a newer pointer position", async () => {
@@ -163,9 +151,10 @@ describe("TerminalLinkSurface", () => {
             session,
             { provideLinks: () => new Promise((resolve) => pending.push(resolve)) },
             () => Promise.resolve(),
+            noHover,
         );
         slow.sendMouse(mouse(1, 0));
-        slow.setModifier(false);
+        slow.pointerLeft();
         slow.sendMouse(mouse(11, 0));
         pending[1](links);
         await vi.waitFor(() => {
@@ -209,9 +198,9 @@ describe("TerminalLinkSurface", () => {
         expect([underlined(0), underlined(1)]).toEqual(["", "______"]);
     });
 
-    it("output re-checks the hover: a grown link is re-underlined, output elsewhere keeps it, no Ctrl — no hover", async () => {
+    it("output re-checks the hover: a grown link is re-underlined, output elsewhere keeps it, no hover stays none", async () => {
         await setup("src/a.ts");
-        surface.sendMouse(mouse(2, 0, { ctrl: false }));
+        surface.sendMouse(mouse(12, 0));
         await feed(session, "\x1b[3;1Hzz\x1b[1;9H");
         await new Promise((resolve) => setTimeout(resolve, 10));
         expect(hovered()).toBeUndefined();
@@ -322,8 +311,11 @@ describe("TerminalLinkSurface", () => {
 
     it("an opener failure is reported, not thrown into the input path", async () => {
         await setup("src/a.ts");
-        const failing = new TerminalLinkSurface(session, fakeLinkProvider({ disk: DISK }), () =>
-            Promise.reject(new Error("boom")),
+        const failing = new TerminalLinkSurface(
+            session,
+            fakeLinkProvider({ disk: DISK }),
+            () => Promise.reject(new Error("boom")),
+            noHover,
         );
         const errors = await import("../../../../../base/common/errors.ts");
         const reported = vi.spyOn(errors, "onUnexpectedError").mockImplementation(() => undefined);
@@ -340,7 +332,6 @@ describe("TerminalLinkSurface", () => {
         expect(surface.mouseEventsActive).toBe(true);
         const forwarded = vi.spyOn(session, "sendMouse");
         surface.sendMouse(mouse(1, 0));
-        surface.setModifier(true);
         surface.sendMouse(mouse(1, 0, { action: "down", button: "left" }));
         await new Promise((resolve) => setTimeout(resolve, 10));
         expect(hovered()).toBeUndefined();
@@ -348,26 +339,30 @@ describe("TerminalLinkSurface", () => {
         expect(forwarded).toHaveBeenCalledTimes(2);
     });
 
-    it("a program turning mouse tracking on takes the hover away, Ctrl doesn't bring it back", async () => {
+    it("a program turning mouse tracking on takes the hover away at once, a move doesn't bring it back", async () => {
         await setup("src/a.ts");
         surface.sendMouse(mouse(2, 0));
         await vi.waitFor(() => {
             expect(hovered()).toBe("src/a.ts");
         });
         await feed(session, "\x1b[?1000h");
-        surface.sendMouse(mouse(3, 0));
         expect(hovered()).toBeUndefined();
-        surface.setModifier(true);
+        surface.sendMouse(mouse(3, 0));
         await new Promise((resolve) => setTimeout(resolve, 10));
         expect(hovered()).toBeUndefined();
     });
 
     it("before the emulator has a buffer: no hover, Ctrl+click opens nothing", async () => {
         await setup("");
-        const bare = new TerminalLinkSurface(new FakeTerminalSurface(), fakeLinkProvider({ disk: DISK }), (link) => {
-            opened.push(link);
-            return Promise.resolve();
-        });
+        const bare = new TerminalLinkSurface(
+            new FakeTerminalSurface(),
+            fakeLinkProvider({ disk: DISK }),
+            (link) => {
+                opened.push(link);
+                return Promise.resolve();
+            },
+            noHover,
+        );
         bare.sendMouse(mouse(1, 0));
         bare.sendMouse(mouse(1, 0, { action: "down", button: "left" }));
         bare.sendMouse(mouse(1, 0, { action: "up", button: "left" }));
@@ -409,6 +404,7 @@ describe("TerminalLinkSurface", () => {
             session,
             { provideLinks: () => Promise.reject(new Error("disk")) },
             () => Promise.resolve(),
+            noHover,
         );
         const errors = await import("../../../../../base/common/errors.ts");
         const reported = vi.spyOn(errors, "onUnexpectedError").mockImplementation(() => undefined);

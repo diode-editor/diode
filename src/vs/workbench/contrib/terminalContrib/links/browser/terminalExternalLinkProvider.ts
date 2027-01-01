@@ -8,7 +8,7 @@ import { getWrappedLine, type ITerminalCellRange } from "../common/terminalLinkP
 export interface ITerminalExternalLink extends ITerminalCellRange {
     readonly type: "External";
     readonly text: string;
-    /** The extension's `tooltip`: carried, not drawn. */
+    /** The extension's `tooltip`: what the hover popup says. */
     readonly label: string | undefined;
     activate(): void;
 }

@@ -75,7 +75,7 @@ export function feed(session: ExtensionPtySession, output: string): Promise<void
 export interface ITerminalWidgetDriver {
     /** The last terminal widget on screen, after a render. */
     widget(): TerminalViewElement;
-    /** A pointer event at a widget cell; Ctrl is held unless told otherwise. */
+    /** A pointer event at a widget cell; Ctrl is held for all but the moves unless told otherwise. */
     mouse(
         view: TerminalViewElement,
         x: number,
@@ -90,7 +90,8 @@ export interface ITerminalWidgetDriver {
 
 /** The mouse and the frame of the app's terminal widgets, as the person sees them. */
 export function terminalWidgetDriver(h: IAppHarness): ITerminalWidgetDriver {
-    const mouse: ITerminalWidgetDriver["mouse"] = (view, x, y, action, { ctrlKey = true, button = "none" } = {}) => {
+    const mouse: ITerminalWidgetDriver["mouse"] = (view, x, y, action, options = {}) => {
+        const { ctrlKey = action !== "move", button = "none" } = options;
         const origin = view.globalPosition;
         h.testApp.backend.simulateMouse({
             kind: "mouse",

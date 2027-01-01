@@ -2246,8 +2246,8 @@ Workbench** (адаптеры над `EditorService`) и **→ Theme**
 провайдеров) — аналог кэша строки xterm `Linkifier`. Он же держит id ссылок валидными: Ctrl+клик идёт через тот
 же кэш, а субпроцесс сбрасывает id терминала только на следующем запросе к нему. Ссылка расширения — тип
 `External`, opener файлов, quick pick «Open Detected Link» и «Open Last Local File Link» её не видят (как у
-эталона). Отступления — как у файловых ссылок: подчёркивание только с Ctrl, `tooltip` доезжает до хоста, но не
-рисуется, модификатор всегда Ctrl.
+эталона). `tooltip` — подпись во всплывающей [подсказке ссылки](workbench/Terminal.md#подсказка-ссылки), без него —
+«Follow link». Отступление — как у файловых ссылок: модификатор всегда Ctrl.
 
 **Обработчики URI расширений (`window.registerUriHandler`).** Устроено как `ExtHostUrls` ↔
 `MainThreadUrls` + `ExtensionUrlHandler` эталона. Субпроцесс (`api/common/uriHandlers.ts`) держит по

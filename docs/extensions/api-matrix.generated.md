@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1619 |
-| A | 4 |
+| ok | 1620 |
+| A | 3 |
 | B | 25 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 376 |
+| test | 379 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -44,7 +44,7 @@ Members with a gap, by the downloads of the extensions using them (top 100). The
 | `NotebookEdit.insertCells` | X | 5 | 149,415,278 | notebook |
 | `StatementCoverage` | C | 7 | 145,960,119 | coverage is not shown: no coverage view or gutter |
 | `window.activeNotebookEditor` | X | 17 | 141,108,243 | notebook |
-| `window.registerTerminalLinkProvider` | A | 9 | 131,566,423 | Ctrl+hover underline only, tooltip not drawn; not in Open Detected Link (as VS Code) |
+| `window.registerTerminalLinkProvider` | A | 9 | 131,566,423 | the modifier is always Ctrl, editor.multiCursorModifier is ignored; not in Open Detected Link (as VS Code) |
 | `workspace.registerFileSystemProvider` | A | 16 | 130,014,285 | opens as a tab and a live document, activating onFileSystem:<scheme> on open; deviations: no tab restore after restart, no encoding choice, isCaseSensitive counts in workspace.fs only (a.txt and A.txt are two tabs and documents) |
 | `FileCoverage` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
 | `TestCoverageCount` | C | 6 | 117,219,963 | coverage is not shown: no coverage view or gutter |
@@ -2056,10 +2056,10 @@ Proposed API or a false hit: class X when real.
 | `TerminalLink` | ok |  | 1 | 727,862 |  |
 | `TerminalLink.length` | ok |  | 0 | 0 |  |
 | `TerminalLink.startIndex` | ok |  | 0 | 0 |  |
-| `TerminalLink.tooltip` | A |  | 0 | 0 |  |
+| `TerminalLink.tooltip` | ok | yes | 0 | 0 |  |
 | `TerminalLinkContext.line` | ok |  | 0 | 0 |  |
 | `TerminalLinkContext.terminal` | ok |  | 0 | 0 |  |
-| `TerminalLinkProvider.handleTerminalLink` | ok |  | 0 | 0 |  |
+| `TerminalLinkProvider.handleTerminalLink` | ok | yes | 0 | 0 |  |
 | `TerminalLinkProvider.provideTerminalLinks` | ok |  | 0 | 0 |  |
 | `TerminalLocation` | ok |  | 0 | 0 |  |
 | `TerminalLocation.Editor` | ok |  | 2 | 1,963,283 |  |
@@ -2505,7 +2505,7 @@ Proposed API or a false hit: class X when real.
 | `window.onDidStartTerminalShellExecution` | ok |  | 7 | 189,007,052 |  |
 | `window.registerCustomEditorProvider` | X |  | 19 | 175,879,257 |  |
 | `window.registerFileDecorationProvider` | A | yes | 11 | 116,361,382 |  |
-| `window.registerTerminalLinkProvider` | A |  | 9 | 131,566,423 |  |
+| `window.registerTerminalLinkProvider` | A | yes | 9 | 131,566,423 |  |
 | `window.registerTerminalProfileProvider` | ok | yes | 3 | 7,885,375 |  |
 | `window.registerTreeDataProvider` | ok |  | 21 | 118,950,897 |  |
 | `window.registerUriHandler` | ok |  | 29 | 162,440,582 |  |
