@@ -1,3 +1,5 @@
+import type { Point } from "@tuidom/core/common/geometryPromitives";
+
 import { trackSetChanges } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import type { CodeLensHoverEvent } from "../../../../editor/browser/editorElement.ts";
@@ -30,9 +32,6 @@ export const CodeLensHoverContributionDIToken = token<CodeLensHoverContribution>
 export class CodeLensHoverContribution extends Disposable {
     public static dependencies = [CodeLensHoverEditorSourceDIToken, ManagedHoverServiceDIToken] as const;
 
-    /** The command the mouse is on. */
-    private target: IManagedHoverTarget | null = null;
-
     public constructor(
         editors: ICodeLensHoverEditorSource,
         private readonly hover: Pick<ManagedHoverService, "enter" | "leave" | "hide" | "update">,
@@ -45,42 +44,35 @@ export class CodeLensHoverContribution extends Disposable {
                     editors.onDidChangeEditors(() => {
                         listener(undefined);
                     }),
-                (editor) => {
-                    const subscription = editor.onDidHoverCodeLens((event) => {
-                        this.handleHover(event);
-                    });
-                    return toDisposable(() => {
-                        subscription.dispose();
-                        // A closed editor does not tell that its command is gone.
-                        this.leave();
-                    });
-                },
+                (editor) => this.attach(editor),
             ),
         );
     }
 
-    private handleHover(event: CodeLensHoverEvent): void {
-        switch (event.type) {
-            case "enter":
-                this.target = { content: event.command.tooltip, anchor: event.anchor };
-                this.hover.enter(this.target);
-                return;
-            case "change":
-                if (this.target === null) return;
-                this.target.content = event.command.tooltip;
-                this.target.anchor = event.anchor;
-                this.hover.update(this.target);
-                return;
-            case "press":
-                this.hover.hide(this.target);
-                return;
-            case "leave":
-                this.leave();
-        }
-    }
-
-    private leave(): void {
-        this.hover.leave(this.target);
-        this.target = null;
+    private attach(editor: ICodeLensHoverEditor): IDisposable {
+        let anchor!: () => Point;
+        /** The command under the mouse; each editor has its own, so that closing one leaves another's popup alone. */
+        const target: IManagedHoverTarget = { content: undefined, anchor: () => anchor() };
+        const subscription = editor.onDidHoverCodeLens((event) => {
+            switch (event.type) {
+                case "enter":
+                case "change":
+                    target.content = event.command.tooltip;
+                    anchor = event.anchor;
+                    if (event.type === "enter") this.hover.enter(target);
+                    else this.hover.update(target);
+                    return;
+                case "press":
+                    this.hover.hide(target);
+                    return;
+                case "leave":
+                    this.hover.leave(target);
+            }
+        });
+        return toDisposable(() => {
+            subscription.dispose();
+            // A closed editor does not tell that its command is gone.
+            this.hover.leave(target);
+        });
     }
 }

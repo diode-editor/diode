@@ -338,4 +338,19 @@ describe("the tooltip of a code lens command", () => {
         expect(editors.getActiveEditor()).toBeNull();
         expect(popup()).toBeNull();
     });
+
+    it("closing a tab that is not under the mouse keeps the tooltip, and it follows new lenses", async () => {
+        h.workbench.openFile(ws.path("b.txt"));
+        h.workbench.openFile(ws.path("a.ts"));
+        rest("Run");
+        expect(popup()).toBe("Run this test");
+
+        h.commands.execute("workbench.action.closeOtherEditors");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(h.container.get(EditorServiceDIToken).getEditors()).toHaveLength(1);
+        expect(popup()).toBe("Run this test");
+
+        await answer([{ ...RUN, tooltip: "Runs it now" }]);
+        expect(popup()).toBe("Runs it now");
+    });
 });
