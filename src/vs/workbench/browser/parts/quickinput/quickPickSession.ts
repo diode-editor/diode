@@ -313,7 +313,7 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
      */
     private isListEdit(view: QuickPickElement): boolean {
         const index = view.selectedIndex;
-        if (index < 0 || !view.items.some((item) => item.buttons !== undefined)) return false;
+        if (!view.items.some((item) => item.buttons !== undefined)) return false;
         const nearby = view.items.slice(Math.max(0, index - 1), index + 1);
         return nearby.some((old) => this.state.items.some((item) => sameItem(item, old)));
     }
