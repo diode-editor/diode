@@ -13,6 +13,7 @@ describe("createEnvironmentService", () => {
 
         expect(env).toEqual({
             userDataRoot: "/home/alice/.diode",
+            argvResource: "/home/alice/.diode/argv.json",
             extensionsDir: "/opt/ext",
             logsDir: "/home/alice/.diode/user-data/logs",
             registry: undefined,

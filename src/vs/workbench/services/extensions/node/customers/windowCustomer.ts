@@ -124,7 +124,7 @@ export class WindowCustomer implements IExtensionHostCustomer {
             rpc.handleNotification("output.registerLog", (params) => {
                 const target = parseWireOutputRegisterLog(params);
                 if (target === null) return;
-                outputSink?.registerLog(target.channel, target.label);
+                outputSink?.registerLog(target.channel, target.label, target.extensionId);
             }),
         );
         store.add(

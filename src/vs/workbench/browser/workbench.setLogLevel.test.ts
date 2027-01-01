@@ -1,10 +1,15 @@
-import { Size } from "@tuidom/core/common/geometryPromitives";
-import { describe, expect, it } from "vitest";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
+import { Size } from "@tuidom/core/common/geometryPromitives";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { simulateClick } from "../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../TestUtils/TestApp.ts";
 import { flushMicrotasks } from "../../../TestUtils/timing.ts";
 import { createTestContainer } from "../../diode/modules/testProfile.ts";
 import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
+import { IEnvironmentServiceDIToken } from "../../platform/environment/common/environment.ts";
 import { ILogServiceDIToken } from "../../platform/log/common/iLogServiceDIToken.ts";
 import { LogLevel } from "../../platform/log/common/logLevel.ts";
 import { LogService } from "../../platform/log/common/logService.ts";
@@ -22,7 +27,11 @@ function createApp(logService = new LogService()) {
     const testApp = TestApp.create(workbench.view, new Size(100, 30));
     bindApp(testApp.app);
     const check = container.get(ProductIconServiceDIToken).codicon("check");
+    const checkAll = container.get(ProductIconServiceDIToken).codicon("check-all");
+    const { argvResource } = container.get(IEnvironmentServiceDIToken);
     return {
+        checkAll,
+        argvResource,
         testApp,
         commands: container.get(CommandRegistryDIToken),
         logService,
@@ -51,12 +60,19 @@ describe("Developer: Set Log Level...", () => {
     });
 
     it("shows the All section with Trace…Off; the current level is checked, Info is the default", () => {
-        const { commands, testApp, check } = createApp();
+        const { commands, testApp, check, checkAll } = createApp();
         void commands.execute("workbench.action.setLogLevel");
         testApp.render();
         const screen = testApp.backend.screenToString();
         expect(screen).toContain("Set Log Level");
-        expect(pickerRows(screen)).toEqual(["Trace All", "Debug", `${check} Info Default`, "Warning", "Error", "Off"]);
+        expect(pickerRows(screen)).toEqual([
+            `Trace All ${checkAll}`,
+            "Debug",
+            `${check} Info Default`,
+            "Warning",
+            "Error",
+            "Off",
+        ]);
     });
 
     it("`--log debug` checks Debug", () => {
@@ -110,11 +126,11 @@ describe("Developer: Set Log Level... — channels", () => {
     /** Extension channels registered out of order; the window's own channels are the workbench's. */
     function createAppWithChannels() {
         const logService = new LogService();
-        for (const [id, label] of [
-            ["extensions.test.zeta.log", "Zeta"],
-            [DEMO, "Demo"],
+        for (const [id, label, extensionId] of [
+            ["extensions.test.zeta.log", "Zeta", "test.zeta"],
+            [DEMO, "Demo", "test.demo"],
         ]) {
-            logService.createLogger(id, { label, isExtension: true });
+            logService.createLogger(id, { label, extensionId });
         }
         const app = createApp(logService);
         const items = (): readonly QuickPickItem[] => app.quickInput.view.items;
@@ -209,5 +225,86 @@ describe("Developer: Set Log Level... — channels", () => {
         await pick("Debug");
         expect(logService.getLevel(DEMO)).toBe(LogLevel.Off);
         expect(logService.getLevel("extensions.test.zeta.log")).toBe(LogLevel.Debug);
+    });
+});
+
+describe("Developer: Set Log Level... — Set as Default Log Level", () => {
+    const DEMO = "extensions.test.demo.Demo.log";
+
+    function setup() {
+        const logService = new LogService();
+        logService.createLogger(DEMO, { label: "Demo", extensionId: "Test.Demo" });
+        const app = createApp(logService);
+        onTestFinished(() => {
+            fs.rmSync(path.dirname(app.argvResource), { recursive: true, force: true });
+        });
+        const items = (): readonly QuickPickItem[] => app.quickInput.view.items;
+        const activate = (label: string): void => {
+            app.quickInput.view.setActiveIndex(items().findIndex((item) => item.label.endsWith(label)));
+            app.testApp.render();
+        };
+        const open = (): Promise<unknown> => {
+            const done = Promise.resolve(app.commands.execute("workbench.action.setLogLevel"));
+            app.testApp.render();
+            return done;
+        };
+        const openChannel = async (label: string): Promise<void> => {
+            void open();
+            activate(label);
+            app.testApp.sendKey("Enter");
+            await flushMicrotasks();
+            app.testApp.render();
+        };
+        /** Clicks the button at the right of the level's row, where the screen shows it. */
+        const clickDefault = (label: string): void => {
+            activate(label);
+            const lines = app.testApp.backend.screenToString().split("\n");
+            const y = lines.findIndex((line) => line.includes(app.checkAll));
+            expect(lines[y]).toContain(label);
+            simulateClick(app.testApp, lines[y].indexOf(app.checkAll), y);
+        };
+        const saved = (): unknown => JSON.parse(fs.readFileSync(app.argvResource, "utf-8"));
+        const withButton = (): string[] => items().flatMap((i) => (i.buttons === undefined ? [] : [i.label]));
+        return { ...app, items, activate, open, openChannel, clickDefault, saved, withButton };
+    }
+
+    it("the button is on every level but the default one; the click saves the level, applies it and closes the list", async () => {
+        const { open, clickDefault, withButton, items, saved, logService, quickInput, testApp, check, checkAll } =
+            setup();
+        const done = open();
+        expect(withButton()).toEqual(["Trace", "Debug", "Warning", "Error", "Off"]);
+        expect(items()[1].buttons).toEqual([{ id: 0, label: checkAll, tooltip: "Set as Default Log Level" }]);
+        clickDefault("Debug");
+        await done;
+        expect(quickInput.isOpen()).toBe(false);
+        expect(saved()).toEqual({ "log-level": ["debug"] });
+        expect(logService.getWindowLevel()).toBe(LogLevel.Debug);
+
+        void open();
+        expect(pickerRows(testApp.backend.screenToString()).slice(1, 3)).toEqual([`${check} Debug Default`, "Info"]);
+        expect(withButton()).toEqual(["Trace", "Info", "Warning", "Error", "Off"]);
+    });
+
+    it("in an extension's channel it is the extension's default; the other levels stay", async () => {
+        const { openChannel, clickDefault, saved, logService, testApp, check } = setup();
+        await openChannel("Demo");
+        clickDefault("Trace");
+        await vi.waitFor(() => {
+            expect(logService.getLevel(DEMO)).toBe(LogLevel.Trace);
+        });
+        expect(saved()).toEqual({ "log-level": ["test.demo=trace"] });
+        expect(logService.getWindowLevel()).toBe(LogLevel.Info);
+
+        await openChannel("Demo");
+        const rows = pickerRows(testApp.backend.screenToString());
+        expect([rows[0], rows[2]]).toEqual([`${check} Trace Default`, "Info"]);
+    });
+
+    it("diode's own channels have no button", async () => {
+        const { openChannel, withButton, items, logService } = setup();
+        logService.createLogger("aaa", { label: "Aaa" });
+        await openChannel("Aaa");
+        expect(items()).toHaveLength(6);
+        expect(withButton()).toEqual([]);
     });
 });

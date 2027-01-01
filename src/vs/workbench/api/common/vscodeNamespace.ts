@@ -242,11 +242,12 @@ export function buildVscodeNamespace(
 
     // The `env.initialize` seed arrives before the first activation; there are no terminal profiles, so `onDidChangeShell` never fires.
     const logLevels = new ExtHostLogLevels();
-    let hostEnvironment: Omit<IWireEnvInitialize, "logLevel" | "channelLogLevels"> = parseWireEnvInitialize(undefined);
+    let hostEnvironment: Omit<IWireEnvInitialize, "logLevel" | "channelLogLevels" | "extensionLogLevels"> =
+        parseWireEnvInitialize(undefined);
     rpc.handleNotification("env.initialize", (params) => {
-        const { logLevel, channelLogLevels, ...rest } = parseWireEnvInitialize(params);
+        const { logLevel, channelLogLevels, extensionLogLevels, ...rest } = parseWireEnvInitialize(params);
         hostEnvironment = rest;
-        logLevels.initialize(logLevel, channelLogLevels);
+        logLevels.initialize({ logLevel, channelLogLevels, extensionLogLevels });
     });
     const onDidChangeLogLevel = new EventEmitter<LogLevel>();
     rpc.handleNotification("env.didChangeLogLevel", (params) => {

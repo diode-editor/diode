@@ -1,0 +1,14 @@
+{
+    "name": "default-log-level-demo",
+    "displayName": "Default Log Level Demo",
+    "description": "Shows env.logLevel and the level of its log channel in the status bar.",
+    "version": "0.0.1",
+    "publisher": "test",
+    "main": "./extension.js",
+    "engines": {
+        "vscode": "^1.74.0"
+    },
+    "activationEvents": [
+        "*"
+    ]
+}

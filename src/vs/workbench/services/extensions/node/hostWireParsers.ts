@@ -705,9 +705,9 @@ export function parseWireOutputChannel(raw: unknown): IWireOutputChannel | null 
 export function parseWireOutputRegisterLog(raw: unknown): IWireOutputRegisterLog | null {
     const target = parseWireOutputChannel(raw);
     if (target === null) return null;
-    const { label } = raw as { label?: unknown };
-    if (typeof label !== "string" || label === "") return null;
-    return { channel: target.channel, label };
+    const { label, extensionId } = raw as { label?: unknown; extensionId?: unknown };
+    if (typeof label !== "string" || label === "" || typeof extensionId !== "string") return null;
+    return { channel: target.channel, label, extensionId };
 }
 
 export function parseWireOutputAppend(raw: unknown): IWireOutputAppend | null {

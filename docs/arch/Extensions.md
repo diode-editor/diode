@@ -1307,7 +1307,7 @@
   (без него — эталонный `Log` без грамматики), он попадает в дескриптор канала, и вид Output при переключении
   на канал берёт этот язык (`OutputService.getLanguageId`; у каналов окна и `{ log: true }` — `log`). Строку
   `trace`…`error` subprocess форматирует по эталонному `format` (аргументы, JSON, стек `Error`); уровень
-  лог-канала — собственный, без него — уровень окна (`env.logLevel`; оба держит `ExtHostLogLevels`, см.
+  лог-канала — собственный, без него — умолчание его расширения из `argv.json`, затем уровень окна (`env.logLevel`; оба держит `ExtHostLogLevels`, см.
   [Common.md](Common.md#commonlogging)), строки ниже него по RPC не уходят. `clear` — notify `output.clear`: адаптер чистит историю и текст канала
   (`OutputService.clearChannel`, только канал, созданный этим адаптером, — каналы окна расширению не
   принадлежат), панель перерисовывает активный канал по `onDidClearActiveChannel`. `replace(value)` — тот же

@@ -24,8 +24,8 @@ export class ExtensionOutputAdapter implements IOutputSink {
     ) {}
 
     /** Upstream `$createLogger`: the channel is offered in Output and in Developer: Set Log Level... before its first line. */
-    public registerLog(channel: string, label: string): void {
-        this.logService.createLogger(channel, { label: this.icons.renderCodicons(label), isExtension: true });
+    public registerLog(channel: string, label: string, extensionId: string): void {
+        this.logService.createLogger(channel, { label: this.icons.renderCodicons(label), extensionId });
     }
 
     public append(channel: string, label: string, level: WireOutputLevel, value: string): void {

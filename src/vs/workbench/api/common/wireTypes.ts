@@ -962,6 +962,8 @@ export type WireOutputLevel = "trace" | "debug" | "info" | "warn" | "error";
 export interface IWireOutputRegisterLog {
     readonly channel: string;
     readonly label: string;
+    /** The owner; `""` when unknown. */
+    readonly extensionId: string;
 }
 
 export interface IWireOutputAppend {
@@ -2095,8 +2097,10 @@ export interface IWireEnvInitialize {
     readonly appRoot: string;
     /** The API's `LogLevel` (Off 0 … Error 5), not the core's numbering. */
     readonly logLevel: LogLevel;
-    /** The levels set for single output channels; the others follow {@link logLevel}. */
+    /** The levels set for single output channels; the others take their extension's or follow {@link logLevel}. */
     readonly channelLogLevels: readonly IWireChannelLogLevel[];
+    /** Upstream `extensionLogLevel`: the default levels of single extensions' channels. */
+    readonly extensionLogLevels: readonly IWireExtensionLogLevel[];
     /** One per diode launch: survives an extension host restart. */
     readonly sessionId: string;
     /** `Date.toUTCString()` of the first launch; `env.isNewAppInstall` is computed from it. */
@@ -2106,6 +2110,13 @@ export interface IWireEnvInitialize {
 /** An output channel's own level, in the API's numbering. */
 export interface IWireChannelLogLevel {
     readonly channel: string;
+    /** `null`: the channel was set to follow the window, whatever its extension's default level is. */
+    readonly logLevel: LogLevel | null;
+}
+
+export interface IWireExtensionLogLevel {
+    /** Lowercased. */
+    readonly extensionId: string;
     readonly logLevel: LogLevel;
 }
 

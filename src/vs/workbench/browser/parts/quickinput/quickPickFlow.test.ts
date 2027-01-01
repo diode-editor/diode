@@ -56,6 +56,33 @@ describe("quick pick flow", () => {
         expect(await one).toBeUndefined();
     });
 
+    it("a row's button closes the picker, then runs its handler; the pick resolves undefined after it", async () => {
+        const { service, component } = setup();
+        const items = [{ label: "apple", buttons: [{ id: 0, label: "x" }] }];
+        const log: unknown[] = [];
+        const picked = pickOne(service, { items }, async (item) => {
+            log.push(item, component.isOpen());
+            await Promise.resolve();
+            log.push("handled");
+        });
+        component.view.onTriggerItemButton?.(items[0].buttons[0], items[0]);
+        expect(await picked).toBeUndefined();
+        expect(log).toEqual([items[0], false, "handled"]);
+    });
+
+    it("a failed button handler rejects the pick; without a handler the button only closes", async () => {
+        const { service, component } = setup();
+        const items = [{ label: "apple", buttons: [{ id: 0, label: "x" }] }];
+        const failed = pickOne(service, { items }, () => Promise.reject(new Error("disk full")));
+        component.view.onTriggerItemButton?.(items[0].buttons[0], items[0]);
+        await expect(failed).rejects.toThrow("disk full");
+
+        const closed = pickOne(service, { items });
+        component.view.onTriggerItemButton?.(items[0].buttons[0], items[0]);
+        expect(await closed).toBeUndefined();
+        expect(component.isOpen()).toBe(false);
+    });
+
     it("Escape and another picker taking over resolve undefined", async () => {
         const { service, testApp } = setup();
         const escaped = pickOne(service, { items: FRUITS });

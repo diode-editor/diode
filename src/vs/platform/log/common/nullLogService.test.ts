@@ -38,6 +38,7 @@ describe("NULL_LOG_SERVICE", () => {
 
         expect(NULL_LOG_SERVICE.getRegisteredChannels()).toEqual([]);
         expect(NULL_LOG_SERVICE.getChannelLevels()).toEqual([]);
+        expect(NULL_LOG_SERVICE.getExtensionLevels()).toEqual([]);
         expect(() => {
             sub.dispose();
         }).not.toThrow();

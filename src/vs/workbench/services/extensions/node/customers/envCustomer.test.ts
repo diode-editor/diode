@@ -116,14 +116,27 @@ describe("EnvCustomer — env.didChangeLogLevel", () => {
         h.customer.pushInitialState();
         logService.setLevel("extensions.a.log", LogLevel.Trace);
         logService.setLevel("extensions.b.log", LogLevel.Error);
-        // Back to the window's level: nothing of its own to seed.
+        // Back to the window's level: it follows the window, not its extension's default.
         logService.setLevel("extensions.b.log", LogLevel.Info);
         h.customer.pushInitialState();
         await flushMicrotasks();
         expect(h.log.map((seed) => (seed as { channelLogLevels: unknown }).channelLogLevels)).toEqual([
             [],
-            [{ channel: "extensions.a.log", logLevel: 1 }],
+            [
+                { channel: "extensions.a.log", logLevel: 1 },
+                { channel: "extensions.b.log", logLevel: null },
+            ],
         ]);
+    });
+
+    it("[api:LogOutputChannel.logLevel] a spawn is seeded with the extensions' default levels, in the API's numbering", async () => {
+        const logService = new LogService();
+        logService.setExtensionLevel("test.demo", LogLevel.Trace);
+        const h = setup(windowLevelEnvironment(logService));
+        h.attachTo();
+        h.customer.pushInitialState();
+        await flushMicrotasks();
+        expect(h.log).toMatchObject([{ extensionLogLevels: [{ extensionId: "test.demo", logLevel: 1 }] }]);
     });
 
     it("[api:LogOutputChannel.onDidChangeLogLevel] a channel's level goes to every live spawn with the channel's id", async () => {
@@ -180,6 +193,7 @@ describe("fallbackExtensionHostEnvironment", () => {
         expect(existsSync(path.join(env.appRoot(), RIPGREP_APP_ROOT_DIR, RG))).toBe(true);
         expect(env.logLevels.getWindowLevel()).toBe(LogLevel.Info);
         expect(env.logLevels.getChannelLevels()).toEqual([]);
+        expect(env.logLevels.getExtensionLevels()).toEqual([]);
     });
 
     it("the first launch is this host's first seed: a parseable date that stays the same", () => {

@@ -75,6 +75,7 @@ Diode keeps everything under `~/.diode` on every platform (`--user-data-dir` mov
 | named profiles | `~/.diode/user-data/User/profiles/<id>/` |
 | extensions | `~/.diode/extensions/` |
 | logs | `~/.diode/user-data/logs/` |
+| runtime arguments (`log-level`) | `~/.diode/argv.json` |
 | untitled workspaces | `~/.diode/user-data/Workspaces/` |
 | workspace settings | `<folder>/.diode/settings.json` |
 

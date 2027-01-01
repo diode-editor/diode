@@ -344,12 +344,15 @@ describe("LogService — a channel's own level", () => {
         expect(service.getLevel("a")).toBe(LogLevel.Error);
     });
 
-    it("getChannelLevels lists the own levels, without the window's and the followers", () => {
+    it("getChannelLevels lists the levels set for channels, without the window's; a follower has none", () => {
         const service = new LogService();
         service.setLevel("*", LogLevel.Warn);
         service.setLevel("a", LogLevel.Off);
         service.setLevel("b", LogLevel.Warn);
-        expect(service.getChannelLevels()).toEqual([{ channel: "a", level: LogLevel.Off }]);
+        expect(service.getChannelLevels()).toEqual([
+            { channel: "a", level: LogLevel.Off },
+            { channel: "b", level: undefined },
+        ]);
     });
 
     it("onDidChangeChannelLevel fires for a channel, already readable in the listener, and not for the window", () => {
@@ -367,8 +370,10 @@ describe("LogService — a channel's own level", () => {
 describe("LogService — extension channels", () => {
     it("follow the window level, Info by default, and not the rules of their parents", () => {
         const service = new LogService();
-        service.createLogger("extensions.x.log", { label: "X", isExtension: true });
-        expect(service.getRegisteredChannels()).toEqual([{ id: "extensions.x.log", label: "X", isExtension: true }]);
+        service.createLogger("extensions.x.log", { label: "X", extensionId: "Test.X" });
+        expect(service.getRegisteredChannels()).toEqual([
+            { id: "extensions.x.log", label: "X", extensionId: "Test.X" },
+        ]);
         expect(service.getLevel("extensions.x.log")).toBe(LogLevel.Info);
         service.setLevel("extensions", LogLevel.Error);
         expect(service.getLevel("extensions.x.log")).toBe(LogLevel.Info);
@@ -381,7 +386,26 @@ describe("LogService — extension channels", () => {
         service.setLevel("extensions.x.log", LogLevel.Trace);
         const sink = recordingSink();
         service.addSink(sink);
-        service.createLogger("extensions.x.log", { label: "X", isExtension: true }).trace("t");
+        service.createLogger("extensions.x.log", { label: "X", extensionId: "Test.X" }).trace("t");
         expect(sink.entries.map((e) => e.message)).toEqual(["t"]);
+    });
+
+    it("an extension's default level is for its channels without a level of their own, whatever the window's is", () => {
+        const service = new LogService();
+        service.setExtensionLevel("test.x", LogLevel.Trace);
+        service.setLevel("x.followsWindow", LogLevel.Info);
+        service.setLevel("x.own", LogLevel.Error);
+        for (const id of ["x.log", "x.followsWindow", "x.own"]) {
+            service.createLogger(id, { label: id, extensionId: "Test.X" });
+        }
+        service.createLogger("y.log", { label: "Y", extensionId: "test.y" });
+        service.setLevel("*", LogLevel.Debug);
+        expect(["x.log", "x.followsWindow", "x.own", "y.log"].map((id) => service.getLevel(id))).toEqual([
+            LogLevel.Trace,
+            LogLevel.Debug,
+            LogLevel.Error,
+            LogLevel.Debug,
+        ]);
+        expect(service.getExtensionLevels()).toEqual([{ extensionId: "test.x", level: LogLevel.Trace }]);
     });
 });
