@@ -658,15 +658,8 @@ export class QuickPickElement extends TUIElement {
 
     /** `false` when the point of the row is not on a button. */
     private triggerItemButtonAt(point: Point, index: number): boolean {
-        const line = this.rows[index].buttonLine;
-        const button = line?.buttonAt(point);
-        if (line === undefined || button === undefined) return false;
-        if (button.checked !== undefined) {
-            button.checked = !button.checked;
-            line.refreshButtons();
-            // The list repaints as a whole, never a part of a row.
-            this.list.markDirty();
-        }
+        const button = this.rows[index].buttonLine?.press(point);
+        if (button === undefined) return false;
         this.onTriggerItemButton?.(button, this.itemsValue[index]);
         return true;
     }

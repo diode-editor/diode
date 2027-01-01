@@ -38,16 +38,16 @@ export class QuickPickButtonLineElement extends TUIElement {
     }
 
     /**
-     * The button drawn at a screen point. By geometry: the list hands a click over to its rows in its default action,
-     * and the picker has consumed the click by then.
+     * The button drawn at a screen point, a toggle switched. By geometry: the list hands a click over to its rows in
+     * its default action, and the picker has consumed the click by then.
      */
-    public buttonAt(point: Point): QuickPickItemButton | undefined {
-        return this.bar.buttonOf(this.bar.elementFromPoint(point));
-    }
-
-    /** After a toggle has switched. */
-    public refreshButtons(): void {
-        this.bar.setButtons(this.buttons);
+    public press(point: Point): QuickPickItemButton | undefined {
+        const button = this.bar.buttonOf(this.bar.elementFromPoint(point));
+        if (button?.checked !== undefined) {
+            button.checked = !button.checked;
+            this.bar.setButtons(this.buttons);
+        }
+        return button;
     }
 
     protected override performLayout(constraints: BoxConstraints): Size {
@@ -59,7 +59,8 @@ export class QuickPickButtonLineElement extends TUIElement {
         const place = (child: TUIElement, x: number, width: number): void => {
             this.layoutChild(child, x, 0, BoxConstraints.tight(new Size(width, size.height)));
         };
-        place(this.fullLine, 0, revealed ? 0 : lineWidth);
+        // The short line is opaque and lies over the full one.
+        place(this.fullLine, 0, lineWidth);
         place(this.shortLine, 0, revealed ? lineWidth : 0);
         place(this.bar, lineWidth, barWidth);
         return size;

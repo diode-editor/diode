@@ -109,7 +109,7 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
     private activeToConfirm = false;
     private selectionToConfirm = false;
     /** The query the items were last set under. */
-    private itemsQuery = "";
+    private itemsQuery: string | undefined;
 
     /**
      * `echoOwnerChanges`: upstream's event contract for extensions, where `activeItems` and `selectedItems`
@@ -305,15 +305,15 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
     }
 
     /**
-     * New items for a list with item buttons, where the active item or its neighbour is still
+     * New items for a list with item buttons, where the active item or the one before it is still
      * there: the answer to a button (an item removed, its buttons changed), not another list. The position is kept, so
      * the next click on the same place hits the next item's button. Any other list starts at the top, as upstream.
      */
     private isListEdit(view: QuickPickElement): boolean {
         const index = view.selectedIndex;
         if (index < 0 || !view.items.some((item) => item.buttons !== undefined)) return false;
-        const anchors = [view.items.at(index), view.items.at(index + 1) ?? view.items.at(index - 1)];
-        return anchors.some((anchor) => anchor && this.state.items.some((item) => sameItem(item, anchor)));
+        const nearby = view.items.slice(Math.max(0, index - 1), index + 1);
+        return nearby.some((old) => this.state.items.some((item) => sameItem(item, old)));
     }
 
     private searches(): boolean {

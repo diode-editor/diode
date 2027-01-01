@@ -71,7 +71,7 @@ export interface IItemRow {
 /** {@link rowHeight} lines: the label's and, under the label, the detail's. */
 export function buildItemRow(item: QuickPickItem, index: number, innerWidth: number, columns: IRowColumns): IItemRow {
     const buttonLine =
-        item.buttons === undefined || item.buttons.length === 0
+        item.buttons === undefined
             ? undefined
             : new QuickPickButtonLineElement(item.buttons, innerWidth, (width) =>
                   buildLabelLine(item, width, columns, width < innerWidth),

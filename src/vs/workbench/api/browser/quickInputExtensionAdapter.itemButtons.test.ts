@@ -307,6 +307,36 @@ describe("quick pick item buttons: new items of an open picker", () => {
         expect(active()).toBe("b.ts");
     });
 
+    it("removing the last item makes the one before it active", () => {
+        const { update, testApp, active } = setup();
+        update({ visible: true }, THREE);
+        testApp.sendKey("ArrowDown");
+        testApp.sendKey("ArrowDown");
+        update({}, THREE.slice(0, 2));
+        expect(active()).toBe("b.ts");
+    });
+
+    it("the first item stays active when it moves down, all its neighbours gone", () => {
+        const { update, active } = setup();
+        update({ visible: true }, THREE);
+        update({}, [{ label: "x.ts" }, THREE[0]]);
+        expect(active()).toBe("a.ts");
+    });
+
+    it("other changes do not count as new items", () => {
+        const { update, testApp, active } = setup();
+        update({ visible: true }, THREE);
+        testApp.sendKey("ArrowDown");
+        update({ matchOnDescription: true });
+        expect(active()).toBe("a.ts");
+
+        testApp.sendKey("s");
+        testApp.sendKey("ArrowDown");
+        update({ title: "Recent" });
+        update({}, THREE);
+        expect(active()).toBe("a.ts");
+    });
+
     it("a cleared active row does not count as the last item", () => {
         const { update, active } = setup();
         update({ visible: true }, THREE);
@@ -342,6 +372,7 @@ describe("item buttons of the editor's own pickers", () => {
         void service.quickPick({ items: own, onDidTriggerItemButton: (event) => pressed.push(event) });
         void service.quickPick({ items: own });
         click("Del");
+        expect(pressed).toEqual([]);
         const ignore = (): void => undefined;
         const session = service.createQuickPick({
             onDidChangeValue: ignore,
@@ -349,13 +380,14 @@ describe("item buttons of the editor's own pickers", () => {
             onDidChangeActive: ignore,
             onDidChangeSelection: ignore,
             onDidHide: ignore,
+            onDidTriggerItemButton: ({ item }) => pressed.push(item.label),
         });
         session.update({ items: own });
         session.show();
         click("Del");
         component.view.resetFlavorState();
         click("Del");
-        expect(pressed).toEqual([]);
+        expect(pressed).toEqual(["a.ts"]);
         expect(component.isOpen()).toBe(true);
     });
 });
