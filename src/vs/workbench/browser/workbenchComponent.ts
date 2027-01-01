@@ -163,7 +163,6 @@ export class WorkbenchComponent extends Component {
         this.explorerService = accessor.get(ExplorerServiceDIToken);
         this.terminalService = accessor.get(TerminalServiceDIToken);
         this.dispatcher = this.register(accessor.get(KeybindingDispatcherDIToken));
-        this.dispatcher.hasKeyboardCapturingOverlay = () => this.view.overlayLayer.hasKeyboardCapturingOverlay();
         this.dispatcher.activeElement = () => this.view.focusManager?.activeElement;
         // The capture phase runs before the focused widget: mid-chord, keys are
         // swallowed before they reach the editor. Registered BEFORE the main menu: mnemonics
@@ -197,6 +196,13 @@ export class WorkbenchComponent extends Component {
         this.view.addEventListener("keydown", markIfConsumed(this.dispatcher.handleKeyDown));
         this.view.addEventListener("keyup", this.dispatcher.handleKeyUp);
         const quickInputComponent = this.register(accessor.get(QuickInputComponentDIToken));
+        const configuration = accessor.get(IConfigurationServiceDIToken);
+        quickInputComponent.closeOnFocusLost = () => configuration.get("workbench.quickOpen.closeOnFocusLost");
+        quickInputComponent.returnFocus = () => {
+            this.focusEditor();
+        };
+        this.dispatcher.hasKeyboardCapturingOverlay = () =>
+            quickInputComponent.hasFocus() || this.view.overlayLayer.hasKeyboardCapturingOverlay();
         this.quickInput = accessor.get(QuickInputServiceDIToken);
         this.statusBarComponent = this.register(statusBarComponent);
         const panelComponent = this.register(accessor.get(PanelComponentDIToken));
@@ -206,7 +212,7 @@ export class WorkbenchComponent extends Component {
 
         this.workbenchLayout = new WorkbenchLayoutElement();
         this.register(
-            bindSashHoverDelay(accessor.get(IConfigurationServiceDIToken), (ms) => {
+            bindSashHoverDelay(configuration, (ms) => {
                 this.workbenchLayout.setSashHoverDelay(ms);
             }),
         );

@@ -5722,6 +5722,12 @@ declare module "vscode" {
 		prompt?: string;
 
 		/**
+		 * Set to `true` to keep the picker open when focus moves to another part of the editor or to another window.
+		 * This setting is ignored on iPad and is always `false`.
+		 */
+		ignoreFocusOut?: boolean;
+
+		/**
 		 * Determines if the picker allows multiple selections. When `true`, the result is an array of picks.
 		 */
 		canPickMany?: boolean;
@@ -5852,6 +5858,12 @@ declare module "vscode" {
 		 * Controls if a password input is shown. Password input hides the typed text.
 		 */
 		password?: boolean;
+
+		/**
+		 * Set to `true` to keep the input box open when focus moves to another part of the editor or to another window.
+		 * This setting is ignored on iPad and is always false.
+		 */
+		ignoreFocusOut?: boolean;
 
 		/**
 		 * An optional function that will be called to validate input and to give a hint

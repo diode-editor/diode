@@ -69,6 +69,12 @@ exports.activate = function activate(context) {
         show("Ask Name: " + describe(value));
     });
 
+    // Stays open while the user looks something up in the editor.
+    register("diodeProbe.askCommitMessage", async function () {
+        const value = await vscode.window.showInputBox({ prompt: "Commit message", ignoreFocusOut: true });
+        show("Commit: " + describe(value));
+    });
+
     // Print the LENGTH: no need to reveal the secret, and the length shows all characters arrived.
     register("diodeProbe.askSecret", async function () {
         const value = await vscode.window.showInputBox({

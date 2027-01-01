@@ -100,6 +100,12 @@ export const workbenchConfiguration = {
                 "the editor open  on such an event. Note that deleting from within the application will always " +
                 "close the editor and that editors with unsaved changes will never close to preserve your data.",
         },
+        "workbench.quickOpen.closeOnFocusLost": {
+            scope: "window",
+            type: "boolean",
+            default: true,
+            description: "Controls whether Quick Open should close automatically once it loses focus.",
+        },
         "workbench.tree.expandMode": {
             scope: "window",
             type: "string",

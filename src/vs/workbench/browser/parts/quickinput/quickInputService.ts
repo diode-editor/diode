@@ -26,6 +26,7 @@ export interface InputBoxOptions {
     valueSelection?: readonly [number, number];
     /** Masked only on screen and in the inspector; `validateInput` and the result get the real value. */
     password?: boolean;
+    ignoreFocusOut?: boolean;
     /** Responses that are stale by the time they arrive are dropped, so the message always matches the current text. */
     validateInput?: (value: string) => InputValidation | null | Promise<InputValidation | null>;
 }
@@ -38,6 +39,7 @@ export interface QuickPickSearchOptions {
     prompt?: string;
     matchOnDescription?: boolean;
     matchOnDetail?: boolean;
+    ignoreFocusOut?: boolean;
 }
 
 export interface QuickPickOptions extends QuickPickSearchOptions {
@@ -86,7 +88,7 @@ export class QuickInputService {
 
     public constructor(private readonly component: QuickInputComponent) {}
 
-    /** `undefined` means cancelled: Escape, a click outside, or another show taking over. */
+    /** `undefined` means cancelled: Escape, a click outside (without `ignoreFocusOut`), or another show taking over. */
     public input(opts: InputBoxOptions = {}): Promise<string | undefined> {
         // Including someone else's show on the shared widget, e.g. an open Quick Open.
         this.settle(undefined);
@@ -105,6 +107,7 @@ export class QuickInputService {
             view.prompt = opts.prompt;
             view.placeholder = opts.placeholder ?? "";
             view.password = opts.password === true;
+            view.ignoreFocusOut = opts.ignoreFocusOut === true;
             view.validationSeverity = "error";
             // Otherwise the previous quickPick()'s accept handler would fire here.
             view.onAccept = null;
@@ -250,6 +253,7 @@ export class QuickInputService {
         // Stryker disable next-line StringLiteral: the mode is read by a single `acceptMode === "value"` comparison, so any other string behaves like "item"
         view.acceptMode = "item";
         view.canPickMany = canPickMany;
+        view.ignoreFocusOut = opts.ignoreFocusOut === true;
         view.title = opts.title;
         view.prompt = opts.prompt;
         view.placeholder = opts.placeholder ?? "";
@@ -279,7 +283,7 @@ export class QuickInputService {
         return view;
     }
 
-    /** Upstream `createQuickPick`: closed only by its owner, Escape, or another show taking over the widget. */
+    /** Upstream `createQuickPick`: closed by its owner, Escape, a click outside (without `ignoreFocusOut`), or another show. */
     public createQuickPick<T extends QuickPickSessionItem>(
         events: QuickPickSessionEvents<T>,
         options: { readonly echoOwnerChanges?: boolean } = {},

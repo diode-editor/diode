@@ -70,6 +70,7 @@ describe("parseWireQuickPickUpdate", () => {
             matchOnDescription: false,
             matchOnDetail: true,
             keepScrollPosition: true,
+            ignoreFocusOut: false,
             items: [{ handle: 4, label: "L", description: "D", detail: "De", alwaysShow: true }],
             activeItems: [0, 4],
             selectedItems: [],

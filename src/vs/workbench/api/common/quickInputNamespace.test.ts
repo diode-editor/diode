@@ -678,3 +678,14 @@ describe("window.showQuickPick (shim)", () => {
         await expect(pending).resolves.toBeUndefined();
     });
 });
+
+describe("ignoreFocusOut of the promise flavors", () => {
+    it("[api:QuickPickOptions.ignoreFocusOut] [api:InputBoxOptions.ignoreFocusOut] goes to the host only when given", async () => {
+        const { stub, api } = makeApi();
+        for (const ignoreFocusOut of [true, undefined]) {
+            await Promise.all([api.showInputBox({ ignoreFocusOut }), api.showQuickPick(["a"], { ignoreFocusOut })]);
+            expect(lastRequest(stub, "window.showInputBox").ignoreFocusOut).toBe(ignoreFocusOut);
+            expect(lastRequest(stub, "window.showQuickPick").ignoreFocusOut).toBe(ignoreFocusOut);
+        }
+    });
+});

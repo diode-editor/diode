@@ -1808,6 +1808,7 @@ export interface IWireInputBoxRequest {
     readonly value?: string;
     readonly valueSelection?: readonly [number, number];
     readonly password: boolean;
+    readonly ignoreFocusOut?: boolean;
     /** Without the flag the host skips the `window.inputBox.validate` round-trip. */
     readonly validates: boolean;
 }
@@ -1837,6 +1838,7 @@ export interface IWireQuickPickRequest {
     readonly matchOnDescription: boolean;
     readonly matchOnDetail: boolean;
     readonly canPickMany: boolean;
+    readonly ignoreFocusOut?: boolean;
     readonly items: readonly IWireQuickPickItem[];
     /** Empty without `canPickMany`. */
     readonly picked: readonly number[];
@@ -1940,6 +1942,7 @@ export interface IWireQuickPickUpdate {
     /** `null` selects the whole value, as upstream's unset `InputBox.valueSelection`. */
     readonly valueSelection?: readonly [number, number] | null;
     readonly password?: boolean;
+    readonly ignoreFocusOut?: boolean;
     readonly validationMessage?: IWireValidationMessage | null;
     readonly buttons?: readonly IWireQuickInputButton[];
     readonly canSelectMany?: boolean;
