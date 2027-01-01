@@ -3,7 +3,7 @@
 /**
  * Like Maven for Java's Dependencies: every row has a `resourceUri`, and its `query` says what it is. A pull-only
  * provider (no `onDidChangeFileDecorations`) answers `?hasConflict` with a yellow `C` that propagates to the folder
- * and `?isDuplicate` with a dimmed `D`; `?ok` rows get nothing.
+ * and `?isDuplicate` with a dimmed `D`; `?ok` rows get nothing. `a.ts` in the Explorer is an `M`, modified by demo.
  */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
@@ -17,12 +17,14 @@ exports.activate = function activate(context) {
     const conflict = new vscode.FileDecoration("C", "conflict", new vscode.ThemeColor("list.warningForeground"));
     conflict.propagate = true;
     const duplicate = new vscode.FileDecoration("D", "duplicate", new vscode.ThemeColor("list.deemphasizedForeground"));
+    const modified = new vscode.FileDecoration("M", "Modified by demo");
+    modified.propagate = true;
     context.subscriptions.push(
         vscode.window.registerFileDecorationProvider({
             provideFileDecoration: function (uri) {
                 if (uri.query === "hasConflict") return conflict;
                 if (uri.query === "isDuplicate") return duplicate;
-                return undefined;
+                return uri.path.endsWith("/src/a.ts") ? modified : undefined;
             },
         }),
         vscode.window.createTreeView("treeDecorations.dependencies", {

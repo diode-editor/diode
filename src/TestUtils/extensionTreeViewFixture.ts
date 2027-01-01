@@ -103,6 +103,7 @@ export function mount(
             hasColor: (token) => typeof vars[token] === "number",
             relativeDirectory: (uri) => `dir-of(${uri})`,
             icons: NERD_FONT_ICONS,
+            resourceTitle: (uri, _isFolder, title) => title ?? `path-of(${uri})`,
             itemMenu: () => [],
             onDidChangeItemMenu: Event.None,
             showContextMenu: vi.fn(),

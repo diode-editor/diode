@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -11,10 +11,12 @@ import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
 // `tree-decorations` is shaped like Maven for Java's Dependencies: the rows of its tree carry a `resourceUri` whose
 // `query` marks a conflict or a duplicate, and its pull-only file decoration provider answers by the query. The rows
 // get a yellow `C` and a dimmed `D` at the right edge, as in the Explorer; the conflict propagates, so the expanded
-// folder above it shows "●".
+// folder above it shows "●". The mouse on a row opens its path with the tooltip of the decoration, in the Explorer too.
 
 const workspace = mkdtempSync(join(tmpdir(), "diode-tree-decorations-"));
 writeFileSync(join(workspace, "README.md"), "# demo\n");
+mkdirSync(join(workspace, "src"));
+writeFileSync(join(workspace, "src", "a.ts"), "export {};\n");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-tree-decorations");
 
 function rowFor(text: string, name: string): string | undefined {
@@ -43,6 +45,14 @@ async function clickText(editor: ScenarioDriver, needle: string): Promise<void> 
     const cell = findTextCell(frame, needle);
     if (cell === null) throw new Error(`"${needle}" is not on screen`);
     await editor.click(cell.x, cell.y);
+}
+
+async function hoverText(editor: ScenarioDriver, row: string, tooltip: string): Promise<void> {
+    const frame = await editor.waitForText((t) => t.includes(row));
+    const cell = findTextCell(frame, row);
+    if (cell === null) throw new Error(`"${row}" is not on screen`);
+    await editor.sendMouse({ action: "move", button: "none", x: cell.x, y: cell.y });
+    await editor.waitForText((t) => t.includes(tooltip), { timeoutMs: 10_000 });
 }
 
 export default defineScenario({
@@ -75,5 +85,15 @@ export default defineScenario({
             throw new Error("C and D are drawn in their own colors");
         }
         await editor.capture("decorated");
+
+        await hoverText(editor, "codec:1.11", "/deps/httpclient/codec:1.11 • conflict");
+        await editor.capture("tree-row-tooltip");
+
+        // Into the editor: the popup must not cover the rows of the Explorer.
+        await editor.sendMouse({ action: "move", button: "none", x: 90, y: 5 });
+        await editor.waitForText((t) => !t.includes("• conflict"));
+        await clickText(editor, "src");
+        await hoverText(editor, "a.ts", "• Modified");
+        await editor.capture("explorer-row-tooltip");
     },
 });

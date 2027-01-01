@@ -2,6 +2,7 @@ import { Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
+import { unseenRowHover } from "../../../../../TestUtils/rowHover.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
@@ -88,6 +89,7 @@ describe("ExplorerComponent — decorations by request", () => {
             makeViewsHarness().service,
             config,
             new WorkspaceContextService(),
+            ...unseenRowHover(),
         );
         service.setRootPath(ws.dir);
         app = TestApp.createWithContent(component.view, new Size(40, height));

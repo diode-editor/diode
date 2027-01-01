@@ -6,6 +6,7 @@ import {
     extensionFixture,
     type IExtensionHarness,
 } from "../../../../../TestUtils/ExtensionTestHarness.ts";
+import { TEST_LABELS } from "../../../../../TestUtils/rowHover.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { settle } from "../../../../../TestUtils/timing.ts";
@@ -71,6 +72,7 @@ describe("ExtensionHost — file decorations on extension tree rows", () => {
             contextKeys: h.contextKeys,
             configuration,
             workspace: h.workspace,
+            labels: TEST_LABELS,
             colors: new ThemeColorResolverAdapter(new ThemeService(THEME)),
             decorations,
             notifyError: () => undefined,

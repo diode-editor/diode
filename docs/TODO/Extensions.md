@@ -92,7 +92,8 @@
 - [x] Файловые декорации в деревьях расширений со строкой с `resourceUri` (MAVEN → Dependencies у `vscode-maven`,
   #1278): буква и цвет, `●` у строки-папки, настройки `explorer.decorations.*`.
 - [x] Файловые декорации во вкладках (`workbench.editor.decorations.colors/badges`) и в Open Editors (#1494).
-- [ ] Tooltip файловой декорации — когда у вкладок и строк дерева tuidom появится всплывающая подсказка.
+- [x] Tooltip файловой декорации в подсказке строк Explorer и деревьев расширений с `resourceUri` (#1542).
+- [ ] Tooltip файловой декорации у вкладок и в Open Editors — когда у них появится всплывающая подсказка.
 - [ ] Запрос декораций только по видимым в окне строкам дерева: нужен хук видимого диапазона в
   `TreeViewElement` (tuidom); сейчас спрашиваем обо всех раскрытых, расход держат пакет и кэш.
 - [ ] Перерисовка строк проводника по событию декораций без перечитывания каталогов: сейчас `refresh()` дерева
@@ -126,8 +127,8 @@
 - [ ] Контекстное меню пункта переключателя («Move To», «Reset Location» — у эталона на иконке
   activity bar); сейчас — в «⋯» заголовка.
 - [x] TreeView-API поверх RPC (`registerTreeDataProvider`/`createTreeView`, pull по handles как
-  `extHostTreeViews` эталона, рендер в `TreeViewElement`) — #822. `TreeItem.tooltip` — #1535. Хвосты: drag and drop,
-  `resolveTreeItem`, подсказка строки с `resourceUri` без `tooltip` (путь).
+  `extHostTreeViews` эталона, рендер в `TreeViewElement`) — #822. `TreeItem.tooltip` — #1535, путь у строки с
+  `resourceUri` — #1542. Хвосты: drag and drop, `resolveTreeItem`.
 - [x] Меню пункта дерева расширения (`view/item/context`, inline-глифы, аргумент — объект провайдера,
   мультивыбор) — #824. Хвост: `$focusedTreeItem` (`TreeViewPaneHandleArg`) для команд `view/title`.
 

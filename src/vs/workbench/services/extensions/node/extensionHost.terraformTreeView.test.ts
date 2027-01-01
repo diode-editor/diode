@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createExtensionTestHarness, type IExtensionHarness } from "../../../../../TestUtils/ExtensionTestHarness.ts";
 import { MARKETPLACE_OFFLINE } from "../../../../../TestUtils/marketplaceEnv.ts";
+import { TEST_LABELS } from "../../../../../TestUtils/rowHover.ts";
 import {
     type IInstalledTerraform,
     installTerraform,
@@ -116,6 +117,7 @@ describe.skipIf(MARKETPLACE_OFFLINE)("ExtensionHost — stock hashicorp.terrafor
                 contextKeys: views.contextKeys,
                 configuration: new InMemoryConfigurationService(new ConfigurationRegistry()),
                 workspace: views.workspace,
+                labels: TEST_LABELS,
                 colors: { resolve: () => undefined },
                 notifyError: (message) => errors.push(message),
                 logger: {

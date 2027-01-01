@@ -903,13 +903,14 @@
   `workspace.save`, что у `workspace.save(uri)`.
 - **Сервис меток и `contributes.resourceLabelFormatters` (#1410).** `ILabelService`
   (`platform/label/common/label.ts`) и `LabelService` (`workbench/services/label/common/labelService.ts`) — эталонный
-  `labelService.ts`, только то, что нужно вкладке: `findFormatting` (схема; без `authority` — запасной, `priority`
+  `labelService.ts`, только то, что нужно вкладке и подсказкам: `findFormatting` (схема; без `authority` — запасной, `priority`
   перебивает; glob `authority` без регистра, длиннее шаблон — главнее, при равной длине — с `priority`) и
   `formatUri` (`${scheme}`, `${authority}`, `${authoritySuffix}`, `${path}` со `stripPathSegments`/
   `stripPathStartingSeparator`, `${query.<ключ>}` из JSON-`query`; `normalizeDriveLetter`, `tildify`,
   `authorityPrefix`, `separator`), имя — basename метки по `separator`. Прочие `${…}` остаются в метке как
   написаны: регулярка эталона их не ловит. Только posix (Windows у diode нет). Без формата `getUriBasenameLabel`
-  отдаёт `undefined`, и имя остаётся своё, поэтому `getPathLabel`, относительных меток и `workspaceSuffix` нет.
+  отдаёт `undefined`, и имя остаётся своё; `getUriLabel` (подсказки строк деревьев) — весь путь с `~` вместо
+  домашнего каталога, как `getPathLabel` эталона. Относительных меток и `workspaceSuffix` нет.
   Регистрирует вклады `registerResourceLabelFormatters` в `workbenchStartup.ts` рядом с остальными точками вклада:
   элемент без строковых `scheme` или `formatting.label` пропускается с ошибкой в лог расширений (эталон
   подставил бы `${authority}${path}`, но его схема требует оба поля), `separator` по умолчанию `/`. Вклады на
@@ -989,8 +990,10 @@
   цвета: неизвестный токен ронял бы кадр; `resourceUri` — значок файла как в Explorer; SVG/PNG — без
   иконки). `TreeItem.tooltip` едет как у статус-бара (`tooltipField`; markdown-подпись без тултипа и ресурса
   субпроцесс шлёт тултипом — в `label` только её текст), правила `getHover` эталона — `rowHover` в
-  `extensionTreeView.ts`: без тултипа — подпись, `""` — ничего, `resourceUri` без тултипа — пока ничего.
-  Строку под мышью сообщает `TreeViewElement.onHover` движка, показывает
+  `extensionTreeView.ts`: без тултипа — подпись, `""` — ничего; у строки с `resourceUri` в обоих случаях — путь
+  ресурса, и за ним (как и за своим строковым тултипом, но не за markdown) ` • ` и `tooltip` её файловой декорации
+  (`resourceTitle`, общий с Explorer — `ResourceLabel` эталона). Строку под мышью ведёт `TreeRowHover`
+  (`workbench/browser/treeRowHover.ts`) по `TreeViewElement.onHover` движка, показывает
   [`ManagedHoverService`](workbench/Shell.md#наведённая-подсказка); refresh, прокрутка, нажатие и скрытие
   секции её закрывают; после refresh строка наводится заново следующим движением мыши. `badge`: субпроцесс шлёт `treeView.setBadge {value}` только
   при новом числе (`0` — снят, `tooltip` остаётся у него), рисует его контейнер вида

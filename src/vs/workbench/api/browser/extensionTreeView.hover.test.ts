@@ -43,6 +43,9 @@ async function setup(rows: readonly IWireTreeItem[], height = 8): Promise<IHover
                 hide: (target) => {
                     hover.hide(target);
                 },
+                update: (target) => {
+                    hover.update(target);
+                },
             },
         },
     });
@@ -108,7 +111,7 @@ describe("ExtensionTreeView — the hovered row's tooltip", () => {
     it.each([
         ["no tooltip is the label", {}, "alpha"],
         ["an empty string is no hover", { tooltip: "" }, null],
-        ["a resource without a tooltip is no hover", { resourceUri: "file:///w/a.ts" }, null],
+        ["a resource without a tooltip is its path", { resourceUri: "u:/a" }, "path-of(u:/a)"],
         ["a resource with a tooltip shows it", { resourceUri: "file:///w/a.ts", tooltip: "tip" }, "tip"],
     ])("[api:TreeItem.tooltip] %s", async (_name, extra, shown) => {
         const h = await setup([item("a", "alpha", extra)]);

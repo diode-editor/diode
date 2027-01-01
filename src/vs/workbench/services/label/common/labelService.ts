@@ -71,6 +71,13 @@ export class LabelService implements ILabelService {
         return best?.formatting;
     }
 
+    public getUriLabel(resource: Uri): string {
+        const formatting = this.findFormatting(resource);
+        // Upstream `getPathLabel` without `relative`.
+        if (formatting === undefined) return path.normalize(this.tildify(resource.fsPath));
+        return this.formatUri(resource, formatting);
+    }
+
     public getUriBasenameLabel(resource: Uri): string | undefined {
         const formatting = this.findFormatting(resource);
         if (formatting === undefined) return undefined;

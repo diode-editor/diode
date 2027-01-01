@@ -14,6 +14,7 @@ import {
     mavenMissing,
     writeMavenProject,
 } from "../../../../../TestUtils/mavenFixture.ts";
+import { TEST_LABELS } from "../../../../../TestUtils/rowHover.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
 import { waitUntil } from "../../../../../TestUtils/timing.ts";
@@ -96,6 +97,7 @@ async function startMaven(writeProject: (root: string) => void): Promise<IMavenT
         contextKeys: views.contextKeys,
         configuration: createTestConfigurationService(),
         workspace: views.workspace,
+        labels: TEST_LABELS,
         colors: new ThemeColorResolverAdapter(new ThemeService(THEME)),
         decorations,
         notifyError: (message) => errors.push(message),

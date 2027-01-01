@@ -5,6 +5,7 @@ import { FillerElement } from "@tuidom/elements/layout/fillerElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { diskFileService } from "../../../../../TestUtils/diskFileService.ts";
+import { unseenRowHover } from "../../../../../TestUtils/rowHover.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../../../TestUtils/TempWorkspace.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import { createTestConfigurationService } from "../../../../../TestUtils/testConfigurationService.ts";
@@ -70,6 +71,7 @@ function createExplorer(themeService?: ThemeService): ExplorerHarness {
         makeViewsHarness().service,
         NULL_CONFIGURATION_SERVICE,
         new WorkspaceContextService(),
+        ...unseenRowHover(),
     );
     return {
         service,
@@ -331,6 +333,7 @@ describe("ExplorerComponent — root assigned after construction", () => {
             makeViewsHarness().service,
             NULL_CONFIGURATION_SERVICE,
             new WorkspaceContextService(),
+            ...unseenRowHover(),
         );
         const app = TestApp.createWithContent(component.view, new Size(30, 10));
         await service.refresh();
