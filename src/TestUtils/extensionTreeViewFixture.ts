@@ -33,6 +33,8 @@ export interface IFakeSource extends IExtensionTreeDataSource {
     readonly checkboxes: (readonly IWireTreeItemCheckboxUpdate[])[];
     fail: Error | null;
     commandError: Error | null;
+    /** A provider with `resolveTreeItem`: assign it. */
+    resolve?: IExtensionTreeDataSource["resolve"];
 }
 
 export function fakeSource(children: Record<string, readonly IWireTreeItem[]>): IFakeSource {

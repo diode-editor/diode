@@ -5,7 +5,8 @@ import type { OverlaySessionHandle } from "@tuidom/core/dom/overlayLayer";
 import type { BodyElement } from "@tuidom/elements/body/bodyElement";
 
 import { disposableTimeout } from "../../../../base/common/async.ts";
-import { Disposable, MutableDisposable } from "../../../../base/common/lifecycle.ts";
+import { CancellationTokenSource, type ICancellationToken } from "../../../../base/common/cancellation.ts";
+import { Disposable, MutableDisposable, toDisposable } from "../../../../base/common/lifecycle.ts";
 import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
 import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
@@ -44,6 +45,11 @@ export type ManagedHoverContent = string | IMarkdownTooltip;
 /** What is under the mouse; its owner keeps the object to tell the service about it. */
 export interface IManagedHoverTarget {
     content: ManagedHoverContent | undefined;
+    /**
+     * Upstream's `markdown` as a function: asked for the content once the delay is over, `undefined` is no popup;
+     * must not reject. The token is cancelled when the mouse leaves first. Deviation: no "Loading..." meanwhile.
+     */
+    readonly resolve?: (token: ICancellationToken) => Promise<ManagedHoverContent | undefined>;
     /** The screen cell the popup opens at, on the row it must not cover; asked when it opens. */
     anchor(): Point;
 }
@@ -89,7 +95,7 @@ export class ManagedHoverService extends Disposable {
     public readonly view = new HoverElement();
 
     private target: IManagedHoverTarget | null = null;
-    /** The show `enter` scheduled; the target's content may change meanwhile. */
+    /** The show `enter` scheduled, then the target's `resolve`; the target's content may change meanwhile. */
     private readonly pending = this.register(new MutableDisposable());
     /** The close a sticky popup waits for while the mouse is off the target and the popup. */
     private readonly pendingHide = this.register(new MutableDisposable());
@@ -147,16 +153,32 @@ export class ManagedHoverService extends Disposable {
         this.target = target;
         // Nothing is open here, so the view is free to tell whether there is anything to show.
         this.view.setBlocks(managedHoverBlocks(target.content, this.icons));
-        if (this.view.isEmpty) return;
+        if (this.view.isEmpty && target.resolve === undefined) return;
         const instant = Date.now() - this.closedAt < INSTANT_HOVER_MS;
         const delay = instant ? 0 : this.configuration.get("workbench.hover.delay");
         if (delay <= 0) {
-            this.show(target);
+            this.open(target);
             return;
         }
         this.pending.value = disposableTimeout(() => {
-            this.show(target);
+            this.open(target);
         }, delay);
+    }
+
+    private open(target: IManagedHoverTarget): void {
+        if (target.resolve === undefined) {
+            this.show(target);
+            return;
+        }
+        const source = new CancellationTokenSource();
+        this.pending.value = toDisposable(() => {
+            source.cancel();
+        });
+        void target.resolve(source.token).then((content) => {
+            if (source.token.isCancellationRequested) return;
+            target.content = content;
+            this.show(target);
+        });
     }
 
     public leave(target: IManagedHoverTarget | null): void {

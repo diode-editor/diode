@@ -1,4 +1,7 @@
+import type { ICancellationToken } from "../../../base/common/cancellation.ts";
+
 import type {
+    IWireResolvedTreeItem,
     IWireTreeItem,
     IWireTreeItemCheckboxUpdate,
     IWireTreeViewBadge,
@@ -13,6 +16,8 @@ export interface IExtensionTreeDataSource {
     getChildren(parentHandle: string | undefined): Promise<readonly IWireTreeItem[]>;
     /** Rejects with the command's error. */
     executeCommand(handle: string): Promise<void>;
+    /** Only for a provider with `resolveTreeItem`; rejects with its failure. */
+    readonly resolve?: (handle: string, token: ICancellationToken) => Promise<IWireResolvedTreeItem>;
     setVisible(visible: boolean): void;
     setExpanded(handle: string, expanded: boolean): void;
     setSelection(handles: readonly string[], focusedHandle: string | undefined): void;

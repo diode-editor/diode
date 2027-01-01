@@ -3,7 +3,7 @@ import { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 import type { MouseToken } from "@tuidom/core/input/rawTerminalToken";
 import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 import type { TreeIndentGuides } from "@tuidom/elements/tree/treeViewElement";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
     fakeSource,
@@ -13,6 +13,7 @@ import {
     mount,
     vars,
 } from "../../../../TestUtils/extensionTreeViewFixture.ts";
+import { simulateClick } from "../../../../TestUtils/simulateClick.ts";
 import { createSwitchableIcons } from "../../../../TestUtils/switchableIcons.ts";
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
 import { CODICON_UNICODE } from "../../../base/common/codiconsUnicode.ts";
@@ -487,6 +488,61 @@ describe("ExtensionTreeView — gestures", () => {
         expect(f.errors).toEqual(["command failed", "plain"]);
     });
 
+    describe("a row without a command of a provider with resolveTreeItem", () => {
+        async function setupLazy(resolve: IFakeSource["resolve"], row = item("a", "lazy")) {
+            const source = fakeSource({ "": [row] });
+            source.resolve = resolve;
+            const f = mount(source);
+            f.tree.setVisible(true);
+            await f.settle();
+            f.lines();
+            f.tree.focus();
+            return { ...f, source };
+        }
+
+        it("[api:TreeDataProvider.resolveTreeItem] Enter resolves it once and runs the command, a click runs it at once", async () => {
+            const asked: string[] = [];
+            const f = await setupLazy((handle) => {
+                asked.push(handle);
+                return Promise.resolve({ command: { id: "x.run", title: "" } });
+            });
+            f.app.sendKey("Enter");
+            expect(f.source.executed).toEqual([]);
+            await f.settle();
+            expect(f.source.executed).toEqual(["a"]);
+
+            simulateClick(f.app, 4, 0);
+            expect(f.source.executed).toEqual(["a", "a"]);
+            expect(asked).toEqual(["a"]);
+        });
+
+        it("[api:TreeDataProvider.resolveTreeItem] no command in the answer runs nothing", async () => {
+            const f = await setupLazy(() => Promise.resolve({ tooltip: "tip" }));
+            f.app.sendKey("Enter");
+            await f.settle();
+            expect(f.source.executed).toEqual([]);
+            expect(f.logged).toEqual([]);
+        });
+
+        it("[api:TreeDataProvider.resolveTreeItem] a failure is an Output line, not a toast, and nothing runs", async () => {
+            const f = await setupLazy(() => Promise.reject(new Error("boom")));
+            f.app.sendKey("Enter");
+            await f.settle();
+            expect(f.source.executed).toEqual([]);
+            expect(f.logged).toEqual(['tree view "test.view": boom']);
+            expect(f.errors).toEqual([]);
+            expect(f.lines()[0]).toContain("lazy");
+        });
+
+        it("[api:TreeDataProvider.resolveTreeItem] a row with its own command is not resolved on Enter", async () => {
+            const resolve = vi.fn<NonNullable<IFakeSource["resolve"]>>();
+            const f = await setupLazy(resolve, item("a", "own", { command: { id: "x", title: "" } }));
+            f.app.sendKey("Enter");
+            expect(f.source.executed).toEqual(["a"]);
+            expect(resolve).not.toHaveBeenCalled();
+        });
+    });
+
     it("Enter on a row without a command toggles it, like Explorer, and the subprocess hears it", async () => {
         const source = fakeSource({
             "": [item("p", "pkg", { collapsibleState: 1 })],
@@ -499,6 +555,9 @@ describe("ExtensionTreeView — gestures", () => {
         f.app.sendKey("Enter");
         await f.settle();
         expect(source.executed).toEqual([]);
+        // Nothing to resolve it with is no failure.
+        await f.settle();
+        expect(f.logged).toEqual([]);
         expect(f.lines()).toHaveLength(2);
         expect(source.expansions).toEqual([["p", true]]);
         f.app.sendKey("Enter");

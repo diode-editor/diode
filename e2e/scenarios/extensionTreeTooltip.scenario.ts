@@ -7,6 +7,7 @@ import { defineScenario, repoRoot, type ScenarioDriver } from "./framework.ts";
 
 // `TreeItem.tooltip`: the mouse resting on a row of an extension's tree opens a popup under it after
 // workbench.hover.delay; the next row's follows at once, leaving the rows closes it.
+// `TreeDataProvider.resolveTreeItem`: the last row has neither a tooltip nor a command until it is hovered or opened.
 
 const sampleFile = resolve(repoRoot, "e2e", "fixtures", "sample.ts");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-tree-tooltip");
@@ -20,7 +21,7 @@ async function cellOf(editor: ScenarioDriver, needle: string): Promise<{ x: numb
 
 export default defineScenario({
     name: "extension-tree-tooltip",
-    title: "Extension tree view: a row's tooltip under the mouse, a string and markdown",
+    title: "Extension tree view: a row's tooltip under the mouse, a string, markdown and a resolved one",
     seedUserData: userData,
     open: [repoRoot, sampleFile],
     cols: 100,
@@ -47,5 +48,14 @@ export default defineScenario({
         await hover(90, 5);
         await editor.waitForText((t) => !t.includes(MARKDOWN_TIP), { timeoutMs: 5000 });
         await editor.capture("closed");
+
+        const lazy = await cellOf(editor, "lazy row");
+        await hover(lazy.x, lazy.y);
+        await editor.waitForText((t) => t.includes("Resolved tip"), { timeoutMs: 5000 });
+        await editor.capture("resolved");
+
+        await editor.click(lazy.x, lazy.y);
+        await editor.waitForText((t) => t.includes("Hello from the lazy row"), { timeoutMs: 5000 });
+        await editor.capture("resolved-command");
     },
 });

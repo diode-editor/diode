@@ -2,9 +2,17 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import type { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fakeSource, type IFixture, item, mount } from "../../../../TestUtils/extensionTreeViewFixture.ts";
+import {
+    fakeSource,
+    type IFakeSource,
+    type IFixture,
+    item,
+    mount,
+} from "../../../../TestUtils/extensionTreeViewFixture.ts";
 import { createManagedHover } from "../../../../TestUtils/managedHover.ts";
 import { simulateClick, simulateMouse } from "../../../../TestUtils/simulateClick.ts";
+import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
+import type { ICancellationToken } from "../../../base/common/cancellation.ts";
 import { CODICON_GLYPHS } from "../../../base/common/codicons.generated.ts";
 import type { ManagedHoverService } from "../../services/hover/browser/managedHoverService.ts";
 import type { IWireTreeItem } from "../common/treeViewWireTypes.ts";
@@ -29,9 +37,15 @@ interface IHoverFixture extends IFixture {
     popupTop(): number | null;
 }
 
-async function setup(rows: readonly IWireTreeItem[], height = 8): Promise<IHoverFixture> {
+async function setup(
+    rows: readonly IWireTreeItem[],
+    height = 8,
+    resolve?: IFakeSource["resolve"],
+): Promise<IHoverFixture> {
+    const source = fakeSource({ "": rows });
+    source.resolve = resolve;
     // The service needs the app `mount` makes: the callbacks run on mouse events, after both exist.
-    const fixture = mount(fakeSource({ "": rows }), {
+    const fixture = mount(source, {
         host: {
             hover: {
                 enter: (target) => {
@@ -304,5 +318,192 @@ describe("ExtensionTreeView — the hovered row's tooltip", () => {
         h.advance(500);
         h.app.sendKey("ArrowDown");
         expect(h.hover.isOpen()).toBe(false);
+    });
+});
+
+interface IAsked {
+    readonly handle: string;
+    readonly token: ICancellationToken;
+    answer(tooltip: IWireTreeItem["tooltip"]): Promise<void>;
+    fail(err: unknown): Promise<void>;
+}
+
+/** A provider with `resolveTreeItem`: the test answers each request itself. */
+async function setupLazy(rows: readonly IWireTreeItem[]): Promise<IHoverFixture & { readonly asked: IAsked[] }> {
+    const asked: IAsked[] = [];
+    const resolve: IFakeSource["resolve"] = (handle, token) =>
+        new Promise((answer, reject) => {
+            asked.push({
+                handle,
+                token,
+                answer: async (tooltip) => {
+                    answer({ tooltip });
+                    await flushMicrotasks(10);
+                },
+                fail: async (err) => {
+                    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the RPC may reject with anything
+                    reject(err);
+                    await flushMicrotasks(10);
+                },
+            });
+        });
+    return { ...(await setup(rows, 8, resolve)), asked };
+}
+
+describe("ExtensionTreeView — a tooltip resolved on hover", () => {
+    it("[api:TreeDataProvider.resolveTreeItem] is asked for after workbench.hover.delay and shown when it arrives", async () => {
+        const h = await setupLazy([item("a", "alpha", { resourceUri: "file:///w/a.ts" })]);
+        h.moveTo(0);
+        h.advance(499);
+        expect(h.asked).toEqual([]);
+        h.advance(1);
+        expect(h.asked.map(({ handle }) => handle)).toEqual(["a"]);
+        h.advance(1000);
+        expect(h.hover.isOpen()).toBe(false);
+
+        await h.asked[0].answer("resolved");
+
+        expect(h.screen()[2]).toContain("│ resolved ");
+        h.moveTo(7);
+        expect(h.screen().join("\n")).not.toContain("resolved");
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] a resolved tooltip with links takes the mouse", async () => {
+        const h = await setupLazy([item("a", "alpha"), item("b", "beta")]);
+        h.moveTo(0);
+        h.advance(500);
+        await h.asked[0].answer(LINKS);
+
+        h.moveTo(2, 6);
+        h.advance(1000);
+
+        expect(h.screen().join("\n")).toContain("see docs");
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] the mouse gone first cancels the token, a late answer shows nothing, the next visit asks again", async () => {
+        const h = await setupLazy([item("a", "alpha")]);
+        h.moveTo(0);
+        h.advance(500);
+        expect(h.asked[0].token.isCancellationRequested).toBe(false);
+
+        h.moveTo(7);
+        expect(h.asked[0].token.isCancellationRequested).toBe(true);
+        await h.asked[0].answer("late");
+        expect(h.hover.isOpen()).toBe(false);
+
+        h.moveTo(0);
+        h.advance(500);
+        expect(h.asked).toHaveLength(2);
+        await h.asked[1].answer("tip");
+        expect(h.screen().join("\n")).toContain("tip");
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] the next row's request replaces the first: only its answer is shown", async () => {
+        const h = await setupLazy([item("a", "alpha"), item("b", "beta")]);
+        h.moveTo(0);
+        h.advance(500);
+        h.moveTo(1);
+        h.advance(500);
+        expect(h.asked.map(({ handle }) => handle)).toEqual(["a", "b"]);
+
+        await h.asked[1].answer("tip B");
+        await h.asked[0].answer("tip A");
+
+        expect(h.screen().join("\n")).toContain("tip B");
+        expect(h.screen().join("\n")).not.toContain("tip A");
+    });
+
+    it.each([
+        [
+            "a press on the row",
+            (h: IHoverFixture) => {
+                simulateClick(h.app, 4, 0);
+            },
+        ],
+        ["a refresh of the tree", (h: IHoverFixture) => void h.tree.refresh(undefined)],
+    ])("[api:TreeDataProvider.resolveTreeItem] %s cancels the request", async (_name, act) => {
+        const h = await setupLazy([item("a", "alpha")]);
+        h.moveTo(0);
+        h.advance(500);
+
+        act(h);
+        expect(h.asked[0].token.isCancellationRequested).toBe(true);
+        await h.asked[0].answer("late");
+
+        expect(h.hover.isOpen()).toBe(false);
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] no tooltip in the answer is no popup, not even the label", async () => {
+        const h = await setupLazy([item("a", "alpha")]);
+        h.moveTo(0);
+        h.advance(500);
+        await h.asked[0].answer(undefined);
+        h.advance(1000);
+
+        expect(h.hover.isOpen()).toBe(false);
+    });
+
+    it.each([
+        ["a string", "own", true],
+        ["an empty string", "", false],
+    ])(
+        "[api:TreeDataProvider.resolveTreeItem] %s from getTreeItem is not asked about",
+        async (_name, tooltip, open) => {
+            const h = await setupLazy([item("a", "alpha", { tooltip })]);
+            h.moveTo(0);
+            h.advance(500);
+
+            expect(h.asked).toEqual([]);
+            expect(h.hover.isOpen()).toBe(open);
+        },
+    );
+
+    it("[api:TreeDataProvider.resolveTreeItem] a resolved row is not asked about again until it is refreshed", async () => {
+        const h = await setupLazy([item("a", "alpha"), item("b", "beta", { tooltip: "tip B" })]);
+        h.moveTo(0);
+        h.advance(500);
+        await h.asked[0].answer("tip A");
+        h.moveTo(1);
+        h.moveTo(0);
+        h.advance(500);
+        expect(h.screen().join("\n")).toContain("tip A");
+        expect(h.asked).toHaveLength(1);
+
+        await h.tree.refresh([item("a", "alpha")]);
+        h.moveTo(0, 6);
+        h.advance(500);
+        expect(h.asked).toHaveLength(2);
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] an answer that a refresh overtook does not stay on the row", async () => {
+        const h = await setupLazy([item("a", "alpha")]);
+        h.tree.focus();
+        h.app.sendKey("Enter");
+        await h.tree.refresh([item("a", "alpha")]);
+        await h.asked[0].answer("stale");
+
+        h.moveTo(0);
+        h.advance(500);
+        expect(h.asked).toHaveLength(2);
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] a cancelled request that fails is no Output line", async () => {
+        const h = await setupLazy([item("a", "alpha")]);
+        h.moveTo(0);
+        h.advance(500);
+        h.moveTo(7);
+        await h.asked[0].fail(new Error("Canceled"));
+        expect(h.logged).toEqual([]);
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] a failure is an Output line and no popup, the tree lives on", async () => {
+        const h = await setupLazy([item("a", "alpha")]);
+        h.moveTo(0);
+        h.advance(500);
+        await h.asked[0].fail(new Error("boom"));
+
+        expect(h.logged).toEqual(['tree view "test.view": boom']);
+        expect(h.hover.isOpen()).toBe(false);
+        expect(h.screen()[0]).toContain("alpha");
     });
 });

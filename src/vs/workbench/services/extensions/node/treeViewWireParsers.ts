@@ -1,4 +1,5 @@
 import type {
+    IWireResolvedTreeItem,
     IWireThemeIcon,
     IWireTreeItem,
     IWireTreeViewBadge,
@@ -38,6 +39,7 @@ export function parseWireTreeViewRegistration(raw: unknown): IWireTreeViewRegist
         showCollapseAll: p.showCollapseAll === true,
         canSelectMany: p.canSelectMany === true,
         manageCheckboxStateManually: p.manageCheckboxStateManually === true,
+        hasResolve: p.hasResolve === true,
         extensionId: optionalString(p.extensionId),
     };
 }
@@ -95,6 +97,11 @@ export function parseWireTreeItems(raw: unknown): IWireTreeItem[] {
         if (item !== null) items.push(item);
     }
     return items;
+}
+
+export function parseWireResolvedTreeItem(raw: unknown): IWireResolvedTreeItem {
+    const row = raw as Fields | null | undefined;
+    return { ...tooltipField(row?.tooltip), command: parseCommand(row?.command) };
 }
 
 function parseWireTreeItem(raw: unknown): IWireTreeItem | null {

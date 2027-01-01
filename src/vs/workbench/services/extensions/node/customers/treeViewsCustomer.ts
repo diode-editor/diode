@@ -4,8 +4,10 @@ import type {
     IExtensionTreeDataSource,
     IExtensionTreeViewsSink,
 } from "../../../../api/common/iExtensionTreeViewsSink.ts";
+import type { IWireTreeViewRegistration } from "../../../../api/common/treeViewWireTypes.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import {
+    parseWireResolvedTreeItem,
     parseWireTreeItems,
     parseWireTreeViewBadge,
     parseWireTreeViewId,
@@ -36,7 +38,7 @@ export class TreeViewsCustomer implements IExtensionHostCustomer {
             rpc.handleNotification("treeView.register", (params) => {
                 const registration = parseWireTreeViewRegistration(params);
                 // Stryker disable next-line ConditionalExpression: equivalent — without the check `null.viewId` throws before the sink is called, RpcEndpoint swallows the notification exception, the result is the same "ignored"
-                if (registration !== null) sink.register(registration, dataSource(rpc, registration.viewId));
+                if (registration !== null) sink.register(registration, dataSource(rpc, registration));
             }),
         );
         store.add(
@@ -87,13 +89,17 @@ export class TreeViewsCustomer implements IExtensionHostCustomer {
     }
 }
 
-function dataSource(rpc: HostRpc, viewId: string): IExtensionTreeDataSource {
+function dataSource(rpc: HostRpc, { viewId, hasResolve }: IWireTreeViewRegistration): IExtensionTreeDataSource {
     return {
         getChildren: async (parentHandle) =>
             parseWireTreeItems(await rpc.request("treeView.getChildren", { viewId, parentHandle })),
         executeCommand: async (handle) => {
             await rpc.request("treeView.executeCommand", { viewId, handle });
         },
+        resolve: hasResolve
+            ? async (handle, token) =>
+                  parseWireResolvedTreeItem(await rpc.request("treeView.resolve", { viewId, handle }, { token }))
+            : undefined,
         setVisible: (visible) => {
             rpc.notify("treeView.setVisible", { viewId, visible });
         },
