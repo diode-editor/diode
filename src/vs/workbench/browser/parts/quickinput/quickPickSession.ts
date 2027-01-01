@@ -108,7 +108,7 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
     /** Owner changes made while hidden: upstream applies them, and so reports them, on show. */
     private activeToConfirm = false;
     private selectionToConfirm = false;
-    /** The query the items were last set under. */
+    /** The query the items on screen belong to: of the last items set, or of a later click on an item button. */
     private itemsQuery: string | undefined;
 
     /**
@@ -253,6 +253,8 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
             this.events.onDidTriggerButton?.(pressed);
         };
         view.onTriggerItemButton = (button, item) => {
+            // The list answers this click now, not what was typed since the items were set.
+            this.itemsQuery = this.state.value;
             this.events.onDidTriggerItemButton?.({ button, item: item as T });
         };
 

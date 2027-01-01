@@ -460,8 +460,8 @@ export class QuickPickElement extends TUIElement {
         this.frame.setSeparatorRow(hasItems ? BORDER_THICKNESS + this.headerRows : null);
     }
 
-    private rebuildRows(): void {
-        const innerWidth = Math.max(0, this.preferredWidth - BORDER_THICKNESS * 2);
+    /** A narrow screen gives the picker less than {@link preferredWidth}: known only in layout. */
+    private rebuildRows(innerWidth = Math.max(0, this.preferredWidth - BORDER_THICKNESS * 2)): void {
         this.rowsWidth = innerWidth;
         this.list.clear();
         this.rows = [];
@@ -697,7 +697,7 @@ export class QuickPickElement extends TUIElement {
         const innerWidth = Math.max(0, size.width - BORDER_THICKNESS * 2);
         if (this.itemsValue.length > 0 && innerWidth !== this.rowsWidth) {
             const keep = this.selectedIndexValue;
-            this.rebuildRows();
+            this.rebuildRows(innerWidth);
             this.moveCursorTo(keep, { notify: false });
             this.clearCursorIfNoActive();
         }
