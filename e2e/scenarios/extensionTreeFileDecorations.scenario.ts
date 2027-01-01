@@ -93,7 +93,8 @@ export default defineScenario({
         await editor.sendMouse({ action: "move", button: "none", x: 90, y: 5 });
         await editor.waitForText((t) => !t.includes("• conflict"));
         await clickText(editor, "src");
-        await hoverText(editor, "a.ts", "• Modified");
+        // One word: the path of the temp workspace may be long enough to wrap the line anywhere else.
+        await hoverText(editor, "a.ts", "Modified");
         await editor.capture("explorer-row-tooltip");
     },
 });
