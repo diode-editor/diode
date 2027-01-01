@@ -287,6 +287,14 @@ describe("quick pick item buttons: new items of an open picker", () => {
             [THREE, other, "x.ts"],
             [plain, plain, "a.ts"],
         ];
+        // Only an item far from the active one is left.
+        const far = setup();
+        far.update({ visible: true }, THREE);
+        far.testApp.sendKey("ArrowDown");
+        far.testApp.sendKey("ArrowDown");
+        far.update({}, [other[0], other[1], THREE[0]]);
+        expect(far.active()).toBe("x.ts");
+
         for (const [before, after, expected] of cases) {
             const { update, testApp, active } = setup();
             update({ visible: true }, before);
@@ -305,6 +313,15 @@ describe("quick pick item buttons: new items of an open picker", () => {
         testApp.sendKey("ArrowDown");
         update({}, THREE);
         expect(active()).toBe("b.ts");
+    });
+
+    it("one item with buttons is enough to keep the row", () => {
+        const { update, testApp, active } = setup();
+        const mixed = [THREE[0], { label: "plain" }];
+        update({ visible: true }, mixed);
+        testApp.sendKey("ArrowDown");
+        update({}, mixed);
+        expect(active()).toBe("plain");
     });
 
     it("removing the last item makes the one before it active", () => {
@@ -363,6 +380,24 @@ describe("item buttons of the editor's own pickers", () => {
             { button: own[0].buttons?.[0], item: own[0] },
             { button: own[0].buttons?.[0], item: own[0] },
         ]);
+        expect(component.isOpen()).toBe(true);
+    });
+
+    it("a session without a listener ignores the click and stays open", () => {
+        const { service, component, click } = setup();
+        const ignore = (): void => undefined;
+        const session = service.createQuickPick({
+            onDidChangeValue: ignore,
+            onDidAccept: ignore,
+            onDidChangeActive: ignore,
+            onDidChangeSelection: ignore,
+            onDidHide: ignore,
+        });
+        session.update({ items: own });
+        session.show();
+        expect(() => {
+            click("Del");
+        }).not.toThrow();
         expect(component.isOpen()).toBe(true);
     });
 
