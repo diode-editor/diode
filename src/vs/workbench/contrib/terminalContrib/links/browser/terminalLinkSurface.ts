@@ -7,9 +7,16 @@ import { Emitter } from "../../../../../base/common/event.ts";
 import { combinedDisposable, type IDisposable } from "../../../../../base/common/lifecycle.ts";
 import type { ITerminalDecoratedSurface } from "../../../terminal/browser/terminalWidgetFactory.ts";
 import type { ITerminalBuffer } from "../../../terminal/common/terminalBuffer.ts";
-import { isInCellRange, type ITerminalLink } from "../common/terminalLinkProvider.ts";
+import { getXtermLineContent } from "../common/terminalLinkHelpers.ts";
+import { getWrappedLine, isInCellRange, type ITerminalLink } from "../common/terminalLinkProvider.ts";
 
-import type { ITerminalExternalLink } from "./terminalExternalLinkProvider.ts";
+import { type ITerminalExternalLink, MAX_LINK_LENGTH } from "./terminalExternalLinkProvider.ts";
+import {
+    type ITerminalLinkHost,
+    type IViewportCell,
+    type TerminalLinkHover,
+    TerminalLinkTooltip,
+} from "./terminalLinkTooltip.ts";
 
 /** A file or folder link the editor opens, or a link an extension handles. */
 export type TerminalSurfaceLink = ITerminalLink | ITerminalExternalLink;
@@ -19,32 +26,49 @@ export interface ITerminalLinkSource {
     provideLinks(buffer: ITerminalBuffer, row: number): Promise<TerminalSurfaceLink[]>;
 }
 
+/** What the hovered link was found in: as long as it is the same, so is the link. */
+interface IHoverContext {
+    readonly link: TerminalSurfaceLink;
+    readonly viewportY: number;
+    readonly line: string | undefined;
+}
+
 /**
  * The session as the terminal widget sees it, plus links — the extensions' and files (upstream `TerminalLinkManager`
- * over xterm's link provider API): with Ctrl held, the link under the pointer is underlined, and Ctrl+click opens it: on release,
- * when the press and the release are on the same link (xterm's `Linkifier._handleMouseUp`). A program that
- * turned mouse tracking on (vim `mouse=a`, htop) owns the mouse — then there are no links.
- *
- * Ctrl alone is not a mouse event: its press and release arrive as keys only under the kitty protocol, so on
- * other tiers the underline follows the Ctrl bit of the next pointer move.
+ * over xterm's link provider API): the link under the pointer is underlined and, once the pointer rests, has a popup
+ * that says what Ctrl+click does. Ctrl+click opens the link on release, when the press and the release are on the
+ * same link (xterm's `Linkifier._handleMouseUp`). A program that turned mouse tracking on (vim `mouse=a`, htop) owns
+ * the mouse — then there are no links.
  */
 export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     private hovered: TerminalSurfaceLink | undefined;
     /** The link the quick pick points at; unlike the hover, the pointer and new output don't clear it. */
     private revealed: ITerminalLink | undefined;
-    /** Viewport cell of the last pointer move; `undefined` after the pointer left the widget. */
-    private pointer: { readonly col: number; readonly row: number } | undefined;
+    /** Viewport cell of the last pointer event. */
+    private pointer: IViewportCell | undefined;
     /** Only the latest lookup applies: detection is async and the pointer keeps moving. */
     private request = 0;
     /** Viewport cell of a Ctrl+left press, kept for its release. */
-    private pressed: { readonly col: number; readonly row: number } | undefined;
+    private pressed: IViewportCell | undefined;
+    /** Kept after the pointer left: the popup may still be open. */
+    private context: IHoverContext | undefined;
+    private readonly tooltip: TerminalLinkTooltip;
     private readonly onDidChangeHoverEmitter = new Emitter<void>();
 
     public constructor(
         private readonly session: ITerminalDecoratedSurface,
         private readonly links: ITerminalLinkSource,
         private readonly open: (link: TerminalSurfaceLink) => Promise<void>,
-    ) {}
+        hover: TerminalLinkHover,
+    ) {
+        this.tooltip = new TerminalLinkTooltip(hover, (x, y) => {
+            this.openLinkAt(x, y);
+        });
+    }
+
+    public attach(host: ITerminalLinkHost): void {
+        this.tooltip.attach(host);
+    }
 
     /** For tests and the frame: the underlined link. */
     public get hoveredLink(): TerminalSurfaceLink | undefined {
@@ -108,13 +132,13 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
     public sendMouse(event: TerminalMouseEventData): void {
         if (this.session.mouseEventsActive) {
             this.pressed = undefined;
-            this.clearHover();
             this.session.sendMouse(event);
             return;
         }
-        // Every event knows where the pointer is and whether Ctrl is held.
         this.pointer = { col: event.col, row: event.row };
-        this.updateHover(event.ctrl);
+        if (event.action === "down") this.tooltip.hide();
+        // No popup for a press, a release or a drag: that is a click or a selection.
+        this.updateHover(this.pointer, event.button === "none");
         if (event.button === "left" && event.action === "down" && event.ctrl) {
             this.pressed = { col: event.col, row: event.row };
             return;
@@ -136,11 +160,15 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         this.session.resize(cols, rows);
     }
 
-    /** The widget's subscription also carries hover changes; new output or scrolling re-checks the hover. */
+    /**
+     * The widget's subscription also carries hover changes; new output or scrolling re-checks the hover. The popup
+     * closes when the view scrolled or the link's line changed (upstream `onInvalidated`), until the pointer moves.
+     */
     public onUpdate(cb: () => void): IDisposable {
         return combinedDisposable(
             this.session.onUpdate(() => {
-                if (this.hovered !== undefined) this.updateHover(true);
+                if (this.session.mouseEventsActive) this.dropHover();
+                else this.recheckHover();
                 cb();
             }),
             this.onDidChangeHoverEmitter.event(cb),
@@ -151,13 +179,13 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         return this.session.onExit(cb);
     }
 
-    /** Ctrl pressed or released while the pointer stays put (kitty protocol only). */
-    public setModifier(ctrl: boolean): void {
-        if (!this.session.mouseEventsActive) this.updateHover(ctrl);
+    public pointerLeft(): void {
+        this.clearHover();
     }
 
-    public pointerLeft(): void {
-        this.pointer = undefined;
+    /** A program took the mouse or the widget is gone: no grace for a popup the mouse may be on its way to. */
+    public dropHover(): void {
+        this.tooltip.hide();
         this.clearHover();
     }
 
@@ -168,39 +196,58 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         this.onDidChangeHoverEmitter.fire();
     }
 
-    public clearHover(): void {
+    private clearHover(): void {
         this.request++;
         this.setHover(undefined);
     }
 
-    private updateHover(ctrl: boolean): void {
-        const pointer = this.pointer;
-        if (!ctrl || pointer === undefined) {
-            this.clearHover();
-            return;
+    private recheckHover(): void {
+        const context = this.context;
+        if (context !== undefined) {
+            const buffer = assertReturnsDefined(this.session.buffer);
+            if (buffer.viewportY === context.viewportY && linkLineText(buffer, context.link) === context.line) return;
+            this.context = undefined;
+            this.tooltip.hide();
         }
+        // No context with a link hovered: a lookup is on its way, over what was there before this update.
+        if (this.hovered !== undefined) this.updateHover(assertReturnsDefined(this.pointer), false);
+    }
+
+    private updateHover(pointer: IViewportCell, withTooltip: boolean): void {
         // The rejection path is for a bug, not for I/O: `linkAt` reports a provider failure itself.
-        void this.linkAt(pointer.col, pointer.row).then((link) => {
-            if (link !== null) this.setHover(link);
-        }, onUnexpectedError);
+        void this.linkAt(pointer.col, pointer.row)
+            .then((link) => {
+                if (link === null) return;
+                this.setHover(link);
+                if (link === undefined) return;
+                const buffer = assertReturnsDefined(this.session.buffer);
+                this.context = { link, viewportY: buffer.viewportY, line: linkLineText(buffer, link) };
+                if (withTooltip) this.tooltip.pointerMoved(link, pointer, buffer.viewportY);
+            })
+            .catch(onUnexpectedError);
     }
 
     /** Not superseded by later pointer moves: a click is never dropped. */
-    private activate(
-        pressed: { readonly col: number; readonly row: number },
-        released: { readonly col: number; readonly row: number },
-    ): void {
+    private activate(pressed: IViewportCell, released: IViewportCell): void {
         const buffer = this.session.buffer;
         if (buffer === undefined || !isInGrid(buffer, pressed) || !isInGrid(buffer, released)) return;
-        const pressY = buffer.viewportY + pressed.row;
-        void this.links
-            .provideLinks(buffer, pressY)
-            .then(async (links) => {
-                const link = links.find((candidate) => isInCellRange(candidate, pressed.col, pressY));
-                if (link === undefined || !isInCellRange(link, released.col, buffer.viewportY + released.row)) return;
-                await this.open(link);
+        this.openLinkAt(pressed.col, buffer.viewportY + pressed.row, (link) =>
+            isInCellRange(link, released.col, buffer.viewportY + released.row),
+        );
+    }
+
+    private openLinkAt(x: number, y: number, accepts: (link: TerminalSurfaceLink) => boolean = () => true): void {
+        // Links come from a lookup over the buffer, which stays.
+        void this.findLink(assertReturnsDefined(this.session.buffer), x, y)
+            .then(async (link) => {
+                if (link !== undefined && accepts(link)) await this.open(link);
             })
             .catch(onUnexpectedError);
+    }
+
+    private async findLink(buffer: ITerminalBuffer, x: number, y: number): Promise<TerminalSurfaceLink | undefined> {
+        const links = await this.links.provideLinks(buffer, y);
+        return links.find((link) => isInCellRange(link, x, y));
     }
 
     /** `null` — a newer lookup superseded this one. */
@@ -209,27 +256,32 @@ export class TerminalLinkSurface implements ITerminalDecoratedSurface {
         const buffer = this.session.buffer;
         if (buffer === undefined || !isInGrid(buffer, { col, row })) return undefined;
         const y = buffer.viewportY + row;
-        let links: TerminalSurfaceLink[];
         try {
-            links = await this.links.provideLinks(buffer, y);
+            const link = await this.findLink(buffer, col, y);
+            return request === this.request ? link : null;
         } catch (error) {
             onUnexpectedError(error);
             return null;
         }
-        if (request !== this.request) return null;
-        return links.find((link) => isInCellRange(link, col, y));
     }
 
     private setHover(link: TerminalSurfaceLink | undefined): void {
         if (linkKey(this.hovered) === linkKey(link)) return;
         this.hovered = link;
+        this.tooltip.linkLeft();
         this.onDidChangeHoverEmitter.fire();
     }
 }
 
 /** A pty's grid can be smaller than the widget (`onDidOverrideDimensions`): the field around it has no links. */
-function isInGrid(buffer: ITerminalBuffer, cell: { readonly col: number; readonly row: number }): boolean {
+function isInGrid(buffer: ITerminalBuffer, cell: IViewportCell): boolean {
     return cell.col < buffer.cols && cell.row < buffer.rows;
+}
+
+/** The text of the whole wrapped line the link is on. */
+function linkLineText(buffer: ITerminalBuffer, link: TerminalSurfaceLink): string | undefined {
+    const wrapped = getWrappedLine(buffer, link.start.y, MAX_LINK_LENGTH);
+    return wrapped && getXtermLineContent(buffer, wrapped.startLine, wrapped.endLine, buffer.cols);
 }
 
 /** The same for the same link found again: new output re-checks the hover without a redraw. */

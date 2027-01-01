@@ -241,8 +241,10 @@ undefined`), **текущий каталог не трогается вообщ�
 
 `services/hover/browser/managedHoverService.ts` — аналог `IHoverService.setupManagedHover` эталона, одна
 всплывашка на окно. Потребители: пункты статус-бара, команды code lens
-([Editor.md](../Editor.md#editorcontribcodelens-code-lens)) и строки деревьев — Explorer и деревьев расширений. Дерево подключает `TreeRowHover` (`workbench/browser/treeRowHover.ts`): он следит за строкой
-под мышью, а владельцу остаются содержимое строки и `hide`/`update`.
+([Editor.md](../Editor.md#editorcontribcodelens-code-lens)), строки деревьев — Explorer и
+деревьев расширений — и [ссылки терминала](Terminal.md#подсказка-ссылки). Дерево подключает `TreeRowHover`
+(`workbench/browser/treeRowHover.ts`): он следит за строкой под мышью, а владельцу остаются содержимое строки и
+`hide`/`update`.
 
 - **Контракт.** Владелец держит объект цели (`IManagedHoverTarget`: содержимое и `anchor()` — клетка строки,
   которую нельзя закрыть) и сообщает `enter`/`leave`/`hide`/`update`. Сообщение о цели, которая уже не
@@ -267,6 +269,11 @@ undefined`), **текущий каталог не трогается вообщ�
   отдаёт цель `OpenerService`. Кликабельны `http(s):`/`mailto:` (наружу), `file:` (в редактор) и `command:` —
   только при `isTrusted === true` или команде из `isTrusted.enabledCommands` (`markdownRenderer` эталона);
   прочее, как и недоверенная команда, — обычный текст.
+  Цель с `linkHandler` получает клик сама, мимо `OpenerService`.
+- **Содержимое из узлов** (`LinkedTextNode[]`) — буквальный текст со ссылками, без разбора markdown: для владельца,
+  который собирает подсказку сам.
+- **Место.** `above: true` — сначала над целью, под ней только без места (`HoverPosition.ABOVE` эталона); `rows` —
+  сколько строк от `anchor()` вниз нельзя закрывать.
 - **«Липкость»** по наивной проверке эталона (`hideOnHover`): в `value` есть `](` или `</a>` — мышь можно
   увести во всплывашку, закрывается через 200 мс после ухода и с цели, и с неё (`CompositeMouseTracker`);
   нажатие во всплывашке её не закрывает. Без ссылок всплывашка прозрачна для мыши (`HoverElement.takesMouse`):

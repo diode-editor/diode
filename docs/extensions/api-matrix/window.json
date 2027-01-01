@@ -111,7 +111,7 @@
     },
     "window.registerTerminalLinkProvider": {
       "class": "A",
-      "note": "Ctrl+hover underline only, tooltip not drawn; not in Open Detected Link (as VS Code)"
+      "note": "the modifier is always Ctrl, editor.multiCursorModifier is ignored; not in Open Detected Link (as VS Code)"
     },
     "window.registerTerminalProfileProvider": {
       "class": "ok"

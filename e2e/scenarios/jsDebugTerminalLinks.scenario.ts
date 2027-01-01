@@ -62,13 +62,15 @@ export default defineScenario({
 
         await palette(editor, "Debug: JavaScript Debug Terminal");
         const at = await echoUrl(editor);
-        await editor.sendMouse({ action: "move", x: at.x + 3, y: at.y, ctrlKey: true });
+        await editor.sendMouse({ action: "move", x: at.x + 3, y: at.y });
         await waitUntil(
             () => editor.captureFrame(),
             (frame) => isRunUnderlined(frame, at, URL.length),
             { describe: "the URL in the JavaScript Debug Terminal underlined", timeoutMs: 20_000 },
         );
-        await editor.capture("debug-terminal-ctrl-hover");
+        // js-debug's own `tooltip` of the link.
+        await editor.waitForText((t) => t.includes("Debug URL (ctrl + click)"));
+        await editor.capture("debug-terminal-hover");
 
         await editor.click(at.x + 3, at.y, { ctrlKey: true });
         await waitUntil(
@@ -84,7 +86,7 @@ export default defineScenario({
 
         await palette(editor, "Terminal: Create New Terminal");
         const plain = await echoUrl(editor);
-        await editor.sendMouse({ action: "move", x: plain.x + 3, y: plain.y, ctrlKey: true });
+        await editor.sendMouse({ action: "move", x: plain.x + 3, y: plain.y });
         await new Promise((resolve) => setTimeout(resolve, 2_000));
         if (isRunUnderlined(await editor.captureFrame(), plain, URL.length)) throw new Error("a plain terminal's URL is a link");
         await editor.capture("plain-terminal-no-link");

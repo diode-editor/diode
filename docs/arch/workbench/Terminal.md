@@ -416,8 +416,8 @@ xterm.js `InputHandler.kittyKeyboard*`: свой стек у main и alt (до 1
 
 ## Ссылки на файлы
 
-Как `terminalContrib/links` эталона, только локальные пути (URL, word-ссылок, OSC 8 и
-`registerTerminalLinkProvider` нет). Живёт в `contrib/terminalContrib/links/`:
+Как `terminalContrib/links` эталона: локальные пути и [ссылки расширений](../Extensions.md) (URL, word-ссылок и
+OSC 8 нет). Живёт в `contrib/terminalContrib/links/`:
 
 - `common/terminalLinkParsing.ts` + тесты — шим эталона дословно (суффиксы `:line:col`, `(line, col)`,
   `", line N"` и т. д.); `terminalLinkHelpers.ts` — перевод строковых индексов в ячейки с учётом wide-символов
@@ -425,8 +425,8 @@ xterm.js `InputHandler.kittyKeyboard*`: свой стек у main и alt (до 1
   эталона; `terminalLinkResolver.ts` — `stat` через `IFileService` с кэшем на 10 с (ключ — абсолютный путь,
   не текст: тот же `x.ts` после `cd` — другой файл); `terminalLinkProvider.ts` — склейка wrapped-строк вокруг
   строки буфера.
-- `browser/terminalLinkSurface.ts` — декоратор `ITerminalSurface` между сессией и виджетом: мышь с Ctrl
-  подчёркивает ссылку (`StyleFlags.Underline` в `readCell`, цвет не трогает), Ctrl+клик левой открывает
+- `browser/terminalLinkSurface.ts` — декоратор `ITerminalSurface` между сессией и виджетом: ссылка под мышью
+  подчёркнута (`StyleFlags.Underline` в `readCell`, цвет не трогает), Ctrl+клик левой открывает
   (`terminalLinkOpener.ts`: файл — `openUri` + позиция из суффикса, папка воркспейса — Explorer). Включила
   программа mouse-tracking (`mouseEventsActive`) — мышь её, ссылок нет. `terminalLinkService.ts` — декоратор
   поверхности (`ITerminalSurfaceDecorator`) в шве `TerminalWidgetFactoryDIToken`
@@ -442,10 +442,26 @@ xterm.js `InputHandler.kittyKeyboard*`: свой стек у main и alt (до 1
   запуска; потом корни воркспейса.
 - **Отступления.** cwd берётся текущий, а не на строку ссылки (эталонный `getCwdForLine` держит метки команд,
   их нет). Модификатор — всегда Ctrl (ключа `editor.multiCursorModifier` нет, Cmd до
-  нас в отчёте мыши не доходит), подсказки «Follow link» нет. Папка вне воркспейса — не ссылка. Прохода по
-  атрибутам ячеек (`getXtermRangesByAttr`) нет. Голый Ctrl — не событие мыши: нажатие и отпускание без
-  движения видны только на tier `kitty` (keydown/keyup `Control`), на остальных подчёркивание следует за
-  Ctrl-битом следующего движения мыши.
+  нас в отчёте мыши не доходит). Папка вне воркспейса — не ссылка. Прохода по
+  атрибутам ячеек (`getXtermRangesByAttr`) нет.
+
+### Подсказка ссылки
+
+Мышь замерла на ссылке — через `workbench.hover.delay` над ней (без места — под ней) открывается
+[`ManagedHoverService`](Shell.md#наведённая-подсказка) с текстом `_getLinkHoverString` эталона: «<подпись> (ctrl +
+click)». Подпись — `TerminalLink.tooltip` расширения, иначе по типу: `Open file in editor`, `Focus folder in
+explorer`, `Follow link`. Ведёт её `TerminalLinkTooltip`
+(`browser/terminalLinkTooltip.ts`) — по сообщениям `TerminalLinkSurface`:
+
+- Переезд на другую ячейку той же ссылки начинает ожидание заново (у эталона — сдвиг больше 2 px); открытая подсказка
+  при движении по ссылке остаётся. Движение с зажатой кнопкой — выделение, подсказку оно не заводит.
+- Закрывают её изменившийся текст строки (wrapped целиком), прокрутка, нажатие, уход мыши, клавиша без привязки, программа,
+  включившая mouse-tracking, и уход самого терминала с экрана (`TerminalWidgetElement.onDidHide`: мышь стоит, события
+  мыши не будет). После вывода или прокрутки она вернётся только со следующим движением мыши (эталон заводит
+  её снова сам) — иначе на бегущем выводе мигала бы.
+- Клик по подписи закрывает подсказку и открывает ссылку тем же путём, что Ctrl+клик: ссылку спрашивают заново по
+  ячейке, где стояла мышь. Держать старый объект нельзя: субпроцесс забывает ссылки терминала на следующем запросе к
+  нему, а мышь по дороге к подсказке могла пройти по другой строке.
 
 ### Open Detected Link (`Ctrl+Shift+O`)
 

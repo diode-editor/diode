@@ -1,6 +1,7 @@
 import type { ITerminalSurface } from "@tuidom/core/common/iTerminalSurface";
 import { TerminalViewElement } from "@tuidom/elements/terminal/terminalViewElement";
 
+import { Emitter } from "../../../../base/common/event.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import type { ITerminalBuffer } from "../common/terminalBuffer.ts";
 
@@ -17,6 +18,17 @@ export const TerminalWidgetFactoryDIToken = token<TerminalWidgetFactory>("Termin
 
 export const createPlainTerminalWidget: TerminalWidgetFactory = (instance) => new TerminalViewElement(instance.session);
 
+/** The widget of a decorated terminal. */
+export class TerminalWidgetElement extends TerminalViewElement {
+    private readonly onDidHideEmitter = new Emitter<void>();
+    /** Off the screen: another terminal or editor tab took its place, or it was closed. */
+    public readonly onDidHide = this.onDidHideEmitter.event;
+
+    protected override onDidDisconnect(): void {
+        this.onDidHideEmitter.fire();
+    }
+}
+
 /** What a decorator wraps and returns: the widget's surface with the emulator buffer behind it. */
 export interface ITerminalDecoratedSurface extends ITerminalSurface {
     readonly buffer?: ITerminalBuffer | undefined;
@@ -25,7 +37,7 @@ export interface ITerminalDecoratedSurface extends ITerminalSurface {
 export interface ITerminalSurfaceDecoration {
     readonly surface: ITerminalDecoratedSurface;
     /** Wires the decoration to the widget built over the outermost surface. */
-    attach(widget: TerminalViewElement): void;
+    attach(widget: TerminalWidgetElement): void;
 }
 
 /** A terminal contribution over the widget's surface; it wraps `inner`, the session or an earlier decoration. */
@@ -45,7 +57,7 @@ export function createDecoratedTerminalWidget(
         decorations.push(decoration);
         surface = decoration.surface;
     }
-    const widget = new TerminalViewElement(surface);
+    const widget = new TerminalWidgetElement(surface);
     for (const decoration of decorations) decoration.attach(widget);
     return widget;
 }

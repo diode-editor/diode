@@ -3,14 +3,11 @@ import type * as vscode from "vscode";
 
 import { createAppTestHarness, type IAppHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { createTempWorkspace, type ITempWorkspace } from "../../../TestUtils/TempWorkspace.ts";
-import { feed, terminalWidgetDriver } from "../../../TestUtils/terminalLinks.ts";
+import { feed, spawnTerminalExtensions, terminalWidgetDriver } from "../../../TestUtils/terminalLinks.ts";
 import { createTestConfigurationService } from "../../../TestUtils/testConfigurationService.ts";
 import { settle } from "../../../TestUtils/timing.ts";
-import type { HostRpc, SubprocessRpc } from "../api/common/extHostProtocol.ts";
-import { createInProcessChannelPair } from "../api/common/inProcessChannelPair.ts";
-import { RpcEndpoint } from "../api/common/rpcEndpoint.ts";
+import type { HostRpc } from "../api/common/extHostProtocol.ts";
 import { TerminalLink } from "../api/common/terminalLinks.ts";
-import { createTerminalNamespace } from "../api/common/terminalNamespace.ts";
 import { TerminalServiceDIToken } from "../contrib/terminal/browser/terminalService.ts";
 import { ExtensionPtySession } from "../contrib/terminal/node/extensionPtySession.ts";
 import { TerminalLinkProviderServiceDIToken } from "../contrib/terminalContrib/links/browser/terminalLinkProviderService.ts";
@@ -41,10 +38,7 @@ describe("Workbench — terminal links of extensions", () => {
             undefined,
             h.container.get(TerminalLinkProviderServiceDIToken),
         );
-        const [a, b] = createInProcessChannelPair();
-        const hostRpc = new RpcEndpoint(a) as unknown as HostRpc;
-        const ns = createTerminalNamespace(new RpcEndpoint(b) as unknown as SubprocessRpc);
-        customer.attach({ rpc: hostRpc, logger: undefined });
+        const { hostRpc, ns } = spawnTerminalExtensions(customer);
         // What the subprocess was asked: the line of every `terminal.provideLinks`, the link ids it activated.
         const asked: string[] = [];
         const activated: string[] = [];
@@ -80,13 +74,11 @@ describe("Workbench — terminal links of extensions", () => {
         return session;
     }
 
-    it("Ctrl+hover underlines exactly the extension's link; Ctrl+click hands it to the extension", async () => {
+    it("[api:window.registerTerminalLinkProvider] a hover underlines exactly the extension's link; Ctrl+click hands it to the extension", async () => {
         const t = boot();
         t.ns.registerLinkProvider(t.tickets);
         await panelTerminalWith(t.hostRpc, "see TICKET-42 now\r\n");
         const view = t.widget();
-        t.mouse(view, 6, 0, "move", { ctrlKey: false });
-        expect(t.underlined(view, 0)).toBe("");
         t.mouse(view, 6, 0, "move");
         await vi.waitFor(() => {
             expect(t.underlined(view, 0)).toBe("    _________");
