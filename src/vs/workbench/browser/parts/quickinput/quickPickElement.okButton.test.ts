@@ -22,16 +22,16 @@ function mount(configure: (picker: QuickPickElement) => void, width = 30) {
 
 describe("QuickPickElement — the OK button", () => {
     it("is there for a multi-select or for a label, and not otherwise", () => {
-        const { picker, field } = mount(() => undefined);
-        expect(field()).toBe("│                            │");
+        const { picker, field } = mount(() => undefined, 40);
+        expect(field()).toBe("│                                      │");
         picker.canPickMany = true;
-        expect(field()).toBe("│                     [ OK ] │");
+        expect(field()).toBe("│                               [ OK ] │");
         picker.okLabel = "Import";
-        expect(field()).toBe("│                 [ Import ] │");
+        expect(field()).toBe("│                           [ Import ] │");
         picker.canPickMany = false;
-        expect(field()).toBe("│                 [ Import ] │");
+        expect(field()).toBe("│                           [ Import ] │");
         picker.resetFlavorState();
-        expect(field()).toBe("│                            │");
+        expect(field()).toBe("│                                      │");
     });
 
     it("stands right of the inline buttons, a column apart from a long query", () => {
