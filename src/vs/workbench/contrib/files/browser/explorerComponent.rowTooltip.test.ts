@@ -199,6 +199,18 @@ describe("ExplorerComponent — the tooltip of the row under the mouse", () => {
         expect(popup()).toBeNull();
     });
 
+    it("a decoration change after the last folder closed opens nothing", async () => {
+        await setup(["a.ts"], { "a.ts": MODIFIED });
+        rest("a.ts");
+        service.setWorkspaceRoots([]);
+
+        changes.fire(undefined);
+        await settle();
+
+        expect(popup()).toBeNull();
+        expect(screen()).not.toContain("a.ts");
+    });
+
     it("the mouse off the rows and a press on the row close it", async () => {
         await setup(["a.ts", "b.ts"]);
         rest("a.ts");

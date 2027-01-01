@@ -44,7 +44,11 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
         decorations.dispose();
     });
 
-    async function setup(rows: readonly IWireTreeItem[], answer: (uri: Uri) => IDecorationData | undefined) {
+    async function setup(
+        rows: readonly IWireTreeItem[],
+        answer: (uri: Uri) => IDecorationData | undefined,
+        { popups = true } = {},
+    ) {
         const h = makeViewsHarness();
         h.service.registerContainer({ id: "sb", title: "SB", location: "sidebar", order: 0, isDefault: true });
         h.service.registerView(testView(VIEW, "sb", 0, { body: null }));
@@ -75,7 +79,7 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
             labels: TEST_LABELS,
             colors: { resolve: (id) => (id === "known.color" ? 0x123456 : undefined) },
             decorations,
-            hover,
+            hover: popups ? hover : undefined,
             notifyError: () => undefined,
         });
         adapter.register(
@@ -176,6 +180,24 @@ describe("ExtensionTreeViewsAdapter — file decorations", () => {
         await vi.waitFor(() => {
             expect(f.popup()).toBe("~/a.txt • Untracked");
         }, WAIT);
+    });
+
+    it("with no popups in the window a changed decoration still redraws the row under the mouse", async () => {
+        let letter = "M";
+        const rows = [item("1", "a.txt", { resourceUri: "file:///home/me/a.txt" })];
+        const f = await setup(rows, () => ({ letter }), { popups: false });
+        await vi.waitFor(() => {
+            expect(f.badgeOf("a.txt")).toBe("M");
+        }, WAIT);
+        f.moveTo("a.txt");
+
+        letter = "U";
+        f.changes.fire([Uri.parse("file:///home/me/a.txt")]);
+
+        await vi.waitFor(() => {
+            expect(f.badgeOf("a.txt")).toBe("U");
+        }, WAIT);
+        expect(f.popup()).toBeNull();
     });
 
     it("a color the theme lacks leaves the row uncolored and keeps its badge", async () => {

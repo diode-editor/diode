@@ -52,6 +52,7 @@ export class TreeRowHover<T> {
 
     /** What the rows' content is made of changed: an open popup shows the new one. */
     public update(): void {
+        // Stryker disable next-line ConditionalExpression: equivalent — an open popup always has its target, so the service does nothing about null
         if (this.target !== null) this.service?.update(this.target);
     }
 
