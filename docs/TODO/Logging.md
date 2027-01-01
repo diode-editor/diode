@@ -25,11 +25,10 @@ Output UI, `createOutputChannel` для расширений) описано в 
   откладывал его бесконечно. Снижение `DEFAULT_LEVEL` до `Info` (Phase 6)
   петлю тоже рвёт.
 
-- [ ] **Уровни отдельных каналов** (отложено из #1227). «Developer: Set Log Level...» сейчас
-  показывает только раздел «All» (глобальный уровень = `env.logLevel`). Нет: разделов каналов в
-  квикпике (эталон `logsActions.ts` — «Extension Logs» и «Logs»), кнопки «Set as Default Log Level»
-  с сохранением между запусками (эталон — `argv.json`, `IDefaultLogLevelsService`), собственного
-  уровня у канала расширения: сейчас `LogOutputChannel.logLevel` всегда равен `env.logLevel` (#1431).
+- [~] **Уровни отдельных каналов** (отложено из #1227). Сделано (#1540): разделы «Extension Logs» и
+  «Logs» в «Developer: Set Log Level...», второй список уровней для канала, собственный уровень
+  лог-канала расширения. Осталось: кнопка «Set as Default Log Level» с сохранением между запусками
+  (эталон — `argv.json`, `IDefaultLogLevelsService`), #1551.
 
 - [ ] **Output UI — хвосты**: фильтр по уровню, команда Clear Output (механика — `OutputService.clearChannel`,
   ей уже пользуются `clear`/`replace` расширений, #1432), scroll-lock как команда, персист

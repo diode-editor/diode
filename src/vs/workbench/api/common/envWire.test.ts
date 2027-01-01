@@ -10,6 +10,7 @@ describe("parseWireEnvInitialize [api:env.sessionId] [api:env.isNewAppInstall]",
                 shell: "/bin/sh",
                 appRoot: "/r",
                 logLevel: 1,
+                channelLogLevels: [{ channel: "extensions.a.log", logLevel: 5 }],
                 sessionId: "s-1",
                 firstSessionDate: "Sun, 20 Dec 2026 10:00:00 GMT",
             }),
@@ -18,13 +19,22 @@ describe("parseWireEnvInitialize [api:env.sessionId] [api:env.isNewAppInstall]",
             shell: "/bin/sh",
             appRoot: "/r",
             logLevel: 1,
+            channelLogLevels: [{ channel: "extensions.a.log", logLevel: 5 }],
             sessionId: "s-1",
             firstSessionDate: "Sun, 20 Dec 2026 10:00:00 GMT",
         });
     });
 
     it("garbage becomes empty strings and upstream's default level Info", () => {
-        const empty = { machineId: "", shell: "", appRoot: "", logLevel: 3, sessionId: "", firstSessionDate: "" };
+        const empty = {
+            machineId: "",
+            shell: "",
+            appRoot: "",
+            logLevel: 3,
+            channelLogLevels: [],
+            sessionId: "",
+            firstSessionDate: "",
+        };
         expect(parseWireEnvInitialize(null)).toEqual(empty);
         expect(
             parseWireEnvInitialize({
@@ -32,6 +42,7 @@ describe("parseWireEnvInitialize [api:env.sessionId] [api:env.isNewAppInstall]",
                 shell: {},
                 appRoot: [],
                 logLevel: "trace",
+                channelLogLevels: [null, { logLevel: 1 }, { channel: 7, logLevel: 1 }],
                 sessionId: null,
                 firstSessionDate: 0,
             }),
@@ -40,6 +51,11 @@ describe("parseWireEnvInitialize [api:env.sessionId] [api:env.isNewAppInstall]",
 });
 
 describe("parseWireEnvLogLevel", () => {
+    it("a channel is kept only as a string", () => {
+        expect(parseWireEnvLogLevel({ logLevel: 1, channel: "c" })).toEqual({ logLevel: 1, channel: "c" });
+        expect(parseWireEnvLogLevel({ logLevel: 1, channel: 2 })).toStrictEqual({ logLevel: 1 });
+    });
+
     it("every API level, bounds included, passes", () => {
         expect([0, 1, 2, 3, 4, 5].map((logLevel) => parseWireEnvLogLevel({ logLevel }).logLevel)).toEqual([
             0, 1, 2, 3, 4, 5,

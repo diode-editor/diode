@@ -25,6 +25,7 @@ import type {
     IWireInputBoxRequest,
     IWireMessageItem,
     IWireOutputAppend,
+    IWireOutputRegisterLog,
     IWireOutputShow,
     IWireOutputWrite,
     IWireProgressReport,
@@ -185,6 +186,11 @@ const OUTPUT_APPEND: Readonly<Record<TextFields<IWireOutputAppend>, IFieldPolicy
     },
 };
 
+const OUTPUT_REGISTER_LOG: Readonly<Record<TextFields<IWireOutputRegisterLog>, IFieldPolicy>> = {
+    channel: { policy: "internal", why: "see `output.append.channel`" },
+    label: { policy: "icons", why: "see `output.append.label`: a log channel registers when it is created" },
+};
+
 const OUTPUT_SHOW: Readonly<Record<TextFields<IWireOutputShow>, IFieldPolicy>> = {
     channel: { policy: "internal", why: "see `output.append.channel`" },
     label: { policy: "icons", why: "see `output.append.label`: `show` registers the channel if no lines came yet" },
@@ -231,6 +237,7 @@ const SINKS: Readonly<Record<string, IFieldPolicy>> = Object.fromEntries(
             ["window.statusBarItem.update", STATUS_BAR_ITEM],
             ["window.progress.start", PROGRESS_START],
             ["window.progress.report", PROGRESS_REPORT],
+            ["output.registerLog", OUTPUT_REGISTER_LOG],
             ["output.append", OUTPUT_APPEND],
             ["output.show", OUTPUT_SHOW],
             ["output.write", OUTPUT_WRITE],
@@ -417,6 +424,15 @@ const CASES: readonly ISinkCase[] = [
             } finally {
                 adapter.dispose();
             }
+        },
+    },
+    {
+        sink: "output.registerLog.label",
+        feed: FEED,
+        shown: () => {
+            const { adapter, registry } = outputSetup();
+            adapter.registerLog("extensions.demo.log", FEED);
+            return channelLabel(registry, "extensions.demo.log");
         },
     },
     {

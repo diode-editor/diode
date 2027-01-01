@@ -319,3 +319,69 @@ describe("LogService — window level (env.logLevel)", () => {
         ]);
     });
 });
+
+describe("LogService — a channel's own level", () => {
+    it("the window level doesn't override it; the other channels change", () => {
+        const service = new LogService();
+        service.setLevel("a", LogLevel.Error);
+        service.setLevel("*", LogLevel.Debug);
+        expect(service.getLevel("a")).toBe(LogLevel.Error);
+        expect(service.getLevel("b")).toBe(LogLevel.Debug);
+        // Reached by the window, not set to it: still the channel's own.
+        service.setLevel("*", LogLevel.Error);
+        service.setLevel("*", LogLevel.Warn);
+        expect(service.getLevel("a")).toBe(LogLevel.Error);
+    });
+
+    it("set to the window's level, the channel follows the window again, even with the default Trace or a parent's rule", () => {
+        const service = new LogService();
+        service.setLevel("a", LogLevel.Error);
+        service.setLevel("a.b", LogLevel.Info);
+        expect(service.getLevel("a.b")).toBe(LogLevel.Info);
+        service.setLevel("*", LogLevel.Warn);
+        expect(service.getLevel("a.b")).toBe(LogLevel.Warn);
+        expect(service.getLevel("a.b.c")).toBe(LogLevel.Warn);
+        expect(service.getLevel("a")).toBe(LogLevel.Error);
+    });
+
+    it("getChannelLevels lists the own levels, without the window's and the followers", () => {
+        const service = new LogService();
+        service.setLevel("*", LogLevel.Warn);
+        service.setLevel("a", LogLevel.Off);
+        service.setLevel("b", LogLevel.Warn);
+        expect(service.getChannelLevels()).toEqual([{ channel: "a", level: LogLevel.Off }]);
+    });
+
+    it("onDidChangeChannelLevel fires for a channel, already readable in the listener, and not for the window", () => {
+        const service = new LogService();
+        const fired: unknown[] = [];
+        service.onDidChangeChannelLevel(({ channel, level }) =>
+            fired.push([channel, level, service.getLevel(channel)]),
+        );
+        service.setLevel("*", LogLevel.Debug);
+        service.setLevel("a", LogLevel.Trace);
+        expect(fired).toEqual([["a", LogLevel.Trace, LogLevel.Trace]]);
+    });
+});
+
+describe("LogService — extension channels", () => {
+    it("follow the window level, Info by default, and not the rules of their parents", () => {
+        const service = new LogService();
+        service.createLogger("extensions.x.log", { label: "X", isExtension: true });
+        expect(service.getRegisteredChannels()).toEqual([{ id: "extensions.x.log", label: "X", isExtension: true }]);
+        expect(service.getLevel("extensions.x.log")).toBe(LogLevel.Info);
+        service.setLevel("extensions", LogLevel.Error);
+        expect(service.getLevel("extensions.x.log")).toBe(LogLevel.Info);
+        service.setLevel("*", LogLevel.Debug);
+        expect(service.getLevel("extensions.x.log")).toBe(LogLevel.Debug);
+    });
+
+    it("a level set before the channel exists (`--log <channel>:<level>`) is its own", () => {
+        const service = new LogService();
+        service.setLevel("extensions.x.log", LogLevel.Trace);
+        const sink = recordingSink();
+        service.addSink(sink);
+        service.createLogger("extensions.x.log", { label: "X", isExtension: true }).trace("t");
+        expect(sink.entries.map((e) => e.message)).toEqual(["t"]);
+    });
+});

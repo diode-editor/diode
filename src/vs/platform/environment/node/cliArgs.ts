@@ -27,7 +27,7 @@ export interface ICliArgs {
      * otherwise grammars and language-configuration would go away along with built-ins.
      */
     readonly disableExtensions: boolean;
-    /** `--log` and `--verbose` in order of appearance. */
+    /** `--log` and `--verbose`: the `*` rules, then the channels', each in order of appearance. */
     readonly logLevels: readonly ILogLevelRule[];
 }
 
@@ -214,7 +214,7 @@ export function parseCliArgs(argv: readonly string[]): ICliArgs {
             continue;
         }
 
-        // Same list as `--log`: their relative order matters.
+        // Same list as `--log`: of several window levels the last one wins.
         if (arg === "--verbose") {
             logLevels.push({ channel: "*", level: LogLevel.Trace });
             i += 1;
@@ -319,7 +319,8 @@ export function parseCliArgs(argv: readonly string[]): ICliArgs {
         goto: gotoMode,
         diff: diffMode,
         disableExtensions,
-        logLevels,
+        // The window level first: a channel level given before it is still its own, not one that follows the window.
+        logLevels: logLevels.toSorted((a, b) => Number(b.channel === "*") - Number(a.channel === "*")),
     };
 }
 

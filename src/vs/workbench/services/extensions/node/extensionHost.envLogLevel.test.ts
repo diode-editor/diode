@@ -19,8 +19,7 @@ async function start(logService: LogService) {
         extensions: [extensionFixture("test.logLevel", "envLogLevel.cjs")],
         environment: {
             ...fallbackExtensionHostEnvironment(),
-            logLevel: () => logService.getWindowLevel(),
-            onDidChangeLogLevel: logService.onDidChangeWindowLevel,
+            logLevels: logService,
         },
     });
     const state = async (): Promise<LogLevelState> =>

@@ -18,7 +18,14 @@ const NO_SINKS: IWindowSinks = {
 function makeSinks() {
     return {
         progressSink: { start: vi.fn(), report: vi.fn(), end: vi.fn() },
-        outputSink: { append: vi.fn(), write: vi.fn(), show: vi.fn(), clear: vi.fn(), hide: vi.fn() },
+        outputSink: {
+            registerLog: vi.fn(),
+            append: vi.fn(),
+            write: vi.fn(),
+            show: vi.fn(),
+            clear: vi.fn(),
+            hide: vi.fn(),
+        },
         statusBarItemSink: { update: vi.fn(), remove: vi.fn(), clear: vi.fn() },
         quickInputSink: undefined,
         notificationSink: undefined,
@@ -46,6 +53,7 @@ const WINDOW_NOTIFICATIONS: readonly [string, unknown][] = [
     ["window.progress.start", { handle: 1, title: "Indexing" }],
     ["window.progress.report", { handle: 1, message: "half", increment: 50 }],
     ["window.progress.end", { handle: 1 }],
+    ["output.registerLog", { channel: "ext.log", label: "Ext" }],
     ["output.append", { channel: "ext.log", label: "Ext", level: "info", value: "line" }],
     ["output.show", { channel: "ext.log", label: "Ext" }],
     ["output.write", { channel: "ext.build", label: "Build", languageId: "Log", value: "Compiling" }],
@@ -71,6 +79,7 @@ describe("WindowCustomer — window sinks", () => {
         );
         expect(sinks.progressSink.report).toHaveBeenCalledWith(1, "half", 50);
         expect(sinks.progressSink.end).toHaveBeenCalledWith(1);
+        expect(sinks.outputSink.registerLog).toHaveBeenCalledWith("ext.log", "Ext");
         expect(sinks.outputSink.append).toHaveBeenCalledWith("ext.log", "Ext", "info", "line");
         expect(sinks.outputSink.show).toHaveBeenCalledWith("ext.log", "Ext", undefined);
         expect(sinks.outputSink.write).toHaveBeenCalledWith("ext.build", "Build", "Log", "Compiling");
@@ -92,6 +101,7 @@ describe("WindowCustomer — window sinks", () => {
         expect(sinks.progressSink.start).not.toHaveBeenCalled();
         expect(sinks.progressSink.report).not.toHaveBeenCalled();
         expect(sinks.progressSink.end).not.toHaveBeenCalled();
+        expect(sinks.outputSink.registerLog).not.toHaveBeenCalled();
         expect(sinks.outputSink.append).not.toHaveBeenCalled();
         expect(sinks.outputSink.show).not.toHaveBeenCalled();
         expect(sinks.outputSink.write).not.toHaveBeenCalled();

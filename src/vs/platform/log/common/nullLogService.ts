@@ -2,7 +2,14 @@ import { Event } from "../../../base/common/event.ts";
 import type { IDisposable } from "../../../base/common/lifecycle.ts";
 
 import type { ILogger } from "./iLogger.ts";
-import type { ILogChannelDescriptor, ILoggerOptions, ILogService, ILogSink, LogEntry } from "./iLogService.ts";
+import type {
+    IChannelLogLevel,
+    ILogChannelDescriptor,
+    ILoggerOptions,
+    ILogService,
+    ILogSink,
+    LogEntry,
+} from "./iLogService.ts";
 import { LogLevel } from "./logLevel.ts";
 
 const NOOP_DISPOSABLE: IDisposable = {
@@ -54,6 +61,10 @@ export const NULL_LOG_SERVICE: ILogService = {
         return LogLevel.Off;
     },
     onDidChangeWindowLevel: Event.None,
+    getChannelLevels(): readonly IChannelLogLevel[] {
+        return [];
+    },
+    onDidChangeChannelLevel: Event.None,
     addSink(_sink: ILogSink): IDisposable {
         return NOOP_DISPOSABLE;
     },

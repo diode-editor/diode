@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 374 |
+| test | 375 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -970,7 +970,7 @@ Proposed API or a false hit: class X when real.
 | `env.isNewAppInstall` | ok | yes | 1 | 632,189 |  |
 | `env.isTelemetryEnabled` | ok |  | 44 | 631,848,285 | vscjava.vscode-maven |
 | `env.language` | ok | yes | 99 | 752,854,111 | Angular.ng-template, biomejs.biome, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml |
-| `env.logLevel` | ok |  | 6 | 19,323,749 |  |
+| `env.logLevel` | ok | yes | 6 | 19,323,749 |  |
 | `env.machineId` | ok | yes | 51 | 629,547,667 |  |
 | `env.onDidChangeLogLevel` | ok |  | 3 | 5,278,514 |  |
 | `env.onDidChangeShell` | ok |  | 1 | 62,908,918 |  |

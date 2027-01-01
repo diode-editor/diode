@@ -467,8 +467,7 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 machineId: () => resolveMachineId(container.get(StateServiceDIToken)),
                 defaultShell: container.get(DefaultShellResolverDIToken),
                 appRoot: loadAppRoot,
-                logLevel: () => logService.getWindowLevel(),
-                onDidChangeLogLevel: logService.onDidChangeWindowLevel,
+                logLevels: logService,
                 firstSessionDate: () => firstSessionDate,
             },
             // Stryker restore ObjectLiteral,ArrowFunction

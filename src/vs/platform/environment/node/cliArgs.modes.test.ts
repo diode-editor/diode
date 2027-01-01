@@ -63,6 +63,15 @@ describe("parseCliArgs — log levels", () => {
         ]);
     });
 
+    it("puts the window level before the channels', wherever it stands", () => {
+        expect(parseCliArgs(["--log", "a:info", "--log", "b:off", "--log", "error", "--verbose"]).logLevels).toEqual([
+            { channel: "*", level: LogLevel.Error },
+            { channel: "*", level: LogLevel.Trace },
+            { channel: "a", level: LogLevel.Info },
+            { channel: "b", level: LogLevel.Off },
+        ]);
+    });
+
     it("treats --verbose as --log trace and keeps its place in the order", () => {
         expect(parseCliArgs(["--verbose"]).logLevels).toEqual([{ channel: "*", level: LogLevel.Trace }]);
         expect(parseCliArgs(["--log", "error", "--verbose"]).logLevels).toEqual([

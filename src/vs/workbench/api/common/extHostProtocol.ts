@@ -217,6 +217,7 @@ import type {
     IWireOpenTextDocumentParams,
     IWireOutputAppend,
     IWireOutputChannel,
+    IWireOutputRegisterLog,
     IWireOutputShow,
     IWireOutputWrite,
     IWirePrepareCallHierarchyParams,
@@ -525,7 +526,7 @@ export interface IHostToSubprocess {
 
         readonly "workspace.initialize": IWireWorkspaceInitialize;
         readonly "env.initialize": IWireEnvInitialize;
-        /** Upstream `$setLogLevel` without a resource: the window level changed. */
+        /** Upstream `$setLogLevel`: with a channel, its own level changed, otherwise the window's. */
         readonly "env.didChangeLogLevel": IWireEnvLogLevel;
         readonly "workspace.configurationChanged": IWireConfigurationChanged;
         /** Upstream `$acceptWorkspaceData`: the folders changed in place, the first one is the same. */
@@ -771,6 +772,8 @@ export interface ISubprocessToHost {
         /** The provider's own `onDidChangeSessions`. */
         readonly "authentication.didChangeSessions": IWireAuthenticationProviderSessionsChanged;
 
+        /** A `{ log: true }` channel was created (upstream `$createLogger`). */
+        readonly "output.registerLog": IWireOutputRegisterLog;
         readonly "output.append": IWireOutputAppend;
         readonly "output.write": IWireOutputWrite;
         readonly "output.show": IWireOutputShow;

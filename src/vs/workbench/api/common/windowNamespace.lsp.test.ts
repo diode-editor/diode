@@ -76,24 +76,24 @@ describe("WindowNamespace — naive LSP surface", () => {
         const appends = stub.notifies.filter((n) => n.method === "output.append");
         expect(appends.map((n) => n.params)).toEqual([
             {
-                channel: "extensions.ts-diode.log",
+                channel: "extensions.TS (Diode).log",
                 label: "TS (Diode)",
                 level: "info",
                 value: "language server started",
             },
             {
-                channel: "extensions.ts-diode.log",
+                channel: "extensions.TS (Diode).log",
                 label: "TS (Diode)",
                 level: "info",
                 value: "converted 3 diagnostics",
             },
             {
-                channel: "extensions.ts-diode.log",
+                channel: "extensions.TS (Diode).log",
                 label: "TS (Diode)",
                 level: "error",
                 value: '{"message":"asDiagnostics failed"}',
             },
-            { channel: "extensions.ts-diode.log", label: "TS (Diode)", level: "warn", value: "w" },
+            { channel: "extensions.TS (Diode).log", label: "TS (Diode)", level: "warn", value: "w" },
         ]);
     });
 
@@ -130,6 +130,20 @@ describe("WindowNamespace — naive LSP surface", () => {
             .map((n) => (n.params as { channel: string }).channel);
         expect(ids).toEqual(["extensions.pub.ext.host"]);
         expect(ids).not.toContain("extensions.host");
+    });
+
+    it("[api:window.createOutputChannel] a log channel's id keeps its name but for upstream's stripped characters; a quote is encoded", () => {
+        const { stub, window, owner } = makeWindow();
+        owner.runAs("pub.ext", () => {
+            for (const name of ["C", "C++", 'a\\b/c:d*e?f"g<h>i|j', "Bob's 'log'"])
+                window.createOutputChannel(name, { log: true });
+        });
+        expect(stub.notifies.map((n) => (n.params as { channel: string }).channel)).toEqual([
+            "extensions.pub.ext.C.log",
+            "extensions.pub.ext.C++.log",
+            "extensions.pub.ext.abcdefghij.log",
+            "extensions.pub.ext.Bob%27s %27log%27.log",
+        ]);
     });
 
     it("slugifyChannelName: lower-case, non-alphanumerics to a hyphen, empty name — fallback", () => {

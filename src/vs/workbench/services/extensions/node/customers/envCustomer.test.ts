@@ -33,8 +33,7 @@ function windowLevelEnvironment(logService: LogService): IExtensionHostEnvironme
         machineId: () => "m-1",
         defaultShell: () => "/bin/sh",
         appRoot: () => "",
-        logLevel: () => logService.getWindowLevel(),
-        onDidChangeLogLevel: logService.onDidChangeWindowLevel,
+        logLevels: logService,
         firstSessionDate: () => "",
     };
 }
@@ -110,13 +109,45 @@ describe("EnvCustomer — env.initialize seed", () => {
 });
 
 describe("EnvCustomer — env.didChangeLogLevel", () => {
-    it("a window level change goes to the live spawn; a channel rule and the same level — silent", async () => {
+    it("[api:LogOutputChannel.logLevel] a restarted spawn is seeded with the channels' own levels, in the API's numbering", async () => {
+        const logService = new LogService();
+        const h = setup(windowLevelEnvironment(logService));
+        h.attachTo();
+        h.customer.pushInitialState();
+        logService.setLevel("extensions.a.log", LogLevel.Trace);
+        logService.setLevel("extensions.b.log", LogLevel.Error);
+        // Back to the window's level: nothing of its own to seed.
+        logService.setLevel("extensions.b.log", LogLevel.Info);
+        h.customer.pushInitialState();
+        await flushMicrotasks();
+        expect(h.log.map((seed) => (seed as { channelLogLevels: unknown }).channelLogLevels)).toEqual([
+            [],
+            [{ channel: "extensions.a.log", logLevel: 1 }],
+        ]);
+    });
+
+    it("[api:LogOutputChannel.onDidChangeLogLevel] a channel's level goes to every live spawn with the channel's id", async () => {
+        const logService = new LogService();
+        const h = setup(windowLevelEnvironment(logService));
+        const first = h.attachTo();
+        h.attachTo();
+        logService.setLevel("extensions.a.log", LogLevel.Trace);
+        first.dispose();
+        logService.setLevel("extensions.a.log", LogLevel.Info);
+        await flushMicrotasks();
+        expect(h.levelChanges).toEqual([
+            { channel: "extensions.a.log", logLevel: 1 },
+            { channel: "extensions.a.log", logLevel: 1 },
+            { channel: "extensions.a.log", logLevel: 3 },
+        ]);
+    });
+
+    it("a window level change goes to the live spawn; the same level — silent", async () => {
         const logService = new LogService();
         const h = setup(windowLevelEnvironment(logService));
         h.attachTo();
         logService.setLevel("*", LogLevel.Trace);
         logService.setLevel("*", LogLevel.Trace);
-        logService.setLevel("extensions", LogLevel.Error);
         logService.setLevel("*", LogLevel.Off);
         logService.setLevel("*", LogLevel.Warn);
         await flushMicrotasks();
@@ -147,7 +178,8 @@ describe("fallbackExtensionHostEnvironment", () => {
         expect(env.defaultShell()).toBe(getSystemShell());
         expect(env.appRoot()).toBe(loadAppRoot());
         expect(existsSync(path.join(env.appRoot(), RIPGREP_APP_ROOT_DIR, RG))).toBe(true);
-        expect(env.logLevel()).toBe(LogLevel.Info);
+        expect(env.logLevels.getWindowLevel()).toBe(LogLevel.Info);
+        expect(env.logLevels.getChannelLevels()).toEqual([]);
     });
 
     it("the first launch is this host's first seed: a parseable date that stays the same", () => {

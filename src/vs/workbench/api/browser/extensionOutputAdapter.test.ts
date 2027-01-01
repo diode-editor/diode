@@ -59,6 +59,24 @@ describe("ExtensionOutputAdapter", () => {
         ]);
     });
 
+    it("[api:window.createOutputChannel] a log channel is listed on creation as an extension's; its lines obey its level", () => {
+        const { adapter, logService, outputService } = makeAdapter();
+        adapter.registerLog(CH, LABEL);
+        expect(outputService.getChannels().map((c) => c.id)).toEqual([CH]);
+        expect(logService.getRegisteredChannels()).toEqual([{ id: CH, label: LABEL, isExtension: true }]);
+
+        adapter.append(CH, LABEL, "trace", "hidden");
+        logService.setLevel(CH, LogLevel.Trace);
+        adapter.append(CH, LABEL, "trace", "shown");
+        expect(outputService.renderChannel(CH)).toMatch(/^\S+ \[trace\] shown\n$/);
+
+        // Created again (a restarted extension host), it keeps its text and level; `clear` is allowed before a line.
+        adapter.registerLog(CH, LABEL);
+        expect(logService.getLevel(CH)).toBe(LogLevel.Trace);
+        adapter.clear(CH);
+        expect(outputService.renderChannel(CH)).toBe("");
+    });
+
     it("repeated lines do not duplicate registration; the first label is not overwritten", () => {
         const { adapter, registry } = makeAdapter();
         let registrations = 0;

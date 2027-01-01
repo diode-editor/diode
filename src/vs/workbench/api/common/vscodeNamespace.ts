@@ -28,7 +28,7 @@ import { createAuthentication } from "./extHostAuthentication.ts";
 import type { ExtHostNodeDebugAdapters } from "./extHostDebugAdapter.ts";
 import type { IExtHostDisk } from "./extHostDisk.ts";
 import { DocumentRegistry, DocumentSyncTracker } from "./extHostDocuments.ts";
-import type { IWindowLogLevel } from "./extHostOutputChannel.ts";
+import { ExtHostLogLevels } from "./extHostLogLevels.ts";
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { createExtHostTesting } from "./extHostTesting.ts";
 import { createExtHostTreeViews } from "./extHostTreeViews.ts";
@@ -241,25 +241,25 @@ export function buildVscodeNamespace(
     };
 
     // The `env.initialize` seed arrives before the first activation; there are no terminal profiles, so `onDidChangeShell` never fires.
-    let hostEnvironment: IWireEnvInitialize = parseWireEnvInitialize(undefined);
+    const logLevels = new ExtHostLogLevels();
+    let hostEnvironment: Omit<IWireEnvInitialize, "logLevel" | "channelLogLevels"> = parseWireEnvInitialize(undefined);
     rpc.handleNotification("env.initialize", (params) => {
-        hostEnvironment = parseWireEnvInitialize(params);
+        const { logLevel, channelLogLevels, ...rest } = parseWireEnvInitialize(params);
+        hostEnvironment = rest;
+        logLevels.initialize(logLevel, channelLogLevels);
     });
     const onDidChangeLogLevel = new EventEmitter<LogLevel>();
     rpc.handleNotification("env.didChangeLogLevel", (params) => {
-        const { logLevel } = parseWireEnvLogLevel(params);
-        if (logLevel === hostEnvironment.logLevel) return;
+        const { logLevel, channel } = parseWireEnvLogLevel(params);
+        if (channel !== undefined) {
+            logLevels.setChannelLevel(channel, logLevel);
+            return;
+        }
+        if (logLevel === logLevels.getWindowLevel()) return;
         // The getter answers the new level by the time listeners run, as upstream.
-        hostEnvironment = { ...hostEnvironment, logLevel };
+        logLevels.setWindowLevel(logLevel);
         onDidChangeLogLevel.fire(logLevel);
     });
-    // Output channels follow the window level, as upstream `logService.getLevel()`.
-    const windowLogLevel: IWindowLogLevel = {
-        get level(): LogLevel {
-            return hostEnvironment.logLevel;
-        },
-        onDidChange: onDidChangeLogLevel.event,
-    };
 
     // Terminals are shared by `window` and `tasks`: a `CustomExecution` pty attaches to the task's terminal.
     const terminals = createTerminalNamespace(rpc);
@@ -275,7 +275,7 @@ export function buildVscodeNamespace(
         treeViews,
         (uri) => workspace.asRelativePath(uri),
         () => workspace.workspaceFolders,
-        windowLogLevel,
+        logLevels,
     );
     const showWithoutOpening = window.showTextDocument;
     window.showTextDocument = openBeforeShow(showWithoutOpening, (uri) => workspace.openTextDocument(uri));
@@ -324,7 +324,7 @@ export function buildVscodeNamespace(
         },
         onDidChangeShell: new EventEmitter<string>().event,
         get logLevel(): vscode.LogLevel {
-            return hostEnvironment.logLevel;
+            return logLevels.getWindowLevel();
         },
         onDidChangeLogLevel: onDidChangeLogLevel.event,
         appName: "Diode",

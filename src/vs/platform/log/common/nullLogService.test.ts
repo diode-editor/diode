@@ -37,6 +37,7 @@ describe("NULL_LOG_SERVICE", () => {
         const sub = NULL_LOG_SERVICE.onDidRegisterChannel(() => {});
 
         expect(NULL_LOG_SERVICE.getRegisteredChannels()).toEqual([]);
+        expect(NULL_LOG_SERVICE.getChannelLevels()).toEqual([]);
         expect(() => {
             sub.dispose();
         }).not.toThrow();

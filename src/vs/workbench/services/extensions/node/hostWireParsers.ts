@@ -61,6 +61,7 @@ import {
     type IWireOpenTextDocumentParams,
     type IWireOutputAppend,
     type IWireOutputChannel,
+    type IWireOutputRegisterLog,
     type IWireOutputShow,
     type IWireOutputWrite,
     type IWireProgressEnd,
@@ -699,6 +700,14 @@ export function parseWireOutputChannel(raw: unknown): IWireOutputChannel | null 
     const p = raw as Record<string, unknown>;
     if (typeof p.channel !== "string" || p.channel === "") return null;
     return { channel: p.channel };
+}
+
+export function parseWireOutputRegisterLog(raw: unknown): IWireOutputRegisterLog | null {
+    const target = parseWireOutputChannel(raw);
+    if (target === null) return null;
+    const { label } = raw as { label?: unknown };
+    if (typeof label !== "string" || label === "") return null;
+    return { channel: target.channel, label };
 }
 
 export function parseWireOutputAppend(raw: unknown): IWireOutputAppend | null {

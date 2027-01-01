@@ -2,16 +2,25 @@ import { Emitter } from "../../../base/common/event.ts";
 import type { IDisposable } from "../../../base/common/lifecycle.ts";
 
 import type { ILogger } from "./iLogger.ts";
-import type { ILogChannelDescriptor, ILoggerOptions, ILogService, ILogSink, LogEntry } from "./iLogService.ts";
+import type {
+    IChannelLogLevel,
+    ILogChannelDescriptor,
+    ILoggerOptions,
+    ILogService,
+    ILogSink,
+    LogEntry,
+} from "./iLogService.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "./logLevel.ts";
 
 const WILDCARD = "*";
 const DEFAULT_LEVEL: LogLevel = LogLevel.Trace;
+/** The rule of a channel set to the window's level: it follows the window from then on, unlike one without a rule. */
+const FOLLOWS_WINDOW = "window";
 
 /** A logger caches its channel level until `setLevel`, which bumps the version so the logger re-resolves. */
 export class LogService implements ILogService {
     private readonly sinks: ILogSink[] = [];
-    private readonly levels = new Map<string, LogLevel>();
+    private readonly levels = new Map<string, LogLevel | typeof FOLLOWS_WINDOW>();
     // A listener error is swallowed rather than sent to onUnexpectedError: in production that
     // writes to this same log, giving an "error → log → listener" recursion.
     private readonly onDidAppendEmitter = new Emitter<LogEntry>({ onListenerError: () => undefined });
@@ -21,12 +30,14 @@ export class LogService implements ILogService {
     public readonly onDidRegisterChannel = this.onDidRegisterChannelEmitter.event;
     private readonly onDidChangeWindowLevelEmitter = new Emitter<LogLevel>();
     public readonly onDidChangeWindowLevel = this.onDidChangeWindowLevelEmitter.event;
+    private readonly onDidChangeChannelLevelEmitter = new Emitter<IChannelLogLevel>();
+    public readonly onDidChangeChannelLevel = this.onDidChangeChannelLevelEmitter.event;
+    private windowLevel: LogLevel | undefined;
     private version = 0;
 
     public createLogger(channel: string, options?: ILoggerOptions): ILogger {
-        const label = options?.label;
-        if (label !== undefined && !this.channels.has(channel)) {
-            const descriptor = { id: channel, label };
+        if (options?.label !== undefined && !this.channels.has(channel)) {
+            const descriptor = { id: channel, label: options.label, isExtension: options.isExtension };
             this.channels.set(channel, descriptor);
             this.onDidRegisterChannelEmitter.fire(descriptor);
         }
@@ -39,28 +50,38 @@ export class LogService implements ILogService {
 
     public setLevel(channelOrWildcard: string, level: LogLevel): void {
         const windowLevel = this.getWindowLevel();
-        this.levels.set(channelOrWildcard, level);
         this.version++;
-        if (this.getWindowLevel() !== windowLevel) this.onDidChangeWindowLevelEmitter.fire(level);
+        if (channelOrWildcard === WILDCARD) {
+            this.windowLevel = level;
+            if (level !== windowLevel) this.onDidChangeWindowLevelEmitter.fire(level);
+            return;
+        }
+        this.levels.set(channelOrWildcard, level === windowLevel ? FOLLOWS_WINDOW : level);
+        this.onDidChangeChannelLevelEmitter.fire({ channel: channelOrWildcard, level });
     }
 
     public getWindowLevel(): LogLevel {
-        return this.levels.get(WILDCARD) ?? DEFAULT_WINDOW_LOG_LEVEL;
+        return this.windowLevel ?? DEFAULT_WINDOW_LOG_LEVEL;
+    }
+
+    public getChannelLevels(): readonly IChannelLogLevel[] {
+        return [...this.levels].flatMap(([channel, level]) => (level === FOLLOWS_WINDOW ? [] : [{ channel, level }]));
     }
 
     public getLevel(channel: string): LogLevel {
+        const rule = this.channels.get(channel)?.isExtension
+            ? (this.levels.get(channel) ?? FOLLOWS_WINDOW)
+            : this.nearestRule(channel);
+        if (rule === FOLLOWS_WINDOW) return this.getWindowLevel();
+        return rule ?? this.windowLevel ?? DEFAULT_LEVEL;
+    }
+
+    /** The rule of the channel itself, otherwise of its closest dotted parent. */
+    private nearestRule(channel: string): LogLevel | typeof FOLLOWS_WINDOW | undefined {
         const own = this.levels.get(channel);
         if (own !== undefined) return own;
-        let dot = channel.lastIndexOf(".");
-        while (dot > 0) {
-            const parent = channel.slice(0, dot);
-            const parentLevel = this.levels.get(parent);
-            if (parentLevel !== undefined) return parentLevel;
-            dot = channel.lastIndexOf(".", dot - 1);
-        }
-        const wildcard = this.levels.get(WILDCARD);
-        if (wildcard !== undefined) return wildcard;
-        return DEFAULT_LEVEL;
+        const dot = channel.lastIndexOf(".");
+        return dot === -1 ? undefined : this.nearestRule(channel.slice(0, dot));
     }
 
     public addSink(sink: ILogSink): IDisposable {

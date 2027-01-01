@@ -2,13 +2,16 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { describe, expect, it } from "vitest";
 
 import { TestApp } from "../../../TestUtils/TestApp.ts";
+import { flushMicrotasks } from "../../../TestUtils/timing.ts";
 import { createTestContainer } from "../../diode/modules/testProfile.ts";
 import { CommandRegistryDIToken } from "../../platform/commands/common/commandRegistry.ts";
 import { ILogServiceDIToken } from "../../platform/log/common/iLogServiceDIToken.ts";
 import { LogLevel } from "../../platform/log/common/logLevel.ts";
 import { LogService } from "../../platform/log/common/logService.ts";
 import { ProductIconServiceDIToken } from "../../platform/theme/common/productIconService.ts";
+import type { QuickPickItem } from "../common/quickPickItem.ts";
 
+import { QuickInputComponentDIToken } from "./parts/quickinput/quickInputComponent.ts";
 import { WorkbenchComponentDIToken } from "./workbenchComponent.ts";
 
 function createApp(logService = new LogService()) {
@@ -19,13 +22,14 @@ function createApp(logService = new LogService()) {
     const testApp = TestApp.create(workbench.view, new Size(100, 30));
     bindApp(testApp.app);
     const check = container.get(ProductIconServiceDIToken).codicon("check");
-    return { testApp, commands: container.get(CommandRegistryDIToken), logService, check };
+    return {
+        testApp,
+        commands: container.get(CommandRegistryDIToken),
+        logService,
+        check,
+        quickInput: container.get(QuickInputComponentDIToken),
+    };
 }
-
-const flush = (): Promise<void> =>
-    new Promise((r) => {
-        queueMicrotask(r);
-    });
 
 /** The picker rows from Trace down to Off, as the screen shows them. */
 function pickerRows(screen: string): string[] {
@@ -76,7 +80,7 @@ describe("Developer: Set Log Level...", () => {
         testApp.sendKey("ArrowDown");
         testApp.sendKey("ArrowDown");
         testApp.sendKey("Enter");
-        await flush();
+        await flushMicrotasks();
         expect(logService.getWindowLevel()).toBe(LogLevel.Warn);
         expect(logService.getLevel("extensions.host")).toBe(LogLevel.Warn);
         expect(changes).toEqual([LogLevel.Warn]);
@@ -95,7 +99,115 @@ describe("Developer: Set Log Level...", () => {
 
         void commands.execute("workbench.action.setLogLevel");
         testApp.sendKey("Enter");
-        await flush();
+        await flushMicrotasks();
         expect(logService.getWindowLevel()).toBe(LogLevel.Trace);
+    });
+});
+
+describe("Developer: Set Log Level... — channels", () => {
+    const DEMO = "extensions.test.demo.demo.log";
+
+    /** Extension channels registered out of order; the window's own channels are the workbench's. */
+    function createAppWithChannels() {
+        const logService = new LogService();
+        for (const [id, label] of [
+            ["extensions.test.zeta.log", "Zeta"],
+            [DEMO, "Demo"],
+        ]) {
+            logService.createLogger(id, { label, isExtension: true });
+        }
+        const app = createApp(logService);
+        const items = (): readonly QuickPickItem[] => app.quickInput.view.items;
+        const open = (): void => {
+            void app.commands.execute("workbench.action.setLogLevel");
+        };
+        const pick = async (label: string): Promise<void> => {
+            app.quickInput.view.setActiveIndex(items().findIndex((item) => item.label === label));
+            app.testApp.sendKey("Enter");
+            await flushMicrotasks();
+            app.testApp.render();
+        };
+        return { ...app, items, open, pick };
+    }
+
+    it("lists the extensions' channels, then diode's own, each by label under its separator", () => {
+        const { items, open, logService } = createAppWithChannels();
+        logService.createLogger("aaa", { label: "Aaa" });
+        logService.createLogger("nameless");
+        open();
+        expect(
+            items()
+                .slice(0, 8)
+                .map((i) => [i.label, i.separatorLabel]),
+        ).toMatchObject([
+            ["Trace", "All"],
+            ["Debug", undefined],
+            [expect.stringContaining("Info"), undefined],
+            ["Warning", undefined],
+            ["Error", undefined],
+            ["Off", undefined],
+            ["Demo", "Extension Logs"],
+            ["Zeta", undefined],
+        ]);
+        const logs = items().slice(8);
+        expect(logs[0]).toMatchObject({ label: "Aaa", separatorLabel: "Logs" });
+        expect(logs.slice(1).every((i) => i.separatorLabel === undefined)).toBe(true);
+        const labels = logs.map((i) => i.label);
+        expect(labels.length).toBeGreaterThan(2);
+        expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
+        expect(labels).not.toContain("nameless");
+        expect(labels).not.toContain("Demo");
+    });
+
+    it("without extension channels there is no Extension Logs section", () => {
+        const { commands, quickInput } = createApp();
+        void commands.execute("workbench.action.setLogLevel");
+        const separators = quickInput.view.items.flatMap((i) => i.separatorLabel ?? []);
+        expect(separators).toEqual(["All", "Logs"]);
+    });
+
+    it("a channel opens a second list on its level; the pick changes only that channel, and the first list says so", async () => {
+        const { testApp, check, quickInput, items, open, pick, logService } = createAppWithChannels();
+        open();
+        await pick("Demo");
+        expect(quickInput.view.placeholder).toBe(" Demo: Select log level");
+        expect(testApp.backend.screenToString()).toContain("Demo: Select log level");
+        expect(items().map((i) => [i.label, i.description])).toEqual([
+            ["Trace", undefined],
+            ["Debug", undefined],
+            [`${check} Info`, "Default"],
+            ["Warning", undefined],
+            ["Error", undefined],
+            ["Off", undefined],
+        ]);
+        expect(quickInput.view.selectedIndex).toBe(2);
+
+        await pick("Trace");
+        expect(logService.getLevel(DEMO)).toBe(LogLevel.Trace);
+        expect(logService.getLevel("extensions.test.zeta.log")).toBe(LogLevel.Info);
+        expect(logService.getWindowLevel()).toBe(LogLevel.Info);
+
+        open();
+        testApp.render();
+        expect(items().find((i) => i.label === "Demo")?.description).toBe("Trace");
+        expect(items().find((i) => i.label === "Zeta")?.description).toBeUndefined();
+        expect(testApp.backend.screenToString()).toMatch(/Demo\s+Trace/);
+    });
+
+    it("Escape in the second list changes nothing; All afterwards leaves the channel's level", async () => {
+        const { testApp, commands, open, pick, logService } = createAppWithChannels();
+        const cancelled = commands.execute("workbench.action.setLogLevel");
+        await pick("Demo");
+        testApp.sendKey("Escape");
+        await expect(cancelled).resolves.toBeUndefined();
+        expect(logService.getChannelLevels()).toEqual([]);
+
+        open();
+        await pick("Demo");
+        await pick("Off");
+        open();
+        await pick("Debug");
+        expect(logService.getLevel(DEMO)).toBe(LogLevel.Off);
+        expect(logService.getLevel("extensions.test.zeta.log")).toBe(LogLevel.Debug);
     });
 });

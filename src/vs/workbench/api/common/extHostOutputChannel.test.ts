@@ -29,7 +29,10 @@ function makeVscode(logLevel: LogLevel = LogLevel.Info) {
     const setWindowLevel = (level: LogLevel): void => {
         stub.fire("env.didChangeLogLevel", { logLevel: level });
     };
-    return { vscode: namespace, lines, text, setWindowLevel };
+    const setChannelLevel = (channel: string, level: LogLevel): void => {
+        stub.fire("env.didChangeLogLevel", { channel, logLevel: level });
+    };
+    return { vscode: namespace, lines, text, setWindowLevel, setChannelLevel };
 }
 
 function cyclic(): Record<string, unknown> {
@@ -211,6 +214,74 @@ describe("LogOutputChannel — the window level", () => {
     });
 });
 
+describe("LogOutputChannel — the channel's own level", () => {
+    const A = "extensions.A.log";
+
+    it("[api:LogOutputChannel.logLevel] [api:LogOutputChannel.onDidChangeLogLevel] [api:env.logLevel] only this channel changes", () => {
+        const { vscode, lines, setChannelLevel } = makeVscode();
+        const a = vscode.window.createOutputChannel("A", { log: true });
+        const b = vscode.window.createOutputChannel("B", { log: true });
+        const seen: unknown[] = [];
+        a.onDidChangeLogLevel((level) => seen.push(["a", level, a.logLevel]));
+        b.onDidChangeLogLevel((level) => seen.push(["b", level]));
+        vscode.env.onDidChangeLogLevel((level) => seen.push(["env", level]));
+
+        setChannelLevel(A, LogLevel.Trace);
+        setChannelLevel(A, LogLevel.Trace);
+        a.trace("a trace");
+        b.trace("b trace");
+
+        expect(seen).toEqual([["a", LogLevel.Trace, LogLevel.Trace]]);
+        expect(b.logLevel).toBe(LogLevel.Info);
+        expect(vscode.env.logLevel).toBe(LogLevel.Info);
+        expect(lines()).toEqual([{ level: "trace", value: "a trace" }]);
+    });
+
+    it("[api:LogOutputChannel.onDidChangeLogLevel] the window level passes it by until it is set to the window's level", () => {
+        const { vscode, setWindowLevel, setChannelLevel } = makeVscode();
+        const a = vscode.window.createOutputChannel("A", { log: true });
+        const seen: vscode.LogLevel[] = [];
+        a.onDidChangeLogLevel((level) => seen.push(level));
+
+        setChannelLevel(A, LogLevel.Error);
+        setWindowLevel(LogLevel.Debug);
+        expect(a.logLevel).toBe(LogLevel.Error);
+        setChannelLevel(A, LogLevel.Debug);
+        setWindowLevel(LogLevel.Warning);
+
+        expect(seen).toEqual([LogLevel.Error, LogLevel.Debug, LogLevel.Warning]);
+    });
+
+    it("[api:LogOutputChannel.logLevel] a level seeded at spawn is there from the first line", () => {
+        const stub = makeStubRpc();
+        const { namespace } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
+        stub.fire("env.initialize", {
+            logLevel: LogLevel.Info,
+            channelLogLevels: [{ channel: A, logLevel: LogLevel.Trace }],
+        });
+
+        const channel = namespace.window.createOutputChannel("A", { log: true });
+        channel.trace("early");
+
+        expect(channel.logLevel).toBe(LogLevel.Trace);
+        expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
+            ["output.registerLog", { channel: A, label: "A" }],
+            ["output.append", { channel: A, label: "A", level: "trace", value: "early" }],
+        ]);
+    });
+
+    it("[api:window.createOutputChannel] a log channel tells the window of itself at once, a plain one doesn't and has no own level", () => {
+        const { vscode, text, setChannelLevel } = makeVscode();
+        const plain = vscode.window.createOutputChannel("Plain") as vscode.LogOutputChannel;
+
+        setChannelLevel("extensions.plain", LogLevel.Trace);
+        plain.trace("hidden");
+
+        expect(plain.logLevel).toBe(LogLevel.Info);
+        expect(text()).toBe("");
+    });
+});
+
 describe("OutputChannel — a plain channel's text as written", () => {
     it("[api:window.createOutputChannel] append continues the line at once, appendLine ends it: no time, no level", () => {
         const { vscode, text } = makeVscode();
@@ -247,7 +318,8 @@ describe("OutputChannel — a plain channel's text as written", () => {
 
         expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
             ["output.show", { channel: "extensions.data", label: "Data", languageId: "json" }],
-            ["output.show", { channel: "extensions.trace.log", label: "Trace" }],
+            ["output.registerLog", { channel: "extensions.Trace.log", label: "Trace" }],
+            ["output.show", { channel: "extensions.Trace.log", label: "Trace" }],
         ]);
     });
 
@@ -364,6 +436,7 @@ describe("OutputChannel — clear, replace and hide as upstream", () => {
         vscode.window.createOutputChannel("X", { log: true }).replace("only");
 
         expect(calls().map(([method, params]) => [method, params.level, params.value])).toEqual([
+            ["output.registerLog", undefined, undefined],
             ["output.clear", undefined, undefined],
             ["output.append", "info", "only"],
         ]);
