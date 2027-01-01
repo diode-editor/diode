@@ -3740,8 +3740,8 @@
       "class": "ok"
     },
     "OpenDialogOptions.canSelectMany": {
-      "class": "B",
-      "note": "one item is picked: the simple file dialog has no multi-select"
+      "class": "ok",
+      "note": "as VS Code's simple file dialog: one item is picked"
     },
     "OpenDialogOptions.defaultUri": {
       "class": "ok"
@@ -3750,8 +3750,7 @@
       "class": "ok"
     },
     "OpenDialogOptions.openLabel": {
-      "class": "B",
-      "note": "not drawn: the simple file dialog has no buttons, Enter confirms"
+      "class": "ok"
     },
     "OpenDialogOptions.title": {
       "class": "ok"
@@ -4184,8 +4183,8 @@
       "class": "ok"
     },
     "SaveDialogOptions.saveLabel": {
-      "class": "B",
-      "note": "not drawn: the simple file dialog has no buttons, Enter confirms"
+      "class": "ok",
+      "note": "as VS Code's simple file dialog: not drawn, the button says OK"
     },
     "SaveDialogOptions.title": {
       "class": "ok"

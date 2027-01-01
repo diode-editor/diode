@@ -27,6 +27,8 @@ export interface QuickPickSessionState<T extends QuickPickSessionItem> {
     readonly back: boolean;
     readonly buttons: readonly QuickInputButton[];
     readonly canSelectMany: boolean;
+    /** Draws the OK button with this label; `undefined` leaves the default one to a multi-select. */
+    readonly okLabel: string | undefined;
     /** With no `matchOn*` field set, the list isn't filtered. */
     readonly matchOnLabel: boolean;
     readonly matchOnDescription: boolean;
@@ -78,6 +80,7 @@ const DEFAULT_STATE: QuickPickSessionState<never> = {
     back: false,
     buttons: [],
     canSelectMany: false,
+    okLabel: undefined,
     matchOnLabel: true,
     matchOnDescription: false,
     matchOnDetail: false,
@@ -266,6 +269,7 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         view.prompt = this.state.prompt;
         view.placeholder = this.state.placeholder ?? "";
         view.canPickMany = this.state.canSelectMany;
+        view.okLabel = this.state.okLabel;
         view.validationMessage = this.state.validationMessage ?? null;
         view.validationSeverity = this.state.validationSeverity;
         view.password = this.state.password;

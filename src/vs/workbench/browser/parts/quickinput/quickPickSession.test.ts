@@ -62,6 +62,51 @@ describe("QuickPickSession — buttons", () => {
     });
 });
 
+describe("QuickPickSession — the OK button", () => {
+    function setupOk() {
+        const { pick, component, testApp, log } = setup();
+        const field = (): string => {
+            testApp.render();
+            return testApp.backend.screenToString().split("\n")[component.view.globalPosition.y + 1];
+        };
+        const click = (): void => {
+            testApp.render();
+            const { x, y } = testApp.querySelector("#quickInput-ok")!.globalPosition;
+            simulateClick(testApp, x, y);
+        };
+        return { pick, log, field, click };
+    }
+
+    it("[api:QuickPick.canSelectMany] comes and goes with the multi-select; a click accepts the checked items", () => {
+        const { pick, log, field, click } = setupOk();
+        pick.update({ items: FRUITS });
+        pick.show();
+        expect(field()).not.toContain("OK");
+        pick.update({ canSelectMany: true, selectedItems: [FRUITS[1]] });
+        expect(field()).toContain("[ OK ]");
+
+        log.length = 0;
+        click();
+        expect(log).toEqual([["accept"]]);
+        expect(pick.getState().selectedItems).toEqual([FRUITS[1]]);
+
+        pick.update({ enabled: false });
+        click();
+        expect(log).toHaveLength(1);
+        pick.update({ enabled: true, canSelectMany: false });
+        expect(field()).not.toContain("OK");
+    });
+
+    it("takes the label of its owner, also while open", () => {
+        const { pick, field } = setupOk();
+        pick.update({ okLabel: "Import" });
+        pick.show();
+        expect(field()).toContain("[ Import ]");
+        pick.update({ okLabel: undefined });
+        expect(field()).not.toContain("[");
+    });
+});
+
 describe("QuickPickSession — Back", () => {
     it("an owner that does not listen for Back loses nothing when it is pressed", () => {
         const { pick, component, log } = setup();

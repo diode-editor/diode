@@ -14,15 +14,15 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | class | members |
 | --- | --- |
-| ok | 1622 |
+| ok | 1625 |
 | A | 3 |
-| B | 23 |
+| B | 20 |
 | C | 333 |
 | X | 234 |
 
 | mark | members |
 | --- | --- |
-| test | 384 |
+| test | 390 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1597,10 +1597,10 @@ Proposed API or a false hit: class X when real.
 | `OnTypeFormattingEditProvider.provideOnTypeFormattingEdits` | ok |  | 0 | 0 |  |
 | `OpenDialogOptions.canSelectFiles` | ok |  | 0 | 0 |  |
 | `OpenDialogOptions.canSelectFolders` | ok |  | 0 | 0 |  |
-| `OpenDialogOptions.canSelectMany` | B |  | 0 | 0 |  |
+| `OpenDialogOptions.canSelectMany` | ok | yes | 0 | 0 |  |
 | `OpenDialogOptions.defaultUri` | ok |  | 0 | 0 |  |
 | `OpenDialogOptions.filters` | ok |  | 0 | 0 |  |
-| `OpenDialogOptions.openLabel` | B |  | 0 | 0 |  |
+| `OpenDialogOptions.openLabel` | ok | yes | 0 | 0 |  |
 | `OpenDialogOptions.title` | ok |  | 0 | 0 |  |
 | `OutputChannel.append` | ok |  | 0 | 0 |  |
 | `OutputChannel.appendLine` | ok |  | 0 | 0 |  |
@@ -1680,7 +1680,7 @@ Proposed API or a false hit: class X when real.
 | `QuickInputButtons.Back` | ok | yes | 24 | 418,262,517 |  |
 | `QuickPick.activeItems` | ok |  | 0 | 0 |  |
 | `QuickPick.buttons` | ok | yes | 0 | 0 |  |
-| `QuickPick.canSelectMany` | ok |  | 0 | 0 |  |
+| `QuickPick.canSelectMany` | ok | yes | 0 | 0 |  |
 | `QuickPick.items` | ok |  | 0 | 0 |  |
 | `QuickPick.keepScrollPosition` | ok | yes | 0 | 0 |  |
 | `QuickPick.matchOnDescription` | ok |  | 0 | 0 |  |
@@ -1709,7 +1709,7 @@ Proposed API or a false hit: class X when real.
 | `QuickPickItemKind` | ok |  | 0 | 0 |  |
 | `QuickPickItemKind.Default` | ok |  | 0 | 0 |  |
 | `QuickPickItemKind.Separator` | ok |  | 51 | 512,951,567 |  |
-| `QuickPickOptions.canPickMany` | ok |  | 0 | 0 |  |
+| `QuickPickOptions.canPickMany` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.ignoreFocusOut` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.matchOnDescription` | ok | yes | 0 | 0 |  |
 | `QuickPickOptions.matchOnDetail` | ok | yes | 0 | 0 |  |
@@ -1738,7 +1738,7 @@ Proposed API or a false hit: class X when real.
 | `RunOptions.reevaluateOnRerun` | ok |  | 0 | 0 |  |
 | `SaveDialogOptions.defaultUri` | ok |  | 0 | 0 |  |
 | `SaveDialogOptions.filters` | ok |  | 0 | 0 |  |
-| `SaveDialogOptions.saveLabel` | B |  | 0 | 0 |  |
+| `SaveDialogOptions.saveLabel` | ok | yes | 0 | 0 |  |
 | `SaveDialogOptions.title` | ok |  | 0 | 0 |  |
 | `scm.createSourceControl` | C |  | 1 | 2,145,632 |  |
 | `scm.inputBox` | C |  | 0 | 0 |  |
@@ -2516,7 +2516,7 @@ Proposed API or a false hit: class X when real.
 | `window.showInformationMessage` | ok | yes | 162 | 1,100,393,114 | svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck |
 | `window.showInputBox` | ok | yes | 106 | 834,660,018 |  |
 | `window.showNotebookDocument` | X |  | 7 | 84,722,812 |  |
-| `window.showOpenDialog` | ok |  | 66 | 690,938,599 |  |
+| `window.showOpenDialog` | ok | yes | 66 | 690,938,599 |  |
 | `window.showQuickPick` | ok | yes | 116 | 906,072,485 | christian-kohler.npm-intellisense |
 | `window.showSaveDialog` | ok |  | 42 | 274,184,517 |  |
 | `window.showTextDocument` | ok | yes | 135 | 1,057,523,828 | svelte.svelte-vscode |

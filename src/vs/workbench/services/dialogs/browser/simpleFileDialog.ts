@@ -6,6 +6,7 @@ import { Uri } from "../../../../base/common/uri.ts";
 import { FileType, type IFileService } from "../../../../platform/files/common/files.ts";
 import { type IProductIconService, NERD_FONT_ICONS } from "../../../../platform/theme/common/productIconService.ts";
 import type { QuickInputService } from "../../../browser/parts/quickinput/quickInputService.ts";
+import { DEFAULT_OK_LABEL } from "../../../browser/parts/quickinput/quickPickElement.ts";
 import type {
     QuickPickSession,
     QuickPickSessionItem,
@@ -48,6 +49,7 @@ export interface IOpenDialogOptions {
 export interface ISaveDialogOptions {
     readonly title?: string;
     readonly defaultUri?: Uri;
+    /** Not drawn, as upstream: the button of a save dialog stays "OK". */
     readonly saveLabel?: string;
     readonly filters?: readonly IFileDialogFilter[];
 }
@@ -79,8 +81,8 @@ const PATH_DOES_NOT_EXIST = "The path does not exist. Use ~ to go to your home d
  * Port of upstream `SimpleFileDialog` (its terminal dialog, `files.simpleDialog.enable`).
  * Single-use: one show per instance, so state lives in fields without a reset.
  *
- * Deviations: local file system only, no "OK"/"Show Local"/"hide dot files" buttons and no
- * file-type icons. Upstream tells its own value change from user typing by the
+ * Deviations: local file system only, no "Show Local"/"hide dot files" buttons, no
+ * "Cancel" button in a question and no file-type icons. Upstream tells its own value change from user typing by the
  * `userEnteredPathSegment`/`autoCompletePathSegment` segments because its picker events arrive
  * later; ours are synchronous, so our own change is flagged for the duration of the call, and
  * `onDidChangeActive` comes only from the user. The one visible difference: input erased down to
@@ -93,6 +95,7 @@ export class SimpleFileDialog {
     private defaultUri!: Uri | undefined;
     private allowFileSelection!: boolean;
     private allowFolderSelection!: boolean;
+    private okLabel = DEFAULT_OK_LABEL;
     /** Save dialog: the path ends with a file name (upstream `requiresTrailing`). */
     private requiresTrailing = false;
     private trailing: string | undefined;
@@ -119,6 +122,7 @@ export class SimpleFileDialog {
 
     public async showOpenDialog(options: IOpenDialogOptions = {}): Promise<Uri[] | undefined> {
         this.takeCommonOptions(options);
+        this.okLabel = options.openLabel ?? DEFAULT_OK_LABEL;
         // Neither files nor folders requested means files (upstream `_convertOpenOptions`).
         this.allowFolderSelection = options.canSelectFolders === true;
         this.allowFileSelection = options.canSelectFiles === true || !this.allowFolderSelection;
@@ -224,6 +228,7 @@ export class SimpleFileDialog {
             session.update({
                 title: this.title,
                 placeholder: "Folder path",
+                okLabel: this.okLabel,
                 matchOnLabel: false,
                 ignoreFocusOut: true,
                 value: withSeparator(this.currentFolder),
@@ -419,6 +424,7 @@ export class SimpleFileDialog {
             });
             prompt.update({
                 title: message,
+                okLabel: DEFAULT_OK_LABEL,
                 value: target,
                 valueSelection: [target.length, target.length],
                 ignoreFocusOut: true,

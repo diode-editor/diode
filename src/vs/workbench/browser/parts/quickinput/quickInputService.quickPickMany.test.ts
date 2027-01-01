@@ -2,6 +2,7 @@ import { Size } from "@tuidom/core/common/geometryPromitives";
 import { BodyElement } from "@tuidom/elements/body/bodyElement";
 import { describe, expect, it } from "vitest";
 
+import { simulateClick } from "../../../../../TestUtils/simulateClick.ts";
 import { TestApp } from "../../../../../TestUtils/TestApp.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 
@@ -33,6 +34,20 @@ describe("QuickInputService.quickPickMany", () => {
         testApp.sendKey(" ");
         testApp.sendKey("Enter");
         expect(labels(await result)).toEqual(["alpha", "gamma"]);
+    });
+
+    it("[api:QuickPickOptions.canPickMany] a click on OK returns the checked items; a single pick has no OK", async () => {
+        const { service, testApp } = createService();
+        const result = service.quickPickMany({ items: FRUITS, picked: [FRUITS[1]] });
+        testApp.render();
+        const { x, y } = testApp.querySelector("#quickInput-ok")!.globalPosition;
+        expect(testApp.backend.screenToString()).toContain("[ OK ]");
+        simulateClick(testApp, x, y);
+        expect(labels(await result)).toEqual(["beta"]);
+
+        void service.quickPick({ items: FRUITS });
+        testApp.render();
+        expect(testApp.backend.screenToString()).not.toContain("[ OK ]");
     });
 
     it("the result follows the original list order, not the check order", async () => {

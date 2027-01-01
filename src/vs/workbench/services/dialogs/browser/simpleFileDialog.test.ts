@@ -1021,3 +1021,77 @@ describe("SimpleFileDialog — typing: edge cases", () => {
         expect(view()).toMatchObject({ query: "/ws/src", items: ["..", "a.ts", "b.ts"] });
     });
 });
+
+describe("SimpleFileDialog — the OK button", () => {
+    async function setupOk() {
+        const context = await setup();
+        const { testApp } = context;
+        return {
+            ...context,
+            /** The text of the button on screen. */
+            button: (): string | undefined => {
+                testApp.render();
+                return /\[ .* \]/.exec(testApp.backend.screenToString())?.[0];
+            },
+            click: (): void => {
+                testApp.render();
+                const { x, y } = testApp.querySelector("#quickInput-ok")!.globalPosition;
+                simulateClick(testApp, x, y);
+            },
+        };
+    }
+
+    it("[api:window.showOpenDialog] [api:OpenDialogOptions.openLabel] names the button; a click confirms the path", async () => {
+        const { dialog, settle, button, click, type, component, testApp } = await setupOk();
+        const result = dialog.showOpenDialog({
+            canSelectFiles: false,
+            canSelectFolders: true,
+            openLabel: "Select Folder",
+        });
+        await settle({ query: "/ws/" });
+        expect(button()).toBe("[ Select Folder ]");
+
+        type("readme.md");
+        await settle({ query: "/ws/readme.md" });
+        click();
+        await vi.waitFor(() => {
+            expect(component.view.validationMessage).toBe("Please select a folder.");
+        });
+        expect(component.isOpen()).toBe(true);
+
+        for (let i = 0; i < "readme.md".length; i++) testApp.sendKey("Backspace");
+        await settle({ query: "/ws/" });
+        click();
+        await expect(result).resolves.toEqual([Uri.file("/ws")]);
+    });
+
+    it("an open dialog without a label says OK", async () => {
+        const { dialog, settle, button } = await setupOk();
+        void dialog.showOpenDialog();
+        await settle({ query: "/ws/" });
+        expect(button()).toBe("[ OK ]");
+    });
+
+    it("[api:SaveDialogOptions.saveLabel] a save dialog says OK whatever the label, and so does its question", async () => {
+        const { dialog, settle, button, click } = await setupOk();
+        const result = dialog.showSaveDialog({ defaultUri: Uri.file("/ws/report.txt"), saveLabel: "Export" });
+        await settle({ query: "/ws/report.txt" });
+        expect(button()).toBe("[ OK ]");
+        click();
+        await settle({ title: "report.txt already exists. Are you sure you want to overwrite it?" });
+        expect(button()).toBe("[ OK ]");
+        click();
+        await expect(result).resolves.toEqual(Uri.file("/ws/report.txt"));
+    });
+
+    it("[api:OpenDialogOptions.canSelectMany] is ignored: no checkboxes, one resource comes back", async () => {
+        const { dialog, settle, testApp, click, view } = await setupOk();
+        const result = dialog.showOpenDialog({ canSelectMany: true });
+        await settle({ query: "/ws/", items: ["..", "docs", "src", "readme.md", "report.txt"] });
+        expect(view()).not.toHaveProperty("checked");
+        for (let i = 0; i < 4; i++) testApp.sendKey("ArrowDown");
+        await settle({ query: "/ws/readme.md" });
+        click();
+        await expect(result).resolves.toEqual([Uri.file("/ws/readme.md")]);
+    });
+});

@@ -22,6 +22,9 @@ import { buildItemRow, rowHeight, rowId } from "./quickPickRows.ts";
 /** ASCII rather than `•`/`●`: dots have ambiguous terminal width (East Asian Ambiguous). */
 export const MASK_CHAR = "*";
 
+/** Upstream `okLabel` when its owner sets none. */
+export const DEFAULT_OK_LABEL = "OK";
+
 /**
  * Composite: {@link QuickPickFrameElement} draws the chrome, `InputElement` the query, `ListViewElement`
  * the results. It doesn't filter: `items` arrive already filtered, with `labelMatchRanges`. Lives in Diode,
@@ -79,7 +82,18 @@ export class QuickPickElement extends TUIElement {
     /** `"item"`: onAccept only on a non-empty list; `"value"`: always onAcceptValue(getQuery()). */
     public acceptMode: QuickPickAcceptMode = "item";
     /** Enter accepts the checked set; the active row alone doesn't count as picked. */
-    public canPickMany = false;
+    public get canPickMany(): boolean {
+        return this.canPickManyValue;
+    }
+    public set canPickMany(value: boolean) {
+        this.canPickManyValue = value;
+        this.syncOkButton();
+    }
+    /** The button right of the query, same as Enter. Without a label only a multi-select has it, as upstream `ok: "default"`. */
+    public set okLabel(value: string | undefined) {
+        this.okLabelValue = value;
+        this.syncOkButton();
+    }
     /** The mask is presentation only: getQuery and validation see the real text, inspectState the mask. */
     public password = false;
     /** Read by the owner of the overlay session, not drawn. */
@@ -133,6 +147,8 @@ export class QuickPickElement extends TUIElement {
     /** By identity, not index: checks must survive a filter change. */
     private readonly checkedValue = new Set<QuickPickItem>();
     private selectedIndexValue = 0;
+    private canPickManyValue = false;
+    private okLabelValue: string | undefined = undefined;
     /** -1 while no rows are built. */
     private rowsWidth = -1;
     private structureKey = "";
@@ -191,6 +207,7 @@ export class QuickPickElement extends TUIElement {
         for (const [location, bar] of this.buttonBars) {
             bar.id = `quickInput-${location}-buttons`;
         }
+        this.queryRow.okButton.id = "quickInput-ok";
 
         this.syncStructure();
         // In the capture phase and prevented: the list moves its cursor and scrolls by default actions.
@@ -288,6 +305,7 @@ export class QuickPickElement extends TUIElement {
         // Stryker disable next-line EqualityOperator: at index 0 the extra `setActiveIndex(0)` stays on the same row
         if (this.canPickMany && this.selectedIndexValue < 0) this.setActiveIndex(0);
         this.canPickMany = false;
+        this.okLabel = undefined;
         this.checkedValue.clear();
         this.onAcceptMany = null;
         this.onAcceptEmpty = null;
@@ -421,6 +439,10 @@ export class QuickPickElement extends TUIElement {
         // Top border + header + [separator + rows] + bottom border.
         if (listRows === 0) return chrome + BORDER_THICKNESS;
         return chrome + 1 + listRows + BORDER_THICKNESS;
+    }
+
+    private syncOkButton(): void {
+        this.queryRow.setOkLabel(this.okLabelValue ?? (this.canPickManyValue ? DEFAULT_OK_LABEL : undefined));
     }
 
     private syncStructure(): void {
@@ -593,7 +615,7 @@ export class QuickPickElement extends TUIElement {
         if (this.backVisible) this.onBack?.();
     }
 
-    /** Enter, a click and `acceptSelectedQuickOpenItem` all end here. */
+    /** Enter, a click, the OK button and `acceptSelectedQuickOpenItem` all end here. */
     public accept(): void {
         if (this.acceptMode === "value") {
             // The owner validates the accepted text itself: the message on screen may be the previous text's.
@@ -628,6 +650,11 @@ export class QuickPickElement extends TUIElement {
         if (this.frame.isBackButtonAt(event.screenX - position.x, event.screenY - position.y)) {
             event.preventDefault();
             this.goBack();
+            return;
+        }
+        if (event.target === this.queryRow.okButton) {
+            event.preventDefault();
+            this.accept();
             return;
         }
         for (const bar of this.buttonBars.values()) {
