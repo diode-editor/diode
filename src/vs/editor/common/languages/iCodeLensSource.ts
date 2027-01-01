@@ -4,7 +4,7 @@ import type { IRange } from "../core/iRange.ts";
 import type { ILanguageFeatureTarget } from "../languageFeatureRegistry.ts";
 import type { ITextDocument } from "../model/iTextDocument.ts";
 
-/** upstream `languages.Command`. `tooltip` is carried, not shown: there is no mouse hover on a zone. */
+/** upstream `languages.Command`. Without an id it is a plain label: its `tooltip` still shows, a click runs nothing. */
 export interface CodeLensCommand {
     readonly id: string;
     readonly title: string;
@@ -59,7 +59,7 @@ export interface CodeLensProvider {
     readonly onDidChange?: Event<unknown>;
 }
 
-/** A clickable title inside {@link ICodeLensZone.text}, in UTF-16 offsets of that text. */
+/** The title of a command inside {@link ICodeLensZone.text}, in UTF-16 offsets of that text. */
 export interface ICodeLensAction {
     readonly start: number;
     readonly end: number;

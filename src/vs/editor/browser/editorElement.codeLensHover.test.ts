@@ -119,6 +119,22 @@ describe("EditorElement — code lens hover", () => {
         expect(editor.pointerShape).toBeNull();
     });
 
+    it("a command without an id is a plain label: no color, no hand, a click goes to the line", () => {
+        const { app, editor, viewState, gw, mouse, activeCells } = setup();
+        const clicks = vi.fn();
+        editor.onDidClickCodeLens(clicks);
+        editor.setCodeLensZones([
+            { line: 1, text: "label", actions: [{ start: 0, end: 5, command: { id: "", title: "label" } }] },
+        ]);
+        mouse("move", gw + 3, 1);
+        expect(activeCells(1)).toEqual([]);
+        expect(app.backend.pointerShape).toBe("default");
+
+        mouse("press", gw + 3, 1, "left");
+        expect(clicks).not.toHaveBeenCalled();
+        expect(viewState.selections[0].active).toEqual({ line: 1, character: 2 });
+    });
+
     it("a wheel scroll under a still pointer finds what is under it now", () => {
         const lines = Array.from({ length: 30 }, (_, i) => `l${String(i)}`).join("\n");
         const { app, editor, gw, mouse, activeCells } = setup(lines);

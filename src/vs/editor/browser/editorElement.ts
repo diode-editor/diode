@@ -229,7 +229,23 @@ function sameMarkers(a: readonly IScrollBarMarker[], b: readonly IScrollBarMarke
 interface IHoveredCodeLens {
     readonly zone: ICodeLensZone;
     readonly action: ICodeLensAction;
+    /** The row of the element. */
+    readonly y: number;
 }
+
+/**
+ * The mouse and the commands of the code lens rows. `enter` — it moved onto one; `change` — new lenses came and this
+ * command is now under the mouse that did not move; `leave` — it is off the command, or the view moved under it, or a
+ * button went down: until the next `enter` there is nothing to show.
+ */
+export type CodeLensHoverEvent =
+    | {
+          readonly type: "enter" | "change";
+          readonly command: CodeLensCommand;
+          /** The screen cell where the title starts. */
+          readonly anchor: () => Point;
+      }
+    | { readonly type: "leave" };
 
 export class EditorElement extends TUIElement implements IScrollable {
     public readonly viewState: EditorViewState;
@@ -251,6 +267,8 @@ export class EditorElement extends TUIElement implements IScrollable {
     private readonly onDidClickCodeLensEmitter = new Emitter<CodeLensCommand>();
     /** A left click on the title of a code lens. */
     public readonly onDidClickCodeLens = this.onDidClickCodeLensEmitter.event;
+    private readonly onDidHoverCodeLensEmitter = new Emitter<CodeLensHoverEvent>();
+    public readonly onDidHoverCodeLens = this.onDidHoverCodeLensEmitter.event;
     private readonly onDidDoubleClickInsertionEmitter = new Emitter<unknown>();
     /** A double click on an insertion with {@link IInlineInsertion.attachedData}, which it carries; selects no word. */
     public readonly onDidDoubleClickInsertion = this.onDidDoubleClickInsertionEmitter.event;
@@ -419,6 +437,7 @@ export class EditorElement extends TUIElement implements IScrollable {
 
     private syncCodeLensZones(): void {
         const viewState = this.viewState;
+        this.syncingCodeLensZones = true;
         this.codeLensFoldVersion = viewState.foldStateVersion;
         const visible = this.codeLensZones.filter((zone) => viewState.isLineVisible(zone.line));
         this.codeLensByAnchor = new Map(visible.map((zone) => [zone.line - 1, zone]));
@@ -438,6 +457,8 @@ export class EditorElement extends TUIElement implements IScrollable {
         }
         // The hovered command may be gone with the old zones, or another one came under the pointer.
         this.updateHoveredCodeLens();
+        this.syncingCodeLensZones = false;
+        if (this.enteredCodeLens !== null) this.fireCodeLensHover("change");
     }
 
     /** The lens zone under a row of the element; `undefined` for the rows of a document line or of another owner. */
@@ -478,8 +499,53 @@ export class EditorElement extends TUIElement implements IScrollable {
         });
     }
 
-    /** Upstream `.codelens-decoration > a:hover`: the link color and the hand, only for a lens with a command. */
+    /** The title under the pointer, a plain label's too. */
     private hoveredCodeLens: IHoveredCodeLens | null = null;
+    /** The command of the last `enter`, `null` after the mouse or the view moved it away. */
+    private enteredCodeLens: CodeLensCommand | null = null;
+    /** A scroll along the row may leave the pointer on the same title. */
+    private enteredScrollLeft = 0;
+    /** New zones move the view too, but so that the text stays under the pointer. */
+    private syncingCodeLensZones = false;
+
+    /** Upstream `.codelens-decoration > a`: the link color, the hand and the click, not for a label without an id. */
+    private get hoveredCodeLensLink(): IHoveredCodeLens | null {
+        return this.hoveredCodeLens?.action.command.id === "" ? null : this.hoveredCodeLens;
+    }
+
+    private fireCodeLensHover(type: "enter" | "change"): void {
+        const hovered = this.hoveredCodeLens;
+        if (hovered === null) {
+            this.leaveCodeLens();
+            return;
+        }
+        const { zone, action, y } = hovered;
+        this.onDidHoverCodeLensEmitter.fire({
+            type,
+            command: action.command,
+            anchor: () => {
+                // A title scrolled under the gutter starts at the first column that is seen.
+                const column = Math.max(0, this.codeLensActionColumns(zone, action).start - this.viewState.scrollLeft);
+                return new Point(this.globalPosition.x + this.gutterWidth + column, this.globalPosition.y + y);
+            },
+        });
+    }
+
+    private leaveCodeLens(): void {
+        if (this.enteredCodeLens === null) return;
+        this.enteredCodeLens = null;
+        this.onDidHoverCodeLensEmitter.fire({ type: "leave" });
+    }
+
+    /** By the command, not by the action: an edit publishes the same commands in new zones. */
+    private enterCodeLensUnderMouse(): void {
+        const command = this.hoveredCodeLens?.action.command ?? null;
+        if (command === this.enteredCodeLens) return;
+        this.leaveCodeLens();
+        this.enteredCodeLens = command;
+        this.enteredScrollLeft = this.viewState.scrollLeft;
+        if (command !== null) this.fireCodeLensHover("enter");
+    }
 
     private setHoveredCodeLens(hovered: IHoveredCodeLens | null): void {
         // Saves a repaint per mouse move: the same command paints the same. New zones bring new actions.
@@ -516,7 +582,7 @@ export class EditorElement extends TUIElement implements IScrollable {
 
     private updatePointerShape(): void {
         const onLink = this.inlineInsertionsValue.some((insertion) => this.linkHoverOf(insertion)?.ctrlKey === true);
-        this.pointerShape = this.hoveredCodeLens !== null || onLink ? "pointer" : null;
+        this.pointerShape = this.hoveredCodeLensLink !== null || onLink ? "pointer" : null;
     }
 
     /** The last cell of the pointer over the element, `null` once it left. */
@@ -535,17 +601,17 @@ export class EditorElement extends TUIElement implements IScrollable {
             return;
         }
         const action = this.codeLensActionAt(zone, pointer.x);
-        this.setHoveredCodeLens(action === undefined ? null : { zone, action });
+        this.setHoveredCodeLens(action === undefined ? null : { zone, action, y: pointer.y });
     }
 
     private clickCodeLens(zone: ICodeLensZone, localX: number): void {
         this.dragAnchor = null;
         const action = this.codeLensActionAt(zone, localX);
-        if (action !== undefined) {
+        if (action !== undefined && action.command.id !== "") {
             this.onDidClickCodeLensEmitter.fire(action.command);
             return;
         }
-        // The separator or the empty part of the row: goes to the line, which may be just below the viewport.
+        // A plain label, the separator or the empty part of the row: goes to the line, which may be just below the viewport.
         const content = this.viewState.document.getLineContent(zone.line);
         this.viewState.goToPosition(zone.line, Math.max(0, firstNonWhitespaceIndex(content)));
     }
@@ -841,6 +907,7 @@ export class EditorElement extends TUIElement implements IScrollable {
     }
 
     protected override onDidDisconnect(): void {
+        this.leaveCodeLens();
         this.widthSweep?.dispose();
         this.widthSweep = null;
     }
@@ -1077,7 +1144,15 @@ export class EditorElement extends TUIElement implements IScrollable {
             if (this.codeLensZones.length > 0 && this.codeLensFoldVersion !== this.viewState.foldStateVersion) {
                 this.syncCodeLensZones();
             }
+            const lensBefore = this.hoveredCodeLens?.action;
             this.updateHoveredCodeLens();
+            // Only if the text moved under the pointer: folds and search matches come while it rests.
+            if (
+                !this.syncingCodeLensZones &&
+                (this.hoveredCodeLens?.action !== lensBefore || this.enteredScrollLeft !== this.viewState.scrollLeft)
+            ) {
+                this.leaveCodeLens();
+            }
             if (this.hoveredInsertion !== null) this.dropMovedHoveredInsertion(this.hoveredInsertion);
             this.markDirty();
         });
@@ -1101,6 +1176,8 @@ export class EditorElement extends TUIElement implements IScrollable {
             });
         });
         this.addEventListener("mousedown", (event) => {
+            // Still entered: a move inside the same title does not bring back what the press closed.
+            if (this.enteredCodeLens !== null) this.onDidHoverCodeLensEmitter.fire({ type: "leave" });
             withCursorChangeSource("mouse", () => {
                 this.handleMouseDown(event);
             });
@@ -1129,6 +1206,7 @@ export class EditorElement extends TUIElement implements IScrollable {
             this.setFoldGutterHovered(false);
             this.pointerCell = null;
             this.setHoveredCodeLens(null);
+            this.leaveCodeLens();
             this.pressedLinkInsertion = undefined;
             this.setHoveredInsertion(null);
             this.pressedDocumentLink = null;
@@ -1306,7 +1384,7 @@ export class EditorElement extends TUIElement implements IScrollable {
                         style: StyleFlags.None,
                         scrollLeft,
                     });
-                    const hovered = this.hoveredCodeLens;
+                    const hovered = this.hoveredCodeLensLink;
                     if (hovered?.zone === lens) {
                         const { start, end } = this.codeLensActionColumns(lens, hovered.action);
                         const fg = this.styleVar("editorLink.activeForeground");
@@ -2088,6 +2166,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.setFoldGutterHovered(event.localX >= 0 && event.localX < this.gutterWidth);
         this.pointerCell = { x: event.localX, y: event.localY };
         this.updateHoveredCodeLens();
+        this.enterCodeLensUnderMouse();
         const insertion = insertionAtCell(this.viewState, this.gutterWidth, event.localX, event.localY);
         this.setActiveDocumentLink(
             event.ctrlKey && insertion?.isLink !== true ? this.documentLinkAtCell(event.localX, event.localY) : null,

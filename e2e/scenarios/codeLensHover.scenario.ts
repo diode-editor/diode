@@ -10,13 +10,15 @@ import { defineScenario, repoRoot } from "./framework.ts";
 
 // Upstream `.codelens-decoration > a:hover`: the command under the pointer takes `editorLink.activeForeground`, the
 // other one and the ` | ` between them keep the lens color. The hand pointer (OSC 22) is not in the frame;
-// editorElement.codeLensHover.test.ts checks it. `demo-code-lens` gives `2 references | Run` over each function.
+// editorElement.codeLensHover.test.ts checks it. `demo-code-lens` gives `2 references | Run` over each function; only
+// `Run` has a `Command.tooltip`, which pops up after workbench.hover.delay.
 
 const sampleDir = mkdtempSync(join(tmpdir(), "diode-code-lens-hover-"));
 const tsFile = join(sampleDir, "sample.ts");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-code-lens");
 
 const ROW = "2 references | Run";
+const TOOLTIP = "Run this test";
 
 function fgAt(frame: GridSnapshot, x: number, y: number): number {
     return frame.cells[y * frame.cols + x].fg;
@@ -24,7 +26,7 @@ function fgAt(frame: GridSnapshot, x: number, y: number): number {
 
 export default defineScenario({
     name: "code-lens-hover",
-    title: "Code lens: the command under the mouse lights up, the separator does not",
+    title: "Code lens: the command under the mouse lights up and shows its tooltip, the separator does not",
     seedUserData: userData,
     open: [sampleDir, tsFile],
     cols: 90,
@@ -55,9 +57,16 @@ export default defineScenario({
 
         await editor.sendMouse({ action: "move", button: "none", x: runX + 1, y });
         await lights(runX, refsX, "Run");
+        const tip = findTextCell(
+            await editor.waitForText((t) => t.includes(TOOLTIP), { timeoutMs: 5000 }),
+            TOOLTIP,
+        );
+        // Inside the frame, which starts at the title's column on the row under the lens.
+        if (tip?.y !== y + 2 || tip.x <= runX) throw new Error("the tooltip is not at its command");
         await editor.capture("hover over Run");
 
         await editor.sendMouse({ action: "move", button: "none", x: barX, y });
+        await editor.waitForText((t) => !t.includes(TOOLTIP), { timeoutMs: 5000 });
         const frame = await editor.captureFrame();
         if (fgAt(frame, refsX, y) !== fgAt(frame, runX, y)) throw new Error("the separator lights a command");
         await editor.capture("the separator is not a command");
