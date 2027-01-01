@@ -1,7 +1,9 @@
-import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
+import { Disposable, DisposableMap, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { CommandRegistry } from "../../../../platform/commands/common/commandRegistry.ts";
 import { CommandRegistryDIToken } from "../../../../platform/commands/common/commandRegistry.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
+import type { IStateDescriptor, IStateService } from "../../../../platform/state/common/iStateService.ts";
+import { StateServiceDIToken } from "../../../../platform/state/common/iStateService.ts";
 import {
     type IProductIconService,
     ProductIconServiceDIToken,
@@ -15,11 +17,17 @@ import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 import { EditorServiceDIToken, type IEditorService } from "../../../services/editor/common/editorService.ts";
 import {
     type ILanguageStatus,
+    type ILanguageStatusCommand,
     type LanguageStatusService,
     LanguageStatusServiceDIToken,
     type LanguageStatusSeverity,
 } from "../../../services/languageStatus/common/languageStatusService.ts";
-import type { IStatusBarEntryHandle, StatusBarService } from "../../../services/statusbar/common/statusBarService.ts";
+import type {
+    IStatusBarEntry,
+    IStatusBarEntryHandle,
+    StatusBarEntryKind,
+    StatusBarService,
+} from "../../../services/statusbar/common/statusBarService.ts";
 import { StatusBarServiceDIToken } from "../../../services/statusbar/common/statusBarService.ts";
 
 export const LanguageStatusContributionDIToken =
@@ -32,9 +40,22 @@ export const LANGUAGE_STATUS_NAME = "Editor Language Status";
 /** Upstream places it left of `status.editor.mode` (70); the EOL segment (80) stays to its left. */
 const LANGUAGE_STATUS_PRIORITY = 75;
 
-/** Upstream `LanguageStatus._severityToComboCodicon`; any busy item turns it into a spinner. */
-export function languageStatusGlyph(statuses: readonly ILanguageStatus[]): string {
-    if (statuses.some((status) => status.busy)) return "$(loading~spin)";
+/** Upstream places pinned items right of `status.editor.mode` (70). */
+const PINNED_PRIORITY = 65;
+
+/** Ids of the pinned items. Upstream's key, `StorageScope.PROFILE`. */
+export const LANGUAGE_STATUS_DEDICATED_STATE: IStateDescriptor<readonly string[]> = {
+    key: "languageStatus.dedicated",
+    scope: "global",
+    default: [],
+};
+
+/**
+ * Upstream `LanguageStatus._severityToComboCodicon`; a busy item turns it into a spinner, unless it is pinned:
+ * then its own segment spins.
+ */
+export function languageStatusGlyph(statuses: readonly ILanguageStatus[], pinned: ReadonlySet<string>): string {
+    if (statuses.some((status) => status.busy && !pinned.has(status.id))) return "$(loading~spin)";
     return SEVERITY_GLYPHS[statuses[0]?.severity ?? 0];
 }
 
@@ -44,15 +65,21 @@ const SEVERITY_GLYPHS: Readonly<Record<LanguageStatusSeverity, string>> = {
     2: "$(bracket-error)",
 };
 
+const SEVERITY_KINDS: Readonly<Record<LanguageStatusSeverity, StatusBarEntryKind | undefined>> = {
+    0: undefined,
+    1: "warning",
+    2: "error",
+};
+
 interface ILanguageStatusPick extends QuickPickItem {
     readonly status: ILanguageStatus;
 }
 
 /**
- * Upstream `LanguageStatus` (contrib/languageStatus): one combined segment for the active editor's items.
+ * Upstream `LanguageStatus` (contrib/languageStatus): one combined segment for the active editor's items,
+ * and a segment of its own for each item the user pinned.
  * Deviation: a click opens a quick pick of the items instead of the hover — the bar has no hovers and not
- * every terminal has a mouse. No pinned (dedicated) segments. Like upstream's hover, the open list follows
- * the items: one that leaves "Loading" shows its new text and command without reopening.
+ * every terminal has a mouse. Like upstream's hover, the open list follows the items: one that leaves "Loading" shows its new text and command without reopening.
  */
 export class LanguageStatusContribution extends Disposable implements IWorkbenchContribution {
     public static dependencies = [
@@ -62,9 +89,13 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
         QuickInputServiceDIToken,
         CommandRegistryDIToken,
         ProductIconServiceDIToken,
+        StateServiceDIToken,
     ] as const;
 
     private handle: IStatusBarEntryHandle | null = null;
+    /** By item id. */
+    private readonly pinnedHandles = this.register(new DisposableMap<string, IStatusBarEntryHandle>());
+    private readonly pinned: Set<string>;
     private picker: QuickPickSession<ILanguageStatusPick> | null = null;
     private languageSubscription: IDisposable | null = null;
     // Stryker disable next-line ArrayDeclaration: the constructor's `follow` overwrites it before anything reads it
@@ -77,8 +108,10 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
         private readonly quickInput: QuickInputService,
         private readonly commands: CommandRegistry,
         private readonly icons: IProductIconService,
+        private readonly state: IStateService,
     ) {
         super();
+        this.pinned = new Set(state.get(LANGUAGE_STATUS_DEDICATED_STATE));
         this.register(
             editors.onActiveEditorChanged((editor) => {
                 this.follow(editor);
@@ -92,6 +125,11 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
         this.register(
             icons.onDidChange(() => {
                 this.update();
+            }),
+        );
+        this.register(
+            statusBar.onDidChangeEntryVisibility(({ id, visible }) => {
+                if (!visible && this.pinned.has(id)) this.setPinned(id, false);
             }),
         );
         this.register({
@@ -116,6 +154,7 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
     private update(): void {
         const editor = this.editors.getActiveEditor();
         this.statuses = editor === null ? [] : this.languageStatus.getLanguageStatus(editor.uri, editor.languageId);
+        this.updatePinned();
         if (this.statuses.length === 0) {
             this.handle?.dispose();
             this.handle = null;
@@ -123,7 +162,7 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
             return;
         }
         this.refreshPicker();
-        const text = this.icons.renderCodicons(languageStatusGlyph(this.statuses));
+        const text = this.icons.renderCodicons(languageStatusGlyph(this.statuses, this.pinned));
         if (this.handle !== null) {
             this.handle.update({ text });
             return;
@@ -140,6 +179,56 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
         });
     }
 
+    private updatePinned(): void {
+        // By id: while an item is being replaced, the old and the new one are both there.
+        const shown = new Map(
+            this.statuses.filter(({ id }) => this.pinned.has(id)).map((status) => [status.id, status]),
+        );
+        for (const id of [...this.pinnedHandles.keys()]) {
+            if (!shown.has(id)) this.pinnedHandles.deleteAndDispose(id);
+        }
+        for (const [id, status] of shown) {
+            const fields = this.pinnedFields(status);
+            const handle = this.pinnedHandles.get(id);
+            if (handle === undefined) this.pinnedHandles.set(id, this.statusBar.addEntry({ id, ...fields }));
+            else handle.update(fields);
+        }
+    }
+
+    /** Upstream `LanguageStatus._asStatusbarEntry`. */
+    private pinnedFields(status: ILanguageStatus): Omit<IStatusBarEntry, "id"> {
+        const { command } = status;
+        const tooltip = command?.tooltip ?? "";
+        const text = [status.label, status.busy ? "$(loading~spin)" : ""].filter((part) => part !== "").join("  ");
+        return {
+            name: `${status.name} (Language Status)`,
+            text: this.icons.renderCodicons(text),
+            alignment: "right",
+            priority: PINNED_PRIORITY,
+            kind: SEVERITY_KINDS[status.severity],
+            tooltip: tooltip === "" ? { value: status.detail, isTrusted: true, supportThemeIcons: true } : tooltip,
+            onClick:
+                command === undefined
+                    ? undefined
+                    : () => {
+                          this.run(command);
+                      },
+        };
+    }
+
+    private setPinned(id: string, pinned: boolean): void {
+        if (pinned) {
+            this.pinned.add(id);
+            // Hidden from the bar's menu earlier: pinning asks to see it again.
+            this.statusBar.setHidden(id, false);
+        } else {
+            this.pinned.delete(id);
+        }
+        this.update();
+        if (this.pinned.size === 0) this.state.remove(LANGUAGE_STATUS_DEDICATED_STATE);
+        else this.state.store(LANGUAGE_STATUS_DEDICATED_STATE, [...this.pinned]);
+    }
+
     private showPicker(): void {
         this.picker?.dispose();
         const picker = this.quickInput.createQuickPick<ILanguageStatusPick>({
@@ -147,12 +236,16 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
             onDidChangeActive: () => undefined,
             onDidChangeSelection: () => undefined,
             onDidAccept: () => {
-                const picked = picker.getState().selectedItems[0];
+                const picked = picker.getState().selectedItems.at(0);
                 // Deferred close: the rest of this Enter must not reach the editor that regains focus.
                 queueMicrotask(() => {
                     picker.dispose();
-                    this.run(picked);
+                    this.run(picked?.status.command);
                 });
+            },
+            onDidTriggerItemButton: ({ item }) => {
+                const { id } = item.status;
+                this.setPinned(id, !this.pinned.has(id));
             },
             // A hidden session draws nothing and takes `update` into its state only; the next open replaces it.
             onDidHide: () => undefined,
@@ -178,8 +271,7 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
         return this.statuses.map((status) => this.toPick(status));
     }
 
-    private run(picked: ILanguageStatusPick | undefined): void {
-        const command = picked?.status.command;
+    private run(command: ILanguageStatusCommand | undefined): void {
         if (command === undefined) return;
         const { id, arguments: args } = command;
         try {
@@ -193,12 +285,20 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
     private toPick(status: ILanguageStatus): ILanguageStatusPick {
         const render = (text: string): string => this.icons.renderCodicons(text);
         const { command } = status;
+        const pinned = this.pinned.has(status.id);
         return {
             status,
             label: render(status.label),
             // An empty description is not drawn at all, so it needs no guard.
             description: render(status.detail),
             ...(command === undefined ? {} : { hint: render(command.title) }),
+            buttons: [
+                {
+                    id: 0,
+                    label: this.icons.codicon(pinned ? "pinned" : "pin"),
+                    tooltip: pinned ? "Remove from Status Bar" : "Add to Status Bar",
+                },
+            ],
         };
     }
 }

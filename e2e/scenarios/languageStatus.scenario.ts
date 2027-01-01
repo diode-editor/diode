@@ -8,6 +8,7 @@ import { defineScenario, repoRoot } from "./framework.ts";
 const sampleFile = resolve(repoRoot, "e2e", "fixtures", "language-status.txt");
 const userData = resolve(repoRoot, "e2e", "fixtures", "user-data-with-language-status-demo");
 const SEGMENT = "#statusBarItem-status-languageStatus";
+const PINNED = "#statusBarItem-test-language-status-demo-lint";
 
 async function runCommand(editor: ScenarioDriver, title: string): Promise<void> {
     await editor.sendKey("F1");
@@ -18,7 +19,7 @@ async function runCommand(editor: ScenarioDriver, title: string): Promise<void> 
 
 export default defineScenario({
     name: "language-status",
-    title: "Language Status: the segment left of the language, its items in a quick pick",
+    title: "Language Status: the segment left of the language, its items in a quick pick, a pinned item",
     seedUserData: userData,
     open: [sampleFile],
     cols: 120,
@@ -46,6 +47,15 @@ export default defineScenario({
         await editor.clickNode(SEGMENT);
         await editor.waitForText((t) => t.includes("config is broken"), { timeoutMs: 5000 });
         await editor.capture("error-first");
+
+        // Border, query, separator, then the active row with its pin, three columns wide, at the right border.
+        const { box } = await editor.waitForNode("#quickInput");
+        const pin = { x: box.x + box.width - 3, y: box.y + 3 };
+        await editor.click(pin.x, pin.y);
+        await editor.waitForNode(PINNED);
+        await editor.capture("pinned");
+        await editor.click(pin.x, pin.y);
+        await editor.waitForText((t) => t.trimEnd().split("\n").at(-1)?.includes("Demo Lint") === false);
         await editor.sendKey("Escape");
     },
 });

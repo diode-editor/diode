@@ -10,13 +10,14 @@ export type LanguageStatusSeverity = 0 | 1 | 2;
 export interface ILanguageStatusCommand {
     readonly id: string;
     readonly title: string;
+    readonly tooltip: string | undefined;
     readonly arguments: readonly unknown[];
 }
 
 /** Upstream `ILanguageStatus` without `accessibilityInfo`. */
 export interface ILanguageStatus {
     readonly id: string;
-    readonly name: string | undefined;
+    readonly name: string;
     readonly selector: LanguageSelector;
     readonly severity: LanguageStatusSeverity;
     /** With `$(name)` icon markup. */

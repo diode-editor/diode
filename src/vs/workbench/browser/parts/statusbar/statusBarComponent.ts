@@ -148,8 +148,8 @@ export class StatusBarComponent extends Component {
 
     /**
      * An equal text is skipped (as the style setter skips equal values), otherwise every cursor
-     * move would mark the label dirty. The id follows the entry, not the pool index; dots are replaced
-     * with dashes because inspector/e2e selectors don't support them (same as `ViewsService`).
+     * move would mark the label dirty. The id follows the entry, not the pool index; dots and slashes are
+     * replaced with dashes: inspector and e2e selectors don't support them.
      */
     private syncLabel(label: StatusBarItemLabel, entry: IStatusBarEntry): void {
         label.setEntryText(entry.text);
@@ -159,7 +159,7 @@ export class StatusBarComponent extends Component {
             entry.kind !== undefined
                 ? KIND_STYLES[entry.kind][clickable ? "clickable" : "inert"]
                 : { ...(clickable ? CLICKABLE_STYLE : INERT_STYLE), fg: entry.color };
-        label.id = `statusBarItem-${entry.id.replaceAll(".", "-")}`;
+        label.id = `statusBarItem-${entry.id.replaceAll(/[./]/gu, "-")}`;
     }
 
     /**

@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 394 |
+| test | 399 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1329,7 +1329,7 @@ Proposed API or a false hit: class X when real.
 | `LanguageModelToolTokenizationOptions.countTokens` | C |  | 0 | 0 |  |
 | `LanguageModelToolTokenizationOptions.tokenBudget` | C |  | 0 | 0 |  |
 | `languages.createDiagnosticCollection` | ok | yes | 96 | 772,872,101 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck, vscjava.vscode-maven |
-| `languages.createLanguageStatusItem` | ok |  | 23 | 255,647,437 |  |
+| `languages.createLanguageStatusItem` | ok | yes | 23 | 255,647,437 |  |
 | `languages.getDiagnostics` | ok | yes | 22 | 225,164,525 |  |
 | `languages.getLanguages` | ok | yes | 2 | 13,889,100 |  |
 | `languages.match` | ok |  | 80 | 581,690,809 | Angular.ng-template, biomejs.biome, bradlc.vscode-tailwindcss, llvm-vs-code-extensions.vscode-clangd, redhat.vscode-yaml, svelte.svelte-vscode, tamasfe.even-better-toml, timonwong.shellcheck |
@@ -1369,14 +1369,14 @@ Proposed API or a false hit: class X when real.
 | `languages.setLanguageConfiguration` | ok | yes | 22 | 150,628,859 | svelte.svelte-vscode, yzhang.markdown-all-in-one |
 | `languages.setTextDocumentLanguage` | ok | yes | 15 | 141,165,218 |  |
 | `LanguageStatusItem.accessibilityInformation` | B |  | 0 | 0 |  |
-| `LanguageStatusItem.busy` | ok |  | 0 | 0 |  |
-| `LanguageStatusItem.command` | ok |  | 0 | 0 |  |
+| `LanguageStatusItem.busy` | ok | yes | 0 | 0 |  |
+| `LanguageStatusItem.command` | ok | yes | 0 | 0 |  |
 | `LanguageStatusItem.detail` | ok |  | 0 | 0 |  |
 | `LanguageStatusItem.dispose` | ok |  | 0 | 0 |  |
 | `LanguageStatusItem.id` | ok |  | 0 | 0 |  |
-| `LanguageStatusItem.name` | ok |  | 0 | 0 |  |
+| `LanguageStatusItem.name` | ok | yes | 0 | 0 |  |
 | `LanguageStatusItem.selector` | ok |  | 0 | 0 |  |
-| `LanguageStatusItem.severity` | ok |  | 0 | 0 |  |
+| `LanguageStatusItem.severity` | ok | yes | 0 | 0 |  |
 | `LanguageStatusItem.text` | ok |  | 0 | 0 |  |
 | `LanguageStatusSeverity` | ok |  | 0 | 0 |  |
 | `LanguageStatusSeverity.Error` | ok |  | 14 | 121,228,149 |  |
