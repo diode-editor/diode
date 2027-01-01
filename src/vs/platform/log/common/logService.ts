@@ -37,8 +37,7 @@ export class LogService implements ILogService {
 
     public createLogger(channel: string, options?: ILoggerOptions): ILogger {
         if (options?.label !== undefined && !this.channels.has(channel)) {
-            const { label, isExtension } = options;
-            const descriptor = { id: channel, label, ...(isExtension === true ? { isExtension } : {}) };
+            const descriptor = { id: channel, label: options.label, isExtension: options.isExtension };
             this.channels.set(channel, descriptor);
             this.onDidRegisterChannelEmitter.fire(descriptor);
         }
