@@ -49,6 +49,7 @@ describe("treeViewWireParsers", () => {
                 showCollapseAll: true,
                 canSelectMany: true,
                 manageCheckboxStateManually: true,
+                hasResolve: true,
                 extensionId: "p.e",
             }),
         ).toEqual({
@@ -56,6 +57,7 @@ describe("treeViewWireParsers", () => {
             showCollapseAll: true,
             canSelectMany: true,
             manageCheckboxStateManually: true,
+            hasResolve: true,
             extensionId: "p.e",
         });
         expect(
@@ -70,6 +72,7 @@ describe("treeViewWireParsers", () => {
             showCollapseAll: false,
             canSelectMany: false,
             manageCheckboxStateManually: false,
+            hasResolve: false,
         });
         expect(parseWireTreeViewRegistration({ viewId: "" })).toBeNull();
         expect(parseWireTreeViewRegistration(null)).toBeNull();

@@ -264,6 +264,8 @@
   списка вкладок терминала); юнит-job того же прогона зелёный.
   Снова в юнит-job (run 51992962066, PR #1557), и автоповтор его не спас: `writeWorkspace` на втором заходе падает
   с `EEXIST` на `symlink` `node_modules`, каталог теста один на файл. Пока это не починено, `retry` здесь не работает.
+  И ещё раз в initial test run Stryker'а (run 53085116219, PR #1602, дифф — `resolveTreeItem` деревьев расширений),
+  юнит-job зелёный.
 - [ ] `e2e/bench/xlargeBudget.bench.ts`: `undoInsert` median 16 > 16 на ubuntu, ровно на границе бюджета (run
   42745526700, PR #1119, дифф — тест и доки `onDidChangeWorkspaceFolders`). Бенч, не юнит — в `test-flakes.json` не стоит.
 - [ ] `e2e/bench/hugeBudget.bench.ts`: `log500m index`, walk median 730 > 700 (замеры 682 и 777) на ubuntu (run

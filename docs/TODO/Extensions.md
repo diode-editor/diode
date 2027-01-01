@@ -127,8 +127,8 @@
 - [ ] Контекстное меню пункта переключателя («Move To», «Reset Location» — у эталона на иконке
   activity bar); сейчас — в «⋯» заголовка.
 - [x] TreeView-API поверх RPC (`registerTreeDataProvider`/`createTreeView`, pull по handles как
-  `extHostTreeViews` эталона, рендер в `TreeViewElement`) — #822. `TreeItem.tooltip` — #1535, путь у строки с
-  `resourceUri` — #1542. Хвосты: drag and drop, `resolveTreeItem`.
+  `extHostTreeViews` эталона, рендер в `TreeViewElement`) — #822. `TreeItem.tooltip` — #1535,
+  `resolveTreeItem` — #1541, путь у строки с `resourceUri` — #1542. Хвосты: drag and drop.
 - [x] Меню пункта дерева расширения (`view/item/context`, inline-глифы, аргумент — объект провайдера,
   мультивыбор) — #824. Хвост: `$focusedTreeItem` (`TreeViewPaneHandleArg`) для команд `view/title`.
 

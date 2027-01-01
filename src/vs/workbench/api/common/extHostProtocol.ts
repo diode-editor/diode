@@ -109,6 +109,7 @@ import type {
     IWireTestStateInRun,
 } from "./testingWireTypes.ts";
 import type {
+    IWireResolvedTreeItem,
     IWireTreeItem,
     IWireTreeViewBadge,
     IWireTreeViewCheckboxes,
@@ -484,6 +485,8 @@ export interface IHostToSubprocess {
         readonly "treeView.getChildren": readonly [IWireTreeViewGetChildren, IWireTreeItem[]];
         /** Runs the row's `TreeItem.command` there, with its arguments; rejects with the command's error. */
         readonly "treeView.executeCommand": readonly [IWireTreeViewItemRef, null];
+        /** Upstream `$resolve`; rejects with the failure of the provider's `resolveTreeItem`. */
+        readonly "treeView.resolve": readonly [IWireTreeViewItemRef, IWireResolvedTreeItem];
 
         /** Upstream `$expandTest`; responds after the diff of what the `resolveHandler` calls added. */
         readonly "testing.expandTest": readonly [IWireExpandTest, null];

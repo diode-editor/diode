@@ -998,7 +998,17 @@
   секции её закрывают; после refresh строка наводится заново следующим движением мыши. `badge`: субпроцесс шлёт `treeView.setBadge {value}` только
   при новом числе (`0` — снят, `tooltip` остаётся у него), рисует его контейнер вида
   ([Views.md](workbench/Views.md#счётчик-контейнера)); drag and
-  drop, `resolveTreeItem`, `activeItem` не поддержаны. `TreeItemLabel.highlights` едут по проводу как есть
+  drop, `activeItem` не поддержаны.
+  **`resolveTreeItem`** (#1541): что он есть, хост узнаёт из `treeView.register {hasResolve}`; строка без `tooltip`
+  после `workbench.hover.delay` (с токеном: ушла мышь — отмена) и строка без `command` перед открытием спрашивают
+  `treeView.resolve {handle}` → `{tooltip?, command?}`, хост дописывает недостающие поля (`ResolvableTreeItem`
+  эталона, `ExtensionTreeView.resolve`), дальше команда идёт обычным `treeView.executeCommand`. Все строки
+  `openable` (`ITreeItem` движка): щелчок открывает и строку с детьми, без команды открытие ничего не делает. «Один раз на строку»
+  помнит субпроцесс (`ExtHostTreeView.resolve`) до refresh строки; команду из `getTreeItem` он держит отдельно,
+  потому что `resolveTreeItem` пишет в тот же объект. Отменённый запрос и отказ не запоминаются; отказ отклоняет
+  запрос, и строку в Output → Extensions пишет хост (`console.error` субпроцесса попадает в свой канал stderr).
+  Отступления: пока ответа нет, нет и подсказки (у эталона «Loading...»); нет `tooltip` в ответе — путь `resourceUri`,
+  а без него подсказки нет (эталон показывает подпись). `TreeItemLabel.highlights` едут по проводу как есть
   (`IWireTreeItem.labelHighlights`), нормализует их под подпись `extensionTreeView.ts` (как `treeView.ts`
   эталона), рисует `ITreeItem.labelHighlights` движка фоном `list.filterMatchBackground`.
 - **Сток диагностик (LSP):** `languages.createDiagnosticCollection` (наивная: хранит оригинальные

@@ -1,7 +1,7 @@
 {
     "name": "tree-tooltip",
     "displayName": "Tree Tooltip",
-    "description": "E2E demo extension: a tree with a string tooltip and a markdown one with an icon and a link.",
+    "description": "E2E demo extension: a tree with a string tooltip, a markdown one with an icon and a link, and one resolved on hover.",
     "version": "0.0.1",
     "publisher": "test",
     "main": "./extension.js",

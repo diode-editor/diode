@@ -5,6 +5,7 @@ import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerEl
 import type { ITreeDataProvider, ITreeItem, ITreeLabelHighlight } from "@tuidom/elements/tree/iTreeDataProvider";
 import { type TreeIndentGuides, TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
+import { CancellationTokenNone, type ICancellationToken } from "../../../base/common/cancellation.ts";
 import { Emitter, type Event } from "../../../base/common/event.ts";
 import { DisposableStore, type IDisposable } from "../../../base/common/lifecycle.ts";
 import {
@@ -25,9 +26,10 @@ import {
 import { ViewMessageElement } from "../../browser/parts/views/viewMessageElement.ts";
 import { type ITreeRowHoverService, TreeRowHover } from "../../browser/treeRowHover.ts";
 import type { IShownDecoration } from "../../services/decorations/common/decorationSettings.ts";
-import type { ManagedHoverContent } from "../../services/hover/browser/managedHoverService.ts";
+import type { IManagedHoverTarget, ManagedHoverContent } from "../../services/hover/browser/managedHoverService.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type {
+    IWireResolvedTreeItem,
     IWireTreeItem,
     IWireTreeItemHandleArg,
     IWireTreeViewRegistration,
@@ -167,7 +169,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         this.view.id = `extensionTreeView-${viewId.replaceAll(".", "-")}`;
 
         this.tree.onActivate = (node) => {
-            this.runCommand(node);
+            void this.runCommand(node);
         };
         this.tree.onExpandedChanged = (node, isExpanded) => {
             if (isExpanded) this.expanded.set(node.handle, node);
@@ -190,7 +192,12 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
                 node.handle,
             );
         };
-        this.rowHover = new TreeRowHover(this.tree, host.hover, ({ item }) => rowHover(item, host));
+        this.rowHover = new TreeRowHover(
+            this.tree,
+            host.hover,
+            ({ item }) => rowHover(item, host),
+            (node) => this.resolverOf(node),
+        );
         // The glyphs are baked into the rows: they are rebuilt, the subprocess is not asked.
         const redraw = (): void => {
             this.tree.rerender();
@@ -456,7 +463,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         try {
             items = await source.getChildren(parent?.handle);
         } catch (err: unknown) {
-            this.host.logger?.error(`tree view "${this.viewId}": ${err instanceof Error ? err.message : String(err)}`);
+            this.logError(err);
             this.failed.add(key);
             return [...(this.lastChildren.get(key) ?? NO_CHILDREN)];
         }
@@ -518,11 +525,53 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         return node;
     }
 
-    private runCommand(node: IExtensionTreeNode): void {
-        if (node.item.command === undefined) return;
-        this.source.executeCommand(node.handle).catch((err: unknown) => {
+    /** Upstream `resolveCommand`: a row that came without a command may get one from `resolveTreeItem`. */
+    private async runCommand(node: IExtensionTreeNode): Promise<void> {
+        const command = node.item.command ?? (await this.resolve(node, CancellationTokenNone)).command;
+        if (command === undefined) return;
+        try {
+            await this.source.executeCommand(node.handle);
+        } catch (err: unknown) {
             this.host.notifyError(err instanceof Error ? err.message : String(err));
-        });
+        }
+    }
+
+    /** Upstream `ResolvableTreeItem`: the fields the row came without. A failure is an Output line and no fields. */
+    private async resolve(node: IExtensionTreeNode, token: ICancellationToken): Promise<IWireResolvedTreeItem> {
+        const { item } = node;
+        try {
+            const resolved = (await this.source.resolve?.(node.handle, token)) ?? {};
+            // A row refreshed meanwhile is to be resolved anew.
+            if (!token.isCancellationRequested && node.item === item) {
+                node.item = {
+                    ...item,
+                    tooltip: item.tooltip ?? resolved.tooltip,
+                    command: item.command ?? resolved.command,
+                };
+            }
+            return resolved;
+        } catch (err: unknown) {
+            // A provider that gives up on a cancelled request usually throws.
+            if (!token.isCancellationRequested) this.logError(err);
+            return {};
+        }
+    }
+
+    /**
+     * Upstream `getHover` with `hasResolve`: a row without a tooltip asks for it. None in the answer is the path of
+     * the row's resource; deviation: no popup for a row without one (upstream shows the label).
+     */
+    private resolverOf(node: IExtensionTreeNode): IManagedHoverTarget["resolve"] {
+        if (this.source.resolve === undefined || node.item.tooltip !== undefined) return undefined;
+        return async (token) => {
+            const { tooltip } = await this.resolve(node, token);
+            if (tooltip === undefined && node.item.resourceUri === undefined) return undefined;
+            return rowHover({ ...node.item, tooltip }, this.host);
+        };
+    }
+
+    private logError(err: unknown): void {
+        this.host.logger?.error(`tree view "${this.viewId}": ${err instanceof Error ? err.message : String(err)}`);
     }
 
     /** A resource a row was drawn with is affected by the change. */
@@ -541,6 +590,8 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             label: item.label,
             labelHighlights: item.labelHighlights && visibleHighlights(item.label, item.labelHighlights),
             collapsible: item.collapsibleState !== 0,
+            // As upstream: every row is opened, one that turns out to have no command does nothing.
+            openable: true,
             checked: item.checked,
             icon: icon?.glyph,
             iconColor: icon?.color,

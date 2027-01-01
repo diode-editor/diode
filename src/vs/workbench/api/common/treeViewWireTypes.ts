@@ -38,8 +38,9 @@ export interface IWireTreeItem {
     /** `uri.toString()`. */
     readonly resourceUri?: string;
     /**
-     * `TreeItem.tooltip`, `""` included (upstream's "no hover"); absent, the host shows the label. A markdown label
-     * (proposed upstream) is its own tooltip: `label` carries only its text.
+     * `TreeItem.tooltip`, `""` included (upstream's "no hover"); absent, the host shows the label, or asks for it when
+     * the view {@link IWireTreeViewRegistration.hasResolve}. A markdown label (proposed upstream) is its own tooltip
+     * in a view that has no resolve: `label` carries only its text.
      */
     readonly tooltip?: string | IWireMarkdownString;
     readonly contextValue?: string;
@@ -49,6 +50,9 @@ export interface IWireTreeItem {
     readonly command?: { readonly id: string; readonly title: string };
 }
 
+/** Upstream's "resolvable elements. Currently only tooltip and command". */
+export type IWireResolvedTreeItem = Pick<IWireTreeItem, "tooltip" | "command">;
+
 /** Upstream `$registerTreeViewDataProvider` options; drag and drop is not supported. */
 export interface IWireTreeViewRegistration {
     readonly viewId: string;
@@ -56,6 +60,11 @@ export interface IWireTreeViewRegistration {
     readonly canSelectMany: boolean;
     /** The extension keeps parents and children in step itself: a toggle changes one row only. */
     readonly manageCheckboxStateManually: boolean;
+    /**
+     * Upstream `$hasResolve`: the provider has a `resolveTreeItem`, so a row without a tooltip or a command asks for
+     * them (`treeView.resolve`).
+     */
+    readonly hasResolve?: boolean;
     /** Who registered: the host names it in an Output line about a view that is not contributed. */
     readonly extensionId?: string;
 }

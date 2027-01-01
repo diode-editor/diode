@@ -26,6 +26,8 @@ export class TreeRowHover<T> {
         tree: TreeViewElement<T>,
         private readonly service: ITreeRowHoverService | undefined,
         private readonly contentOf: (row: T) => ManagedHoverContent,
+        /** For a row whose content is to be asked for first: then the answer is shown, not `contentOf`. */
+        private readonly resolverOf?: (row: T) => IManagedHoverTarget["resolve"],
     ) {
         // Runs before `onHover`: the tree looks for the row in the event's default action.
         tree.addEventListener("mousemove", (event) => {
@@ -64,12 +66,17 @@ export class TreeRowHover<T> {
             return;
         }
         const { contentOf } = this;
-        this.target = {
-            get content() {
-                return contentOf(row);
-            },
-            anchor: () => this.mouse,
-        };
+        const anchor = (): Point => this.mouse;
+        const resolve = this.resolverOf?.(row);
+        this.target =
+            resolve === undefined
+                ? {
+                      get content() {
+                          return contentOf(row);
+                      },
+                      anchor,
+                  }
+                : { content: undefined, resolve, anchor };
         this.service?.enter(this.target);
     }
 }

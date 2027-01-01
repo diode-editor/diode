@@ -103,6 +103,7 @@ describe("ExtensionHost — extension tree views over the wire", () => {
             showCollapseAll: true,
             canSelectMany: false,
             manageCheckboxStateManually: false,
+            hasResolve: false,
             extensionId: "test.tree",
         });
     });

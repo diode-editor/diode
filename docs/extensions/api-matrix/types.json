@@ -6067,8 +6067,8 @@
       "class": "ok"
     },
     "TreeDataProvider.resolveTreeItem": {
-      "class": "B",
-      "note": "never called"
+      "class": "ok",
+      "note": "on hover for a row without a `tooltip`, on opening for one without a `command`; no tooltip in the answer — the path of the row's `resourceUri`, without one no popup (upstream shows the label)"
     },
     "TreeDragAndDropController.dragMimeTypes": {
       "class": "C",
