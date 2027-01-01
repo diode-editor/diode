@@ -6,6 +6,7 @@ import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerEl
 import type { ITreeDataProvider, ITreeItem, ITreeLabelHighlight } from "@tuidom/elements/tree/iTreeDataProvider";
 import { type TreeIndentGuides, TreeViewElement } from "@tuidom/elements/tree/treeViewElement";
 
+import { CancellationTokenNone, type ICancellationToken } from "../../../base/common/cancellation.ts";
 import { Emitter, type Event } from "../../../base/common/event.ts";
 import { DisposableStore, type IDisposable } from "../../../base/common/lifecycle.ts";
 import {
@@ -32,6 +33,7 @@ import type {
 } from "../../services/hover/browser/managedHoverService.ts";
 import type { IExtensionTreeDataSource } from "../common/iExtensionTreeViewsSink.ts";
 import type {
+    IWireResolvedTreeItem,
     IWireTreeItem,
     IWireTreeItemHandleArg,
     IWireTreeViewRegistration,
@@ -175,7 +177,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         this.view.id = `extensionTreeView-${viewId.replaceAll(".", "-")}`;
 
         this.tree.onActivate = (node) => {
-            this.runCommand(node);
+            void this.runCommand(node);
         };
         this.tree.onExpandedChanged = (node, isExpanded) => {
             if (isExpanded) this.expanded.set(node.handle, node);
@@ -472,7 +474,7 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         try {
             items = await source.getChildren(parent?.handle);
         } catch (err: unknown) {
-            this.host.logger?.error(`tree view "${this.viewId}": ${err instanceof Error ? err.message : String(err)}`);
+            this.logError(err);
             this.failed.add(key);
             return [...(this.lastChildren.get(key) ?? NO_CHILDREN)];
         }
@@ -534,11 +536,36 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
         return node;
     }
 
-    private runCommand(node: IExtensionTreeNode): void {
-        if (node.item.command === undefined) return;
-        this.source.executeCommand(node.handle).catch((err: unknown) => {
+    /** Upstream `resolveCommand`: a row that came without a command may get one from `resolveTreeItem`. */
+    private async runCommand(node: IExtensionTreeNode): Promise<void> {
+        const command = node.item.command ?? (await this.resolve(node, CancellationTokenNone)).command;
+        if (command === undefined) return;
+        try {
+            await this.source.executeCommand(node.handle);
+        } catch (err: unknown) {
             this.host.notifyError(err instanceof Error ? err.message : String(err));
-        });
+        }
+    }
+
+    /** Upstream `ResolvableTreeItem`: the fields the row came without. A failure is an Output line and no fields. */
+    private async resolve(node: IExtensionTreeNode, token: ICancellationToken): Promise<IWireResolvedTreeItem> {
+        const { item } = node;
+        try {
+            const resolved = (await this.source.resolve?.(node.handle, token)) ?? {};
+            // A row refreshed meanwhile is to be resolved anew.
+            if (!token.isCancellationRequested && node.item === item) {
+                node.item = {
+                    ...item,
+                    tooltip: item.tooltip ?? resolved.tooltip,
+                    command: item.command ?? resolved.command,
+                };
+            }
+            return resolved;
+        } catch (err: unknown) {
+            // A provider that gives up on a cancelled request usually throws.
+            if (!token.isCancellationRequested) this.logError(err);
+            return {};
+        }
     }
 
     private hoverRow(node: IExtensionTreeNode | null): void {
@@ -548,8 +575,20 @@ export class ExtensionTreeView implements IWelcomeTree, IDisposable {
             this.host.hover?.leave(this.hovered);
             return;
         }
-        this.hovered = { content: rowHover(node.item), anchor: () => this.mouse };
+        const anchor = (): Point => this.mouse;
+        this.hovered =
+            this.source.resolve === undefined || node.item.tooltip !== undefined
+                ? { content: rowHover(node.item), anchor }
+                : {
+                      content: undefined,
+                      resolve: async (token) => (await this.resolve(node, token)).tooltip,
+                      anchor,
+                  };
         this.host.hover?.enter(this.hovered);
+    }
+
+    private logError(err: unknown): void {
+        this.host.logger?.error(`tree view "${this.viewId}": ${err instanceof Error ? err.message : String(err)}`);
     }
 
     private hideHover(): void {

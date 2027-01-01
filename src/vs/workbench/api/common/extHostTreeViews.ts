@@ -1,8 +1,11 @@
 import type * as vscode from "vscode";
 
+import { CancellationTokenNone, type ICancellationToken } from "../../../base/common/cancellation.ts";
+
 import type { SubprocessRpc } from "./extHostProtocol.ts";
 import { tooltipField } from "./extHostTypeConverters.ts";
 import type {
+    IWireResolvedTreeItem,
     IWireTreeItem,
     IWireTreeItemCheckboxUpdate,
     IWireTreeItemHandleArg,
@@ -10,6 +13,7 @@ import type {
     WireLabelHighlight,
     WireTreeItemCollapsibleState,
 } from "./treeViewWireTypes.ts";
+import { callWithVscodeToken } from "./vscodeCancellation.ts";
 import type { ExtensionOwner } from "./vscodeHostContext.ts";
 import {
     DisposableImpl,
@@ -27,9 +31,8 @@ import { isNumberPair } from "./wireTypes.ts";
  * upstream (`Event.debounce(…, 200, leading)`): the first change goes at once, the ones that follow
  * within the window go together.
  *
- * Deviations: no drag and drop, `resolveTreeItem` and `activeItem`; `title` reads
- * `undefined` until the extension sets it (upstream starts from the contributed view name, which
- * the host shows anyway).
+ * Deviations: no drag and drop and `activeItem`; `title` reads `undefined` until the extension sets it
+ * (upstream starts from the contributed view name, which the host shows anyway).
  */
 
 /** `TreeView.reveal` options (an inline type in `vscode.d.ts`). */
@@ -58,10 +61,17 @@ export interface IExtHostTreeViewsOptions {
     readonly refreshDelayMs?: number;
 }
 
+/** The command as the extension gave it: its arguments stay here. */
+type IResolvedFields = Pick<IWireResolvedTreeItem, "tooltip"> & Pick<vscode.TreeItem, "command">;
+
 interface ITreeNode<T> {
     item: IWireTreeItem;
     readonly element: T;
     extensionItem: vscode.TreeItem;
+    /** As `getTreeItem` gave it: `resolveTreeItem` may write another one into the same {@link extensionItem}. */
+    command: vscode.Command | undefined;
+    /** The answer of `resolveTreeItem`, asked once until the row is refreshed. */
+    resolved: IResolvedFields | undefined;
     readonly parent: ITreeNode<T> | undefined;
     children: ITreeNode<T>[] | undefined;
     /** Upstream `_childrenFetchTokens`: the latest fetch of the children; an overtaken one registers nothing. */
@@ -86,6 +96,10 @@ export function createExtHostTreeViews(rpc: SubprocessRpc, options: IExtHostTree
         const { viewId, handle } = params as { viewId: string; handle: string };
         await viewOf(viewId).executeCommand(handle);
         return null;
+    });
+    rpc.handleRequest("treeView.resolve", async (params, token) => {
+        const { viewId, handle } = params as { viewId: string; handle: string };
+        return await viewOf(viewId).resolveTreeItem(handle, token);
     });
     // Upstream throws for an unknown view here too; a notification has nobody to throw to.
     rpc.handleNotification("treeView.setVisible", (params) => {
@@ -121,6 +135,7 @@ export function createExtHostTreeViews(rpc: SubprocessRpc, options: IExtHostTree
             showCollapseAll: viewOptions.showCollapseAll === true,
             canSelectMany: viewOptions.canSelectMany === true,
             manageCheckboxStateManually: viewOptions.manageCheckboxStateManually === true,
+            hasResolve: view.hasResolve,
             extensionId: options.owner?.current,
         });
         return view.createApi(() => {
@@ -157,6 +172,7 @@ export function createExtHostTreeViews(rpc: SubprocessRpc, options: IExtHostTree
 }
 
 class ExtHostTreeView<T> {
+    public readonly hasResolve: boolean;
     private roots: ITreeNode<T>[] | undefined = undefined;
     private rootFetchToken: object | undefined = undefined;
     private readonly byHandle = new Map<string, ITreeNode<T>>();
@@ -193,6 +209,7 @@ class ExtHostTreeView<T> {
         /** The registering extension, named in upstream's error when `reveal` can't resolve an element. */
         private readonly extensionId: string | undefined,
     ) {
+        this.hasResolve = typeof provider.resolveTreeItem === "function";
         this.dataSubscription = provider.onDidChangeTreeData?.((change) => {
             // Upstream ignores an empty array: nothing changed.
             if (Array.isArray(change) && change.length === 0) return;
@@ -265,9 +282,36 @@ class ExtHostTreeView<T> {
     }
 
     public async executeCommand(handle: string): Promise<void> {
-        const command = (this.byHandle.get(handle) ?? this.clearing.get(handle))?.extensionItem.command;
+        const node = this.byHandle.get(handle) ?? this.clearing.get(handle);
+        if (node === undefined) return;
+        // The host has resolved the row before this, unless a change of the row came in between: it is asked again.
+        const command = node.command ?? (await this.resolve(node, CancellationTokenNone)).command;
         if (command === undefined) return;
         await this.options.executeCommand(command.command, ...((command.arguments ?? []) as unknown[]));
+    }
+
+    public async resolveTreeItem(handle: string, token: ICancellationToken): Promise<IWireResolvedTreeItem> {
+        const node = this.byHandle.get(handle);
+        if (node === undefined) return {};
+        const { tooltip, command } = await this.resolve(node, token);
+        return { tooltip, command: toWireCommand(command) };
+    }
+
+    /**
+     * Upstream `resolveTreeItem` with the "once per row" of `ResolvableTreeItem`: an answer to a cancelled request,
+     * a failure and an answer for a row refreshed meanwhile are not remembered, the next request asks again.
+     */
+    private async resolve(node: ITreeNode<T>, token: ICancellationToken): Promise<IResolvedFields> {
+        if (node.resolved !== undefined) return node.resolved;
+        const { item, extensionItem } = node;
+        const answer =
+            (await callWithVscodeToken(token, (vscodeToken) =>
+                this.provider.resolveTreeItem?.(extensionItem, node.element, vscodeToken),
+            )) ?? extensionItem;
+        validateTreeItem(this.viewId, answer);
+        const resolved = { ...tooltipField(answer.tooltip), command: answer.command };
+        if (!token.isCancellationRequested && node.item === item) node.resolved = resolved;
+        return resolved;
     }
 
     public setVisible(visible: boolean): void {
@@ -439,9 +483,11 @@ class ExtHostTreeView<T> {
         validateTreeItem(this.viewId, extensionItem);
         const handle = this.createHandle(element, extensionItem, parent);
         const node: ITreeNode<T> = {
-            item: toWireItem(handle, parent?.item.handle, extensionItem),
+            item: toWireItem(handle, parent?.item.handle, extensionItem, this.hasResolve),
             element,
             extensionItem,
+            command: extensionItem.command,
+            resolved: undefined,
             parent,
             children: undefined,
             fetchToken: undefined,
@@ -567,8 +613,11 @@ class ExtHostTreeView<T> {
             this.createHandle(node.element, extensionItem, node.parent),
             node.parent?.item.handle,
             extensionItem,
+            this.hasResolve,
         );
         node.extensionItem = extensionItem;
+        node.command = extensionItem.command;
+        node.resolved = undefined;
         this.byHandle.set(node.item.handle, node);
     }
 
@@ -597,7 +646,12 @@ function validateTreeItem(viewId: string, extensionItem: vscode.TreeItem): void 
     }
 }
 
-function toWireItem(handle: string, parentHandle: string | undefined, item: vscode.TreeItem): IWireTreeItem {
+function toWireItem(
+    handle: string,
+    parentHandle: string | undefined,
+    item: vscode.TreeItem,
+    hasResolve: boolean,
+): IWireTreeItem {
     const label = labelText(item.label);
     return {
         handle,
@@ -610,14 +664,16 @@ function toWireItem(handle: string, parentHandle: string | undefined, item: vsco
         themeIcon:
             item.iconPath instanceof ThemeIcon ? { id: item.iconPath.id, color: item.iconPath.color?.id } : undefined,
         resourceUri: item.resourceUri?.toString(),
-        ...tooltipField(item.tooltip ?? markdownLabel(item)),
+        // A row that can be resolved asks for its tooltip first, whatever its label is.
+        ...tooltipField(item.tooltip ?? (hasResolve ? undefined : markdownLabel(item))),
         contextValue: typeof item.contextValue === "string" ? item.contextValue : undefined,
         checked: checkedOf(item.checkboxState),
-        command:
-            item.command === undefined
-                ? undefined
-                : { id: item.command.command, title: String(item.command.title as unknown) },
+        command: toWireCommand(item.command),
     };
+}
+
+function toWireCommand(command: vscode.Command | undefined): IWireTreeItem["command"] {
+    return command && { id: command.command, title: String(command.title as unknown) };
 }
 
 /** Upstream `_getCheckbox`; `tooltip` and `accessibilityInformation` have nowhere to show. */

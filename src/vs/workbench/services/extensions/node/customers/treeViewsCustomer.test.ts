@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { flushMicrotasks } from "../../../../../../TestUtils/timing.ts";
+import { CancellationTokenNone, CancellationTokenSource } from "../../../../../base/common/cancellation.ts";
 import type { SubprocessRpc } from "../../../../api/common/extHostProtocol.ts";
 import type {
     IExtensionTreeDataSource,
@@ -8,7 +9,7 @@ import type {
 } from "../../../../api/common/iExtensionTreeViewsSink.ts";
 import { createInProcessChannelPair } from "../../../../api/common/inProcessChannelPair.ts";
 import { RpcEndpoint } from "../../../../api/common/rpcEndpoint.ts";
-import type { IWireTreeItem } from "../../../../api/common/treeViewWireTypes.ts";
+import type { IWireResolvedTreeItem, IWireTreeItem } from "../../../../api/common/treeViewWireTypes.ts";
 
 import { TreeViewsCustomer } from "./treeViewsCustomer.ts";
 
@@ -76,7 +77,13 @@ describe("TreeViewsCustomer", () => {
         expect(calls).toEqual([
             [
                 "register",
-                { viewId: "v", showCollapseAll: true, canSelectMany: false, manageCheckboxStateManually: false },
+                {
+                    viewId: "v",
+                    showCollapseAll: true,
+                    canSelectMany: false,
+                    manageCheckboxStateManually: false,
+                    hasResolve: false,
+                },
             ],
         ]);
 
@@ -100,6 +107,44 @@ describe("TreeViewsCustomer", () => {
             ["treeView.setSelection", { viewId: "v", handles: [] }],
             ["treeView.setCheckboxState", { viewId: "v", items: [{ handle: "h", checked: true }] }],
         ]);
+    });
+
+    it("[api:TreeDataProvider.resolveTreeItem] a source resolves rows only for a view that has it, the cancellation goes along", async () => {
+        const { sink, sources } = recordingSink();
+        const { peer } = setup(sink);
+        const seen: unknown[] = [];
+        let answer: unknown = { tooltip: { value: "md", junk: 1 }, command: { id: "x", title: "X", junk: 1 } };
+        let cancelled = false;
+        peer.handleRequest("treeView.resolve", (params, token) => {
+            seen.push(params);
+            token.onCancellationRequested(() => {
+                cancelled = true;
+            });
+            return answer as IWireResolvedTreeItem;
+        });
+        const registration = { showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false };
+        peer.notify("treeView.register", { ...registration, viewId: "plain", hasResolve: false });
+        peer.notify("treeView.register", { ...registration, viewId: "lazy", hasResolve: true });
+        await flushMicrotasks();
+
+        expect(sources[0].resolve).toBeUndefined();
+        const resolve = sources[1].resolve;
+        expect(await resolve?.("h", CancellationTokenNone)).toEqual({
+            tooltip: { value: "md" },
+            command: { id: "x", title: "X" },
+        });
+        expect(seen).toEqual([{ viewId: "lazy", handle: "h" }]);
+        answer = null;
+        expect(await resolve?.("h", CancellationTokenNone)).toEqual({});
+
+        answer = new Promise(() => undefined);
+        const source = new CancellationTokenSource();
+        void resolve?.("h", source.token);
+        await flushMicrotasks();
+        expect(cancelled).toBe(false);
+        source.cancel();
+        await flushMicrotasks();
+        expect(cancelled).toBe(true);
     });
 
     it("dispose, refresh, reveal, message, title and badge reach the sink; malformed ones don't", async () => {

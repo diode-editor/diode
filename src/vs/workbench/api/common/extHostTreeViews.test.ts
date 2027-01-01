@@ -127,9 +127,16 @@ describe("extHostTreeViews — registration", () => {
                 showCollapseAll: true,
                 canSelectMany: true,
                 manageCheckboxStateManually: true,
+                hasResolve: false,
                 extensionId: "pub.ext",
             },
-            { viewId: "w", showCollapseAll: false, canSelectMany: false, manageCheckboxStateManually: false },
+            {
+                viewId: "w",
+                showCollapseAll: false,
+                canSelectMany: false,
+                manageCheckboxStateManually: false,
+                hasResolve: false,
+            },
         ]);
     });
 
