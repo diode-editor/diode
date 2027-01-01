@@ -159,6 +159,10 @@ describe("editor.action.insertSnippet", () => {
         expect(rows.filter((row) => row.includes("Plain Snippets"))).toEqual([
             expect.stringMatching(/for\s+For Loop\s+Plain Snippets/),
         ]);
+        // The second line: the description, or the body of a snippet without one.
+        const below = (text: string): string => rows[rows.findIndex((row) => row.includes(text)) + 1];
+        expect(below("For Loop")).toContain("│ Counting loop ");
+        expect(below("Shrug")).toContain("│ ¯\\\\_(ツ)_/¯ ");
         expect(rows.find((row) => row.includes("No Prefix"))?.match(/No Prefix/g)).toHaveLength(1);
         // Its `include` leaves this file out.
         expect(frame).not.toContain("anywhere");

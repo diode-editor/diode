@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { TestApp } from "../../../../TestUtils/TestApp.ts";
 import { flushMicrotasks } from "../../../../TestUtils/timing.ts";
+import { NERD_FONT_ICONS } from "../../../platform/theme/common/productIconService.ts";
 import { QuickInputComponent } from "../../browser/parts/quickinput/quickInputComponent.ts";
 import { QuickInputService } from "../../browser/parts/quickinput/quickInputService.ts";
 import type { IWireQuickPickEvent, IWireQuickPickRequest } from "../common/wireTypes.ts";
@@ -400,7 +401,7 @@ describe("QuickInputExtensionAdapter: object picker", () => {
         return { ...env, events, emit };
     }
 
-    it("first update creates and shows the picker; detail takes the description's place", () => {
+    it("first update creates and shows the picker; detail stays apart from the description", () => {
         const { adapter, component, emit } = objectPick();
         adapter.updateQuickPick(
             {
@@ -408,7 +409,7 @@ describe("QuickInputExtensionAdapter: object picker", () => {
                 visible: true,
                 title: "Pick",
                 items: [
-                    { handle: 0, label: "Alpha", description: "first", detail: "ignored" },
+                    { handle: 0, label: "Alpha", description: "first", detail: "$(check) done" },
                     { handle: 2, label: "Gamma", detail: "example.com/gamma" },
                 ],
             },
@@ -416,9 +417,9 @@ describe("QuickInputExtensionAdapter: object picker", () => {
         );
         expect(component.isOpen()).toBe(true);
         expect(component.view.title).toBe("Pick");
-        expect(component.view.items.map((item) => [item.label, item.description])).toEqual([
-            ["Alpha", "first"],
-            ["Gamma", "example.com/gamma"],
+        expect(component.view.items.map((item) => [item.label, item.description, item.detail])).toEqual([
+            ["Alpha", "first", `${NERD_FONT_ICONS.renderCodicons("$(check)")} done`],
+            ["Gamma", undefined, "example.com/gamma"],
         ]);
     });
 
@@ -627,32 +628,5 @@ describe("QuickInputExtensionAdapter: object picker", () => {
         testApp.sendKey("ArrowDown");
         adapter.updateQuickPick({ handle: 5, items: [...items, { handle: 2, label: "three" }] }, emit);
         expect(component.view.inspectState()).toMatchObject({ activeIndex: 1 });
-    });
-
-    it("matchOnDetail from the diff matches on detail even when the description hides it on screen", () => {
-        const { adapter, component, emit } = objectPick();
-        adapter.updateQuickPick(
-            {
-                handle: 5,
-                visible: true,
-                matchOnDetail: true,
-                value: "hidden",
-                items: [
-                    { handle: 0, label: "a", description: "shown", detail: "hidden" },
-                    { handle: 1, label: "b" },
-                ],
-            },
-            emit,
-        );
-        expect(component.view.inspectState()).toMatchObject({ items: ["a"] });
-    });
-
-    it("empty description yields to detail", () => {
-        const { adapter, component, emit } = objectPick();
-        adapter.updateQuickPick(
-            { handle: 5, visible: true, items: [{ handle: 0, label: "a", description: "", detail: "det" }] },
-            emit,
-        );
-        expect(component.view.items[0]).toMatchObject({ description: "det" });
     });
 });

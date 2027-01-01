@@ -24,9 +24,8 @@ export function pickOne<T extends QuickPickSessionItem>(
 
 /**
  * Upstream `pickSnippet`: a group per source (`User Snippets`, `Workspace Snippets`, an extension's name), a row
- * per snippet; filtered by the prefix (or the name without one), the name and the description or body. `undefined` — Escape or another picker took over. Deviations: our row is one
- * line, so it shows the name where upstream has the detail line (the description or body) — the detail is still
- * searched; no button hiding a snippet from IntelliSense (there is no `snippets.ignoredSnippets` store).
+ * per snippet with the description or body on its second line; filtered by the prefix (or the name without one), the
+ * name and the second line. `undefined` — Escape or another picker took over. Deviation: no button hiding a snippet from IntelliSense (there is no `snippets.ignoredSnippets` store).
  */
 export function pickSnippet(
     quickInput: Pick<QuickInputService, "createQuickPick">,

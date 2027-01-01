@@ -1813,7 +1813,7 @@ export interface IWireInputBoxRequest {
     readonly validates: boolean;
 }
 
-/** A `showQuickPick` row, addressed by position; `detail` is searched (`matchOnDetail`) even when not on screen. */
+/** A `showQuickPick` row, addressed by position. */
 export interface IWireQuickPickItem {
     readonly label: string;
     readonly description?: string;

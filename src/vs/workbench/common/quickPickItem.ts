@@ -9,6 +9,8 @@ export interface QuickPickItem {
     iconColor?: string | number;
     label: string;
     description?: string;
+    /** The second line of the row, under the label; without it (or with `""`) the row is one line. */
+    detail?: string;
     shortcut?: string;
     hint?: string;
     badge?: string;

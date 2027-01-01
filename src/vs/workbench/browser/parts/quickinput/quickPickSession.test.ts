@@ -507,10 +507,10 @@ describe("QuickPickSession — targeted updates of an open picker", () => {
         expect(view()).not.toHaveProperty("checked");
         pick.update({ canSelectMany: true });
         expect(view()).toMatchObject({ checked: ["cherry"] });
-        // Rows: border 2, query 3, separator 4, apple 5, banana 6, cherry 7.
+        // Rows: border 2, query 3, separator 4, apple 5, banana 6 and its detail 7, cherry 8.
         testApp.render();
         testApp.render();
-        expect(testApp.backend.getTextAt(new Point(0, 7), 80)).toContain("[✓] cherry");
+        expect(testApp.backend.getTextAt(new Point(0, 8), 80)).toContain("[✓] cherry");
         expect(testApp.backend.getTextAt(new Point(0, 5), 80)).toContain("[ ] apple");
     });
 

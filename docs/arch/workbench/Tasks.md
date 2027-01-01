@@ -190,7 +190,7 @@
 - **Пикер Run Task** (`browser/taskQuickPick.ts`): первый уровень — configured и по строке на тип
   (`$(folder) <type>`) + «Show All Tasks...», второй — задачи типа + «Go back ↩». Разделителей
   групп у нашего quick pick нет — подпись группы («configured»/«contributed») стоит подсказкой
-  справа у первой строки группы; второй строки нет — `detail` (`task.quickOpen.detail`) идёт в
+  справа у первой строки группы; `detail` (`task.quickOpen.detail`) идёт не второй строкой, а в
   описание строки. Кастомизации стоят в «configured» по подписи, задачу провайдера под ними
   ищут только по выбору (первый уровень провайдеров не опрашивает, как эталон с `ConfiguringTask`).
   Своих задач нет — строка «Configure a Task» (ведёт в Configure Task).

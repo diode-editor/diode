@@ -316,24 +316,21 @@ const PLAIN_FIELDS = [
     "keepScrollPosition",
 ] as const;
 
-/**
- * Both picker flavors: our single-line row cannot show `detail`, so it takes the description's place
- * when there is no description, and is still passed as `detail` for search.
- */
+/** Both picker flavors. */
 function toSessionItem(
     item: IWireQuickPickItem,
     icons: IProductIconService,
     themeColors: IThemeColorResolver,
 ): QuickPickSessionItem {
-    const shown = nonEmpty(item.description) ?? nonEmpty(item.detail);
+    const renderLabel = labelRenderer(icons);
     const icon = iconOf(item, icons, themeColors);
     return {
         // No glyph is no icon: a list without any has no icon column.
         icon: nonEmpty(icon?.glyph),
         iconColor: icon?.color,
         label: icons.renderCodicons(item.label),
-        description: labelRenderer(icons)(shown),
-        detail: item.detail,
+        description: renderLabel(item.description),
+        detail: renderLabel(item.detail),
         alwaysShow: item.alwaysShow,
         // Plain text, as upstream's `textContent`: `$(icon)` stays as typed.
         separatorLabel: item.separatorLabel,

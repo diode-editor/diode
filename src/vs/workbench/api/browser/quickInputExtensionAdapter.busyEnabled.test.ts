@@ -271,10 +271,10 @@ describe("[api:QuickInput.enabled] a disabled quick input", () => {
             visible: true,
             value: "typed",
             matchOnDescription: false,
-            items: [{ handle: 0, label: "typed-item", description: "about", icon }],
+            items: [{ handle: 0, label: "typed-item", description: "about", detail: "second line", icon }],
             buttons: BUTTONS,
         });
-        const parts = ["typed ", "typed-item", "about", "Top", "End", "Beside"];
+        const parts = ["typed ", "typed-item", "about", "second line", "Top", "End", "Beside"];
         const dim = liveThemeVars().disabledForeground;
         const enabled = parts.map(colorOf);
         expect(enabled).not.toContain(dim);

@@ -18,7 +18,6 @@ function createAdapter() {
     return { adapter: new QuickInputExtensionAdapter(service), testApp };
 }
 
-/** `dev` hides its detail behind the description: it is searched, not drawn. */
 const BRANCHES: readonly IWireQuickPickItem[] = [
     { label: "main", description: "origin/main" },
     { label: "dev", description: "local", detail: "feature work" },
@@ -57,11 +56,11 @@ function clear(testApp: TestApp, length: number): void {
 }
 
 describe("QuickInputExtensionAdapter.showQuickPick: search options", () => {
-    it("[api:window.showQuickPick] [api:QuickPickOptions.matchOnDescription] [api:QuickPickOptions.matchOnDetail] [api:QuickPickItem.alwaysShow] a query finds rows by description and by a detail hidden on screen; alwaysShow rows stay", async () => {
+    it("[api:window.showQuickPick] [api:QuickPickOptions.matchOnDescription] [api:QuickPickOptions.matchOnDetail] [api:QuickPickItem.detail] [api:QuickPickItem.alwaysShow] a query finds rows by description and by the detail drawn under it; alwaysShow rows stay", async () => {
         const { adapter, testApp } = createAdapter();
         const pending = adapter.showQuickPick(request({ matchOnDescription: true, matchOnDetail: true }));
         expect(rows(testApp)).toEqual(["main", "dev", "pinned"]);
-        expect(frame(testApp)).not.toContain("feature work");
+        expect(frame(testApp)).toMatch(/│ dev +local │\s+│ feature work +│/);
 
         type(testApp, "origin");
         expect(rows(testApp)).toEqual(["main", "pinned"]);

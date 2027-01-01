@@ -17,7 +17,7 @@ import type { QuickInputButton, QuickInputButtonBarElement } from "./quickInputB
 import { DIMMED_WHEN_DISABLED, DISABLED_STATE } from "./quickInputDisabledStyle.ts";
 import { CONTENT_PAD, QuickPickFrameElement } from "./quickPickFrameElement.ts";
 import { QuickPickQueryRowElement } from "./quickPickQueryRowElement.ts";
-import { buildItemRow, rowId } from "./quickPickRows.ts";
+import { buildItemRow, rowHeight, rowId } from "./quickPickRows.ts";
 
 /** ASCII rather than `•`/`●`: dots have ambiguous terminal width (East Asian Ambiguous). */
 export const MASK_CHAR = "*";
@@ -92,6 +92,11 @@ export class QuickPickElement extends TUIElement {
      * `sortByLabel`. A flag and not a copy of the items: picks and checks are matched by identity.
      */
     public groupsVisible = true;
+    /**
+     * Highlighted in the details; the owner sets it when the query searches them. Read when `items` are set, and
+     * not ranges in the items for the reason given at {@link groupsVisible}.
+     */
+    public detailQuery: string | undefined = undefined;
 
     public onQueryChange: ((query: string) => void) | null = null;
     public onAccept: ((item: QuickPickItem, index: number) => void) | null = null;
@@ -133,10 +138,9 @@ export class QuickPickElement extends TUIElement {
     private structureKey = "";
     /** The list passes the element to onSelect, not its index. */
     private rowElements: TUIElement[] = [];
-    /** The content line of each row: group lines push the rows below them down. */
-    // Stryker disable next-line ArrayDeclaration: equivalent, with no rows the list is zero lines tall, so no click and no page step reads a line from it
-    private rowLines: number[] = [];
-    private contentLines = 0;
+    /** The item index on each content line of the list, `null` on a group line. */
+    // Stryker disable next-line ArrayDeclaration: equivalent, `items` is set before every show and rebuilds it
+    private lineItems: (number | null)[] = [];
     private suppressActiveNotification = false;
     /** The owner asked for no highlight ({@link clearActive}), as opposed to a multi-select that has none yet. */
     // Stryker disable next-line BooleanLiteral: it is read only with rows to check, and setting `items` resets it first
@@ -243,34 +247,18 @@ export class QuickPickElement extends TUIElement {
 
     /**
      * For the same query, without jumping the cursor to the top: the previous item is looked up by
-     * label + description; if it's gone, the previous index is clamped.
+     * label, description and detail; if it's gone, the previous index is clamped.
      */
     public refreshItems(value: readonly QuickPickItem[]): void {
-        if (this.selectedIndexValue < 0) {
-            this.itemsValue = value;
-            this.rebuildRows();
-            this.clearCursorIfNoActive();
-            // Stryker disable next-line CallExpression: rebuilding rows marks the list dirty, and `performLayout` starts with the same `syncStructure`, so the structure catches up before the frame
-            this.syncStructure();
-            return;
-        }
-        const hadPrevious = this.itemsValue.length > 0;
-        const previous = this.itemsValue[this.selectedIndexValue];
+        const previous = this.itemsValue.at(this.selectedIndexValue);
+        let active = this.selectedIndexValue;
         this.itemsValue = value;
-
-        if (value.length === 0) {
-            this.selectedIndexValue = 0;
-            this.rebuildRows();
-            this.syncStructure();
-            return;
+        if (active >= 0) {
+            const same = previous === undefined ? -1 : value.findIndex((item) => sameItem(item, previous));
+            active = same >= 0 ? same : Math.max(0, Math.min(active, value.length - 1));
         }
-
-        let next = hadPrevious ? value.findIndex((item) => sameItem(item, previous)) : -1;
-        if (next < 0) next = Math.min(this.selectedIndexValue, value.length - 1);
-        this.selectedIndexValue = Math.max(0, next);
-
-        this.rebuildRows();
-        this.moveCursorTo(this.selectedIndexValue, { notify: false });
+        this.rebuildKeepingView(active);
+        // Stryker disable next-line CallExpression: rebuilding rows marks the list dirty, and `performLayout` starts with the same `syncStructure`, so the structure catches up before the frame
         this.syncStructure();
     }
 
@@ -313,6 +301,7 @@ export class QuickPickElement extends TUIElement {
         this.ignoreFocusOut = false;
         this.enabled = true;
         this.groupsVisible = true;
+        this.detailQuery = undefined;
     }
 
     public setCheckedItems(items: Iterable<QuickPickItem>): void {
@@ -419,14 +408,7 @@ export class QuickPickElement extends TUIElement {
 
     /** Screen lines of the list, group lines included: the picker is at most {@link maxVisibleItems} lines tall. */
     private get visibleLineCount(): number {
-        return Math.min(this.contentLines, this.maxVisibleItems);
-    }
-
-    /** PageUp/PageDown step by the items in view, not by its lines. */
-    private get itemsInView(): number {
-        const top = this.list.scrollTop;
-        const bottom = top + this.visibleLineCount;
-        return this.rowLines.filter((line) => line >= top && line < bottom).length;
+        return Math.min(this.lineItems.length, this.maxVisibleItems);
     }
 
     private get headerRows(): number {
@@ -475,35 +457,41 @@ export class QuickPickElement extends TUIElement {
         this.rowsWidth = innerWidth;
         this.list.clear();
         this.rowElements = [];
-        this.rowLines = [];
+        this.lineItems = [];
         const hasIcons = this.itemsValue.some((item) => item.icon !== undefined);
         const groups = this.groupsVisible;
-        let line = 0;
         for (const [index, item] of this.itemsValue.entries()) {
             const row = buildItemRow(item, index, innerWidth, {
                 hasIcons,
                 groups,
+                detailQuery: this.detailQuery,
                 ...(this.canPickMany ? { checked: this.checkedValue.has(item) } : {}),
             });
             const separatorBefore = groups && item.separatorLabel !== undefined;
             // The list draws no line above its first row (upstream's `border-top` of `data-index="0"`).
-            if (separatorBefore && index > 0) line++;
-            this.rowLines.push(line++);
+            if (separatorBefore && index > 0) this.lineItems.push(null);
+            const height = rowHeight(item);
+            for (let i = 0; i < height; i++) this.lineItems.push(index);
             this.rowElements.push(row);
-            this.list.appendRow(row, { separatorBefore });
+            this.list.appendRow(row, { separatorBefore, height });
         }
-        this.contentLines = line;
     }
 
-    /** Rows are immutable: without restoring scroll and cursor, a long list would jump on every `Space`. */
-    private rebuildKeepingView(): void {
-        const keepIndex = this.selectedIndexValue;
+    /**
+     * Rows are immutable: without restoring scroll and cursor, a long list would jump on every `Space`.
+     * An active row that was in view stays in view; one scrolled out of it by the wheel does not pull the list back.
+     */
+    private rebuildKeepingView(active = this.selectedIndexValue): void {
         const keepScroll = this.list.scrollTop;
+        const line = this.lineItems.indexOf(this.selectedIndexValue);
+        const scrolledAway = line < keepScroll || line >= keepScroll + this.visibleLineCount;
+        this.selectedIndexValue = active;
         this.rebuildRows();
         this.list.scrollTop = keepScroll;
         this.clearCursorIfNoActive();
         // Stryker disable next-line ObjectLiteral: a missing `notify` reads as `!undefined`, i.e. exactly like `notify: false`
-        this.moveCursorTo(keepIndex, { notify: false });
+        this.moveCursorTo(active, { notify: false });
+        if (scrolledAway) this.list.scrollTop = keepScroll;
     }
 
     private moveCursorTo(index: number, opts: { notify: boolean }): void {
@@ -538,11 +526,11 @@ export class QuickPickElement extends TUIElement {
                 break;
             case "PageDown":
                 event.preventDefault();
-                this.moveSelection(Math.max(1, this.itemsInView));
+                this.movePage(1);
                 break;
             case "PageUp":
                 event.preventDefault();
-                this.moveSelection(-Math.max(1, this.itemsInView));
+                this.movePage(-1);
                 break;
             case " ":
                 // Outside multi-select, Space is a query character: no preventDefault.
@@ -565,13 +553,27 @@ export class QuickPickElement extends TUIElement {
     }
 
     private moveSelection(delta: number): void {
-        if (this.itemsValue.length === 0) return;
+        this.moveAlong([...this.itemsValue.keys()], delta);
+    }
+
+    /** As many lines of items as are in view: by item count, a page of short rows would jump over tall ones. */
+    private movePage(direction: 1 | -1): void {
+        const isItem = (index: number | null): index is number => index !== null;
+        const top = this.list.scrollTop;
+        const page = this.lineItems.slice(top, top + this.visibleLineCount).filter(isItem).length;
+        this.moveAlong(this.lineItems.filter(isItem), direction * page);
+    }
+
+    /** `stops` are item indices in list order; an item taller than one stop repeats. */
+    private moveAlong(stops: readonly number[], delta: number): void {
+        if (stops.length === 0) return;
         // With no active row, arrows land on the list edge instead of stepping from -1.
         // Stryker disable next-line EqualityOperator: `delta` is never zero — arrows and pages step by at least 1
-        const from = this.selectedIndexValue < 0 ? (delta > 0 ? -1 : this.itemsValue.length) : this.selectedIndexValue;
+        const edge = delta > 0 ? -1 : stops.length;
+        const from = this.selectedIndexValue < 0 ? edge : stops.indexOf(this.selectedIndexValue);
         // A multi-select with no active row starts from the top in both directions: upstream `focusPrevious` from none.
         const firstStepOfMany = this.canPickMany && this.selectedIndexValue < 0;
-        const next = firstStepOfMany ? 0 : Math.max(0, Math.min(this.itemsValue.length - 1, from + delta));
+        const next = firstStepOfMany ? 0 : stops[Math.max(0, Math.min(stops.length - 1, from + delta))];
         if (next === this.selectedIndexValue) return;
         this.moveCursorTo(next, { notify: true });
     }
@@ -650,9 +652,7 @@ export class QuickPickElement extends TUIElement {
         const row = event.screenY - this.list.globalPosition.y;
         if (row < 0 || row >= this.list.layoutSize.height) return null;
         // A group line and the gap under the tail of a scrolled list hold no item.
-        const line = this.list.scrollTop + row;
-        const index = this.rowLines.indexOf(line);
-        return index < 0 ? null : index;
+        return this.lineItems.at(this.list.scrollTop + row) ?? null;
     }
 
     public override getMinIntrinsicWidth(_height: number): number {
@@ -705,5 +705,5 @@ export class QuickPickElement extends TUIElement {
 
 /** Items are recreated on every refresh, so compare fields, not references. */
 function sameItem(a: QuickPickItem, b: QuickPickItem): boolean {
-    return a.label === b.label && a.description === b.description;
+    return a.label === b.label && a.description === b.description && a.detail === b.detail;
 }

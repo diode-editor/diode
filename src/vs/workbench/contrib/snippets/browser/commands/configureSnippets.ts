@@ -162,7 +162,7 @@ function open(accessor: ServiceAccessor, location: string): void {
 /**
  * Upstream `ConfigureSnippetsAction`: the existing user and workspace files, then a new global file, a new file per
  * workspace folder (in its `.diode/`, where our folder settings live) and a `<language>.json` per language that has
- * none. Deviation: our row is one line, so two files of one name (a user and a workspace one) show no path apart.
+ * none. Deviation: the row has no path (upstream's `detail`), so two files of one name (a user and a workspace one) look alike.
  */
 async function configureSnippets(accessor: ServiceAccessor): Promise<void> {
     const languages = accessor.get(LanguageServiceDIToken);

@@ -156,7 +156,7 @@ exports.activate = function activate(context) {
         const picked = await vscode.window.showQuickPick(
             [
                 { label: "main", description: "origin/main" },
-                { label: "dev", detail: "feature work", alwaysShow: true },
+                { label: "dev", description: "local", detail: "feature work", alwaysShow: true },
             ],
             { matchOnDescription: true, matchOnDetail: true, prompt: "Pick a branch" },
         );
