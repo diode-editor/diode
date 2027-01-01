@@ -43,8 +43,8 @@ const LANGUAGE_STATUS_PRIORITY = 75;
 /** Upstream places pinned items right of `status.editor.mode` (70). */
 const PINNED_PRIORITY = 65;
 
-/** Ids of the pinned items. Upstream's key, `StorageScope.PROFILE`. */
-export const LANGUAGE_STATUS_DEDICATED_STATE: IStateDescriptor<readonly string[]> = {
+/** Ids of the pinned items. Upstream's key, `StorageScope.PROFILE`. `unknown`: validated on read. */
+export const LANGUAGE_STATUS_DEDICATED_STATE: IStateDescriptor<unknown> = {
     key: "languageStatus.dedicated",
     scope: "global",
     default: [],
@@ -111,7 +111,9 @@ export class LanguageStatusContribution extends Disposable implements IWorkbench
         private readonly state: IStateService,
     ) {
         super();
-        this.pinned = new Set(state.get(LANGUAGE_STATUS_DEDICATED_STATE));
+        // As upstream's `_restoreState`: a damaged value is no pins, not an editor that does not start.
+        const stored = state.get(LANGUAGE_STATUS_DEDICATED_STATE);
+        this.pinned = new Set(Array.isArray(stored) ? (stored as string[]) : []);
         this.register(
             editors.onActiveEditorChanged((editor) => {
                 this.follow(editor);
