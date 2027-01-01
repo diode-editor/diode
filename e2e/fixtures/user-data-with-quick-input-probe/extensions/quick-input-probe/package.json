@@ -34,6 +34,7 @@
             { "command": "diodeProbe.lazyPick", "title": "Diode Probe: Lazy Pick (createQuickPick)" },
             { "command": "diodeProbe.wizard", "title": "Diode Probe: Wizard (createInputBox)" },
             { "command": "diodeProbe.buttons", "title": "Diode Probe: Buttons (createQuickPick)" },
+            { "command": "diodeProbe.itemButtons", "title": "Diode Probe: Recent Files (item buttons)" },
             { "command": "diodeProbe.openDialog", "title": "Diode Probe: Open File Dialog" }
         ]
     }

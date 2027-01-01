@@ -11,7 +11,7 @@ import type {
     QuickPickSessionItem,
     QuickPickSessionState,
 } from "../../browser/parts/quickinput/quickPickSession.ts";
-import type { QuickPickItem } from "../../common/quickPickItem.ts";
+import type { QuickPickItem, QuickPickItemButton } from "../../common/quickPickItem.ts";
 import type { IQuickInputBoxRequest, IQuickInputSink } from "../common/iExtensionWindowSinks.ts";
 import { type IThemeColorResolver, NULL_THEME_COLOR_RESOLVER } from "../common/iThemeColorResolver.ts";
 import {
@@ -200,6 +200,9 @@ export class QuickInputExtensionAdapter implements IQuickInputSink {
                 onDidTriggerButton: ({ id, checked }) => {
                     emit({ handle, kind: "triggerButton", button: id, checked });
                 },
+                onDidTriggerItemButton: ({ button: { id, checked }, item }) => {
+                    emit({ handle, kind: "triggerItemButton", item: item.handle, button: id, checked });
+                },
             },
             { echoOwnerChanges: true },
         );
@@ -261,11 +264,16 @@ function toSessionChanges(
         changes.back = update.buttons.some((button) => button.handle === QUICK_INPUT_BACK_HANDLE);
         changes.buttons = update.buttons
             .filter((button) => button.handle !== QUICK_INPUT_BACK_HANDLE)
-            .map((button) => toButton(button, icons))
-            .filter((button) => button.label !== "");
+            .map((button) => ({ ...toButton(button, icons), location: toButtonLocation(button.location) }))
+            .filter(hasLabel);
     }
     if (update.items !== undefined) {
-        const items = update.items.map((item) => ({ handle: item.handle, ...toSessionItem(item, icons, themeColors) }));
+        const items = update.items.map((item) => ({
+            handle: item.handle,
+            ...toSessionItem(item, icons, themeColors),
+            // `location` of an item's button is ignored, as upstream.
+            buttons: item.buttons?.map((button) => toButton(button, icons)).filter(hasLabel),
+        }));
         pick.byHandle = new Map(items.map((item) => [item.handle, item]));
         changes.items = items;
     }
@@ -283,11 +291,15 @@ function toSessionChanges(
  * A terminal draws no image, so a button with an image or an unknown icon is its tooltip, as an icon-less menu action
  * is its title. With neither the label is empty.
  */
-function toButton(button: IWireQuickInputButton, icons: IProductIconService): QuickInputButton {
+function toButton(button: IWireQuickInputButton, icons: IProductIconService): QuickPickItemButton {
     const icon = button.icon === undefined ? undefined : knownCodicon(button.icon);
     const glyph = icons.glyph(icon ?? "");
     const label = glyph === "" ? (button.tooltip ?? "").replace(/\s+/gu, " ").trim() : glyph;
-    return { id: button.handle, label, location: toButtonLocation(button.location), checked: button.checked };
+    return { id: button.handle, label, checked: button.checked };
+}
+
+function hasLabel(button: QuickPickItemButton): boolean {
+    return button.label !== "";
 }
 
 /** Upstream `QuickInputButtonLocation`: anything but `Inline` and `Input` is the title. */

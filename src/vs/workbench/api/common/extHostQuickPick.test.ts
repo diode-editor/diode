@@ -422,3 +422,66 @@ describe("ExtHostQuickPick: host events", () => {
         }).not.toThrow();
     });
 });
+
+describe("ExtHostQuickPick: item buttons", () => {
+    const image = Uri.file("/x.svg") as unknown as vscode.Uri;
+
+    it("[api:QuickPickItem.buttons] go to the host with their index; an item without them has none", () => {
+        const { pick, updates } = setup();
+        pick.items = [
+            SEP,
+            {
+                label: "a",
+                buttons: [
+                    { iconPath: new ThemeIcon("close"), tooltip: "Remove" },
+                    { iconPath: image, tooltip: "Image", toggle: { checked: true } },
+                ],
+            },
+            C,
+        ];
+        pick.show();
+        const items = updates()[0].items as Record<string, unknown>[];
+        expect(items[0]).toMatchObject({
+            handle: 1,
+            buttons: [
+                { handle: 0, icon: "close", tooltip: "Remove", checked: undefined },
+                { handle: 1, icon: undefined, tooltip: "Image", checked: true },
+            ],
+        });
+        expect(items[1].buttons).toBeUndefined();
+    });
+
+    it("[api:QuickPick.onDidTriggerItemButton] [api:QuickPickItemButtonEvent.button] [api:QuickPickItemButtonEvent.item] the event has the extension's own objects, a toggle already switched", () => {
+        const { pick, hostEvent } = setup();
+        const plain: vscode.QuickInputButton = { iconPath: new ThemeIcon("close") };
+        const toggle: vscode.QuickInputButton = { iconPath: new ThemeIcon("pin"), toggle: { checked: false } };
+        const item: IValueItem = { label: "a", buttons: [plain, toggle] };
+        const pressed: [vscode.QuickPickItemButtonEvent<IValueItem>, boolean | undefined][] = [];
+        pick.onDidTriggerItemButton((event) => pressed.push([event, event.button.toggle?.checked]));
+        pick.items = [C, item];
+        pick.show();
+
+        hostEvent({ kind: "triggerItemButton", item: 1, button: 1, checked: true });
+        hostEvent({ kind: "triggerItemButton", item: 1, button: 0 });
+        // Late: there is no such item or button any more.
+        hostEvent({ kind: "triggerItemButton", item: 1, button: 2 });
+        hostEvent({ kind: "triggerItemButton", item: 0, button: 0 });
+        hostEvent({ kind: "triggerItemButton", item: 9, button: 0 });
+
+        expect(pressed.map(([, checked]) => checked)).toEqual([true, undefined]);
+        expect(pressed[0][0].button).toBe(toggle);
+        expect(pressed[1][0].button).toBe(plain);
+        for (const [event] of pressed) expect(event.item).toBe(item);
+    });
+
+    it("dispose unsubscribes the listener", () => {
+        const { pick } = setup();
+        const pressed: unknown[] = [];
+        pick.onDidTriggerItemButton((event) => pressed.push(event));
+        pick.items = [{ label: "a", buttons: [{ iconPath: new ThemeIcon("close") }] }];
+        pick.dispose();
+        const direct = pick as unknown as ExtHostQuickPick<IValueItem>;
+        direct.acceptEvent({ handle: 1, kind: "triggerItemButton", item: 0, button: 0 });
+        expect(pressed).toEqual([]);
+    });
+});

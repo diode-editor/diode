@@ -1,7 +1,7 @@
-import type { QuickPickItem, ValidationSeverity } from "../../../common/quickPickItem.ts";
+import type { QuickPickItem, QuickPickItemButton, ValidationSeverity } from "../../../common/quickPickItem.ts";
 
 import type { QuickInputButton } from "./quickInputButtonBarElement.ts";
-import type { QuickPickElement } from "./quickPickElement.ts";
+import { type QuickPickElement, sameItem } from "./quickPickElement.ts";
 
 export interface QuickPickSessionItem extends QuickPickItem {
     readonly alwaysShow?: boolean;
@@ -45,6 +45,13 @@ export interface QuickPickSessionEvents<T extends QuickPickSessionItem> {
     onDidTriggerBack?(): void;
     /** A toggle comes with its new `checked`, already on screen. */
     onDidTriggerButton?(button: QuickInputButton): void;
+    /** As {@link onDidTriggerButton}; the item is the owner's own object. */
+    onDidTriggerItemButton?(event: QuickPickItemButtonEvent<T>): void;
+}
+
+export interface QuickPickItemButtonEvent<T extends QuickPickItem> {
+    readonly button: QuickPickItemButton;
+    readonly item: T;
 }
 
 /**
@@ -96,6 +103,8 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
     /** Owner changes made while hidden: upstream applies them, and so reports them, on show. */
     private activeToConfirm = false;
     private selectionToConfirm = false;
+    /** The query the items were last set under. */
+    private itemsQuery = "";
 
     /**
      * `echoOwnerChanges`: upstream's event contract for extensions, where `activeItems` and `selectedItems`
@@ -125,6 +134,8 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         const previous = this.state;
         this.state = { ...previous, ...changes };
         const valueChanged = "value" in changes && changes.value !== previous.value;
+        const sameQuery = this.itemsQuery === this.state.value;
+        if ("items" in changes) this.itemsQuery = this.state.value;
         if (valueChanged) this.events.onDidChangeValue(this.state.value);
         const view = this.view;
         if (view === null) {
@@ -149,7 +160,9 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         const ownerMovedActive = "activeItems" in changes;
         // Stryker disable next-line ConditionalExpression,LogicalOperator,BooleanLiteral: without refiltering the active item didn't move, and notifyActive stays silent anyway (deduplicated by the first item)
         const activeMayHaveMoved = !ownerMovedActive && listChanged;
-        if (listChanged) this.fillList(view, this.state.keepScrollPosition && !valueChanged);
+        const keepPosition =
+            this.state.keepScrollPosition || ("items" in changes && sameQuery && this.isListEdit(view));
+        if (listChanged) this.fillList(view, keepPosition && !valueChanged);
         // Stryker disable next-line ConditionalExpression: without new checks setCheckedItems sets the same set (user checks are already in state), so the frame is the same
         if (checksChanged) view.setCheckedItems(this.state.selectedItems);
         if (ownerMovedActive) this.applyActive(view);
@@ -234,6 +247,9 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
             this.update({ buttons: this.state.buttons.map((other) => (other === button ? pressed : other)) });
             this.events.onDidTriggerButton?.(pressed);
         };
+        view.onTriggerItemButton = (button, item) => {
+            this.events.onDidTriggerItemButton?.({ button, item: item as T });
+        };
 
         view.setQuery(this.state.value);
         this.applyValueSelection(view);
@@ -279,6 +295,18 @@ export class QuickPickSession<T extends QuickPickSessionItem> {
         if (this.state.itemActivation === "none") view.clearActive();
         // Checks match by identity: after the items are replaced, the old objects match nothing.
         view.setCheckedItems(this.state.selectedItems);
+    }
+
+    /**
+     * New items for a list with item buttons, where the active item or its neighbour is still
+     * there: the answer to a button (an item removed, its buttons changed), not another list. The position is kept, so
+     * the next click on the same place hits the next item's button. Any other list starts at the top, as upstream.
+     */
+    private isListEdit(view: QuickPickElement): boolean {
+        const index = view.selectedIndex;
+        if (index < 0 || !view.items.some((item) => item.buttons !== undefined)) return false;
+        const anchors = [view.items.at(index), view.items.at(index + 1) ?? view.items.at(index - 1)];
+        return anchors.some((anchor) => anchor && this.state.items.some((item) => sameItem(item, anchor)));
     }
 
     private searches(): boolean {

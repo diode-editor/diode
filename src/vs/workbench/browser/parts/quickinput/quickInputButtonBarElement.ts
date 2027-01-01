@@ -1,26 +1,26 @@
 import { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitives";
+import type { TUIStyle } from "@tuidom/core/dom/styles/tuiStyle";
 import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
+import type { QuickPickItemButton } from "../../../common/quickPickItem.ts";
 import { TOGGLE_STYLE } from "../toggleStyle.ts";
 
-/** Upstream `IQuickInputButton`; Back is not one of them, it has its own flag, key and command. */
-export interface QuickInputButton {
-    /** Unique among the buttons of one input. */
-    readonly id: number;
-    /** A glyph, or a text for an icon a terminal cannot draw. */
-    readonly label: string;
+/** A button of the input itself; Back is not one of them, it has its own flag, key and command. */
+export interface QuickInputButton extends Readonly<QuickPickItemButton> {
     readonly location: "title" | "inline" | "input";
-    /** Set only for a toggle. */
-    readonly checked?: boolean;
 }
 
 /** A row of buttons. One that does not fit is left out whole: a cut label would be a button of unknown meaning. */
-export class QuickInputButtonBarElement extends TUIElement {
-    private readonly buttons = new Map<TUIElement | null, QuickInputButton>();
+export class QuickInputButtonBarElement<T extends QuickPickItemButton = QuickInputButton> extends TUIElement {
+    private readonly buttons = new Map<TUIElement | null, T>();
+
+    public constructor(private readonly buttonStyle: TUIStyle = TOGGLE_STYLE) {
+        super();
+    }
 
     /** Labels are reused by position: an update between a press and its release must not lose the click. */
-    public setButtons(buttons: readonly QuickInputButton[]): void {
+    public setButtons(buttons: readonly T[]): void {
         const labels = [...this.buttons.keys()] as TextLabelElement[];
         for (const label of labels.splice(buttons.length)) {
             this.buttons.delete(label);
@@ -35,7 +35,7 @@ export class QuickInputButtonBarElement extends TUIElement {
     }
 
     /** The button an event landed on. */
-    public buttonOf(target: TUIElement | null): QuickInputButton | undefined {
+    public buttonOf(target: TUIElement | null): T | undefined {
         return this.buttons.get(target);
     }
 
@@ -68,7 +68,7 @@ export class QuickInputButtonBarElement extends TUIElement {
     private addLabel(): TextLabelElement {
         // Stryker disable next-line StringLiteral: the only caller sets the text right away
         const label = new TextLabelElement("");
-        label.style = TOGGLE_STYLE;
+        label.style = this.buttonStyle;
         this.appendChild(label);
         return label;
     }

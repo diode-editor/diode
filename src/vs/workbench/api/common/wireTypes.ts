@@ -1910,6 +1910,8 @@ export function parseWireQuickPickResult(raw: unknown): IWireQuickPickResult {
  */
 export interface IWireQuickPickSessionItem extends IWireQuickPickItem {
     readonly handle: number;
+    /** A handle is an index in the item's `buttons`. Not in `showQuickPick`: it has no event for them, as upstream. */
+    readonly buttons?: readonly IWireQuickInputButton[];
 }
 
 /** The handle of `QuickInputButtons.Back`, as upstream; any other handle is an index in the extension's `buttons`. */
@@ -1973,43 +1975,14 @@ export type IWireQuickPickEvent =
           readonly button: number;
           /** The new state of a toggle. */
           readonly checked?: boolean;
+      }
+    | {
+          readonly handle: number;
+          readonly kind: "triggerItemButton";
+          readonly item: number;
+          readonly button: number;
+          readonly checked?: boolean;
       };
-
-export function parseWireQuickPickEvent(raw: unknown): IWireQuickPickEvent | null {
-    // Stryker disable next-line ConditionalExpression: `typeof raw !== "object"` is a fast path; the check below rejects a non-object anyway (it lacks the needed field), so replacing the operand with `false` has no observable effect
-    if (typeof raw !== "object" || raw === null) return null;
-    const p = raw as {
-        handle?: unknown;
-        kind?: unknown;
-        value?: unknown;
-        items?: unknown;
-        button?: unknown;
-        checked?: unknown;
-    };
-    if (typeof p.handle !== "number") return null;
-    const handle = p.handle;
-    switch (p.kind) {
-        case "changeValue":
-            return typeof p.value === "string" ? { handle, kind: "changeValue", value: p.value } : null;
-        case "accept":
-        case "hide":
-            return { handle, kind: p.kind };
-        case "triggerButton":
-            if (typeof p.button !== "number") return null;
-            return {
-                handle,
-                kind: "triggerButton",
-                button: p.button,
-                ...(typeof p.checked === "boolean" ? { checked: p.checked } : {}),
-            };
-        case "changeActive":
-        case "changeSelection":
-            if (!Array.isArray(p.items)) return null;
-            return { handle, kind: p.kind, items: p.items.filter((i): i is number => Number.isInteger(i)) };
-        default:
-            return null;
-    }
-}
 
 /** Dialog filter: the extension's `{ "Images": ["png", "jpg"] }` as an array of pairs. */
 export interface IWireDialogFilter {

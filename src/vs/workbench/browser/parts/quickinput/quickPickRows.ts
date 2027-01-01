@@ -10,6 +10,7 @@ import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 import { escapeRegExpCharacters } from "../../../../base/common/strings.ts";
 import type { QuickPickItem } from "../../../common/quickPickItem.ts";
 
+import { QuickPickButtonLineElement } from "./quickPickButtonLineElement.ts";
 import { CONTENT_PAD } from "./quickPickFrameElement.ts";
 
 /**
@@ -60,9 +61,21 @@ function hasDetail(item: QuickPickItem): item is QuickPickItem & { detail: strin
     return item.detail !== undefined && item.detail !== "";
 }
 
+export interface IItemRow {
+    readonly row: TUIElement;
+    /** Only of an item with buttons. */
+    readonly buttonLine: QuickPickButtonLineElement | undefined;
+}
+
 /** {@link rowHeight} lines: the label's and, under the label, the detail's. */
-export function buildItemRow(item: QuickPickItem, index: number, innerWidth: number, columns: IRowColumns): TUIElement {
-    const labelLine = buildLabelLine(item, innerWidth, columns);
+export function buildItemRow(item: QuickPickItem, index: number, innerWidth: number, columns: IRowColumns): IItemRow {
+    const buttonLine =
+        item.buttons === undefined || item.buttons.length === 0
+            ? undefined
+            : new QuickPickButtonLineElement(item.buttons, innerWidth, (width) =>
+                  buildLabelLine(item, width, columns, width < innerWidth),
+              );
+    const labelLine = buttonLine ?? buildLabelLine(item, innerWidth, columns);
     const row = hasDetail(item) ? stack(labelLine, buildDetailLine(item.detail, innerWidth, columns)) : labelLine;
     row.id = rowId(index);
     row.style = {
@@ -74,7 +87,7 @@ export function buildItemRow(item: QuickPickItem, index: number, innerWidth: num
             },
         ],
     };
-    return row;
+    return { row, buttonLine };
 }
 
 /** The checkbox and the icon, left of the label. */
@@ -103,8 +116,16 @@ function buildDetailLine(detail: string, innerWidth: number, columns: IRowColumn
     return new PaddingContainerElement(label, { left, right: CONTENT_PAD });
 }
 
-/** The selection background spans the full `innerWidth`, so the line's edge fillers provide the padding. */
-function buildLabelLine(item: QuickPickItem, innerWidth: number, columns: IRowColumns): HFlexElement {
+/**
+ * The selection background spans the full `innerWidth`, so the line's edge fillers provide the padding.
+ * `besideButtons`: a label that lacks room takes it from the texts on the right, the buttons stand in for them.
+ */
+function buildLabelLine(
+    item: QuickPickItem,
+    innerWidth: number,
+    columns: IRowColumns,
+    besideButtons = false,
+): HFlexElement {
     const { hasIcons, checked, groups } = columns;
     const row = new HFlexElement();
     const contentWidth = Math.max(0, innerWidth - CONTENT_PAD * 2);
@@ -141,10 +162,12 @@ function buildLabelLine(item: QuickPickItem, innerWidth: number, columns: IRowCo
         // Without room even for the ellipsis this is "": a label of zero width.
         after.push(styled(truncateEnd(`${GAP}${groupLabel}`, avail - otherMeta - 1), "pickerGroup.foreground"));
     }
-    const metaWidth = [...before, ...after].reduce((sum, part) => sum + textWidth(part), 0);
-
-    const shared = Math.max(0, avail - metaWidth);
     const labelNatural = new DisplayLine(item.label).displayWidth;
+    const totalWidth = (parts: readonly TextLabelElement[]): number =>
+        parts.reduce((sum, part) => sum + textWidth(part), 0);
+    if (besideButtons && labelNatural + totalWidth([...before, ...after]) > avail) after.length = 0;
+
+    const shared = Math.max(0, avail - totalWidth([...before, ...after]));
     const labelFits = labelNatural <= shared;
     const labelText = labelFits ? item.label : truncateEnd(item.label, shared);
 

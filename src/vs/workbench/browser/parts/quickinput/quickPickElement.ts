@@ -1,5 +1,5 @@
 import { DisplayLine } from "@tuidom/core/common/displayLine";
-import { BoxConstraints, Size } from "@tuidom/core/common/geometryPromitives";
+import { BoxConstraints, Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { truncateEnd } from "@tuidom/core/common/textTruncation";
 import { BORDER_THICKNESS } from "@tuidom/core/dom/borderStyle";
 import type { TUIMouseEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
@@ -11,12 +11,17 @@ import { VFlexElement, vflexFill, vflexFixed } from "@tuidom/elements/layout/vFl
 import { ListViewElement } from "@tuidom/elements/list/listViewElement";
 import { TextLabelElement } from "@tuidom/elements/text/textLabelElement";
 
-import type { QuickPickAcceptMode, QuickPickItem, ValidationSeverity } from "../../../common/quickPickItem.ts";
+import type {
+    QuickPickAcceptMode,
+    QuickPickItem,
+    QuickPickItemButton,
+    ValidationSeverity,
+} from "../../../common/quickPickItem.ts";
 
 import type { QuickInputButton, QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
 import { CONTENT_PAD, QuickPickFrameElement } from "./quickPickFrameElement.ts";
 import { QuickPickQueryRowElement } from "./quickPickQueryRowElement.ts";
-import { buildItemRow, rowHeight, rowId } from "./quickPickRows.ts";
+import { buildItemRow, type IItemRow, rowHeight, rowId } from "./quickPickRows.ts";
 
 /** ASCII rather than `•`/`●`: dots have ambiguous terminal width (East Asian Ambiguous). */
 export const MASK_CHAR = "*";
@@ -92,6 +97,8 @@ export class QuickPickElement extends TUIElement {
     public onBack: (() => void) | null = null;
     /** A click on a button; it neither accepts nor closes. */
     public onTriggerButton: ((button: QuickInputButton) => void) | null = null;
+    /** A click on a button of an item: the active row, the checks and the picker stay. A toggle is already switched. */
+    public onTriggerItemButton: ((button: QuickPickItemButton, item: QuickPickItem) => void) | null = null;
     /**
      * Only on user navigation (arrows, PageUp/Down), for live preview; doesn't fire on
      * `items =`, {@link refreshItems} or {@link setActiveIndex}.
@@ -118,7 +125,7 @@ export class QuickPickElement extends TUIElement {
     private rowsWidth = -1;
     private structureKey = "";
     /** The list passes the element to onSelect, not its index. */
-    private rowElements: TUIElement[] = [];
+    private rows: IItemRow[] = [];
     /** The item index on each content line of the list, `null` on a group line. */
     // Stryker disable next-line ArrayDeclaration: equivalent, `items` is set before every show and rebuilds it
     private lineItems: (number | null)[] = [];
@@ -152,7 +159,7 @@ export class QuickPickElement extends TUIElement {
         // Focus stays in the query line: the list must not take it, or it would take the query's keystrokes.
         this.list.focusable = false;
         this.list.onSelect = (element) => {
-            this.selectedIndexValue = this.rowElements.indexOf(element);
+            this.selectedIndexValue = this.rows.findIndex(({ row }) => row === element);
             this.notifyActive();
         };
 
@@ -262,6 +269,7 @@ export class QuickPickElement extends TUIElement {
         this.onBack = null;
         this.backVisible = false;
         this.onTriggerButton = null;
+        this.onTriggerItemButton = null;
         // Stryker disable next-line ArrayDeclaration: equivalent, a string has no `location`, so no bar takes it
         this.setButtons([]);
         this.password = false;
@@ -420,7 +428,7 @@ export class QuickPickElement extends TUIElement {
         const innerWidth = Math.max(0, this.preferredWidth - BORDER_THICKNESS * 2);
         this.rowsWidth = innerWidth;
         this.list.clear();
-        this.rowElements = [];
+        this.rows = [];
         this.lineItems = [];
         const hasIcons = this.itemsValue.some((item) => item.icon !== undefined);
         const groups = this.groupsVisible;
@@ -436,8 +444,8 @@ export class QuickPickElement extends TUIElement {
             if (separatorBefore && index > 0) this.lineItems.push(null);
             const height = rowHeight(item);
             for (let i = 0; i < height; i++) this.lineItems.push(index);
-            this.rowElements.push(row);
-            this.list.appendRow(row, { separatorBefore, height });
+            this.rows.push(row);
+            this.list.appendRow(row.row, { separatorBefore, height });
         }
     }
 
@@ -603,12 +611,28 @@ export class QuickPickElement extends TUIElement {
         const index = this.itemIndexFromEvent(event);
         if (index === null) return;
         event.preventDefault();
+        if (this.triggerItemButtonAt(new Point(event.screenX, event.screenY), index)) return;
         this.moveCursorTo(index, { notify: false });
         if (this.canPickMany) {
             this.toggleChecked();
             return;
         }
         this.accept();
+    }
+
+    /** `false` when the point of the row is not on a button. */
+    private triggerItemButtonAt(point: Point, index: number): boolean {
+        const line = this.rows[index].buttonLine;
+        const button = line?.buttonAt(point);
+        if (line === undefined || button === undefined) return false;
+        if (button.checked !== undefined) {
+            button.checked = !button.checked;
+            line.refreshButtons();
+            // The list repaints as a whole, never a part of a row.
+            this.list.markDirty();
+        }
+        this.onTriggerItemButton?.(button, this.itemsValue[index]);
+        return true;
     }
 
     /** Takes geometry from the list itself instead of recomputing the header height by hand. */
@@ -668,6 +692,6 @@ export class QuickPickElement extends TUIElement {
 }
 
 /** Items are recreated on every refresh, so compare fields, not references. */
-function sameItem(a: QuickPickItem, b: QuickPickItem): boolean {
+export function sameItem(a: QuickPickItem, b: QuickPickItem): boolean {
     return a.label === b.label && a.description === b.description && a.detail === b.detail;
 }
