@@ -1,10 +1,11 @@
-import { BoxConstraints, Point, Size } from "@tuidom/core/common/geometryPromitives";
+import { BoxConstraints, type Point, Size } from "@tuidom/core/common/geometryPromitives";
 import { TUIElement } from "@tuidom/core/dom/tuiElement";
 import { LIST_ROW_ACTIVE_STATE } from "@tuidom/elements/list/listViewElement";
 
 import type { QuickPickItemButton } from "../../../common/quickPickItem.ts";
 
 import { BUTTON_STYLE, QuickInputButtonBarElement } from "./quickInputButtonBarElement.ts";
+import type { IQuickInputButtonSpot } from "./quickInputButtonHover.ts";
 
 /** Buttons never squeeze the label's line below this. */
 const MIN_LINE_WIDTH = 12;
@@ -35,6 +36,11 @@ export class QuickPickButtonLineElement extends TUIElement {
         this.fullLine = buildLine(width);
         this.shortLine = buildLine(width - this.barWidth);
         for (const child of [this.fullLine, this.shortLine, this.bar]) this.appendChild(child);
+    }
+
+    /** At a screen point, also before the row reveals it: the mouse may come onto the row right at a button. */
+    public buttonAt(point: Point): IQuickInputButtonSpot | undefined {
+        return this.bar.buttonAt(point, this.globalPosition.x + this.layoutSize.width - this.barWidth, this.barWidth);
     }
 
     /**
