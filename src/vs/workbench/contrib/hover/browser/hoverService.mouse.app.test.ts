@@ -1063,7 +1063,21 @@ describe("the hover under the mouse", () => {
             await wait(HIDING_DELAY + 3 * DELAY);
             answer();
             await wait(3 * DELAY);
-            expect(popup()).not.toBe("Loading...");
+            expect(popup()).toBe("late");
+        });
+
+        it("the place the mouse stopped at is asked with the next move, once the late answer came", async () => {
+            register((request) => Promise.resolve(wordHover(request)));
+            await set("editor.hover.hidingDelay", 0);
+            moveTo(16);
+            await wait(3 * DELAY);
+            expect(popup()).toContain("Loading...");
+            answer();
+            await wait(0);
+            expect(popup()).toContain("late");
+            moveTo(17);
+            await wait(DELAY);
+            expect(popup()).toBe("compute()");
         });
 
         it("a stop over a character without a hover, then the popup: no `Loading...` for good", async () => {
@@ -1072,7 +1086,7 @@ describe("the hover under the mouse", () => {
             ontoPopup();
             answer();
             await wait(3 * DELAY);
-            expect(popup()).not.toBe("Loading...");
+            expect(popup()).toBe("late");
         });
     });
 

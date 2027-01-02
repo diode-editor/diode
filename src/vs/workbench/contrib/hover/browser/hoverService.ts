@@ -302,6 +302,8 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         }
         const running = this.operation.value;
         if (running !== undefined && sameAnchor(running.anchor, anchor)) return;
+        // The kept hover still waits for its own answers: to ask here would cancel them, and `Loading...` would stay.
+        if (getsCloser && !visible.isComplete && running?.anchor === visible.anchor) return;
         this.start(editor, anchor, "mouse", getsCloser).schedule(
             this.configuration.get("editor.hover.delay", textResourceOverrides(editor)),
         );
