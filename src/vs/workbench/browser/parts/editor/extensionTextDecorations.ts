@@ -90,16 +90,16 @@ export class ExtensionTextDecorations extends Disposable {
                 if (hoverMessage === undefined) return;
                 const range = assertReturnsDefined(this.document.getDecorationRange(ids[i]));
                 if (isEmptyRange(range) && !isEmptyRange(given)) return;
-                const held = isWholeLine ? this.wholeLines(range) : range;
-                if (rangeContainsPosition(held, position))
-                    found.push({ start: range.start, hover: { range: held, hoverMessage } });
+                const { start, end } = range;
+                if (!isWholeLine) {
+                    if (rangeContainsPosition(range, position)) found.push({ start, hover: { range, hoverMessage } });
+                } else if (start.line <= position.line && position.line <= end.line) {
+                    const lines = createRange(start.line, 0, end.line, this.document.getLineLength(end.line));
+                    found.push({ start, hover: { range: lines, hoverMessage } });
+                }
             });
         }
         return found.sort((a, b) => comparePositions(a.start, b.start)).map((d) => d.hover);
-    }
-
-    private wholeLines({ start, end }: IRange): IRange {
-        return createRange(start.line, 0, end.line, this.document.getLineLength(end.line));
     }
 
     private sortedTypes(): ITypeSet[] {

@@ -43,6 +43,7 @@ import { HoverOperation, type IHoverResult } from "./hoverOperation.ts";
 import {
     canAdoptVisibleHover,
     findHoverAnchor,
+    type HoverSource,
     type IEditorHoverParticipant,
     type IHoverAnchor,
     type IHoverPart,
@@ -55,10 +56,7 @@ import { MarkerHoverParticipant } from "./markerHoverParticipant.ts";
 // Stryker disable next-line StringLiteral: token() returns a new Token and dependencies resolve by reference to it; the string inside is only a debug label
 export const HoverServiceDIToken = token<HoverService>("HoverService");
 
-export const SHOW_HOVER_COMMAND_ID = "editor.action.showHover";
 export const HIDE_HOVER_COMMAND_ID = "editor.action.hideHover";
-
-type HoverSource = "mouse" | "keyboard";
 
 /** The keys of Ctrl and Meta, the opposite of `alt`, the default of upstream's `editor.multiCursorModifier`. */
 const TRIGGER_MODIFIERS: ReadonlySet<string> = new Set(["Control", "Meta", "Super"]);
@@ -70,13 +68,6 @@ interface IVisibleHover extends IHoverResult {
     readonly anchor: IHoverAnchor;
     /** The parts left after the mouse moved along the line; all of them at the anchor itself. */
     readonly shownParts: readonly IHoverPart[];
-}
-
-interface IRunningHover {
-    readonly source: HoverSource;
-    readonly operation: HoverOperation;
-    /** The popup shows what it gave: from here on it is not a hover about to open. */
-    shown: boolean;
 }
 
 /**
@@ -101,7 +92,6 @@ export class HoverService extends Disposable implements IContextKeyContributor {
 
     private readonly participants: readonly IEditorHoverParticipant[];
     private readonly operation = this.register(new MutableDisposable<HoverOperation>());
-    private running: IRunningHover | null = null;
     private visible: IVisibleHover | null = null;
     /** The mouse at rest: what a press of Ctrl alone shows with `onKeyboardModifier`. */
     private lastMove: { readonly editor: TextEditorPane; readonly event: IEditorMouseEvent } | null = null;
@@ -193,7 +183,8 @@ export class HoverService extends Disposable implements IContextKeyContributor {
     }
 
     public close(): void {
-        this.cancel();
+        this.operation.clear();
+        this.visible = null;
         this.component.close();
     }
 
@@ -264,12 +255,12 @@ export class HoverService extends Disposable implements IContextKeyContributor {
                 this.keepParts(visible, (part) => isValidForAnchor(part, anchor));
             } else if (visible.isComplete) {
                 // Back at the anchor: whole again, and what the mouse passed meanwhile is not asked about.
-                this.cancel();
+                this.operation.clear();
                 this.keepParts(visible, () => true);
                 return;
             }
         }
-        const running = this.running?.operation;
+        const running = this.operation.value;
         if (running?.editor === editor && sameAnchor(running.anchor, anchor)) return;
         this.start(editor, anchor, "mouse").schedule(
             this.configuration.get("editor.hover.delay", textResourceOverrides(editor)),
@@ -283,38 +274,34 @@ export class HoverService extends Disposable implements IContextKeyContributor {
     }
 
     private start(editor: TextEditorPane, anchor: IHoverAnchor, source: HoverSource): HoverOperation {
-        const operation = new HoverOperation(this.participants, editor, anchor, (result) => {
-            this.onResult(running, result);
+        const operation = new HoverOperation(this.participants, editor, anchor, source, (result) => {
+            this.onResult(operation, result);
         });
-        const running: IRunningHover = { source, operation, shown: false };
         this.operation.value = operation;
-        this.running = running;
         return operation;
     }
 
-    private onResult(running: IRunningHover, result: IHoverResult): void {
-        const { source, operation } = running;
+    private onResult({ editor, anchor, source }: HoverOperation, result: IHoverResult): void {
         // A whole hover is replaced by a whole one: nothing flickers while the mouse goes along a line.
         if (!result.isComplete && (source === "keyboard" || this.visibleHover?.isComplete === true)) return;
-        if (source === "keyboard") this.running = null;
-        const { editor, anchor } = operation;
-        running.shown = this.show({ editor, source, anchor, ...result, shownParts: result.parts });
+        // The mouse at the same place asks nothing again; the command does.
+        if (source === "keyboard") this.operation.clear();
+        this.show({ editor, source, anchor, ...result, shownParts: result.parts });
     }
 
-    /** `false`: nothing to show, or its place is not on the screen; the popup is closed then. */
-    private show(hover: IVisibleHover): boolean {
+    /** Closes when there is nothing to show, or its place is not on the screen. */
+    private show(hover: IVisibleHover): void {
         const { editor, anchor, source } = hover;
-        const blocks = hover.shownParts.flatMap((part) => part.blocks);
         // The editor may have scrolled since, so take the current anchor.
         const at = source === "keyboard" ? editor.getCaretAnchor() : editor.getMouseTargetAnchor(anchor.target);
-        this.component.setBlocks(blocks);
+        this.component.setBlocks(hover.shownParts.flatMap((part) => part.blocks));
         if (this.component.view.isEmpty || at === null) {
+            this.visible = null;
             this.component.close();
-            return false;
+            return;
         }
         this.visible = hover;
         this.component.openAt(at, this.configuration.get("editor.hover.above", textResourceOverrides(editor)));
-        return true;
     }
 
     /** The overlay closes the popup by itself too: a click outside it. */
@@ -323,8 +310,7 @@ export class HoverService extends Disposable implements IContextKeyContributor {
     }
 
     private get current(): { readonly source: HoverSource; readonly editor: TextEditorPane } | null {
-        if (this.running === null) return this.visibleHover;
-        return { source: this.running.source, editor: this.running.operation.editor };
+        return this.operation.value ?? this.visibleHover;
     }
 
     private get currentEditor(): TextEditorPane | null {
@@ -335,14 +321,10 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         if (this.current?.source === source) this.close();
     }
 
-    private cancel(): void {
-        this.running = null;
-        this.operation.clear();
-    }
-
     /** The hover that has not opened yet; one that has gets its late answers. */
     private cancelPendingMouse(): void {
-        if (this.running?.source === "mouse" && !this.running.shown) this.cancel();
+        const operation = this.operation.value;
+        if (operation?.source === "mouse" && this.visibleHover?.anchor !== operation.anchor) this.operation.clear();
     }
 
     private forgetMove(editor: TextEditorPane): void {
@@ -374,10 +356,9 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         this.updateContextKeys(this.contextKeys);
         const resolution = this.keybindings.softResolveKey(event, this.contextKeys);
         if (resolution.kind === "chord") return;
-        const isHoverCommand =
-            resolution.kind === "command" &&
-            (resolution.commandId === SHOW_HOVER_COMMAND_ID || resolution.commandId === HIDE_HOVER_COMMAND_ID);
-        if (!isHoverCommand) this.close();
+        // Show Hover replaces the hover by itself; Hide Hover is enabled only while there is one.
+        if (resolution.kind === "command" && resolution.commandId === HIDE_HOVER_COMMAND_ID) return;
+        this.close();
     };
 
     /** Only a terminal with the kitty keyboard protocol tells of a modifier pressed alone. */

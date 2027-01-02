@@ -3,7 +3,7 @@ import { CancellationTokenSource } from "../../../../base/common/cancellation.ts
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 
-import type { IEditorHoverParticipant, IHoverAnchor, IHoverPart } from "./hoverTypes.ts";
+import type { HoverSource, IEditorHoverParticipant, IHoverAnchor, IHoverPart } from "./hoverTypes.ts";
 
 export interface IHoverResult {
     readonly parts: readonly IHoverPart[];
@@ -35,6 +35,7 @@ export class HoverOperation extends Disposable {
         participants: readonly IEditorHoverParticipant[],
         public readonly editor: TextEditorPane,
         public readonly anchor: IHoverAnchor,
+        public readonly source: HoverSource,
         private readonly onResult: (result: IHoverResult) => void,
     ) {
         super();
@@ -51,24 +52,23 @@ export class HoverOperation extends Disposable {
 
     /** Upstream `HoverStartMode.Delayed`. */
     public schedule(delay: number): void {
-        const firstWait = delay / 2;
         this.register(
             disposableTimeout(() => {
                 void this.computeAsync();
-                this.register(
-                    disposableTimeout(() => {
-                        this.computeSync();
-                    }, delay - firstWait),
-                );
-            }, firstWait),
+            }, delay / 2),
         );
+        // Before the next timer: without a delay all three come at once, and there is no "Loading...", as upstream.
         this.register(
             disposableTimeout(() => {
-                // Without a delay this comes before the first result, and there is no "Loading...", as upstream.
                 if (!this.due || this.unanswered === 0) return;
                 this.loading = true;
                 this.fire();
             }, 3 * delay),
+        );
+        this.register(
+            disposableTimeout(() => {
+                this.computeSync();
+            }, delay),
         );
     }
 
@@ -84,7 +84,6 @@ export class HoverOperation extends Disposable {
             const asked = participant.computeAsync?.(this.editor, this.anchor, this.cancellation.token) ?? [];
             const { async } = this.parts[i];
             return asked.map((answer, source) => {
-                async[source] = [];
                 return answer.then((parts) => {
                     async[source] = parts;
                     this.unanswered--;

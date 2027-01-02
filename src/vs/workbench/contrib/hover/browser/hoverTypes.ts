@@ -4,6 +4,9 @@ import { positionsEqual } from "../../../../editor/common/core/iPosition.ts";
 import { type IRange, rangeContainsPosition } from "../../../../editor/common/core/iRange.ts";
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 
+/** Upstream `HoverStartSource`. */
+export type HoverSource = "mouse" | "keyboard";
+
 /** Upstream `HoverAnchor`: what the hover is about, and where it opens. */
 export interface IHoverAnchor {
     readonly target: IEditorTextMouseTarget;

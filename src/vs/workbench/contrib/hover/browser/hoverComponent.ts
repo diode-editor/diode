@@ -2,7 +2,7 @@ import { Point, Rect } from "@tuidom/core/common/geometryPromitives";
 import type { OverlayAnchorPosition, OverlayLayer } from "@tuidom/core/dom/overlayLayer";
 
 import { HOVER_BOX_DEFAULT_MAX_WIDTH } from "../../../../platform/hover/browser/hoverBox.ts";
-import { HoverElement } from "../../../../platform/hover/browser/hoverElement.ts";
+import { HOVER_DEFAULT_MAX_HEIGHT, HoverElement } from "../../../../platform/hover/browser/hoverElement.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
 import { Component } from "../../../browser/component.ts";
 import { CaretAnchoredOverlay } from "../../../browser/parts/editor/caretAnchoredOverlay.ts";
@@ -11,9 +11,6 @@ import { LayoutServiceDIToken } from "../../../services/layout/browser/layoutSer
 
 // Stryker disable next-line StringLiteral: token() returns a new Token and dependencies resolve by reference to it; the string inside is only a debug label
 export const HoverComponentDIToken = token<HoverComponent>("HoverComponent");
-
-/** Rows of the popup, border included: a longer hover is cut. */
-const MAX_HEIGHT = 12;
 
 export class HoverComponent extends Component {
     public static dependencies = [LayoutServiceDIToken] as const;
@@ -48,7 +45,7 @@ export class HoverComponent extends Component {
     public openAt(anchor: OverlayAnchorPosition, above: boolean): void {
         const { width, height } = this.layer.layoutSize;
         this.view.maxWidth = Math.min(HOVER_BOX_DEFAULT_MAX_WIDTH, width);
-        this.view.maxHeight = Math.min(MAX_HEIGHT, Math.max(anchor.screenY, height - anchor.screenY - 1));
+        this.view.maxHeight = Math.min(HOVER_DEFAULT_MAX_HEIGHT, Math.max(anchor.screenY, height - anchor.screenY - 1));
         this.overlay.openAt(anchor, above ? "aboveElseBelow" : "below");
     }
 

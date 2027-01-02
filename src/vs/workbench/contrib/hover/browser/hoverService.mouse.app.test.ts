@@ -101,16 +101,16 @@ describe("the hover under the mouse", () => {
         return { x: rows[y].indexOf(needle), y };
     }
 
-    /** The cells of the hovered text, remembered: a popup may cover it later. */
-    let cells: { readonly line: { x: number; y: number } };
+    /** The cell of the hovered line, remembered: a popup may cover it later. */
+    let line: { readonly x: number; readonly y: number };
     beforeEach(() => {
-        cells = { line: cellOf(LINE) };
+        line = cellOf(LINE);
     });
 
     /** The mouse over `character` of the line `LINE`, `dy` rows below it. */
     function moveTo(character: number, options: { dy?: number; ctrlKey?: boolean; button?: "left" } = {}): void {
         const { dy = 0, ...mouse } = options;
-        simulateMouse(h.testApp, "move", cells.line.x + character, cells.line.y + dy, mouse);
+        simulateMouse(h.testApp, "move", line.x + character, line.y + dy, mouse);
     }
     async function wait(ms: number): Promise<void> {
         await vi.advanceTimersByTimeAsync(ms);
@@ -143,6 +143,13 @@ describe("the hover under the mouse", () => {
     function decorate(decorations: readonly IExtensionTextDecoration[]): void {
         editor().setExtensionTextDecorations({ key: 1, decorations });
     }
+    const ontoPopup = (): void => {
+        const { x, y } = view().globalPosition;
+        simulateMouse(h.testApp, "move", x + 1, y + 1);
+    };
+    const edit = (): void => {
+        editor().applyExternalEdits([createTextEdit(createRange(TARGET_LINE + 2, 0, TARGET_LINE + 2, 0), "x")], "test");
+    };
     const set = (key: string, value: unknown) => configuration.updateValue(key, value);
 
     describe("opens", () => {
@@ -156,8 +163,8 @@ describe("the hover under the mouse", () => {
             await wait(1);
 
             expect(popup()).toBe("answer: number");
-            expect(view().globalPosition.x).toBe(cells.line.x + 8);
-            expect(view().globalPosition.y + view().layoutSize.height).toBe(cells.line.y);
+            expect(view().globalPosition.x).toBe(line.x + 8);
+            expect(view().globalPosition.y + view().layoutSize.height).toBe(line.y);
             expect(editor().viewState.selections[0].active).toMatchObject({ line: 0, character: 0 });
             expect(h.testApp.app.focusManager?.activeElement).toBe(focused);
         });
@@ -173,8 +180,7 @@ describe("the hover under the mouse", () => {
 
             await set("editor.hover.delay", 0);
             moveTo(16);
-            // Two timers of 0 in a row; the fake clock gives a nested one a tick.
-            await wait(1);
+            await wait(0);
             expect(popup()).toBe("compute()");
         });
 
@@ -212,7 +218,7 @@ describe("the hover under the mouse", () => {
 
             await rest(LINE.length + 10);
             expect(popup()).toBe("feat: answer");
-            expect(view().globalPosition.x).toBe(cells.line.x + LINE.length);
+            expect(view().globalPosition.x).toBe(line.x + LINE.length);
             moveTo(LINE.length + 17);
             expect(popup()).toBeNull();
         });
@@ -254,7 +260,7 @@ describe("the hover under the mouse", () => {
             expect(editor()).toBe(right);
             left.viewState.scrollTop = TARGET_LINE - 12;
             h.testApp.render();
-            cells = { line: cellOf(LINE.slice(0, 14)) };
+            line = cellOf(LINE.slice(0, 14));
 
             await rest(8);
             expect(popup()).toBe("answer: number");
@@ -274,7 +280,7 @@ describe("the hover under the mouse", () => {
             (output as TextEditorPane<SyntheticTextModel>).model.appendContent("\nlog entry");
             const { lineCount } = output.viewState.document;
             output.goToPosition(lineCount - 1, 0);
-            cells = { line: cellOf("log entry") };
+            line = cellOf("log entry");
 
             await rest(2);
             expect(popup()).toBe(`output: line ${String(lineCount - 1)}`);
@@ -343,11 +349,8 @@ describe("the hover under the mouse", () => {
             mark(6, 12, "Prefer let");
             editor().viewState.selections = [createCursorSelection(TARGET_LINE, 0)];
             await rest(8);
-            simulateMouse(h.testApp, "move", view().globalPosition.x + 1, view().globalPosition.y + 1);
-            editor().applyExternalEdits(
-                [createTextEdit(createRange(TARGET_LINE + 2, 0, TARGET_LINE + 2, 0), "x")],
-                "test",
-            );
+            ontoPopup();
+            edit();
             answer({ contents: ["late"] });
             await wait(0);
             expect(popup()).toBe("Prefer let|—|late");
@@ -391,7 +394,7 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("Prefer let");
             await wait(DELAY);
             expect(popup()).toBe("Prefer let|—|compute()");
-            expect(view().globalPosition.x).toBe(cells.line.x + 16);
+            expect(view().globalPosition.x).toBe(line.x + 16);
         });
 
         it("back at the character it opened at, it is whole again and asks nothing", async () => {
@@ -413,7 +416,6 @@ describe("the hover under the mouse", () => {
         });
 
         it("an answer without a range is for the one character", async () => {
-            decorate([]);
             register(() => Promise.resolve({ contents: ["bare"] }));
             await rest(2);
             expect(popup()).toBe("bare");
@@ -448,13 +450,13 @@ describe("the hover under the mouse", () => {
 
         it.each(["left", "right"] as const)("a %s press in the editor closes it", async (button) => {
             await rest(8);
-            simulateMouse(h.testApp, "press", cells.line.x + 8, cells.line.y, { button });
+            simulateMouse(h.testApp, "press", line.x + 8, line.y, { button });
             expect(service().isOpen()).toBe(false);
         });
 
         it("a press cancels the one about to open", async () => {
             moveTo(8);
-            simulateClick(h.testApp, cells.line.x + 8, cells.line.y);
+            simulateClick(h.testApp, line.x + 8, line.y);
             await wait(DELAY);
             expect(popup()).toBeNull();
         });
@@ -469,7 +471,7 @@ describe("the hover under the mouse", () => {
         it("a key with the focus elsewhere closes it too, a modifier alone does not", async () => {
             h.commands.execute("workbench.view.explorer");
             h.testApp.render();
-            cells = { line: cellOf(LINE) };
+            line = cellOf(LINE);
             await rest(8);
             expect(popup()).toBe("answer: number");
 
@@ -495,7 +497,7 @@ describe("the hover under the mouse", () => {
             h.testApp.sendKey("Ctrl+U");
             await wait(0);
             expect(popup()).toBe("compute()");
-            expect(view().globalPosition.x).toBe(cells.line.x + 16);
+            expect(view().globalPosition.x).toBe(line.x + 16);
         });
 
         it("Show Hover at a place without a hover closes it", async () => {
@@ -506,7 +508,7 @@ describe("the hover under the mouse", () => {
 
         it("the wheel closes it", async () => {
             await rest(8);
-            simulateMouse(h.testApp, "scroll-down", cells.line.x + 8, cells.line.y, { button: "none" });
+            simulateMouse(h.testApp, "scroll-down", line.x + 8, line.y, { button: "none" });
             expect(popup()).toBeNull();
         });
 
@@ -543,12 +545,6 @@ describe("the hover under the mouse", () => {
         });
 
         it("an edit keeps it, and cancels the one about to open", async () => {
-            const edit = (): void => {
-                editor().applyExternalEdits(
-                    [createTextEdit(createRange(TARGET_LINE + 2, 0, TARGET_LINE + 2, 0), "x")],
-                    "test",
-                );
-            };
             // An edit brings the caret into view: here it is there already.
             editor().viewState.selections = [createCursorSelection(TARGET_LINE, 0)];
             await rest(8);
@@ -581,10 +577,6 @@ describe("the hover under the mouse", () => {
         beforeEach(() => {
             register((request) => Promise.resolve(wordHover(request)));
         });
-        const ontoPopup = (): void => {
-            const { x, y } = view().globalPosition;
-            simulateMouse(h.testApp, "move", x + 1, y + 1);
-        };
 
         it("on: the mouse on the popup keeps it, off it and off the editor closes it", async () => {
             await rest(8);
@@ -609,8 +601,7 @@ describe("the hover under the mouse", () => {
             mark(0, 25, "Prefer let");
             await rest(8);
             moveTo(16);
-            const { x, y } = view().globalPosition;
-            simulateMouse(h.testApp, "move", x + 1, y + 1);
+            ontoPopup();
             await wait(3 * DELAY);
             expect(popup()).toBe("Prefer let");
         });
@@ -691,8 +682,7 @@ describe("the hover under the mouse", () => {
                 h.testApp.backend.flushInput();
                 await wait(DELAY);
             };
-            moveTo(8);
-            await wait(DELAY);
+            await rest(8);
             service().close();
             await pressControl();
             expect(popup()).toBeNull();
@@ -718,27 +708,27 @@ describe("the hover under the mouse", () => {
         };
         const scrollTargetTo = (row: number): void => {
             editor().viewState.scrollTop = TARGET_LINE - row;
-            cells = { line: cellOf(LINE) };
+            line = cellOf(LINE);
         };
 
         it("editor.hover.above off: below the line, above it at the bottom of the screen", async () => {
             await set("editor.hover.above", false);
             await rest(8);
             popup();
-            expect(place().top).toBe(cells.line.y + 1);
+            expect(place().top).toBe(line.y + 1);
 
             service().close();
             scrollTargetTo(editor().viewState.viewportHeight - 1);
             await rest(8);
             popup();
-            expect(place().bottom).toBe(cells.line.y);
+            expect(place().bottom).toBe(line.y);
         });
 
         it("editor.hover.above on: below the line at the top of the screen", async () => {
             scrollTargetTo(0);
             await rest(8);
             popup();
-            expect(place().top).toBe(cells.line.y + 1);
+            expect(place().top).toBe(line.y + 1);
         });
 
         it("at the right edge of the screen it moves left and still shows all of itself", async () => {

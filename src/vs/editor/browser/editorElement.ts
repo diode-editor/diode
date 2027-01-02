@@ -85,7 +85,12 @@ import type { IFoldingRegion } from "../contrib/folding/iFoldingRegion.ts";
 import { autoIndentOnPaste } from "../contrib/indentation/browser/indentation.ts";
 import { WordHighlighter } from "../contrib/wordHighlighter/browser/wordHighlighter.ts";
 
-import type { EditorMouseLeaveEvent, IEditorMouseEvent, IEditorTextMouseTarget } from "./editorMouseTarget.ts";
+import type {
+    EditorMouseLeaveEvent,
+    EditorMouseTarget,
+    IEditorMouseEvent,
+    IEditorTextMouseTarget,
+} from "./editorMouseTarget.ts";
 import type { IPaintTextLineInsertion, ITextViewportGeometry } from "./textViewRendering.ts";
 import {
     buildViewportRows,
@@ -1210,14 +1215,11 @@ export class EditorElement extends TUIElement implements IScrollable {
             });
         });
         this.addEventListener("mousemove", (event) => {
+            const target = mouseTargetAtCell(this.viewState, this.gutterWidth, event.localX, event.localY);
             withCursorChangeSource("mouse", () => {
-                this.handleMouseMove(event);
+                this.handleMouseMove(event, target);
             });
-            if (event.button !== "none") return;
-            this.onMouseMoveEmitter.fire({
-                target: mouseTargetAtCell(this.viewState, this.gutterWidth, event.localX, event.localY),
-                ctrlKey: event.ctrlKey,
-            });
+            if (event.button === "none") this.onMouseMoveEmitter.fire({ target, ctrlKey: event.ctrlKey });
         });
         this.addEventListener("mouseup", (event) => {
             this.dragAnchor = null;
@@ -2185,12 +2187,12 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.markDirty();
     }
 
-    private handleMouseMove(event: TUIMouseEvent): void {
+    private handleMouseMove(event: TUIMouseEvent, target: EditorMouseTarget): void {
         this.setFoldGutterHovered(event.localX >= 0 && event.localX < this.gutterWidth);
         this.pointerCell = { x: event.localX, y: event.localY };
         this.updateHoveredCodeLens();
         this.enterCodeLensUnderMouse();
-        const insertion = insertionAtCell(this.viewState, this.gutterWidth, event.localX, event.localY);
+        const insertion = target.type === "text" ? target.injectedText : undefined;
         this.setActiveDocumentLink(
             event.ctrlKey && insertion?.isLink !== true ? this.documentLinkAtCell(event.localX, event.localY) : null,
         );
