@@ -444,7 +444,11 @@ export const extensionHostModule: ContainerModule<IExtensionHostModuleContext> =
                 icons,
                 themeColorResolver,
             ),
-            languageStatusSink: new ExtensionLanguageStatusAdapter(container.get(LanguageStatusServiceDIToken)),
+            languageStatusSink: new ExtensionLanguageStatusAdapter(
+                container.get(LanguageStatusServiceDIToken),
+                // Stryker disable next-line ArrowFunction: production module wiring — the decision lives in `ExtensionLanguageStatusAdapter`/`installedExtensionDisplayName`, covered by unit tests
+                (id) => installedExtensionDisplayName(ctx.extensions, id),
+            ),
             quickInputSink: new QuickInputExtensionAdapter(
                 container.get(QuickInputServiceDIToken),
                 icons,

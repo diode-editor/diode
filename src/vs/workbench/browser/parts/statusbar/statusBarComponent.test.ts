@@ -55,6 +55,12 @@ describe("StatusBarComponent", () => {
         ]);
     });
 
+    it("the label id is the entry id with dots and slashes as dashes, so that a selector can name it", () => {
+        const { component, statusBarService } = createStatusBarHarness();
+        statusBarService.addEntry({ id: "test.ext/item.a", text: "x", alignment: "left", priority: 1000 });
+        expect(component.view.leftItems()[0]?.id).toBe("statusBarItem-test-ext-item-a");
+    });
+
     it("does not show the file name or a modified badge", () => {
         const { component, source } = createStatusBarHarness();
 

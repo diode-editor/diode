@@ -9,12 +9,12 @@ import { IConfigurationServiceDIToken } from "../../../../platform/configuration
 import { NULL_STATE_SERVICE } from "../../../../platform/state/common/nullStateService.ts";
 import { NERD_FONT_SETTING, ProductIconServiceDIToken } from "../../../../platform/theme/common/productIconService.ts";
 import { ExtensionLanguageStatusAdapter } from "../../../api/browser/extensionLanguageStatusAdapter.ts";
-import type { IWireLanguageStatusItem } from "../../../api/common/wireTypes.ts";
 import { QuickInputServiceDIToken } from "../../../browser/parts/quickinput/quickInputService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import { LanguageStatusServiceDIToken } from "../../../services/languageStatus/common/languageStatusService.ts";
 import { StatusBarService, StatusBarServiceDIToken } from "../../../services/statusbar/common/statusBarService.ts";
 
+import { wireItem } from "./languageStatus.testUtils.ts";
 import {
     LANGUAGE_STATUS_ID,
     LANGUAGE_STATUS_NAME,
@@ -25,19 +25,6 @@ import {
 const NERD = { bracket: "", bracketDot: "", bracketError: "", loading: "" };
 const UNICODE = { bracket: "{", bracketDot: "⁅", bracketError: "‼", loading: "◌" };
 const PUA = /[-]/u;
-
-function wireItem(handle: number, overrides: Partial<IWireLanguageStatusItem> = {}): IWireLanguageStatusItem {
-    return {
-        handle,
-        id: `test.ext/item-${String(handle)}`,
-        source: "test.ext",
-        selector: [{ language: "plaintext" }],
-        text: `Item ${String(handle)}`,
-        severity: 0,
-        busy: false,
-        ...overrides,
-    };
-}
 
 describe("LanguageStatusContribution — the segment on the frame", () => {
     let ws: ITempWorkspace;
@@ -301,6 +288,17 @@ describe("LanguageStatusContribution — the segment on the frame", () => {
         expect(runs).toStrictEqual([]);
     });
 
+    it("Enter with every row filtered out closes the list, nothing runs", async () => {
+        sink.update(wireItem(1, { command: { command: "test.ext.run", title: "Run" } }));
+        clickOnRow(statusRow().indexOf(NERD.bracket));
+        for (const ch of "zzz") h.testApp.sendKey(ch);
+        h.testApp.sendKey("Enter");
+        await flushMicrotasks();
+        h.testApp.render();
+        expect(h.testApp.backend.screenToString()).not.toContain(LANGUAGE_STATUS_NAME);
+        expect(runs).toStrictEqual([]);
+    });
+
     it("Escape closes the list without running anything", async () => {
         sink.update(wireItem(1, { command: { command: "test.ext.run", title: "Run" } }));
         clickOnRow(statusRow().indexOf(NERD.bracket));
@@ -321,6 +319,7 @@ describe("LanguageStatusContribution — the segment on the frame", () => {
             h.container.get(QuickInputServiceDIToken),
             h.commands,
             h.container.get(ProductIconServiceDIToken),
+            NULL_STATE_SERVICE,
         );
         const ids = (): string[] => bar.entries().map((e) => e.id);
         expect(ids()).toEqual([]);
@@ -352,6 +351,7 @@ describe("LanguageStatusContribution — the segment on the frame", () => {
             h.container.get(QuickInputServiceDIToken),
             h.commands,
             h.container.get(ProductIconServiceDIToken),
+            NULL_STATE_SERVICE,
         );
         expect(bar.entries().map((e) => e.id)).toEqual([LANGUAGE_STATUS_ID]);
         contribution.dispose();
@@ -381,7 +381,7 @@ describe("LanguageStatusContribution — the segment on the frame", () => {
 describe("languageStatusGlyph", () => {
     const status = (severity: 0 | 1 | 2, busy = false) => ({
         id: "x",
-        name: undefined,
+        name: "",
         selector: "*",
         severity,
         label: "",
@@ -391,11 +391,20 @@ describe("languageStatusGlyph", () => {
         command: undefined,
     });
 
+    const NONE: ReadonlySet<string> = new Set();
+
+    it("a busy pinned item does not spin the glyph, a busy one beside it does", () => {
+        expect(languageStatusGlyph([status(1, true)], new Set(["x"]))).toBe("$(bracket-dot)");
+        expect(languageStatusGlyph([status(1, true), { ...status(0, true), id: "y" }], new Set(["x"]))).toBe(
+            "$(loading~spin)",
+        );
+    });
+
     it("maps the first item's severity, busy wins", () => {
-        expect(languageStatusGlyph([status(0)])).toBe("$(bracket)");
-        expect(languageStatusGlyph([status(1), status(0)])).toBe("$(bracket-dot)");
-        expect(languageStatusGlyph([status(2)])).toBe("$(bracket-error)");
-        expect(languageStatusGlyph([status(2), status(0, true)])).toBe("$(loading~spin)");
-        expect(languageStatusGlyph([])).toBe("$(bracket)");
+        expect(languageStatusGlyph([status(0)], NONE)).toBe("$(bracket)");
+        expect(languageStatusGlyph([status(1), status(0)], NONE)).toBe("$(bracket-dot)");
+        expect(languageStatusGlyph([status(2)], NONE)).toBe("$(bracket-error)");
+        expect(languageStatusGlyph([status(2), status(0, true)], NONE)).toBe("$(loading~spin)");
+        expect(languageStatusGlyph([], NONE)).toBe("$(bracket)");
     });
 });

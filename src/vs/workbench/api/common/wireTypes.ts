@@ -764,6 +764,7 @@ export interface IWireLanguageStatusItem {
 export interface IWireLanguageStatusCommand {
     readonly command: string;
     readonly title: string;
+    readonly tooltip?: string;
     readonly arguments?: readonly unknown[];
 }
 

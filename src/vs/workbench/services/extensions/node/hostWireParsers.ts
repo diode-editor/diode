@@ -326,6 +326,7 @@ function parseWireLanguageStatusCommand(raw: unknown): IWireLanguageStatusComman
     return {
         command: p.command,
         title: typeof p.title === "string" ? p.title : "",
+        ...(typeof p.tooltip === "string" ? { tooltip: p.tooltip } : {}),
         ...(Array.isArray(p.arguments) ? { arguments: p.arguments as readonly unknown[] } : {}),
     };
 }

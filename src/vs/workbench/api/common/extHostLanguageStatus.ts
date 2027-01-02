@@ -84,6 +84,7 @@ function toWire(handle: number, id: string, source: string, data: LanguageStatus
                   command: {
                       command: command.command,
                       title: command.title,
+                      ...(command.tooltip === undefined ? {} : { tooltip: command.tooltip }),
                       ...(Array.isArray(command.arguments) ? { arguments: command.arguments } : {}),
                   },
               }),

@@ -28,7 +28,7 @@ describe("parseWireLanguageStatusItem", () => {
                 detail: "Native server",
                 severity: 2,
                 busy: true,
-                command: { command: "ruff.restart", title: "Restart", arguments: [1] },
+                command: { command: "ruff.restart", title: "Restart", tooltip: "Restart Ruff", arguments: [1] },
             }),
         ).toEqual({
             handle: 1,
@@ -40,7 +40,7 @@ describe("parseWireLanguageStatusItem", () => {
             detail: "Native server",
             severity: 2,
             busy: true,
-            command: { command: "ruff.restart", title: "Restart", arguments: [1] },
+            command: { command: "ruff.restart", title: "Restart", tooltip: "Restart Ruff", arguments: [1] },
         });
     });
 
@@ -78,7 +78,10 @@ describe("parseWireLanguageStatusItem", () => {
         expect(parseWireLanguageStatusItem({ ...minimal, command: "ruff.restart" })).not.toHaveProperty("command");
         expect(parseWireLanguageStatusItem({ ...minimal, command: null })).not.toHaveProperty("command");
         expect(
-            parseWireLanguageStatusItem({ ...minimal, command: { command: "ruff.restart", arguments: "a" } })?.command,
+            parseWireLanguageStatusItem({
+                ...minimal,
+                command: { command: "ruff.restart", tooltip: 5, arguments: "a" },
+            })?.command,
         ).toEqual({ command: "ruff.restart", title: "" });
     });
 

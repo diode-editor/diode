@@ -9,7 +9,7 @@ const PY = Uri.file("/work/main.py");
 function status(id: string, overrides: Partial<ILanguageStatus> = {}): ILanguageStatus {
     return {
         id,
-        name: undefined,
+        name: "",
         selector: { language: "python" },
         severity: 0,
         label: id,

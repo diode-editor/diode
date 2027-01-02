@@ -97,6 +97,14 @@ describe("languages.createLanguageStatusItem: the producer of languages.statusIt
         item.command = { command: "ruff.show", title: "Show logs" };
         expect(lastUpdate(stub)).toMatchObject({ severity: 1, command: { command: "ruff.show", title: "Show logs" } });
         expect(lastUpdate(stub).command).not.toHaveProperty("arguments");
+        expect(lastUpdate(stub).command).not.toHaveProperty("tooltip");
+
+        item.command = { command: "ruff.show", title: "Show logs", tooltip: "Open the Ruff log" };
+        expect(lastUpdate(stub).command).toEqual({
+            command: "ruff.show",
+            title: "Show logs",
+            tooltip: "Open the Ruff log",
+        });
     });
 
     it("an unknown severity goes as Information", () => {
