@@ -69,13 +69,14 @@ describe("hostWireParsers — window.progress.*", () => {
 describe("hostWireParsers — output.*", () => {
     const line = { channel: "extensions.a", label: "A", level: "info", value: "hello" };
 
-    it("registerLog: channel and label; foreign envelope → null", () => {
-        const log = { channel: "extensions.a.log", label: "A" };
+    it("registerLog: channel, label and owner; foreign envelope → null", () => {
+        const log = { channel: "extensions.a.log", label: "A", extensionId: "" };
         expect(parseWireOutputRegisterLog({ ...log, value: "x" })).toStrictEqual(log);
         expect(parseWireOutputRegisterLog(null)).toBeNull();
         expect(parseWireOutputRegisterLog({ ...log, channel: "" })).toBeNull();
         expect(parseWireOutputRegisterLog({ ...log, label: "" })).toBeNull();
         expect(parseWireOutputRegisterLog({ ...log, label: 1 })).toBeNull();
+        expect(parseWireOutputRegisterLog({ ...log, extensionId: undefined })).toBeNull();
     });
 
     it("append: a valid line passes as is", () => {

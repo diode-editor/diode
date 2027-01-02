@@ -4,10 +4,12 @@ import type { IDisposable } from "../../../base/common/lifecycle.ts";
 import type { ILogger } from "./iLogger.ts";
 import type {
     IChannelLogLevel,
+    IExtensionLogLevel,
     ILogChannelDescriptor,
     ILoggerOptions,
     ILogService,
     ILogSink,
+    IOwnChannelLevel,
     LogEntry,
 } from "./iLogService.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "./logLevel.ts";
@@ -32,12 +34,13 @@ export class LogService implements ILogService {
     public readonly onDidChangeWindowLevel = this.onDidChangeWindowLevelEmitter.event;
     private readonly onDidChangeChannelLevelEmitter = new Emitter<IChannelLogLevel>();
     public readonly onDidChangeChannelLevel = this.onDidChangeChannelLevelEmitter.event;
+    private readonly extensionLevels = new Map<string, LogLevel>();
     private windowLevel: LogLevel | undefined;
     private version = 0;
 
     public createLogger(channel: string, options?: ILoggerOptions): ILogger {
         if (options?.label !== undefined && !this.channels.has(channel)) {
-            const descriptor = { id: channel, label: options.label, isExtension: options.isExtension };
+            const descriptor = { id: channel, label: options.label, extensionId: options.extensionId };
             this.channels.set(channel, descriptor);
             this.onDidRegisterChannelEmitter.fire(descriptor);
         }
@@ -64,14 +67,27 @@ export class LogService implements ILogService {
         return this.windowLevel ?? DEFAULT_WINDOW_LOG_LEVEL;
     }
 
-    public getChannelLevels(): readonly IChannelLogLevel[] {
-        return [...this.levels].flatMap(([channel, level]) => (level === FOLLOWS_WINDOW ? [] : [{ channel, level }]));
+    public getChannelLevels(): readonly IOwnChannelLevel[] {
+        return [...this.levels].map(([channel, level]) => ({
+            channel,
+            level: level === FOLLOWS_WINDOW ? undefined : level,
+        }));
+    }
+
+    public setExtensionLevel(extensionId: string, level: LogLevel): void {
+        this.extensionLevels.set(extensionId.toLowerCase(), level);
+    }
+
+    public getExtensionLevels(): readonly IExtensionLogLevel[] {
+        return [...this.extensionLevels].map(([extensionId, level]) => ({ extensionId, level }));
     }
 
     public getLevel(channel: string): LogLevel {
-        const rule = this.channels.get(channel)?.isExtension
-            ? (this.levels.get(channel) ?? FOLLOWS_WINDOW)
-            : this.nearestRule(channel);
+        const extensionId = this.channels.get(channel)?.extensionId;
+        const rule =
+            extensionId === undefined
+                ? this.nearestRule(channel)
+                : (this.levels.get(channel) ?? this.extensionLevels.get(extensionId.toLowerCase()) ?? FOLLOWS_WINDOW);
         if (rule === FOLLOWS_WINDOW) return this.getWindowLevel();
         return rule ?? this.windowLevel ?? DEFAULT_LEVEL;
     }

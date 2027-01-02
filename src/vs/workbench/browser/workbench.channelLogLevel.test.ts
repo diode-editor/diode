@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { createAppTestHarness } from "../../../TestUtils/AppTestHarness.ts";
 import { flushMicrotasks } from "../../../TestUtils/timing.ts";
+import { IEnvironmentServiceDIToken } from "../../platform/environment/common/environment.ts";
 import type { ILogService } from "../../platform/log/common/iLogService.ts";
 import { ILogServiceDIToken } from "../../platform/log/common/iLogServiceDIToken.ts";
+import { LogLevel } from "../../platform/log/common/logLevel.ts";
 import { LogService } from "../../platform/log/common/logService.ts";
 import { RingBufferSink } from "../../platform/log/common/ringBufferSink.ts";
+import { applyStartupLogLevels } from "../../platform/log/node/argvLogLevels.ts";
 import { ExtensionOutputAdapter } from "../api/browser/extensionOutputAdapter.ts";
 import type { HostRpc } from "../api/common/extHostProtocol.ts";
 import { createInProcessChannelPair } from "../api/common/inProcessChannelPair.ts";
@@ -16,6 +19,7 @@ import { LogLevel as ApiLogLevel } from "../api/common/vscodeTypes.ts";
 import { createNodeExtHostDisk } from "../api/node/extHostDisk.ts";
 import { EnvCustomer, fallbackExtensionHostEnvironment } from "../services/extensions/node/customers/envCustomer.ts";
 import { WindowCustomer } from "../services/extensions/node/customers/windowCustomer.ts";
+import { DefaultLogLevelsServiceDIToken } from "../services/log/common/defaultLogLevels.ts";
 import { LogHistoryDIToken, OutputChannelRegistryDIToken } from "../services/output/common/output.ts";
 import { OutputServiceDIToken } from "../services/output/common/outputService.ts";
 
@@ -57,7 +61,7 @@ function startExtensionHost(logService: ILogService, outputSink: ExtensionOutput
     const [host, subprocess] = createInProcessChannelPair();
     const hostRpc: HostRpc = new RpcEndpoint(host);
     const context = { rpc: hostRpc, logger: undefined };
-    const { namespace } = buildVscodeNamespace(new RpcEndpoint(subprocess), createNodeExtHostDisk());
+    const { namespace, owner } = buildVscodeNamespace(new RpcEndpoint(subprocess), createNodeExtHostDisk());
     new WindowCustomer({
         progressSink: undefined,
         outputSink,
@@ -71,14 +75,14 @@ function startExtensionHost(logService: ILogService, outputSink: ExtensionOutput
     });
     env.attach(context);
     env.pushInitialState();
-    return namespace;
+    return { vscode: namespace, owner };
 }
 
 describe("Developer: Set Log Level... — an extension's channel, from the command to the Output panel", () => {
     it("[api:LogOutputChannel.logLevel] [api:LogOutputChannel.onDidChangeLogLevel] [api:env.logLevel] Trace for one channel shows its trace lines only", async () => {
         const { h, logService, outputSink, frame, pick } = createWindow();
         try {
-            const vscode = startExtensionHost(logService, outputSink);
+            const { vscode } = startExtensionHost(logService, outputSink);
             await flushMicrotasks();
             const demo = vscode.window.createOutputChannel("Demo", { log: true });
             const other = vscode.window.createOutputChannel("Other", { log: true });
@@ -105,7 +109,7 @@ describe("Developer: Set Log Level... — an extension's channel, from the comma
             expect(frame()).not.toContain("other trace");
 
             // A restarted (or a second) extension host gets the channel's level before its first line.
-            const restarted = startExtensionHost(logService, outputSink);
+            const { vscode: restarted } = startExtensionHost(logService, outputSink);
             await flushMicrotasks();
             const again = restarted.window.createOutputChannel("Demo", { log: true });
             again.trace("after restart");
@@ -125,7 +129,7 @@ describe("Developer: Set Log Level... — an extension's channel, from the comma
         async (picked, left) => {
             const { h, logService, outputSink, frame, pick } = createWindow();
             try {
-                const vscode = startExtensionHost(logService, outputSink);
+                const { vscode } = startExtensionHost(logService, outputSink);
                 await flushMicrotasks();
                 const pickedChannel = vscode.window.createOutputChannel(picked, { log: true });
                 const leftChannel = vscode.window.createOutputChannel(left, { log: true });
@@ -153,4 +157,47 @@ describe("Developer: Set Log Level... — an extension's channel, from the comma
             }
         },
     );
+
+    it("[api:LogOutputChannel.logLevel] [api:env.logLevel] the saved default levels are there on the next launch, from the first line", async () => {
+        const { h, logService, outputSink, frame } = createWindow();
+        try {
+            const { argvResource } = h.container.get(IEnvironmentServiceDIToken);
+            const defaults = h.container.get(DefaultLogLevelsServiceDIToken);
+            const first = startExtensionHost(logService, outputSink);
+            await flushMicrotasks();
+            const create = (host: typeof first, name: string) =>
+                host.owner.runAs("Test.Demo", () => host.vscode.window.createOutputChannel(name, { log: true }));
+            const demo = create(first, "Demo");
+            await flushMicrotasks();
+            await defaults.setDefaultLogLevel(LogLevel.Debug);
+            await defaults.setDefaultLogLevel(LogLevel.Trace, "test.demo");
+            await flushMicrotasks();
+            expect([first.vscode.env.logLevel, demo.logLevel]).toEqual([ApiLogLevel.Debug, ApiLogLevel.Trace]);
+
+            const next = createWindow();
+            try {
+                applyStartupLogLevels(next.logService, argvResource, []);
+                const second = startExtensionHost(next.logService, next.outputSink);
+                await flushMicrotasks();
+                const again = create(second, "Demo");
+                again.trace("first line");
+                again.show();
+                const other = second.owner.runAs("test.other", () =>
+                    second.vscode.window.createOutputChannel("Other", { log: true }),
+                );
+                await flushMicrotasks();
+                expect([second.vscode.env.logLevel, again.logLevel, other.logLevel]).toEqual([
+                    ApiLogLevel.Debug,
+                    ApiLogLevel.Trace,
+                    ApiLogLevel.Debug,
+                ]);
+                expect(next.frame()).toContain("[trace] first line");
+                expect(frame()).not.toContain("first line");
+            } finally {
+                next.h.dispose();
+            }
+        } finally {
+            h.dispose();
+        }
+    });
 });

@@ -5,9 +5,9 @@ import { parse as parseJsonc, type ParseError, printParseErrorCode } from "jsonc
 
 import { equals } from "../../../base/common/arrays.ts";
 import { Emitter } from "../../../base/common/event.ts";
-import { setProperty } from "../../../base/common/jsonEdit.ts";
 import { combinedDisposable, Disposable, type IDisposable, MutableDisposable } from "../../../base/common/lifecycle.ts";
 import { Uri } from "../../../base/common/uri.ts";
+import { editJsonFile } from "../../../base/node/editJsonFile.ts";
 import { isFileNotFound } from "../../../base/node/fsErrors.ts";
 import type { IUserDataPaths } from "../../environment/node/userDataPaths.ts";
 import type { IFileWatcher } from "../../files/common/iFileWatcher.ts";
@@ -520,36 +520,6 @@ async function writeSettingsKey(filePath: string, key: string, value: unknown): 
     const next = await editSettingsFile(filePath, [key], value);
     // Stryker disable next-line ArrayDeclaration,ObjectLiteral,BooleanLiteral: parse errors are not read here, and the parser tolerates a trailing comma without the option too, so the model is the same
     return ConfigurationModel.fromRaw(parseJsonc(next, [], { allowTrailingComma: true }));
-}
-
-async function editJsonFile(
-    filePath: string,
-    jsonPath: readonly string[],
-    value: unknown,
-    options: {
-        readonly missingContent: string;
-        /** Defined: a file with parse errors is refused with this message instead of being edited. */
-        readonly invalidContentError: string | undefined;
-    },
-): Promise<string> {
-    let content = options.missingContent;
-    try {
-        content = await fs.promises.readFile(filePath, "utf-8");
-    } catch (err) {
-        if (!isFileNotFound(err)) throw err;
-    }
-    if (options.invalidContentError !== undefined) {
-        const errors: ParseError[] = [];
-        parseJsonc(content, errors, { allowTrailingComma: true, allowEmptyContent: true });
-        if (errors.length > 0) throw new Error(options.invalidContentError);
-    }
-
-    const next = setProperty(content, [...jsonPath], value);
-
-    await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
-    // Stryker disable next-line StringLiteral: an empty encoding for writeFile is the same default utf-8
-    await fs.promises.writeFile(filePath, next, "utf-8");
-    return next;
 }
 
 function sectionOf(parsed: unknown, section: string | undefined): unknown {

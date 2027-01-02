@@ -8,6 +8,8 @@ import { token } from "../../instantiation/common/diContainer.ts";
  */
 export interface IEnvironmentService {
     readonly userDataRoot: string;
+    /** Runtime arguments kept between launches. */
+    readonly argvResource: string;
     readonly extensionsDir: string;
     readonly logsDir: string;
     /** `undefined` means the public Diode marketplace. */

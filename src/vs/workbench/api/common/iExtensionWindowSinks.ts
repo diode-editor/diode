@@ -45,7 +45,7 @@ export interface IProgressSink {
 
 export interface IOutputSink {
     /** A `{ log: true }` channel was created; it has a log level from then on. */
-    registerLog(channel: string, label: string): void;
+    registerLog(channel: string, label: string, extensionId: string): void;
     /** A log channel's line, of a level. */
     append(channel: string, label: string, level: WireOutputLevel, value: string): void;
     /** A plain channel's text, as written; `languageId` is its grammar. */

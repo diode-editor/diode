@@ -53,7 +53,7 @@ const WINDOW_NOTIFICATIONS: readonly [string, unknown][] = [
     ["window.progress.start", { handle: 1, title: "Indexing" }],
     ["window.progress.report", { handle: 1, message: "half", increment: 50 }],
     ["window.progress.end", { handle: 1 }],
-    ["output.registerLog", { channel: "ext.log", label: "Ext" }],
+    ["output.registerLog", { channel: "ext.log", label: "Ext", extensionId: "test.ext" }],
     ["output.append", { channel: "ext.log", label: "Ext", level: "info", value: "line" }],
     ["output.show", { channel: "ext.log", label: "Ext" }],
     ["output.write", { channel: "ext.build", label: "Build", languageId: "Log", value: "Compiling" }],
@@ -79,7 +79,7 @@ describe("WindowCustomer — window sinks", () => {
         );
         expect(sinks.progressSink.report).toHaveBeenCalledWith(1, "half", 50);
         expect(sinks.progressSink.end).toHaveBeenCalledWith(1);
-        expect(sinks.outputSink.registerLog).toHaveBeenCalledWith("ext.log", "Ext");
+        expect(sinks.outputSink.registerLog).toHaveBeenCalledWith("ext.log", "Ext", "test.ext");
         expect(sinks.outputSink.append).toHaveBeenCalledWith("ext.log", "Ext", "info", "line");
         expect(sinks.outputSink.show).toHaveBeenCalledWith("ext.log", "Ext", undefined);
         expect(sinks.outputSink.write).toHaveBeenCalledWith("ext.build", "Build", "Log", "Compiling");

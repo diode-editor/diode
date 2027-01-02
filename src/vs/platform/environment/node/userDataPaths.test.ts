@@ -17,6 +17,7 @@ describe("resolveUserDataPaths", () => {
     it("uses ~/.diode by default", () => {
         const paths = resolveUserDataPaths({ homedir: home });
         expect(paths.root).toBe(`/home/alice/${DEFAULT_USER_DATA_ROOT_NAME}`);
+        expect(paths.argvFile).toBe("/home/alice/.diode/argv.json");
         expect(paths.extensionsDir).toBe("/home/alice/.diode/extensions");
         expect(paths.userDir).toBe("/home/alice/.diode/user-data/User");
         expect(paths.settingsFile).toBe("/home/alice/.diode/user-data/User/settings.json");
@@ -33,6 +34,7 @@ describe("resolveUserDataPaths", () => {
     it("honors --user-data-dir override", () => {
         const paths = resolveUserDataPaths({ homedir: home, userDataDir: "/tmp/diode" });
         expect(paths.root).toBe("/tmp/diode");
+        expect(paths.argvFile).toBe("/tmp/diode/argv.json");
         expect(paths.extensionsDir).toBe("/tmp/diode/extensions");
         expect(paths.settingsFile).toBe("/tmp/diode/user-data/User/settings.json");
     });

@@ -78,6 +78,7 @@ import { TuiApplicationDIToken } from "../platform/layout/browser/tuiApplication
 import type { ILogger } from "../platform/log/common/iLogger.ts";
 import { LogService } from "../platform/log/common/logService.ts";
 import { RingBufferSink } from "../platform/log/common/ringBufferSink.ts";
+import { applyStartupLogLevels } from "../platform/log/node/argvLogLevels.ts";
 import { FileSink } from "../platform/log/node/fileSink.ts";
 import { loadApplicationState, loadState } from "../platform/state/node/stateService.ts";
 import { createDefaultTokenClassificationRegistry } from "../platform/theme/common/tokenClassificationRegistry.ts";
@@ -239,14 +240,13 @@ async function runEditor(): Promise<void> {
 
     // FileSink only outside packaging: gated on isPackagedRuntime(), not isSeaBinary() — self-extract is prod too, but not SEA.
     const logService = new LogService();
-    // Before the first write; the last rule for the same channel wins, the window level comes first.
-    for (const rule of cli.logLevels) logService.setLevel(rule.channel, rule.level);
     // Attached before the UI comes up, otherwise early channels would be missing from Output.
     const logHistory = new RingBufferSink();
     logService.addSink(logHistory);
     if (!isPackagedRuntime()) {
         logService.addSink(new FileSink(path.resolve(process.cwd(), "diode.log")));
     }
+    applyStartupLogLevels(logService, resolvePathsFor(cli).argvFile, cli.logLevels);
     const bootstrapLogger = logService.createLogger("bootstrap", { label: "Bootstrap" });
     const extensionsLogger = logService.createLogger("extensions", { label: "Extensions" });
     const configurationLogger = logService.createLogger("configuration", { label: "Configuration" });

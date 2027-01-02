@@ -47,6 +47,8 @@ export interface IOutputChannelOptions {
     /** The panel's channel id (`extensions.<owner>.<slug>`); {@link name} is its label. */
     readonly id: string;
     readonly name: string;
+    /** `""` when unknown. */
+    readonly extensionId: string;
     /**
      * Created with `{ log: true }`: `append`/`appendLine` are `info` lines that obey the level, as upstream. Otherwise
      * a plain channel: the text goes to the panel as written (upstream logger with `donotUseFormatters`, `'always'`).
@@ -65,12 +67,13 @@ export function createLogOutputChannel({
     rpc,
     id,
     name,
+    extensionId,
     isLog,
     languageId = PLAIN_LANGUAGE_ID,
     logLevels,
 }: IOutputChannelOptions): vscode.LogOutputChannel {
     // Only a log channel can have a level of its own.
-    const getLevel = (): LogLevel => (isLog ? logLevels.getChannelLevel(id) : logLevels.getWindowLevel());
+    const getLevel = (): LogLevel => (isLog ? logLevels.getChannelLevel(id, extensionId) : logLevels.getWindowLevel());
     const canLog = (level: ChannelLevel): boolean => {
         const current = getLevel();
         return current !== LogLevel.Off && level >= current;
@@ -105,7 +108,7 @@ export function createLogOutputChannel({
         lastLevel = level;
         onDidChangeLogLevel.fire(level);
     });
-    if (isLog) rpc.notify("output.registerLog", { channel: id, label: name });
+    if (isLog) rpc.notify("output.registerLog", { channel: id, label: name, extensionId });
     return {
         name,
         get logLevel(): vscode.LogLevel {

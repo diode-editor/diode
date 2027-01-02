@@ -42,6 +42,7 @@ function makeAdapter() {
 
 /** Shape of an extension channel id: `extensions.<extension id>.<name slug>`. */
 const CH = "extensions.diode.diode-lsp-typescript.typescript-diode";
+const EXTENSION = "diode.diode-lsp-typescript";
 const LABEL = "TypeScript (Diode)";
 
 describe("ExtensionOutputAdapter", () => {
@@ -61,9 +62,9 @@ describe("ExtensionOutputAdapter", () => {
 
     it("[api:window.createOutputChannel] a log channel is listed on creation as an extension's; its lines obey its level", () => {
         const { adapter, logService, outputService } = makeAdapter();
-        adapter.registerLog(CH, LABEL);
+        adapter.registerLog(CH, LABEL, EXTENSION);
         expect(outputService.getChannels().map((c) => c.id)).toEqual([CH]);
-        expect(logService.getRegisteredChannels()).toEqual([{ id: CH, label: LABEL, isExtension: true }]);
+        expect(logService.getRegisteredChannels()).toEqual([{ id: CH, label: LABEL, extensionId: EXTENSION }]);
 
         adapter.append(CH, LABEL, "trace", "hidden");
         logService.setLevel(CH, LogLevel.Trace);
@@ -71,7 +72,7 @@ describe("ExtensionOutputAdapter", () => {
         expect(outputService.renderChannel(CH)).toMatch(/^\S+ \[trace\] shown\n$/);
 
         // Created again (a restarted extension host), it keeps its text and level; `clear` is allowed before a line.
-        adapter.registerLog(CH, LABEL);
+        adapter.registerLog(CH, LABEL, EXTENSION);
         expect(logService.getLevel(CH)).toBe(LogLevel.Trace);
         adapter.clear(CH);
         expect(outputService.renderChannel(CH)).toBe("");

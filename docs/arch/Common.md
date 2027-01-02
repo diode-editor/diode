@@ -329,7 +329,7 @@ npm run bench:services -- /tmp/traces/*.json [--sort=self|inclusive|start] [--to
   [TODO/Logging.md](../TODO/Logging.md).
 - **Уровень окна** (`getWindowLevel`/`onDidChangeWindowLevel`) — то, что расширения видят как
   `env.logLevel`: правило `*` (`--log <level>`, `--verbose`, команда «Developer: Set Log Level...»
-  `workbench.action.setLogLevel`), а без него — `Info`, как в эталоне, хотя свои каналы без правила
+  `workbench.action.setLogLevel`), а без него — умолчание из `argv.json` или `Info`, как в эталоне, хотя свои каналы без правила
   пишут `Trace`. Событие — только на реальную смену; `EnvCustomer` шлёт её каждому живому спавну
   нотификацией `env.didChangeLogLevel`, при спавне уровень едет в `env.initialize`. Нумерация на
   проводе — API (Off 0 … Error 5), ядро — ×10.
@@ -337,10 +337,20 @@ npm run bench:services -- /tmp/traces/*.json [--sort=self|inclusive|start] [--to
   как эталонный `setLogLevel(resource, …)`: смена уровня окна его не трогает, а уровень, равный оконному,
   не хранится — канал снова следует окну (и за ним его потомки по точкам). Поэтому `parseCliArgs` ставит
   правила `*` первыми: «равен оконному» сравнивается с уже известным уровнем окна. Свои каналы наследуют
-  уровень родителя (`extensions` → `extensions.host`), лог-каналы расширений (`isExtension` в
+  уровень родителя (`extensions` → `extensions.host`), лог-каналы расширений (`extensionId` в
   `createLogger`) — нет: только собственный уровень или уровень окна, иначе Trace каналу «Extensions»
   включил бы Trace всем расширениям. Расширения узнают уровни каналов так же, как оконный: `channelLogLevels`
-  в `env.initialize` и `env.didChangeLogLevel` с полем `channel`, все хосты получают все уровни.
+  в `env.initialize` и `env.didChangeLogLevel` с полем `channel`, все хосты получают все уровни. Канал, которому
+  задан уровень окна, едет с `logLevel: null`: он следует окну, даже если у его расширения есть своё умолчание.
+- **Уровни по умолчанию** (кнопка «Set as Default Log Level») — ключ `log-level` в `<user data root>/argv.json`:
+  строка или массив из `"<level>"` и `"<id расширения>=<level>"`, пишется всегда массивом. Чтение и запись —
+  `platform/log/node/argvLogLevels.ts`, сервис команды — `DefaultLogLevelsService` (`workbench/services/log/`,
+  эталон `IDefaultLogLevelsService`): файл читает на каждый вызов, наблюдателя нет. На старте
+  `applyStartupLogLevels` ставит уровень окна и умолчания расширений (`setExtensionLevel`), поверх — `--log`;
+  битый файл или неизвестный уровень — предупреждение в канал «Configuration». Умолчание расширения
+  (`extensionLogLevels` в `env.initialize`) действует на его каналы без собственного уровня и в пределах запуска не
+  меняется: новое умолчание сразу получают только уже созданные каналы, чей уровень равен прежнему.
+  Отступление: уровень из `--log` умолчанием не считается (в эталоне считается, и сохранить его кнопкой нельзя).
 
 Неочевидные гейты:
 - **dev vs packaged:** `FileSink` (`./diode.log`) добавляется только когда `isPackagedRuntime() === false`; в упакованных сборках файлового sink нет. Гейт идёт именно по `isPackagedRuntime()` (`base/node/assets/packagedRuntime.ts`), а не по `isSeaBinary()`: self-extract — тоже прод, но `isSea()` там `false`, и по старому гейту прод писал бы `diode.log` в cwd пользователя.

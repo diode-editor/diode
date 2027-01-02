@@ -4,18 +4,18 @@ import { generateUuid } from "../../../../../base/common/uuid.ts";
 import { getMachineId } from "../../../../../base/node/id.ts";
 import { getSystemShell } from "../../../../../base/node/shell.ts";
 import type { IClipboard } from "../../../../../platform/clipboard/common/iClipboard.ts";
-import type { IChannelLogLevel, ILogService } from "../../../../../platform/log/common/iLogService.ts";
+import type { ILogService } from "../../../../../platform/log/common/iLogService.ts";
 import { DEFAULT_WINDOW_LOG_LEVEL, LogLevel } from "../../../../../platform/log/common/logLevel.ts";
 import type { HostRpc } from "../../../../api/common/extHostProtocol.ts";
 import { LogLevel as ApiLogLevel } from "../../../../api/common/vscodeTypes.ts";
-import type { IWireChannelLogLevel, IWireClipboardText } from "../../../../api/common/wireTypes.ts";
+import type { IWireClipboardText } from "../../../../api/common/wireTypes.ts";
 import type { IExternalOpener } from "../../../externalOpener/common/iExternalOpener.ts";
 import type { IExtensionHostContext, IExtensionHostCustomer } from "../../common/extensionHostCustomer.ts";
 import { loadAppRoot } from "../loadAppRoot.ts";
 
 export type ILogLevels = Pick<
     ILogService,
-    "getWindowLevel" | "onDidChangeWindowLevel" | "getChannelLevels" | "onDidChangeChannelLevel"
+    "getWindowLevel" | "onDidChangeWindowLevel" | "getChannelLevels" | "onDidChangeChannelLevel" | "getExtensionLevels"
 >;
 
 const DEFAULT_LOG_LEVELS: ILogLevels = {
@@ -23,6 +23,7 @@ const DEFAULT_LOG_LEVELS: ILogLevels = {
     onDidChangeWindowLevel: Event.None,
     getChannelLevels: () => [],
     onDidChangeChannelLevel: Event.None,
+    getExtensionLevels: () => [],
 };
 
 /** Upstream `initData`. */
@@ -65,10 +66,6 @@ const API_LOG_LEVELS: Record<LogLevel, ApiLogLevel> = {
     [LogLevel.Error]: ApiLogLevel.Error,
 };
 
-function toWireChannelLevel({ channel, level }: IChannelLogLevel): IWireChannelLogLevel {
-    return { channel, logLevel: API_LOG_LEVELS[level] };
-}
-
 export class EnvCustomer implements IExtensionHostCustomer {
     private rpc: HostRpc | null = null;
     /** Upstream's window session id (`generateUuid() + Date.now()`): one per diode launch, every spawn of this host gets it. */
@@ -90,7 +87,14 @@ export class EnvCustomer implements IExtensionHostCustomer {
             shell: this.environment.defaultShell(),
             appRoot: this.environment.appRoot(),
             logLevel: API_LOG_LEVELS[this.environment.logLevels.getWindowLevel()],
-            channelLogLevels: this.environment.logLevels.getChannelLevels().map(toWireChannelLevel),
+            channelLogLevels: this.environment.logLevels.getChannelLevels().map(({ channel, level }) => ({
+                channel,
+                logLevel: level === undefined ? null : API_LOG_LEVELS[level],
+            })),
+            extensionLogLevels: this.environment.logLevels.getExtensionLevels().map(({ extensionId, level }) => ({
+                extensionId,
+                logLevel: API_LOG_LEVELS[level],
+            })),
             sessionId: this.sessionId,
             firstSessionDate: this.environment.firstSessionDate(),
         });
@@ -106,8 +110,8 @@ export class EnvCustomer implements IExtensionHostCustomer {
             }),
         );
         store.add(
-            this.environment.logLevels.onDidChangeChannelLevel((change) => {
-                rpc.notify("env.didChangeLogLevel", toWireChannelLevel(change));
+            this.environment.logLevels.onDidChangeChannelLevel(({ channel, level }) => {
+                rpc.notify("env.didChangeLogLevel", { channel, logLevel: API_LOG_LEVELS[level] });
             }),
         );
         store.add(

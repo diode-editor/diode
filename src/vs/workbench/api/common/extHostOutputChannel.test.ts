@@ -265,9 +265,29 @@ describe("LogOutputChannel — the channel's own level", () => {
 
         expect(channel.logLevel).toBe(LogLevel.Trace);
         expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
-            ["output.registerLog", { channel: A, label: "A" }],
+            ["output.registerLog", { channel: A, label: "A", extensionId: "" }],
             ["output.append", { channel: A, label: "A", level: "trace", value: "early" }],
         ]);
+    });
+
+    it("[api:LogOutputChannel.logLevel] a channel set to follow the window at spawn stays with it", () => {
+        const stub = makeStubRpc();
+        const { namespace } = buildVscodeNamespace(stub.rpc, createNodeExtHostDisk());
+        stub.fire("env.initialize", {
+            logLevel: LogLevel.Warning,
+            channelLogLevels: [{ channel: A, logLevel: null }],
+            extensionLogLevels: [{ extensionId: "", logLevel: LogLevel.Trace }],
+        });
+
+        const a = namespace.window.createOutputChannel("A", { log: true });
+        const b = namespace.window.createOutputChannel("B", { log: true });
+
+        expect(a.logLevel).toBe(LogLevel.Warning);
+        expect(b.logLevel).toBe(LogLevel.Trace);
+        // Set to the window's level, it follows the window, not the extension's default again.
+        stub.fire("env.didChangeLogLevel", { channel: "extensions.B.log", logLevel: LogLevel.Warning });
+        stub.fire("env.didChangeLogLevel", { logLevel: LogLevel.Error });
+        expect([a.logLevel, b.logLevel]).toEqual([LogLevel.Error, LogLevel.Error]);
     });
 
     it("[api:window.createOutputChannel] a log channel tells the window of itself at once, a plain one doesn't and has no own level", () => {
@@ -318,7 +338,7 @@ describe("OutputChannel — a plain channel's text as written", () => {
 
         expect(stub.notifies.map((n) => [n.method, n.params])).toEqual([
             ["output.show", { channel: "extensions.data", label: "Data", languageId: "json" }],
-            ["output.registerLog", { channel: "extensions.Trace.log", label: "Trace" }],
+            ["output.registerLog", { channel: "extensions.Trace.log", label: "Trace", extensionId: "" }],
             ["output.show", { channel: "extensions.Trace.log", label: "Trace" }],
         ]);
     });
