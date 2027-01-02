@@ -634,6 +634,16 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBeNull();
         });
 
+        it("Show Hover again, with nothing to say any more, closes the one of the command", async () => {
+            const answers = [{ contents: ["once"] }, undefined];
+            register(({ character }) => Promise.resolve(character === 0 ? answers.shift() : undefined));
+            editor().viewState.selections = [createCursorSelection(TARGET_LINE, 0)];
+            await service().showHover();
+            expect(popup()).toBe("once");
+            await service().showHover();
+            expect(popup()).toBeNull();
+        });
+
         it("Show Hover at a place without a hover closes it", async () => {
             await rest(8);
             await service().showHover();
@@ -1032,6 +1042,43 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBeNull();
         });
 
+        it("the closest place of the grace counts, not only the one it ends at", async () => {
+            await set("editor.hover.hidingDelay", HIDING_DELAY);
+            const end = createRange(TARGET_LINE, LINE.length, TARGET_LINE, LINE.length);
+            decorate([
+                {
+                    range: end,
+                    isWholeLine: false,
+                    hoverMessage: ["blame"],
+                    after: { kind: "text", text: "-".repeat(40), style: StyleFlags.None },
+                },
+            ]);
+            await rest(LINE.length + 30);
+            expect(popup()).toBe("blame");
+
+            moveTo(LINE.length + 22, { dy: 1 });
+            moveTo(LINE.length + 26, { dy: 1 });
+            await wait(HIDING_DELAY);
+            expect(popup()).toBeNull();
+        });
+
+        it("on the popup, what the mouse passed before does not replace it", async () => {
+            await rest(8);
+            expect(popup()).toBe("answer: number");
+            moveTo(16);
+            ontoPopup();
+            await wait(3 * DELAY);
+            expect(popup()).toBe("answer: number");
+        });
+
+        it("keeps it over a character whose hover is empty", async () => {
+            register(({ character }) => Promise.resolve(character === 13 ? { contents: [] } : undefined));
+            await rest(8);
+            expect(popup()).toBe("answer: number");
+            await rest(13);
+            expect(popup()).toBe("answer: number");
+        });
+
         it("without sticky does not matter", async () => {
             await set("editor.hover.sticky", false);
             await rest(8);
@@ -1078,6 +1125,37 @@ describe("the hover under the mouse", () => {
             moveTo(17);
             await wait(DELAY);
             expect(popup()).toBe("compute()");
+        });
+
+        it("once the line took it over, the next place is asked at once", async () => {
+            mark(0, 25, "Prefer let, it is shorter");
+            let answerNext: () => void = () => undefined;
+            register((request) =>
+                request.character === 16
+                    ? new Promise((resolve) => {
+                          answerNext = () => {
+                              resolve(wordHover(request));
+                          };
+                      })
+                    : Promise.resolve(undefined),
+            );
+            await set("editor.hover.hidingDelay", 0);
+            service().close();
+            await rest(8);
+            await wait(2 * DELAY);
+            expect(popup()).toBe("Prefer let, it is shorter|—|Loading...");
+
+            // Away, along the diagnostic; then closer, past the end of the line.
+            moveTo(6);
+            expect(popup()).toBe("Prefer let, it is shorter");
+            moveTo(LINE.length);
+            expect(popup()).toBe("Prefer let, it is shorter");
+            moveTo(16);
+            await wait(3 * DELAY);
+            expect(popup()).toBe("Prefer let, it is shorter");
+            answerNext();
+            await wait(0);
+            expect(popup()).toBe("Prefer let, it is shorter|—|compute()");
         });
 
         it("a stop over a character without a hover, then the popup: no `Loading...` for good", async () => {

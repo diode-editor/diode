@@ -248,10 +248,13 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         const move = { editor, event };
         this.lastMove = move;
         if (this.holdsKeyboardHover()) return;
-        const { visibleHover } = this;
-        if (visibleHover !== null) this.isGettingCloser(event);
+        if (this.visibleHover === null) {
+            this.react(move);
+            return;
+        }
+        this.isGettingCloser(event);
         const hidingDelay = this.configuration.get("editor.hover.hidingDelay", textResourceOverrides(editor));
-        if (visibleHover === null || !this.sticky(editor) || hidingDelay === 0) this.react(move);
+        if (!this.sticky(editor) || hidingDelay === 0) this.react(move);
         else if (!this.grace.isScheduled()) this.grace.schedule(hidingDelay);
     }
 
@@ -340,11 +343,10 @@ export class HoverService extends Disposable implements IContextKeyContributor {
     }
 
     private onResult({ editor, anchor, source }: HoverOperation, result: IHoverResult, keepsVisible: boolean): void {
-        const { visibleHover } = this;
-        const keepsOther = keepsVisible && visibleHover !== null && visibleHover.anchor !== anchor;
         // A whole hover is replaced by a whole one: nothing flickers while the mouse goes along a line.
-        if (!result.isComplete && (source === "keyboard" || keepsOther || visibleHover?.isComplete === true)) return;
-        if (keepsOther && result.parts.every(({ blocks }) => blocks.length === 0)) return;
+        if (!result.isComplete && (source === "keyboard" || keepsVisible || this.visibleHover?.isComplete === true))
+            return;
+        if (keepsVisible && result.parts.every(({ blocks }) => blocks.length === 0)) return;
         // The mouse at the same place asks nothing again; the command does.
         if (source === "keyboard") this.operation.clear();
         this.show({ editor, source, anchor, ...result, shownParts: result.parts });
