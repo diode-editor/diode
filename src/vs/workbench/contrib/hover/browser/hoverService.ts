@@ -1,6 +1,7 @@
 import type { ITerminalBackend } from "@tuidom/core/backend/iTerminalBackend";
 import type { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
 
+import { RunOnceScheduler } from "../../../../base/common/async.ts";
 import { trackSetChanges } from "../../../../base/common/event.ts";
 import {
     combinedDisposable,
@@ -10,7 +11,11 @@ import {
     toDisposable,
 } from "../../../../base/common/lifecycle.ts";
 import { EditorElement } from "../../../../editor/browser/editorElement.ts";
-import type { EditorMouseLeaveEvent, IEditorMouseEvent } from "../../../../editor/browser/editorMouseTarget.ts";
+import type {
+    EditorMouseLeaveEvent,
+    IEditorMouseEvent,
+    IScreenCell,
+} from "../../../../editor/browser/editorMouseTarget.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
 import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
@@ -70,6 +75,11 @@ interface IVisibleHover extends IHoverResult {
     readonly shownParts: readonly IHoverPart[];
 }
 
+interface IEditorMove {
+    readonly editor: TextEditorPane;
+    readonly event: IEditorMouseEvent;
+}
+
 /**
  * Upstream `ContentHoverController` and its `ContentHoverWidgetWrapper`, one for all editors: a terminal has one mouse
  * and one caret. The hover opens by the command at the caret of the active editor, or by the mouse at rest over the
@@ -94,7 +104,18 @@ export class HoverService extends Disposable implements IContextKeyContributor {
     private readonly operation = this.register(new MutableDisposable<HoverOperation>());
     private visible: IVisibleHover | null = null;
     /** The mouse at rest: what a press of Ctrl alone shows with `onKeyboardModifier`. */
-    private lastMove: { readonly editor: TextEditorPane; readonly event: IEditorMouseEvent } | null = null;
+    private lastMove: IEditorMove | null = null;
+    /** The last place the hover reacted to: while the grace runs, the mouse is already elsewhere. */
+    private reactedAt: IScreenCell = { screenX: 0, screenY: 0 };
+    /** The least distance from the mouse to the popup since its show; not known until the first move after it. */
+    private closest: number | undefined;
+    /** Upstream `_reactToEditorMouseMoveRunner`: the grace of `editor.hover.hidingDelay`. */
+    private readonly grace = this.register(
+        new RunOnceScheduler(() => {
+            // An edit meanwhile forgets the move.
+            if (this.lastMove !== null) this.react(this.lastMove);
+        }, 0),
+    );
 
     public constructor(
         private readonly component: HoverComponent,
@@ -182,6 +203,7 @@ export class HoverService extends Disposable implements IContextKeyContributor {
     }
 
     public close(): void {
+        this.grace.cancel();
         this.operation.clear();
         this.visible = null;
         this.component.close();
@@ -223,8 +245,21 @@ export class HoverService extends Disposable implements IContextKeyContributor {
 
     private onMouseMove(editor: TextEditorPane, event: IEditorMouseEvent): void {
         if (this.contextMenu.isContextMenuVisible()) return;
-        this.lastMove = { editor, event };
+        const move = { editor, event };
+        this.lastMove = move;
         if (this.holdsKeyboardHover()) return;
+        if (this.visibleHover === null) {
+            this.react(move);
+            return;
+        }
+        this.isGettingCloser(event);
+        const hidingDelay = this.configuration.get("editor.hover.hidingDelay", textResourceOverrides(editor));
+        if (!this.sticky(editor) || hidingDelay === 0) this.react(move);
+        else if (!this.grace.isScheduled()) this.grace.schedule(hidingDelay);
+    }
+
+    /** Upstream `_reactToEditorMouseMove`. */
+    private react({ editor, event }: IEditorMove): void {
         const enabled = this.enabled(editor);
         if (enabled === "on" || (enabled === "onKeyboardModifier" && event.ctrlKey)) this.hoverAt(editor, event);
         else this.close();
@@ -235,37 +270,57 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         if (this.currentEditor !== editor || this.holdsKeyboardHover()) return;
         const ontoPopup = to !== null && this.isOpen() && this.component.containsScreenCell(to.screenX, to.screenY);
         // What the mouse passed on its way is not what the user went to read.
-        if (ontoPopup && this.sticky(editor)) this.cancelPendingMouse();
-        else this.close();
+        if (ontoPopup && this.sticky(editor)) {
+            this.grace.cancel();
+            this.cancelPendingMouse();
+        } else this.close();
     }
 
-    /** Upstream `ContentHoverWidgetWrapper._startShowingOrUpdateHover`, without the grace of #1555. */
+    /** Upstream `ContentHoverWidgetWrapper._startShowingOrUpdateHover`. */
     private hoverAt(editor: TextEditorPane, event: IEditorMouseEvent): void {
-        const anchor = findHoverAnchor(this.participants, editor, event);
-        if (anchor === null) {
-            this.close();
-            return;
-        }
         // The command's hover of another editor: a mouse one went when the mouse left.
         if (this.currentEditor !== editor) this.close();
         const visible = this.visibleHover;
+        const getsCloser = visible !== null && this.sticky(editor) && this.isGettingCloser(event);
+        this.reactedAt = event;
+        const anchor = findHoverAnchor(this.participants, editor, event);
+        if (anchor === null) {
+            if (getsCloser) this.cancelPendingMouse();
+            else this.close();
+            return;
+        }
         if (visible !== null) {
-            if (!canAdoptVisibleHover(anchor, visible.anchor)) {
-                this.close();
-            } else if (!sameAnchor(anchor, visible.anchor)) {
-                this.keepParts(visible, (part) => isValidForAnchor(part, anchor));
-            } else if (visible.isComplete) {
-                // Back at the anchor: whole again, and what the mouse passed meanwhile is not asked about.
-                this.operation.clear();
-                this.keepParts(visible, () => true);
-                return;
+            if (sameAnchor(anchor, visible.anchor)) {
+                if (visible.isComplete) {
+                    // Back at the anchor: whole again, and what the mouse passed meanwhile is not asked about.
+                    this.operation.clear();
+                    this.keepParts(visible, () => true);
+                    return;
+                }
+            } else if (!getsCloser) {
+                if (canAdoptVisibleHover(anchor, visible.anchor)) {
+                    this.keepParts(visible, (part) => isValidForAnchor(part, anchor));
+                } else this.close();
             }
         }
         const running = this.operation.value;
         if (running !== undefined && sameAnchor(running.anchor, anchor)) return;
-        this.start(editor, anchor, "mouse").schedule(
+        // The kept hover still waits for its own answers: to ask here would cancel them, and `Loading...` would stay.
+        if (getsCloser && !visible.isComplete && running?.anchor === visible.anchor) return;
+        this.start(editor, anchor, "mouse", getsCloser).schedule(
             this.configuration.get("editor.hover.delay", textResourceOverrides(editor)),
         );
+    }
+
+    /**
+     * Upstream `ContentHoverWidget.isMouseGettingCloser`, to be asked of every move: the closest one counts. Upstream's
+     * tolerance of 4 pixels is less than a cell. The start is measured late: until a frame the popup has no place.
+     */
+    private isGettingCloser({ screenX, screenY }: IScreenCell): boolean {
+        const distance = this.component.distanceTo(screenX, screenY);
+        this.closest ??= this.component.distanceTo(this.reactedAt.screenX, this.reactedAt.screenY);
+        this.closest = Math.min(this.closest, distance);
+        return distance === this.closest;
     }
 
     /** Upstream `ContentHoverResult.filter`: always of the whole content, so a part comes back with the mouse. */
@@ -273,17 +328,25 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         this.show({ ...visible, shownParts: visible.parts.filter(keeps) });
     }
 
-    private start(editor: TextEditorPane, anchor: IHoverAnchor, source: HoverSource): HoverOperation {
+    /** `keepsVisible` — upstream `insistOnKeepingHoverVisible`: only a whole hover with content replaces the open one. */
+    private start(
+        editor: TextEditorPane,
+        anchor: IHoverAnchor,
+        source: HoverSource,
+        keepsVisible = false,
+    ): HoverOperation {
         const operation = new HoverOperation(this.participants, editor, anchor, source, (result) => {
-            this.onResult(operation, result);
+            this.onResult(operation, result, keepsVisible);
         });
         this.operation.value = operation;
         return operation;
     }
 
-    private onResult({ editor, anchor, source }: HoverOperation, result: IHoverResult): void {
+    private onResult({ editor, anchor, source }: HoverOperation, result: IHoverResult, keepsVisible: boolean): void {
         // A whole hover is replaced by a whole one: nothing flickers while the mouse goes along a line.
-        if (!result.isComplete && (source === "keyboard" || this.visibleHover?.isComplete === true)) return;
+        if (!result.isComplete && (source === "keyboard" || keepsVisible || this.visibleHover?.isComplete === true))
+            return;
+        if (keepsVisible && result.parts.every(({ blocks }) => blocks.length === 0)) return;
         // The mouse at the same place asks nothing again; the command does.
         if (source === "keyboard") this.operation.clear();
         this.show({ editor, source, anchor, ...result, shownParts: result.parts });
@@ -301,6 +364,7 @@ export class HoverService extends Disposable implements IContextKeyContributor {
             return;
         }
         this.visible = hover;
+        this.closest = undefined;
         this.component.openAt(at, this.configuration.get("editor.hover.above", textResourceOverrides(editor)));
     }
 

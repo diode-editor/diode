@@ -127,6 +127,12 @@ describe("EditorElement — what the mouse is over (upstream IMouseTarget)", () 
         });
     });
 
+    it("says which cell of the screen the mouse is at", () => {
+        const { events, gw, move } = setup();
+        move(2, 1);
+        expect(events).toMatchObject([{ screenX: gw + 2, screenY: 1 }]);
+    });
+
     it("says whether Ctrl is held, and is silent while a button is", () => {
         const { events, move } = setup();
 

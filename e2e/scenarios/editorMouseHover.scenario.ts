@@ -23,8 +23,10 @@ const TEXT = [...Array.from({ length: 8 }, (_, i) => `plain line ${String(i + 1)
 
 export default defineScenario({
     name: "editor-mouse-hover",
-    title: "Editor hover under the mouse: a name, the blame after the line, nothing past the end, closed by a key",
+    title: "Editor hover under the mouse: a name, the blame after the line, a pause before it hides, closed by a key",
     seedUserData: userData,
+    // Longer than the default 300 ms: a slow machine takes the frame inside the pause too.
+    settings: { "editor.hover.hidingDelay": 2000 },
     open: [sampleDir, file],
     cols: 90,
     rows: 20,
@@ -39,7 +41,8 @@ export default defineScenario({
         const start = findTextCell(await editor.captureFrame(), LINE);
         if (start === null) throw new Error(`"${LINE}" is not on screen`);
         const { x, y } = start;
-        const moveTo = (column: number) => editor.sendMouse({ action: "move", button: "none", x: x + column, y });
+        const moveTo = (column: number, dy = 0) =>
+            editor.sendMouse({ action: "move", button: "none", x: x + column, y: y + dy });
 
         await moveTo(LINE.indexOf("answer") + 2);
         const named = await editor.waitForText(
@@ -57,9 +60,13 @@ export default defineScenario({
         });
         await editor.capture("the blame under the mouse");
 
-        await moveTo(LINE.length + 2 + BLAME.length + 5);
-        await editor.waitForText((t) => !t.includes(DIAGNOSTIC), { timeoutMs: 5000 });
-        await editor.capture("nothing past the end of the line");
+        // Past the end of the line below: right under the popup the mouse is as close as before, and the hover stays.
+        await moveTo(LINE.length + 4, 1);
+        const left = await editor.captureFrame();
+        if (findTextCell(left, "git blame feat: add answer") === null) throw new Error("the hover closed at once");
+        await editor.capture("the hover is still there right after the mouse left");
+        await editor.waitForText((t) => !t.includes("git blame feat: add answer"), { timeoutMs: 5000 });
+        await editor.capture("after editor.hover.hidingDelay it is gone");
 
         await moveTo(LINE.indexOf("answer") + 2);
         await editor.waitForText((t) => t.includes(DIAGNOSTIC), { timeoutMs: 5000 });

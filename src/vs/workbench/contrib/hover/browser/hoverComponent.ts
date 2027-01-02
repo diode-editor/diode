@@ -50,7 +50,19 @@ export class HoverComponent extends Component {
     }
 
     public containsScreenCell(screenX: number, screenY: number): boolean {
-        return new Rect(this.view.globalPosition, this.view.layoutSize).containsPoint(new Point(screenX, screenY));
+        return this.screenRect.containsPoint(new Point(screenX, screenY));
+    }
+
+    /** In cells, from the nearest cell of the popup: 1 right next to it. */
+    public distanceTo(screenX: number, screenY: number): number {
+        const { x, y, right, bottom } = this.screenRect;
+        const dx = Math.max(x - screenX, 0, screenX - (right - 1));
+        const dy = Math.max(y - screenY, 0, screenY - (bottom - 1));
+        return Math.hypot(dx, dy);
+    }
+
+    private get screenRect(): Rect {
+        return new Rect(this.view.globalPosition, this.view.layoutSize);
     }
 
     public close(): void {

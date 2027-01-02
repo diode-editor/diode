@@ -1219,7 +1219,10 @@ export class EditorElement extends TUIElement implements IScrollable {
             withCursorChangeSource("mouse", () => {
                 this.handleMouseMove(event, target);
             });
-            if (event.button === "none") this.onMouseMoveEmitter.fire({ target, ctrlKey: event.ctrlKey });
+            if (event.button === "none") {
+                const { screenX, screenY, ctrlKey } = event;
+                this.onMouseMoveEmitter.fire({ target, screenX, screenY, ctrlKey });
+            }
         });
         this.addEventListener("mouseup", (event) => {
             this.dragAnchor = null;

@@ -18,7 +18,7 @@ const EDITOR = {} as TextEditorPane;
 const POSITION = { line: 3, character: 5 };
 const RANGE = { start: POSITION, end: POSITION };
 const ANCHOR: IHoverAnchor = { target: { type: "text", position: POSITION }, priority: 0 };
-const MOVE = { target: ANCHOR.target, ctrlKey: false };
+const MOVE = { target: ANCHOR.target, screenX: 0, screenY: 0, ctrlKey: false };
 
 const part = (text: string): IHoverPart => ({ range: RANGE, blocks: [text] });
 const quick = (hoverOrdinal: number, text: string): IEditorHoverParticipant => ({
