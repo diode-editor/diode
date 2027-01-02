@@ -850,14 +850,10 @@ describe("the hover under the mouse", () => {
             await wait(DELAY);
         };
 
-        it("onKeyboardModifier: Ctrl alone after a scroll or an edit of this editor shows nothing, of another it does", async () => {
+        it("onKeyboardModifier: Ctrl alone after a scroll of this editor shows nothing, of another it does", async () => {
             await set("editor.hover.enabled", "onKeyboardModifier");
             moveTo(8);
             editor().viewState.scrollLeft = 1;
-            await pressControl();
-            expect(popup()).toBeNull();
-            moveTo(8);
-            edit();
             await pressControl();
             expect(popup()).toBeNull();
 
@@ -865,6 +861,19 @@ describe("the hover under the mouse", () => {
             const { right } = split();
             moveTo(8);
             right.viewState.scrollTop += 1;
+            await pressControl();
+            expect(popup()).toBe("answer: number");
+        });
+
+        it("onKeyboardModifier: Ctrl alone after an edit shows nothing until the mouse moves", async () => {
+            await set("editor.hover.enabled", "onKeyboardModifier");
+            // An edit scrolls to the caret.
+            editor().viewState.selections = [createCursorSelection(TARGET_LINE, 0)];
+            moveTo(8);
+            edit();
+            await pressControl();
+            expect(popup()).toBeNull();
+            moveTo(8);
             await pressControl();
             expect(popup()).toBe("answer: number");
         });
