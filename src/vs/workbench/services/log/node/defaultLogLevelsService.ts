@@ -13,7 +13,8 @@ import {
 import type { IDefaultLogLevelsService } from "../common/defaultLogLevels.ts";
 
 function defaultLevel({ window, extensions }: IArgvLogLevels, id: string | undefined): LogLevel {
-    return (id === undefined ? undefined : extensions.get(id)) ?? window ?? DEFAULT_WINDOW_LOG_LEVEL;
+    // An extension id has a dot, so "undefined" is none of them.
+    return extensions.get(String(id)) ?? window ?? DEFAULT_WINDOW_LOG_LEVEL;
 }
 
 /**
