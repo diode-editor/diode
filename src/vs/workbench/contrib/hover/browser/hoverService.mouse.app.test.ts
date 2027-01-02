@@ -423,6 +423,17 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("answer: number");
         });
 
+        it("an edit of another document does not put off the one about to open", async () => {
+            split();
+            h.workbench.openFile(ws.path("b.txt"));
+            h.testApp.render();
+            moveTo(8);
+            editor().applyExternalEdits([createTextEdit(createRange(0, 0, 0, 0), "x")], "test");
+            expect(editor().getText()).toBe("xelsewhere\n");
+            await wait(DELAY);
+            expect(popup()).toBe("answer: number");
+        });
+
         it("Escape closes it and nothing else: the selection stays", async () => {
             editor().viewState.selections = [createCursorSelection(TARGET_LINE, 2), createCursorSelection(3, 1)];
             await rest(8);
