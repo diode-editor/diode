@@ -337,7 +337,7 @@ npm run bench:services -- /tmp/traces/*.json [--sort=self|inclusive|start] [--to
   как эталонный `setLogLevel(resource, …)`: смена уровня окна его не трогает, а уровень, равный оконному,
   не хранится — канал снова следует окну (и за ним его потомки по точкам). Поэтому `parseCliArgs` ставит
   правила `*` первыми: «равен оконному» сравнивается с уже известным уровнем окна. Свои каналы наследуют
-  уровень родителя (`extensions` → `extensions.host`), лог-каналы расширений (`isExtension` в
+  уровень родителя (`extensions` → `extensions.host`), лог-каналы расширений (`extensionId` в
   `createLogger`) — нет: только собственный уровень или уровень окна, иначе Trace каналу «Extensions»
   включил бы Trace всем расширениям. Расширения узнают уровни каналов так же, как оконный: `channelLogLevels`
   в `env.initialize` и `env.didChangeLogLevel` с полем `channel`, все хосты получают все уровни. Канал, которому
