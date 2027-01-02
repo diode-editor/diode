@@ -120,6 +120,15 @@ describe("applyStartupLogLevels", () => {
         expect(start("{}")).toEqual({ window: LogLevel.Info, demo: LogLevel.Info, log: [] });
     });
 
+    it("without a saved window level the window does not report a change", () => {
+        fs.writeFileSync(file, `{ "log-level": "demo.ext=trace" }`);
+        const logService = new LogService();
+        const changes: LogLevel[] = [];
+        logService.onDidChangeWindowLevel((level) => changes.push(level));
+        applyStartupLogLevels(logService, file, []);
+        expect(changes).toEqual([]);
+    });
+
     it("the command line is above it: the window's level and a channel's, even one equal to the window's", () => {
         expect(start(SAVED, ["--log", "error"])).toMatchObject({ window: LogLevel.Error, demo: LogLevel.Trace });
         expect(start(SAVED, ["--verbose"]).window).toBe(LogLevel.Trace);
