@@ -8,6 +8,11 @@ import { Emitter, Event } from "../../../../base/common/event.ts";
 import { Disposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import type { Uri } from "../../../../base/common/uri.ts";
 import type { CodeLensHoverEvent } from "../../../../editor/browser/editorElement.ts";
+import type {
+    EditorMouseLeaveEvent,
+    IEditorMouseEvent,
+    IEditorTextMouseTarget,
+} from "../../../../editor/browser/editorMouseTarget.ts";
 import type { EditorCursorStyleSetting } from "../../../../editor/common/config/editorCursorStyle.ts";
 import type { EndOfLine } from "../../../../editor/common/core/endOfLine.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
@@ -53,6 +58,7 @@ import type { BaseTextEditorModel, IUndoStops } from "../../../common/editor/tex
 import { type SaveOutcome, TextFileModel } from "../../../services/textfile/common/textFileModel.ts";
 
 import type { EditorComponent, IIndentConfiguration, ScrollbarMarkersSetting } from "./editorComponent.ts";
+import type { IDecorationHover } from "./extensionTextDecorations.ts";
 import { DEFAULT_EDITOR_ID, type IEditorPane } from "./iEditorPane.ts";
 
 /**
@@ -394,6 +400,26 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         return this.component.getCaretAnchor();
     }
 
+    public onMouseMove(listener: (event: IEditorMouseEvent) => void): IDisposable {
+        return this.component.onMouseMove(listener);
+    }
+
+    public onMouseLeave(listener: (event: EditorMouseLeaveEvent) => void): IDisposable {
+        return this.component.onMouseLeave(listener);
+    }
+
+    public onMouseDown(listener: () => void): IDisposable {
+        return this.component.onMouseDown(listener);
+    }
+
+    public getMouseTargetAnchor(target: IEditorTextMouseTarget): OverlayAnchorPosition | null {
+        return this.component.getMouseTargetAnchor(target);
+    }
+
+    public containsScreenCell(screenX: number, screenY: number): boolean {
+        return this.component.containsScreenCell(screenX, screenY);
+    }
+
     public showContextMenu(): void {
         this.component.showContextMenu();
     }
@@ -620,8 +646,8 @@ export class TextEditorPane<TModel extends BaseTextEditorModel = BaseTextEditorM
         this.component.setExtensionTextDecorations(set);
     }
 
-    public getDecorationHoverMessages(position: IPosition): (readonly string[])[] {
-        return this.component.getDecorationHoverMessages(position);
+    public getDecorationHovers(position: IPosition): IDecorationHover[] {
+        return this.component.getDecorationHovers(position);
     }
 
     public setGhostText(ghost: IGhostText | null): void {

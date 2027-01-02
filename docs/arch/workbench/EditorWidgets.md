@@ -11,7 +11,8 @@
   каретки редактора (аналог upstream `IContentWidget`) — overlay-сессия с
   опциями, общими для suggest/hover/parameter hints (фокус не забирает,
   `capturesKeyboard: false`, клик мимо закрывает), и размещение `"below"` /
-  `"aboveElseBelow"` (`ContentWidgetPositionPreference`). Компоненты попапов
+  `"aboveElseBelow"` (`ContentWidgetPositionPreference`; у hover сторону выбирает
+  `editor.hover.above`). Компоненты попапов
   содержат его полем, хост — `LayoutService.mainContainer`.
 
 ## Find

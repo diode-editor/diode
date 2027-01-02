@@ -1407,7 +1407,7 @@
     },
     "DecorationOptions.hoverMessage": {
       "class": "ok",
-      "note": "shown by Show Hover (no mouse hover yet); markdown as plain text, like the hover providers'"
+      "note": "shown under the mouse and by Show Hover; markdown as plain text, like the hover providers'"
     },
     "DecorationOptions.range": {
       "class": "ok"

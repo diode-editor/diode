@@ -22,7 +22,7 @@ A member reached through a value (`editor.document.getText()`) has no syntactic 
 
 | mark | members |
 | --- | --- |
-| test | 395 |
+| test | 396 |
 | confirmed by a real extension | 82 |
 | used by a surveyed extension | 584 |
 
@@ -1145,7 +1145,7 @@ Proposed API or a false hit: class X when real.
 | `Hover` | ok |  | 95 | 743,538,315 |  |
 | `Hover.contents` | ok |  | 0 | 0 |  |
 | `Hover.range` | ok |  | 0 | 0 |  |
-| `HoverProvider.provideHover` | ok |  | 0 | 0 |  |
+| `HoverProvider.provideHover` | ok | yes | 0 | 0 |  |
 | `ImplementationProvider.provideImplementation` | ok |  | 0 | 0 |  |
 | `IndentAction` | ok |  | 0 | 0 |  |
 | `IndentAction.Indent` | ok |  | 7 | 69,957,570 |  |

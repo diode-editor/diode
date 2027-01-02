@@ -96,7 +96,7 @@ import {
     getImplementations,
     getTypeDefinitions,
 } from "../vs/workbench/contrib/gotoDefinition/browser/goToSymbol.ts";
-import { getHovers } from "../vs/workbench/contrib/hover/browser/getHover.ts";
+import { requestHovers } from "../vs/workbench/contrib/hover/browser/getHover.ts";
 import { provideInlineCompletions as provideInlineCompletionsFrom } from "../vs/workbench/contrib/inlineCompletions/browser/provideInlineCompletions.ts";
 import { provideSignatureHelp as provideSignatureHelpFrom } from "../vs/workbench/contrib/parameterHints/browser/provideSignatureHelp.ts";
 import { getDocumentSymbols } from "../vs/workbench/contrib/quickaccess/browser/gotoSymbolQuickAccessProvider.ts";
@@ -550,12 +550,13 @@ export function documentVersion(harness: IExtensionHarness, uri: string): number
     return editor.model.document.versionId;
 }
 
-export function provideHovers(
+export async function provideHovers(
     harness: IExtensionHarness,
     request: IHoverRequest,
     token: ICancellationToken = CancellationTokenNone,
 ): Promise<ICoreHover[]> {
-    return getHovers(harness.languageFeatures.hoverProvider, targetOf(request), request, token);
+    const answers = requestHovers(harness.languageFeatures.hoverProvider, targetOf(request), request, token);
+    return (await Promise.all(answers)).filter((hover) => hover !== undefined);
 }
 
 export async function provideDefinitions(

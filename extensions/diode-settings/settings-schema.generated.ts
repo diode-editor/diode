@@ -542,6 +542,38 @@ export const SETTINGS_SCHEMA: readonly ISettingSchemaEntry[] = [
         enum: ["peek", "gotoAndPeek", "goto"],
     },
     {
+        key: "editor.hover.above",
+        type: "boolean",
+        default: true,
+        description: "Prefer showing hovers above the line, if there's space.",
+    },
+    {
+        key: "editor.hover.delay",
+        type: "number",
+        default: 300,
+        description: "Controls the delay in milliseconds after which the hover is shown.",
+    },
+    {
+        key: "editor.hover.enabled",
+        type: "string",
+        default: "on",
+        description: "Controls whether the hover is shown.",
+        enum: ["on", "off", "onKeyboardModifier"],
+    },
+    {
+        key: "editor.hover.hidingDelay",
+        type: "integer",
+        default: 300,
+        description:
+            "Controls the delay in milliseconds after which the hover is hidden. Requires `#editor.hover.sticky#` to be enabled.",
+    },
+    {
+        key: "editor.hover.sticky",
+        type: "boolean",
+        default: true,
+        description: "Controls whether the hover should remain visible when mouse is moved over it.",
+    },
+    {
         key: "editor.inlayHints.enabled",
         type: "string",
         default: "on",
