@@ -15,6 +15,7 @@ export function createEnvironmentService(
 ): IEnvironmentService {
     return {
         userDataRoot: paths.root,
+        argvResource: paths.argvFile,
         extensionsDir: paths.extensionsDir,
         logsDir: paths.logsDir,
         registry: cli.registry,

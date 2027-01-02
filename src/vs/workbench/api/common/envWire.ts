@@ -1,11 +1,16 @@
 import { LogLevel } from "./vscodeTypes.ts";
-import type { IWireChannelLogLevel, IWireEnvInitialize, IWireEnvLogLevel } from "./wireTypes.ts";
+import type {
+    IWireChannelLogLevel,
+    IWireEnvInitialize,
+    IWireEnvLogLevel,
+    IWireExtensionLogLevel,
+} from "./wireTypes.ts";
 
 // The `env.*` seeds are parsed only in the extension host: out of `wireTypes.ts`, which the main bundle shares.
 
 /** A non-string becomes an empty string, like upstream's "unknown". */
 export function parseWireEnvInitialize(raw: unknown): IWireEnvInitialize {
-    const { machineId, shell, appRoot, logLevel, channelLogLevels, sessionId, firstSessionDate } = (
+    const { machineId, shell, appRoot, logLevel, channelLogLevels, extensionLogLevels, sessionId, firstSessionDate } = (
         typeof raw === "object" && raw !== null ? raw : {}
     ) as {
         machineId?: unknown;
@@ -13,6 +18,7 @@ export function parseWireEnvInitialize(raw: unknown): IWireEnvInitialize {
         appRoot?: unknown;
         logLevel?: unknown;
         channelLogLevels?: unknown;
+        extensionLogLevels?: unknown;
         sessionId?: unknown;
         firstSessionDate?: unknown;
     };
@@ -21,9 +27,8 @@ export function parseWireEnvInitialize(raw: unknown): IWireEnvInitialize {
         shell: asString(shell),
         appRoot: asString(appRoot),
         logLevel: parseApiLogLevel(logLevel),
-        channelLogLevels: Array.isArray(channelLogLevels)
-            ? channelLogLevels.map(parseWireEnvLogLevel).filter(isChannelLogLevel)
-            : [],
+        channelLogLevels: parseList(channelLogLevels, parseChannelLogLevel),
+        extensionLogLevels: parseList(extensionLogLevels, parseExtensionLogLevel),
         sessionId: asString(sessionId),
         firstSessionDate: asString(firstSessionDate),
     };
@@ -41,8 +46,20 @@ export function parseWireEnvLogLevel(raw: unknown): IWireEnvLogLevel {
     return { logLevel: parseApiLogLevel(logLevel), ...(typeof channel === "string" ? { channel } : {}) };
 }
 
-function isChannelLogLevel(level: IWireEnvLogLevel): level is IWireChannelLogLevel {
-    return level.channel !== undefined;
+/** Entries without an owner are dropped. */
+function parseList<T>(raw: unknown, parse: (entry: Record<string, unknown>) => T | undefined): T[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((entry: unknown) => parse((entry ?? {}) as Record<string, unknown>) ?? []);
+}
+
+function parseChannelLogLevel({ channel, logLevel }: Record<string, unknown>): IWireChannelLogLevel | undefined {
+    if (typeof channel !== "string") return undefined;
+    return { channel, logLevel: logLevel === null ? null : parseApiLogLevel(logLevel) };
+}
+
+function parseExtensionLogLevel(entry: Record<string, unknown>): IWireExtensionLogLevel | undefined {
+    const { extensionId, logLevel } = entry;
+    return typeof extensionId === "string" ? { extensionId, logLevel: parseApiLogLevel(logLevel) } : undefined;
 }
 
 const API_LOG_LEVELS: ReadonlySet<unknown> = new Set([

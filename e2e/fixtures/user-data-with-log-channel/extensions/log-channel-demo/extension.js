@@ -1,13 +1,13 @@
 "use strict";
 
-/** Writes the same lines on activation and on the command; the status bar shows the channel's level. */
+/** Writes the same lines on activation and on the command; the status bar shows the channel's level and the window's. */
 exports.activate = function activate(context) {
     const vscode = require("vscode");
 
     const channel = vscode.window.createOutputChannel("Log Demo", { log: true });
     const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
     const showLevel = () => {
-        status.text = `log:${vscode.LogLevel[channel.logLevel]}`;
+        status.text = `log:${vscode.LogLevel[channel.logLevel]} env:${vscode.LogLevel[vscode.env.logLevel]}`;
     };
     const write = () => {
         channel.info("a", { b: 1 }, 2);
@@ -17,7 +17,12 @@ exports.activate = function activate(context) {
     };
     showLevel();
     status.show();
-    context.subscriptions.push(channel, status, channel.onDidChangeLogLevel(showLevel));
+    context.subscriptions.push(
+        channel,
+        status,
+        channel.onDidChangeLogLevel(showLevel),
+        vscode.env.onDidChangeLogLevel(showLevel),
+    );
     context.subscriptions.push(
         vscode.commands.registerCommand("logDemo.write", () => {
             write();

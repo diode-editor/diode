@@ -52,6 +52,22 @@ describe("StatusBarService: entry visibility", () => {
         expect(ids(service.entries())).toEqual(["a"]);
     });
 
+    it("the visibility event tells which entry was hidden or shown, once the list is up to date", () => {
+        const service = new StatusBarService(memoryState());
+        service.addEntry({ id: "a", name: "A", text: "A", alignment: "left", priority: 10 });
+        const seen: unknown[] = [];
+        service.onDidChangeEntryVisibility((event) => seen.push([event, ids(service.entries())]));
+
+        service.setHidden("a", true);
+        service.setHidden("a", true);
+        service.setHidden("a", false);
+
+        expect(seen).toEqual([
+            [{ id: "a", visible: false }, []],
+            [{ id: "a", visible: true }, ["a"]],
+        ]);
+    });
+
     it("hiding an already hidden entry is a no-op", () => {
         const service = new StatusBarService(memoryState());
         service.addEntry({ id: "a", name: "A", text: "A", alignment: "left", priority: 10 });

@@ -10,15 +10,18 @@ export type QuickPickFlowOptions<T extends QuickPickSessionItem> = Partial<Quick
 
 /**
  * An upstream `createQuickPick` flow as one promise: the accepted items (the checked ones with `canSelectMany`),
- * {@link BACK} for the Back button, or `undefined` for Escape or another picker taking over.
+ * {@link BACK} for the Back button, or `undefined` for Escape or another picker taking over. A row's button closes the
+ * picker too: `undefined`, once `onItemButton` is done.
  */
 export function showQuickPickFlow<T extends QuickPickSessionItem>(
     quickInput: Pick<QuickInputService, "createQuickPick">,
     options: QuickPickFlowOptions<T>,
+    onItemButton?: (item: T) => Promise<void>,
 ): Promise<readonly T[] | typeof BACK | undefined> {
     return new Promise((resolve) => {
         let result: readonly T[] | typeof BACK | undefined;
-        const close = (value: readonly T[] | typeof BACK): void => {
+        let pressed: T | undefined;
+        const close = (value: readonly T[] | typeof BACK | undefined): void => {
             result = value;
             // Deferred close: the rest of this Enter must not reach what regains focus.
             queueMicrotask(() => {
@@ -35,8 +38,12 @@ export function showQuickPickFlow<T extends QuickPickSessionItem>(
             onDidTriggerBack: () => {
                 close(BACK);
             },
+            onDidTriggerItemButton: ({ item }) => {
+                pressed = item;
+                close(undefined);
+            },
             onDidHide: () => {
-                resolve(result);
+                resolve(pressed === undefined ? result : onItemButton?.(pressed).then(() => undefined));
             },
         });
         picker.update(options);
@@ -44,11 +51,12 @@ export function showQuickPickFlow<T extends QuickPickSessionItem>(
     });
 }
 
-/** The row the picker accepted; `undefined` — Escape or another picker took over. */
+/** The row the picker accepted; `undefined` — Escape, a row's button or another picker took over. */
 export async function pickOne<T extends QuickPickSessionItem>(
     quickInput: Pick<QuickInputService, "createQuickPick">,
     options: QuickPickFlowOptions<T>,
+    onItemButton?: (item: T) => Promise<void>,
 ): Promise<T | undefined> {
-    const picked = await showQuickPickFlow(quickInput, options);
+    const picked = await showQuickPickFlow(quickInput, options, onItemButton);
     return picked === BACK ? undefined : picked?.[0];
 }

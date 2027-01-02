@@ -8,6 +8,7 @@ import { resolveWorkspaceStorageDir } from "../../workspace/common/workspaceId.t
  * Layout (docs/arch/Configuration.md, docs/arch/State.md):
  *
  *     <root>/
+ *       argv.json                        ← runtime arguments (`log-level`), outside the profiles
  *       extensions/                      ← external extensions, flat (relocated by `--extensions-dir`)
  *       user-data/
  *         logs/                          ← logs; `<extId>` inside = ExtensionContext.logUri
@@ -38,6 +39,8 @@ import { resolveWorkspaceStorageDir } from "../../workspace/common/workspaceId.t
  */
 export interface IUserDataPaths {
     readonly root: string;
+    /** Upstream `~/.vscode/argv.json`. */
+    readonly argvFile: string;
     readonly extensionsDir: string;
     readonly userDataDir: string;
     readonly userDir: string;
@@ -96,6 +99,7 @@ export function resolveUserDataPaths(options: IResolveUserDataPathsOptions): IUs
 
     return {
         root,
+        argvFile: path.join(root, "argv.json"),
         extensionsDir,
         userDataDir,
         userDir,

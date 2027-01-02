@@ -1067,8 +1067,9 @@
   сортирует severity ↓, `source` (id расширения), `id`). Id пункта — `<id расширения>/<свой id>`, второй
   живой с тем же id бросает, как в эталоне. Смерть субпроцесса — `clear()`. Сегмент рисует
   `contrib/languageStatus` (`status.languageStatus`, priority 75 — между EOL и языком); отступление
-  от эталона: клик открывает quick pick пунктов вместо hover, нет закрепления (dedicated) и
-  `accessibilityInformation`.
+  от эталона: клик открывает quick pick пунктов вместо hover, нет `accessibilityInformation`. Кнопка-булавка
+  пункта закрепляет его своим сегментом (id — id пункта, priority 65 — сразу за языком); id закреплённых — в
+  состоянии профиля `languageStatus.dedicated`, скрытие сегмента из меню статус-бара открепляет пункт.
 - **Телеметрия (`telemetryLogger.ts`):** `env.createTelemetryLogger` нужен расширению ещё до его настоящей работы
   — `@vscode/extension-telemetry` строит логгер в конструкторе репортера; без него расширение умирало целиком.
   Логгер — полная реализация, а не заглушка: телеметрии в Diode нет навсегда, и эталонный
@@ -1304,7 +1305,7 @@
   (без него — эталонный `Log` без грамматики), он попадает в дескриптор канала, и вид Output при переключении
   на канал берёт этот язык (`OutputService.getLanguageId`; у каналов окна и `{ log: true }` — `log`). Строку
   `trace`…`error` subprocess форматирует по эталонному `format` (аргументы, JSON, стек `Error`); уровень
-  лог-канала — собственный, без него — уровень окна (`env.logLevel`; оба держит `ExtHostLogLevels`, см.
+  лог-канала — собственный, без него — умолчание его расширения из `argv.json`, затем уровень окна (`env.logLevel`; оба держит `ExtHostLogLevels`, см.
   [Common.md](Common.md#commonlogging)), строки ниже него по RPC не уходят. `clear` — notify `output.clear`: адаптер чистит историю и текст канала
   (`OutputService.clearChannel`, только канал, созданный этим адаптером, — каналы окна расширению не
   принадлежат), панель перерисовывает активный канал по `onDidClearActiveChannel`. `replace(value)` — тот же

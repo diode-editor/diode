@@ -44,6 +44,11 @@ export interface IStatusBarStyleOverride {
     readonly background?: string;
 }
 
+export interface IStatusBarEntryVisibilityEvent {
+    readonly id: string;
+    readonly visible: boolean;
+}
+
 export interface IStatusBarEntryHandle extends IDisposable {
     update(entry: Partial<Omit<IStatusBarEntry, "id">>): void;
 }
@@ -59,6 +64,7 @@ export class StatusBarService {
 
     private readonly entryList: IStatusBarEntry[] = [];
     private readonly onDidChangeEntriesEmitter = new Emitter<void>();
+    private readonly onDidChangeEntryVisibilityEmitter = new Emitter<IStatusBarEntryVisibilityEvent>();
     private readonly styleOverrides = new Set<IStatusBarStyleOverride>();
     private readonly onDidChangeStyleEmitter = new Emitter<void>();
     private readonly hidden: Set<string>;
@@ -118,6 +124,9 @@ export class StatusBarService {
         return [...this.styleOverrides].sort((a, b) => a.priority - b.priority).at(0);
     }
 
+    /** Only the user's choice ({@link setHidden}), not an entry being added or removed. */
+    public readonly onDidChangeEntryVisibility = this.onDidChangeEntryVisibilityEmitter.event;
+
     /** Also for an entry not added yet. */
     public isHidden(id: string): boolean {
         return this.hidden.has(id);
@@ -134,6 +143,7 @@ export class StatusBarService {
         }
         this.stateService.store(STATUS_BAR_HIDDEN_STATE, [...this.hidden]);
         this.fire();
+        this.onDidChangeEntryVisibilityEmitter.fire({ id, visible: !hidden });
     }
 
     private fire(): void {

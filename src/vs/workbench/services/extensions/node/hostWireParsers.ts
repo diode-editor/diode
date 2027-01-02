@@ -326,6 +326,7 @@ function parseWireLanguageStatusCommand(raw: unknown): IWireLanguageStatusComman
     return {
         command: p.command,
         title: typeof p.title === "string" ? p.title : "",
+        ...(typeof p.tooltip === "string" ? { tooltip: p.tooltip } : {}),
         ...(Array.isArray(p.arguments) ? { arguments: p.arguments as readonly unknown[] } : {}),
     };
 }
@@ -705,9 +706,9 @@ export function parseWireOutputChannel(raw: unknown): IWireOutputChannel | null 
 export function parseWireOutputRegisterLog(raw: unknown): IWireOutputRegisterLog | null {
     const target = parseWireOutputChannel(raw);
     if (target === null) return null;
-    const { label } = raw as { label?: unknown };
-    if (typeof label !== "string" || label === "") return null;
-    return { channel: target.channel, label };
+    const { label, extensionId } = raw as { label?: unknown; extensionId?: unknown };
+    if (typeof label !== "string" || label === "" || typeof extensionId !== "string") return null;
+    return { channel: target.channel, label, extensionId };
 }
 
 export function parseWireOutputAppend(raw: unknown): IWireOutputAppend | null {

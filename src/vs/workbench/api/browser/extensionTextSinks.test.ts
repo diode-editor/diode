@@ -189,6 +189,7 @@ const OUTPUT_APPEND: Readonly<Record<TextFields<IWireOutputAppend>, IFieldPolicy
 const OUTPUT_REGISTER_LOG: Readonly<Record<TextFields<IWireOutputRegisterLog>, IFieldPolicy>> = {
     channel: { policy: "internal", why: "see `output.append.channel`" },
     label: { policy: "icons", why: "see `output.append.label`: a log channel registers when it is created" },
+    extensionId: { policy: "internal", why: "the owner's id, the key of its default log level" },
 };
 
 const OUTPUT_SHOW: Readonly<Record<TextFields<IWireOutputShow>, IFieldPolicy>> = {
@@ -431,7 +432,7 @@ const CASES: readonly ISinkCase[] = [
         feed: FEED,
         shown: () => {
             const { adapter, registry } = outputSetup();
-            adapter.registerLog("extensions.demo.log", FEED);
+            adapter.registerLog("extensions.demo.log", FEED, "test.demo");
             return channelLabel(registry, "extensions.demo.log");
         },
     },

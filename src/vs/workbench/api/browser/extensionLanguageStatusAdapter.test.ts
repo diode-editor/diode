@@ -21,9 +21,9 @@ function item(handle: number, overrides: Partial<IWireLanguageStatusItem> = {}):
     };
 }
 
-function make() {
+function make(displayName?: (id: string) => string | undefined) {
     const service = new LanguageStatusService();
-    const adapter = new ExtensionLanguageStatusAdapter(service);
+    const adapter = new ExtensionLanguageStatusAdapter(service, displayName);
     const current = () => service.getLanguageStatus(PY, "python");
     return { service, adapter, current };
 }
@@ -37,7 +37,7 @@ describe("ExtensionLanguageStatusAdapter", () => {
                 detail: "Native server",
                 severity: 1,
                 busy: true,
-                command: { command: "ruff.restart", title: "Restart", arguments: [1] },
+                command: { command: "ruff.restart", title: "Restart", tooltip: "Restart Ruff", arguments: [1] },
             }),
         );
         expect(current()).toEqual([
@@ -50,7 +50,7 @@ describe("ExtensionLanguageStatusAdapter", () => {
                 detail: "Native server",
                 busy: true,
                 source: "acme",
-                command: { id: "ruff.restart", title: "Restart", arguments: [1] },
+                command: { id: "ruff.restart", title: "Restart", tooltip: "Restart Ruff", arguments: [1] },
             },
         ]);
     });
@@ -58,9 +58,21 @@ describe("ExtensionLanguageStatusAdapter", () => {
     it("defaults: an empty detail, no command, a command without arguments gets an empty list", () => {
         const { adapter, current } = make();
         adapter.update(item(1));
-        expect(current()[0]).toMatchObject({ detail: "", command: undefined, name: undefined });
+        expect(current()[0]).toMatchObject({ detail: "", command: undefined });
         adapter.update(item(1, { command: { command: "ruff.show", title: "Show" } }));
         expect(current()[0]?.command).toEqual({ id: "ruff.show", title: "Show", arguments: [] });
+    });
+
+    it("[api:LanguageStatusItem.name] an item without a name is called after its extension", () => {
+        const named = make((id) => (id === "acme" ? "Acme Tools" : undefined));
+        named.adapter.update(item(1));
+        expect(named.current()[0]?.name).toBe("Acme Tools");
+        named.adapter.update(item(1, { name: "Ruff" }));
+        expect(named.current()[0]?.name).toBe("Ruff");
+
+        const unknown = make();
+        unknown.adapter.update(item(1));
+        expect(unknown.current()[0]?.name).toBe("acme");
     });
 
     it("an update replaces the item with the same handle, remove and clear take items away", () => {

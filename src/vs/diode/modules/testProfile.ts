@@ -67,6 +67,7 @@ export function createTestEnvironment(): IEnvironmentService {
     const profileDir = path.join(root, "user-data", "User");
     return {
         userDataRoot: root,
+        argvResource: path.join(root, "argv.json"),
         extensionsDir: path.join(root, "extensions"),
         logsDir: path.join(root, "user-data", "logs"),
         registry: path.join(root, "no-registry"),
