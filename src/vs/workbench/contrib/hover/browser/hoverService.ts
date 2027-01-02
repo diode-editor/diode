@@ -247,9 +247,11 @@ export class HoverService extends Disposable implements IContextKeyContributor {
             this.close();
             return;
         }
+        // The command's hover of another editor: a mouse one went when the mouse left.
+        if (this.currentEditor !== editor) this.close();
         const visible = this.visibleHover;
         if (visible !== null) {
-            if (visible.editor !== editor || !canAdoptVisibleHover(anchor, visible.anchor)) {
+            if (!canAdoptVisibleHover(anchor, visible.anchor)) {
                 this.close();
             } else if (!sameAnchor(anchor, visible.anchor)) {
                 this.keepParts(visible, (part) => isValidForAnchor(part, anchor));
@@ -261,7 +263,7 @@ export class HoverService extends Disposable implements IContextKeyContributor {
             }
         }
         const running = this.operation.value;
-        if (running?.editor === editor && sameAnchor(running.anchor, anchor)) return;
+        if (running !== undefined && sameAnchor(running.anchor, anchor)) return;
         this.start(editor, anchor, "mouse").schedule(
             this.configuration.get("editor.hover.delay", textResourceOverrides(editor)),
         );

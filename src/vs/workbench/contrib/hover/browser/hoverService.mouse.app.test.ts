@@ -356,6 +356,23 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("Prefer let|—|late");
         });
 
+        it("more moves over the same character neither put off the hover nor ask again", async () => {
+            mark(6, 12, "Prefer let");
+            const asked = vi.fn(() => new Promise<undefined>(() => undefined));
+            register(asked);
+            moveTo(8);
+            await wait(DELAY - 1);
+            moveTo(8);
+            await wait(1);
+            expect(popup()).toBe("Prefer let");
+            moveTo(8);
+            await wait(DELAY);
+            expect(asked).toHaveBeenCalledTimes(1);
+            answer({ contents: ["late"] });
+            await wait(0);
+            expect(popup()).toBe("Prefer let|—|late");
+        });
+
         it("is cancelled by a move to another character", async () => {
             const cancelled: boolean[] = [];
             register(
@@ -625,6 +642,25 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("compute()");
             h.testApp.sendKey("ArrowRight");
             expect(popup()).toBeNull();
+        });
+
+        it("off: over another editor it closes the hover of the command, even at the same position", async () => {
+            await set("editor.hover.sticky", false);
+            h.commands.execute("workbench.action.splitEditor");
+            h.testApp.render();
+            const [left, right] = h.container.get(EditorServiceDIToken).listCodeEditors();
+            for (const pane of [left, right]) pane.viewState.scrollTop = TARGET_LINE - 12;
+            right.viewState.selections = [createCursorSelection(TARGET_LINE, 8)];
+            line = cellOf(LINE.slice(0, 14));
+            await service().showHover();
+            expect(popup()).toBe("answer: number");
+            expect(view().globalPosition.x).toBeGreaterThan(line.x + 20);
+
+            moveTo(8);
+            expect(popup()).toBeNull();
+            await wait(DELAY);
+            expect(popup()).toBe("answer: number");
+            expect(view().globalPosition.x).toBe(line.x + 8);
         });
 
         it("off: the hover of the command is as any other to the mouse", async () => {

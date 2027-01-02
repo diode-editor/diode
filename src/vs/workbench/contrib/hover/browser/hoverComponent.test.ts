@@ -57,6 +57,21 @@ describe("HoverComponent — popup overlay session", () => {
         component.dispose();
     });
 
+    it("in a narrow terminal the text wraps, and the popup still ends right above the row", () => {
+        const body = new BodyElement();
+        const app = TestApp.create(body, new Size(30, 24));
+        const component = new HoverComponent(testLayoutService(body));
+        component.setBlocks(["word ".repeat(13)]);
+
+        component.openAt({ screenX: 10, screenY: 12 }, true);
+        app.render();
+        expect(component.view.layoutSize.width).toBe(30);
+        expect(component.view.layoutSize.height).toBeGreaterThan(3);
+        expect(component.view.globalPosition.y + component.view.layoutSize.height).toBe(12);
+
+        component.dispose();
+    });
+
     it("dispose closes a live session", () => {
         const component = new HoverComponent(testLayoutService());
         component.setBlocks(["text"]);
