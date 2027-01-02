@@ -630,8 +630,7 @@ export function insertionAtCell(
     localX: number,
     localY: number,
 ): IInlineInsertion | undefined {
-    const target = mouseTargetAtCell(viewState, gutterW, localX, localY);
-    return target.type === "text" ? target.injectedText : undefined;
+    return mouseTargetAtCell(viewState, gutterW, localX, localY).injectedText;
 }
 
 /** Upstream `MouseTargetFactory.createMouseTarget`, as far as a cell grid tells the targets apart. */

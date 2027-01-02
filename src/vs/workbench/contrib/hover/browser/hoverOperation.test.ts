@@ -4,7 +4,14 @@ import type { ICancellationToken } from "../../../../base/common/cancellation.ts
 import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 
 import { HoverOperation, type IHoverResult } from "./hoverOperation.ts";
-import { findHoverAnchor, type IEditorHoverParticipant, type IHoverAnchor, type IHoverPart } from "./hoverTypes.ts";
+import {
+    canAdoptVisibleHover,
+    findHoverAnchor,
+    type IEditorHoverParticipant,
+    type IHoverAnchor,
+    type IHoverPart,
+    sameAnchor,
+} from "./hoverTypes.ts";
 
 // The participants are fakes, which do not look at the editor.
 const EDITOR = {} as TextEditorPane;
@@ -153,5 +160,31 @@ describe("findHoverAnchor — what the participants suggest for the mouse", () =
         const best = suggesting(100);
         expect(findHoverAnchor([suggesting(50), best, suggesting(70)], EDITOR, MOVE)?.owner).toBe(best);
         expect(findHoverAnchor([suggesting(-1)], EDITOR, MOVE)).toEqual(ANCHOR);
+    });
+});
+
+describe("sameAnchor and canAdoptVisibleHover — what the open hover is still about", () => {
+    const at = (line: number, character: number, owner?: IEditorHoverParticipant): IHoverAnchor => ({
+        target: { type: "text", position: { line, character } },
+        priority: 0,
+        ...(owner && { owner }),
+    });
+    const owner = quick(1, "owner");
+
+    it("the same is the position with the owner; the line with the owner is enough to stay open", () => {
+        const pairs: [IHoverAnchor, IHoverAnchor][] = [
+            [at(1, 2), at(1, 2)],
+            [at(1, 2), at(1, 5)],
+            [at(1, 2), at(3, 2)],
+            [at(1, 2, owner), at(1, 2)],
+            [at(1, 2, owner), at(3, 2)],
+        ];
+        expect(pairs.map(([a, b]) => [sameAnchor(a, b), canAdoptVisibleHover(a, b)])).toEqual([
+            [true, true],
+            [false, true],
+            [false, false],
+            [false, false],
+            [false, false],
+        ]);
     });
 });

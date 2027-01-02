@@ -150,6 +150,15 @@ describe("the hover under the mouse", () => {
     const edit = (): void => {
         editor().applyExternalEdits([createTextEdit(createRange(TARGET_LINE + 2, 0, TARGET_LINE + 2, 0), "x")], "test");
     };
+    /** The same document in two groups, `left` under the mouse, the focus in `right`. */
+    function split(): { left: TextEditorPane; right: TextEditorPane } {
+        h.commands.execute("workbench.action.splitEditor");
+        h.testApp.render();
+        const [left, right] = h.container.get(EditorServiceDIToken).listCodeEditors();
+        for (const pane of [left, right]) pane.viewState.scrollTop = TARGET_LINE - 12;
+        line = cellOf(LINE.slice(0, 14));
+        return { left, right };
+    }
     const set = (key: string, value: unknown) => configuration.updateValue(key, value);
 
     describe("opens", () => {
@@ -404,6 +413,36 @@ describe("the hover under the mouse", () => {
             register((request) => Promise.resolve(wordHover(request)));
         });
 
+        it("what happens to another editor does not touch it: a scroll, its tab closed", async () => {
+            const { right } = split();
+            await rest(8);
+            right.viewState.scrollTop += 3;
+            expect(popup()).toBe("answer: number");
+            h.commands.execute("workbench.action.closeActiveEditor");
+            expect(h.container.get(EditorServiceDIToken).listCodeEditors()).toHaveLength(1);
+            expect(popup()).toBe("answer: number");
+        });
+
+        it("Escape closes it and nothing else: the selection stays", async () => {
+            editor().viewState.selections = [createCursorSelection(TARGET_LINE, 2), createCursorSelection(3, 1)];
+            await rest(8);
+            h.testApp.sendKey("Escape");
+            expect(popup()).toBeNull();
+            expect(editor().viewState.selections).toHaveLength(2);
+            h.testApp.sendKey("Escape");
+            expect(editor().viewState.selections).toHaveLength(1);
+        });
+
+        it("closed under the mouse that is on it, it does not hold back the next one", async () => {
+            await rest(8);
+            ontoPopup();
+            h.testApp.sendKey("Escape");
+            h.testApp.render();
+            simulateMouse(h.testApp, "move", 1, 0);
+            await rest(8);
+            expect(popup()).toBe("answer: number");
+        });
+
         it("another character of the same word keeps it where it is", async () => {
             await rest(8);
             const at = view().globalPosition;
@@ -432,6 +471,49 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("Prefer let|—|answer: number");
             await wait(DELAY);
             expect(popup()).toBe("Prefer let|—|answer: number");
+        });
+
+        it("back at the character it opened at, the provider is not asked again", async () => {
+            const asked = vi.fn(() => Promise.resolve(undefined));
+            register(asked);
+            mark(0, 25, "Prefer let");
+            await rest(8);
+            moveTo(16);
+            moveTo(8);
+            await wait(DELAY);
+            expect(asked).toHaveBeenCalledTimes(1);
+        });
+
+        it("a part about several lines goes with the line too", async () => {
+            register(() =>
+                Promise.resolve({ contents: ["block"], range: createRange(TARGET_LINE, 0, TARGET_LINE + 1, 6) }),
+            );
+            await rest(2);
+            expect(popup()).toBe("block");
+            moveTo(2, { dy: 1 });
+            expect(popup()).toBeNull();
+        });
+
+        it("a whole one is not replaced by a part of the next", async () => {
+            let answers: (() => void)[] = [];
+            const wide = { contents: ["wide"], range: createRange(TARGET_LINE, 0, TARGET_LINE, 25) };
+            register(
+                () =>
+                    new Promise((resolve) => {
+                        answers.push(() => {
+                            resolve(wide);
+                        });
+                    }),
+            );
+            mark(0, 25, "Prefer let");
+            await rest(2);
+            answers[0]();
+            await wait(0);
+            expect(popup()).toBe("Prefer let|—|wide");
+            answers = [];
+            await rest(3);
+            expect(answers).toHaveLength(1);
+            expect(popup()).toBe("Prefer let|—|wide");
         });
 
         it("another word with nothing in common closes it until the delay", async () => {
@@ -525,6 +607,13 @@ describe("the hover under the mouse", () => {
             await wait(0);
             expect(popup()).toBe("compute()");
             expect(view().globalPosition.x).toBe(line.x + 16);
+        });
+
+        it("Show Hover closes it at once, whenever the caret's comes", async () => {
+            await rest(8);
+            register(() => new Promise(() => undefined));
+            void service().showHover();
+            expect(popup()).toBeNull();
         });
 
         it("Show Hover at a place without a hover closes it", async () => {
@@ -654,14 +743,37 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBeNull();
         });
 
+        it("on: out of the editor the mouse leaves it alone too, and a key that moves no caret does", async () => {
+            editor().viewState.selections = [createCursorSelection(TARGET_LINE, 16)];
+            moveTo(2);
+            await service().showHover();
+            simulateMouse(h.testApp, "move", 1, 0);
+            expect(popup()).toBe("compute()");
+            h.testApp.sendKey("F6");
+            expect(popup()).toBe("compute()");
+        });
+
+        it("on: the command that found nothing does not hold back the mouse", async () => {
+            await service().showHover();
+            expect(popup()).toBeNull();
+            await rest(8);
+            expect(popup()).toBe("answer: number");
+        });
+
+        it("off: the mouse that leaves another editor leaves the hover of the command", async () => {
+            await set("editor.hover.sticky", false);
+            const { right } = split();
+            right.viewState.selections = [createCursorSelection(TARGET_LINE, 8)];
+            moveTo(2);
+            await service().showHover();
+            simulateMouse(h.testApp, "move", 1, 0);
+            expect(popup()).toBe("answer: number");
+        });
+
         it("off: over another editor it closes the hover of the command, even at the same position", async () => {
             await set("editor.hover.sticky", false);
-            h.commands.execute("workbench.action.splitEditor");
-            h.testApp.render();
-            const [left, right] = h.container.get(EditorServiceDIToken).listCodeEditors();
-            for (const pane of [left, right]) pane.viewState.scrollTop = TARGET_LINE - 12;
+            const { right } = split();
             right.viewState.selections = [createCursorSelection(TARGET_LINE, 8)];
-            line = cellOf(LINE.slice(0, 14));
             await service().showHover();
             expect(popup()).toBe("answer: number");
             expect(view().globalPosition.x).toBeGreaterThan(line.x + 20);
@@ -703,6 +815,16 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("compute()");
         });
 
+        it("off is off with Ctrl too, and leaves the open hover of the command", async () => {
+            editor().viewState.selections = [createCursorSelection(TARGET_LINE, 16)];
+            await service().showHover();
+            await set("editor.hover.enabled", "off");
+            expect(popup()).toBe("compute()");
+            service().close();
+            await rest(8, { ctrlKey: true });
+            expect(popup()).toBeNull();
+        });
+
         it("a boolean of old settings is on or off", async () => {
             await set("editor.hover.enabled", false);
             await rest(8);
@@ -722,12 +844,32 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBeNull();
         });
 
+        const pressControl = async (): Promise<void> => {
+            h.testApp.backend.sendRaw(CONTROL_PRESS);
+            h.testApp.backend.flushInput();
+            await wait(DELAY);
+        };
+
+        it("onKeyboardModifier: Ctrl alone after a scroll or an edit of this editor shows nothing, of another it does", async () => {
+            await set("editor.hover.enabled", "onKeyboardModifier");
+            moveTo(8);
+            editor().viewState.scrollLeft = 1;
+            await pressControl();
+            expect(popup()).toBeNull();
+            moveTo(8);
+            edit();
+            await pressControl();
+            expect(popup()).toBeNull();
+
+            editor().viewState.scrollLeft = 0;
+            const { right } = split();
+            moveTo(8);
+            right.viewState.scrollTop += 1;
+            await pressControl();
+            expect(popup()).toBe("answer: number");
+        });
+
         it("onKeyboardModifier: Ctrl pressed alone over the text the mouse rests on", async () => {
-            const pressControl = async (): Promise<void> => {
-                h.testApp.backend.sendRaw(CONTROL_PRESS);
-                h.testApp.backend.flushInput();
-                await wait(DELAY);
-            };
             await rest(8);
             service().close();
             await pressControl();

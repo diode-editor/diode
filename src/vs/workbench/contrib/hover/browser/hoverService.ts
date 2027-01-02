@@ -120,7 +120,7 @@ export class HoverService extends Disposable implements IContextKeyContributor {
             bindActiveEditor(this.editors, (editor, store) => {
                 // In the app an editor change comes with a focus change; this close is
                 // for a programmatic change without focus (session restore, split).
-                // Stryker disable next-line CallExpression: see above
+                // Stryker disable next-line CallExpression,StringLiteral: see above
                 this.closeFrom("keyboard");
                 if (editor === null) return;
                 // The cursor subscription is enough for edits too: an edit moves or recomputes
@@ -143,9 +143,8 @@ export class HoverService extends Disposable implements IContextKeyContributor {
             ),
         );
         component.view.addEventListener("mouseleave", ({ screenX, screenY }) => {
-            const editor = this.visibleHover?.editor;
             // Back over the editor its own move decides.
-            if (editor === undefined || editor.containsScreenCell(screenX, screenY)) return;
+            if (this.visibleHover?.editor.containsScreenCell(screenX, screenY) === true) return;
             if (!this.holdsKeyboardHover()) this.close();
         });
         // Capture on the root, registered before the keybinding dispatcher's: in the middle of a chord that one stops
@@ -158,8 +157,8 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         );
         this.register(
             configuration.onDidChangeConfiguration(() => {
-                const editor = this.currentEditor;
-                if (editor !== null && this.enabled(editor) === "off") this.closeFrom("mouse");
+                const { current } = this;
+                if (current?.source === "mouse" && this.enabled(current.editor) === "off") this.close();
             }),
         );
         // One service per window, like the backend: nobody unsubscribes.
@@ -271,8 +270,7 @@ export class HoverService extends Disposable implements IContextKeyContributor {
 
     /** Upstream `ContentHoverResult.filter`: always of the whole content, so a part comes back with the mouse. */
     private keepParts(visible: IVisibleHover, keeps: (part: IHoverPart) => boolean): void {
-        const shownParts = visible.parts.filter(keeps);
-        if (shownParts.length !== visible.shownParts.length) this.show({ ...visible, shownParts });
+        this.show({ ...visible, shownParts: visible.parts.filter(keeps) });
     }
 
     private start(editor: TextEditorPane, anchor: IHoverAnchor, source: HoverSource): HoverOperation {
@@ -359,7 +357,7 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         const resolution = this.keybindings.softResolveKey(event, this.contextKeys);
         if (resolution.kind === "chord") return;
         // Show Hover replaces the hover by itself; Hide Hover is enabled only while there is one.
-        if (resolution.kind === "command" && resolution.commandId === HIDE_HOVER_COMMAND_ID) return;
+        if (resolution.commandId === HIDE_HOVER_COMMAND_ID) return;
         this.close();
     };
 

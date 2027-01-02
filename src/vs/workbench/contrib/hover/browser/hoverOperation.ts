@@ -11,12 +11,6 @@ export interface IHoverResult {
     readonly isComplete: boolean;
 }
 
-/** What one participant gave so far; the answers keep the order they were asked in. */
-interface IParticipantParts {
-    sync: readonly IHoverPart[];
-    readonly async: (readonly IHoverPart[])[];
-}
-
 /**
  * Upstream `HoverOperation` with its `ContentHoverComputer`: the hover of one anchor. With the default delay of 300 ms,
  * the slow participants (the providers) are asked at 150 ms and the quick ones (markers, decorations) at 300 ms, when
@@ -24,11 +18,12 @@ interface IParticipantParts {
  */
 export class HoverOperation extends Disposable {
     private readonly participants: readonly IEditorHoverParticipant[];
-    private readonly parts: readonly IParticipantParts[];
+    /** Gives out what there is; nothing until the delay is over. */
+    private fire: () => void = () => undefined;
+    /** The answers of each participant so far, in the order they were asked for. */
+    private readonly async: readonly (readonly IHoverPart[])[][];
     private readonly cancellation = new CancellationTokenSource();
     private unanswered = 0;
-    /** The delay is over: results go out as they come. */
-    private due = false;
     private loading = false;
 
     public constructor(
@@ -42,7 +37,7 @@ export class HoverOperation extends Disposable {
         this.participants = participants
             .filter((participant) => anchor.owner === undefined || anchor.owner === participant)
             .sort((a, b) => a.hoverOrdinal - b.hoverOrdinal);
-        this.parts = this.participants.map(() => ({ sync: [], async: [] }));
+        this.async = this.participants.map(() => []);
         this.register({
             dispose: () => {
                 this.cancellation.cancel();
@@ -57,18 +52,18 @@ export class HoverOperation extends Disposable {
                 void this.computeAsync();
             }, delay / 2),
         );
-        // Before the next timer: without a delay all three come at once, and there is no "Loading...", as upstream.
-        this.register(
-            disposableTimeout(() => {
-                if (!this.due || this.unanswered === 0) return;
-                this.loading = true;
-                this.fire();
-            }, 3 * delay),
-        );
         this.register(
             disposableTimeout(() => {
                 this.computeSync();
             }, delay),
+        );
+        // Without a delay all three would come at once: there is no "Loading...", as upstream.
+        if (delay === 0) return;
+        this.register(
+            disposableTimeout(() => {
+                this.loading = true;
+                if (this.unanswered > 0) this.fire();
+            }, 3 * delay),
         );
     }
 
@@ -82,12 +77,11 @@ export class HoverOperation extends Disposable {
     private async computeAsync(): Promise<void> {
         const answers = this.participants.flatMap((participant, i) => {
             const asked = participant.computeAsync?.(this.editor, this.anchor, this.cancellation.token) ?? [];
-            const { async } = this.parts[i];
             return asked.map((answer, source) => {
                 return answer.then((parts) => {
-                    async[source] = parts;
+                    this.async[i][source] = parts;
                     this.unanswered--;
-                    if (this.due) this.fire();
+                    this.fire();
                 });
             });
         });
@@ -96,21 +90,17 @@ export class HoverOperation extends Disposable {
     }
 
     private computeSync(): void {
-        this.participants.forEach((participant, i) => {
-            this.parts[i].sync = participant.computeSync(this.editor, this.anchor);
-        });
-        this.due = true;
+        const sync = this.participants.map((participant) => participant.computeSync(this.editor, this.anchor));
+        this.fire = () => {
+            if (this.cancellation.token.isCancellationRequested) return;
+            const parts = sync.flatMap((quick, i) => [...quick, ...this.async[i].flat()]);
+            const isComplete = this.unanswered === 0;
+            if (this.loading && !isComplete) {
+                const { position } = this.anchor.target;
+                parts.push({ range: { start: position, end: position }, blocks: ["Loading..."] });
+            }
+            this.onResult({ parts, isComplete });
+        };
         this.fire();
-    }
-
-    private fire(): void {
-        if (this.cancellation.token.isCancellationRequested) return;
-        const parts = this.parts.flatMap(({ sync, async }) => [...sync, ...async.flat()]);
-        const isComplete = this.unanswered === 0;
-        if (this.loading && !isComplete) {
-            const { position } = this.anchor.target;
-            parts.push({ range: { start: position, end: position }, blocks: ["Loading..."] });
-        }
-        this.onResult({ parts, isComplete });
     }
 }

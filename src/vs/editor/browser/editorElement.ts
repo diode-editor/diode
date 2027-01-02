@@ -2192,7 +2192,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.pointerCell = { x: event.localX, y: event.localY };
         this.updateHoveredCodeLens();
         this.enterCodeLensUnderMouse();
-        const insertion = target.type === "text" ? target.injectedText : undefined;
+        const insertion = target.injectedText;
         this.setActiveDocumentLink(
             event.ctrlKey && insertion?.isLink !== true ? this.documentLinkAtCell(event.localX, event.localY) : null,
         );

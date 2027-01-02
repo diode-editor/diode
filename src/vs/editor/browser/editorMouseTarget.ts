@@ -13,7 +13,9 @@ export interface IEditorTextMouseTarget {
  * Upstream `IMouseTarget`. `empty` — past the end of a row or of the document; `gutter` — everything left of the text;
  * `viewZone` — a row of no document line (code lenses, the tail of a suggestion).
  */
-export type EditorMouseTarget = IEditorTextMouseTarget | { readonly type: "empty" | "gutter" | "viewZone" };
+export type EditorMouseTarget =
+    | IEditorTextMouseTarget
+    | { readonly type: "empty" | "gutter" | "viewZone"; readonly injectedText?: undefined };
 
 /** Upstream `IEditorMouseEvent`. A terminal does not report Meta with the mouse. */
 export interface IEditorMouseEvent {
