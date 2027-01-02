@@ -525,30 +525,21 @@ export function caretLocalCell(
     size: Size,
     insertions: LineInsertions = NO_LINE_INSERTIONS,
 ): Point | null {
-    const { line, character } = viewState.selections[0].active;
-    const offset = composedCaretOffset(insertions, line, character);
-    const { x, y } = positionLocalCell(viewState, gutterW, { line, character }, offset, insertions);
-    if (x < gutterW || x >= size.width || y < 0 || y >= size.height) return null;
-    return new Point(x, y);
-}
+    const primary = viewState.selections[0];
+    const cursorVisualLine = viewState.viewLineForPosition(primary.active.line, primary.active.character);
+    const cursorLineContent = viewState.getViewLine(cursorVisualLine);
+    const cursorDl = viewState.displayLineFor(composedLineContent(insertions, primary.active.line, cursorLineContent));
+    const localX =
+        cursorDl.offsetToColumn(composedCaretOffset(insertions, primary.active.line, primary.active.character)) -
+        fragmentStartColumn(viewState, cursorDl, insertions, primary.active.line, cursorVisualLine) -
+        viewState.scrollLeft +
+        gutterW;
+    const localY = cursorVisualLine - viewState.scrollTop;
 
-/** The cell of a position, possibly outside the visible area; `offset` is the position's on the composed line. */
-function positionLocalCell(
-    viewState: EditorViewState,
-    gutterW: number,
-    { line, character }: IPosition,
-    offset: number,
-    insertions: LineInsertions,
-): Point {
-    const viewLine = viewState.viewLineForPosition(line, character);
-    const dl = viewState.displayLineFor(composedLineContent(insertions, line, viewState.getViewLine(viewLine)));
-    return new Point(
-        dl.offsetToColumn(offset) -
-            fragmentStartColumn(viewState, dl, insertions, line, viewLine) -
-            viewState.scrollLeft +
-            gutterW,
-        viewLine - viewState.scrollTop,
-    );
+    if (localX < gutterW || localX >= size.width || localY < 0 || localY >= size.height) {
+        return null;
+    }
+    return new Point(localX, localY);
 }
 
 /**
@@ -561,11 +552,15 @@ export function mouseTargetLocalCell(
     height: number,
     { position, injectedText }: IEditorTextMouseTarget,
 ): Point | null {
+    const { line, character } = position;
+    const viewLine = viewState.viewLineForPosition(line, character);
+    const y = viewLine - viewState.scrollTop;
+    if (y < 0 || y >= height) return null;
     const insertions = viewState.lineInsertions;
-    const composed = injectedText === undefined ? composedOffset : composedCaretOffset;
-    const offset = composed(insertions, position.line, position.character);
-    const { x, y } = positionLocalCell(viewState, gutterW, position, offset, insertions);
-    return y < 0 || y >= height ? null : new Point(Math.max(x, gutterW), y);
+    const dl = viewState.displayLineFor(composedLineContent(insertions, line, viewState.getViewLine(viewLine)));
+    const offset = (injectedText === undefined ? composedOffset : composedCaretOffset)(insertions, line, character);
+    const column = dl.offsetToColumn(offset) - fragmentStartColumn(viewState, dl, insertions, line, viewLine);
+    return new Point(Math.max(column - viewState.scrollLeft + gutterW, gutterW), y);
 }
 
 export interface ICaretColors {

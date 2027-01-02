@@ -356,6 +356,16 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("Prefer let|—|late");
         });
 
+        it("its answer comes when folding took the line off the screen: the popup closes", async () => {
+            mark(6, 12, "Prefer let");
+            await rest(8);
+            expect(popup()).toBe("Prefer let");
+            editor().viewState.setFoldingRegions([{ startLine: 0, endLine: TARGET_LINE - 2, isCollapsed: true }]);
+            answer({ contents: ["late"] });
+            await wait(0);
+            expect(popup()).toBeNull();
+        });
+
         it("more moves over the same character neither put off the hover nor ask again", async () => {
             mark(6, 12, "Prefer let");
             const asked = vi.fn(() => new Promise<undefined>(() => undefined));
