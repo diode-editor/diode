@@ -1040,6 +1040,42 @@ describe("the hover under the mouse", () => {
         });
     });
 
+    describe("the mouse on its way to the popup that is still `Loading...`", () => {
+        /** The name answers late, the other characters have nothing to say. */
+        let answer: () => void;
+        beforeEach(async () => {
+            register(({ character }) =>
+                character === 8
+                    ? new Promise((resolve) => {
+                          answer = () => {
+                              resolve({ contents: ["late"] });
+                          };
+                      })
+                    : Promise.resolve(undefined),
+            );
+            await rest(8);
+            await wait(2 * DELAY);
+            expect(popup()).toBe("Loading...");
+        });
+
+        it("a stop over a character without a hover does not leave `Loading...` for good", async () => {
+            moveTo(13);
+            await wait(HIDING_DELAY + 3 * DELAY);
+            answer();
+            await wait(3 * DELAY);
+            expect(popup()).not.toBe("Loading...");
+        });
+
+        it("a stop over a character without a hover, then the popup: no `Loading...` for good", async () => {
+            moveTo(13);
+            await wait(HIDING_DELAY + 1);
+            ontoPopup();
+            answer();
+            await wait(3 * DELAY);
+            expect(popup()).not.toBe("Loading...");
+        });
+    });
+
     describe("editor.hover.enabled", () => {
         beforeEach(() => {
             register((request) => Promise.resolve(wordHover(request)));
