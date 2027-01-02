@@ -29,6 +29,8 @@ import { HoverServiceDIToken } from "./hoverService.ts";
 
 /** The default of `editor.hover.delay`. */
 const DELAY = 300;
+/** The default of `editor.hover.hidingDelay`. */
+const HIDING_DELAY = 300;
 /** The line the tests hover: the names are at 6..11 and 15..22. */
 const LINE = "const answer = compute();";
 const TARGET_LINE = 20;
@@ -187,6 +189,7 @@ describe("the hover under the mouse", () => {
             await wait(1);
             expect(popup()).toBe("answer: number");
 
+            service().close();
             await set("editor.hover.delay", 0);
             moveTo(16);
             await wait(0);
@@ -228,7 +231,8 @@ describe("the hover under the mouse", () => {
             await rest(LINE.length + 10);
             expect(popup()).toBe("feat: answer");
             expect(view().globalPosition.x).toBe(line.x + LINE.length);
-            moveTo(LINE.length + 17);
+            moveTo(LINE.length + 25);
+            await wait(HIDING_DELAY);
             expect(popup()).toBeNull();
         });
 
@@ -408,8 +412,10 @@ describe("the hover under the mouse", () => {
         });
     });
 
+    // Without `sticky` the hover reacts to every move at once; with it — `editor.hover.hidingDelay` below.
     describe("while it is open", () => {
-        beforeEach(() => {
+        beforeEach(async () => {
+            await set("editor.hover.sticky", false);
             register((request) => Promise.resolve(wordHover(request)));
         });
 
@@ -445,6 +451,7 @@ describe("the hover under the mouse", () => {
         });
 
         it("closed under the mouse that is on it, it does not hold back the next one", async () => {
+            await set("editor.hover.sticky", true);
             await rest(8);
             ontoPopup();
             h.testApp.sendKey("Escape");
@@ -721,6 +728,7 @@ describe("the hover under the mouse", () => {
             expect(popup()).toBe("answer: number");
             ontoPopup();
             moveTo(2, { dy: 1 });
+            await wait(HIDING_DELAY);
             expect(popup()).toBeNull();
         });
 
@@ -730,7 +738,7 @@ describe("the hover under the mouse", () => {
             moveTo(16);
             ontoPopup();
             await wait(3 * DELAY);
-            expect(popup()).toBe("Prefer let");
+            expect(popup()).toBe("Prefer let|—|answer: number");
         });
 
         it("off: going onto the popup closes it", async () => {
@@ -807,6 +815,231 @@ describe("the hover under the mouse", () => {
         });
     });
 
+    describe("editor.hover.hidingDelay", () => {
+        /** Past the end of the line, and past the right edge of the popup: farther from it than the anchor. */
+        const AWAY = LINE.length + 20;
+        beforeEach(() => {
+            register((request) => Promise.resolve(wordHover(request)));
+        });
+
+        it("the mouse that went away closes it after the delay, by where it is then", async () => {
+            await rest(8);
+            moveTo(AWAY);
+            await wait(HIDING_DELAY - 1);
+            expect(popup()).toBe("answer: number");
+            await wait(1);
+            expect(popup()).toBeNull();
+        });
+
+        it("the delay is the setting's, and more moves do not put it off", async () => {
+            await set("editor.hover.hidingDelay", 1000);
+            await rest(8);
+            moveTo(AWAY);
+            await wait(600);
+            moveTo(AWAY + 1);
+            await wait(399);
+            expect(popup()).toBe("answer: number");
+            await wait(1);
+            expect(popup()).toBeNull();
+        });
+
+        it("back at the anchor in time, it is as it was; the next leave has the whole delay", async () => {
+            await rest(8);
+            moveTo(AWAY);
+            await wait(HIDING_DELAY - 1);
+            moveTo(8);
+            await wait(3 * HIDING_DELAY);
+            expect(popup()).toBe("answer: number");
+
+            moveTo(AWAY);
+            await wait(HIDING_DELAY - 1);
+            expect(popup()).toBe("answer: number");
+            await wait(1);
+            expect(popup()).toBeNull();
+        });
+
+        it("on the popup in time, it stays; back off it the delay starts anew", async () => {
+            await rest(8);
+            moveTo(AWAY);
+            await wait(HIDING_DELAY - 1);
+            ontoPopup();
+            await wait(3 * HIDING_DELAY);
+            expect(popup()).toBe("answer: number");
+
+            moveTo(AWAY);
+            await wait(HIDING_DELAY - 1);
+            ontoPopup();
+            moveTo(AWAY);
+            await wait(HIDING_DELAY - 1);
+            expect(popup()).toBe("answer: number");
+            await wait(1);
+            expect(popup()).toBeNull();
+        });
+
+        it("another line: its hover comes after both delays", async () => {
+            await rest(8);
+            moveTo(2, { dy: 1 });
+            await wait(HIDING_DELAY - 1);
+            expect(popup()).toBe("answer: number");
+            await wait(1);
+            expect(popup()).toBeNull();
+            await wait(DELAY);
+            expect(popup()).toBe("second line");
+        });
+
+        it("0: at once", async () => {
+            await set("editor.hover.hidingDelay", 0);
+            await rest(8);
+            moveTo(AWAY);
+            expect(popup()).toBeNull();
+        });
+
+        it("the mouse out of the editor, a press, a key and a scroll do not wait for it", async () => {
+            const closers = [
+                () => {
+                    simulateMouse(h.testApp, "move", 1, 0);
+                },
+                () => {
+                    simulateMouse(h.testApp, "press", line.x + AWAY, line.y, { button: "left" });
+                },
+                () => {
+                    h.testApp.sendKey("F6");
+                },
+                () => (editor().viewState.scrollLeft = 1),
+            ];
+            for (const close of closers) {
+                await rest(8);
+                expect(popup()).toBe("answer: number");
+                moveTo(AWAY);
+                close();
+                expect(popup()).toBeNull();
+            }
+        });
+
+        it("closed by a key meanwhile, it does not come back by itself", async () => {
+            await rest(8);
+            moveTo(9);
+            h.testApp.sendKey("F6");
+            await wait(HIDING_DELAY + DELAY);
+            expect(popup()).toBeNull();
+        });
+
+        it("an edit meanwhile keeps it until the next move", async () => {
+            editor().viewState.selections = [createCursorSelection(TARGET_LINE, 0)];
+            await rest(8);
+            moveTo(AWAY);
+            edit();
+            await wait(HIDING_DELAY);
+            expect(popup()).toBe("answer: number");
+            moveTo(AWAY);
+            await wait(HIDING_DELAY);
+            expect(popup()).toBeNull();
+        });
+
+        it("a late answer meanwhile does not make the mouse that went away closer", async () => {
+            let answer: (hover: ICoreHover) => void = () => undefined;
+            register(
+                () =>
+                    new Promise((resolve) => {
+                        answer = resolve;
+                    }),
+            );
+            await rest(8);
+            moveTo(AWAY);
+            answer({ contents: ["late"] });
+            await wait(HIDING_DELAY - 1);
+            expect(popup()).toContain("late");
+            await wait(1);
+            expect(popup()).toBeNull();
+        });
+    });
+
+    // The popup opens right above the line, from the anchor to the right: along the line under it is no farther.
+    describe("the mouse on its way to the popup", () => {
+        beforeEach(async () => {
+            register((request) => Promise.resolve(wordHover(request)));
+            await set("editor.hover.hidingDelay", 0);
+        });
+
+        it("keeps it as it is, until the new place has something to say", async () => {
+            mark(0, 12, "Prefer let");
+            await rest(8);
+            moveTo(16);
+            await wait(DELAY - 1);
+            expect(popup()).toBe("Prefer let|—|answer: number");
+            await wait(1);
+            expect(popup()).toBe("compute()");
+            expect(view().globalPosition.x).toBe(line.x + 16);
+        });
+
+        it("keeps it over a character without a hover and past the end of the line", async () => {
+            await rest(8);
+            moveTo(13);
+            await wait(3 * DELAY);
+            expect(popup()).toBe("answer: number");
+            moveTo(LINE.length);
+            await wait(3 * DELAY);
+            expect(popup()).toBe("answer: number");
+        });
+
+        it("past the end of the line it drops what the mouse passed before", async () => {
+            await rest(8);
+            moveTo(16);
+            moveTo(LINE.length);
+            await wait(DELAY);
+            expect(popup()).toBe("answer: number");
+        });
+
+        it("does not show `Loading...` or a part of the next one over it", async () => {
+            mark(0, 25, "Prefer let");
+            register(({ character }) => (character === 8 ? Promise.resolve(undefined) : new Promise(() => undefined)));
+            await rest(8);
+            moveTo(16);
+            await wait(3 * DELAY);
+            expect(popup()).toBe("Prefer let|—|answer: number");
+        });
+
+        it("is measured from the closest place since the show", async () => {
+            // Opened from the far end of the text after the line: the popup is at its first cell.
+            const end = createRange(TARGET_LINE, LINE.length, TARGET_LINE, LINE.length);
+            decorate([
+                {
+                    range: end,
+                    isWholeLine: false,
+                    hoverMessage: ["blame"],
+                    after: { kind: "text", text: "-".repeat(40), style: StyleFlags.None },
+                },
+            ]);
+            await rest(LINE.length + 30);
+            expect(popup()).toBe("blame");
+
+            moveTo(LINE.length + 26, { dy: 1 });
+            moveTo(LINE.length + 22, { dy: 1 });
+            expect(popup()).toBe("blame");
+            moveTo(LINE.length + 24, { dy: 1 });
+            expect(popup()).toBeNull();
+        });
+
+        it("counts the moves of the grace too", async () => {
+            await set("editor.hover.hidingDelay", HIDING_DELAY);
+            await rest(8);
+            moveTo(7, { dy: 1 });
+            moveTo(13);
+            await wait(HIDING_DELAY + DELAY);
+            expect(popup()).toBe("answer: number");
+            moveTo(3);
+            await wait(HIDING_DELAY);
+            expect(popup()).toBeNull();
+        });
+
+        it("without sticky does not matter", async () => {
+            await set("editor.hover.sticky", false);
+            await rest(8);
+            moveTo(13);
+            expect(popup()).toBeNull();
+        });
+    });
+
     describe("editor.hover.enabled", () => {
         beforeEach(() => {
             register((request) => Promise.resolve(wordHover(request)));
@@ -852,6 +1085,8 @@ describe("the hover under the mouse", () => {
             await rest(8, { ctrlKey: true });
             expect(popup()).toBe("answer: number");
             moveTo(9);
+            expect(popup()).toBe("answer: number");
+            await wait(HIDING_DELAY);
             expect(popup()).toBeNull();
         });
 

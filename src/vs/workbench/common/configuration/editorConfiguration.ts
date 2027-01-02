@@ -253,7 +253,6 @@ export const editorConfiguration = {
             default: true,
             description: "Controls whether the hover should remain visible when mouse is moved over it.",
         },
-        // Not applied yet (#1555): the hover closes at once.
         "editor.hover.hidingDelay": {
             scope: "language-overridable",
             type: "integer",

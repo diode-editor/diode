@@ -72,6 +72,28 @@ describe("HoverComponent — popup overlay session", () => {
         component.dispose();
     });
 
+    it("distanceTo is in cells from the nearest cell of the popup", () => {
+        const body = new BodyElement();
+        const app = TestApp.create(body, new Size(80, 24));
+        const component = new HoverComponent(testLayoutService(body));
+        component.setBlocks(["const answer: number"]);
+        component.openAt({ screenX: 10, screenY: 10 }, true);
+        app.render();
+        const { x, y } = component.view.globalPosition;
+        const right = x + component.view.layoutSize.width - 1;
+        const bottom = y + component.view.layoutSize.height - 1;
+
+        expect(component.distanceTo(x, y)).toBe(0);
+        expect(component.distanceTo(right, bottom)).toBe(0);
+        expect(component.distanceTo(x - 1, y)).toBe(1);
+        expect(component.distanceTo(right + 2, y)).toBe(2);
+        expect(component.distanceTo(x, y - 1)).toBe(1);
+        expect(component.distanceTo(x, bottom + 2)).toBe(2);
+        expect(component.distanceTo(right + 3, bottom + 4)).toBe(5);
+
+        component.dispose();
+    });
+
     it("dispose closes a live session", () => {
         const component = new HoverComponent(testLayoutService());
         component.setBlocks(["text"]);

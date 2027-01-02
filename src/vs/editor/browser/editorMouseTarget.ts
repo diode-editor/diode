@@ -17,11 +17,16 @@ export type EditorMouseTarget =
     | IEditorTextMouseTarget
     | { readonly type: "empty" | "gutter" | "viewZone"; readonly injectedText?: undefined };
 
+export interface IScreenCell {
+    readonly screenX: number;
+    readonly screenY: number;
+}
+
 /** Upstream `IEditorMouseEvent`. A terminal does not report Meta with the mouse. */
-export interface IEditorMouseEvent {
+export interface IEditorMouseEvent extends IScreenCell {
     readonly target: EditorMouseTarget;
     readonly ctrlKey: boolean;
 }
 
 /** Where the mouse went; `null` — it did not move, the editor left the frame (its tab was switched or closed). */
-export type EditorMouseLeaveEvent = { readonly screenX: number; readonly screenY: number } | null;
+export type EditorMouseLeaveEvent = IScreenCell | null;
