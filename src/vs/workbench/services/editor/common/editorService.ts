@@ -79,6 +79,8 @@ export interface IEditorService extends IShutdownParticipant, IActivatable, IDis
      * providers are called for them, and their documents sync with the host. Output is not included.
      */
     getTextSurfaces(): readonly TextEditorPane[];
+    /** Upstream `ICodeEditorService.listCodeEditors`: {@link getTextSurfaces} and the detached panes (Output). */
+    listCodeEditors(): readonly TextEditorPane[];
     /** Documents already open for extensions but not yet visible to the user. */
     getUntitledModelsWithoutEditor(): readonly TextFileModel[];
     /** Upstream `$tryOpenDocument`: extensions see the document, a tab may never appear. Bounded in age and number while clean. */

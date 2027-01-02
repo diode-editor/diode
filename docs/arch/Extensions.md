@@ -252,7 +252,7 @@
   раз в `extensionHostModule.ts` и `ExtensionTestHarness`. Запрос `languages.provideX` несёт handle
   — субпроцесс зовёт ровно этого провайдера. Агрегация — у потребителя, по upstream:
   hover/definition/references — параллельно и склейка в порядке `ordered`
-  (`contrib/hover/browser/getHover.ts`, `contrib/gotoDefinition/browser/goToSymbol.ts`,
+  (`contrib/hover/browser/getHover.ts` — по промису на провайдера, медленный не держит остальных, `contrib/gotoDefinition/browser/goToSymbol.ts`,
   `contrib/references/browser/getReferences.ts`), signatureHelp — по очереди до первого ответа
   (`contrib/parameterHints/browser/provideSignatureHelp.ts`), formatting — документный форматтер по
   score, за ним range-провайдер на полный диапазон (`editor/contrib/format/format.ts`; `null` = «нет
@@ -452,12 +452,9 @@
   склеивает непустые ответы в порядке реестра (`ICoreHover {contents, range?}`, contents — блоки
   сырого markdown; `MarkedString {language, value}` сериализуется fenced-блоком). Реестр —
   `ILanguageFeaturesService.hoverProvider` (тип `editor/common/languages/iHoverSource.ts`); над ответами
-  провайдеров — диагностики под кареткой из `MarkerService` (`message source(code)`, эталонный
-  `MarkerHoverParticipant`), между ними — `hoverMessage` декораций расширений под кареткой (часть
-  `MarkdownHoverParticipant` эталона, см. «Декорации»); UI —
-  contrib `hover` (пара `HoverService`/`HoverComponent` по образцу suggest: overlay-сессия у каретки
-  без захвата фокуса, `stripMarkdown` в плоский текст, закрытие по Escape/правке/каретке/фокусу;
-  ключ `editorHoverVisible`).
+  провайдеров — диагностики позиции из `MarkerService` (`message source(code)`), между ними —
+  `hoverMessage` декораций расширений (см. «Декорации»). UI — contrib `hover`: участники, показ мышью и
+  командой, закрытие — [Editor.md](Editor.md#workbenchcontribhover-hover).
 - **References-провайдер seam (LSP):** `languages.registerReferenceProvider` — та же калька
   (`languages.provideReferences` RPC, без таймаута; в параметрах LSP-контекст
   `includeDeclaration`). Ядро спрашивает все подошедшие провайдеры и склеивает ответы в порядке
@@ -517,7 +514,7 @@
   Оригиналы ссылок лежат в субпроцессе (`resolveDocumentLink` получает тот же объект): глубина 2 **в версиях документа на пару провайдер +
   документ**, освобождение вытеснением и снятием провайдера. Глубина в списках, как у code action, здесь не годится: у
   каждого сплита свой список той же версии, и третий вытеснил бы ссылки первого. `tooltip`
-  едет, но не показывается (нет hover мышью). Потребитель — `LinkDetector`
+  едет, но не показывается (участника hover для ссылок нет). Потребитель — `LinkDetector`
   ([Editor.md](Editor.md#editorcontriblinks-ссылки-в-тексте)).
 - **Color seam:** `languages.registerColorProvider` — по рецепту реестра (`kind: "color"`,
   `ILanguageFeaturesService.colorProvider`, RPC `languages.provideDocumentColors`, 5000 мс; отмена по
@@ -2353,9 +2350,9 @@ key) и шлёт хосту RPC-нотификации, сериализуя `Th
 сырой markdown каждой непустой записи, как `contents` hover-провайдера (`serializeHoverContents`); хост разбирает их
 `parseDecorationOptions` (битый элемент выбрасывается, мусор в полях = поля нет, у `hoverMessage` остаются строки).
 `hoverMessage` едет по диапазону до `IExtensionTextDecoration` (в том числе у диапазона, который ничего не рисует, и через
-`restyle`); `ExtensionTextDecorations.hoverMessagesAt` отдаёт сообщения трекнутых диапазонов, держащих позицию (концы
+`restyle`); `ExtensionTextDecorations.hoversAt` отдаёт сообщения и диапазоны трекнутых диапазонов, держащих позицию (концы
 включены, `isWholeLine` — вся строка; схлопнутый правкой непустой диапазон — нет), по началу диапазона, как
-`_getLineDecorations` + `MarkdownHoverParticipant` эталона; `HoverService` ставит их блоками между диагностиками и
+`_getLineDecorations` + `MarkdownHoverParticipant` эталона; `MarkdownHoverParticipant` ставит их блоками между диагностиками и
 ответами провайдеров.
 `DecorationsCustomer` держит на тип разобранные опции (`overviewRuler`, `gutterIcon`, `isWholeLine`, stickiness из
 `rangeBehavior` — значения совпадают с `TrackedRangeStickiness`, цвета `background`/`foreground` и слои `before`/`after`,

@@ -2,7 +2,7 @@
 
 Ядро inlay hints — #934, шов extension host — #935; ядро code lens — #936, шов — #937. Устройство — [Editor.md](../arch/Editor.md#editorcontribinlayhints-inlay-hints), [code lens](../arch/Editor.md#editorcontribcodelens-code-lens).
 
-- [ ] Tooltip подсказки по наведению: у редактора нет mouse-hover на вставках.
+- [ ] Tooltip подсказки по наведению (#1498): нужен участник hover с `suggestHoverAnchor`, шов мыши его вставку уже отдаёт.
 - [x] Ctrl+клик по части метки (`location`, `command`) и подчёркивание активной части (#1495).
 - [x] Двойной клик по подсказке применяет `textEdits` (#1493).
 - [x] Провозить через шов extension host `tooltip`, `textEdits`, `location` и `command` частей (#1492).

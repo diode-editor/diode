@@ -1,40 +1,80 @@
-import { LatestRequest } from "../../../../base/common/cancellation.ts";
-import { Disposable } from "../../../../base/common/lifecycle.ts";
+import type { ITerminalBackend } from "@tuidom/core/backend/iTerminalBackend";
+import type { TUIKeyboardEvent } from "@tuidom/core/dom/events/tuiKeyboardEvent";
+
+import { trackSetChanges } from "../../../../base/common/event.ts";
+import {
+    combinedDisposable,
+    Disposable,
+    type IDisposable,
+    MutableDisposable,
+    toDisposable,
+} from "../../../../base/common/lifecycle.ts";
 import { EditorElement } from "../../../../editor/browser/editorElement.ts";
-import { rangeContainsPosition } from "../../../../editor/common/core/iRange.ts";
+import type { EditorMouseLeaveEvent, IEditorMouseEvent } from "../../../../editor/browser/editorMouseTarget.ts";
 import type { ILanguageFeaturesService } from "../../../../editor/common/services/languageFeatures.ts";
 import { LanguageFeaturesServiceDIToken } from "../../../../editor/common/services/languageFeatures.ts";
+import { textResourceOverrides } from "../../../../editor/common/services/textResourceOverrides.ts";
+import type { IConfigurationService } from "../../../../platform/configuration/common/iConfigurationService.ts";
+import { IConfigurationServiceDIToken } from "../../../../platform/configuration/common/iConfigurationServiceDIToken.ts";
 import type { IContextKeyContributor } from "../../../../platform/contextkey/common/contextKeyContributor.ts";
 import type { ContextKeyService } from "../../../../platform/contextkey/common/contextKeyService.ts";
-import { splitMarkdownSections } from "../../../../platform/hover/common/markdownPlainText.ts";
+import { ContextKeyServiceDIToken } from "../../../../platform/contextkey/common/contextKeyService.ts";
+import type { ContextMenuService } from "../../../../platform/contextview/browser/contextMenuService.ts";
+import { ContextMenuServiceDIToken } from "../../../../platform/contextview/browser/contextMenuService.ts";
 import { token } from "../../../../platform/instantiation/common/diContainer.ts";
-import { markerOriginLabel } from "../../../../platform/markers/common/iMarker.ts";
+import type { KeybindingRegistry } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
+import { KeybindingRegistryDIToken } from "../../../../platform/keybinding/common/keybindingRegistry.ts";
+import { isModifierKey } from "../../../../platform/keybinding/common/modifierKeys.ts";
 import type { MarkerService } from "../../../../platform/markers/common/markerService.ts";
 import { MarkerServiceDIToken } from "../../../../platform/markers/common/markerService.ts";
+import { TerminalBackendDIToken } from "../../../../platform/terminal/common/terminalBackendDIToken.ts";
+import type { TextEditorPane } from "../../../browser/parts/editor/textEditorPane.ts";
 import { bindActiveEditor } from "../../../services/editor/browser/activeEditorBinding.ts";
 import type { IEditorService } from "../../../services/editor/common/editorService.ts";
 import { EditorServiceDIToken } from "../../../services/editor/common/editorService.ts";
 import type { FocusTracker } from "../../../services/focus/browser/focusTracker.ts";
 import { FocusTrackerDIToken } from "../../../services/focus/browser/focusTracker.ts";
+import type { LayoutService } from "../../../services/layout/browser/layoutService.ts";
+import { LayoutServiceDIToken } from "../../../services/layout/browser/layoutService.ts";
 
-import { getHovers } from "./getHover.ts";
 import type { HoverComponent } from "./hoverComponent.ts";
 import { HoverComponentDIToken } from "./hoverComponent.ts";
+import { HoverOperation, type IHoverResult } from "./hoverOperation.ts";
+import {
+    canAdoptVisibleHover,
+    findHoverAnchor,
+    type HoverSource,
+    type IEditorHoverParticipant,
+    type IHoverAnchor,
+    type IHoverPart,
+    isValidForAnchor,
+    sameAnchor,
+} from "./hoverTypes.ts";
+import { MarkdownHoverParticipant } from "./markdownHoverParticipant.ts";
+import { MarkerHoverParticipant } from "./markerHoverParticipant.ts";
 
 // Stryker disable next-line StringLiteral: token() returns a new Token and dependencies resolve by reference to it; the string inside is only a debug label
 export const HoverServiceDIToken = token<HoverService>("HoverService");
 
-/** The caller drops empty sections. */
-function hoverBlocks(contents: readonly string[]): string[] {
-    const blocks: string[] = [];
-    for (const content of contents) {
-        const [first, ...rest] = splitMarkdownSections(content);
-        const tail = blocks.pop() ?? "";
-        blocks.push([tail, first].filter((text) => text !== "").join("\n\n"), ...rest);
-    }
-    return blocks;
+export const HIDE_HOVER_COMMAND_ID = "editor.action.hideHover";
+
+/** The keys of Ctrl and Meta, the opposite of `alt`, the default of upstream's `editor.multiCursorModifier`. */
+const TRIGGER_MODIFIERS: ReadonlySet<string> = new Set(["Control", "Meta", "Super"]);
+
+/** What the open popup shows. */
+interface IVisibleHover extends IHoverResult {
+    readonly editor: TextEditorPane;
+    readonly source: HoverSource;
+    readonly anchor: IHoverAnchor;
+    /** The parts left after the mouse moved along the line; all of them at the anchor itself. */
+    readonly shownParts: readonly IHoverPart[];
 }
 
+/**
+ * Upstream `ContentHoverController` and its `ContentHoverWidgetWrapper`, one for all editors: a terminal has one mouse
+ * and one caret. The hover opens by the command at the caret of the active editor, or by the mouse at rest over the
+ * text of any editor; both ask the same participants and share the popup. See docs/arch/Editor.md.
+ */
 export class HoverService extends Disposable implements IContextKeyContributor {
     public static dependencies = [
         HoverComponentDIToken,
@@ -42,81 +82,99 @@ export class HoverService extends Disposable implements IContextKeyContributor {
         FocusTrackerDIToken,
         LanguageFeaturesServiceDIToken,
         MarkerServiceDIToken,
+        IConfigurationServiceDIToken,
+        ContextMenuServiceDIToken,
+        KeybindingRegistryDIToken,
+        ContextKeyServiceDIToken,
+        LayoutServiceDIToken,
+        TerminalBackendDIToken,
     ] as const;
 
-    private readonly latest = new LatestRequest();
+    private readonly participants: readonly IEditorHoverParticipant[];
+    private readonly operation = this.register(new MutableDisposable<HoverOperation>());
+    private visible: IVisibleHover | null = null;
+    /** The mouse at rest: what a press of Ctrl alone shows with `onKeyboardModifier`. */
+    private lastMove: { readonly editor: TextEditorPane; readonly event: IEditorMouseEvent } | null = null;
 
     public constructor(
         private readonly component: HoverComponent,
-        private readonly group: IEditorService,
+        private readonly editors: IEditorService,
         focusTracker: FocusTracker,
-        private readonly languageFeatures: ILanguageFeaturesService,
-        private readonly markers: MarkerService,
+        languageFeatures: ILanguageFeaturesService,
+        markers: MarkerService,
+        private readonly configuration: IConfigurationService,
+        private readonly contextMenu: ContextMenuService,
+        private readonly keybindings: KeybindingRegistry,
+        private readonly contextKeys: ContextKeyService,
+        layout: LayoutService,
+        backend: ITerminalBackend,
     ) {
         super();
+        this.participants = [new MarkerHoverParticipant(markers), new MarkdownHoverParticipant(languageFeatures)];
         this.register(
             focusTracker.onDidChangeFocus((active) => {
-                if (!(active instanceof EditorElement) && this.isOpen()) this.close();
+                if (!(active instanceof EditorElement)) this.closeFrom("keyboard");
             }),
         );
         this.register(
-            bindActiveEditor(this.group, (editor, store) => {
+            bindActiveEditor(this.editors, (editor, store) => {
                 // In the app an editor change comes with a focus change; this close is
                 // for a programmatic change without focus (session restore, split).
-                // Stryker disable next-line CallExpression: see above
-                this.close();
+                // Stryker disable next-line CallExpression,StringLiteral: see above
+                this.closeFrom("keyboard");
                 if (editor === null) return;
                 // The cursor subscription is enough for edits too: an edit moves or recomputes
                 // the cursor in the same tick.
                 store.add(
                     editor.onDidChangeCursorPosition(() => {
-                        // Stryker disable next-line ConditionalExpression: close() on a closed popup is a no-op, so the check saves a call rather than changing behavior
-                        if (this.isOpen()) this.close();
+                        this.closeFrom("keyboard");
                     }),
                 );
             }),
         );
+        this.register(
+            trackSetChanges(
+                () => new Set(this.editors.listCodeEditors()),
+                (listener) =>
+                    this.editors.onDidChangeEditors(() => {
+                        listener(undefined);
+                    }),
+                (editor) => this.attachMouse(editor),
+            ),
+        );
+        component.view.addEventListener("mouseleave", ({ screenX, screenY }) => {
+            // Back over the editor its own move decides.
+            if (this.visibleHover?.editor.containsScreenCell(screenX, screenY) === true) return;
+            if (!this.holdsKeyboardHover()) this.close();
+        });
+        // Capture on the root, registered before the keybinding dispatcher's: in the middle of a chord that one stops
+        // the key.
+        layout.mainContainer.addEventListener("keydown", this.onKeyDown, { capture: true });
+        this.register(
+            contextMenu.onDidShowContextMenu(() => {
+                this.closeFrom("mouse");
+            }),
+        );
+        this.register(
+            configuration.onDidChangeConfiguration(() => {
+                const { current } = this;
+                if (current?.source === "mouse" && this.enabled(current.editor) === "off") this.close();
+            }),
+        );
+        // One service per window, like the backend: nobody unsubscribes.
+        backend.onResize(() => {
+            this.closeFrom("mouse");
+        });
     }
 
+    /** The command: at the caret, whatever `editor.hover.enabled` says; opens once every provider has answered. */
     public async showHover(): Promise<void> {
-        const editor = this.group.getActiveEditor();
+        const editor = this.editors.getActiveEditor();
         if (editor === null) return;
-
-        const caret = editor.viewState.selections[0].active;
-        const ticket = this.latest.start();
-        const hovers = await getHovers(
-            this.languageFeatures.hoverProvider,
-            editor,
-            {
-                uri: editor.uri.toString(),
-                languageId: editor.languageId,
-                versionId: editor.model.document.versionId,
-                line: caret.line,
-                character: caret.character,
-            },
-            ticket.token,
-        );
-        if (ticket.isStale()) return;
-
-        // Upstream participant order: `MarkerHoverParticipant` above `MarkdownHoverParticipant`, whose decoration
-        // messages come before the providers' answers.
-        const markerBlocks = this.markers
-            .read({ resource: editor.uri.toString() })
-            .filter((marker) => rangeContainsPosition(marker.range, caret))
-            .map((marker) => `${marker.message} ${markerOriginLabel(marker)}`);
-        const blocks = [
-            ...markerBlocks,
-            ...editor.getDecorationHoverMessages(caret).flatMap(hoverBlocks),
-            ...hovers.flatMap((hover) => hoverBlocks(hover.contents)),
-        ].filter((block) => block !== "");
-        if (blocks.length === 0) return;
-
-        // The cursor may have moved during the await, so take the current anchor.
-        const anchor = editor.getCaretAnchor();
-        if (anchor === null) return;
-
-        this.component.setBlocks(blocks);
-        this.component.openAt(anchor);
+        this.closeFrom("mouse");
+        const { line, character } = editor.viewState.selections[0].active;
+        const target = { type: "text", position: { line, character } } as const;
+        await this.start(editor, { target, priority: 0 }, "keyboard").run();
     }
 
     public isOpen(): boolean {
@@ -124,11 +182,189 @@ export class HoverService extends Disposable implements IContextKeyContributor {
     }
 
     public close(): void {
+        this.operation.clear();
+        this.visible = null;
         this.component.close();
-        this.latest.cancel();
     }
 
     public updateContextKeys(contextKeys: ContextKeyService): void {
         contextKeys.set("editorHoverVisible", this.isOpen());
+    }
+
+    private attachMouse(editor: TextEditorPane): IDisposable {
+        const { viewState } = editor;
+        let { scrollTop, scrollLeft } = viewState;
+        return combinedDisposable(
+            editor.onMouseMove((event) => {
+                this.onMouseMove(editor, event);
+            }),
+            editor.onMouseLeave((event) => {
+                this.onMouseLeave(editor, event);
+            }),
+            editor.onMouseDown(() => {
+                this.closeFrom("mouse");
+            }),
+            // Folds and search matches change the view too; only a scroll takes the text from under the mouse.
+            viewState.onDidChangeView(() => {
+                if (viewState.scrollTop === scrollTop && viewState.scrollLeft === scrollLeft) return;
+                ({ scrollTop, scrollLeft } = viewState);
+                this.forgetMove(editor);
+                if (this.currentEditor === editor) this.closeFrom("mouse");
+            }),
+            editor.onDidChangeContent(() => {
+                this.forgetMove(editor);
+                if (this.currentEditor === editor) this.cancelPendingMouse();
+            }),
+            toDisposable(() => {
+                this.onMouseLeave(editor, null);
+            }),
+        );
+    }
+
+    private onMouseMove(editor: TextEditorPane, event: IEditorMouseEvent): void {
+        if (this.contextMenu.isContextMenuVisible()) return;
+        this.lastMove = { editor, event };
+        if (this.holdsKeyboardHover()) return;
+        const enabled = this.enabled(editor);
+        if (enabled === "on" || (enabled === "onKeyboardModifier" && event.ctrlKey)) this.hoverAt(editor, event);
+        else this.close();
+    }
+
+    private onMouseLeave(editor: TextEditorPane, to: EditorMouseLeaveEvent): void {
+        this.forgetMove(editor);
+        if (this.currentEditor !== editor || this.holdsKeyboardHover()) return;
+        const ontoPopup = to !== null && this.isOpen() && this.component.containsScreenCell(to.screenX, to.screenY);
+        // What the mouse passed on its way is not what the user went to read.
+        if (ontoPopup && this.sticky(editor)) this.cancelPendingMouse();
+        else this.close();
+    }
+
+    /** Upstream `ContentHoverWidgetWrapper._startShowingOrUpdateHover`, without the grace of #1555. */
+    private hoverAt(editor: TextEditorPane, event: IEditorMouseEvent): void {
+        const anchor = findHoverAnchor(this.participants, editor, event);
+        if (anchor === null) {
+            this.close();
+            return;
+        }
+        // The command's hover of another editor: a mouse one went when the mouse left.
+        if (this.currentEditor !== editor) this.close();
+        const visible = this.visibleHover;
+        if (visible !== null) {
+            if (!canAdoptVisibleHover(anchor, visible.anchor)) {
+                this.close();
+            } else if (!sameAnchor(anchor, visible.anchor)) {
+                this.keepParts(visible, (part) => isValidForAnchor(part, anchor));
+            } else if (visible.isComplete) {
+                // Back at the anchor: whole again, and what the mouse passed meanwhile is not asked about.
+                this.operation.clear();
+                this.keepParts(visible, () => true);
+                return;
+            }
+        }
+        const running = this.operation.value;
+        if (running !== undefined && sameAnchor(running.anchor, anchor)) return;
+        this.start(editor, anchor, "mouse").schedule(
+            this.configuration.get("editor.hover.delay", textResourceOverrides(editor)),
+        );
+    }
+
+    /** Upstream `ContentHoverResult.filter`: always of the whole content, so a part comes back with the mouse. */
+    private keepParts(visible: IVisibleHover, keeps: (part: IHoverPart) => boolean): void {
+        this.show({ ...visible, shownParts: visible.parts.filter(keeps) });
+    }
+
+    private start(editor: TextEditorPane, anchor: IHoverAnchor, source: HoverSource): HoverOperation {
+        const operation = new HoverOperation(this.participants, editor, anchor, source, (result) => {
+            this.onResult(operation, result);
+        });
+        this.operation.value = operation;
+        return operation;
+    }
+
+    private onResult({ editor, anchor, source }: HoverOperation, result: IHoverResult): void {
+        // A whole hover is replaced by a whole one: nothing flickers while the mouse goes along a line.
+        if (!result.isComplete && (source === "keyboard" || this.visibleHover?.isComplete === true)) return;
+        // The mouse at the same place asks nothing again; the command does.
+        if (source === "keyboard") this.operation.clear();
+        this.show({ editor, source, anchor, ...result, shownParts: result.parts });
+    }
+
+    /** Closes when there is nothing to show, or its place is not on the screen. */
+    private show(hover: IVisibleHover): void {
+        const { editor, anchor, source } = hover;
+        // The editor may have scrolled since, so take the current anchor.
+        const at = source === "keyboard" ? editor.getCaretAnchor() : editor.getMouseTargetAnchor(anchor.target);
+        this.component.setBlocks(hover.shownParts.flatMap((part) => part.blocks));
+        if (this.component.view.isEmpty || at === null) {
+            this.visible = null;
+            this.component.close();
+            return;
+        }
+        this.visible = hover;
+        this.component.openAt(at, this.configuration.get("editor.hover.above", textResourceOverrides(editor)));
+    }
+
+    /** The overlay closes the popup by itself too: a click outside it. */
+    private get visibleHover(): IVisibleHover | null {
+        return this.isOpen() ? this.visible : null;
+    }
+
+    private get current(): { readonly source: HoverSource; readonly editor: TextEditorPane } | null {
+        return this.operation.value ?? this.visibleHover;
+    }
+
+    private get currentEditor(): TextEditorPane | null {
+        return this.current?.editor ?? null;
+    }
+
+    private closeFrom(source: HoverSource): void {
+        if (this.current?.source === source) this.close();
+    }
+
+    /** The hover that has not opened yet; one that has gets its late answers. */
+    private cancelPendingMouse(): void {
+        const operation = this.operation.value;
+        if (operation?.source === "mouse" && this.visibleHover?.anchor !== operation.anchor) this.operation.clear();
+    }
+
+    private forgetMove(editor: TextEditorPane): void {
+        if (this.lastMove?.editor === editor) this.lastMove = null;
+    }
+
+    /** Upstream `isStickyAndVisibleFromKeyboard`: the mouse leaves the command's hover alone. */
+    private holdsKeyboardHover(): boolean {
+        const { current } = this;
+        return current?.source === "keyboard" && this.sticky(current.editor);
+    }
+
+    private enabled(editor: TextEditorPane): "on" | "off" | "onKeyboardModifier" {
+        return this.configuration.get("editor.hover.enabled", textResourceOverrides(editor));
+    }
+
+    private sticky(editor: TextEditorPane): boolean {
+        return this.configuration.get("editor.hover.sticky", textResourceOverrides(editor));
+    }
+
+    /** Upstream `_onKeyDown`, for a key going anywhere: the key itself does what it does. */
+    private readonly onKeyDown = (event: TUIKeyboardEvent): void => {
+        if (isModifierKey(event.key)) {
+            this.onModifierDown(event.key);
+            return;
+        }
+        if (this.current?.source !== "mouse") return;
+        // The dispatcher updates the keys after us, and Escape is the hover's while it is open.
+        this.updateContextKeys(this.contextKeys);
+        const resolution = this.keybindings.softResolveKey(event, this.contextKeys);
+        if (resolution.kind === "chord") return;
+        // Show Hover replaces the hover by itself; Hide Hover is enabled only while there is one.
+        if (resolution.commandId === HIDE_HOVER_COMMAND_ID) return;
+        this.close();
+    };
+
+    /** Only a terminal with the kitty keyboard protocol tells of a modifier pressed alone. */
+    private onModifierDown(key: string): void {
+        if (!TRIGGER_MODIFIERS.has(key) || this.lastMove === null || this.isOpen()) return;
+        const { editor, event } = this.lastMove;
+        if (this.enabled(editor) === "onKeyboardModifier") this.hoverAt(editor, event);
     }
 }

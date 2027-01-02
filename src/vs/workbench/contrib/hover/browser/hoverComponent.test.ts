@@ -25,7 +25,7 @@ describe("HoverComponent — popup overlay session", () => {
         component.setBlocks(["const answer: number"]);
         expect(component.isOpen()).toBe(false);
 
-        component.openAt({ screenX: 5, screenY: 5, preferBelow: true });
+        component.openAt({ screenX: 5, screenY: 5 }, true);
         expect(component.isOpen()).toBe(true);
 
         // A repeated close is idempotent.
@@ -37,19 +37,19 @@ describe("HoverComponent — popup overlay session", () => {
         component.dispose();
     });
 
-    it("openAt anchors the popup at the cursor on every show", () => {
+    it("openAt anchors the popup on every show: its border is right above the row, or right below it", () => {
         const body = new BodyElement();
         const app = TestApp.create(body, new Size(80, 24));
         const component = new HoverComponent(testLayoutService(body));
         component.setBlocks(["const answer: number"]);
 
-        component.openAt({ screenX: 10, screenY: 5, preferBelow: true });
+        component.openAt({ screenX: 10, screenY: 5 }, true);
         app.render();
         expect(component.view.globalPosition.x).toBe(10);
-        expect(component.view.globalPosition.y).toBe(6);
+        expect(component.view.globalPosition.y + component.view.layoutSize.height).toBe(5);
 
         // Showing again while the popup is open re-anchors to the new anchor.
-        component.openAt({ screenX: 20, screenY: 8, preferBelow: true });
+        component.openAt({ screenX: 20, screenY: 8 }, false);
         app.render();
         expect(component.view.globalPosition.x).toBe(20);
         expect(component.view.globalPosition.y).toBe(9);
@@ -57,10 +57,25 @@ describe("HoverComponent — popup overlay session", () => {
         component.dispose();
     });
 
+    it("in a narrow terminal the text wraps, and the popup still ends right above the row", () => {
+        const body = new BodyElement();
+        const app = TestApp.create(body, new Size(30, 24));
+        const component = new HoverComponent(testLayoutService(body));
+        component.setBlocks(["word ".repeat(13)]);
+
+        component.openAt({ screenX: 10, screenY: 12 }, true);
+        app.render();
+        expect(component.view.layoutSize.width).toBe(30);
+        expect(component.view.layoutSize.height).toBeGreaterThan(3);
+        expect(component.view.globalPosition.y + component.view.layoutSize.height).toBe(12);
+
+        component.dispose();
+    });
+
     it("dispose closes a live session", () => {
         const component = new HoverComponent(testLayoutService());
         component.setBlocks(["text"]);
-        component.openAt({ screenX: 1, screenY: 1, preferBelow: true });
+        component.openAt({ screenX: 1, screenY: 1 }, true);
         expect(component.isOpen()).toBe(true);
 
         component.dispose();

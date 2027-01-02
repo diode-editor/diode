@@ -85,6 +85,12 @@ import type { IFoldingRegion } from "../contrib/folding/iFoldingRegion.ts";
 import { autoIndentOnPaste } from "../contrib/indentation/browser/indentation.ts";
 import { WordHighlighter } from "../contrib/wordHighlighter/browser/wordHighlighter.ts";
 
+import type {
+    EditorMouseLeaveEvent,
+    EditorMouseTarget,
+    IEditorMouseEvent,
+    IEditorTextMouseTarget,
+} from "./editorMouseTarget.ts";
 import type { IPaintTextLineInsertion, ITextViewportGeometry } from "./textViewRendering.ts";
 import {
     buildViewportRows,
@@ -93,6 +99,8 @@ import {
     forEachRangeCell,
     forEachVisibleSortedRange,
     insertionAtCell,
+    mouseTargetAtCell,
+    mouseTargetLocalCell,
     paintCarets,
     paintExtensionTextDecorationOpacity,
     paintExtensionTextDecorations,
@@ -271,6 +279,14 @@ export class EditorElement extends TUIElement implements IScrollable {
     public readonly onDidClickCodeLens = this.onDidClickCodeLensEmitter.event;
     private readonly onDidHoverCodeLensEmitter = new Emitter<CodeLensHoverEvent>();
     public readonly onDidHoverCodeLens = this.onDidHoverCodeLensEmitter.event;
+    private readonly onMouseMoveEmitter = new Emitter<IEditorMouseEvent>();
+    /** Upstream `ICodeEditor.onMouseMove`: silent while a button is held (a selection is being dragged). */
+    public readonly onMouseMove = this.onMouseMoveEmitter.event;
+    private readonly onMouseLeaveEmitter = new Emitter<EditorMouseLeaveEvent>();
+    public readonly onMouseLeave = this.onMouseLeaveEmitter.event;
+    private readonly onMouseDownEmitter = new Emitter<void>();
+    /** A press of any button anywhere over the editor, before what the press does. */
+    public readonly onMouseDown = this.onMouseDownEmitter.event;
     private readonly onDidDoubleClickInsertionEmitter = new Emitter<unknown>();
     /** A double click on an insertion with {@link IInlineInsertion.attachedData}, which it carries; selects no word. */
     public readonly onDidDoubleClickInsertion = this.onDidDoubleClickInsertionEmitter.event;
@@ -910,6 +926,7 @@ export class EditorElement extends TUIElement implements IScrollable {
 
     protected override onDidDisconnect(): void {
         this.leaveCodeLens();
+        this.onMouseLeaveEmitter.fire(null);
         this.widthSweep?.dispose();
         this.widthSweep = null;
     }
@@ -1068,6 +1085,13 @@ export class EditorElement extends TUIElement implements IScrollable {
         return new Point(this.globalPosition.x + local.x, this.globalPosition.y + local.y);
     }
 
+    /** The screen cell a target of {@link onMouseMove} starts at; `null` once its row is out of the viewport. */
+    public getMouseTargetScreenCell(target: IEditorTextMouseTarget): Point | null {
+        const local = mouseTargetLocalCell(this.viewState, this.gutterWidth, this.layoutSize.height, target);
+        if (local === null) return null;
+        return new Point(this.globalPosition.x + local.x, this.globalPosition.y + local.y);
+    }
+
     /**
      * Viewport size is written to the view state BEFORE render: under wrap the projection depends
      * on width, and ScrollBarDecorator decides bar visibility from the PREVIOUS width's projection,
@@ -1175,6 +1199,7 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.addEventListener("mousedown", (event) => {
             // The command stays entered: a move inside its title does not bring back what the press closed.
             this.onDidHoverCodeLensEmitter.fire({ type: "leave" });
+            this.onMouseDownEmitter.fire();
             withCursorChangeSource("mouse", () => {
                 this.handleMouseDown(event);
             });
@@ -1190,16 +1215,18 @@ export class EditorElement extends TUIElement implements IScrollable {
             });
         });
         this.addEventListener("mousemove", (event) => {
+            const target = mouseTargetAtCell(this.viewState, this.gutterWidth, event.localX, event.localY);
             withCursorChangeSource("mouse", () => {
-                this.handleMouseMove(event);
+                this.handleMouseMove(event, target);
             });
+            if (event.button === "none") this.onMouseMoveEmitter.fire({ target, ctrlKey: event.ctrlKey });
         });
         this.addEventListener("mouseup", (event) => {
             this.dragAnchor = null;
             this.releaseLinkInsertion(event);
             this.releaseDocumentLink(event);
         });
-        this.addEventListener("mouseleave", () => {
+        this.addEventListener("mouseleave", (event) => {
             this.setFoldGutterHovered(false);
             this.pointerCell = null;
             this.setHoveredCodeLens(null);
@@ -1208,6 +1235,7 @@ export class EditorElement extends TUIElement implements IScrollable {
             this.setHoveredInsertion(null);
             this.pressedDocumentLink = null;
             this.setActiveDocumentLink(null);
+            this.onMouseLeaveEmitter.fire({ screenX: event.screenX, screenY: event.screenY });
         });
         this.addEventListener("wheel", (event) => {
             this.handleWheel(event);
@@ -2159,12 +2187,12 @@ export class EditorElement extends TUIElement implements IScrollable {
         this.markDirty();
     }
 
-    private handleMouseMove(event: TUIMouseEvent): void {
+    private handleMouseMove(event: TUIMouseEvent, target: EditorMouseTarget): void {
         this.setFoldGutterHovered(event.localX >= 0 && event.localX < this.gutterWidth);
         this.pointerCell = { x: event.localX, y: event.localY };
         this.updateHoveredCodeLens();
         this.enterCodeLensUnderMouse();
-        const insertion = insertionAtCell(this.viewState, this.gutterWidth, event.localX, event.localY);
+        const insertion = target.injectedText;
         this.setActiveDocumentLink(
             event.ctrlKey && insertion?.isLink !== true ? this.documentLinkAtCell(event.localX, event.localY) : null,
         );

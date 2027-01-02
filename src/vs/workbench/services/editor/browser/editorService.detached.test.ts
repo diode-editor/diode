@@ -43,6 +43,20 @@ describe("EditorService.openDetached", () => {
         service.dispose();
     });
 
+    it("is one of the code editors, and tells of it", () => {
+        const service = createEditorService();
+        const seen: number[] = [];
+        service.onDidChangeEditors(() => {
+            seen.push(service.listCodeEditors().length);
+        });
+
+        const pane = service.openDetached(OUTPUT_URI, "log");
+
+        expect(seen).toEqual([1]);
+        expect(service.listCodeEditors()).toEqual([pane]);
+        service.dispose();
+    });
+
     it("does not appear on any surface that lists tabs", () => {
         const service = createEditorService();
 

@@ -681,6 +681,7 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
         this.wirePane(editor);
         this.editorConfiguration.apply(editor);
         this.detachedPanes.push(editor);
+        this.fireEditorsChanged();
         return editor;
     }
 
@@ -727,6 +728,10 @@ export class EditorService extends Disposable implements IEditorService, IShutdo
 
     public getTextSurfaces(): readonly TextEditorPane[] {
         return [...this.textPanes(), ...this.diffSidePanes()];
+    }
+
+    public listCodeEditors(): readonly TextEditorPane[] {
+        return [...this.getTextSurfaces(), ...this.detachedPanes];
     }
 
     public getUntitledModelsWithoutEditor(): readonly TextFileModel[] {

@@ -5,6 +5,7 @@ import { StyleFlags } from "@tuidom/core/common/styleFlags";
 import type { RenderContext } from "@tuidom/core/dom/tuiElement";
 
 import { findFirstIdxMonotonousOrArrLen } from "../../base/common/arraysFind.ts";
+import type { IPosition } from "../common/core/iPosition.ts";
 import type { IRange } from "../common/core/iRange.ts";
 import type { ISelection } from "../common/core/iSelection.ts";
 import type { ResolvedTokenStyle } from "../common/languages/iTokenStyleResolver.ts";
@@ -22,6 +23,7 @@ import {
     NO_LINE_INSERTIONS,
 } from "../common/viewModel/lineInsertions.ts";
 
+import type { EditorMouseTarget, IEditorTextMouseTarget } from "./editorMouseTarget.ts";
 import type { SemanticTokenIndex, TokenIndex } from "./tokenIndex.ts";
 import { applySemanticStyle, packStyleFlags } from "./tokenIndex.ts";
 
@@ -540,6 +542,27 @@ export function caretLocalCell(
     return new Point(localX, localY);
 }
 
+/**
+ * The cell a mouse target starts at, `null` when its row is not in the viewport any more. A start scrolled under the
+ * gutter (a tab, a long insertion) is the first column that is seen.
+ */
+export function mouseTargetLocalCell(
+    viewState: EditorViewState,
+    gutterW: number,
+    height: number,
+    { position, injectedText }: IEditorTextMouseTarget,
+): Point | null {
+    const { line, character } = position;
+    const viewLine = viewState.viewLineForPosition(line, character);
+    const y = viewLine - viewState.scrollTop;
+    if (y < 0 || y >= height) return null;
+    const insertions = viewState.lineInsertions;
+    const dl = viewState.displayLineFor(composedLineContent(insertions, line, viewState.getViewLine(viewLine)));
+    const offset = (injectedText === undefined ? composedOffset : composedCaretOffset)(insertions, line, character);
+    const column = dl.offsetToColumn(offset) - fragmentStartColumn(viewState, dl, insertions, line, viewLine);
+    return new Point(Math.max(column - viewState.scrollLeft + gutterW, gutterW), y);
+}
+
 export interface ICaretColors {
     readonly fg: number;
     readonly bg: number;
@@ -607,19 +630,30 @@ export function insertionAtCell(
     localX: number,
     localY: number,
 ): IInlineInsertion | undefined {
-    if (localX < gutterW) return undefined;
+    return mouseTargetAtCell(viewState, gutterW, localX, localY).injectedText;
+}
+
+/** Upstream `MouseTargetFactory.createMouseTarget`, as far as a cell grid tells the targets apart. */
+export function mouseTargetAtCell(
+    viewState: EditorViewState,
+    gutterW: number,
+    localX: number,
+    localY: number,
+): EditorMouseTarget {
+    if (localX < gutterW) return { type: "gutter" };
     const viewLine = viewState.scrollTop + localY;
     const line = viewState.visualToLogicalLine(viewLine);
-    if (line < 0) return undefined;
+    if (line < 0) return { type: viewState.viewLineKind(viewLine) === "zone" ? "viewZone" : "empty" };
     const insertions = viewState.lineInsertions;
     const dl = viewState.displayLineFor(composedLineContent(insertions, line, viewState.document.getLineContent(line)));
     const column =
         fragmentStartColumn(viewState, dl, insertions, line, viewLine) + localX - gutterW + viewState.scrollLeft;
     // Insertions at a fragment boundary end the row before it.
     const rowEnd = composedOffset(insertions, line, viewState.viewLineRange(viewLine).end);
-    // Stryker disable next-line EqualityOperator: the cell right at the row's end is a character of the text, never an insertion
-    if (column >= dl.offsetToColumn(rowEnd)) return undefined;
-    return insertionAt(insertions, line, dl, column);
+    if (column >= dl.offsetToColumn(rowEnd)) return { type: "empty" };
+    const injectedText = insertionAt(insertions, line, dl, column);
+    const character = injectedText?.offset ?? documentOffset(insertions, line, dl.columnToOffset(column));
+    return { type: "text", position: { line, character }, injectedText };
 }
 
 /** A gutter click maps to column 0 of the row, like a line-number click in VS Code. */

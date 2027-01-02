@@ -1,6 +1,7 @@
 import { ContextMenuController } from "@tuidom/elements/contextview/contextMenuController";
 import type { MenuEntry } from "@tuidom/elements/menu/popupMenuElement";
 
+import { Emitter } from "../../../base/common/event.ts";
 import type { MenuService } from "../../actions/common/menuService.ts";
 import { MenuServiceDIToken } from "../../actions/common/menuService.ts";
 import { token } from "../../instantiation/common/diContainer.ts";
@@ -18,6 +19,8 @@ export class ContextMenuService {
     public static dependencies = [MenuServiceDIToken] as const;
 
     private readonly controller = new ContextMenuController();
+    private readonly onDidShowContextMenuEmitter = new Emitter<void>();
+    public readonly onDidShowContextMenu = this.onDidShowContextMenuEmitter.event;
 
     public constructor(private readonly menuService: MenuService) {}
 
@@ -31,6 +34,7 @@ export class ContextMenuService {
             entries,
             onHide: () => delegate.onHide?.(),
         });
+        this.onDidShowContextMenuEmitter.fire();
     }
 
     public hideContextMenu(): void {

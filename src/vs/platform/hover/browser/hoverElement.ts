@@ -19,7 +19,7 @@ import {
 import { type ILinkedSegment, linkAtColumn, wrapLinked } from "./linkedLines.ts";
 
 /** v1 height clamp: a long hover is truncated; scrolling is a separate task. */
-const DEFAULT_MAX_HEIGHT = 12;
+export const HOVER_DEFAULT_MAX_HEIGHT = 12;
 
 /** A section of the popup: plain text, or text with `[label](href)` links the caller already vetted. */
 export type HoverBlock = string | readonly LinkedTextNode[];
@@ -88,7 +88,7 @@ function blockText(block: HoverBlock): string {
  */
 export class HoverElement extends TUIElement {
     public maxWidth = HOVER_BOX_DEFAULT_MAX_WIDTH;
-    public maxHeight = DEFAULT_MAX_HEIGHT;
+    public maxHeight = HOVER_DEFAULT_MAX_HEIGHT;
 
     /** `false`: the mouse goes through the popup to what is under it. */
     public takesMouse = true;

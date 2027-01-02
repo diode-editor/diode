@@ -38,8 +38,8 @@ export type KeybindingChord = Keybinding[];
 /** `chord` carries the pressed prefix parts (for the status bar); `none` resets the pending chord. */
 export type KeybindingResolution =
     | { kind: "command"; commandId: string; when?: string; args?: unknown }
-    | { kind: "chord"; chord: KeybindingChord }
-    | { kind: "none" };
+    | { kind: "chord"; chord: KeybindingChord; commandId?: undefined }
+    | { kind: "none"; commandId?: undefined };
 
 export type KeybindingSource = "default" | "extension" | "user";
 

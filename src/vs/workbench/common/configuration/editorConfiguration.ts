@@ -223,6 +223,51 @@ export const editorConfiguration = {
             maximum: 2000,
             description: "Controls the delay in milliseconds after which occurrences are highlighted.",
         },
+        // Verbatim from upstream (`markdownDescription` → `description`, `{0}` substituted). Not here:
+        // `editor.hover.showLongLineWarning` — there are no hovers about long lines.
+        "editor.hover.enabled": {
+            scope: "language-overridable",
+            type: "string",
+            enum: ["on", "off", "onKeyboardModifier"],
+            enumDescriptions: [
+                "Hover is enabled.",
+                "Hover is disabled.",
+                "Hover is shown when holding `Control` or `Alt` (the opposite modifier of `#editor.multiCursorModifier#`)",
+            ],
+            default: "on",
+            // Upstream migrates `hover.enabled`: the value was a boolean once.
+            booleanEquivalents: { true: "on", false: "off" },
+            description: "Controls whether the hover is shown.",
+        },
+        "editor.hover.delay": {
+            scope: "language-overridable",
+            type: "number",
+            default: 300,
+            minimum: 0,
+            maximum: 10000,
+            description: "Controls the delay in milliseconds after which the hover is shown.",
+        },
+        "editor.hover.sticky": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "Controls whether the hover should remain visible when mouse is moved over it.",
+        },
+        // Not applied yet (#1555): the hover closes at once.
+        "editor.hover.hidingDelay": {
+            scope: "language-overridable",
+            type: "integer",
+            minimum: 0,
+            default: 300,
+            description:
+                "Controls the delay in milliseconds after which the hover is hidden. Requires `#editor.hover.sticky#` to be enabled.",
+        },
+        "editor.hover.above": {
+            scope: "language-overridable",
+            type: "boolean",
+            default: true,
+            description: "Prefer showing hovers above the line, if there's space.",
+        },
         "editor.linkedEditing": {
             scope: "language-overridable",
             type: "boolean",

@@ -1,4 +1,5 @@
 import { type CursorStyle, sameCursorStyle } from "@tuidom/core/common/cursorStyle";
+import { Point, Rect } from "@tuidom/core/common/geometryPromitives";
 import { TUIContextMenuEvent } from "@tuidom/core/dom/events/tuiMouseEvent";
 import type { OverlayAnchorPosition } from "@tuidom/core/dom/overlayLayer";
 import { ScrollBarDecorator } from "@tuidom/elements/scrollbar/scrollContainerElement";
@@ -9,6 +10,11 @@ import { Emitter } from "../../../../base/common/event.ts";
 import { combinedDisposable, type IDisposable } from "../../../../base/common/lifecycle.ts";
 import { mark } from "../../../../base/common/performance.ts";
 import { type CodeLensHoverEvent, EditorElement, type TypeDelegate } from "../../../../editor/browser/editorElement.ts";
+import type {
+    EditorMouseLeaveEvent,
+    IEditorMouseEvent,
+    IEditorTextMouseTarget,
+} from "../../../../editor/browser/editorMouseTarget.ts";
 import { autoIndentFromString } from "../../../../editor/common/config/editorOptions.ts";
 import type { IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
@@ -81,7 +87,7 @@ import type { WorkbenchColorKey } from "../../../../platform/theme/common/colors
 import type { BaseTextEditorModel, ITextEditTarget } from "../../../common/editor/textEditorModel.ts";
 import { Component } from "../../component.ts";
 
-import { ExtensionTextDecorations } from "./extensionTextDecorations.ts";
+import { ExtensionTextDecorations, type IDecorationHover } from "./extensionTextDecorations.ts";
 
 // On a shared start line the provider region wins (it is more precise); sorted by
 // startLine because the folding model and the gutter expect that.
@@ -626,6 +632,29 @@ export class EditorComponent extends Component {
         return { screenX: cell.x, screenY: cell.y, preferBelow: true };
     }
 
+    /** Upstream `ICodeEditor.onMouseMove`. */
+    public onMouseMove(listener: (event: IEditorMouseEvent) => void): IDisposable {
+        return this.editor.onMouseMove(listener);
+    }
+
+    public onMouseLeave(listener: (event: EditorMouseLeaveEvent) => void): IDisposable {
+        return this.editor.onMouseLeave(listener);
+    }
+
+    public onMouseDown(listener: () => void): IDisposable {
+        return this.editor.onMouseDown(listener);
+    }
+
+    public getMouseTargetAnchor(target: IEditorTextMouseTarget): OverlayAnchorPosition | null {
+        const cell = this.editor.getMouseTargetScreenCell(target);
+        return cell === null ? null : { screenX: cell.x, screenY: cell.y };
+    }
+
+    /** Whether the screen cell is over the gutter or the text: not the scrollbar. */
+    public containsScreenCell(screenX: number, screenY: number): boolean {
+        return new Rect(this.editor.globalPosition, this.editor.layoutSize).containsPoint(new Point(screenX, screenY));
+    }
+
     public showContextMenu(): void {
         this.editor.dispatchEvent(
             new TUIContextMenuEvent({
@@ -842,8 +871,8 @@ export class EditorComponent extends Component {
     }
 
     /** The `hoverMessage` of each extension decoration at the position, in upstream's hover order. */
-    public getDecorationHoverMessages(position: IPosition): (readonly string[])[] {
-        return this.extensionTextDecorations?.hoverMessagesAt(position) ?? [];
+    public getDecorationHovers(position: IPosition): IDecorationHover[] {
+        return this.extensionTextDecorations?.hoversAt(position) ?? [];
     }
 
     /** An owner's glyphs left of the line numbers (tests, breakpoints): they ride their lines through edits. */

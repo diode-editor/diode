@@ -2,7 +2,7 @@ import { assertReturnsDefined } from "../../../../base/common/assert.ts";
 import { Disposable } from "../../../../base/common/lifecycle.ts";
 import { comparePositions, type IPosition } from "../../../../editor/common/core/iPosition.ts";
 import type { IRange } from "../../../../editor/common/core/iRange.ts";
-import { isEmptyRange, rangeContainsPosition } from "../../../../editor/common/core/iRange.ts";
+import { createRange, isEmptyRange, rangeContainsPosition } from "../../../../editor/common/core/iRange.ts";
 import type {
     IExtensionDecorationAttachment,
     IExtensionTextDecoration,
@@ -12,6 +12,12 @@ import type { IInlineInsertion } from "../../../../editor/common/model/iInlineIn
 import type { ITextDocument } from "../../../../editor/common/model/iTextDocument.ts";
 import { COLOR_DECORATOR_TEXT } from "../../../../editor/contrib/colorPicker/browser/colorDetector.ts";
 import { hintLeadsText } from "../../../../editor/contrib/inlayHints/browser/inlayHintsController.ts";
+
+/** The `hoverMessage` of one decoration and the range it is for now. */
+export interface IDecorationHover {
+    readonly range: IRange;
+    readonly hoverMessage: readonly string[];
+}
 
 interface ITypeSet {
     readonly ids: readonly string[];
@@ -77,20 +83,23 @@ export class ExtensionTextDecorations extends Disposable {
      * each range that holds the position, ends included, or of a whole-line one on its line — ordered by where
      * the range starts, as the model gives a line's decorations. A range an edit collapsed has no hover.
      */
-    public hoverMessagesAt(position: IPosition): (readonly string[])[] {
-        const found: { range: IRange; hoverMessage: readonly string[] }[] = [];
+    public hoversAt(position: IPosition): IDecorationHover[] {
+        const found: { start: IPosition; hover: IDecorationHover }[] = [];
         for (const { ids, decorations } of this.sortedTypes()) {
             decorations.forEach(({ hoverMessage, isWholeLine, range: given }, i) => {
                 if (hoverMessage === undefined) return;
                 const range = assertReturnsDefined(this.document.getDecorationRange(ids[i]));
                 if (isEmptyRange(range) && !isEmptyRange(given)) return;
-                const holds = isWholeLine
-                    ? range.start.line <= position.line && position.line <= range.end.line
-                    : rangeContainsPosition(range, position);
-                if (holds) found.push({ range, hoverMessage });
+                const { start, end } = range;
+                if (!isWholeLine) {
+                    if (rangeContainsPosition(range, position)) found.push({ start, hover: { range, hoverMessage } });
+                } else if (start.line <= position.line && position.line <= end.line) {
+                    const lines = createRange(start.line, 0, end.line, this.document.getLineLength(end.line));
+                    found.push({ start, hover: { range: lines, hoverMessage } });
+                }
             });
         }
-        return found.sort((a, b) => comparePositions(a.range.start, b.range.start)).map((d) => d.hoverMessage);
+        return found.sort((a, b) => comparePositions(a.start, b.start)).map((d) => d.hover);
     }
 
     private sortedTypes(): ITypeSet[] {
